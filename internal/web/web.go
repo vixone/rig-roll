@@ -267,12 +267,13 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 
 // icon is the mark of the page (logo in page.html): a ring and, off its
 // centre, the one who steers. It has a ground of its own, so that it shows on
-// a light tab bar too.
-const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#111014"/><circle cx="12" cy="12" r="8" fill="none" stroke="#ECEAF0" stroke-width="1.6"/><circle cx="14.5" cy="12" r="3.6" fill="#B69CFF"/></svg>`
+// a light tab bar too. A browser keeps a tab's icon for days, so the page asks
+// for it by the sum of the drawing: a new drawing has a new address.
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#111014"/><circle cx="12" cy="12" r="9.2" fill="none" stroke="#ECEAF0" stroke-width="1.8"/><circle cx="14.8" cy="12" r="4.3" fill="#B69CFF"/></svg>`
 
 func favicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")
-	w.Header().Set("Cache-Control", "max-age=86400")
+	w.Header().Set("Cache-Control", "no-cache")
 	w.Write([]byte(icon))
 }
 

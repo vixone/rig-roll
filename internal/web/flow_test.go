@@ -121,10 +121,10 @@ func TestTheLeadReadsTheFlow(t *testing.T) {
 // flowJS cuts the Analytics page's functions out of the page.
 func flowJS(t *testing.T) string {
 	src := pageScript(t)
-	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (AN_CATS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
+	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (AN_CATS|AN_MARKS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
 	for _, name := range []string{"money", "dur", "shortModel", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam",
 		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatSlot", "anSeatFill", "anSeatName", "anConvName", "anKV", "anStep",
-		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anChart", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anHints", "anConvs", "anSeat"} {
+		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anHints", "anConvs", "anSeat"} {
 		js += fn(t, src, name)
 	}
 	if !strings.Contains(src, "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];") {
@@ -142,7 +142,7 @@ function lead() { return 'lead'; } function openItem(m, id) { opened.push(m + ' 
 const team = [{ name: 'lead', displayName: 'Lead', lead: true, copies: [] }, { name: 'builder', displayName: 'Builder', copies: [{}, {}] }];
 function members() { return team; } function memberLook(m) { return { color: m.lead ? '#FF8A7A' : '#3DD6C3' }; }
 function tipHide() {} function syncAddress() {} function soon(k, f) { f(); } let anGeo = null;
-const document = { getElementById() { return null; }, hidden: false };
+const document = { documentElement: {}, getElementById() { return null; }, hidden: false };
 `
 }
 
@@ -306,23 +306,34 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 			}
 		}
 	}
-	has("the seat", got[1], `aria-pressed="true"><i></i>Builder ×2<`, "2 conversations, newest first", `aria-current="true"`, ">T-7<", "Make it blue", "Builder 2", "T-6 · part 2",
+	has("the seat", got[1], `aria-pressed="true"><i></i>Builder ×2<`, `aria-current="true"`, ">T-7<", "Make it blue", "Builder 2", "T-6 · part 2",
 		"3 requests", "$1.50", "opus, thinking high", "live, run by Builder 2",
-		"Biggest jump ", "+178k", "rig-roll prompt sent again", "2 copies", "1 tool", " was never called, ", "1 tool call", "Passed 175k at ", "11:00", ", then 0 more requests", // what stands out
+		">Biggest jump<", ">+178k<", "at 11:00, rig-roll prompt sent again", ">2 copies<", ">Never called<", ">1 tool<", ">1 tool call<", ">Passed 175k<", ">at 11:00<", ">then 0 more requests<", // what stands out
 		"handover limit 175k", "1 h idle", ">you<", "10:00", ">P<", ">!<", `id="an-sel"`, // the chart
-		"request 3 of 3", "+178k in this request", "New in this request (2)", "Everything in context (8)", "rig-roll prompt sent again (2 times so far): 1 of 1 parts changed", "What it answered at 11:00:00", ">Done<")
+		"request 3 of 3", "+178k in this request", "New in this request (2)", "Everything in context (8)", "a tool failed", "rig-roll prompt sent again (2 times so far): 1 of 1 parts changed", "What it answered at 11:00:00", ">Done<")
 	has("the open item", got[2], `<pre tabindex="0"><b>stop</b> now</pre>`, "from you")
 	has("everything", got[3], "Tool definitions", "1 not called, ≈400", "called ×1", ">not called<", "2 copies", "Pi system prompt", "≈178k", "99%")
 	if strings.Contains(got[3], "bash cat x</span><span>failed") {
 		t.Errorf("a result that was dropped is still listed:\n%s", got[3])
 	}
-	has("the second request", got[4], "1 new <div", "request 2 of 3", "4 s after the one before", "90% from cache", ">failed<", "No text and no tool call.")
+	has("the second request", got[4], "1 new <section", "request 2 of 3", "4 s after the one before", "90% from cache", ">failed<", "No text and no tool call.")
 	has("the search", got[5], "bash cat x")
 	if strings.Contains(got[5], "<pre") || strings.Count(got[5], "an-it") > 0 && strings.Contains(got[5], ">Role<") {
 		t.Errorf("the search kept what does not match:\n%s", got[5])
 	}
-	if strings.Contains(got[6], "handover limit") || !strings.Contains(got[6], "#00a888") {
+	if strings.Contains(got[6], "handover limit") || !strings.Contains(got[6], "#8e8ca4") {
 		t.Errorf("added per request: %s", got[6])
+	}
+	// Nothing in this view waits on the owner, so nothing wears their colour;
+	// the list says each day once and the signs it has.
+	if strings.Contains(got[1], "--you") || strings.Contains(got[4], "--you") {
+		t.Errorf("a conversation wears the owner's colour:\n%s", got[1])
+	}
+	if n := strings.Count(got[1], ">Tuesday<") + strings.Count(got[1], "22 Dec<") + strings.Count(got[1], "Dec 22<") + strings.Count(got[1], ">Today<") + strings.Count(got[1], ">Yesterday<"); n != 1 {
+		t.Errorf("the day of the two conversations is said %d times:\n%s", n, got[1])
+	}
+	if strings.Contains(got[1], "context compacted") {
+		t.Errorf("the legend names a sign this conversation does not have:\n%s", got[1])
 	}
 	if got[7] != "012022" {
 		t.Errorf("the keys chose %s", got[7])

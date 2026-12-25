@@ -217,6 +217,8 @@ A role has one colour wherever it appears: its ring, its name in a chat, its par
 ### Charts
 A filled bar needs a stronger colour than a letter does, so the charts have fills of their own for the same roles: Lead #9887EF, Builder #00A888, Analyst #338CED, Reviewer #E24D8B, Tester #8F9A1C, any other #1F9BB5. A bar that stands for no role is **Bar** (#77738A). Each fill has its word beside it.
 
+What fills a member's context has six parts. The three that every request carries are greys: Pi system prompt #BDBBD0, Tool definitions #615F72, rig-roll prompt #8E8CA4. The three that grow have a colour: Messages in #66C4BE, Its own replies #DACCF7, Tool results #816DD2. So colour shows what changes. Neighbours in the stack are checked to stay apart for every kind of colour vision.
+
 ### Rules
 **You means you.** The warm colour marks what waits on the owner or needs their look. It is never decoration.
 
@@ -238,6 +240,8 @@ A filled bar needs a stronger colour than a letter does, so the charts have fill
 - **Mono** (11 to 13px): ids, paths, commands, branches, key hints.
 - Figures in tables and charts have equal widths (`tabular-nums`).
 
+**The page is drawn at 125%.** Every size in this document is a measure before that: a 13px button is 16px on the screen. The owner reads the page from a distance. The scale is one value, `--scale` in `page.html`; a part of the window (`vh`, `vw`) is divided by it, a place the pointer gives goes through `pg()`, and a breakpoint is the width of the window. `scale_test.go` checks it.
+
 **Mono means exact.** Mono is for what the owner may copy or compare. A sentence is in Geist.
 
 ## Layout
@@ -254,7 +258,7 @@ The page is made for a computer's screen. It fills the window, and each part scr
 - **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box. You make a task in the Lead's chat or with the plus beside Tasks.
 - **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no team, only the header, the chat's line and the column. What waits on you then stands in the header. The other views always keep the sidebar.
 - **The Board** takes the whole width and has no team column. A card opens its task in a 420px panel over the right side.
-- **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px).
+- **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and nothing takes the warm colour: a long chat passes the handover limit as a rule.
 - **All factories** has the same sidebar with what the wall shows and the templates, then what waits on you as a list, then the wall: cards of at least 320px, 14px apart.
 - **Settings** is a window of at most 1120 by 820px with a 228px list. A row has its words at the left and its control at the right edge.
 
@@ -274,7 +278,7 @@ Corners: 4px on tags and key hints, 6px on rows, 7px on controls, 8px on cards i
 
 Icons are line drawings on a 24 grid with a stroke of about 2, in the colour of the words beside them. Nothing is an emoji.
 
-**The logo** is a ring with a violet dot off its centre: the team, and the one who steers.
+**The logo** is a ring with a violet dot off its centre: the team, and the one who steers. The browser's tab shows it on a Graphite ground (`icon` in `web.go`), a little heavier so it reads at 16px. Its address has the sum of the drawing, so a new drawing shows at once.
 
 ## Components
 
@@ -344,6 +348,7 @@ The page's own list under a button, never the browser's. One native list is left
 - **Don't** make Board cards draggable. *Move to* asks first.
 - **Don't** use colour or shadow as decoration, or a gradient.
 - **Don't** add animations. There is the pulse of a live mark, and changes of 0.15s or less. All stop for reduced motion.
+- **Don't** put a sign, a key or a fact in a frame when a word in Mute says it.
 - **Don't** add themes or settings for the look.
 - **Don't** spend design on phone widths. Your phone talks to the team through Telegram.
 - **Don't** load a font, an icon or an image from another host.

@@ -1250,12 +1250,12 @@ console.log([pageNext('', 'a', false), pageNext('a', 'a', false), pageNext('a', 
 func TestEachMessageBoxFitsItsText(t *testing.T) {
 	src := pageScript(t)
 	for _, id := range []string{"say", "reply", "bd-say"} {
-		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "fitBox") + `
+		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "pg") + fn(t, src, "fitBox") + `
 const window = { innerHeight: 1000 };
 const thread = { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 };
 const box = { id: '` + id + `', value: '', clientWidth: 600, style: {},
   get scrollHeight() { return this.style.height === 'auto' ? 20 + 20 * Math.max(1, this.value.split('\n').length) : parseFloat(this.style.height); } };
-const document = { getElementById: (x) => x === GROW_BOXES[box.id] ? thread : null };
+const document = { documentElement: {}, getElementById: (x) => x === GROW_BOXES[box.id] ? thread : null };
 function getComputedStyle() { return { lineHeight: '20px', paddingTop: '10px', paddingBottom: '10px', borderTopWidth: '1px', borderBottomWidth: '1px' }; }
 const lines = (n) => Array.from({ length: n }, (_, i) => 'line ' + i).join('\n');
 const r = [];

@@ -1483,6 +1483,9 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 says what is where and how it behaves. The page is made for a computer's
 screen; phone widths get no design (the phone talks through Telegram, 8.11).
 
+**The size.** The page is drawn at 125% of the measures in `DESIGN.md`, so it
+reads from a distance (`--scale`). The browser's own zoom comes on top.
+
 **The frame.** The sidebar at the left, the header over the rest, the view in
 the middle, and in Tasks and Chat the team at the right. Every view has its own
 address (`?view=`), so a reload and the browser's Back keep it.
@@ -1564,8 +1567,13 @@ in the Chat view. The feed shows only that copy.
 **Analytics.** Figures for a period and for the team or one seat. A strip of six
 figures, the spend for each day by seat, the seats, where the time goes lane by
 lane, the retro, then what was sent back, what stands longest, what the tasks
-cost and which tools ran. One seat has its conversations at the left and,
-for the chosen one, every turn with what filled its context.
+cost and which tools ran. One seat has its conversations at the left, by day,
+each with its cost and the most its context held. The chosen one shows the
+facts that stand out, each a button to its place, and a bar for every request
+with what filled the context. A click on a colour opens what is in it, a click
+on a band under the bars goes to that turn, and the signs above say where the
+prompt was sent again, the context was compacted or a tool failed. Under the
+bars is the chosen request: what came in with it, or everything it held.
 
 **The switcher** (key `` ` ``) lists the factories and the members of the one
 picked, each with its latest work.
@@ -1592,6 +1600,7 @@ slow-down point, the tasks started at once, and every change with its time.
 | `J`, `K` | the next or previous task of the list |
 | `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
 | `F` | on Chat, the chat alone, and back |
+| `←`, `→` | on the bars of a member's Analytics, the request before or after; with Shift the turn |
 | `/` | finds a task; on All factories a factory |
 | `,` | Settings |
 | `G` then `H` | All factories |
