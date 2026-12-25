@@ -11,6 +11,8 @@ import (
 const treeJS = `
 function h(tag, props, ...kids) { return { tag, props: props || {}, kids: kids.flat(Infinity).filter((k) => k != null && k !== false) }; }
 function icon() { return null; } const I = {};
+// The marks of the look: they carry no words, so the tests leave them out.
+function glyph() { return null; } function ring() { return null; } function seatRing() { return null; }
 function all(n, ok, out = []) { if (n && typeof n === 'object') { if (ok(n)) out.push(n); n.kids.forEach((k) => all(k, ok, out)); } return out; }
 function text(n) { return n && typeof n === 'object' ? n.kids.map(text).join('') : String(n); }
 `
@@ -22,40 +24,51 @@ func viewsJS(t *testing.T, src string) string {
 	if v == "" {
 		t.Fatal("the page has no VIEWS")
 	}
-	return v + "\n" + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewSwitch") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
+	marks := regexp.MustCompile(`(?m)^const VIEW_ICON = .*$`).FindString(src)
+	if marks == "" {
+		t.Fatal("the page has no VIEW_ICON")
+	}
+	return v + "\n" + marks + "\nconst itemsOf = () => [], lead = () => '', loadItem = () => {};\n" + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewButton") + fn(t, src, "viewSwitch") + fn(t, src, "firstShown") + fn(t, src, "lineOrder") + fn(t, src, "openHolds") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
 }
 
-// The switch beside the team's name has the words Tasks, Chat, Board and
-// Analytics, marks the chosen one, and a click on it changes the
-// view and the address.
+// allViews is every way to a view: the heading over the tasks, and the rows
+// of the sidebar.
+const allViews = `
+const viewButtons = () => all(h('div', null, viewButton(VIEWS[0], 'sb-title', 'Tasks'), viewSwitch()), (n) => n.tag === 'button');
+const marks = () => viewButtons().map((b) => b.props['data-view'] + '=' + b.props['aria-pressed']).join(',');
+const goTo = (id) => viewButtons().find((b) => b.props['data-view'] === id).props.onclick();
+`
+
+// The sidebar has the views Chat, Board and Analytics as rows, and Tasks as
+// the heading over the tasks; it marks the chosen one, and a click on one
+// changes the view and the address.
 func TestTheViewSwitchHasWordsAndMarksTheView(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + viewsJS(t, src) + `
+	js := treeJS + viewsJS(t, src) + allViews + `
 let draws = 0, pushed = [], boards = 0;
 function render() { draws++; }
 function loadBoard() { boards++; }
 const location = { pathname: '/f/team', search: '' };
 function syncAddress(push) { pushed.push(address() + (push ? ' push' : '')); }
-const S = { view: 'factory', fid: 'team', m: 'lead', open: { lead: 'T-3' }, mode: 'tasks' };
-const marks = () => all(viewSwitch(), (n) => n.tag === 'button').map((b) => text(b) + '=' + b.props['aria-pressed']).join(',');
+const S = { view: 'factory', fid: 'team', m: 'lead', open: { lead: 'T-3' }, items: { 'T-3': {} }, mode: 'tasks' };
 const sw = viewSwitch();
-console.log(sw.props.role + ' ' + sw.props['aria-label'] + ' | ' + marks());
-all(sw, (n) => n.tag === 'button' && text(n) === 'Chat')[0].props.onclick();
-console.log(S.mode + ' ' + draws + ' ' + pushed.join(';') + ' | ' + marks());
-all(viewSwitch(), (n) => n.tag === 'button' && text(n) === 'Board')[0].props.onclick();
-console.log(S.mode + ' ' + boards + ' ' + pushed[1] + ' | ' + marks());
-all(viewSwitch(), (n) => n.tag === 'button' && text(n) === 'Tasks')[0].props.onclick();
-console.log(S.mode + ' ' + pushed[2]);
+console.log(sw.props.role + ' ' + sw.props['aria-label'] + ' | ' + sw.kids.map(text).join(',') + ' | ' + marks());
+goTo('chat'); console.log(S.mode + ' ' + draws + ' ' + pushed.join(';') + ' | ' + marks());
+goTo('board'); console.log(S.mode + ' ' + boards + ' ' + pushed[1] + ' | ' + marks());
+goTo('tasks'); console.log(S.mode + ' ' + pushed[2]);
 `
 	got := strings.Split(node(t, js), "\n")
 	want := []string{
-		"group View | Tasks=true,Chat=false,Board=false,Analytics=false",
-		"chat 1 /f/team?m=lead&open=T-3&view=chat push | Tasks=false,Chat=true,Board=false,Analytics=false",
-		"board 1 /f/team?m=lead&open=T-3&view=board push | Tasks=false,Chat=false,Board=true,Analytics=false",
+		"group View | ChatC,BoardB,AnalyticsA | tasks=true,chat=false,board=false,analytics=false",
+		"chat 1 /f/team?m=lead&open=T-3&view=chat push | tasks=false,chat=true,board=false,analytics=false",
+		"board 1 /f/team?m=lead&open=T-3&view=board push | tasks=false,chat=false,board=true,analytics=false",
 		"tasks /f/team?m=lead&open=T-3 push",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if !strings.Contains(fn(t, src, "sideTasks"), "viewButton(VIEWS[0], 'sb-title', 'Tasks'") {
+		t.Error("the heading over the tasks does not open Tasks")
 	}
 }
 
@@ -83,36 +96,29 @@ console.log(out.join(' '));
 	}
 }
 
-// The chat panel's own header keeps a full-screen button in both views. A
-// click changes the view, the switch's mark and the address, and keeps the
-// typed text, which lives in S.drafts.
-func TestTheChatHeaderHasAFullScreenButton(t *testing.T) {
+// The Board's panel has a full-screen button. A click opens the same chat in
+// the Chat view, with its mark and address, and keeps the typed text, which
+// lives in S.drafts. The Chat view is that chat already, so it has none.
+func TestTheBoardsChatOpensFullScreen(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + viewsJS(t, src) + `
+	js := treeJS + viewsJS(t, src) + allViews + `
 function render() {}
 const location = { pathname: '/f/team', search: '' };
 let addr = '';
 function syncAddress() { addr = address(); }
-const S = { view: 'factory', fid: 'team', m: 'builder', open: {}, mode: 'tasks', drafts: { builder: 'half a sentence' } };
-const mark = () => all(viewSwitch(), (n) => n.props['aria-pressed'] === 'true').map(text).join();
-const out = [];
-for (let i = 0; i < 2; i++) {
-  const b = fullButton(S.mode === 'chat');
-  out.push(b.props.id + ' "' + b.props.title + '"');
-  b.props.onclick();
-  out.push(S.mode + ' ' + mark() + ' ' + addr + ' ' + S.drafts.builder);
-}
-console.log(out.join('\n'));
+const S = { view: 'factory', fid: 'team', m: 'builder', open: {}, mode: 'board', drafts: { builder: 'half a sentence' } };
+const b = fullButton();
+console.log(b.props.id + ' "' + b.props.title + '"');
+b.props.onclick();
+console.log(S.mode + ' ' + marks() + ' ' + addr + ' ' + S.drafts.builder);
 `
 	want := `chat-full "Full screen"
-chat Chat /f/team?m=builder&view=chat half a sentence
-chat-full "Back to tasks"
-tasks Tasks /f/team?m=builder half a sentence`
+chat tasks=false,chat=true,board=false,analytics=false /f/team?m=builder&view=chat half a sentence`
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	if !strings.Contains(fn(t, src, "chatPane"), "fullButton(full)") {
-		t.Error("the chat panel's header has no full-screen button")
+	if !strings.Contains(fn(t, src, "panelWho"), "own ? own.tail || null : fullButton()") {
+		t.Error("the Board's panel has no full-screen button")
 	}
 }
 
@@ -125,35 +131,39 @@ console.log([null, 'on', 'fixed', 'noroom', 'held', 'off'].map((s) => s ? s + '=
 	if got := node(t, js); got != "none=false on=false fixed=false noroom=false held=true off=true" {
 		t.Fatalf("got %s", got)
 	}
-	if !strings.Contains(fn(t, src, "viewFactory"), "scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign'") {
+	if !strings.Contains(fn(t, src, "headBar"), "scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign'") {
 		t.Error("the top bar does not ask scaleShown before it draws the sign")
 	}
 }
 
-// The top bar: the switch right after the team's name, no icon buttons and
-// no address pill, and the right side in the owner's order.
-func TestTheTopBarOrder(t *testing.T) {
+// The header of a page: where you are on the left, then what needs a look,
+// then Auto, the spend and Rebuild, always at the same place. The sidebar
+// holds the rest: the team's name, the views, the tasks, and at its foot
+// All factories and Settings.
+func TestTheHeaderAndTheSidebarsOrder(t *testing.T) {
 	src := pageScript(t)
 	for _, gone := range []string{"Show or hide the list", "Show or hide the chat", "'Chat full screen'", "S.chatFull", "S.showList", "S.showChat"} {
 		if strings.Contains(src, gone) {
 			t.Errorf("the page still has %q", gone)
 		}
 	}
-	vf := fn(t, src, "viewFactory")
-	hdr := vf[strings.Index(vf, "h('header'"):strings.Index(vf, "h('nav'")]
-	if strings.Contains(hdr, "class: 'addr") || strings.Contains(hdr, "location.host") {
-		t.Error("the team's top bar still has the address pill")
-	}
-	order := []string{"f.name, icon(I.down", "viewSwitch()", "h('div', { style: 'flex: 1' })", "ownerSign(f),", "id: 'held-line'", "id: 'auto-toggle'", "money(f.spend) + ' today'", "appButton(),", "'aria-label': 'Settings'"}
-	at := -1
-	for _, w := range order {
-		i := strings.Index(hdr, w)
-		if i < 0 {
-			t.Fatalf("the top bar lacks %q", w)
+	for name, order := range map[string][]string{
+		"headBar": {"'aria-label': 'Where you are'", "h('div', { style: 'flex: 1' })", "lateSign(f),", "id: 'scale-sign'", "id: 'held-line'", "id: 'auto-toggle'", "id: 'spend-open'", "appButton()"},
+		"sideBar": {"id: 'fac-switch'", "ownerSign(f),", "jumpBox(),", "viewSwitch()", "sideTasks(),", "id: 'go-home'", "id: 'open-settings'"},
+	} {
+		body, at := fn(t, src, name), -1
+		if strings.Contains(body, "location.host") {
+			t.Errorf("%s shows the page's address", name)
 		}
-		if i < at {
-			t.Errorf("%q is out of order", w)
+		for _, w := range order {
+			i := strings.Index(body, w)
+			if i < 0 {
+				t.Fatalf("%s lacks %q", name, w)
+			}
+			if i < at {
+				t.Errorf("%s: %q is out of order", name, w)
+			}
+			at = i
 		}
-		at = i
 	}
 }

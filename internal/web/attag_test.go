@@ -50,7 +50,7 @@ console.log([0, 61, 125].map((s) => { NOW = Date.parse('2026-12-23T12:00:00Z') +
 // and it moves no task in the list.
 func TestWhatATaskWaitsForComesBeforeWhoWorks(t *testing.T) {
 	src := pageScript(t)
-	js := atTagJS(t, src) + fn(t, src, "lineOrder") + `
+	js := atTagJS(t, src) + fn(t, src, "lineOrder") + fn(t, src, "waitsOnYou") + `
 const cases = [
   { state: 'waiting', atWork: copy }, { state: 'waiting', wait: 'lead', atWork: copy },
   { state: 'open', stuck: true, atWork: copy }, { state: 'open', phase: 'backlog', atWork: copy },
@@ -68,32 +68,26 @@ console.log(lineOrder(items).map((i) => i.id + ' ' + slOf(i)[0]).join(', '));
 	}
 }
 
-// The list and the open task draw the list's line, so they name the same
-// one; the pills hold the same tasks; a long tag is cut and the id stays.
+// The list marks who is at work at the end of a task's row (a member's ring,
+// or the check's own words) with the whole tag in the row's hint, and the
+// open task names the same one: both take the list's line.
 func TestTheListAndTheOpenTaskShowWhoIsAtWork(t *testing.T) {
 	src := pageScript(t)
-	js := listJS(t, src) + `
-slOf = (it) => [it.atWork ? workTag(it.atWork) : 'Open', '#fff', '#000'];
-` + fn(t, src, "workTag") + `
-lists.lead = [{ id: 'T-2', state: 'open', atWork: { kind: 'member', name: 'Builder-2', stage: 'build' } }, { id: 'T-1', state: 'open' }];
-const pane = press('Open');
-console.log(pills(pane) + ': ' + rows(pane));
-const row = all(pane, (n) => n.attrs['data-item'] === 'T-2')[0].kids[0];
-console.log(row.kids.map((k) => k.kids[0] + (/flex: none/.test(style(k)) ? ' stays' : '') +
-  (/min-width: 0/.test(style(k)) && /\bellip\b/.test(k.attrs.class || '') ? ' cut, title ' + k.attrs.title : '')).join(' | '));
+	js := openListJS(t) + `
+seatRing = (m, copy) => 'ring of ' + (copy || m.name); MS[1].copies = [{ name: 'builder-2', displayName: 'Builder-2' }];
+const run = (id, atWork) => Object.assign(task(id, 'lead', 'open', 'running'), { atWork });
+S.fac.items = [run('T-1', { kind: 'member', name: 'Builder-2', stage: 'build' }), run('T-2', { kind: 'check' }), run('T-3', { kind: 'merge' }), run('T-4', null)];
+for (const r of all(draw(), (n) => n.attrs['data-item'])) console.log(r.attrs['data-item'], all(r, (n) => n.attrs.class === 'sb-end').map(words).join() || '-');
 `
-	js = strings.Replace(js, "const slOf = ", "let slOf = ", 1)
-	want := "[Open] All Waiting Backlog Done: T-2 T-1\n" +
-		"T-2 stays | Builder-2 · build cut, title Builder-2 · build"
+	want := "T-1 ring of builder-2\nT-2 checking\nT-3 merging\nT-4 -"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	// On a narrow window the pane itself must not grow to the long tag.
-	if !strings.Contains(fn(t, src, "listPane"), "max-width: 320px; min-width: 0;") {
-		t.Error("the list pane can grow past the window")
+	if row := fn(t, src, "taskRow"); !strings.Contains(row, "slOf(it)[0]") || !strings.Contains(row, "title: says.join(") {
+		t.Error("the row's hint lacks who is at work")
 	}
 	centre := fn(t, src, "centrePane")
-	for _, s := range []string{"sl = slOf(line || it)", "class: 'work-tag ellip', title: sl[0]"} {
+	for _, s := range []string{"sl = slOf(line || it)", "class: 'work-tag'"} {
 		if !strings.Contains(centre, s) {
 			t.Errorf("the open task lacks %q", s)
 		}

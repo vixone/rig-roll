@@ -7,7 +7,8 @@ import (
 
 // viewKeysJS is the page's key listener and view switch on a team's page
 // (T-234). press answers the view after a key, with "+new" for a new task,
-// "+addr" for a new history entry and "-" for a key the page leaves alone.
+// "+say" for the cursor in the message box, "+addr" for a new history entry
+// and "-" for a key the page leaves alone.
 func viewKeysJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
@@ -20,19 +21,22 @@ let keydown; const document = { addEventListener: (_, f) => { keydown = f; } };
 ` + keys + `
 let made = 0, pushed = 0, hit = false;
 const S = { view: 'factory', fid: 'team', m: 'lead', open: {}, mode: 'tasks' };
-const members = () => [], shownItems = () => [], newConversation = () => { made++; };
+const members = () => [], sideRows = () => [], newConversation = () => { made++; };
+let said = 0, focused = '';
+const focusSay = () => { said++; }, focusAfterDraw = (id) => { focused = id; };
 const render = () => {}, loadBoard = () => {}, anEnter = () => {}, syncAddress = (push) => { if (push) pushed++; };
 const press = (key, more) => {
-  const was = [made, pushed, S.mode]; hit = false;
+  const was = [made, pushed, S.mode]; hit = false; said = 0;
   keydown(Object.assign({ key, target: {}, preventDefault: () => { hit = true; } }, more));
-  return hit ? S.mode + (made > was[0] ? '+new' : '') + (S.mode !== was[2] && pushed > was[1] ? '+addr' : '') : '-';
+  return hit ? S.mode + (made > was[0] ? '+new' : '') + (said ? '+say' : '') + (S.mode !== was[2] && pushed > was[1] ? '+addr' : '') : '-';
 };
 const views = VIEWS.map((v) => v[0]);
 `
 }
 
-// T goes to Tasks from every other view and starts a task only there; C, B
-// and A go to their view and stay on it; F does nothing.
+// T goes to Tasks from every other view and starts a task only there; C goes
+// to Chat, and there puts the cursor in the message box; B and A go to their
+// view and stay on it; F does nothing.
 func TestKeysGoToTheFourViews(t *testing.T) {
 	js := viewKeysJS(t) + `
 for (const k of ['t', 'T', 'c', 'b', 'a', 'f']) console.log(k, views.map((v) => { S.mode = v; return press(k); }).join(' '));
@@ -40,7 +44,7 @@ S.mode = 'board'; console.log(press('t'), press('t'));
 `
 	want := "t tasks+new tasks+addr tasks+addr tasks+addr\n" +
 		"T tasks+new tasks+addr tasks+addr tasks+addr\n" +
-		"c chat+addr chat chat+addr chat+addr\n" +
+		"c chat+addr chat+say chat+addr chat+addr\n" +
 		"b board+addr board+addr board board+addr\n" +
 		"a analytics+addr analytics+addr analytics+addr analytics\n" +
 		"f - - - -\n" +
@@ -66,29 +70,32 @@ console.log(out.join(''), S.mode, made);
 	}
 }
 
-// A "/" on a view with no chat box leaves a focus waiting; changing the view
-// drops it, so the cursor does not land in a message box.
+// "/" puts the cursor in the box that jumps to a task, on every view; a
+// focus that waits is dropped when the view changes, so the cursor does not
+// land in a message box.
 func TestChangingViewPutsNoCursorInABox(t *testing.T) {
 	js := viewKeysJS(t) + `
+console.log(views.map((v) => { S.mode = v; focused = ''; return press('/') + ':' + focused; }).join(' ') + ' ' + S.sideOpen);
 S.mode = 'board'; S.focusNext = 'say'; press('c'); console.log(S.mode + ' [' + S.focusNext + ']');
 `
-	if got, want := node(t, js), "chat []"; got != want {
+	if got, want := node(t, js), "tasks:jump chat:jump board:jump analytics:jump true\nchat []"; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
 
-// Each view button names its key, with no new word on the button, and the
+// Each view button shows its key and names it for a screen reader, and the
 // list in Settings says what the keys do.
 func TestViewKeysAreNamed(t *testing.T) {
 	js := viewKeysJS(t) + `
-console.log(viewSwitch().kids.map((b) => [text(b), b.props.title, b.props['aria-keyshortcuts']].join('|')).join(', '));
-for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T', 'C', 'B', 'A', 'F'].includes(key)) console.log(key + ': ' + does); }
+console.log([viewButton(VIEWS[0], '', 'Tasks')].concat(viewSwitch().kids).map((b) => [text(b), b.props.title, b.props['aria-keyshortcuts']].join('|')).join(', '));
+for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T', 'C', 'B', 'A', '/', 'F'].includes(key)) console.log(key + ': ' + does); }
 `
-	want := "Tasks|Tasks (T)|T, Chat|Chat (C)|C, Board|Board (B)|B, Analytics|Analytics (A)|A\n" +
+	want := "Tasks|Tasks (T)|T, ChatC|Chat (C)|C, BoardB|Board (B)|B, AnalyticsA|Analytics (A)|A\n" +
 		"T: Go to Tasks; on Tasks, start a new task with the Lead\n" +
-		"C: Go to Chat\n" +
+		"C: Go to Chat; on Chat, write a message\n" +
 		"B: Go to Board\n" +
-		"A: Go to Analytics"
+		"A: Go to Analytics\n" +
+		"/: Find a task (on All factories: a factory)"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
