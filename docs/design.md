@@ -478,8 +478,21 @@ on a card in a team with no Lead. A No the owner gave before still ends it.
 A task at its report or merge needs no stage and goes on as it is.
 Format 4 (`laneupgrade.go`) carried over the three names every team had
 before, planning, building and reviewing; the moves logs keep them, and the
-Flow page and the retro count them for the first stage of that kind. Both
-count as sent back a move from a review stage or merging to an implement stage.
+Flow page and the retro count them for the first stage of that kind.
+
+**Sent back (T-246, `sentback.go`).** The Flow page, `team_read` and the retro
+count two kinds of moves back to an implement stage, read from the moves log, so
+past periods come out too. *Sent back by the review's verdict*: the task left a
+review or verify stage for it, straight, after waiting on the Lead or the owner,
+or through the merge's lane within five seconds (a clash fix the review did not
+approve). *Sent back for a clash with merged work*: the move's reason says a
+clash or a merge conflict is being fixed, whichever lane it was found in. Neither
+counts a task the Lead or the owner sent back on their own: the Lead's judgment
+of the criteria, the way he chose, an answered card or a move by hand; nor the
+way back from the merge after a failed check. A clash found while the task is
+in the implement stage already moves nothing and is not counted. Logs from
+before T-246 may hold no trace of a route card that auto mode answered while the
+task waited on the Lead; such a send-back counts as a verdict there.
 
 What else says where a task is follows from the lane:
 
@@ -1225,6 +1238,9 @@ about an existing item. The engine then walks the factory's blueprint:
    the stage takes in (`inputs`) and what its hand-over must contain
    (`outputs`); a stage that sets none gets the brief without them.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
+   When another message reaches the member (not the Lead) after it has said
+   something, the hand-over is that text, a line from rig-roll saying that
+   what follows counts, and all it said after.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
@@ -2325,8 +2341,10 @@ template with highest N (N = 1: lowest 1 too).
      version the provider refuses (not a spent limit, an overload or a lost
      sign-in) is left for a day and the seat goes back to the one before. When
      that moves it from one sign-in or key to another, the activity names
-     both, since a key costs extra. A model picked by hand ends the line. The server has Pi fetch its list
-     once a day (`pi update --models`).
+     both, since a key costs extra. A model picked by hand ends the line. A
+     line picked by hand that starts on a paid key, while the owner is signed
+     in to the maker's subscription, is said there too (T-241). The server has
+     Pi fetch its list once a day (`pi update --models`).
    - A member of a team made before this gets its tier's model when one is
      set, and otherwise the default `--model`. Its seats can take a line on
      the Team models page.
@@ -2557,7 +2575,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   queue, whatever came after it, also when a restart cut it. It gets: the
   Flow figures since the last retro and for the period before (the first
   retro has one period, all time); the tasks sent back in the period whose
-  send-backs so far are more than one; the last retro's proposals, each with
+  send-backs so far are more than one, with how many by the review's verdict and
+  how many for a clash; the last retro's proposals, each with
   its figure and the owner's answer; what the owner refused in any earlier
   retro; each seat's size and model and the check command; and the notes to
   clean up (below).
@@ -2631,8 +2650,21 @@ know neither.
 
 - **Setting up.** The *Phone* button on All factories opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
-  and what is wrong. The code has six digits, works once, for 10 minutes and
-  until 5 wrong tries. The owner sends it to the bot.
+  and what is wrong. The button's dot is grey with no bot, amber with "Phone:
+  not paired yet" while a saved bot is not paired, green once paired, and red
+  on a problem. The steps follow BotFather (Start, `/newbot`, a name, a
+  username ending in "bot", a token like
+  `123456789:AAExampleLetters`). Each chat has two plain links that
+  open in a new tab: Telegram (`https://t.me/BotFather`,
+  `https://t.me/<bot>`) and, for a computer without the app, Telegram Web
+  (`https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DBotFather`),
+  with how to sign in there and where to find an already made token. The code
+  has six digits, works once, for 10 minutes and until 5 wrong tries. While it
+  is shown the bot's links carry it (`?start=<code>`, in Telegram Web
+  `%26start%3D<code>`), so pressing Start sends `/start <code>`; the owner may
+  also send the six digits alone as an ordinary message, which the window
+  says, since Telegram has no pair button. Pairing saves the Telegram account, not a device,
+  so it may be done on the computer.
 - **Who is answered.** Only the paired user in his private chat. A stranger,
   a group and an unpaired phone get nothing and reach no Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the
