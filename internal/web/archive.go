@@ -12,6 +12,6 @@ func (s *Server) archived(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		return
 	}
-	items, total := f.Archived(r.URL.Query().Get("words"), olderShown)
+	items, total := f.Older(r.URL.Query().Get("words"), olderShown)
 	reply(w, 200, map[string]any{"items": items, "total": total})
 }

@@ -99,6 +99,10 @@ type Item struct {
 	// (goal.go).
 	Goal   *Goal  `json:"goal,omitempty"`
 	PartOf string `json:"partOf,omitempty"`
+	// Of a piece: all that was spent on it, over every try. View is a goal
+	// view on a copy of an archived goal, never saved (goalview.go).
+	PieceSpent float64   `json:"pieceSpent,omitempty"`
+	View       *GoalView `json:"view,omitempty"`
 	// Of a goal: all that was spent on it, and until when it rests at the
 	// account's limit (goallimits.go).
 	GoalSpent float64 `json:"goalSpent,omitempty"`
@@ -252,6 +256,10 @@ type ItemSummary struct {
 	Archived bool `json:"archived,omitempty"`
 	// Schedule is the schedule that opened the task.
 	Schedule string `json:"schedule,omitempty"`
+	// PartOf is the goal a piece stands inside; Goal what a goal shows of
+	// its pieces (goalview.go).
+	PartOf string    `json:"partOf,omitempty"`
+	Goal   *GoalView `json:"goal,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
@@ -335,6 +343,7 @@ func (f *Factory) saveItem(it *Item) {
 	}
 	f.writeMoves(it)
 	f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})
+	f.tellGoal(it)
 	f.changed()
 }
 
@@ -353,6 +362,9 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	c.moves = nil
 	c.Active = f.activeOf(it)
 	c.Stuck = f.stuckOf(it)
+	if it.Archived {
+		c.View = f.goalView(it) // it has no line in the list that holds it
+	}
 	c.Blocks = append([]Block(nil), it.Blocks...)
 	c.Edits = append([]Edit(nil), it.Edits...)
 	c.Needs = append([]string(nil), it.Needs...)
@@ -1796,7 +1808,7 @@ func (f *Factory) Summary() Summary {
 	convs := f.archN
 	s.Done, s.Older = f.archN, f.archN
 	for _, it := range f.items {
-		if it.Kind != "conversation" {
+		if it.Kind != "conversation" || f.inGoal(it) {
 			continue
 		}
 		convs++

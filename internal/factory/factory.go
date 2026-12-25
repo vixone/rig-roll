@@ -589,7 +589,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
-	f.archN = len(f.archivedIDs())
+	f.archN = len(f.archivedIDs()) - f.archivedPieces()
 	f.tidyAtOpen()
 	f.seatLanes()
 	f.tellGoneStages()
