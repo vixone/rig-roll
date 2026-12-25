@@ -265,6 +265,20 @@ worktrees with uncommitted changes; Cancel has the focus.
 - Every open tab drops the card through the hub's stream; a tab on the
   removed factory goes to the hub page and says it was removed.
 
+**A crew (T-267).** *Make a crew* on a team's card, or in New factory, makes a
+second team beside it from a name and a template. rig-roll clones the branch
+the team's folder is on, at its last commit, into the projects folder
+(`Slug(name)`, `-2` and on when taken), removes the clone's `origin` so that
+the crew cannot send or push into the first folder, makes the team there on
+the Lead's model maker, gives it the first team's check command and links the
+two with *What the Lead hands over* (8.3). The first folder is never changed.
+A step that fails leaves no clone, team or link. Refused in plain words: a
+team on a server, held or not started, a research team or template, no git, no
+commit, a detached HEAD, a folder inside a repository, committed `.rig-roll`
+files (they would replace the picked template). Removing a crew is as for any
+team; the window says that the clone stays. The code is
+`internal/hub/crew.go`, the routes `GET` and `POST /api/f/{id}/crew`.
+
 ### 4.3 Files
 
 Server-wide, in `~/.rig-roll/`:
@@ -2176,6 +2190,8 @@ the card where the owner starts to the card where he ends.
     or close it. A task their team goes on with clears the trouble.
   - Removing the link cancels what has not gone yet; what is there comes back.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
+  - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
+    team on a clone of its folder, with *Ask me first*.
 
 ### 8.4 Slice 5: schedules
 

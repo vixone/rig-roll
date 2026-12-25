@@ -4400,7 +4400,7 @@ function viewNewFactory() {
       nf.busy ? null : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two.',
           'For example: research note-taking apps and write up what we should copy', 'Working out a team'),
-        h('button', { class: 'gbtn', onclick: () => { nf.mode = 'form'; render(); }, style: 'align-self: flex-start' }, 'Pick a template or import a folder'))
+        h('button', { class: 'gbtn', onclick: () => { nf.mode = 'form'; render(); }, style: 'align-self: flex-start; white-space: normal; height: auto; min-height: 36px; padding-block: 6px' }, 'Pick a template or import a folder'))
       : h('div', { style: 'display: flex; flex-direction: column; gap: 18px' },
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
