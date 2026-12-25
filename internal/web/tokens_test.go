@@ -14,7 +14,7 @@ import (
 func TestEveryColourIsAToken(t *testing.T) {
 	raw := regexp.MustCompile(`#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(`)
 	all := string(page)
-	open, end := strings.LastIndex(all, ":root{"), strings.Index(all, "</style>")
+	open, end := strings.LastIndex(all, ":root{\n"), strings.Index(all, "</style>")
 	if open < 0 || end < open {
 		t.Fatal("the page's style does not start with its tokens")
 	}
@@ -32,7 +32,7 @@ func TestEveryColourIsAToken(t *testing.T) {
 	src = regexp.MustCompile(`(?s)\nconst ROLES = \{.*?\n\};`).ReplaceAllString(src, "")
 	src = regexp.MustCompile(`\nconst (EXTRA|LINK_COLOURS|AN_CATS|SEAT_FILLS) = .*`).ReplaceAllString(src, "")
 	for _, line := range strings.Split(src, "\n") {
-		if m := raw.FindString(line); m != "" && !strings.HasPrefix(strings.TrimSpace(line), "//") && !strings.Contains(line, "const EV = {") {
+		if m := raw.FindString(line); m != "" && !strings.HasPrefix(strings.TrimSpace(line), "//") {
 			t.Errorf("the script has the colour %s: %.160s", m, strings.TrimSpace(line))
 		}
 	}

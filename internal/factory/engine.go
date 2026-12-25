@@ -27,6 +27,7 @@ type Run struct {
 	Request  string         `json:"request"`
 	Images   []string       `json:"images,omitempty"` // saved paths of pictures the owner sent with the request
 	Handover string         `json:"handover,omitempty"`
+	Work     string         `json:"work,omitempty"` // the last hand-over that is not a verdict (phonetasks.go)
 	From     string         `json:"from,omitempty"`
 	Visits   map[string]int `json:"visits"`
 	Paused   string         `json:"paused,omitempty"` // decision stopped declined closed blocked backlog
@@ -626,6 +627,16 @@ func (f *Factory) step(id string) (bool, error) {
 	}
 	switch r.Step {
 	case "start", "restart":
+		if r.Step == "start" && f.git && it.Branch == "" && f.st.Send != nil {
+			g := it.Gen
+			f.mu.Unlock()
+			f.takeIn(id)
+			f.mu.Lock()
+			if it.Run != r || stoppedByHand(it) || f.isClosed() || f.moved(it, g, "start of the task") {
+				f.mu.Unlock()
+				return false, nil
+			}
+		}
 		first := f.def.Blueprint.Root.Start
 		r.ShotAsked, r.ShotMissing = false, false
 		if r.Step == "start" && f.git {
@@ -945,6 +956,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Handover, r.From = reply, who
 		if r.Conflict == nil {
+			r.keepWork(m.Kind, reply)
 			r.clearMarks() // they judged the work before this hand-over
 		}
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: math.Round(r.Worked), Waited: r.Waited})
@@ -1221,6 +1233,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if text != "" {
 			// Nothing to judge: rig-roll writes the report itself.
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+			it.Report, _, _ = strings.Cut(text, "\n\n") // the rest points to the page
 			it.Summary = sum
 			f.advance(it, "merge", r.Stage)
 			f.saveItem(it)
@@ -1250,7 +1263,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
-		it.Summary = firstLine(reply)
+		it.Report, it.Summary = reply, firstLine(reply)
 		if !judge || !f.accept(it, reply) {
 			f.advance(it, "merge", r.Stage)
 		}
@@ -1292,7 +1305,7 @@ func (f *Factory) step(id string) (bool, error) {
 				it.Merging = true // no move while the merge runs (rule e)
 				f.tellItem(it)
 				f.mu.Unlock()
-				err := worktree.Merge(f.Project, it.Branch)
+				into, err := f.mergeTask(it.ID, it.Branch)
 				f.mu.Lock()
 				it.Merging = false
 				var ce *worktree.ConflictError
@@ -1308,13 +1321,14 @@ func (f *Factory) step(id string) (bool, error) {
 					f.mu.Unlock()
 					return false, nil
 				}
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. %s", it.Branch, r.Base, f.sentWords(into)), At: now()})
 				it.Summary = "Merged into " + r.Base + "."
 				r.Skipped = nil
 				it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				f.finish(it, EndMerged)
 				f.dropWork(it)
 				f.saveItem(it)
+				f.kickSend()
 				f.mu.Unlock()
 				return false, nil
 			case "no":

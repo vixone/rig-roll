@@ -57,6 +57,13 @@ type Item struct {
 	Schedule string `json:"schedule,omitempty"`
 	Due      string `json:"due,omitempty"`
 	Failed   bool   `json:"failed,omitempty"`
+	// The phone (phonetasks.go): PhoneRef names the message that made the
+	// task, News says its end has not been told, NewsCard is the card it was
+	// last told to wait on. Report is the short report of its end.
+	PhoneRef string `json:"phoneRef,omitempty"`
+	News     bool   `json:"news,omitempty"`
+	NewsCard string `json:"newsCard,omitempty"`
+	Report   string `json:"report,omitempty"`
 	// MergeCommit is the owner's branch head right after rig-roll merged.
 	MergeCommit string `json:"mergeCommit,omitempty"`
 	// Ended is how a finished task ended (EndMerged, EndRefused, ...), so
@@ -1115,6 +1122,27 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 		d.Result = out
 	}
+	if d.Kind == "diverged" || d.Kind == "refused" {
+		// As for a retro: the sending first, then the answer (send.go).
+		if d.doing {
+			f.mu.Unlock()
+			return errors.New("Your answer to this card is being carried out now.")
+		}
+		d.doing = true
+		kind := d.Kind
+		f.mu.Unlock()
+		out, err := f.sendAnswer(kind, answer, text)
+		f.mu.Lock()
+		d.doing = false
+		if err != nil {
+			why := sentence(err.Error()) + " The card stays open."
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This did not work: " + why, At: now()})
+			f.saveItem(it)
+			f.mu.Unlock()
+			return errors.New(why)
+		}
+		d.Result = out
+	}
 	if d.Kind == "look" {
 		if answer == "other" {
 			f.mu.Unlock()
@@ -1162,7 +1190,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	case "fold":
 		f.setState(it, "done")
 		deliver = foldDo
-	case "retro", "branches", "look":
+	case "retro", "branches", "look", "diverged", "refused":
 		f.setState(it, "done")
 		d.Used = true
 		it.Summary = d.Result

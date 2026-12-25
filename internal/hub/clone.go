@@ -26,6 +26,9 @@ type GitSource struct {
 	Branch    string `json:"branch,omitempty"`
 	Token     string `json:"token,omitempty"`     // https
 	DeployKey string `json:"deployKey,omitempty"` // ssh: the key itself
+	// SendTo turns "Send merged work to" on for the new team: a branch at
+	// the address. Empty, as it is unless the owner names one, is off.
+	SendTo string `json:"sendTo,omitempty"`
 }
 
 // CloneTarget is the folder address would be cloned into, or why it cannot be.
@@ -142,6 +145,11 @@ func (h *Hub) createFromGit(req CreateRequest) (_ *Created, failed error) {
 	if strings.HasPrefix(req.Branch, "-") || strings.ContainsFunc(req.Branch, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
 		return nil, fmt.Errorf("%q is not a branch name.", req.Branch)
 	}
+	if req.SendTo = strings.TrimSpace(req.SendTo); req.SendTo != "" {
+		if err := worktree.CheckBranchName(req.SendTo); err != nil {
+			return nil, err
+		}
+	}
 	secretName, secret, err := gitSecret(a, req.GitSource)
 	if err != nil {
 		return nil, err
@@ -203,6 +211,13 @@ func (h *Hub) createFromGit(req CreateRequest) (_ *Created, failed error) {
 		os.RemoveAll(kept)
 		if err := os.Rename(stage, kept); err != nil {
 			out.Notes = append(out.Notes, fmt.Sprintf("The team was made, but its git key could not be kept: %v.", err))
+		}
+	}
+	if req.SendTo != "" { // after the key has its place
+		if f := h.Factory(out.ID); f != nil {
+			if _, err := f.SetSendTo(req.SendTo); err != nil {
+				out.Notes = append(out.Notes, "The team was made, but sending merged work was not turned on: "+err.Error())
+			}
 		}
 	}
 	return out, nil
