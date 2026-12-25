@@ -299,6 +299,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .waits .met button{color:inherit}
 .waits .lost,.waits .lost button{color:var(--you)}
 .waits p.lost{margin:6px 0 0}
+.bcard.sel,.bcard.sel:hover,.bcard.sel:focus-within,.bfold.sel{outline:2px solid var(--accent);outline-offset:2px;background:var(--raised);scroll-margin:100px 8px 16px}
 .bcard select.moveto{position:absolute;right:7px;top:7px;max-width:calc(100% - 60px);height:22px;padding:0 4px;border-radius:5px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:11.5px;opacity:0}
 .bcard:hover select.moveto,.bcard:focus-within select.moveto{opacity:1}
 @media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}.bcard .blate{display:block}}
@@ -770,7 +771,7 @@ const S = {
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   schedules: null, sch: null,
   unfold: {}, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', findNext: '', later: false, older: null, listNo: 0
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
   lead: ['Lead', '#B69CFF', 'rgba(182,156,255,.14)', 'Tasks'],
@@ -882,7 +883,7 @@ function teamSwitched() {
   S.boxes[S.lastFid] = [S.drafts, S.atts];
   [S.drafts, S.atts] = S.boxes[S.fid] || [{}, {}];
   S.lastFid = S.fid; S.diffs = {}; S.scale = null; S.scaleDraft = {}; S.scaleAsk = null;
-  S.boardOpen = ''; S.boardAsk = null; S.boardFound = ''; S.findNext = ''; S.edit = null; S.flowFailed = false;
+  S.boardOpen = ''; S.boardAsk = null; S.boardFound = ''; S.boardSel = ''; S.findNext = ''; S.edit = null; S.flowFailed = false;
   S.otherOpen = false; S.otherText = ''; S.confirmMerge = ''; S.later = false; S.copySel = {}; S.critOpen = {}; S.openFiles = {};
   S.jump = ''; S.partsAll = false; S.moreOpen = false;
   if (was !== now) S.models = null;
@@ -1984,6 +1985,7 @@ document.addEventListener('keydown', (ev) => {
   if (S.settings && S.view === 'factory' && !S.switcher && !S.modal && ev.key >= '1' && ev.key <= '9' && members()[Number(ev.key) - 1]) { ev.preventDefault(); setMember(members()[Number(ev.key) - 1].name); return; }
   if (S.settings || S.switcher || S.modal || S.wire || S.tag) return;
   if (/^[w?\[\]]$/i.test(ev.key) && navKey(ev.key)) { ev.preventDefault(); return; }
+  if (S.view === 'factory' && S.mode === 'board' && boardKey(ev)) { ev.preventDefault(); return; }
   const k = ev.key.toLowerCase();
   let hit = true;
   if (S.view === 'home') {
@@ -2003,7 +2005,7 @@ document.addEventListener('keydown', (ev) => {
   if (S.mode === 'analytics' && (k === '0' || (k >= '1' && k <= '9' && ms[Number(k) - 1]))) anGo(k === '0' ? '' : ms[Number(k) - 1].name);
   else if (k >= '1' && k <= '9' && ms[Number(k) - 1]) pickMember(ms[Number(k) - 1].name);
   else if (k === '`' || k === '~') { S.switcher = true; S.swFid = S.fid; render(); }
-  else if ((k === 'j' || k === 'k') && shown.length) {
+  else if ((k === 'j' || k === 'k') && S.mode !== 'board' && shown.length) {
     const at = shown.findIndex((it) => it.id === curOpenId());
     const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : -1)))];
     openItem(next.member, next.id);
@@ -3231,8 +3233,8 @@ function boardCard(c, now, late) {
   const past = amber ? span(late * 60000) : '';
   // In the Backlog: how old its request is, and what was merged since.
   const wrote = Date.parse(c.written || ''), old = isNaN(wrote) ? '' : span(Math.max(0, now - wrote));
-  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : '') + (S.boardFound === c.id ? ' found' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
-    onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) { ev.preventDefault(); open(); } } },
+  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : '') + (S.boardFound === c.id ? ' found' : '') + (S.boardSel === c.id ? ' sel' : ''), tabindex: '0', 'data-card': c.id, 'data-stop': c.id, onfocusin: () => boardChoose(c.id), 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
+    onclick: open, onkeydown: (ev, el) => { if (ev.key === 'Enter' && ev.target === el) { ev.preventDefault(); open(); } } },
     h('div', { class: 'brow' },
       h('span', { class: 'mono', style: 'color: var(--soft)' }, c.id),
       h('span', { class: 'bage' + (amber ? ' late' : ''), title: amber ? 'Past ' + past + ' in this lane' : null }, ageText(c.since, now))),
@@ -3250,9 +3252,18 @@ function boardLane(col, now) {
   const rail = col.fold, open = !rail || !!S.boardUnfold[col.id];
   const yellow = col.id === 'owner', mine = yellow ? 0 : col.cards.filter(boardWaits).length;
   const n = h('span', { class: 'n' }, String(col.cards.length));
-  const fold = () => { S.boardUnfold[col.id] = !S.boardUnfold[col.id]; render(); };
-  if (!open) return h('button', { class: 'bfold', type: 'button', 'data-lane': col.id, 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold }, h('span', null, col.name), n);
-  const shown = col.kind === 'end' ? col.cards.filter((c, i) => i < BOARD_SHOWN || c.id === S.boardFound) : col.cards;
+  const fold = (ev) => {
+    const opened = S.boardUnfold[col.id] = !S.boardUnfold[col.id];
+    // Opened by key (a click with no pointer): one of its cards is chosen.
+    if (opened && ev && ev.detail === 0 && col.cards.length) {
+      S.findNext = S.boardSel = col.cards.some((c) => c.id === S.boardSel) ? S.boardSel : col.cards[0].id;
+      S.boardPad = S.boardSel !== S.boardOpen;
+    }
+    render();
+  };
+  const stop = 'lane:' + col.id;
+  if (!open) return h('button', { class: 'bfold' + (boardStop(S.boardSel) === stop ? ' sel' : ''), type: 'button', 'data-lane': col.id, 'data-stop': stop, 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold, onfocusin: () => boardChoose(stop) }, h('span', null, col.name), n);
+  const shown = col.kind === 'end' ? col.cards.filter((c, i) => i < BOARD_SHOWN || c.id === S.boardFound || c.id === S.boardSel) : col.cards;
   return h('section', { class: 'blane' + (col.cards.length ? '' : ' none') + (yellow && col.cards.length ? ' you' : ''), 'data-lane': col.id, 'aria-label': col.name },
     h('header', null,
       rail ? h('button', { class: 'bhead', type: 'button', 'aria-expanded': 'true', title: 'Fold ' + col.name, onclick: fold }, h('span', null, col.name), n)
@@ -3270,13 +3281,79 @@ function openBoardChat(c) {
   let who = lead();
   const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
   if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = c.id; S.boardFound = ''; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
 function closeBoardChat() {
   const id = S.boardOpen; S.boardOpen = ''; S.moreOpen = false; render();
   const el = id && document.querySelector('[data-card="' + id + '"]'); if (el) el.focus();
+}
+// The Board's keys go from stop to stop: a card that shows, or a folded lane.
+// S.boardSel is the chosen one, a card's id or 'lane:<id>'. boardStop is the
+// stop it shows at now: its lane's when that is folded, '' once it is gone.
+function boardStop(sel) {
+  if (!sel || sel.startsWith('lane:')) return sel || '';
+  const t = boardTask(sel);
+  if (!t) return '';
+  const folded = !S.boardUnfold[t.lane] && ((S.board && S.board.lanes) || []).some((l) => l.id === t.lane && l.fold);
+  return folded ? 'lane:' + t.lane : sel;
+}
+function boardEl(sel) { const stop = boardStop(sel); return stop ? document.querySelector('[data-stop="' + CSS.escape(stop) + '"]') : null; }
+// A focused stop is the chosen one; a folded lane keeps the card it holds.
+function boardChoose(stop) { if (boardStop(S.boardSel) !== stop) { S.boardSel = stop; render(); } }
+// boardNext is the stop an arrow reaches from at; lanes are each lane's stops
+// from the top. From no stop: the first card that waits on the owner, else the
+// first card, else the first folded lane.
+function boardNext(lanes, at, key) {
+  const i = lanes.findIndex((l) => l.lane === at || l.some((s) => s.id === at));
+  if (i < 0) {
+    const all = lanes.flat();
+    const first = all.find((s) => s.waits) || all.find((s) => !s.id.startsWith('lane:')) || all[0];
+    return first ? first.id : '';
+  }
+  // An unfolded lane has no stop of its own (j < 0): it counts from its top.
+  const j = lanes[i].findIndex((s) => s.id === at), top = j < 0 ? 0 : lanes[i][j].top;
+  if (key === 'ArrowUp' || key === 'ArrowDown') return lanes[i].length ? lanes[i][Math.max(0, Math.min(lanes[i].length - 1, j + (key === 'ArrowDown' ? 1 : -1)))].id : at;
+  const d = key === 'ArrowRight' ? 1 : -1;
+  for (let n = i + d; lanes[n]; n += d) if (lanes[n].length) return lanes[n].reduce((a, b) => (Math.abs(b.top - top) < Math.abs(a.top - top) ? b : a)).id;
+  return at;
+}
+// boardKey is the arrows, J and K, which choose a card, and Enter with no
+// button focused, which opens it. None moves or answers one. With a chat open
+// they act only from a card or lane, so a clicked chat keeps its arrows.
+function boardKey(ev) {
+  const t = ev.target, on = t.getAttribute && t.getAttribute('data-stop');
+  if (S.boardAsk || S.appOpen || S.linkPop || (S.boardOpen && !on)) return false;
+  if (ev.key === 'Enter') {
+    const el = t === document.body && boardEl(S.boardSel);
+    if (el) el.click();
+    return !!el;
+  }
+  const key = { j: 'ArrowDown', k: 'ArrowUp' }[ev.key.toLowerCase()] || (ev.key.startsWith('Arrow') && !ev.shiftKey ? ev.key : '');
+  if (!key) return false;
+  // A column, which may stack two lanes, is one line of stops; a folded lane is its own.
+  const lanes = Array.from(document.querySelectorAll('#board > .bcol, #board > .bfold'), (col) => {
+    const fold = col.getAttribute('data-stop'), lane = fold ? col : col.querySelector('.blane');
+    return Object.assign((fold ? [col] : Array.from(col.querySelectorAll('[data-stop]'))).map(
+      (el) => ({ id: el.getAttribute('data-stop'), top: el.getBoundingClientRect().top, waits: el.classList.contains('foryou') })), { lane: 'lane:' + lane.getAttribute('data-lane') });
+  });
+  const at = boardStop(S.boardSel), next = boardNext(lanes, at, key);
+  if (!next) return false;
+  if (next !== at) S.boardSel = next;
+  // Only a key makes room beside an open chat: focus comes before a click, and
+  // lanes that moved then would take the card from under the pointer.
+  S.findNext = next; S.boardFound = ''; S.boardPad = next !== S.boardOpen; render();
+  return true;
+}
+// keepChosen runs a draw while a stop has the focus. morph reuses nodes by
+// place, so the focus goes back to the chosen one, not scrolled, or leaves.
+function keepChosen(drawIt) {
+  const a = document.activeElement, had = a && a.getAttribute && a.getAttribute('data-stop');
+  drawIt();
+  if (!had) return;
+  const el = boardEl(S.boardSel);
+  if (el) el.focus({ preventScroll: true }); else if (document.activeElement === a) a.blur();
 }
 // boardAskBox asks before a move: which task a card into Blocked waits for,
 // or whether to stop a member's stage.
@@ -3455,8 +3532,8 @@ function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardColumns(S.board) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
-    // An open chat panel lies over the board: a found card scrolls clear of it.
-    h('div', { id: 'board', role: 'region', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && S.boardFound ? '; padding-right: 440px; scroll-padding-right: 436px' : '') },
+    // An open chat panel lies over the board: a card found or reached by key scrolls clear of it.
+    h('div', { id: 'board', role: 'region', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && (S.boardFound || S.boardPad) ? '; padding-right: 440px; scroll-padding-right: 436px' : '') },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: var(--mute)' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 420px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-left: 1px solid var(--edge); background: var(--bg); box-shadow: -12px 0 32px var(--shade)' },
       // Two rows, then the chat (T-112): the task, and the copy on it.
@@ -6688,9 +6765,10 @@ function keyRows() {
     ['1 to 9', 'Open that member\'s chat (in the switcher: that member of the team shown; on All factories: that factory; on Analytics: that seat, and 0 the team)'],
     ['`', 'Open or close the factory and member switcher'],
     ['↑ ↓', 'In the switcher: the team above or below'],
+    ['↑ ↓ ← →', 'On the Board: choose a card; Enter opens it, or a folded lane'],
     ['[ / ]', 'Go to the previous or next team, in the same view'],
     ['W', 'Open what waits on you; again for the next one'],
-    ['J / K', 'Open the next or previous item in the list'],
+    ['J / K', 'Open the next or previous item in the list (on the Board: the card below or above)'],
     ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'],
     ['C', 'Go to Chat; on Chat, write a message'],
     ['F', 'On Chat, full screen: only the chat, without the tasks and the team; again to bring them back'],
@@ -6769,7 +6847,7 @@ function draw() {
     S.modal === 'keys' ? viewKeys() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
-  keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
+  keepChosen(() => keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); }));
   fitBoxes();
   planPlace();
   anAfter();
@@ -6787,8 +6865,8 @@ function draw() {
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // An item opened from home or a notification is scrolled into view in the list.
   if (S.reveal) { const li = document.querySelector('[data-item="' + CSS.escape(S.reveal) + '"]'); if (li) { li.scrollIntoView({ block: 'nearest' }); S.reveal = ''; } }
-  // The card a checklist's number asked for.
-  if (S.findNext) { const el = document.querySelector('[data-card="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
+  // The card a checklist's number asked for, or the stop an arrow reached.
+  if (S.findNext) { const el = document.querySelector('[data-stop="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   // A picker that just opened puts the focus on its chosen line.

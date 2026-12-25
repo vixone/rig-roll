@@ -1591,6 +1591,12 @@ not dragged. A card opens the chat on its task in a panel at the right (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
 with the time, the short model, the context, More and Full screen, which opens the chat alone
 in the Chat view. The feed shows only that copy.
+The arrows, and `J` and `K`, choose a card (T-237): up and down in its column
+(two lanes stacked count as one), left and right to the card nearest in height
+in the column beside it. A folded lane is one stop, an empty open one none; the
+first press takes the first card that waits on the owner. `Enter` opens the
+card's chat or unfolds the lane, `Esc` closes the chat and returns to the card,
+and a redraw keeps the choice. No key moves or answers a card.
 
 **Analytics.** Figures for a period and for the team or one seat. A strip of six
 figures, the spend for each day by seat, the seats, where the time goes lane by
@@ -1620,7 +1626,8 @@ slow-down point, the tasks started at once, and every change with its time.
 | `` ` `` | opens or closes the switcher; in it the arrows and `1` to `9` choose |
 | `[` and `]` | the previous or next team, in the same view |
 | `W` | opens what waits on you, and with each press the next |
-| `J`, `K` | the next or previous task of the list |
+| `J`, `K` | the next or previous task of the list; on the Board, the card below or above |
+| arrows | on the Board, choose a card; `Enter` opens it, or a folded lane |
 | `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
 | `F` | on Chat, the chat alone, and back |
 | `/` | finds a task; on All factories a factory |
