@@ -1123,8 +1123,8 @@ gzip's checksum covers all of it, so a file cut short or changed is refused.
 
 **Saving while the team works.** A running server saves through a route that
 only the command line can call; with no server the command line does it itself.
-`state.json`, tasks, messages, notes, the definition and the decisions are read
-while the team writes nothing. Sessions and logs are read after, cut at their
+`state.json`, tasks, messages, notes, the definition, the decisions and the
+schedules (8.4) are read while the team writes nothing. Sessions and logs are read after, cut at their
 last whole line. The git snapshot is taken outside that lock and writes no ref:
 every branch, tag and remote branch, and each worktree's index and files,
 committed or not. A folder there that is a git repository of its own is left
@@ -1158,7 +1158,8 @@ no message is delivered, a link gives it no work and the page changes nothing
 (removing it still works).
 `restore --go` lets it work at once, for a server with no person there.
 `save --move` holds the old team. No lock reaches from one computer to another:
-that only one copy is released is the owner's to see to.
+that only one copy is released is the owner's to see to. Its schedules come
+back switched off (8.4), also with `--go`.
 
 ## 5. The run engine (slice 1)
 
@@ -1868,11 +1869,36 @@ starts to the card where he ends.
 
 ### 8.4 Slice 5: schedules
 
-- `.rig-roll/schedules.json` per factory: `{id, every|at, text, enabled}`.
-  A schedule opens a task with its text at the set time.
-- Runs only while the server is running; missed times are not replayed.
-- A Schedules page in settings: list, add, switch off, remove. On import,
-  cron automations of a spec folder become schedules, switched off.
+- `.rig-roll/schedules.json` per factory: `{id, text, kind, at | every |
+  pause | cron, zone, enabled, next, last, failed, restored}`. The id is `SC-n`
+  (`S-n` is a work item). `kind` is daily, weekdays, every n hours, always
+  ("all the time") or a cron line, which rig-roll reads itself
+  (`factory/cron.go`).
+- A schedule opens a task with its text at its time. The task goes in line
+  like one the owner writes and names its schedule.
+- Times are read in the schedule's time zone, so a server on another zone
+  keeps the owner's morning. A schedule made without one takes the zone of the
+  owner's browser as last seen, else the computer's.
+- It runs only while rig-roll runs. A time that passed while rig-roll was off
+  or the computer slept runs once afterwards, however many were missed. A held
+  team (4.11) opens none until it is released.
+- While a task of a schedule is unfinished, also one that waits on the owner,
+  it starts no second one and says so. A task stopped on an error does not
+  count: it failed. After three failed runs in a row the schedule switches
+  itself off and a card says why. A task the owner stopped or refused does not
+  count, and a merged or finished one sets the count back to zero.
+- "All the time" starts the next task a set pause after the last one ended. It
+  cannot be switched on without a daily spend limit, and starts nothing at the
+  limit or when the limit is removed.
+- A Schedules page in settings lists them: add, change, switch, remove, run
+  now, with the next time, how the last run ended and what it cost. The Lead
+  does the same with `team_schedule`, without a card.
+- A restore from a save (4.11) switches every schedule off, so that two copies
+  of one team do not both run them. The restore names them, and the page says
+  why on each until it is switched on.
+- On import, cron automations of a spec folder become schedules, switched off;
+  an export writes them back (rig-roll's own fields in `x-rig-roll`, cron read
+  as UTC without them).
 
 ### 8.5 Slice 6: Linux, Windows, Docker
 

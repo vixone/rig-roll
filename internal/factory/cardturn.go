@@ -43,10 +43,11 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 // itself), a task moved to the owner by hand or by the watchdog (hand,
 // lane), a change to the team (fold), the list of damaged files (damaged),
 // a retro's proposal (retro), the branches that were never merged
-// (branches), and the old tasks of a team with no Lead (look).
+// (branches), the old tasks of a team with no Lead (look), and a schedule
+// that switched itself off (schedule).
 func ownerKeeps(kind string) bool {
 	switch kind {
-	case "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look":
+	case "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "schedule":
 		return true
 	}
 	return false
