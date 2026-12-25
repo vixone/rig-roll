@@ -121,6 +121,10 @@ func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, n
 		from.Note(item, msg)
 		return
 	}
+	if to.Held() { // its work would stay in the old copy of a moved team
+		from.Note(item, "Not sent to "+name+". "+factory.HeldSaid(ho.To))
+		return
+	}
 	text := ho.Text
 	if note != "" {
 		text += "\n\nThe owner adds: " + note
