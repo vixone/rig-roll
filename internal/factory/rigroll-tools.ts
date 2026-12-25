@@ -63,8 +63,10 @@ export default function (pi: any) {
 	// Lead alone. The hub refuses it to every other member anyway, and a
 	// tool's definition is sent with every request of a member that has it,
 	// used or not.
+	const mine = new Set<string>(); // the page's Team group, not an extension's
 	const registerTool = (tool: any) => {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
+		mine.add(tool.name);
 		pi.registerTool(tool);
 	};
 	// A restart of rig-roll cuts no running command (restarthold.go): while
@@ -937,7 +939,7 @@ export default function (pi: any) {
 				name: String(t.name ?? ""),
 				description: String(t.description ?? ""),
 				parameters: t.parameters ? JSON.stringify(t.parameters) : "",
-				source: String(t.sourceInfo?.source ?? t.source ?? ""),
+				source: mine.has(t.name) ? "rigroll" : String(t.sourceInfo?.source ?? t.source ?? ""),
 			}));
 			await call("tools", { tools: all });
 		} catch {

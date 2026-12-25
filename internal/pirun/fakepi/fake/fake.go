@@ -276,6 +276,7 @@ func Main(args []string) {
 		}
 	}
 	startSignIn(record)
+	loadExtensions(record)
 	in := bufio.NewReaderSize(os.Stdin, 1<<20)
 	for {
 		line, err := in.ReadBytes('\n')
@@ -425,6 +426,14 @@ func command(line []byte) {
 		lv := levelsFor(modelID)
 		mu.Unlock()
 		respond(id, typ, true, map[string]any{"levels": lv}, "")
+	case "compact":
+		// Only with such an extension: else refused, as before.
+		if marked("compacts") == "" {
+			respond(id, typ, false, nil, "Unknown command: "+typ)
+			return
+		}
+		extensionsAfter()
+		respond(id, typ, true, nil, "")
 	case "get_commands":
 		respond(id, typ, true, map[string]any{"commands": []any{map[string]any{"name": "skill:fake-skill", "description": "A skill for tests.", "source": "skill", "sourceInfo": map[string]any{"path": "/fake/skills/fake-skill/SKILL.md"}}}}, "")
 	case "get_last_assistant_text":
@@ -433,6 +442,13 @@ func command(line []byte) {
 		mu.Unlock()
 		respond(id, typ, true, map[string]any{"text": t}, "")
 	case "extension_ui_response":
+		if id == "ext-ask" {
+			no, _ := c["cancelled"].(bool)
+			select {
+			case answers <- no:
+			default:
+			}
+		}
 	default:
 		respond(id, typ, false, nil, "Unknown command: "+typ)
 	}
@@ -496,6 +512,9 @@ func run(msg string) {
 	streaming, ending, linger = false, false, 0
 	mu.Unlock()
 	emit(map[string]any{"type": "agent_settled", "aborted": aborted})
+	if aborted {
+		extensionsAfter()
+	}
 }
 
 // aborted ends a turn that was aborted.
@@ -553,6 +572,9 @@ func turn(msg string) bool {
 		if (r.DelayMs > 0 || r.Until != "") && held(r, abort) {
 			return aborted()
 		}
+	}
+	if extensionsAct() {
+		return aborted()
 	}
 	// The model call that writes the reply.
 	mu.Lock()

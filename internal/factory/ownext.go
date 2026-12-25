@@ -31,7 +31,7 @@ type OwnRow struct {
 	From  string   `json:"from"`
 	On    bool     `json:"on"`
 	Fault string   `json:"fault,omitempty"` // what is wrong, in plain words
-	Tools []string `json:"tools"`           // as of the member's last start
+	Tools []string `json:"tools"`           // as of the member's last start; null before the first
 }
 
 // ownLoad is what a member's next Pi loads of them.
@@ -97,15 +97,16 @@ func (f *Factory) ownRows(role string) []OwnRow {
 	var out []OwnRow
 	found := offered.Own(ownerPiDir())
 	for _, e := range found {
-		row := OwnRow{ID: e.ID, Name: e.Name, From: e.From, On: contains(ms.Extensions, e.ID), Fault: ms.ExtFault[e.ID], Tools: []string{}}
-		if row.On {
-			row.Tools = append(row.Tools, ms.ExtTools[e.ID]...)
+		row := OwnRow{ID: e.ID, Name: e.Name, From: e.From, On: contains(ms.Extensions, e.ID), Fault: ms.ExtFault[e.ID]}
+		if tools, started := ms.ExtTools[e.ID]; row.On && started {
+			row.Tools = append([]string{}, tools...)
 		}
 		out = append(out, row)
 	}
 	for _, id := range ms.Extensions {
 		if !slices.ContainsFunc(found, func(e offered.OwnExt) bool { return e.ID == id }) {
-			out = append(out, OwnRow{ID: id, Name: filepath.Base(strings.TrimPrefix(id, "npm:")), From: id, On: true, Tools: []string{},
+			name := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(strings.TrimPrefix(id, "npm:")), ".ts"), ".js")
+			out = append(out, OwnRow{ID: id, Name: name, From: id, On: true,
 				Fault: "Not on this computer; " + f.memberName(role) + " works without it."})
 		}
 	}
@@ -148,10 +149,7 @@ func (f *Factory) loadOwn(m *Member, dir string, base, env []string) ownLoad {
 			continue
 		}
 		delete(ms.ExtFault, e.ID)
-		delete(ms.ExtTools, e.ID)
-		if t := res.tools[e.ID]; t != nil {
-			ms.ExtTools[e.ID] = t
-		}
+		ms.ExtTools[e.ID] = append([]string{}, res.tools[e.ID]...)
 		load.exts = append(load.exts, e)
 		load.tools = append(load.tools, res.tools[e.ID]...)
 	}

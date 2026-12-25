@@ -428,6 +428,12 @@ func (m *Member) startWith(own bool) error {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	if len(load.exts) > 0 {
+		// Should it end over one, it is started again without them: no word of this end.
+		m.mu.Lock()
+		m.closing = true
+		m.mu.Unlock()
+	}
 	if resp, err := p.Call(ctx, map[string]any{"type": "get_state"}); err == nil {
 		var st struct {
 			Model *struct {
@@ -468,9 +474,6 @@ func (m *Member) startWith(own bool) error {
 			case <-p.Done():
 				// It started in the probe and not here: go on without.
 				said := m.stderrTail()
-				m.mu.Lock()
-				m.closing = true
-				m.mu.Unlock()
 				m.exited(p)
 				f.ownFailed(m, load.exts, said)
 				return m.startWith(false)
@@ -482,6 +485,11 @@ func (m *Member) startWith(own bool) error {
 			return fmt.Errorf("%s's Pi ended as it started. %s", m.Copy, m.stderrTail())
 		default:
 		}
+	}
+	if len(load.exts) > 0 {
+		m.mu.Lock()
+		m.closing = false
+		m.mu.Unlock()
 	}
 	go m.refreshStats()
 	f.emitMember(m)
