@@ -6890,7 +6890,7 @@ async function rebuild() {
 // rebuildStep is the words for the step a rebuild is on (from the server:
 // Building, Stopping 3 members, Starting) with the seconds it has taken.
 function rebuildStep(a, secs) {
-  const step = a.step || (a.state === 'building' ? 'Building' : 'Restarting');
+  const step = a.step === 'Waiting' ? 'Letting running commands end' : a.step || (a.state === 'building' ? 'Building' : 'Restarting');
   return step + '…' + (secs >= 2 ? ' ' + secs + ' s' : '');
 }
 // rebuildPhase is where a step sits in the four: build, wait, stop, start.

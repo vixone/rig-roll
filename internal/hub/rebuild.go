@@ -84,9 +84,13 @@ func (h *Hub) AfterRestart(commit string) {
 	if commit == "" {
 		commit = "an unknown commit"
 	}
+	cut := ""
+	if len(n.Cut) > 0 {
+		cut = " It did not wait for: " + strings.TrimRight(strings.Join(n.Cut, "; "), ".") + "."
+	}
 	f := h.Factory(n.Factory)
 	if n.Auto {
-		line := selfLine(n.Newer, commit)
+		line := selfLine(n.Newer, commit) + cut
 		h.mu.Lock()
 		h.rebuilt = line
 		h.mu.Unlock()
@@ -96,11 +100,7 @@ func (h *Hub) AfterRestart(commit string) {
 		h.notify()
 		return
 	}
-	line := "rig-roll was rebuilt and restarted at " + time.Now().Format("2006-01-02 15:04") + ", now at " + commit + "."
-	if len(n.Cut) > 0 {
-		line += " It did not wait for: " + strings.TrimRight(strings.Join(n.Cut, "; "), ".") + "."
-	}
-
+	line := "rig-roll was rebuilt and restarted at " + time.Now().Format("2006-01-02 15:04") + ", now at " + commit + "." + cut
 	name := n.Factory
 	if f != nil {
 		name = f.Name

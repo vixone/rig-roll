@@ -207,7 +207,6 @@ func (s *Server) follow(p *pendingRebuild) {
 			s.rmu.Lock()
 			s.skipHead = st.Head
 			s.rmu.Unlock()
-			s.Hub.DropRebuildNote()
 			s.release() // the swap can fail after the wait
 			what := "The rebuild failed"
 			if p.auto {

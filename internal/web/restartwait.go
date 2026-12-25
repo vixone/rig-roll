@@ -110,8 +110,10 @@ func (s *Server) appRestartNow(w http.ResponseWriter, r *http.Request) {
 	s.rmu.Unlock()
 }
 
-// release lets the members go on, and the line.
+// release lets the members go on, and the line: no restart comes, so its
+// note goes too, or the next restart would report it.
 func (s *Server) release() {
+	s.Hub.DropRebuildNote()
 	s.Hub.SetHold(false)
 	s.Hub.SetDrain(false)
 }

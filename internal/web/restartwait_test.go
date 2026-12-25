@@ -455,3 +455,49 @@ func TestARestartHoldsTheLeadsSecondSession(t *testing.T) {
 		t.Fatalf("hold: %d %s", code, out)
 	}
 }
+
+// An update that gave up leaves no note behind: the button's restart after
+// it names what it cut.
+func TestAButtonAfterAGivenUpUpdateNamesWhatItCut(t *testing.T) {
+	r, _, free := startChats(t, 1500*time.Millisecond)
+	r.u.mu.Lock()
+	r.u.newer = 1
+	r.u.mu.Unlock()
+	setAuto(t, r.env, "self", true)
+	held(t, r, free)
+	wait(t, "it to give up", func() bool { return r.u.State() == "idle" && !r.hub.Draining() })
+	// Nothing to report if rig-roll restarted now.
+	if _, err := os.Stat(filepath.Join(r.opt.Home, "rebuild-note.json")); !os.IsNotExist(err) {
+		t.Fatalf("the given-up update's note is still there: %v", err)
+	}
+	r.post("/api/app/rebuild", nil)
+	r.restart()
+	note := r.hub.RebuildNote()
+	if !strings.HasPrefix(note, "rig-roll was rebuilt") || !strings.Contains(note, "It did not wait for: Other: Builder-1 runs go test ./stuck.") {
+		t.Fatalf("note %q", note)
+	}
+}
+
+// Restart now on auto mode's own update names what it cut, too.
+func TestRestartNowOnAnUpdateNamesWhatItCut(t *testing.T) {
+	r, _, free := startChats(t, time.Minute)
+	r.u.mu.Lock()
+	r.u.newer = 2
+	r.u.mu.Unlock()
+	setAuto(t, r.env, "self", true)
+	held(t, r, free)
+	r.post("/api/app/rebuild/now", nil)
+	r.restart()
+	want := "rig-roll updated itself: 2 new commits, now at 0123456. It did not wait for: Other: Builder-1 runs go test ./stuck."
+	if note := r.hub.RebuildNote(); note != want {
+		t.Fatalf("note %q", note)
+	}
+}
+
+// The step a restart waits in keeps its name while it is under way.
+func TestThePageNamesTheStepARestartWaitsIn(t *testing.T) {
+	js := fn(t, pageScript(t), "rebuildStep") + `console.log(rebuildStep({ state: 'waiting', step: 'Waiting' }, 4));`
+	if got := node(t, js); got != "Letting running commands end… 4 s" {
+		t.Fatalf("got %q", got)
+	}
+}
