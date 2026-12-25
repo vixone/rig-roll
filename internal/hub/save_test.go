@@ -362,3 +362,20 @@ func TestARestoreIntoACloneOverwritesNoBranch(t *testing.T) {
 		t.Errorf("a second restore: %v", err)
 	}
 }
+
+// A linked team cannot file work into a team that is held: it would stay in
+// the old copy of a moved team.
+func TestAHeldTeamTakesNoWorkFromALink(t *testing.T) {
+	h, _, _ := savedTeam(t)
+	if _, err := h.SaveTeam("a", filepath.Join(t.TempDir(), "moved"), true); err != nil {
+		t.Fatal(err)
+	}
+	f := h.Factory("a")
+	h.deliver(f, "T-1", factory.Handover{To: "a", ToName: "A", Title: "More", Text: "Do more."}, "")
+	if _, ok := f.Item("T-2"); ok {
+		t.Error("the held team took the work")
+	}
+	if got := jsonOf(item(t, f, "T-1")); !strings.Contains(got, "Not sent to A") || !strings.Contains(got, "rig-roll release a") {
+		t.Errorf("the task says %s", got)
+	}
+}

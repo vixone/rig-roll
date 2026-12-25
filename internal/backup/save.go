@@ -213,6 +213,11 @@ func Save(team Team, home, target string, hold func(func())) (_ *Manifest, err e
 			return nil, fmt.Errorf("The project's git branches could not be saved: %w", err)
 		}
 		m.Warnings = gitWarnings(team.Project)
+		for rel, snap := range m.Git.Worktrees {
+			for _, folder := range snap.Skipped {
+				m.Warnings = append(m.Warnings, fmt.Sprintf("Not in the file: %s, a git repository of its own.", path.Join(".rig-roll", rel, folder)))
+			}
+		}
 	} else {
 		m.Warnings = []string{"The project's own files are not in the file: the folder is not a git repository."}
 	}

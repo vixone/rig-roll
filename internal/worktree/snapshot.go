@@ -25,6 +25,8 @@ type Snap struct {
 	Index     []byte `json:"index"`
 	MergeHead string `json:"mergeHead,omitempty"`
 	MergeMsg  string `json:"mergeMsg,omitempty"`
+	// Skipped are the folders left out of Tree: git repositories of their own.
+	Skipped []string `json:"-"`
 }
 
 // Objects are the ids a pack must hold for the snapshot.
@@ -157,7 +159,20 @@ func snapshot(dir string) (s Snap, err error) {
 	if err := gitIn(dir, env, nil, &staged, "ls-files", "-s", "-z"); err != nil {
 		return s, err
 	}
-	if err := gitIn(dir, env, nil, io.Discard, "add", "-A"); err != nil {
+	// A git repository inside is not part of this one, and git adds nothing
+	// at all when one has no commit yet. Git lists such a folder with a "/".
+	var others bytes.Buffer
+	if err := gitIn(dir, env, nil, &others, "ls-files", "-o", "-z", "--exclude-standard"); err != nil {
+		return s, err
+	}
+	add := []string{"add", "-A", "--", "."}
+	for _, p := range strings.Split(others.String(), "\x00") {
+		if folder, ok := strings.CutSuffix(p, "/"); ok {
+			s.Skipped = append(s.Skipped, folder)
+			add = append(add, ":(exclude,literal)"+folder)
+		}
+	}
+	if err := gitIn(dir, env, nil, io.Discard, add...); err != nil {
 		return s, err
 	}
 	if err := gitIn(dir, env, nil, &tree, "write-tree"); err != nil {

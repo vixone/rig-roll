@@ -1111,7 +1111,8 @@ only the command line can call; with no server the command line does it itself.
 while the team writes nothing. Sessions and logs are read after, cut at their
 last whole line. The git snapshot is taken outside that lock and writes no ref:
 every branch, tag and remote branch, and each worktree's index and files,
-committed or not.
+committed or not. A folder there that is a git repository of its own is left
+out, and the save names it.
 
 **What stays out.** `tasks/` and `work/` (built again from git), `check/`,
 `run/`, `*-scratch`, `hub.lock`, the raw output and errors of the agents (the
@@ -1136,7 +1137,8 @@ restore names the model providers to sign in to and the packages to install.
 
 **Two copies of a team.** A restored team is **held** until
 `rig-roll release ID`: it shows everything, but no loop runs, no member starts,
-no message is delivered and the page changes nothing (removing it still works).
+no message is delivered, a link gives it no work and the page changes nothing
+(removing it still works).
 `restore --go` lets it work at once, for a server with no person there.
 `save --move` holds the old team. No lock reaches from one computer to another:
 that only one copy is released is the owner's to see to.
