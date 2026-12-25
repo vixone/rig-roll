@@ -433,7 +433,7 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 		}
 	}
 	f.mu.Unlock()
-	if said := goal.Blocks[len(goal.Blocks)-1].Text; !strings.Contains(said, "Reopen it to go on") {
+	if said := goal.Blocks[len(goal.Blocks)-1].Text; !strings.Contains(said, "Continue the goal to go on") {
 		t.Errorf("the stopped goal says %q", said)
 	}
 	for _, p := range pieceTasks(t, f, "T-1") {

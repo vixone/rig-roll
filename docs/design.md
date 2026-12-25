@@ -1437,7 +1437,7 @@ its work goes back as one branch. A goal's piece cannot be handed over.
    report of rig-roll's own.
 6. Stop on the goal (also moving it to Stopped or Done) stops every
    unfinished piece: its turn ends, its branch stays, and nothing more
-   starts, also after a restart. Continue (the page's Reopen button) goes on
+   starts, also after a restart. Continue (the goal's own button) goes on
    with the stopped pieces; a finished piece is not built again and a closed
    one stays closed. Stop, Continue and a restart during the goal's end go
    on at the step that was cut off.
@@ -1510,8 +1510,24 @@ members' messages to each other still go.
   (memory on Windows, a model or account rig-roll knows nothing of) holds
   nothing back. The goal's line and the top bar say why fewer are at work.
 
-Tasks that are no goals do not rest or wait. Later steps add the goal's own
-view on the page (7). No template asks for goals before step 8.
+Tasks that are no goals do not rest or wait. No template asks for goals
+before step 8.
+
+**The goal's view (T-264, step 7).** The code is `goalview.go`. A goal with
+pieces is one card on the Board and one row in the list: "3 of 20 done ·
+$4.10 of $20". Its pieces have no card, row or count of their own, archived
+ones too; a whole piece id typed in the Jump box finds its goal on the Board
+and the piece in the list. A goal under way is In progress, and waits on the
+owner when a card of its own or of a piece does.
+
+The goal's page shows, in place of "Waits for", one sentence on why it
+waits, stands or runs fewer workers (else the goal's line) and every piece:
+waiting, working, done, in trouble or dropped, with its worker, what it
+needs and its cost over every try. The sentence is the question of the
+goal's card, else of a piece's, else the line of its limit. Dropped pieces
+count in neither figure. A piece that is a task opens on a click and names
+its goal under "Part of". The goal's buttons are "Stop goal" while it is
+under way and "Continue" once it is stopped.
 
 ### 5.2 Items
 

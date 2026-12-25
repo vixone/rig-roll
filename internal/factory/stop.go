@@ -83,7 +83,7 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	kept += " Reopen it, or send a message about " + id + ", to go on from " + where(r) + "."
 	goal := released(it)
 	if goal {
-		kept = "Its unfinished pieces stop too; their work stays on their branches. Reopen it to go on with them."
+		kept = "Its unfinished pieces stop too; their work stays on their branches. Continue the goal to go on with them."
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept, At: now()})
 	m := f.cutTurn(it)

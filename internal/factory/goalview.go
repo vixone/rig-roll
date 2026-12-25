@@ -19,9 +19,11 @@ type GoalView struct {
 	// Why says why the goal stands, waits or goes slowly, or is empty.
 	Why string `json:"why,omitempty"`
 	// Ask: a card of the goal or of a piece waits on the owner.
-	Ask     bool        `json:"ask,omitempty"`
-	Stopped bool        `json:"stopped,omitempty"`
-	Pieces  []PieceView `json:"pieces"`
+	Ask     bool `json:"ask,omitempty"`
+	Stopped bool `json:"stopped,omitempty"`
+	// Lane is the goal's, for a piece's way to its card.
+	Lane   string      `json:"lane"`
+	Pieces []PieceView `json:"pieces"`
 }
 
 // The states of a piece in the goal view.
@@ -52,7 +54,7 @@ func (f *Factory) goalView(it *Item) *GoalView {
 	if g == nil || len(g.Pieces) == 0 {
 		return nil
 	}
-	v := &GoalView{Spent: cents(it.GoalSpent), Cap: g.Cap, Stopped: it.Lane == LaneStopped, Pieces: []PieceView{}}
+	v := &GoalView{Spent: cents(it.GoalSpent), Cap: g.Cap, Lane: it.Lane, Stopped: it.Lane == LaneStopped, Pieces: []PieceView{}}
 	ids := map[string]string{}
 	for _, p := range g.Pieces {
 		ids[p.Key] = cmp.Or(p.Task, p.Key)
@@ -92,8 +94,6 @@ func (f *Factory) goalView(it *Item) *GoalView {
 		v.Why = strings.TrimSpace(own.Question)
 	case asked != "":
 		v.Why = asked
-	case piecesPaused(it):
-		v.Why = pausedWait(it)
 	default:
 		v.Why = limit
 	}
