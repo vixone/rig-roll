@@ -418,6 +418,13 @@ This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with 
 
 **Checking the image.** `go run ./scripts/dockertest` builds the image from a fresh clone of the committed HEAD and tries both ways on port 4697: the page from this computer only, a team running a task through build and check, *Rebuild* in the same container, and everything still there after `down` and `up`. It also checks that a package from `.env`, what `RIGROLL_SETUP` installs and what a member installs with cargo, `npm -g` and pip still run after `down` and `up --build`. Those runs use a fake Pi. One more task runs on the image's own Pi, from your message to the merge: a small stand-in model server inside the container plays the models, so nobody signs in and no provider is called. At the end, also after a failure or Ctrl-C, it removes its containers, volumes, clone and images. It builds under image names of its own, so `rig-roll:local` stays as it was, and it leaves the images of earlier runs and Docker's build cache. With `-keep` all it made stays, and it says how to remove it.
 
+**How many members fit.** `go run ./scripts/scaletest 5 10 20` starts a rig-roll of its own in a temporary home for each number, with that many members on the real Pi and a stand-in model, so it needs no sign-in and costs nothing. All members work at the same moment. It prints memory in all and per member, processor use and turn times, and ends with the largest number that fits this computer and what ran out first. To have every member also run a command at once, such as a project's tests, add `-run 'go test ./...' -dir ~/code/app` before the numbers: each member gets its own copy of the folder, and the command runs with your home folder and your rights. A number does not fit when work takes over twice as long as with one member (`-slower`). The script stops before memory runs out (`-keep-free`, by default 1 GB or a tenth of the memory) and leaves no process or folder behind, also after Ctrl+C; only killing it outright (`kill -9`) can. Real members need more memory than it measures, as their conversations grow. It runs on macOS and Linux. In the Docker image it measures against the container's limits; add `--memory 8g --cpus 4` to try smaller ones:
+
+    docker build -t rig-roll:scaletest .
+    docker run --rm -it --init -v "$PWD":/src:ro -w /src --entrypoint sh rig-roll:scaletest -c 'go build -buildvcs=false -o /tmp/st ./scripts/scaletest && exec /tmp/st 5 10 20'
+
+Its own test uses one and two members and is not part of `go test ./...`: `RIGROLL_TEST_CAP=0 go test -tags scaletest ./scripts/scaletest`.
+
 ## Build
 
     go test ./... && go vet ./...
