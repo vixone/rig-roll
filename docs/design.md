@@ -734,7 +734,7 @@ would import each other.
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
 script and style, no build step), `web/fonts/` (Geist 400/500/600 and
 Geist Mono 400/500 as woff2, with their OFL licence texts),
-`templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, and the repository's own `factory/`
+`templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, `templates/swarm`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
 
 ### 4.5 Starting a member
@@ -1399,8 +1399,9 @@ Rules:
 
 Goals (step 2 of 8 of the swarm). In a team whose blueprint sets
 `x-rig-roll.goals: true` (not together with `ends: report`), every task the
-owner sends is a goal. A task handed over from a linked team (T-266) is not:
-its work goes back as one branch. A goal's piece cannot be handed over.
+owner sends is a goal, and so is a task handed over from a linked team
+(T-266, 8.3): its work goes back as one branch, the goal's. A goal's piece
+cannot be handed over.
 
 1. In place of the size turn the Lead splits it, and files all its pieces
    with one `goal_split` call: for each a key, a title, what it is, how to
@@ -1431,7 +1432,8 @@ its work goes back as one branch. A goal's piece cannot be handed over.
 5. When every piece is on the branch, rig-roll brings the owner's branch
    into it and runs the full check, the Reviewer reads the goal's changes
    once, the Lead judges once and writes the report, and one merge card
-   asks the owner. A goal is never moved by hand into a stage or into
+   asks the owner; a goal that was handed over has no merge card here and
+   goes back instead (8.3). A goal is never moved by hand into a stage or into
    Merging. A team that is not a git project has no goal branch: its pieces
    go the road of other tasks, and the goal ends when all are done, with a
    report of rig-roll's own.
@@ -1510,8 +1512,8 @@ members' messages to each other still go.
   (memory on Windows, a model or account rig-roll knows nothing of) holds
   nothing back. The goal's line and the top bar say why fewer are at work.
 
-Tasks that are no goals do not rest or wait. No template asks for goals
-before step 8.
+Tasks that are no goals do not rest or wait. The one template that asks for
+goals is Swarm crew.
 
 **The goal's view (T-264, step 7).** The code is `goalview.go`. A goal with
 pieces is one card on the Board and one row in the list: "3 of 20 done ·
@@ -1530,6 +1532,44 @@ count in neither figure. A piece that is a task opens on a click and names
 its goal under "Part of". The goal's buttons are "Stop goal" while it is
 under way and "Continue" once it is stopped. A goal with no card to answer
 opens at its top, not at its latest block as other tasks do.
+
+**The Swarm crew (step 8).** A swarm crew is a team for one big goal: its
+Lead cuts the goal into pieces that edit different files, up to ten Workers
+build the pieces side by side, and a Reviewer reads the whole result once.
+It has been tried only with a stand-in model.
+
+- **What you send:** one goal in words, on a git project.
+- **The cards you answer:** the plan card (the pieces, 6 Workers at once and
+  a $100 spending cap, both numbers yours to change), and at the end one
+  merge card. Other cards come only when something is stuck: pieces in
+  trouble, the cap reached, or a result that is still not clean.
+- **What it costs:** six Workers cost about $40 an hour at list prices with
+  Claude Sonnet. The crew's daily limit starts at $150; *Settings* changes
+  it.
+- **Stopping:** *Stop goal* stops every unfinished piece and keeps the work;
+  *Continue* goes on.
+- **Linking it to your team:** press *Make a crew* on your team's card, pick
+  *Swarm crew*, and tell your Lead "give this goal to the crew". A card asks
+  you before it goes, and the plan card asks you in the crew. There is no
+  merge card in the crew: the work comes back to your team as one branch,
+  which your team reviews, checks and asks you to merge. Taking the task back
+  stops it.
+
+As built: template `swarm` (`templates/swarm`), "Swarm
+crew": a Lead (tier strong) that splits, settles trouble and judges, a Worker
+that runs as 1 to 10 copies, and a Reviewer that reads the whole goal once,
+with `x-rig-roll.goals: true`. It names no models, so Workers get the model
+the Starter team's Builder gets. The Lead's prompt holds the rules of a
+split: groundwork first, one owner for each file, shared documents in one
+last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
+daily limit of $150 and a team cap of 12, so that all its copies fit: the
+usual $10 would stop a swarm in about 15 minutes. The New factory window and
+the builder's card say so before the team is made. The limit is kept in
+rig-roll by the template's id (`internal/hub/templatelimit.go`) and not in
+the template's folder, so an imported folder cannot raise a limit, and an
+exported one, imported again, starts at $10. A folder that had a team, or
+that brings its own definition, keeps what it has. Tests, with a stand-in
+model: `internal/hub/swarm_test.go`.
 
 ### 5.2 Items
 
@@ -2462,6 +2502,14 @@ the card where the owner starts to the card where he ends.
     that was asked, starts from that branch. It ends where another task would
     ask to merge: what is left uncommitted is committed, and nothing is merged,
     no card raised and no link fired (`Ended: handed-back`).
+  - **A goal there** (a team with goals, such as a Swarm crew) is split, built,
+    checked and reviewed as any goal (5.1), from the handed branch. Its plan
+    card, and a card about pieces or its cap, ask the owner in their team;
+    while one waits, the task here says "a card there waits for your answer".
+    At its end the goal's branch goes back with the Lead's report, the dropped
+    pieces in it, and the pieces' branches that are in it are deleted there. A
+    stop or take back here stops the goal and its pieces
+    (`internal/factory/goalhanded.go`).
   - **Back** their branch is fetched into this task's own branch, their report
     goes along as content to judge and never an order, and the task goes on
     after its implement stage (at the report where the blueprint has none):
@@ -2596,7 +2644,8 @@ decision.
   (§4.3, Old tasks).
 
 **Daily spend limit (`.53` point 2).**
-- Factory config has a limit in USD per day: 10 by default, 0 for none.
+- Factory config has a limit in USD per day: 10 by default, 0 for none. A
+  new Swarm crew team starts at 150 (5.1).
 - Spend is what Pi reports per session, counted on the day it was reported.
   It is already kept for the meter.
 - Before the engine sends a stage, or a member messages another member, it

@@ -96,7 +96,7 @@ func (f *Factory) goalSection() string {
 	if !f.def.Goals {
 		return ""
 	}
-	return "- goal_split: in this team every task is a goal, except one handed over from another team. rig-roll asks you to split it: file all its pieces in one call (pieces, each with key, title, what, done, files and needs). It refuses two pieces that could run together and own the same file, and needs that go in a circle; correct the split and call it again. The owner answers one plan card, which you cannot answer. After their Yes the pieces go to free workers without a turn of yours. Stopping the goal stops its pieces. At a goal's end goal_split adds small pieces for what must still be fixed. When a piece is in trouble, rig-roll gives you a turn that says what happened: settle it in that turn with one goal_change call (retry, drop, change or add pieces).\n"
+	return "- goal_split: in this team every task is a goal, one handed over from another team too: that one goes back to them as its branch, with no merge card here. rig-roll asks you to split it: file all its pieces in one call (pieces, each with key, title, what, done, files and needs). It refuses two pieces that could run together and own the same file, and needs that go in a circle; correct the split and call it again. The owner answers one plan card, which you cannot answer. After their Yes the pieces go to free workers without a turn of yours. Stopping the goal stops its pieces. At a goal's end goal_split adds small pieces for what must still be fixed. When a piece is in trouble, rig-roll gives you a turn that says what happened: settle it in that turn with one goal_change call (retry, drop, change or add pieces).\n"
 }
 
 // goalMove is why a goal cannot be moved by hand to a lane, or "". Its
@@ -112,10 +112,10 @@ func goalMove(it *Item, to string) string {
 }
 
 // isGoal says whether a task is a goal: its pieces are built, never the task
-// itself, so it has no branch. Work handed to this team goes back as one
-// branch, so it is never a goal. The caller holds f.mu.
+// itself, so it has no branch before its plan's Yes. Work handed to this team
+// is one too: its goal branch is what goes back. The caller holds f.mu.
 func (f *Factory) isGoal(it *Item) bool {
-	if !isTask(it) || it.PartOf != "" || handedIn(it) {
+	if !isTask(it) || it.PartOf != "" {
 		return false
 	}
 	return it.Goal != nil || it.Branch == "" && f.def.Goals && f.leadLike() && f.implementStage() != nil

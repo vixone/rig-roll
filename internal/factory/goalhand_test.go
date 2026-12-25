@@ -24,19 +24,3 @@ func TestAPieceIsNotHandedOver(t *testing.T) {
 		t.Errorf("hand over the waiting piece %s: %v", p.ID, err)
 	}
 }
-
-// Work handed over goes back as one branch, which a goal has not.
-func TestATaskHandedToAGoalsTeamIsNoGoal(t *testing.T) {
-	_, split := splitGate(t)
-	_, rules := builtPieces(t, 1)
-	pitest.Use(t, append([]pitest.Rule{split}, rules...)...)
-	f := open(t, goalProject(t))
-	id, err := f.OpenHanded("Add p1 part", "From another team", Origin{Handed: true, Key: "k"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "a split or a branch", func() bool { return splitRunning(f) || item(t, f, id).Branch != "" })
-	if splitRunning(f) {
-		t.Errorf("%s was handed over, and the Lead is asked to split it", id)
-	}
-}

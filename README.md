@@ -129,6 +129,7 @@ Press *New factory* and describe the work. A builder agent proposes a team, or y
 - *Lead and workers*: a Lead and two Workers, up to four when tasks wait. The Lead splits big work, each Worker checks its own, and the Lead judges it.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
+- *Swarm crew*: a Lead, one to ten Workers and a Reviewer, for one big goal. See [A swarm crew](#a-swarm-crew).
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
 
@@ -172,16 +173,27 @@ The merge card shows the files the branch changed, with their diffs, and the res
 
 ![The board: each task in its lane, from Waiting to start to Done](docs/screenshots/board.png)
 
-- **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run any command. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
+- **Seats that only read.** In the templates only the seats that build (Builder, Fixer, Worker, Solo) can change files or run any command. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
 - **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
 - **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
 - **Rules.** Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page. Only you change them, or say Yes to one a retro proposes.
-- **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
+- **Spend.** Each factory has a daily spend limit (10 USD unless you change it; a new [swarm crew](#a-swarm-crew) starts at 150). At the limit it pauses and asks you.
 - **Plan limits.** Signed in with a Claude or ChatGPT subscription, point at today's spend at the top of the page (or reach it with the keyboard) to see how much of each limit is used and when it starts over. From 80% it says so without pointing. The Lead reads the same figures. The dollars are list prices, not a bill. rig-roll takes the figures from your members' model answers; for what they do not give it asks `api.anthropic.com/api/oauth/usage` or `chatgpt.com/backend-api/wham/usage`, at most once in five minutes. Neither address is documented for other programs, so they may change or stop; the figures then read as not known. It reads Pi's sign-in token for this and never renews or keeps it.
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 - **Links.** On All factories, drag from the dot on one factory's card to the dot on another's, or click one dot and then the other, and say what should happen between the two. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*.
 - **Handing work to a team.** Pick *What the Lead hands over* when you link two teams whose folders are clones of one repository. Such a link passes nothing by itself: say "pass T-5 and T-8 to the crew" or "give this goal to the crew", and the Lead hands them over. The task stays on your Board and says how far it is over there. When the other team is done, its work comes back to your team, which reviews, checks and asks you to merge it. You can take a task back at any time.
 - **A crew.** To have a second team on the same project, press *Make a crew* on a team's card, or in *New factory*, and pick a template and a name. rig-roll clones the project's last commit into `~/rig-roll-projects`, makes the team there with the same check command and links the two so that you can hand work over. Changes not committed and files git ignores are not in the clone. The crew has its own daily limit, and both teams share one model sign-in, so together they reach its usage limit sooner. The project must be a git repository on this computer. Removing a crew keeps its clone on disk.
+
+### A swarm crew
+
+A swarm crew takes one big goal. Its Lead cuts it into pieces that do not edit the same files, up to ten Workers build the pieces side by side, and a Reviewer reads the whole result once. It has been tried only with a stand-in model, not yet with a real one.
+
+- **Make one.** *New factory*, the *Swarm crew* template, on a git project.
+- **What you send.** One goal in words, such as "add user accounts with sign up, sign in and password reset".
+- **The cards you answer.** First the plan card: the pieces, how many Workers run at once (6) and a spending cap ($100), and you can change both numbers. Nothing is built before your Yes. At the end one merge card. In between a card asks only when something is stuck: many pieces in trouble, the cap reached, or a result that is still not clean.
+- **What it costs.** Six Workers cost about $40 an hour at list prices with Claude Sonnet. The crew's daily limit starts at $150, because the usual $10 would stop it in about 15 minutes. *Settings* changes it.
+- **Stopping.** *Stop goal* on the goal stops every unfinished piece and keeps the work; *Continue* goes on.
+- **Linked to your team.** On your team's card press *Make a crew* and pick *Swarm crew*. Then tell your Lead "give this goal to the crew". Your Lead's hand-over asks you first, and the plan card asks you in the crew; your task says when a card waits there. There is no merge card in the crew: the finished work comes back to your team as one branch, which your team reviews, checks and asks you to merge. To stop it, take the task back.
 
 ### Schedules
 

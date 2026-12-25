@@ -51,7 +51,11 @@ type Template struct {
 	Roles []string `json:"roles"`
 	// Report marks a research team, which takes no handed work.
 	Report bool `json:"report,omitempty"`
-	dir    string
+	// Limit is the daily limit its team starts with when that is not the
+	// usual one, and LimitWhy the reason (templatelimit.go).
+	Limit    float64 `json:"limit,omitempty"`
+	LimitWhy string  `json:"limitWhy,omitempty"`
+	dir      string
 }
 
 // Options are what the hub is started with.
@@ -247,6 +251,7 @@ func (h *Hub) loadTemplates() error {
 			t.Blurb = ""
 		}
 		t.Roles, t.Report = roles(def), def.Report
+		t.Limit, t.LimitWhy = dailyLimits[id].USD, dailyLimits[id].Why
 		h.templates = append(h.templates, t)
 	}
 	return nil
@@ -453,8 +458,11 @@ type CreateRequest struct {
 	Provider string `json:"provider,omitempty"`
 	// FitCap raises the new team's cap to what its members' highest numbers
 	// need, as the builder's card says. The page's form cannot set it.
-	FitCap bool   `json:"-"`
-	crewOf string // the team a crew is made for (crew.go)
+	FitCap bool `json:"-"`
+	// Builtin is the built-in template SpecDir was written from, as the
+	// builder's card says; no request from outside can set it.
+	Builtin string `json:"-"`
+	crewOf  string // the team a crew is made for (crew.go)
 }
 
 // HooksError stops an import of a folder with hooks. The same request with
@@ -523,6 +531,8 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	if err := h.needsWeb(req, project); err != nil {
 		return nil, err // before anything is written
 	}
+	// Read before the template is written into the project.
+	limit, big := dailyLimits[h.ownTemplate(req, project)]
 	out := &Created{Project: project}
 	def := factory.DefDir(project)
 	if _, err := os.Stat(filepath.Join(def, "factory.yaml")); err == nil {
@@ -611,7 +621,14 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 		h.notify()
 		return out, fmt.Errorf("The factory was registered, but it cannot start: %w", err)
 	}
-	if req.FitCap {
+	if big {
+		if err := f.PatchConfig(factory.ConfigPatch{SpendLimit: &limit.USD}); err != nil {
+			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit could not be set to %s: %v. Set it in Settings, Spend.", limit.usd(), err))
+		} else {
+			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit is %s. %s Change it in Settings, Spend.", limit.usd(), limit.Why))
+		}
+	}
+	if req.FitCap || big {
 		if note := fitCap(f); note != "" {
 			out.Notes = append(out.Notes, note)
 		}

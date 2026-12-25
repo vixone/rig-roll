@@ -373,7 +373,11 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 	case to.Held():
 		trouble(theirs + " is held. " + factory.HeldSaid(a.Team))
 	default:
-		from.SetAway(id, a.Key, func(x *factory.Away) { x.Where, x.Trouble, x.Told = t.LaneName, "", "" })
+		where := t.LaneName
+		if t.Asks {
+			where = "a card there waits for your answer"
+		}
+		from.SetAway(id, a.Key, func(x *factory.Away) { x.Where, x.Trouble, x.Told = where, "", "" })
 	}
 }
 

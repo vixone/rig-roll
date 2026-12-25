@@ -36,7 +36,7 @@ func TestTemplatesLoad(t *testing.T) {
 			t.Errorf("%s: roles %v, blurb %q", tp.ID, tp.Roles, tp.Blurb)
 		}
 	}
-	if got["starter"] != 4 || got["debug"] != 3 || got["solo"] != 1 || got["rig-roll"] != 4 {
+	if got["starter"] != 4 || got["debug"] != 3 || got["solo"] != 1 || got["swarm"] != 3 || got["rig-roll"] != 4 {
 		t.Fatalf("templates: %v", got)
 	}
 }
