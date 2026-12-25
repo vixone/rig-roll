@@ -778,7 +778,7 @@ const S = {
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
-  wire: null, tag: null, linkPop: null, rm: null, sk: null,
+  wire: null, tag: null, linkPop: null, rm: null, cw: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   lastFid: '', boxes: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
@@ -1976,6 +1976,7 @@ document.addEventListener('keydown', (ev) => {
       const c = back && connEl(back); if (c) c.focus();
     }
     else if (S.modal === 'phone') { ev.preventDefault(); closePhone(); }
+    else if (S.modal === 'crew') { ev.preventDefault(); closeCrew(); }
     else if (planEscape()) ev.preventDefault();
     else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
     else if (moreEscape()) ev.preventDefault();
@@ -2606,6 +2607,7 @@ function factoryCard(f, i, groups) {
     h('div', { class: 'ffoot' },
       linkMarks(f), h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; margin-left: auto' },
       i < 9 ? h('span', { 'aria-hidden': 'true', class: 'kbd' }, String(i + 1)) : null,
+      f.server ? null : h('button', { class: 'gbtn tiny', type: 'button', id: 'crew-card-' + f.id, 'aria-label': 'Make a crew for ' + f.name, title: 'Make a second team that takes work from this one', onclick: () => openCrew(f.id, 'crew-card-' + f.id) }, 'Make a crew'),
       // The nearest handler takes a click, so this never opens the card.
       h('button', { class: 'no sb-icon', id: 'rm-card-' + f.id, 'aria-label': 'Remove ' + f.name, title: 'Remove this factory', onclick: () => openRemove(f, 'rm-card-' + f.id) }, icon(I.trash, 14)))));
 }
@@ -2695,7 +2697,8 @@ function viewRemove() {
           h('input', { type: 'checkbox', id: 'rm-files', checked: rm.files, disabled: off, onchange: (ev) => { rm.files = ev.target.checked; render(); }, style: 'margin: 3px 0 0' }),
           'Also delete the team\'s files (tasks, chats, notes)'),
         r && r.refused ? h('p', { id: 'rm-refused', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, 'The files cannot be deleted here. ' + r.refused) : null,
-        h('p', { id: 'rm-words', role: 'status', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: ' + (rm.files ? 'var(--bad)' : 'var(--soft)') + '; overflow-wrap: anywhere' }, removeWords(rm.files, folder))],
+        h('p', { id: 'rm-words', role: 'status', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: ' + (rm.files ? 'var(--bad)' : 'var(--soft)') + '; overflow-wrap: anywhere' }, removeWords(rm.files, folder)),
+        r && r.clone ? para('The clone in ' + homePath(rm.project) + ' stays. rig-roll does not delete it: delete the folder yourself once you need nothing in it.') : null],
       rm.busy ? para(rm.files ? 'Stopping the members, then deleting the files. This can take a minute.' : 'Stopping the members. This can take a minute.') : null,
       rm.error ? h('p', { id: 'rm-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--bad); white-space: pre-wrap; overflow-wrap: anywhere' }, rm.error) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
@@ -4386,6 +4389,7 @@ function viewNewFactory() {
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
         h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'New factory'),
         h('button', { class: 'ibtn', type: 'button', onclick: () => { if (!nf.busy) { S.modal = null; render(); } }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+      nf.busy || nf.where || !crewTeams().length ? null : h('button', { class: 'lnk', type: 'button', id: 'nf-crew', onclick: () => openCrew('', 'new-factory'), style: 'align-self: flex-start; font-size: 13px' }, 'Make a crew for a team you have'),
       nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         h('p', { style: 'margin: 0; color: var(--soft)' }, 'Starting ', h('span', { style: 'font-weight: 600; color: var(--ink)' }, nf.busyName), on),
         h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
@@ -4405,11 +4409,7 @@ function viewNewFactory() {
           h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, location.host + '/f/' + (nf.where ? nf.where + '~' : '') + (slug(nf.name) || 'your-factory'))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
           h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
-          tpls.map((t) => { const on = !nf.specDir.trim() && nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? 'var(--accent)' : 'var(--edge)') + '; background: ' + (on ? 'var(--accent-tint)' : 'var(--bg)') },
-            h('span', { style: 'width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (on ? 'var(--accent)' : 'var(--edge)') + '; background: var(--bg)' }),
-            h('span', { style: 'font-weight: 600; flex: 0 0 auto' }, t.name),
-            h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, t.roles.join(' · ')),
-            t.blurb ? h('span', { style: 'flex-basis: 100%; padding-left: 26px; font-size: 12px; line-height: 1.5; color: var(--mute)' }, t.blurb) : null); })),
+          tpls.map((t) => templateRow(t, !nf.specDir.trim() && nf.tpl === t.id, () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-spec', style: 'font-size: 13px; font-weight: 500' }, 'Or import a factory folder'),
           h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: projects ? projects + '/my-team' : !nf.where && S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 36px; box-sizing: border-box; padding: 0 11px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg); font-family: \'Geist Mono\', ui-monospace, monospace; font-size: 13px' }),
@@ -4420,6 +4420,91 @@ function viewNewFactory() {
           nf.hooks ? h('button', { id: 'nf-nohooks', class: 'gbtn', onclick: () => launch(true), style: 'color: var(--you)' }, 'Import without these hooks') : null,
           h('button', { class: 'gbtn', onclick: () => { S.modal = null; render(); } }, 'Cancel'),
           h('button', { class: 'gbtn ink', onclick: () => launch(), disabled: !!(nf.seats && nf.seats.web && !nf.seats.web.ready) }, 'Launch factory')))));
+}
+
+// templateRow is one template to choose from.
+function templateRow(t, on, choose) {
+  return h('button', { class: 'hv', type: 'button', onclick: choose, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? 'var(--accent)' : 'var(--edge)') + '; background: ' + (on ? 'var(--accent-tint)' : 'var(--bg)') },
+    h('span', { style: 'width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (on ? 'var(--accent)' : 'var(--edge)') + '; background: var(--bg)' }),
+    h('span', { style: 'font-weight: 600; flex: 0 0 auto' }, t.name),
+    h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, t.roles.join(' · ')),
+    t.blurb ? h('span', { style: 'flex-basis: 100%; padding-left: 26px; font-size: 12px; line-height: 1.5; color: var(--mute)' }, t.blurb) : null);
+}
+
+// ---------- a crew for a team (design 4.2) ----------
+// S.cw is the window: the team, what the owner gives, and the plan, what
+// GET /api/f/{id}/crew says making it would do. A null name or prompt is the
+// ready-made one. from is the button's id, which gets the focus back.
+function crewTeams() { return homeAll().filter((f) => !f.server); }
+function crewTemplates() { return ((S.hub && S.hub.templates) || []).filter((t) => !t.report); }
+function openCrew(fid, from) {
+  const teams = crewTeams(), tpls = crewTemplates();
+  S.cw = { pick: !fid, fid: fid || (teams[0] && teams[0].id), from, name: null, prompt: null, tpl: (tpls.find((t) => t.id === 'workers') || tpls[0] || {}).id, plan: null, asked: '', error: '', busy: false };
+  S.modal = 'crew';
+  focusAfterDraw(fid ? 'cw-name' : 'cw-team');
+  crewLoad();
+}
+function crewName() { const cw = S.cw; return cw.name === null ? ((crewTeams().find((f) => f.id === cw.fid) || {}).name || '') + ' crew' : cw.name; }
+async function crewLoad() {
+  const cw = S.cw;
+  if (!cw) return;
+  const path = '/api/f/' + encodeURIComponent(cw.fid) + '/crew?name=' + encodeURIComponent(crewName().trim());
+  cw.asked = path;
+  let plan = null, error = '';
+  try { plan = await api('GET', path); } catch (e) { error = e.message; }
+  if (S.cw !== cw || cw.asked !== path) return;
+  if (plan) cw.plan = plan; else cw.error = error;
+  render();
+}
+function closeCrew() {
+  const cw = S.cw;
+  if (cw && cw.busy) return;
+  S.cw = null; S.modal = null;
+  if (cw) focusAfterDraw(cw.from); else render();
+}
+async function makeCrew() {
+  const cw = S.cw;
+  if (!cw || cw.busy || !cw.plan || cw.plan.refused) return;
+  const name = crewName().trim(), team = cw.plan.team;
+  cw.busy = true; cw.error = ''; render();
+  try {
+    await api('POST', '/api/f/' + encodeURIComponent(cw.fid) + '/crew', { name, template: cw.tpl, prompt: cw.prompt === null ? cw.plan.prompt : cw.prompt });
+    S.cw = null; S.modal = null;
+    loadHub();
+    toast(name + ' was made as a crew for ' + team + '.', true);
+  } catch (e) { cw.busy = false; cw.error = e.message; focusAfterDraw('cw-error'); }
+}
+function viewCrew() {
+  const cw = S.cw, p = cw.plan, refused = p && p.refused;
+  const para = (t) => h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, t);
+  const label = (id, t) => h('label', { for: id, style: 'font-size: 13px; font-weight: 500' }, t);
+  const part = (...kids) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' }, ...kids);
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: var(--veil); overflow: auto' },
+    h('div', { id: 'cw-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cw-title', style: 'width: 100%; max-width: 620px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; padding: 24px; border-radius: 14px; border: 1px solid var(--line2); background: var(--pop)' },
+      h('div', { style: 'display: flex; align-items: flex-start; justify-content: space-between; gap: 12px' },
+        h('h2', { id: 'cw-title', style: 'margin: 0; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere' }, cw.pick || !p ? 'Make a crew for a team' : 'Make a crew for ' + p.team),
+        h('button', { class: 'ibtn', type: 'button', disabled: cw.busy, onclick: closeCrew, 'aria-label': 'Close', title: 'Close (Escape)', style: 'flex: none' }, icon(I.x, 14, { sw: '2.2' }))),
+      para('A crew is a second team on a copy of the same project. The team hands it tasks and gets the work back.'),
+      cw.pick ? part(label('cw-team', 'Team'),
+        h('select', { id: 'cw-team', value: cw.fid, disabled: cw.busy, onchange: (ev) => { cw.fid = ev.target.value; cw.plan = null; cw.error = ''; render(); crewLoad(); }, style: SET_FIELD + '; width: 100%' },
+          crewTeams().map((f) => h('option', { value: f.id }, f.name)))) : null,
+      refused ? h('p', { id: 'cw-refused', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, p.refused) : [
+        part(label('cw-name', 'Name of the crew'),
+          h('input', { id: 'cw-name', class: 'field', value: crewName(), disabled: cw.busy, oninput: (ev) => { cw.name = ev.target.value; cw.error = ''; render(); soon('crew', crewLoad, 250); }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); makeCrew(); } } })),
+        part(h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
+          crewTemplates().map((t) => templateRow(t, cw.tpl === t.id, () => { if (!cw.busy) { cw.tpl = t.id; render(); } }))),
+        part(label('cw-prompt', 'What the team tells the crew with each task'),
+          h('textarea', { id: 'cw-prompt', rows: '3', maxlength: '1000', value: cw.prompt === null ? (p ? p.prompt : '') : cw.prompt, disabled: cw.busy, oninput: (ev) => { cw.prompt = ev.target.value; }, style: 'box-sizing: border-box; width: 100%; resize: vertical; padding: 8px 12px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg); font-size: 13px; line-height: 1.5' })),
+        p ? h('div', { id: 'cw-words', style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card)' },
+          p.folder ? para('rig-roll clones the project into ' + homePath(p.folder) + ', from the branch ' + p.branch + ' as last committed. Changes not committed are not in the clone, and neither are files git ignores.') : null,
+          para('The crew has a daily limit of its own: ' + money(p.limit) + '. You can change it in the crew\'s settings.'),
+          para('Both teams use the same model sign-in, so together they reach its usage limit sooner.'),
+          para('Before each hand-over a card asks you.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
+      cw.busy ? h('p', { role: 'status', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft)' }, 'Cloning the project and making the crew. A large repository can take some minutes.') : null,
+      cw.error ? h('p', { id: 'cw-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; font-size: 13px; line-height: 1.5; color: var(--bad); white-space: pre-wrap; overflow-wrap: anywhere' }, cw.error) : null,
+      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+        h('button', { class: 'gbtn', type: 'button', disabled: cw.busy, onclick: closeCrew }, refused ? 'Close' : 'Cancel'),
+        refused ? null : h('button', { class: 'gbtn ink', type: 'button', id: 'cw-go', disabled: cw.busy || !p, onclick: makeCrew }, cw.busy ? 'Making…' : 'Make the crew'))));
 }
 
 // nfProvider is the provider the new team is made on: the one chosen, else
@@ -6951,6 +7036,7 @@ function draw() {
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? under(viewSettings()) : null,
     S.modal === 'remove' && S.rm ? viewRemove() : null,
+    S.modal === 'crew' && S.cw ? viewCrew() : null,
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
     S.modal === 'keys' ? viewKeys() : null,

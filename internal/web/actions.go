@@ -754,6 +754,7 @@ func init() {
 		{Name: "page.chat_reports", Route: "PUT /api/chat/reports", Why: "Which reports reach the owner's phone is his own choice, for every team."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer or a git address with its key, which the owner gives on the hub; it is not a change to this team."},
 		{Name: "page.send_key", Route: "POST /api/f/{id}/send/key", Why: "The key to the git address is the owner's secret; no member gives or changes it."},
+		{Name: "page.crew", Route: "POST /api/f/{id}/crew", Why: "A crew is a new team with a clone of its own on this computer, which the owner makes on the hub; it is not a change to this team."},
 		{Name: "page.new_team_preview", Route: "POST /api/factories/preview", Why: "It shows the owner which model each member of a team about to be made would get, and changes nothing."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
