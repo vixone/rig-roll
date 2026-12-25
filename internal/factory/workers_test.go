@@ -1,7 +1,9 @@
 package factory
 
 import (
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,6 +65,16 @@ func TestALeadAndWorkersTeam(t *testing.T) {
 	}
 	quickIdle(t, f)
 	gate.Open()
+	// Between two tasks no Worker is busy for a moment: wait for all six.
+	waitFor(t, "every task's work", func() bool {
+		for i := range 6 {
+			it, ok := f.Item(fmt.Sprintf("T-%d", i+1))
+			if !ok || it.Run == nil || !slices.ContainsFunc(it.Run.Log, func(s StageRun) bool { return s.Stage == "work" }) {
+				return false
+			}
+		}
+		return true
+	})
 	waitFor(t, "one Worker again", func() bool { n, busy := workerCopies(f); return n == 1 && busy == 0 })
 	time.Sleep(500 * time.Millisecond) // five idle waits
 	if n, _ := workerCopies(f); n != 1 {

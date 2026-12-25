@@ -29,8 +29,13 @@ func (f *Factory) switchScaling(on, byLead bool) {
 	f.freshenLine()
 }
 
-// scalingLine tells the Lead whether Scaling is on. Call with f.mu held.
+// scalingLine tells the Lead whether Scaling is on. An agent alone has no
+// copies to scale and no tool to switch it, so it hears nothing. Call with
+// f.mu held.
 func (f *Factory) scalingLine() string {
+	if f.alone() { // alone.go
+		return ""
+	}
 	if f.st.Config.NoScale {
 		return "- Scaling is off: each member runs its lowest or fixed number of copies, and only that many tasks run at once. Switch it on only when the owner asks (team_settings, action set, scaling true); with it off, fix a number with scale_role or team_seat only when the owner asks.\n"
 	}
