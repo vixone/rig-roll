@@ -3016,7 +3016,7 @@ function rowEnd(it, group) {
   if (group === 'waiting') return words(cardWord(it.id));
   if (group === 'next') return it.queue === 1 ? words('next') : it.queue > 1 ? words(String(it.queue)) : words('waits');
   if (group === 'still') return words(it.stuck ? 'stuck' : 'stopped', it.stuck ? 'var(--you)' : '');
-  if (group === 'done') return it.ended && it.ended !== 'merged' ? words((ENDED[it.ended] || it.ended).toLowerCase()) : null;
+  if (group === 'done') return it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? words((ENDED[it.ended] || it.ended).toLowerCase()) : null;
   const a = it.atWork;
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? words('trouble', 'var(--you)') : words('handed');
   if (!a) return /^Wait/.test(it.place || '') ? words('waits') : null;
