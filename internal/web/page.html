@@ -923,7 +923,7 @@ async function loadItem(id) {
 }
 async function loadModels(refresh) {
   const from = farPath('/api/models');
-  try { const d = await api('GET', '/api/models' + (refresh ? '?refresh=1' : '')); if (farPath('/api/models') !== from) return; S.models = d.models || []; render(); } catch (e) { if (farPath('/api/models') !== from) return; S.models = []; toast(e.message); }
+  try { const d = await api('GET', '/api/models' + (refresh ? '?refresh=1' : '')); if (farPath('/api/models') !== from) return; S.models = d.models || []; S.latest = d.latest || []; render(); } catch (e) { if (farPath('/api/models') !== from) return; S.models = []; toast(e.message); }
 }
 async function loadPrompt() {
   const m = S.m, fid = S.fid;
@@ -1304,6 +1304,8 @@ async function launch(withoutHooks) {
   if (git && !git.git) { nf.error = 'Give the git address at the top.'; S.focusNext = 'nf-error'; render(); return; }
   const req = Object.assign({ name: nf.name.trim() }, git || { project: nf.folder.trim() });
   if (specDir) { req.specDir = specDir; if (withoutHooks === true) req.withoutHooks = true; } else req.template = nf.tpl;
+  const provider = nfProvider();
+  if (provider) req.provider = provider;
   nf.busy = true; nf.busyName = req.name; nfClear(); render();
   try {
     const r = await api('POST', '/api/factories', req);
@@ -1600,6 +1602,7 @@ document.addEventListener('keydown', (ev) => {
 function openNewFactory(tpl) {
   S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = tpl ? 'form' : 'chat';
   S.nf.folder = ''; S.nf.check = null; S.nf.browse = null; nfForgetGit();
+  S.nf.provider = ''; S.nf.seats = null; S.nf.seatsKey = '';
   if (tpl) { S.nf.tpl = tpl; S.nf.specDir = ''; }
   S.bd = { kind: 'factory', chat: null, draft: '', name: '', sent: '', error: '', busy: false };
   render();
@@ -1653,7 +1656,7 @@ async function bdConfirm() {
   if (git) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
-    const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', Object.assign({ name: bd.name.trim(), folder }, git));
+    const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', Object.assign({ name: bd.name.trim(), folder, provider: nfProvider() }, git));
     S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
     await loadHub(); openFactory(r.result, '', '');
     if (r.notes) toast(r.notes.join('\n'), true);
@@ -3420,11 +3423,46 @@ function viewNewFactory() {
           h('label', { for: 'nf-spec', style: 'font-size: 13px; font-weight: 500' }, 'Or import a factory folder'),
           h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
           h('span', { id: 'nf-spec-note', style: 'font-size: 12px; color: #9AA6BA' }, 'An Open Factory Spec folder, the one with factory.yaml in it. It is used instead of a template.')),
+        seatPreview({ template: nf.tpl, specDir: nf.specDir.trim(), project: nf.folder.trim(), provider: nf.provider }),
         nf.error ? h('p', { id: 'nf-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; scroll-margin-bottom: 150px; font-size: 13px; line-height: 1.5; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, nf.error) : null,
         h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px' },
           nf.hooks ? h('button', { id: 'nf-nohooks', class: 'hv', onclick: () => launch(true), style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #FBBF24; background: #161D2B; color: #F5D28A; font-weight: 500' }, 'Import without these hooks') : null,
           h('button', { class: 'hv', onclick: () => { S.modal = null; render(); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
           h('button', { class: 'pri', onclick: () => launch(), style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Launch factory')))));
+}
+
+// nfProvider is the provider the new team is made on: the one chosen, else
+// the one shown; '' leaves it to rig-roll.
+function nfProvider() { return S.nf.provider || (S.nf.seats && S.nf.seats.provider) || ''; }
+// seatPreview shows, before Launch, the model each member will get, and the
+// choice of provider when there are several. It asks again when req, or the
+// proposal it is of, changes.
+function seatPreview(req, of) {
+  // A clone is not there yet: no folder counts, and its token or key stays out.
+  if (S.nf.from === 'git') req = Object.assign({}, req, { project: '', git: 'clone' });
+  const nf = S.nf, key = JSON.stringify([req, of]);
+  if (nf.seatsKey !== key) {
+    nf.seatsKey = key;
+    soon('seats', async () => {
+      let r = null;
+      try { r = await api('POST', '/api/factories/preview', req); } catch (_) { /* Launch says what is wrong */ }
+      if (S.nf.seatsKey === key) { S.nf.seats = r; render(); }
+    });
+  }
+  const r = nf.seats;
+  if (!r) return null;
+  const on = nf.provider || r.provider;
+  return h('div', { role: 'group', 'aria-label': 'Models', style: 'display: flex; flex-direction: column; gap: 8px' },
+    h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap' },
+      h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Models'),
+      r.makers.length > 1 ? h('div', { role: 'group', 'aria-label': 'Provider', style: 'display: flex; flex-wrap: wrap; gap: 6px' },
+        r.makers.map((m) => h('button', { class: 'hv', type: 'button', id: 'nf-on-' + m.key, 'aria-pressed': String(on === m.key), onclick: () => { nf.provider = m.key; render(); }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (on === m.key ? '#7DB7FF' : '#334056') + '; background: ' + (on === m.key ? 'rgba(125,183,255,.08)' : '#0B0F17') }, m.name))) : null),
+    nf.from === 'git' ? h('span', { style: 'font-size: 12px; line-height: 1.5; color: #9AA6BA' }, 'If the repository has a team of its own in .rig-roll/factory, that team and its models are used, not these.') : null,
+    r.seats.map((s) => h('div', { class: 'nf-seat', style: 'display: flex; align-items: baseline; gap: 10px; font-size: 13px' },
+      h('span', { style: 'flex: 0 0 clamp(80px, 24%, 110px); min-width: 0; font-weight: 500; overflow-wrap: anywhere' }, titleCase(s.name)),
+      h('div', { style: 'flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere' },
+        h('span', { style: 'color: #C3CCDA' }, s.words),
+        s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, s.model) : null))));
 }
 
 // folderLine is the New factory window's one place for where the team works,
@@ -3566,6 +3604,7 @@ function proposalCard(p) {
     p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '')).join(' → ')) : null,
     p.cap ? note('#C3CCDA', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
     noGit ? note('#F5D28A', 'More copies won\'t help until this folder is a git repository.') : null,
+    seatPreview({ chat: bd.chat.id, project: S.nf.folder.trim(), provider: S.nf.provider }, p),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
       h('label', { for: 'np-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
       h('input', { id: 'np-name', value: bd.name, oninput: (ev) => { bd.name = ev.target.value; bd.nameTouched = true; }, style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid #334056' })),
@@ -3842,7 +3881,7 @@ function setAgent(mem) {
       known ? (levels.indexOf(think) < 0 ? h('span', { style: 'font-size: 12px; color: #FCD34D' }, 'This model offers ' + levels.join(', ') + '. Pi uses the nearest lower level to ' + think + '.') : null)
         : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Pi tells which thinking levels a model offers once ' + mem.displayName + ' has started on it; until then all are shown, and Pi lowers one the model cannot do.'),
       models === null ? h('span', { style: 'color: #9AA6BA' }, 'Asking Pi which models it can reach…')
-        : modelPicker({ key: 'agent:' + mem.name, current: mem.model, color: lk.color, tint: lk.tint, label: 'Search models', onPick: (id, mo) => patchMember(mem.name, { model: id }, 'Now on ' + (mo ? mo.id : shortModel(id)) + '.') }),
+        : modelPicker({ key: 'agent:' + mem.name, current: mem.model, line: mem.line, latest: mem.latest, color: lk.color, tint: lk.tint, label: 'Search models', onPick: (id, mo) => patchMember(mem.name, { model: id }, 'Now on ' + (mo ? (mo.now ? mo.name : mo.id) : shortModel(id)) + '.') }),
       h('button', { class: 'hv', onclick: () => { S.models = null; render(); loadModels(true); }, style: 'align-self: flex-start; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Ask Pi again')));
 }
 // markMatch shows text with the letters at idx stronger.
@@ -3862,20 +3901,25 @@ function modelPicker(o) {
   if (S.modelFor !== o.key) { S.modelFor = o.key; S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; }
   if (!document.getElementById(qid)) S.focusNext = qid; // just opened
   const q = S.modelQ || '', searching = !!q.trim();
-  const ranked = rankModels(S.models || [], q);
-  const curMo = (S.models || []).find((mo) => mo.provider + '/' + mo.id === o.current);
-  const curRow = o.current ? (ranked.find((r) => r.id === o.current) || { mo: curMo || { provider: '', id: o.current, name: '' }, id: o.current, idIdx: [], nameIdx: [], miss: searching }) : null;
-  const rows = ranked.filter((r) => r.id !== o.current);
+  // The lines of models come first: a seat on one keeps to the newest.
+  const lines = (S.latest || []).map((l) => ({ provider: 'latest', id: l.id.slice(l.id.indexOf('/') + 1), name: l.name, now: l.model }));
+  const all = lines.concat(S.models || []), ranked = rankModels(all, q);
+  const cur = o.line ? 'latest/' + o.line : o.current;
+  const curMo = all.find((mo) => mo.provider + '/' + mo.id === cur);
+  // A seat on a line is named by the version it runs, not by the newest.
+  const curAs = o.line ? Object.assign({}, curMo || { provider: 'latest', id: o.line }, { name: o.latest, now: o.current }) : null;
+  const curRow = cur ? Object.assign({}, ranked.find((r) => r.id === cur) || { mo: curMo || { provider: '', id: cur, name: '' }, id: cur, idIdx: [], nameIdx: [], miss: searching }, curAs ? { mo: curAs, nameIdx: [] } : null) : null;
+  const rows = ranked.filter((r) => r.id !== cur);
   const sel = Math.max(0, Math.min(S.modelSel || 0, rows.length - 1)), lit = searching || !!S.modelArrow;
   // A pick empties the search box itself too: the box keeps its own value
   // across a redraw, so clearing S.modelQ alone left the typed text there.
   const pick = (r) => { S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; const box = document.getElementById(qid); if (box) box.value = ''; o.onPick(r.id, r.mo); };
-  const row = (r, isCur, isSel) => h('button', { class: 'hv', 'data-mrow': isSel ? 'sel' : null, onclick: () => pick(r), 'aria-pressed': String(isCur), style: 'display: flex; align-items: center; gap: 12px; flex: 0 0 auto; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid ' + (isCur ? o.color : isSel ? '#9AA6BA' : '#334056') + '; background: ' + (isCur ? o.tint : isSel ? '#161D2B' : '#0B0F17') },
+  const row = (r, isCur, isSel) => h('button', { class: 'hv', 'data-mrow': isSel ? 'sel' : null, onclick: () => pick(r), 'aria-pressed': String(isCur), style: 'display: flex; align-items: center; gap: 12px; flex: 0 0 auto; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid ' + (isCur ? o.color : isSel ? '#9AA6BA' : '#334056') + '; background: ' + (isCur ? o.tint : isSel ? '#161D2B' : '#0B0F17') + (r.mo.now ? '; flex-wrap: wrap; row-gap: 2px' : '') },
     h('span', { style: 'width: 14px; height: 14px; flex: 0 0 auto; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (isCur ? o.color : '#334056') + '; background: #0B0F17' }),
-    h('span', { class: 'mono', style: 'font-size: 13px; overflow-wrap: anywhere; color: #C3CCDA' }, markMatch(r.id, r.idIdx)),
+    h('span', { class: r.mo.now ? null : 'mono', style: 'font-size: 13px; overflow-wrap: anywhere; color: #C3CCDA' + (r.mo.now ? '; flex: 1 1 150px' : '') }, r.mo.now ? markMatch(r.mo.name, r.nameIdx) : markMatch(r.id, r.idIdx)),
     h('span', { style: 'margin-left: auto; font-size: 12px; color: #9AA6BA; text-align: right' },
       isCur ? h('span', { style: 'color: #E6EBF4; font-weight: 600' }, r.miss ? 'Current, not in this search · ' : 'Current · ') : null,
-      modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)));
+      r.mo.now ? r.mo.now : modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)));
   const onkey = (ev) => {
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); S.modelSel = !lit ? 0 : Math.max(0, Math.min(rows.length - 1, sel + (ev.key === 'ArrowDown' ? 1 : -1))); S.modelArrow = true; S.modelScroll = true; render(); }
     else if (ev.key === 'Enter') { ev.preventDefault(); if (lit && rows[sel]) pick(rows[sel]); }
@@ -3886,7 +3930,7 @@ function modelPicker(o) {
     h('div', { style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' },
       icon(I.find, 14),
       h('input', { id: qid, type: 'search', value: q, 'aria-label': o.label, placeholder: 'Search models, for example opus 5', autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { S.modelQ = ev.target.value; S.modelSel = 0; render(); }, onkeydown: onkey, style: 'flex: 1; min-width: 0; height: 36px; border: none; outline: none; background: transparent; font-size: 13px' }),
-      h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; white-space: nowrap' }, searching ? ranked.length + ' of ' + (S.models || []).length : (S.models || []).length + ' models')),
+      h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; white-space: nowrap' }, searching ? ranked.filter((r) => !r.mo.now).length + ' of ' + (S.models || []).length : (S.models || []).length + ' models')),
     h('div', { role: 'listbox', 'aria-label': 'Models', style: 'display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; overscroll-behavior: contain' },
       curRow ? row(curRow, true, false) : null,
       rows.map((r, i) => row(r, false, lit && i === sel)),
@@ -4203,7 +4247,9 @@ const THINK_ALL = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 function setMembers() {
   const ms = members(), models = S.models, can = !!(models && models.length);
   const prov = (m) => (m.model || '').split('/')[0];
-  const builders = ms.filter((m) => m.role === 'implement'), same = ms.filter((m) => m.role === 'review' && builders.some((b) => prov(b) && prov(b) === prov(m)));
+  // Two seats on the latest models share a provider by rig-roll's own
+  // choice, which is not warned about.
+  const builders = ms.filter((m) => m.role === 'implement'), same = ms.filter((m) => m.role === 'review' && builders.some((b) => prov(b) && prov(b) === prov(m) && !(b.line && m.line)));
   const waiting = {}; ((S.scale && S.scale.roles) || []).forEach((r) => { waiting[r.name] = r.waiting; });
   const cap = (txt) => h('span', { class: 'mcap' }, txt);
   const under = (last, ...kids) => h('div', { class: 'seat-under', style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; border-top: 1px solid #232C3D; background: #0E131D' + (last ? '; border-radius: 0 0 9px 9px' : '') }, kids);
@@ -4216,10 +4262,10 @@ function setMembers() {
       h('div', { class: 'mrow' },
         h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600' }, h('span', { style: 'flex: none; width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }), h('span', { class: 'ellip' }, m.displayName)),
         h('div', { class: 'mcell' }, cap('Model'),
-          h('button', { class: 'hv', type: 'button', id: 'mm-' + m.name, disabled: !can, title: m.model || 'Pi default', 'aria-expanded': String(pickOpen), 'aria-label': 'Model of ' + m.displayName + ': ' + shortModel(m.model) + '. Change it',
+          h('button', { class: 'hv', type: 'button', id: 'mm-' + m.name, disabled: !can, title: m.model || 'Pi default', 'aria-expanded': String(pickOpen), 'aria-label': 'Model of ' + m.displayName + ': ' + (m.latest || shortModel(m.model)) + '. Change it',
             onclick: () => { S.pickFor = pickOpen ? '' : m.name; S.sizeFor = ''; render(); },
             style: 'display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (pickOpen ? '#4A5870' : '#334056') + '; background: #0B0F17; text-align: left' },
-            h('span', { class: 'mono ellip', style: 'flex: 1; min-width: 0; font-size: 13px' }, shortModel(m.model)), icon(I.down, 12, { sw: '2.2' }))),
+            h('span', { class: 'mono ellip', style: 'flex: 1; min-width: 0; font-size: 13px' }, m.latest || shortModel(m.model)), icon(I.down, 12, { sw: '2.2' }))),
         h('div', { class: 'mcell' }, cap('Thinking'),
           setPicker({ id: 'mt-' + m.name, value: m.thinking || 'medium', options: levels.map((t) => [t, t]), label: 'Thinking of ' + m.displayName, width: '100%',
             onPick: (t) => patchMember(m.name, { thinking: t }, m.displayName + ' thinks at ' + t + '.') })),
@@ -4229,7 +4275,7 @@ function setMembers() {
             m.lead ? null : h('button', { class: 'hv', type: 'button', id: 'ms-' + m.name, 'aria-expanded': String(sizeOpen), 'aria-label': (sizeOpen ? 'Close' : 'Change') + ' how many copies of ' + m.displayName + ' run',
               onclick: () => { S.sizeFor = sizeOpen ? '' : m.name; S.pickFor = ''; render(); },
               style: 'flex: none; width: 72px; height: 36px; padding: 0; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, sizeOpen ? 'Close' : 'Change')))),
-      pickOpen ? under(last, modelPicker({ key: 'team:' + m.name, current: m.model, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName, onClose: () => { S.pickFor = ''; focusAfterDraw('mm-' + m.name); }, onPick: (id) => { S.pickFor = ''; S.focusNext = 'mm-' + m.name; patchMember(m.name, { model: id }, m.displayName + ' is now on ' + shortModel(id) + '.'); render(); } })) : null,
+      pickOpen ? under(last, modelPicker({ key: 'team:' + m.name, current: m.model, line: m.line, latest: m.latest, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName, onClose: () => { S.pickFor = ''; focusAfterDraw('mm-' + m.name); }, onPick: (id, mo) => { S.pickFor = ''; S.focusNext = 'mm-' + m.name; patchMember(m.name, { model: id }, m.displayName + ' is now on ' + (mo && mo.now ? mo.name : shortModel(id)) + '.'); render(); } })) : null,
       sizeOpen ? under(last,
         h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
           h('span', { class: 'seat-now', style: 'font-size: 13px; color: #C3CCDA' }, up + (up === 1 ? ' copy' : ' copies') + ' now' + (w ? ' · ' + w + (w === 1 ? ' stage waits' : ' stages wait') : '')),

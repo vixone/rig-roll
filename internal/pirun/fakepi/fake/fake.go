@@ -138,6 +138,11 @@ func modelObj() map[string]any {
 // fakeModels is the model list: a few providers, a long name, one with no
 // name and several that match "opus", so the model search has work to do.
 func fakeModels() []any {
+	// FAKEPI_MODELS names a JSON file that holds the list instead.
+	var given []any
+	if b, err := os.ReadFile(os.Getenv("FAKEPI_MODELS")); err == nil && json.Unmarshal(b, &given) == nil {
+		return given
+	}
 	m := func(provider, id, name string, window int, reasoning bool) any {
 		o := map[string]any{"id": id, "provider": provider, "input": []string{"text", "image"}, "contextWindow": window, "reasoning": reasoning}
 		if name != "" {
@@ -200,6 +205,9 @@ func Main(args []string) {
 	if len(args) == 1 && args[0] == "--version" {
 		fmt.Println("1.11.0")
 		return
+	}
+	if len(args) == 4 && args[0] == "--agent-dir" && args[2] == "update" && args[3] == "--models" {
+		return // the list is read anew at each get_available_models
 	}
 	if len(args) == 4 && args[0] == "--agent-dir" && args[2] == "install" {
 		install(args[1], args[3])

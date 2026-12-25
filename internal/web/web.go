@@ -114,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/limits", s.limits)
 	m.HandleFunc("GET /api/events", s.hubEvents)
 	m.HandleFunc("POST /api/factories", s.create)
+	m.HandleFunc("POST /api/factories/preview", s.preview)
 	m.HandleFunc("POST /api/folders", s.folders)
 	m.HandleFunc("GET /api/models", s.models)
 	m.HandleFunc("GET /api/setup", s.setup)
@@ -355,7 +356,7 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadGateway, fmt.Errorf("Pi could not list its models: %w", err))
 		return
 	}
-	reply(w, 200, map[string]any{"models": m})
+	reply(w, 200, map[string]any{"models": m, "latest": factory.LatestChoices(s.Hub.ModelList())})
 }
 
 // FactoryView is GET /api/f/{id}.
