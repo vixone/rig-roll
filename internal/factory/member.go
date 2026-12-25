@@ -1204,6 +1204,9 @@ const HandoverPrompt = "You are about to continue in a fresh session, which will
 // session that begins with that note.
 func (m *Member) Fresh(why string) error {
 	if !m.askMu.TryLock() {
+		if m.idleNoting() {
+			return nil // it starts fresh already (idle.go): no second one
+		}
 		return errors.New("This member is busy with a stage. Stop it first, or wait until it is idle.")
 	}
 	defer m.askMu.Unlock()
