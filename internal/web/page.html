@@ -215,6 +215,8 @@ button.sb-grp:hover{color:var(--ink)}
 .fcard.held,.fcard.held:focus-within{border-color:var(--accent);box-shadow:0 16px 40px var(--shade)}
 .moving,.moving *{cursor:grabbing !important}
 .fstate{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;line-height:20px}
+.paused{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;box-sizing:border-box;min-width:0;padding:5px 6px 5px 10px;border-radius:7px;font-size:13px;line-height:18px;color:var(--you);background:var(--you-tint)}
+.paused span{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .fact2{margin:0;min-height:38px;font-size:13px;line-height:1.45;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .fteam{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--mute)}
 .ffoot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
@@ -2819,7 +2821,8 @@ function factoryCard(f, i, groups) {
   const colour = groups && groups[f.id];
   // A server's team that cannot be reached keeps what was last heard of it.
   const away = f.server && f.server.state !== 'ok' ? serverState(f.server) : '';
-  const word = away ? 'Not reached' : f.error ? 'Cannot start' : f.busy ? f.pill : statusOf(f), sign = away || f.error ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
+  const still = f.pause && !away && !f.error && f.status !== 'waiting';
+  const word = away ? 'Not reached' : f.error ? 'Cannot start' : still ? 'Paused' : f.busy ? f.pill : statusOf(f), sign = away || f.error || still ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
   const moved = S.drag && S.drag.id === f.id ? (S.drag.how === 'key' ? ' held' : ' gone') : '';
   return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : '') + moved, role: 'button', tabindex: '0', id: 'card-' + f.id, 'data-card': f.id, 'aria-label': f.name + ', ' + word, 'aria-keyshortcuts': 'M', onclick: open,
     onpointerdown: (ev) => cardDown(ev, f.id),
@@ -2838,6 +2841,7 @@ function factoryCard(f, i, groups) {
       h('span', { class: 'fstate', style: 'color: ' + (away ? 'var(--you)' : f.error ? 'var(--bad)' : f.status === 'waiting' ? 'var(--you)' : 'var(--soft)') }, glyph(sign), word)),
     // A check's line is shown whole: it ends in who waits and for how long.
     h('p', { class: 'fact2', style: 'overflow-wrap: anywhere' + (away ? '; color: var(--you)' : f.busy ? '; -webkit-line-clamp: none' : '') }, away ? away + '. This is what was last heard.' : f.busy ? teamLine(f) : f.activity),
+    f.pause && !away ? pauseLine(f, 'paused-' + f.id, 'tiny') : null,
     f.leadLine ? h('span', { class: 'ellip', style: 'font-size: 12px; color: var(--accent)' }, f.leadLine) : null,
     h('div', { class: 'fteam' }, (f.members || []).map((m) => h('span', { title: m.displayName + (m.status === 'working' ? ', at work' : ''), style: 'display: inline-grid' }, seatRing(m, '', 22, m.status !== 'working'))),
       h('span', { style: 'margin-left: auto' }, counts)),
@@ -3546,6 +3550,7 @@ function headBar(f, where, extra) {
         : h('span', { class: 'here ellip' + (mono ? ' mono' : ''), 'aria-current': 'page' }, text)])),
     extra || null,
     h('div', { style: 'flex: 1' }),
+    pauseSign(f),
     lateSign(f),
     busySign(f),
     scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
@@ -3562,6 +3567,40 @@ function spendBar(spent, limit) {
   if (!(limit > 0)) return h('span', null, 'today');
   const part = Math.min(100, (spent || 0) / limit * 100);
   return h('span', { class: 'bul', 'aria-hidden': 'true' }, h('i', { style: 'width: ' + part + '%' + (part >= 80 ? '; background: var(--you)' : '') }));
+}
+// ---------- the pause (pause.go) ----------
+function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.'; }
+// pauseLine stands on the team's page and on its card.
+function pauseLine(f, id, btn) {
+  return h('div', { class: 'paused', id }, h('span', null, pauseWords(f.pause)),
+    h('button', { class: 'gbtn ' + btn, type: 'button', id: id + '-resume', onclick: () => setPause(f.id, 'resume') }, 'Resume'));
+}
+function pauseSign(f) {
+  if (f.pause) return pauseLine(f, 'pause-line', 'small');
+  // A held team works nowhere, and a server's team is paused on its server.
+  return f.teamHeld || f.far ? null : h('button', { class: 'hbtn', id: 'pause-btn', type: 'button', title: 'Pause all work: nothing new starts, and each running turn stops before its next step', onclick: () => { S.modal = 'pause'; focusAfterDraw('pause-open'); } }, 'Pause');
+}
+async function setPause(id, what, until) {
+  try {
+    const out = await api('POST', '/api/f/' + encodeURIComponent(id) + '/' + what, until ? { until } : {});
+    if (S.modal === 'pause') S.modal = null;
+    toast(out.said, true); loadHub(); if (S.view === 'factory') loadFactory();
+  } catch (e) { toast(e.message); }
+}
+// viewPause asks how long the pause is to last.
+function viewPause() {
+  const pause = (until) => setPause(S.fid, 'pause', until);
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: var(--veil); overflow: hidden' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', style: 'width: 100%; max-width: 440px; max-height: 100%; overflow: auto; box-sizing: border-box; padding: 18px; border-radius: 14px; border: 1px solid var(--line2); background: var(--pop); display: flex; flex-direction: column; gap: 12px' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+        h('h2', { id: 'pause-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'Pause all work'),
+        h('button', { class: 'ibtn', type: 'button', id: 'pause-close', onclick: () => { S.modal = null; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+      h('p', { style: 'margin: 0; font-size: 13px; line-height: 19px; color: var(--soft)' }, 'Nothing new starts, in this team or a crew made for it, and each running turn stops before its next step. A command under way may finish. You can still write to ' + theLead() + '.'),
+      h('button', { class: 'gbtn ink', type: 'button', id: 'pause-open', style: 'justify-content: center', onclick: () => pause('') }, 'Until I press Resume'),
+      h('button', { class: 'gbtn', type: 'button', id: 'pause-5h', style: 'justify-content: center', onclick: () => pause('5h') }, 'Until the 5-hour limit resets'),
+      h('div', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 8px' },
+        h('input', { class: 'field', type: 'time', id: 'pause-time', 'aria-label': 'The time the pause ends', value: S.pauseAt || '', oninput: (ev) => { S.pauseAt = ev.target.value; }, style: 'width: auto; flex: 1 1 120px; height: 36px; color-scheme: dark' }),
+        h('button', { class: 'gbtn', type: 'button', id: 'pause-until', style: 'flex: 1 1 auto; justify-content: center', onclick: () => { if (S.pauseAt) pause(S.pauseAt); else toast('Name the time the pause ends.'); } }, 'Pause until then'))));
 }
 // ---------- the team, at the right of Tasks and Chat ----------
 // seatWord is what a seat, or one copy of it, does now, in a word or a
@@ -4616,7 +4655,7 @@ function feedEntry(e, lk, waits) {
       h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px; color: var(--mute)' + (waits ? '; flex-wrap: wrap; row-gap: 3px' : '') },
         icon(I.chev, 12, { sw: '2.4' }), h('span', { style: 'color: ' + lk.color }, e.tool),
         h('span', { style: 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1' }, e.text || ''),
-        waits ? h('span', { style: 'flex: 0 0 100%; padding-left: 20px; box-sizing: border-box; color: var(--soft)' }, 'Waits for rig-roll\'s restart, goes on by itself')
+        waits ? h('span', { style: 'flex: 0 0 100%; padding-left: 20px; box-sizing: border-box; color: var(--soft)' }, pausedNow() ? 'Paused, goes on at Resume' : 'Waits for rig-roll\'s restart, goes on by itself')
           : e.done ? null : h('span', { class: 'live', style: 'color: var(--ok)' }, '…')),
       h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.5; color: var(--mute); white-space: pre-wrap; word-break: break-word' }, e.raw || '', e.out ? '\n\n→ ' + e.out : ''));
   if (e.k === 'you') return h('div', { class: 'mine', style: 'display: flex; flex-direction: column; gap: 4px' },
@@ -4767,8 +4806,9 @@ const SCALE_DECIDES = 'rig-roll decides', SCALE_FIXED = 'Fixed number';
 function scaleMost(mem, off) { return mem.pin ? mem.pin.n : off ? Math.max(1, mem.lowest) : mem.highest; }
 // scaleStatus is the status line under a seat's copy boxes: what happens
 // now, in a sentence. off: scaling is switched off for the whole team;
-// waiting: the stages and messages that wait for a copy of the seat.
-function scaleStatus(mem, off, waiting) {
+// waiting: the stages and messages that wait for a copy of the seat;
+// paused: the team's work is, so no copy starts.
+function scaleStatus(mem, off, waiting, paused) {
   if (mem.lead) return 'The Lead always runs as one.';
   if (isOff(mem)) return offText(mem) + '. No work goes to this seat.' + (mem.hold ? ' ' + mem.hold.wait : '');
   const cs = mem.copies || [], p = mem.pin, lo = mem.lowest, hi = mem.highest, parts = [];
@@ -4790,11 +4830,12 @@ function scaleStatus(mem, off, waiting) {
   if (mem.hold && !(mem.hold.kind === 'highest' && waiting && !idle && cs.length >= hi)) parts.push(mem.hold.wait);
   if (parts.length) return parts.join(' ');
   const forThem = waiting === 1 ? 'the task that waits.' : 'the ' + waiting + ' tasks that wait.';
-  if (!cs.length) return waiting ? 'One is starting for ' + forThem : 'None runs now. One starts when work comes.';
+  const held = waits(waiting) + '. Work is paused, so no copy starts.';
+  if (!cs.length) return !waiting ? 'None runs now. One starts when work comes.' : paused ? 'None runs now. ' + held : 'One is starting for ' + forThem;
   if (idle) return (cs.length - idle) + ' busy, ' + idle + ' idle. ' + (waiting ? waits(waiting) : 'No task waits') + '.';
   const all = cs.length === 1 ? 'The one ' + mem.displayName + ' is busy' : 'All ' + cs.length + ' are busy';
   if (!waiting) return all + '. No task waits.';
-  if (cs.length < scaleMost(mem, off)) return 'One more is starting for ' + forThem;
+  if (cs.length < scaleMost(mem, off)) return paused ? all + '. ' + held : 'One more is starting for ' + forThem;
   return all + ', and ' + waits(waiting) + '.';
 }
 // scaleBase is a seat's scale control as the server has it now.
@@ -4909,7 +4950,7 @@ function scaleEditor(mem, where) {
     h('div', { class: 'cpart' },
       h('div', { class: 'chead' }, h('b', null, 'Copies of ' + mem.displayName), h('span', null, (mem.copies || []).length + ' running')),
       boxes,
-      h('p', { class: mem.hold && mem.hold.kind === 'failing' ? 'scale-status bad' : 'scale-status', 'aria-live': 'polite' }, scaleStatus(mem, off, waiting))),
+      h('p', { class: mem.hold && mem.hold.kind === 'failing' ? 'scale-status bad' : 'scale-status', 'aria-live': 'polite' }, scaleStatus(mem, off, waiting, !!f.pause))),
     h('div', { class: 'cpart' },
       h('div', { role: 'radiogroup', 'aria-label': 'Who decides how many copies of ' + mem.displayName + ' run. Saved: ' + scaleChoice(mem), style: 'display: flex; flex-direction: column; gap: 4px' },
         row('auto', SCALE_DECIDES,
@@ -4959,7 +5000,9 @@ async function memberAction(name, what, busyText) {
   catch (e) { toast(e.message); }
   S.saved = ''; loadFactory();
 }
-// A copy held for rig-roll's restart says so in place of that it works.
+// A copy held for a pause or for rig-roll's restart says so in place of that
+// it works.
+function pausedNow() { return typeof S === 'object' && !!(S.fac && S.fac.pause); }
 function isHeld(mem, copy) { return (mem.held || []).includes(copy || mem.name); }
 // liveLine is the chat's last line while the copy in view works; with all
 // copies in view it waits once every working one does.
@@ -4967,7 +5010,7 @@ function liveLine(mem, cp, name) {
   const busy = cp ? [cp] : (mem.copies || []).filter((c) => c.status === 'working');
   const held = busy.length > 0 && busy.every((c) => isHeld(mem, c.name));
   return h('span', { class: held ? null : 'live', style: 'font-size: 12px; color: ' + (held ? 'var(--soft)' : 'var(--ok)') },
-    name + (held ? ' waits for rig-roll\'s restart and goes on by itself' : ' is working'));
+    name + (!held ? ' is working' : pausedNow() ? ' is paused and goes on at Resume' : ' waits for rig-roll\'s restart and goes on by itself'));
 }
 // chatPane is a member's live chat, under one row that says who it is with
 // (panelWho): full is the Chat view, one centred column; board is the
@@ -7789,6 +7832,7 @@ function draw() {
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
     S.modal === 'keys' ? viewKeys() : null,
+    S.modal === 'pause' ? viewPause() : null,
     notices ? behind(notices) : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');

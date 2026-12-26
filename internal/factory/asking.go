@@ -188,7 +188,7 @@ func (f *Factory) waitForAnswers(it *Item) (bool, error) {
 			it.Summary = s
 			f.saveItem(it)
 		}
-		if f.drain {
+		if f.noStarts() {
 			f.parkForDrain(it)
 			return false, nil
 		}

@@ -48,7 +48,7 @@ func (f *Factory) checkNow(s *Summary) {
 	if len(named) == 0 {
 		named, b.Kind = merges, "merging"
 	}
-	if len(named) == 0 {
+	if len(named) == 0 && f.st.Pause == nil { // a paused team's check waits for Resume
 		named, b.Kind = waits, "waiting"
 	}
 	if len(named) == 0 {

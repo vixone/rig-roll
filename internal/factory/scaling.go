@@ -103,7 +103,7 @@ var scalePass = Scale
 func (f *Factory) scaleOnce() {
 	f.lookAtLimits() // goallimits.go
 	f.mu.Lock()
-	if f.shut || f.isClosed() || f.scaleQuiet {
+	if f.shut || f.isClosed() || f.scaleQuiet || f.st.Pause != nil {
 		f.mu.Unlock()
 		return
 	}
