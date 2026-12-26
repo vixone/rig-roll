@@ -546,6 +546,7 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 	}
 	if to == LaneDone || to == LaneStopped {
 		f.tidyTask(it.ID) // what it needed only while it was open goes
+		f.junkMoved(it)   // a clean-up's last fix: its report (junk.go)
 	}
 }
 

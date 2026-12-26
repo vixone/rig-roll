@@ -1,0 +1,283 @@
+package factory
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"rigroll/internal/pirun/pitest"
+)
+
+// A clean-up of junk code: the list's rules, how a task that only listed
+// ends, and how the fixes are filed (junk.go).
+
+const junkSource = `package a
+
+func used() {}
+
+// old is called by nothing.
+func old() {
+	used()
+}
+
+// API is what other programs call.
+func API() {}
+`
+
+// junkProject is a team with a reviewer on a project with one file to clean.
+func junkProject(t *testing.T, blueprint string, workers ...string) string {
+	t.Helper()
+	dir := project(t, blueprint, workers...)
+	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(junkSource), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "a.go")
+	git(t, dir, "commit", "-qm", "code")
+	return dir
+}
+
+func junkCall(t *testing.T, f *Factory, who, req string) string {
+	t.Helper()
+	out, err := f.JunkList(who, []byte(req))
+	if err != nil {
+		t.Fatalf("junk_list %s: %v", req, err)
+	}
+	return out
+}
+
+func junkFound(t *testing.T, from, to int, extra map[string]any) string {
+	t.Helper()
+	x := map[string]any{"type": "dead code", "file": "a.go", "from": from, "to": to, "what": "old does nothing", "proof": "grep finds no caller", "action": "delete", "risk": "low", "lines": to - from + 1}
+	for k, v := range extra {
+		x[k] = v
+	}
+	b, err := json.Marshal(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func junkAddCall(list string, findings ...string) string {
+	return `{"action":"add","list":"` + list + `","findings":[` + strings.Join(findings, ",") + `]}`
+}
+
+// copyAt is the copy that works on a task.
+func copyAt(t *testing.T, f *Factory, task, role string) (name string) {
+	t.Helper()
+	waitFor(t, "the "+role+" on "+task, func() bool {
+		for c, id := range f.BusyWith() {
+			if id == task && strings.HasPrefix(c, role) {
+				if m := f.Member(c); m != nil {
+					m.mu.Lock()
+					name = c
+					ok := m.current == task
+					m.mu.Unlock()
+					return ok
+				}
+			}
+		}
+		return false
+	})
+	return name
+}
+
+func TestJunkFindingEndsListedAndFixesAreFiled(t *testing.T) {
+	dir := junkProject(t, buildReview, "builder:implement", "reviewer:review")
+	build, review := pitest.NewGate(t), pitest.NewGate(t)
+	pitest.Use(t,
+		pitest.Rule{Match: "Clean-up: Drop old", Reply: "Removed.", Write: &pitest.Write{Path: "a.go", Text: "package a\n\nfunc used() {}\n\n// API is what other programs call.\nfunc API() {}\n"}},
+		pitest.Rule{Match: "Clean-up: Drop API", Reply: "Removed.", Write: &pitest.Write{Path: "a.go", Text: "package a\n\nfunc used() {}\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Listed it.", Until: build.File},
+		pitest.Rule{Match: `Stage "review"`, Reply: "Checked it.", Until: review.File},
+	)
+	f := open(t, dir)
+	before := git(t, dir, "for-each-ref", "refs/heads")
+	if _, err := f.Say("lead", "find the slop", ""); err != nil {
+		t.Fatal(err)
+	}
+	finder := copyAt(t, f, "T-1", "builder")
+	out := junkCall(t, f, finder, junkAddCall("all",
+		junkFound(t, 5, 8, nil),
+		junkFound(t, 10, 11, map[string]any{"what": "API has no caller here", "owner": "a public function"}),
+		junkFound(t, 3, 3, map[string]any{"what": "used is empty"}),
+		junkFound(t, 40, 41, nil),
+	))
+	if !strings.Contains(out, "Added 3 to the list all: F1, F2, F3.") || !strings.Contains(out, "finding 4 (a.go:40-41): the file has 11 lines") {
+		t.Fatal(out)
+	}
+	check := `{"action":"check","list":"all","verdicts":[{"id":"F1","holds":true,"why":"no caller anywhere"},{"id":"F2","holds":true,"why":"nothing here calls it"},{"id":"F3","holds":false,"why":"old calls it"}]}`
+	if out = junkCall(t, f, finder, check); !strings.Contains(out, "Checked 0.") || !strings.Contains(out, "you wrote it in this task") {
+		t.Fatal("the finder checked its own: " + out)
+	}
+	if _, err := f.JunkList("lead", []byte(`{"action":"file","list":"all","groups":[{"title":"Drop old","ids":["F1"]}]}`)); err == nil || !strings.Contains(err.Error(), "second look") {
+		t.Fatalf("an unchecked finding was filed: %v", err)
+	}
+	build.Open()
+	if out = junkCall(t, f, copyAt(t, f, "T-1", "reviewer"), check); !strings.Contains(out, "Checked 3. 0 of the list all wait") {
+		t.Fatal(out)
+	}
+	review.Open()
+	waitFor(t, "T-1 listed", func() bool { return item(t, f, "T-1").Ended == EndListed })
+	it := item(t, f, "T-1")
+	if it.Branch != "" || it.State != "done" || !strings.HasPrefix(it.Summary, "Listed: 1 findings can be removed, 1 need your word") {
+		t.Fatalf("%+v", it)
+	}
+	if after := git(t, dir, "for-each-ref", "refs/heads"); after != before {
+		t.Fatalf("branches changed:\n%s\n%s", before, after)
+	}
+	if s := git(t, dir, "status", "--porcelain", "--", "a.go"); strings.TrimSpace(s) != "" {
+		t.Fatal(s)
+	}
+	last := it.Blocks[len(it.Blocks)-1]
+	for _, want := range []string{"## Can be removed", "## Needs your word", "## Stays", "a.go:5-8", "Proof: grep finds no caller", "risk low"} {
+		if !last.Result || !strings.Contains(last.Text, want) {
+			t.Fatalf("no %q in the result: %+v", want, last)
+		}
+	}
+
+	// The owner's findings need his word, not auto mode's.
+	file := `{"action":"file","list":"all","groups":[{"title":"Drop old","ids":["F1"]},{"title":"Drop API","ids":["F2"]}],"card":"D-90"}`
+	ask := func(by string) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.items["T-1"].Decisions = []*Decision{{ID: "D-90", Kind: "ask", From: "lead", Question: "Remove API (F2)?", Answer: "yes", By: by}}
+	}
+	ask("auto mode")
+	if _, err := f.JunkList("lead", []byte(file)); err == nil || !strings.Contains(err.Error(), "owner's word") {
+		t.Fatalf("filed without the owner: %v", err)
+	}
+	ask("you")
+	if _, err := f.JunkList(finder, []byte(file)); err == nil {
+		t.Fatal("a member filed the fixes")
+	}
+	out = junkCall(t, f, "lead", file)
+	if !strings.Contains(out, "T-2 Clean-up: Drop old") || !strings.Contains(out, "T-3 Clean-up: Drop API (after T-2)") {
+		t.Fatal(out)
+	}
+	if n := item(t, f, "T-3").Needs; !slices.Equal(n, []string{"T-2"}) {
+		t.Fatalf("needs %v", n)
+	}
+	if _, err := f.JunkList("lead", []byte(file)); err == nil || !strings.Contains(err.Error(), "filed already") {
+		t.Fatalf("filed twice: %v", err)
+	}
+	for _, id := range []string{"T-2", "T-3"} {
+		var d *Decision
+		waitFor(t, id+" merge card", func() bool { d = pending(item(t, f, id)); return d != nil && d.Kind == "merge" })
+		if err := f.AnswerWith(d.ID, "yes", "", false); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, id+" merged", func() bool { return item(t, f, id).Ended == EndMerged })
+	}
+	report := item(t, f, "T-3").Report
+	for _, want := range []string{"Found: 3 findings; 1 proved wrong", "Removed: 2 findings, merged in T-2, T-3.", "Lines: 8 gone, 0 added: 8 fewer.", "Cost of its tasks: $", "Left: nothing."} {
+		if !strings.Contains(report, want) {
+			t.Fatalf("no %q in %s", want, report)
+		}
+	}
+	if strings.Contains(item(t, f, "T-2").Report, "is done.") {
+		t.Fatal("reported before the last fix")
+	}
+}
+
+func TestJunkStaysUntilThePlaceChanges(t *testing.T) {
+	dir := junkProject(t, buildReview, "builder:implement", "reviewer:review")
+	build := pitest.NewGate(t) // never opened
+	pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Listed.", Until: build.File})
+	f := open(t, dir)
+	f.Say("lead", "find the slop", "")
+	c := copyAt(t, f, "T-1", "builder")
+	junkCall(t, f, c, junkAddCall("first", junkFound(t, 5, 8, map[string]any{"action": "keep", "proof": "a plugin loads it by name"})))
+	// Another run, the text moved down a line: still the same place.
+	change := func(text string) {
+		if err := os.WriteFile(filepath.Join(f.dir, item(t, f, "T-1").Work, "a.go"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	change("// A.\n" + junkSource)
+	out := junkCall(t, f, c, junkAddCall("second", junkFound(t, 6, 9, nil)))
+	if !strings.Contains(out, "Added 0") || !strings.Contains(out, "a plugin loads it by name") {
+		t.Fatal(out)
+	}
+	if out = junkCall(t, f, c, `{"action":"show","list":"second"}`); !strings.Contains(out, "do not list these again") {
+		t.Fatal(out)
+	}
+	change(strings.Replace(junkSource, "used()\n}", "used()\n\tused()\n}", 1))
+	if out = junkCall(t, f, c, junkAddCall("second", junkFound(t, 5, 9, nil))); !strings.Contains(out, "Added 1") {
+		t.Fatal(out)
+	}
+	for _, bad := range []string{`{"action":"show","list":"../x"}`, `{"action":"show","list":"stays"}`} {
+		if _, err := f.JunkList(c, []byte(bad)); err == nil {
+			t.Fatal(bad)
+		}
+	}
+	if out = junkCall(t, f, c, junkAddCall("second", junkFound(t, 1, 1, map[string]any{"file": "../../../outside"}))); !strings.Contains(out, "not a path inside") {
+		t.Fatal(out)
+	}
+}
+
+func TestJunkSizeSaysTheCostOfALargeRun(t *testing.T) {
+	dir := junkProject(t, buildReview, "builder:implement", "reviewer:review")
+	f := open(t, dir)
+	if out := junkCall(t, f, "lead", `{"action":"size","paths":["a.go"]}`); !strings.HasPrefix(out, "Small: 11 lines in 1 files.") {
+		t.Fatal(out)
+	}
+	os.MkdirAll(filepath.Join(dir, "lib", "big"), 0o755)
+	os.WriteFile(filepath.Join(dir, "lib", "big", "b.go"), []byte(strings.Repeat("x\n", 25000)), 0o644)
+	git(t, dir, "add", "lib")
+	git(t, dir, "commit", "-qm", "big")
+	out := junkCall(t, f, "lead", `{"action":"size","paths":["lib"],"since":"1 year ago"}`)
+	line := "A clean-up of about 25000 lines: finding costs about $25 at list prices, and fixing comes on top."
+	if !strings.Contains(out, "about 3 parts") || !strings.Contains(out, line) || !strings.Contains(out, "- lib/big: 25000") {
+		t.Fatal(out)
+	}
+	if !slices.ContainsFunc(f.log.since(0), func(e Event) bool { return e.Text == line && e.Member == "lead" }) {
+		t.Fatal("the owner was not told the cost")
+	}
+}
+
+func TestJunkGoalPiecesThatOnlyListLand(t *testing.T) {
+	build := pitest.NewGate(t)
+	p := func(n int, needs ...string) Piece {
+		x := pc(n, needs...)
+		x.NoCheck = true
+		return x
+	}
+	r := startGoal(t, goalsBlueprint, "", []pitest.Rule{reportRule,
+		{Match: "Add p2 part", Reply: "Checked.", Until: build.File},
+		{Match: "Add p1 part", Reply: "Listed.", Until: build.File},
+	}, p(1), p(2, "p1"))
+	f := r.f
+	tasks := pieceTasks(t, f, "T-1")
+	junkAt := func(n int, req string) {
+		junkCall(t, f, copyAt(t, f, tasks[n].ID, "builder"), req)
+		build.Next()
+	}
+	junkAt(0, junkAddCall("all"))
+	waitFor(t, "p1 on the goal", func() bool { return item(t, f, tasks[0].ID).Ended == EndOnGoal })
+	junkAt(1, `{"action":"check","list":"all","verdicts":[]}`)
+	waitFor(t, "the goal listed", func() bool { return item(t, f, "T-1").Ended == EndListed })
+	for _, x := range pieceTasks(t, f, "T-1") {
+		if x.Branch != "" {
+			t.Fatalf("%s keeps %s", x.ID, x.Branch)
+		}
+	}
+}
+
+func TestJunkResearchTeamHasNoCode(t *testing.T) {
+	f := open(t, junkProject(t, buildReview, "builder:implement", "reviewer:review"))
+	if len(f.junkEnv()) != 1 || len(f.junkTools()) != 1 {
+		t.Fatal("no junk_list for a team with code")
+	}
+	f.def.Report = true
+	defer func() { f.def.Report = false }()
+	if f.junkEnv() != nil || f.junkTools() != nil {
+		t.Fatal("a research team has junk_list")
+	}
+	if _, err := f.JunkList("lead", []byte(`{"action":"size"}`)); err == nil || !strings.Contains(err.Error(), "no code to clean") {
+		t.Fatal(err)
+	}
+}

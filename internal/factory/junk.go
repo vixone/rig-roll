@@ -116,6 +116,14 @@ func (f *Factory) junkEnv() []string {
 	return []string{"RIGROLL_JUNK=1"}
 }
 
+// junkTools is junk_list's name, for a worker's own list of tools.
+func (f *Factory) junkTools() []string {
+	if f.def.Report {
+		return nil
+	}
+	return []string{"junk_list"}
+}
+
 // JunkList is the junk_list tool.
 func (f *Factory) JunkList(copyName string, raw []byte) (string, error) {
 	var in junkRequest
@@ -346,9 +354,7 @@ func (f *Factory) junkAdd(l *junkList, by junkBy, it *Item, in []*junkFinding) (
 		l.Findings = append(l.Findings, x)
 		added = append(added, x.ID)
 	}
-	if !slices.Contains(l.Tasks, by.task) && (len(added) > 0 || len(in) == 0) {
-		l.Tasks = append(l.Tasks, by.task) // an empty add: looked, found nothing
-	}
+	l.looked(by.task) // also when nothing was added: it looked
 	if err := f.junkSave(l); err != nil {
 		return "", err
 	}
@@ -413,9 +419,7 @@ func (f *Factory) junkCheck(l *junkList, by junkBy, it *Item, in junkRequest) (s
 			done++
 		}
 	}
-	if done > 0 && !slices.Contains(l.Tasks, by.task) {
-		l.Tasks = append(l.Tasks, by.task)
-	}
+	l.looked(by.task)
 	if err := f.junkSave(l); err != nil {
 		return "", err
 	}
@@ -424,6 +428,13 @@ func (f *Factory) junkCheck(l *junkList, by junkBy, it *Item, in junkRequest) (s
 		out += "\nNot taken:\n- " + strings.Join(refused, "\n- ")
 	}
 	return out, nil
+}
+
+// looked notes a task that found or checked: it ends listed.
+func (l *junkList) looked(task string) {
+	if !slices.Contains(l.Tasks, task) {
+		l.Tasks = append(l.Tasks, task)
+	}
 }
 
 func (l *junkList) finding(id string) *junkFinding {
@@ -872,7 +883,7 @@ func (f *Factory) junkCost(l *junkList) (sum float64) {
 		}
 		if it.Goal != nil {
 			for _, p := range it.Goal.Pieces {
-				add(p.Item)
+				add(p.Task)
 			}
 		}
 	}

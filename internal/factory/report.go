@@ -24,7 +24,7 @@ import (
 // reportNow is the day a result is dated with.
 var reportNow = time.Now
 
-const reportLead = "As the Lead, a task takes no turn of yours: rig-roll sets the criteria from your \"- Always:\" lines, the checker judges them, and rig-roll writes the result to the project's results folder.\n\n"
+const reportLead = "As the Lead, a task takes no turn of yours: rig-roll sets the criteria from your \"- Always:\" lines, the checker judges them, and rig-roll writes the result to the project's results folder. Asked to clean up junk code, say plainly that a research team has no code to clean.\n\n"
 
 const noWebWrites = "rig-roll did not allow this: a member that reads web pages writes no files and runs no commands. Put what you found in your hand-over."
 

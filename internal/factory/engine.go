@@ -1441,7 +1441,9 @@ func (f *Factory) step(id string) (bool, error) {
 
 	case "merge":
 		if !f.git {
-			f.finish(it, it.Ended)
+			if !f.junkEnd(it) {
+				f.finish(it, it.Ended)
+			}
 			f.saveItem(it)
 			f.mu.Unlock()
 			return false, nil
@@ -1618,9 +1620,11 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil // changed during the check: no card on old marks
 		}
 		if n == 0 {
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})
-			f.finish(it, EndNothingBuilt)
-			f.dropWork(it)
+			if !f.junkEnd(it) {
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})
+				f.finish(it, EndNothingBuilt)
+				f.dropWork(it)
+			}
 			f.saveItem(it)
 			return false, nil
 		}

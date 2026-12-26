@@ -35,7 +35,7 @@ func (f *Factory) needMet(x *Item) bool {
 	if x != nil && x.Ended == EndOnGoal {
 		return f.needMet(f.find(x.PartOf))
 	}
-	return x != nil && (x.Ended == EndMerged || !f.git && x.Lane == LaneDone && x.Ended == "")
+	return x != nil && (x.Ended == EndMerged || x.Ended == EndListed || !f.git && x.Lane == LaneDone && x.Ended == "")
 }
 
 // needMetBy is needMet as task by sees it: a piece on its goal's branch
