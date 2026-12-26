@@ -369,6 +369,7 @@ func up(args []string) error {
 		}
 		if si, ok := running(); ok {
 			show(si, !sf.noOpen)
+			tiersFor("", "") // the server said a damaged settings.json only in serve.log
 			return nil
 		}
 	}
@@ -444,8 +445,26 @@ func templates() (map[string]fs.FS, []string) {
 	return m, []string{"starter", "workers", "swarm", "debug", "solo", "research", "rig-roll"}
 }
 
+// tiersFor is hub.SaveTiers, except that a damaged settings.json is said in
+// the terminal and does not stop rig-roll.
+func tiersFor(strong, review string) (map[string]string, error) {
+	tiers, err := hub.SaveTiers(strong, review)
+	var damaged *hub.DamagedSettings
+	if errors.As(err, &damaged) {
+		fmt.Fprintln(os.Stderr, "rig-roll:", damaged)
+		return tiers, nil
+	}
+	if err != nil {
+		err = fmt.Errorf("The models were not saved: settings.json could not be written: %w", err)
+	}
+	return tiers, err
+}
+
 func newHub(model string) (*hub.Hub, error) {
-	tiers, _ := hub.SaveTiers("", "")
+	tiers, err := tiersFor("", "")
+	if err != nil {
+		return nil, err
+	}
 	return newHubAt(model, "", nil, tiers, nil, "")
 }
 
@@ -475,7 +494,7 @@ func serve(args []string) error {
 	}
 	key := make([]byte, 32)
 	rand.Read(key)
-	tiers, err := hub.SaveTiers(sf.strong, sf.review)
+	tiers, err := tiersFor(sf.strong, sf.review)
 	if err != nil {
 		ln.Close()
 		return err

@@ -312,16 +312,31 @@ func stopWords(members, checks int) string {
 	return "Stopping"
 }
 
-// SetHold holds every team's members for a restart, and each team opened
-// meanwhile, or lets them go on (factory/restarthold.go).
+// SetHold starts a restart's hold in every team, and in each team opened
+// meanwhile, or ends it (factory/restarthold.go).
 func (h *Hub) SetHold(on bool) {
 	h.mu.Lock()
-	h.hold = on
+	h.hold, h.holdMembers = on, on && h.holdMembers
 	h.mu.Unlock()
 	for _, f := range h.allFactories() {
 		f.SetHold(on)
 	}
 	h.notify()
+}
+
+// HoldMembers is the hold's second step in every team: the members wait too.
+func (h *Hub) HoldMembers() {
+	h.mu.Lock()
+	h.holdMembers = h.hold
+	h.mu.Unlock()
+	for _, f := range h.allFactories() {
+		f.HoldMembers()
+	}
+}
+
+// CheckOrMerge says whether a check or a merge runs in any team.
+func (h *Hub) CheckOrMerge() bool {
+	return slices.ContainsFunc(h.allFactories(), (*factory.Factory).CheckOrMerge)
 }
 
 // AtWork lists what a restart would cut now, in every team, and whether a
