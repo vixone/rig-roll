@@ -61,7 +61,8 @@ func argsNow(t *testing.T, f *Factory, dir, member string) []string {
 	}
 	var out []string
 	for i, a := range rec.Args {
-		if a == "--skill" {
+		// slop-check is every member's (slopcheck_test.go).
+		if a == "--skill" && filepath.Base(rec.Args[i+1]) != "slop-check" {
 			out = append(out, rec.Args[i+1])
 		}
 	}
@@ -249,7 +250,7 @@ func TestTheSkillsOfTodayStay(t *testing.T) {
 		t.Fatalf("lead: %s", got)
 	}
 	m := memberOf(f, "builder")
-	if strings.Join(m.ToolsOff, " ") != "skill:rigs write" || strings.Join(m.Skills, " ") != "house notes rigs" {
+	if strings.Join(m.ToolsOff, " ") != "skill:rigs write" || strings.Join(m.Skills, " ") != "house notes rigs slop-check" {
 		t.Fatalf("Settings shows off %v, skills %v", m.ToolsOff, m.Skills)
 	}
 	if a := piArgs(t, dir, "builder"); !strings.Contains(a, `"--exclude-tools","write"`) {

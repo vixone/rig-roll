@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -21,6 +22,8 @@ import (
 //     they stay as they were, and no new one is found;
 //   - the ones its spec's extras bring: design impeccable (offered.go),
 //     writing rig-roll's own task-writing, carried in the binary;
+//   - rig-roll's own slop-check, carried in the binary too: every member of a
+//     team that does not end in a report has it, with no line in its files;
 //   - the ones the owner added from the internet (State.AddedSkills), whose
 //     files are the hub's (internal/skills). One whose files changed on this
 //     computer is not loaded.
@@ -63,8 +66,12 @@ type memberSkill struct {
 	added             *AddedSkill
 }
 
-// taskWriting is the built-in skill of the extra "writing".
-const taskWriting = "task-writing"
+const (
+	// taskWriting is the built-in skill of the extra "writing".
+	taskWriting = "task-writing"
+	// slopCheck is the built-in skill for finding and removing junk code.
+	slopCheck = "slop-check"
+)
 
 // builtinFolder is where a built-in skill is written for Pi to load.
 func (f *Factory) builtinFolder(name string) string {
@@ -74,11 +81,14 @@ func (f *Factory) builtinFolder(name string) string {
 // writeBuiltinSkills writes the built-in skills from the binary. Every member
 // start does it, so a new rig-roll brings the new text.
 func (f *Factory) writeBuiltinSkills() error {
-	text, _ := skills.Builtin(taskWriting)
-	if err := store.WriteFile(filepath.Join(f.builtinFolder(taskWriting), "role-prompts.md"), skills.RolePrompts()); err != nil {
-		return err
+	for _, name := range []string{taskWriting, slopCheck} {
+		for file, text := range skills.BuiltinFiles(name) {
+			if err := store.WriteFile(filepath.Join(f.builtinFolder(name), file), text); err != nil {
+				return err
+			}
+		}
 	}
-	return store.WriteFile(filepath.Join(f.builtinFolder(taskWriting), "SKILL.md"), text)
+	return nil
 }
 
 // addSkill puts a skill that was not added from the internet in Settings' rows.
@@ -97,7 +107,7 @@ func (info *MemberInfo) addSkill(s memberSkill) {
 // the folder its Pi runs in. Call with f.mu held.
 func (f *Factory) skillsOf(role, dir string) []memberSkill {
 	var out []memberSkill
-	extra := map[string]string{} // the skills of its extras, "" when not installed
+	extra := map[string]string{} // the skills rig-roll gives it, "" when not installed
 	if f.opt.TeamTools {
 		extras := extOf(f.def.Workers[role]).Extras
 		if contains(extras, "design") {
@@ -105,6 +115,10 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 		}
 		if contains(extras, "writing") && !f.alone() {
 			extra[taskWriting] = f.builtinFolder(taskWriting)
+		}
+		// One of the name that the owner added stands in: Pi loads only one.
+		if !f.def.Report && !slices.ContainsFunc(f.st.AddedSkills, func(a *AddedSkill) bool { return a.Name == slopCheck && contains(a.Roles, role) }) {
+			extra[slopCheck] = f.builtinFolder(slopCheck)
 		}
 	}
 	if ms := f.st.Members[role]; ms != nil {
@@ -123,9 +137,7 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 	for n, p := range extra {
 		if p != "" {
 			s := memberSkill{name: n, path: p}
-			if n == taskWriting {
-				_, s.about = skills.Builtin(n)
-			}
+			_, s.about = skills.Builtin(n) // "" for one it does not carry
 			out = append(out, s)
 		}
 	}

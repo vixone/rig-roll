@@ -2124,6 +2124,13 @@ skills a member had until then stay as they were. A switch is stored as
 `skill:<name>` in toolsOff; one of a member's skills stored there without
 `skill:` is read as that skill.
 
+**Built-in skills (T-322).** rig-roll carries task-writing, for the extra
+`writing`, and slop-check, for finding and removing junk code, and writes
+their files to `.rig-roll/run/skills/` at each member start. Every member of a
+team that does not end in a report has slop-check, a team of one too, with no
+line in the team's files. Its switch is `skill:slop-check`. An added skill of
+that name is loaded in its place.
+
 ## 7. The repository's own factory (slice 1)
 
 - `factory/` in the repository: `factory.yaml` and four workers (lead,

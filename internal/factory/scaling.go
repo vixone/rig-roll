@@ -520,7 +520,7 @@ func (f *Factory) noteStart(m *Member, err error) {
 	}
 	fl.n++
 	fl.at = time.Now()
-	fl.err = clip(firstLine(strings.TrimSpace(err.Error())), 200)
+	fl.err = ClipRunes(firstLine(strings.TrimSpace(err.Error())), 200)
 	f.wakeScale()
 }
 

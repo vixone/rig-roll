@@ -159,7 +159,7 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 		}
 	}
 	if len(r.Output) > 4000 {
-		r.Output = "…" + r.Output[len(r.Output)-4000:]
+		r.Output = "…" + strings.ToValidUTF8(r.Output[len(r.Output)-4000:], "")
 	}
 	return r
 }
@@ -184,7 +184,7 @@ func (t *tailBuffer) String() string {
 	if len(s) > checkKeep {
 		s = s[len(s)-checkKeep:]
 	}
-	return s
+	return strings.ToValidUTF8(s, "") // Write may have cut a letter too
 }
 
 // writeDiff keeps the branch's full diff in the conversation's folder and

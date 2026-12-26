@@ -217,11 +217,7 @@ func (m *Member) displayName() string {
 
 // Title capitalises a worker name for display: "code-review" is "Code review".
 func Title(s string) string {
-	s = strings.ReplaceAll(strings.ReplaceAll(s, "-", " "), "_", " ")
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
+	return capitalFirst(strings.ReplaceAll(strings.ReplaceAll(s, "-", " "), "_", " "))
 }
 
 func (m *Member) idleChan() chan struct{} {
@@ -707,7 +703,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			case !m.side || m.Name != f.def.Foreman:
 				m.runText = text
 			}
-			m.noteStep(memberStep{words: "said: " + clipRunes(oneLine(text), 200)})
+			m.noteStep(memberStep{words: "said: " + ClipRunes(oneLine(text), 200)})
 			m.mu.Unlock()
 			f.emit(Event{Kind: "text", Member: m.Name, Copy: m.Copy, Text: text, About: m.answerAbout()})
 		}
@@ -751,7 +747,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		if code, ok := t.Args["code"].(string); ok {
 			raw = []byte(code)
 		}
-		f.emit(Event{Kind: "tool", Member: m.Name, Copy: m.Copy, Tool: t.Name, ID: t.ID, Text: argsSaid(t.Args), Raw: clip(string(raw), 8000)})
+		f.emit(Event{Kind: "tool", Member: m.Name, Copy: m.Copy, Tool: t.Name, ID: t.ID, Text: argsSaid(t.Args), Raw: ClipRunes(string(raw), 8000)})
 	case "tool_execution_end":
 		var t struct {
 			ID     string `json:"toolCallId"`
@@ -773,7 +769,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			}
 		}
 		m.endCall(t.ID, strings.Contains(strings.Join(out, "\n"), endedMark))
-		f.emit(Event{Kind: "tool_end", Member: m.Name, Copy: m.Copy, ID: t.ID, Bad: t.IsError, Raw: clip(strings.Join(out, "\n"), 4000)})
+		f.emit(Event{Kind: "tool_end", Member: m.Name, Copy: m.Copy, ID: t.ID, Bad: t.IsError, Raw: ClipRunes(strings.Join(out, "\n"), 4000)})
 	case "agent_settled":
 		var s struct{ Aborted bool }
 		e.Decode(&s)
@@ -880,21 +876,14 @@ func argsSaid(args map[string]any) string {
 					}
 				}
 			}
-			return clip(v, 300)
+			return ClipRunes(v, 300)
 		}
 	}
 	if len(args) == 0 {
 		return ""
 	}
 	b, _ := json.Marshal(args)
-	return clip(string(b), 300)
-}
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + " ..."
+	return ClipRunes(string(b), 300)
 }
 
 func contains(list []string, s string) bool {

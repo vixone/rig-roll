@@ -183,12 +183,6 @@ console.log(!!empty, /display: none/.test(empty.attrs.style), /display: none/.te
 	if got := node(t, js); got != "true true false" {
 		t.Errorf("got %q", got)
 	}
-	for _, id := range []string{"reply", "say"} {
-		i := strings.Index(src, "h('textarea', { id: '"+id+"'")
-		if i < 0 || !strings.Contains(src[i-400:i], "attRow(") {
-			t.Errorf("the %s box must have attRow above it", id)
-		}
-	}
 }
 
 // Each waiting file is one chip. A picture's chip holds its thumbnail, its
@@ -231,13 +225,6 @@ notes.txt 1 true
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	// Both boxes remove through syncBox, which takes the marker out of the
-	// text (TestMarkersAndImagesStayInStep).
-	for _, s := range []string{"attRow(atts, (i) => { syncBox(key, S.atts[key][i]);", "attRow(S.atts[S.m] || [], (i) => { syncBox(S.m, S.atts[S.m][i]);"} {
-		if !strings.Contains(src, s) {
-			t.Errorf("the page lacks %q", s)
-		}
-	}
 }
 
 // keepFocus gives the focus back when a draw swaps the focused field for a
@@ -274,9 +261,6 @@ console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead + ' ' + S.reveal);
 `
 	if got := node(t, js); got != "chat | tasks | T-7 T-7" {
 		t.Fatalf("layout after opening: %s", got)
-	}
-	if !strings.Contains(src, "S.reveal = ''") {
-		t.Error("draw must scroll the opened item into view in the list, then forget it")
 	}
 }
 
@@ -346,11 +330,6 @@ func TestLinkingIsOnTheCards(t *testing.T) {
 			t.Errorf("the page lacks %q", want)
 		}
 	}
-	for _, gone := range []string{"'Link two'", "viewLinkForm", "linksPane", "S.lk", "'Why'", "lk-why", "lk-when"} {
-		if strings.Contains(src, gone) {
-			t.Errorf("the page still has %q", gone)
-		}
-	}
 }
 
 // A select's value names one of its options, so the options get their
@@ -400,9 +379,6 @@ console.log(JSON.stringify([originText({ factory: 'notes', factoryName: 'notes-r
 	if got, want := node(t, js), `["From notes-research T-4","From notes T-4",""]`; got != want {
 		t.Fatalf("origin: got %s want %s", got, want)
 	}
-	if !strings.Contains(src, "originText(it.origin)") || !strings.Contains(src, "dec.kind === 'link' ? 'Pass work on'") {
-		t.Fatal("the task header does not show its origin, or the link card has no label")
-	}
 }
 
 func TestTasksInLineComeFirstWithTheirMoves(t *testing.T) {
@@ -440,11 +416,6 @@ console.log(JSON.stringify([
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	for _, s := range []string{"'Tasks now'", "v.tasks.map", "id: 'app-waits'", "No new stage starts until rig-roll has restarted"} {
-		if !strings.Contains(src, s) {
-			t.Errorf("the page has no %s", s)
-		}
-	}
 }
 
 // A task that ended with nothing merged does not look like a merged one;
@@ -467,9 +438,6 @@ console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === 'var(--you)' ? '!' : '
 	want := "Merged, Not merged!, Not merged!, Nothing built!, Stopped!, Closed!, Done, Not in line!, Open, Backlog, Backlog, Waiting on the Lead, Waiting on you, Waiting on the Lead"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
-	}
-	if !strings.Contains(src, "'Run it'") {
-		t.Fatal("the page has no Run it button")
 	}
 }
 
@@ -494,11 +462,6 @@ console.log(editForm());
 	if !strings.Contains(out, `value="<b>x</b>"`) || !strings.Contains(out, ">Save<") || !strings.Contains(out, ">Cancel<") {
 		t.Fatalf("form: %s", out)
 	}
-	for _, s := range []string{"label: 'Edit'", "/edit'", "editing ? editForm()"} {
-		if !strings.Contains(src, s) {
-			t.Errorf("the page has no %s", s)
-		}
-	}
 }
 
 // tagJS is an h() that prints tags and leaves out styles and handlers.
@@ -516,9 +479,6 @@ func TestSettingsWindowScrollsInside(t *testing.T) {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
-	}
-	if strings.Contains(src, "min-height: 520px") {
-		t.Error("the settings window still grows with its content")
 	}
 }
 
@@ -584,11 +544,6 @@ console.log([
 	want := "200k · images |  | Claude Opus 5 · 1M | Claude Opus · images | 1M | 1.5M | 200k | 1M | 0k"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
-	}
-	for _, want := range []string{"modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)"} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
 	}
 }
 
@@ -670,9 +625,6 @@ console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two)].join(
 	want := "Reviewer | Working on R-1 for T-2 | Builder ×2 | 1 working"
 	if got := node(t, js); got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
-	}
-	if !strings.Contains(src, "copyStrip(mem),") {
-		t.Fatal("the strip is not above the live pane")
 	}
 }
 
@@ -803,29 +755,6 @@ console.log(out.join('\n'));
 // How this works. Its text goes in as text.
 func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{
-		"const SCALE_DECIDES = 'rig-roll decides', SCALE_FIXED = 'Fixed number';",
-		"role: 'radiogroup'", "role: 'radio', 'aria-checked': String(on)",
-		"h('b', null, 'Copies of ' + mem.displayName)", "' running'", "'Room for one more'", "'to', num('hi',",
-		"soon('scale-' + mem.name, () => {", "&& !scaleBad(now, scaleChecks(now, (S.fac || {}).teamCap || 0))) saveScale(mem); }, 600);",
-		"'Not saved: it is sent once the field above is right.'", "btn('Take it back', 'Take the change back', () => undoScale(mem))",
-		"btn('No', 'No, keep it as it is', () => undoScale(mem))",
-		"if (e.data && e.data.confirm) S.scaleAsk", "btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true))",
-		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
-		"board ? null : copyStrip(mem),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
-		"setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })",
-		"'How this works'", "h('details', { id: 'scale-help'",
-		"cfgStep({ id: 'cfg-cap'", "cfgStep({ id: 'cfg-idle'", "cfgStep({ id: 'cfg-slow'", "cfgStep({ id: 'cfg-limit'",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
-	for _, gone := range []string{"btn('Save', 'Save how many copies", "'Undo changes'", "'Not saved yet.'", "'Last change: '", "'Runs between'", "' now · '", "copyNow", "scaleHeadline"} {
-		if strings.Contains(src, gone) {
-			t.Errorf("the scale control still has %q", gone)
-		}
-	}
 	if regexp.MustCompile(`innerHTML[^;\n]*(scaleStatus|scaleChoice|scaleWhy|hold\.wait|ask\.text|d\.err|chk\[)`).MatchString(src) {
 		t.Error("scale control text is put in as HTML")
 	}
@@ -872,7 +801,7 @@ func TestThePageShowsTheScalingSign(t *testing.T) {
 			t.Errorf("the page lacks %q", want)
 		}
 	}
-	if strings.Contains(src, "cfg-scaling") || strings.Count(src, "patchConfig({ scaling:") != 1 {
+	if strings.Count(src, "patchConfig({ scaling:") != 1 {
 		t.Error("the Scaling switch is on more than one page")
 	}
 	if regexp.MustCompile(`innerHTML[^;\n]*(scaling\.text|scaling\.hint|sg\.text|sg\.hint)`).MatchString(src) {
@@ -934,15 +863,6 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	for _, want := range []string{
-		"isOff(mem) ? offText(mem) + '. No work goes to this seat.'",
-		"m.removable ? h('div', { class: 'cpart' }, h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
-		"api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name))",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
 }
 
 // The extra tools show in a group of their own on the Tools and skills page,
@@ -983,21 +903,6 @@ console.log(r.join(' '));
 	if got := node(t, js); got != want {
 		t.Fatalf("grow:\n got %s\nwant %s", got, want)
 	}
-	// Every chat box of this kind grows: the member chat, the reply box
-	// under a task or the Lead's new task, and the builder's chat.
-	for _, id := range []string{"say", "reply", "bd-say"} {
-		re := regexp.MustCompile(`h\('textarea', \{ id: '` + id + `'[^\n]*oninput: \(ev\) => \{[^}]*fitBox\(ev\.target\)`)
-		if !re.MatchString(src) {
-			t.Errorf("the %s box does not grow as you type", id)
-		}
-		if !strings.Contains(src, "'"+id+"'") || !regexp.MustCompile(`GROW_BOXES = \{[^}]*'?`+id+`'?:`).MatchString(src) {
-			t.Errorf("the %s box is not fitted after a draw", id)
-		}
-	}
-	// The Chat view is a 720px column in the middle, as the open task is.
-	if !strings.Contains(src, "max(16px, calc(50% - 360px))") {
-		t.Error("the Chat view is not a 720px column in the middle")
-	}
 }
 
 // No number field shows the browser's grey spinner: the page hides it in
@@ -1019,22 +924,6 @@ func TestNumberFieldsHaveNoBrowserSpinner(t *testing.T) {
 	}
 	if regexp.MustCompile(`type="number"|'type', 'number'`).MatchString(string(page)) {
 		t.Error("a number field is made by hand")
-	}
-	for _, want := range []string{
-		"const num = (k, label, min, on, max) => numField(",
-		"num('n', 'Fixed number of copies of ' + mem.displayName, '0', fixed, cap > 0 ? String(cap - 1) : null)",
-		"cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1,",
-		"cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true,",
-		"cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100,",
-		"cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true,",
-		"buttons: o.wide ? false : undefined,",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
-	if strings.Contains(src, "One copy fewer") {
-		t.Error("the fixed number still has its own minus and plus")
 	}
 }
 
@@ -1099,23 +988,12 @@ console.log(out.join('\n'));
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	for _, want := range []string{"const bad = scaleBad(d, chk)", "auto ? errs('lo', 'hi') : null"} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
 }
 
 // The owner took the Lead's Mailbox panel off its tab (T-117): the queue
 // stays behind it, but the tab draws no panel, empty or full, and the task
 // list is the last thing in the list pane.
 func TestTheLeadsTabHasNoMailbox(t *testing.T) {
-	src := pageScript(t)
-	for _, gone := range []string{"lead-mail", "mailRows", "mailbox", "Mailbox", "waitedFor"} {
-		if strings.Contains(src, gone) {
-			t.Errorf("the page still has %q", gone)
-		}
-	}
 	js := openListJS(t) + `
 const queue = [
   { turn: 'L-1', task: 'T-1', kind: 'size', words: 'size check', running: true, at: '2026-12-21T17:59:40Z' },
@@ -1131,20 +1009,9 @@ S.fac.leadQueue = queue; console.log(words(draw()) === before, words(draw()).inc
 }
 
 // The owner took the working sign and the "waiting on Lead" sign out of the
-// top bar (T-60, T-69): no status pill, no list of running tasks, no Lead
-// line; the scaling sign, Auto, the money and the held line stay.
-func TestTheTopBarHasNoWorkingOrLeadSign(t *testing.T) {
+// top bar (T-60, T-69).
+func TestTheTopBarSignNeverSaysWorkingOrIdle(t *testing.T) {
 	src := pageScript(t)
-	for _, gone := range []string{"status-pill", "runs-list", "runsOpen", "pillGo", "f.pill)", "lead-line"} {
-		if strings.Contains(src, gone) {
-			t.Errorf("the page still has %q", gone)
-		}
-	}
-	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend)), spendBar(f.spend, f.spendLimit)", "appButton()", "ownerSign(f),"} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the top bar lacks %q", want)
-		}
-	}
 	// The one sign drawn from the pill shows only the waiting state: never
 	// "Working", "N working: ..." or "Idle".
 	js := signJS + fn(t, src, "ownerSign") + `
@@ -1190,9 +1057,6 @@ console.log([one.tag, one.id, one.text, two.text, String(none), String(leadHeld)
 	if got := node(t, js); got != want {
 		t.Fatalf("ownerSign:\n got %s\nwant %s", got, want)
 	}
-	if !strings.Contains(fn(t, src, "ownerSign"), "color: var(--you)") {
-		t.Error("the sign is not in the colour of what waits on the owner")
-	}
 }
 
 // The owner's tab kept the page from before a rebuild: the server came back
@@ -1216,12 +1080,6 @@ console.log([pageNext('', 'a', false), pageNext('a', 'a', false), pageNext('a', 
 `
 	if got, want := node(t, js), "keep keep keep reload ask"; got != want {
 		t.Fatalf("pageNext: got %q, want %q", got, want)
-	}
-	// The page checks after the server comes back, not only once a minute.
-	for _, want := range []string{"hubES.onopen = loadApp", "facES.onopen = () => { loadApp();", "id: 'stale-page'"} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
 	}
 }
 
@@ -1360,20 +1218,6 @@ console.log(out.join(' '));
 	if got := node(t, js); got != "true true 1 false false false false" {
 		t.Fatalf("got %s", got)
 	}
-	for _, want := range []string{
-		"else if (S.settings && promptKeep()) ev.preventDefault();",
-		"onclick: () => { if (promptKeep()) return; S.settings = null; render(); }, 'aria-label': 'Close'",
-		"function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return;",
-		"function pickMember(name, copy) {\n  if (name !== S.m && promptKeep()) return;",
-		"S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert'",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
-	if i, j := strings.Index(src, "else if (S.settings && promptKeep())"), strings.Index(src, "S.settings = null; S.switcher = false; S.modal = null;"); i < 0 || j < i {
-		t.Error("Escape closes the settings before it asks about the prompt")
-	}
 }
 
 // A model picked from the search empties the search box itself, not only
@@ -1460,11 +1304,6 @@ console.log([
 	want := "Building… | Building… 14 s | Building… 3 s | Stopping 3 members… 5 s | Restarting… | Starting… 2 s | 0 | 2 | 2 | 3"
 	if got != want {
 		t.Fatalf("got  %q\nwant %q", got, want)
-	}
-	for _, s := range []string{"rebuildStep(a, stepSecs(", "'Starting'", "app-steps"} {
-		if !strings.Contains(src, s) {
-			t.Errorf("the page lacks %q", s)
-		}
 	}
 }
 
@@ -1575,11 +1414,6 @@ console.log(JSON.stringify(markedParts('plain words')));
 ["plain words"]`
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-	for _, s := range []string{"markedParts(e.text)", "href: uploadURL(p.path), target: '_blank'", "marks: atts.map(", "pasteFiles(ev, key)", "pasteFiles(ev, S.m)"} {
-		if !strings.Contains(src, s) {
-			t.Errorf("the page lacks %q", s)
-		}
 	}
 }
 

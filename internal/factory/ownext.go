@@ -331,7 +331,7 @@ func ownLine(e offered.OwnExt, said string) string {
 	}
 	for _, line := range strings.Split(said, "\n") {
 		if slices.ContainsFunc(names, func(n string) bool { return strings.Contains(line, n) }) {
-			return clip(strings.TrimSpace(line), 300)
+			return ClipRunes(strings.TrimSpace(line), 300)
 		}
 	}
 	return ""
@@ -398,7 +398,7 @@ func (m *Member) ownError(file, said string) {
 		return
 	}
 	m.f.mu.Lock()
-	m.state().setFault(id, "It failed while running: "+clip(firstLine(said), 300))
+	m.state().setFault(id, "It failed while running: "+ClipRunes(firstLine(said), 300))
 	m.f.saveState()
 	m.f.mu.Unlock()
 	m.f.emitMember(m)

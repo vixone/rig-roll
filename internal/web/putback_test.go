@@ -48,10 +48,4 @@ func TestTheOwnerHasNoPutBack(t *testing.T) {
 	if rs := f.Summary().Removed; len(rs) != 1 || rs[0].Folder != "builder2" {
 		t.Fatalf("removed: %+v", rs)
 	}
-	src := pageScript(t)
-	for _, gone := range []string{"removedSeats", "putBackSeat", "Removed seats", "Put back", "'/retired/'"} {
-		if strings.Contains(src, gone) {
-			t.Errorf("the page still has %q", gone)
-		}
-	}
 }

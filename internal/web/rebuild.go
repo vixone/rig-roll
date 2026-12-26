@@ -251,7 +251,7 @@ func lastLines(out string, n, max int) string {
 	}
 	out = strings.Join(lines, "\n")
 	if len(out) > max {
-		out = out[len(out)-max:]
+		out = strings.ToValidUTF8(out[len(out)-max:], "")
 	}
 	return out
 }

@@ -377,10 +377,7 @@ func firstLine(prompt string) string {
 	for _, l := range strings.Split(prompt, "\n") {
 		l = strings.TrimSpace(l)
 		if l != "" && !strings.HasPrefix(l, "#") {
-			if len(l) > 160 {
-				l = l[:160] + "…"
-			}
-			return l
+			return factory.ClipRunes(l, 160)
 		}
 	}
 	return ""

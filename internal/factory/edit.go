@@ -66,11 +66,14 @@ func (f *Factory) EditTaskByOwnerWith(id string, e TaskEdit) (string, error) {
 // closing full stop, at most 60 characters.
 func titleOf(s string) string {
 	title := strings.TrimSpace(strings.SplitN(strings.TrimSpace(s), "\n", 2)[0])
-	title = strings.TrimRight(title, ".!?")
-	if r := []rune(title); len(r) > 60 {
-		title = string(r[:57]) + "..."
-	}
-	return title
+	return ClipRunes(strings.TrimRight(title, ".!?"), 60)
+}
+
+// renamed says a task's title is no longer the one made from a piece's.
+func renamed(title, piece string) bool {
+	// Titles saved before the mark was "…" end in "...".
+	old, cut := strings.CutSuffix(title, "...")
+	return title != titleOf(piece) && !(cut && strings.HasPrefix(strings.TrimSpace(piece), old))
 }
 
 // editTask checks and applies an edit in one hold of f.mu. The engine takes

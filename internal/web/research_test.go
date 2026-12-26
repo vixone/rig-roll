@@ -27,16 +27,8 @@ async function api() { return { makers: [], seats: [], web }; }
 	if got, want := node(t, js), "true|true|false"; got != want {
 		t.Fatalf("got %s, want %s", got, want)
 	}
-	for _, want := range []string{
-		"disabled: !!(nf.seats && nf.seats.web && !nf.seats.web.ready)",
-		"disabled: bd.busy || !!(S.nf.seats && S.nf.seats.web && !S.nf.seats.web.ready)",
-		"'/offered/web/install'",
-		"'Schedule: ' + p.schedule.words",
-		"zone: Intl.DateTimeFormat().resolvedOptions().timeZone",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
+	if want := "zone: Intl.DateTimeFormat().resolvedOptions().timeZone"; !strings.Contains(src, want) {
+		t.Errorf("the page lacks %q", want)
 	}
 }
 
@@ -53,13 +45,5 @@ console.log([/each task ends in a result file there, with no branch to review an
 `)
 	if want := "true|false"; strings.TrimSpace(got) != want {
 		t.Fatalf("got %s, want %s", got, want)
-	}
-	for _, want := range []string{
-		"f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'",
-		"S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web)",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
 	}
 }

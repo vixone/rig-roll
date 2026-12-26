@@ -489,7 +489,7 @@ func (f *Factory) writeMoves(it *Item) {
 	}
 	for _, l := range lines {
 		if l.Why == "" {
-			l.Why = clip(why, 300)
+			l.Why = ClipRunes(why, 300)
 		}
 		f.appendMove(l)
 	}
@@ -504,7 +504,7 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		it.Parked += ageOf(it.LaneAt, time.Now())
 		it.Kept = nil
 	}
-	it.Lane, it.LaneWhy, it.LaneAt = to, clip(why, 300), now()
+	it.Lane, it.LaneWhy, it.LaneAt = to, ClipRunes(why, 300), now()
 	if from == LaneHanded && to != LaneHanded {
 		f.leaveAway(it)
 	}
@@ -1092,12 +1092,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 	}
 }
 
-func capital(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
-}
+func capital(s string) string { return capitalFirst(s) }
 
 func dropName(list []string, s string) []string {
 	out := list[:0]

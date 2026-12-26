@@ -48,7 +48,7 @@ func whereStood() string {
 	})
 	b.WriteString("the fake Pi's log, last lines:\n")
 	for _, l := range lines[max(0, len(lines)-15):] {
-		fmt.Fprintf(&b, "  %s\n", clip(l, 200))
+		fmt.Fprintf(&b, "  %s\n", ClipRunes(l, 200))
 	}
 	return b.String()
 }

@@ -340,7 +340,7 @@ func (f *Factory) stillEnded(t *LeadTurn, res leadResult) {
 	case said == "":
 		said = "It gave no answer."
 	}
-	goal.Goal.Still.Answer, goal.Goal.Still.Answered = clip(said, 1000), t.Still
+	goal.Goal.Still.Answer, goal.Goal.Still.Answered = ClipRunes(said, 1000), t.Still
 	f.saveItem(goal)
 }
 

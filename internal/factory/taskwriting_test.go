@@ -48,7 +48,7 @@ func TestTheLeadGetsTheBuiltInTaskWriting(t *testing.T) {
 		t.Fatalf("the Lead's prompt:\n%s", p)
 	}
 	m := memberOf(f, "lead")
-	if strings.Join(m.Skills, " ") != "task-writing" || !strings.HasPrefix(m.BuiltinSkills["task-writing"], "Writing for agents: ") {
+	if strings.Join(m.Skills, " ") != "slop-check task-writing" || !strings.HasPrefix(m.BuiltinSkills["task-writing"], "Writing for agents: ") {
 		t.Fatalf("Settings shows %v, built in %v", m.Skills, m.BuiltinSkills)
 	}
 	for _, line := range m.Missing {
@@ -56,7 +56,7 @@ func TestTheLeadGetsTheBuiltInTaskWriting(t *testing.T) {
 			t.Fatalf("a missing line: %s", line)
 		}
 	}
-	if other := memberOf(f, "analyst"); len(other.Skills) != 0 || len(other.BuiltinSkills) != 0 {
+	if other := memberOf(f, "analyst"); strings.Join(other.Skills, " ") != "slop-check" || len(other.BuiltinSkills) != 1 {
 		t.Fatalf("the analyst: %v %v", other.Skills, other.BuiltinSkills)
 	}
 }

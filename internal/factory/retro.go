@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // The retro (T-149, slice F4 of the flow design, §7). After every
@@ -401,7 +402,7 @@ func (f *Factory) retroRefusals() string {
 		if n++; n > most {
 			break
 		}
-		fmt.Fprintf(&b, "- %s (%s): %s\n", strings.TrimPrefix(e.Title, retroNo), e.ID, clipRunes(oneLine(e.Why), 600))
+		fmt.Fprintf(&b, "- %s (%s): %s\n", strings.TrimPrefix(e.Title, retroNo), e.ID, ClipRunes(oneLine(e.Why), 600))
 	}
 	if n == 0 {
 		return "Nothing.\n"
@@ -553,7 +554,7 @@ func (f *Factory) checkProposal(p *RetroProposal) error {
 		if err := seat(c.Member); err != nil {
 			return err
 		}
-		if c.Text == "" || len(c.Text) > 4000 {
+		if c.Text == "" || utf8.RuneCountInString(c.Text) > 4000 {
 			return errors.New("a rule needs a text of at most 4,000 characters")
 		}
 	default:
@@ -572,9 +573,9 @@ func changeWords(c RetroChange, name func(string) string) string {
 	case "model":
 		return fmt.Sprintf("run %s on %s", name(c.Role), c.Model)
 	case "check":
-		return "change the check command to “" + clipRunes(oneLine(c.Command), 80) + "”"
+		return "change the check command to “" + ClipRunes(oneLine(c.Command), 80) + "”"
 	case "rule":
-		return fmt.Sprintf("give %s the rule “%s”", name(c.Member), clipRunes(oneLine(c.Text), 80))
+		return fmt.Sprintf("give %s the rule “%s”", name(c.Member), ClipRunes(oneLine(c.Text), 80))
 	}
 	return c.Type
 }
@@ -679,7 +680,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 		p.Card = d.ID
 		cards = append(cards, d.ID)
 		titles = append(titles, words)
-		body = append(body, fmt.Sprintf("%d. %s (card %s). The figures showed: %s Should move: %s", i+1, capitalFirst(words), d.ID, sentence(clipRunes(oneLine(p.Shows), 400)), sentence(clipRunes(oneLine(p.Figure), 200))))
+		body = append(body, fmt.Sprintf("%d. %s (card %s). The figures showed: %s Should move: %s", i+1, capitalFirst(words), d.ID, sentence(ClipRunes(oneLine(p.Shows), 400)), sentence(ClipRunes(oneLine(p.Figure), 200))))
 	}
 	had := len(r.Last) > 0
 	r.Prev, r.At, r.Last = r.At, t.At, good
@@ -692,7 +693,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 	last := "There was no earlier proposal."
 	switch {
 	case strings.TrimSpace(ans.Last) != "":
-		last = clipRunes(strings.TrimSpace(ans.Last), 1200)
+		last = ClipRunes(strings.TrimSpace(ans.Last), 1200)
 	case had:
 		last = f.named("The Lead did not say whether their figures moved.")
 	}
@@ -709,7 +710,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 
 // retroLog writes a retro's entry in the decisions log.
 func (f *Factory) retroLog(title, why string) {
-	if _, err := f.LogAdd("rig-roll", LogIn{Kind: "retro", Title: clipRunes(oneLine(title), LogTitleMax), Why: clipRunes(why, LogWhyMax), retro: true}); err != nil {
+	if _, err := f.LogAdd("rig-roll", LogIn{Kind: "retro", Title: ClipRunes(oneLine(title), LogTitleMax), Why: ClipRunes(why, LogWhyMax), retro: true}); err != nil {
 		f.emit(Event{Kind: "error", Member: f.Lead(), Text: "The retro is not in the decisions log: " + err.Error()})
 	}
 }
@@ -728,13 +729,13 @@ func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
 	if answer != "yes" {
 		why := "The owner gave no reason."
 		if reason != "" {
-			why = "The owner's reason: " + clipRunes(reason, 1500)
+			why = "The owner's reason: " + ClipRunes(reason, 1500)
 		}
 		if full := firstNonEmpty(c.Text, c.Command); full != "" {
-			why += "\nThe change in full: " + clipRunes(full, 1200)
+			why += "\nThe change in full: " + ClipRunes(full, 1200)
 		}
-		why += "\nThe figures showed: " + clipRunes(p.Shows, 600) + "\nShould move: " + clipRunes(p.Figure, 300) + "\nCard: " + card
-		e, err := f.LogAdd("owner", LogIn{Kind: "decision", Title: clipRunes(retroNo+oneLine(changeWords(c, f.MemberName)), LogTitleMax), Why: clipRunes(why, LogWhyMax)})
+		why += "\nThe figures showed: " + ClipRunes(p.Shows, 600) + "\nShould move: " + ClipRunes(p.Figure, 300) + "\nCard: " + card
+		e, err := f.LogAdd("owner", LogIn{Kind: "decision", Title: ClipRunes(retroNo+oneLine(changeWords(c, f.MemberName)), LogTitleMax), Why: ClipRunes(why, LogWhyMax)})
 		if err != nil {
 			return "", err
 		}
@@ -789,8 +790,9 @@ func retroCard(it *Item) error {
 // oneLine puts a text on one line.
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// clipRunes shortens a text to n characters, the mark of the cut included.
-func clipRunes(s string, n int) string {
+// ClipRunes shortens a text to n characters, the mark of the cut included.
+// Text for people or agents is shortened with it or with ClipLine.
+func ClipRunes(s string, n int) string {
 	if r := []rune(s); len(r) > n {
 		return string(r[:n-1]) + "…"
 	}

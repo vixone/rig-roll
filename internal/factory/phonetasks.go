@@ -111,7 +111,7 @@ func (f *Factory) PhoneStanding() PhoneStanding {
 		s.Running = append(s.Running, line)
 	}
 	for _, c := range cards {
-		line := c.Kind + ": " + clip(firstLine(c.Question), 160)
+		line := c.Kind + ": " + ClipRunes(firstLine(c.Question), 160)
 		if c.Task != "" {
 			line = c.Task + " — " + line
 		}

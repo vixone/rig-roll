@@ -282,5 +282,5 @@ func tail(s string, n int) string {
 	if i := bytes.IndexByte(b, '\n'); i >= 0 {
 		b = b[i+1:]
 	}
-	return string(b)
+	return strings.ToValidUTF8(string(b), "")
 }
