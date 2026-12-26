@@ -1466,6 +1466,9 @@ func (f *Factory) aheadOf(id string) string {
 		// Still winding down; it goes on at once.
 		return ""
 	}
+	if f.st.Pause != nil {
+		return "the pause"
+	}
 	if f.drain {
 		return "the rebuild"
 	}

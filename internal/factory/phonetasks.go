@@ -230,6 +230,7 @@ func (f *Factory) PhoneNews() []PhoneNews {
 		n.Report = f.cardKind(c.d) + ": " + c.d.Question
 		out = append(out, n)
 	}
+	out = append(out, f.pauseNews()...)
 	slices.SortFunc(out, func(a, b PhoneNews) int { return cmp.Compare(idNum(a.Item), idNum(b.Item)) })
 	return out
 }
@@ -238,6 +239,10 @@ func (f *Factory) PhoneNews() []PhoneNews {
 func (f *Factory) PhoneNewsSent(item, card string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if item == "pause" {
+		f.pauseNewsSent()
+		return
+	}
 	it := f.items[item]
 	if it == nil {
 		return

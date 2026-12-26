@@ -100,6 +100,9 @@ func (f *Factory) leadStale(task string) string {
 
 // watchOnce is one pass of the watchdog. Call with f.mu held.
 func (f *Factory) watchOnce() {
+	if f.st.Pause != nil {
+		return // nothing is repaired or started until Resume
+	}
 	f.freeStale()
 	var ids []string
 	for id, it := range f.items {
@@ -140,7 +143,7 @@ func (f *Factory) watchOnce() {
 		if f.isActive(id) && !late {
 			// Its run may be between two steps: only a second miss in a
 			// row counts, and none while a rebuild drains the team.
-			if f.drain {
+			if f.noStarts() {
 				continue
 			}
 			if it.missed++; it.missed < 2 {

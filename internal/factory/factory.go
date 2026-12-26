@@ -140,6 +140,10 @@ type State struct {
 	// OwnerZone is the time zone of the owner's browser, last seen
 	// (schedules.go).
 	OwnerZone string `json:"ownerZone,omitempty"`
+	// Pause is set while the team is paused, PauseOver the line about a
+	// pause that ran out until the phone has it (pause.go).
+	Pause     *Pause `json:"pause,omitempty"`
+	PauseOver string `json:"pauseOver,omitempty"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
@@ -494,12 +498,17 @@ type Factory struct {
 	// each went missing, so a hold that flickers between two stages writes
 	// no line (scaling.go). Guarded by mu.
 	drain bool
-	// hold is set while a restart holds the members, and closed when they
-	// go on (restarthold.go). Guarded by mu.
-	hold      chan struct{}
-	aside     *Member // the Lead's second session (aside.go)
-	holdShown map[string]ScaleHold
-	holdGone  map[string]time.Time
+	// hold is set while a restart or a pause holds the members, and closed
+	// when they go on (restarthold.go, pause.go); restarting says a restart
+	// does. pausedSum is the time paused before the pause that pauseMark
+	// began. Guarded by mu.
+	hold       chan struct{}
+	restarting bool
+	pausedSum  time.Duration
+	pauseMark  time.Time
+	aside      *Member // the Lead's second session (aside.go)
+	holdShown  map[string]ScaleHold
+	holdGone   map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
 	tests testHubs
 	// design is the team's mock site and impeccable's helper (design.go).
@@ -616,6 +625,10 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	if f.st.Spend == nil {
 		f.st.Spend = map[string]float64{}
+	}
+	if f.st.Pause != nil {
+		f.pauseMark = time.Now()
+		f.openHold()
 	}
 	f.startLead()
 	f.migrateSessions()

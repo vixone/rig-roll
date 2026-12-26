@@ -25,19 +25,21 @@ type openCall struct {
 	end chan bool
 }
 
-// SetHold holds the members for a restart, or lets them go on.
+// SetHold holds the members for a restart, or lets them go on. A pause
+// (pause.go) keeps them waiting.
 func (f *Factory) SetHold(on bool) {
 	f.mu.Lock()
-	if (f.hold != nil) == on || f.shut {
+	if f.restarting == on || f.shut {
 		f.mu.Unlock()
 		return
 	}
+	f.restarting = on
 	if on {
-		f.hold = make(chan struct{})
+		f.openHold()
 		f.drain = true
 		for _, m := range f.members {
 			m.mu.Lock()
-			m.held = false
+			m.held = m.held && f.st.Pause != nil
 			m.mu.Unlock()
 		}
 		f.scaleLogLine("", "rig-roll restarts soon: each member finishes the command it is in and waits. No new stage, check or merge starts.")
@@ -46,27 +48,30 @@ func (f *Factory) SetHold(on bool) {
 		f.changed()
 		return
 	}
-	close(f.hold)
-	f.hold = nil
+	f.closeHold()
 	f.mu.Unlock()
 	f.SetDrain(false) // parked tasks and merges go on
 }
 
 // Hold answers a member's question before a command or a model call: "wait"
-// while a restart holds it, else "go". A handover note written in idle time
-// is not held.
+// while a restart or a pause holds it, else "go". A restart does not hold a
+// handover note written in idle time.
 func (f *Factory) Hold(copyName string) string {
 	m := f.Member(copyName)
 	if m == nil {
 		return "go"
 	}
 	f.mu.Lock()
-	on := f.hold != nil
-	f.mu.Unlock()
+	defer f.mu.Unlock()
+	paused := f.st.Pause != nil && !f.leadAnswers(m)
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.held = on && !m.idleNote
-	if m.held {
+	m.held = f.restarting && !m.idleNote || paused
+	held := m.held
+	m.mu.Unlock()
+	if paused {
+		f.pauseHeld(m)
+	}
+	if held {
 		return "wait"
 	}
 	return "go"
@@ -133,7 +138,8 @@ func (f *Factory) AtWork() (what []string, merging bool) {
 	return append(what, merges...), len(merges) > 0
 }
 
-// addCheck counts one more running check, once no restart holds the team. It
+// addCheck counts one more running check, once no restart or pause holds
+// the team. It
 // reports false when the team closes first: the check runs after the restart.
 func (f *Factory) addCheck() bool {
 	for {
@@ -153,13 +159,16 @@ func (f *Factory) addCheck() bool {
 	}
 }
 
-// mergeHeld says whether a merge's Yes waits for the restart. Call with
-// f.mu held.
+// mergeHeld says whether a merge's Yes waits for the restart or the pause.
+// Call with f.mu held.
 func (f *Factory) mergeHeld(it *Item, d *Decision) bool {
 	if f.hold == nil || d.Answer != "yes" {
 		return false
 	}
 	it.Summary = drainWait + " the merge runs after it."
+	if f.st.Pause != nil {
+		it.Summary = pauseWait + " the merge runs after Resume."
+	}
 	f.saveItem(it)
 	return true
 }

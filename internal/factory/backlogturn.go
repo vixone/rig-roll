@@ -42,7 +42,7 @@ const backlogRetry = 15 * time.Minute
 // backlogDue is the tasks the Lead is to judge now, or none. Call with f.mu
 // held.
 func (f *Factory) backlogDue() []*Item {
-	if f.shut || f.isClosed() || f.drain || !f.st.Config.Auto || f.overLimit() || f.sharedActive() || f.member(f.def.Foreman) == nil {
+	if f.shut || f.isClosed() || f.noStarts() || !f.st.Config.Auto || f.overLimit() || f.sharedActive() || f.member(f.def.Foreman) == nil {
 		return nil
 	}
 	for _, it := range f.items {

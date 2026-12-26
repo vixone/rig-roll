@@ -128,9 +128,12 @@ func (f *Factory) heldStep(it *Item) string {
 }
 
 // heldTurn says whether a turn of the Lead's queue waits for its goal's
-// limit. The owner's words and members' messages never do. Call with f.mu
-// held.
+// limit. The owner's words and members' messages never do. While the team is
+// paused every turn waits but the owner's own message. Call with f.mu held.
 func (f *Factory) heldTurn(t *LeadTurn) bool {
+	if f.st.Pause != nil && !(t.Owner && t.Kind == "owner") {
+		return true
+	}
 	return !t.Owner && t.Kind != "member" && f.goalStop(f.limitGoal(f.items[t.Task])) != ""
 }
 
