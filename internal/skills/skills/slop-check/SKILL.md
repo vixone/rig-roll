@@ -18,9 +18,11 @@ If you were asked only to find junk, change nothing.
 
 ## 2. How to look
 
+This page names no types of junk. The subject files do, each with when it is not junk: before you look, open those the project has something for (most code wants comments, errors, unused, layers, copies and tests) and the file of its language ([the table](#which-file-to-open)). Go through their types one by one.
+
 A search hit is a place to read, not a finding. Read the code around it and its callers before you judge. What a linter or a dead-code tool lists are places to read too.
 
-Take one subject at a time, with its file below. Read every file when the project is small enough; when it is not, search, and say which parts you covered.
+Read every file when the project is small enough; when it is not, search, and say which parts you covered.
 
 ## 3. How to prove a finding
 
