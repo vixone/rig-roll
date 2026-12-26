@@ -37,9 +37,9 @@ mod.default(pi);
 	os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o644)
 	cmd := exec.Command("node", "run.mjs")
 	cmd.Dir = dir
-	// A run from a member's own shell has that member's RIGROLL_LEAD,
-	// RIGROLL_CAN_REBUILD and so on; the case decides here, not the shell.
-	cmd.Env = append(os.Environ(), "RIGROLL_LEAD=", "RIGROLL_CAN_REBUILD=", "RIGROLL_MAKES_TEAMS=", "RIGROLL_GOALS=", "RIGROLL_EXTRAS="+extras,
+	// A run from a member's own shell has that member's RIGROLL_LEAD and
+	// RIGROLL_CAN_REBUILD; the case decides here, not the shell.
+	cmd.Env = append(os.Environ(), "RIGROLL_LEAD=", "RIGROLL_CAN_REBUILD=", "RIGROLL_EXTRAS="+extras,
 		"RIGROLL_URL=http://127.0.0.1:1", "RIGROLL_TOKEN=t") // calls reach a stubbed fetch only
 	if lead {
 		cmd.Env = append(cmd.Env, "RIGROLL_LEAD=1")
@@ -79,6 +79,8 @@ func TestTheExtensionRegistersOnlyTheExtrasAsked(t *testing.T) {
 // in the extension (a description that starts "Lead only.") and the list of
 // names for --tools agree.
 func TestOnlyTheLeadCarriesTheLeadsTools(t *testing.T) {
+	t.Setenv("RIGROLL_MAKES_TEAMS", "") // a Lead's shell has them
+	t.Setenv("RIGROLL_GOALS", "")
 	list := `console.log(Object.keys(tools).join(",") + "\n" + Object.values(tools).filter((t) => t.description.startsWith("Lead only.")).map((t) => t.name).join(","));`
 	if got := extRunAs(t, false, "", list); got != strings.Join(TeamToolNames, ",") {
 		t.Errorf("a member that is not the Lead got %s", got)

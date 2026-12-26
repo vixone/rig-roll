@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,13 +20,21 @@ import (
 
 // No test reads the owner's own Pi folder or opens his browser.
 var (
-	testPiDir = "/nonexistent/rig-roll-test/pi-agent"
+	testPiDir atomic.Pointer[string] // a member's end may still read it after Close
 	openedMu  sync.Mutex
 	opened    []string
 )
 
+// useOwnerPi makes dir the owner's Pi folder for the rest of the test.
+func useOwnerPi(t *testing.T, dir string) {
+	old := testPiDir.Swap(&dir)
+	t.Cleanup(func() { testPiDir.Store(old) })
+}
+
 func init() {
-	ownerPiDir = func() string { return testPiDir }
+	none := "/nonexistent/rig-roll-test/pi-agent"
+	testPiDir.Store(&none)
+	ownerPiDir = func() string { return *testPiDir.Load() }
 	OpenInBrowser = func(u string) error {
 		openedMu.Lock()
 		opened = append(opened, u)
@@ -63,9 +72,7 @@ esac
 func fakeImpeccable(t *testing.T) string {
 	t.Helper()
 	pi := t.TempDir()
-	old := testPiDir
-	testPiDir = pi
-	t.Cleanup(func() { testPiDir = old })
+	useOwnerPi(t, pi)
 	os.WriteFile(filepath.Join(pi, "settings.json"), []byte(`{"packages":["npm:other-thing",{"source":"npm:@herbertgao/pi-impeccable@0.7.7"}]}`), 0o644)
 	pkg := filepath.Join(pi, "npm", "node_modules", "@herbertgao", "pi-impeccable")
 	skill := filepath.Join(pkg, "skills", "impeccable")
@@ -213,9 +220,7 @@ func TestTheDesignSwitchSurvivesARestart(t *testing.T) {
 // the tool say so in plain words.
 func TestAMissingImpeccableIsSaidPlainly(t *testing.T) {
 	pi := t.TempDir()
-	old := testPiDir
-	testPiDir = pi
-	t.Cleanup(func() { testPiDir = old })
+	useOwnerPi(t, pi)
 	os.WriteFile(filepath.Join(pi, "settings.json"), []byte(`{"packages":["npm:other-thing"]}`), 0o644)
 	dir := designTeam(t)
 	pitest.Use(t)
