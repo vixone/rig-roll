@@ -225,9 +225,10 @@ func TestOnlyLanesGoSetsTheLane(t *testing.T) {
 	}
 }
 
-// A copy of the live team's items and state.json (made by
-// testdata/lanes/make.py, with every text removed) loads with every task in
-// exactly one lane, the one its run means, and none lost (§7).
+// A recorded copy of a team's items and state.json (made by
+// testdata/lanes/make.py, with every text and most finished work items left
+// out) loads with every task in exactly one lane, the one its run means, and
+// none lost (§7).
 func TestTodaysTeamLoadsIntoLanes(t *testing.T) {
 	dir := project(t, reviewed, "analyst:spec", "builder:implement:2:4", "reviewer:review")
 	pitest.Use(t)

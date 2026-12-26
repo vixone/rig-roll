@@ -121,6 +121,9 @@ async function endableShells(pi: any, ctx: any, ends: ReturnType<typeof ender>) 
 
 const ALONE: [string, string][] = [
 	["Lead only. ", ""],
+	["another member of your rig-roll team", "the Lead of a team linked to yours"],
+	["ask a member something", "ask them something"],
+	["The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2, or a linked team's name", "A linked team's name"],
 	["the Lead's files also go", "your files also go"],
 	["the first member gets the new words", "the new words are what gets built"],
 	["(message the member working on it, or stop it)", "(stop it if the change cannot wait)"],
@@ -151,8 +154,8 @@ export default function (pi: any) {
 	const registerTool = (tool: any) => {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		if (skip.includes(tool.name)) return;
-		// message_member goes only when the agent is alone.
-		pi.registerTool(skip.includes("message_member") ? plain(tool) : tool);
+		// item_update goes only when the agent is alone.
+		pi.registerTool(skip.includes("item_update") ? plain(tool) : tool);
 	};
 	// A restart of rig-roll cuts no running command (restarthold.go): while
 	// one waits, a member stops here before its next tool call and its next
@@ -190,12 +193,13 @@ export default function (pi: any) {
 		name: "message_member",
 		label: "Message a team member",
 		description:
-			"Send a message to another member of your rig-roll team. It reaches them at once: as a steer while they work, as a new request when they are idle. Use it to ask a member something or hand them information; they answer with message_member too.",
+			"Send a message to another member of your rig-roll team. It reaches them at once: as a steer while they work, as a new request when they are idle. Use it to ask a member something or hand them information; they answer with message_member too." +
+			(LEAD ? " To write to the Lead of a team you share handed work with, give that team's name as to and your task as about." : ""),
 		promptSnippet: "Send a message to another member of the team",
 		parameters: {
 			type: "object",
 			properties: {
-				to: str("The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2"),
+				to: str("The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2" + (LEAD ? ", or a linked team's name" : "")),
 				text: str("The message"),
 				about: opt("The task or item it is about, e.g. T-3 (optional; defaults to the one you work on)"),
 				...(LEAD
@@ -521,7 +525,7 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, the name of a stage of the blueprint such as build, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, which may be left out: it has one. The Backlog is only for ideas still to be decided: agreed work goes to waiting, or to blocked behind the task it needs. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it.",
+			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that (task_edit). The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, the name of a stage of the blueprint such as build, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, which may be left out: it has one. The Backlog is only for ideas still to be decided: agreed work goes to waiting, or to blocked behind the task it needs. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",

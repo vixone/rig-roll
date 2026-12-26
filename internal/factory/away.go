@@ -45,6 +45,11 @@ type Away struct {
 	// the Lead heard of.
 	Trouble string `json:"trouble,omitempty"`
 	Told    string `json:"told,omitempty"`
+	// Words are the messages between the two Leads on WordsDay, WordsFull
+	// that one was refused since (teamwords.go).
+	WordsDay  string `json:"wordsDay,omitempty"`
+	Words     int    `json:"words,omitempty"`
+	WordsFull bool   `json:"wordsFull,omitempty"`
 	// What the task's story has said of a goal there (goalprogress.go):
 	// the split, the last quarter, the last standstill, its end and its
 	// answer, by the standstill's number, and the finish.

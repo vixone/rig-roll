@@ -110,12 +110,15 @@ func (f *Factory) readyPieces(command string, group []*waitingPiece) (need []*wa
 			continue
 		}
 		work, branch, onto := f.workOf(it), w.branch, w.goal.Branch
-		loose := fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title)
+		id, title := it.ID, it.Title
 		p, baseCommit := pieceOf(w.goal, it.ID), it.Run.BaseCommit
 		f.mu.Unlock()
 
-		worktree.CommitAll(work, loose)
-		tip, err := worktree.Head(f.Project, branch)
+		var tip string
+		err := commitLoose(work, id, title)
+		if err == nil {
+			tip, err = worktree.Head(f.Project, branch)
+		}
 		nothing := err == nil && tip == baseCommit && !p.Fix
 		in := err == nil && worktree.Contains(f.Project, onto, tip) // merged before a restart
 		why := ""                                                   // why a marked piece takes the check after all

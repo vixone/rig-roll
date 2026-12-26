@@ -98,7 +98,7 @@ down)
 	echo "The simulated server is gone."
 	;;
 *)
-	sed -n '2,17p' "$0"
+	sed -n '2,14p' "$0"
 	exit 1
 	;;
 esac

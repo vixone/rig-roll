@@ -146,6 +146,8 @@ type State struct {
 	PauseOver string `json:"pauseOver,omitempty"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
+	// Linked: work can be handed between this team and another (teamwords.go).
+	Linked bool `json:"linked,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
 	LeadQueue []*LeadTurn `json:"leadQueue,omitempty"`
 	// LeadCut are the turns the Lead was given and had not answered when
@@ -416,6 +418,8 @@ type Factory struct {
 	retroMu sync.Mutex
 	// passMu takes passed work once (passed.go); it is taken before mu.
 	passMu sync.Mutex
+	// steerMu keeps steered messages in order (teamwords.go); before mu.
+	steerMu sync.Mutex
 	// tidyMu keeps one sweep at a time; it is taken before mu.
 	tidyMu sync.Mutex
 	// tidyFailed is what the last try to remove a thing said, by its name;
@@ -547,6 +551,10 @@ func StateDir(project string) string { return filepath.Join(project, ".rig-roll"
 // DefDir is the factory's definition, an Open Factory Spec folder.
 func DefDir(project string) string { return filepath.Join(project, ".rig-roll", "factory") }
 
+// onOpen is told of each factory that opens; the tests look at them when a
+// wait of theirs runs out (stood_test.go).
+var onOpen = func(*Factory) {}
+
 // Open loads a factory from its project folder and starts its engine. No
 // member's Pi is started until it is needed.
 func Open(opt Options) (_ *Factory, err error) {
@@ -671,6 +679,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.tickSchedules() // times missed while rig-roll was off run once
 	f.saveState()
 	f.initSend()
+	onOpen(f)
 	if holdEngine || f.st.Held {
 		return f, nil
 	}

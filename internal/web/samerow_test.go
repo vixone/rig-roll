@@ -58,7 +58,7 @@ console.log(all(title, (n) => n.tag === 'button').map((b) => b.props.id).join(',
 // task, and no team ever sees another team's board.
 func TestTasksReadsTheBoardForTheRowAndForgetsItWithTheTeam(t *testing.T) {
 	src := pageScript(t)
-	js := chatRowJS(t) + fn(t, src, "loadFactory") + fn(t, src, "openFactory") + fn(t, src, "readAddress") + fn(t, src, "leaveFactory") + `
+	js := chatRowJS(t) + fn(t, src, "loadFactory") + fn(t, src, "openFactory") + fn(t, src, "readAddress") + fn(t, src, "leaveFactory") + fn(t, src, "forgetTeam") + `
 function loadApp() {} function loadScale() {} function enter() {} function showColumns() {} function hubLead() {}
 const location = { pathname: '/f/other', search: '' };
 const reads = async (copies) => {

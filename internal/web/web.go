@@ -686,12 +686,9 @@ func (s *Server) patchConfig(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.PatchConfig(in); err != nil {
+	if err := s.patchTeam(f, in); err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
-	}
-	if in.Name != nil {
-		s.Hub.Rename(f.ID, strings.TrimSpace(*in.Name))
 	}
 	reply(w, 200, map[string]string{})
 }
@@ -1124,6 +1121,9 @@ type AppStatus struct {
 	// one starts meanwhile. Waits says it in words for the top bar.
 	WaitingStages int    `json:"waitingStages"`
 	Waits         string `json:"waits,omitempty"`
+	// Working is how many members are at work in every team here: what a
+	// restart stops.
+	Working int `json:"working"`
 	// Page names the page this server serves (pageVersion).
 	Page string `json:"page"`
 	// Container says the server runs in its Docker image.
@@ -1140,6 +1140,7 @@ func (s *Server) app() AppStatus {
 	a.Page = pageVersion
 	a.Container = s.Container
 	a.Note = s.Hub.RebuildNote()
+	a.Working = s.Hub.WorkingMembers()
 	if p := s.pendingRebuild(); p != nil {
 		a.Pending, a.PendingBy, a.WaitingOn = true, p.by, s.Hub.Busy()
 		a.WaitingStages = s.Hub.DrainStages()

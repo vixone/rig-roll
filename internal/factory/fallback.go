@@ -356,7 +356,11 @@ func (f *Factory) wantLocked(m *Member) (want *ModelRef, fallback bool, why stri
 	prov, id, _ := strings.Cut(rule.Fallback, "/")
 	back := ""
 	if rd.ResetAt != "" && err == nil {
-		back = clockWords(reset, at)
+		loc, zerr := time.LoadLocation(f.ownerZone())
+		if zerr != nil {
+			loc = time.Local
+		}
+		back = clockWords(reset.In(loc), at)
 	}
 	if rd.ErrorOnly {
 		why = fmt.Sprintf("%s hit its usage limit", modelWords(base.String()))
@@ -372,9 +376,10 @@ func (f *Factory) wantLocked(m *Member) (want *ModelRef, fallback bool, why stri
 	return &ModelRef{prov, id}, true, why
 }
 
-// clockWords is a time as the owner reads it: 14:00 today, else with the day.
+// clockWords is a time as the owner reads it: 14:00 today, else with the day,
+// in t's own zone.
 func clockWords(t, now time.Time) string {
-	t, now = t.Local(), now.Local()
+	now = now.In(t.Location())
 	if t.Year() == now.Year() && t.YearDay() == now.YearDay() {
 		return t.Format("15:04")
 	}

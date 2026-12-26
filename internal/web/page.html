@@ -646,7 +646,9 @@ function morph(old, nu) {
   if (old.nodeType !== 1) return;
   const na = nu.attributes, oa = old.attributes;
   for (let i = 0; i < na.length; i++) { const a = na[i]; if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value); }
-  for (let i = oa.length - 1; i >= 0; i--) { const n = oa[i].name; if (!nu.hasAttribute(n) && !(n === 'open' && old.nodeName === 'DETAILS')) old.removeAttribute(n); }
+  // A details keeps what the owner opened, unless S says what is open (data-held).
+  const keeps = old.nodeName === 'DETAILS' && !old.hasAttribute('data-held');
+  for (let i = oa.length - 1; i >= 0; i--) { const n = oa[i].name; if (!nu.hasAttribute(n) && !(n === 'open' && keeps)) old.removeAttribute(n); }
   old.__on = nu.__on;
   if (nu.__value !== undefined) { old.__value = nu.__value; if (old.value !== nu.__value && document.activeElement !== old) old.value = nu.__value; if (old.value !== nu.__value && document.activeElement === old && old.__forced) { old.value = nu.__value; } }
   old.__forced = false;
@@ -906,7 +908,7 @@ const S = {
   nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, cw: null, sk: null,
   exportDir: '', def: null, cfgName: null, saved: '',
-  lastFid: '', boxes: {}, dropping: '', sv: null,
+  lastFid: '', boxes: {}, keptPrompts: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
   unfold: {}, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
@@ -1042,11 +1044,26 @@ function teamSwitched() {
   const was = serverOf(S.lastFid), now = serverOf(S.fid);
   S.boxes[S.lastFid] = [S.drafts, S.atts];
   [S.drafts, S.atts] = S.boxes[S.fid] || [{}, {}];
-  S.lastFid = S.fid; S.diffs = {}; S.scale = null; S.scaleDraft = {}; S.scaleAsk = null;
-  S.boardOpen = ''; S.boardAsk = null; S.boardFound = ''; S.boardSel = ''; S.findNext = ''; S.edit = null; S.flowFailed = false;
-  S.otherOpen = false; S.otherText = ''; S.confirmMerge = ''; S.later = false; S.copySel = {}; S.critOpen = {}; S.openFiles = {};
-  S.jump = ''; S.partsAll = false; S.moreOpen = false;
+  S.lastFid = S.fid;
   if (was !== now) S.models = null;
+}
+// forgetTeam drops what the page holds about the open team. It is the one
+// list, run before S.fid changes: by readAddress (Back, Forward),
+// openFactory and leaveFactory. What is typed in a chat is put by in
+// teamSwitched; an unsaved prompt is kept here and loadPrompt brings it back.
+function forgetTeam() {
+  if (S.settings === 'prompt' && S.prompt && S.prompt.dirty) {
+    S.keptPrompts[S.fid + ' ' + S.promptFor] = S.prompt;
+    toast('The prompt you did not save is kept. Open that prompt again to go on with it.', true);
+  }
+  Object.assign(S, {
+    fac: null, board: null, items: {}, open: {}, m: '', an: null, unfold: {}, jump: '', partsAll: false, moreOpen: false, switcher: false,
+    boardOpen: '', boardAsk: null, boardFound: '', boardSel: '', findNext: '', edit: null, otherOpen: false, otherText: '', confirmMerge: '', later: false, copySel: {}, critOpen: {}, diffs: {}, openFiles: {},
+    settings: null, setBack: '', seatNext: '', scale: null, scaleDraft: {}, scaleAsk: null, flowFailed: false, orderNote: '',
+    prompt: null, promptFor: '', promptLeave: false, agName: undefined, agNameFor: undefined,
+    schedules: null, sch: null, sf: null, def: null, exportDir: '',
+    cfgName: null, cfgCap: null, cfgIdle: null, cfgAtOnce: null, cfgCheck: null, cfgRetro: null, cfgLimit: null, cfgSlow: null });
+  if (S.modal === 'skill') { S.sk = null; S.modal = null; }
 }
 function sinceWords(t) {
   const d = new Date(t || '');
@@ -1514,7 +1531,10 @@ async function loadModels(refresh) {
 }
 async function loadPrompt() {
   const m = S.m, fid = S.fid;
-  try { const d = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/members/' + encodeURIComponent(m)); if (S.fid !== fid) return; S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
+  try { const d = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/members/' + encodeURIComponent(m)); if (S.fid !== fid) return; S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m;
+    const kept = S.keptPrompts && S.keptPrompts[fid + ' ' + m];
+    if (kept) { delete S.keptPrompts[fid + ' ' + m]; Object.assign(S.prompt.sections, promptChanged(kept)); S.prompt.dirty = Object.keys(promptChanged(S.prompt)).length > 0; }
+    render(); } catch (e) { toast(e.message); }
 }
 
 // rereadList reads again everything on screen that shows a task's lane: the
@@ -1539,7 +1559,7 @@ let hubES = null, facES = null;
 function connectHub() {
   if (hubES) return;
   hubES = new EventSource('/api/events');
-  hubES.onmessage = (msg) => { soon('hub', loadHub, 100); appMarked(msg.data); };
+  hubES.onmessage = (msg) => { soon('hub', loadHub, 100); appMarked(msg.data); if (S.appOpen) soon('app', loadApp, 1000); };
   hubES.onopen = loadApp; // after a restart too: the page may be the older one
   hubES.onerror = followApp; // the server went away: ask until it is back
 }
@@ -1603,13 +1623,12 @@ function readAddress() {
   if (mm) {
     S.view = 'factory'; const fid = decodeURIComponent(mm[1]);
     const other = fid !== S.fid;
-    if (other) { S.fac = null; S.board = null; S.items = {}; S.open = {}; S.unfold = {}; S.jump = ''; }
+    if (other) forgetTeam();
     const open = q.get('open') || '';
     S.reveal = open;
     S.fid = fid; S.m = q.get('m') || S.m;
     if (open) S.open[S.m] = open;
     S.mode = viewOf(q.get('view')); S.moreOpen = false;
-    if (other) S.an = null;
     if (S.mode === 'analytics') { const A = an(); A.seat = q.get('seat') || ''; A.conv = (A.seat && q.get('conv')) || ''; A.req = A.conv && Number(q.get('req')) > 0 ? Number(q.get('req')) - 1 : null; }
   } else { S.view = 'home'; }
 }
@@ -1638,7 +1657,7 @@ function enter() {
 }
 function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
-  if (id !== S.fid) { S.fac = null; S.board = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; S.unfold = {}; S.jump = ''; S.schedules = null; S.sch = null; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
+  if (id !== S.fid) forgetTeam();
   S.view = 'factory'; S.fid = id; S.sideOpen = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows its page,
   // so its card can be answered; a factory alone keeps the view.
@@ -3103,9 +3122,8 @@ function factoryGone(f) {
   if (rm || here) toast(f.name + (f.server ? ' on ' + f.server.name + ' is no longer here.' : ' was removed.'), true);
 }
 function leaveFactory() {
-  if (S.modal === 'skill') { S.sk = null; S.modal = null; }
-  S.view = 'home'; S.switcher = false; S.settings = null; S.def = null;
-  S.fid = ''; S.m = ''; S.fac = null; S.board = null; S.items = {}; S.open = {};
+  forgetTeam();
+  S.view = 'home'; S.fid = '';
   syncAddress(); enter();
 }
 // openRemove opens the one confirm window, from a card or from Factory
@@ -4433,6 +4451,9 @@ function centrePane(mem, lk) {
   const entry = (b, i) => {
     if (editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule)) return null; // the form shows it
     const c = blockColor(b.who), files = (b.files || []).map(fileRow), when = atTime(b.at);
+    // A message between the Leads of two linked teams (teamwords.go).
+    if (b.team) return h('li', null, h('div', { class: 'by' }, h('b', { style: 'color: var(--ink); overflow-wrap: anywhere' }, b.team.from + "'s Lead to " + b.team.to + "'s Lead"), when ? h('span', null, '· ' + when) : null), h('div', { class: 'prose md' }, md(b.text)),
+      b.team.status === 'delivered' ? null : h('p', { style: 'margin: 4px 0 0; font-size: 12.5px; color: var(--you); overflow-wrap: anywhere' }, b.team.status === 'failed' ? 'Not delivered: ' + b.team.why : 'Not delivered yet'));
     return b.who === 'rig-roll'
       ? h('li', { class: b.result ? 'ev result' : 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
       : h('li', { style: '--node: ' + c }, h('div', { class: 'by' }, h('b', { style: 'color: ' + c }, nameOf(b.who)), blockTo(b) ? h('span', null, blockTo(b)) : null, when ? h('span', null, '· ' + when) : null),
@@ -4573,15 +4594,17 @@ function checkBox(dec, it, pending) {
       h('pre', { class: 'mono', style: 'margin: 6px 0 0; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; color: var(--soft)' }, (c.output || '(no output)').split('\n').slice(-40).join('\n'))));
 }
 function filesBox(dec, it) {
-  const diffs = S.diffs || (S.diffs = {}), d = diffs[it.id]; // this team's, also when it answers late
-  const load = () => { if (d) return; diffs[it.id] = { loading: true }; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/diff').then((r) => { diffs[it.id] = r; render(); }, (e) => { diffs[it.id] = { error: e.message }; render(); }); };
+  // Kept by card: a task built again comes with a new one. This team's, also when it answers late.
+  const diffs = S.diffs || (S.diffs = {}), d = diffs[dec.id];
+  const load = () => { if (diffs[dec.id]) return; diffs[dec.id] = { loading: true }; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/diff').then((r) => { diffs[dec.id] = r; render(); }, (e) => { diffs[dec.id] = { error: e.message }; render(); }); };
   const patchOf = (p) => { if (!d || d.loading) return 'Loading…'; if (d.error) return d.error; const f = (d.files || []).find((x) => x.path === p); return f ? f.patch : ''; };
   const line = diffLine;
   const open = S.openFiles || (S.openFiles = {});
   return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
     h('span', { style: 'font-size: 12px; font-weight: 600; color: var(--mute)' }, 'Changed files'),
-    dec.files.map((f) => { const key = it.id + ':' + f.path; return h('details', { open: !!open[key], ontoggle: (ev) => { open[key] = ev.target.open; if (ev.target.open) load(); }, style: 'border: 1px solid var(--line); border-radius: 8px; background: var(--bg)' },
-      h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px' },
+    dec.files.map((f) => { const key = dec.id + ':' + f.path; return h('details', { 'data-held': true, open: !!open[key], style: 'border: 1px solid var(--line); border-radius: 8px; background: var(--bg)' },
+      // The click opens it, not toggle: a redraw can run between the two.
+      h('summary', { class: 'mono', onclick: (ev) => { ev.preventDefault(); open[key] = !open[key]; if (open[key]) load(); render(); }, style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px' },
         icon(I.chev, 12, { sw: '2.4' }), h('span', { style: 'flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink)' }, f.path),
         f.binary ? h('span', { style: 'color: var(--mute)' }, 'binary') : [h('span', { style: 'color: var(--ok)' }, '+' + f.added), h('span', { style: 'color: var(--bad)' }, '−' + f.removed)]),
       open[key] ? h('pre', { class: 'mono', style: 'margin: 0; padding: 8px 10px; max-height: 420px; overflow: auto; font-size: 12px; border-top: 1px solid var(--line)' }, patchOf(f.path).split('\n').map(line)) : null); }));
@@ -5744,7 +5767,7 @@ function setAgent(mem) {
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card)' },
       h('label', { for: 'ag-name', style: 'font-weight: 600' }, 'Name'),
       h('div', { style: 'display: flex; gap: 8px' },
-        h('input', { id: 'ag-name', value: S.agName !== undefined && S.agNameFor === mem.name ? S.agName : mem.displayName, oninput: (ev) => { S.agName = ev.target.value; S.agNameFor = mem.name; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); patchMember(mem.name, { displayName: S.agName || '' }, 'Saved.'); } }, placeholder: 'No name yet', style: 'flex: 1; height: 36px; box-sizing: border-box; padding: 0 11px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg)' }),
+        h('input', { id: 'ag-name', value: S.agName !== undefined && S.agNameFor === mem.name ? S.agName : mem.displayName, oninput: (ev) => { S.agName = ev.target.value; S.agNameFor = mem.name; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); patchMember(mem.name, { displayName: ev.target.value }, 'Saved.'); } }, placeholder: 'No name yet', style: 'flex: 1; height: 36px; box-sizing: border-box; padding: 0 11px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg)' }),
         h('button', { class: 'gbtn', onclick: () => patchMember(mem.name, { displayName: S.agNameFor === mem.name ? (S.agName || '') : mem.displayName }, 'Saved.') }, 'Save')),
       h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'Worker ' + mem.name + ' in the factory definition.')),
     card(h('div', { style: 'display: flex; justify-content: space-between; gap: 12px' }, h('span', { style: 'font-weight: 600' }, 'Context'), h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, ctxText)),
@@ -5866,7 +5889,7 @@ function offeredRow(r, p) {
           p.tools.length ? h('button', { class: 'hv', type: 'button', id: 'tools-' + r.extra, 'aria-expanded': String(open), 'aria-label': 'Tools of ' + r.title + ': ' + p.tools.filter((t) => p.isOn(t)).length + ' of ' + p.tools.length + ' on', onclick: () => { S.openTools = Object.assign({}, S.openTools, { [r.extra]: !open }); render(); }, style: 'display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--edge); background: transparent; font-size: 12px; color: var(--soft)' },
             'Tools: ' + p.tools.filter((t) => p.isOn(t)).length + ' of ' + p.tools.length + ' on', icon(open ? I.down : I.chev, 12)) : null),
         h('span', { class: 'offered-from', style: 'font-size: 12px; color: var(--mute); overflow-wrap: anywhere' }, r.from)),
-      label ? h('button', { class: 'gbtn tiny', type: 'button', id: 'offered-' + r.extra, disabled: r.state === 'installing', 'aria-label': label + ': ' + r.title, onclick: () => changeOffered(r), style: 'flex: none' + (r.state === 'installed' ? 'transparent' : 'var(--btn)') + '; font-size: 12px; color: var(--soft)' }, label) : null,
+      label ? h('button', { class: 'gbtn tiny', type: 'button', id: 'offered-' + r.extra, disabled: r.state === 'installing', 'aria-label': label + ': ' + r.title, onclick: () => changeOffered(r), style: 'flex: none; background: ' + (r.state === 'installed' ? 'transparent' : 'var(--btn)') + '; font-size: 12px; color: var(--soft)' }, label) : null,
       r.ready ? p.sw({ key: 'extra:' + r.extra, name: r.title }) : null),
     r.ready && !on ? h('span', { class: 'offered-why', style: 'font-size: 13px; color: var(--soft)' }, 'Off for ' + p.name + ': its Pi starts without this package and its tools.') : null,
     r.ready && r.state !== 'failed' && S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; overflow-wrap: anywhere; color: ' + (r.state === 'failed' ? 'var(--you)' : 'var(--soft)') }, r.text),
@@ -7603,6 +7626,7 @@ function pageNext(mine, served, typed) {
 }
 function typedSomething() {
   if (S.modal || S.settings || S.edit) return true;
+  if (Object.values(S.keptPrompts || {}).some((p) => p.dirty)) return true;
   for (const [drafts, atts] of [[S.drafts, S.atts]].concat(Object.values(S.boxes))) {
     for (const k in drafts) if (drafts[k]) return true;
     for (const k in atts) if (atts[k] && atts[k].length) return true;
@@ -7626,33 +7650,8 @@ function rebuildNote(note) {
 async function cancelRebuild() { try { S.app = await api('POST', '/api/app/rebuild/cancel'); render(); } catch (e) { toast(e.message); } }
 async function restartNow() { try { S.app = await api('POST', '/api/app/rebuild/now'); render(); } catch (e) { toast(e.message); } }
 function short(rev) { return rev ? rev.slice(0, 7) : 'unknown'; }
-function workingCount() {
-  if (S.view === 'factory' && S.fac && S.fac.members) return S.fac.members.filter((m) => m.status === 'working').length;
-  return homeAll().filter((f) => f.status === 'working' && !f.server).length; // a restart here stops only these
-}
 async function rebuild() {
-  const from = S.app && S.app.running ? S.app.running.revision : '';
-  try { S.app = await api('POST', '/api/app/rebuild'); render(); } catch (e) { toast(e.message); return; }
-  // Follow the build; once the server answers again from another build, load the new page.
-  const started = Date.now();
-  const tick = async () => {
-    let st = null;
-    try { st = await api('GET', '/api/app'); } catch (e) { st = null; }
-    if (st) {
-      if (st.state === 'failed') { S.app = st; render(); return; }
-      if (st.running && st.running.revision !== from || (st.state === 'idle' && S.app && S.app.state === 'restarting')) { location.reload(); return; }
-      S.app = st; render();
-      if (st.state === 'idle') return; // cancelled
-    } else if (S.app) {
-      // The old server has stopped every team and gone; the new one is
-      // starting and answers soon.
-      if (S.app.state === 'restarting') S.app.step = 'Starting';
-      S.app.state = 'restarting'; render();
-    }
-    if (Date.now() - started < 15 * 60 * 1000) setTimeout(tick, 1000);
-    else { toast('The server did not come back. Start it with: rig-roll up'); }
-  };
-  setTimeout(tick, 1000);
+  try { appUp(await api('POST', '/api/app/rebuild')); } catch (e) { toast(e.message); }
 }
 // rebuildStep is the words for the step a rebuild is on (from the server:
 // Building, Stopping 3 members, Starting) with the seconds it has taken.
@@ -7734,7 +7733,7 @@ function appButton() {
 }
 function appPanel(a, busy) {
   const row = (k, v) => h('div', { style: 'display: flex; gap: 10px; font-size: 13px' }, h('span', { style: 'flex: 0 0 92px; color: var(--mute)' }, k), h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, v));
-  const working = workingCount();
+  const working = a.working || 0; // in every team: a restart stops them all
   return h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 40px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--pop); box-shadow: 0 12px 32px var(--shade); text-align: left; font-weight: 400; color: var(--ink)' },
     h('div', { style: 'font-weight: 600' }, 'Build and restart rig-roll'),
     a.error ? h('div', { style: 'font-size: 13px; color: var(--you)' }, a.error) : null,
