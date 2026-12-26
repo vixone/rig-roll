@@ -154,8 +154,8 @@ func TestABreakWithMergedWorkGoesBackToTheBuilder(t *testing.T) {
 		return mergedBlocks(item(t, f, "T-2"), mergedBrief) == 1 && f.BusyWith()["builder-1"] == "T-2"
 	})
 	it := item(t, f, "T-2")
-	if mergeCards(it) != 0 || it.Run.Fixes != 0 {
-		t.Fatalf("cards %d, fixes %d", mergeCards(it), it.Run.Fixes)
+	if countKind(it, "merge") != 0 || it.Run.Fixes != 0 {
+		t.Fatalf("cards %d, fixes %d", countKind(it, "merge"), it.Run.Fixes)
 	}
 	// The merged branch twice (a failure is run again), then without main.
 	got := ran()
@@ -225,7 +225,7 @@ func TestABreakFoundByTheSharedCheckGoesBackOnce(t *testing.T) {
 	waitFor(t, "T-3 back at its Builder", func() bool {
 		return mergedBlocks(item(t, f, "T-3"), mergedBrief) == 1 && f.BusyWith()["builder-1"] == "T-3"
 	})
-	if n := mergeCards(item(t, f, "T-3")); n != 0 {
+	if n := countKind(item(t, f, "T-3"), "merge"); n != 0 {
 		t.Fatalf("T-3 has %d merge cards", n)
 	}
 	fix.Open()
@@ -283,5 +283,40 @@ func TestAnUnmovedBaseRunsNoSecondCheck(t *testing.T) {
 	d := cardUp(t, f, "T-1")
 	if d.Check == nil || !d.Check.OK || len(ran()) != 1 {
 		t.Fatalf("check %+v, ran on %v", d.Check, ran())
+	}
+}
+
+// A base that clashes again after a solved clash, and then stays unsolved,
+// ends at a card with a warning after the tries of a clash: no loop.
+func TestAnUnsolvedClashAfterASolvedOneEndsAtACard(t *testing.T) {
+	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
+	review, again := pitest.NewGate(t), pitest.NewGate(t)
+	log := pitest.Use(t,
+		pitest.Rule{Match: fixBrief, Once: true, Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}},
+		pitest.Rule{Match: fixBrief, Reply: "I cannot resolve it."},
+		pitest.Rule{Match: reviewBrief, Reply: "Fine.\nVERDICT: ready", Until: again.File},
+		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: change the readme."},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
+		pitest.Rule{Match: `Stage "review"`, Reply: "Fine.\nVERDICT: ready", Until: review.File},
+		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
+	)
+	f := open(t, dir)
+	off, check := false, "true"
+	f.PatchConfig(ConfigPatch{Route: &off, Check: &check})
+	f.Say("lead", "Change the readme", "")
+	waitFor(t, "the review", func() bool { return count(t, log, `Stage \"review\"`) == 1 })
+	ownerAdds(t, dir, "README.md", "from the owner\n")
+	review.Open()
+	waitFor(t, "the review of the resolution", func() bool { return count(t, log, reviewBrief) == 1 })
+	ownerAdds(t, dir, "README.md", "from the owner, again\n")
+	again.Open()
+	d := cardUp(t, f, "T-1")
+	warned := false
+	for _, e := range d.Evidence {
+		warned = warned || strings.HasPrefix(e, "Warning: the merge conflict with ")
+	}
+	// The one that solved it, then the newer clash and its two tries.
+	if n := count(t, log, fixBrief); !warned || n != 2+ConflictRounds {
+		t.Fatalf("%d fix briefs, card %v", n, d.Evidence)
 	}
 }
