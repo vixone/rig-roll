@@ -175,7 +175,7 @@ The merge card shows the files the branch changed, with their diffs, and the res
 
 ![The board: each task in its lane, from Waiting to start to Done](docs/screenshots/board.png)
 
-- **Seats that only read.** In the templates only the seats that build (Builder, Fixer, Worker, Solo) can change files or run any command. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
+- **Seats that only read.** In the templates only the seats that build (Builder, Fixer, Worker, Solo) have the tools that change files. Some others have a shell, to look things up and to check: every Lead but Research's, the Reviewer of the Starter team and the Investigator of *Debug and fix*. They are told not to change the project's files, but a shell has your rights on the computer. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
 - **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
 - **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
 - **Rules.** Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page. Only you change them, or say Yes to one a retro proposes.
@@ -238,16 +238,19 @@ A few things ask you first on a card, even in auto mode:
 - auto mode on or off
 - removing the whole team
 - links to other teams
+- updating the team's definition from its folder
+- a new team or crew that rig-roll's own Lead thinks of without a message of yours
 - Yes on a merge card
 - where merged work is sent
 - a skill from the internet
+- installing web search or mock pages
 - the list of what the Lead may do without asking
 
-Switch on any of them but the last three under *The Lead may do without asking* in *Settings > How work runs* to let the Lead do it without the card. Merges still go through the merge card.
+Switch on any of them but the last four under *The Lead may do without asking* in *Settings > How work runs* to let the Lead do it without the card. Merges still go through the merge card.
 
 ### Extra tools
 
-A role gets extra tools only where its spec asks for them: a worker's `x-rig-roll` can list `extras`. No other team gets them. Each one shows under *Test tools* on the member's *Tools and skills* page, where you can switch it off, and it stays as you left it after a restart.
+A role gets extra tools only where its spec asks for them: a worker's `x-rig-roll` can list `extras`. On the member's *Tools and skills* page their tools show under *Extras*, `writing` as a skill under *Skills*, and `shell` as `bash` under *Coding*. You can switch each off there, and it stays as you left it after a restart.
 
 | Extra | What the member gets |
 |---|---|
@@ -256,10 +259,12 @@ A role gets extra tools only where its spec asks for them: a worker's `x-rig-rol
 | `browser` | `testhub` starts a test copy of rig-roll, and `browser` clicks through its page. |
 | `web` | Web search and page reading, with the package pi-web-access. |
 | `design` | The impeccable design skill, and the tool `design` for mock pages. |
+| `writing` | rig-roll's skill for writing tasks and briefs. It adds no tool. |
+| `shell` | Pi's `bash`, to look things up and to check. The member is told not to change the project's files, but a shell has your rights. |
 
-In rig-roll's own team the Builder and the Reviewer have `git`, `checks` and `browser`, the Analyst has `git`, and the Lead has `git` and `design`. In the Starter team the Analyst and the Reviewer have `git`.
+In rig-roll's own team the Builder and the Reviewer have `browser`, `checks`, `git` and `web`, the Analyst has `git` and `web`, and the Lead has `git`, `design`, `writing`, `web` and `shell`. In the Starter team the Lead has `writing`, `web` and `shell`, the Analyst `git` and `web`, the Builder `web`, and the Reviewer `git`, `web` and `shell`.
 
-**The test hub and the browser.** `testhub` builds rig-roll from the task's worktree and starts it on a free port, with its own data folder (`.testhub/` in the worktree) and a fake Pi, never your hub or your data. `browser` clicks through that copy's page with your Playwright command line (`playwright-cli`) and saves screenshots in the task's folder, which the member can show you. The browser opens only the test hub and the addresses on this computer you allow (`browserAllow` in the factory's settings). The browser's own settings block every other address too.
+**The test hub and the browser.** `testhub` builds rig-roll from the task's worktree and starts it on a free port, with its own data folder (`.testhub/` in the worktree) and a fake Pi, never your hub or your data. `browser` clicks through that copy's page with your Playwright command line (`playwright-cli`) and saves screenshots in the task's folder, which the member can show you. The browser opens only the test hub. Its own settings block every other address too.
 
 **Web.** pi-web-access is not part of rig-roll. Press *Install* on its row, on a member's *Tools and skills* page, and rig-roll installs it from npm into its own folder, for every team on this computer. A copy you installed in your own Pi is used as it is.
 
