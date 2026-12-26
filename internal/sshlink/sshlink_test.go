@@ -12,7 +12,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -90,13 +89,14 @@ func TestWhatSSHSaidNamesThePartThatFailed(t *testing.T) {
 	}
 }
 
-// sshd is a real SSH server of this user alone, on a free port.
+// sshd is a real SSH server of this user alone. The test holds its port from
+// the start and hands each connection to an "sshd -i", so no other program
+// can take the port first.
 type sshd struct {
 	t      *testing.T
 	dir    string
 	port   int
 	client Client
-	cmd    *exec.Cmd
 }
 
 func run(t *testing.T, name string, args ...string) string {
@@ -108,21 +108,21 @@ func run(t *testing.T, name string, args ...string) string {
 	return string(out)
 }
 
-func freePort(t *testing.T) int {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
-}
+// noServer is a port that refuses: only root may listen below 1024, so no
+// test running beside this one can take it.
+const noServer = 1
 
 func startSSHD(t *testing.T) *sshd {
 	t.Helper()
 	if !exists("/usr/sbin/sshd") {
 		t.Skip("no sshd")
 	}
-	s := &sshd{t: t, dir: t.TempDir(), port: freePort(t)}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &sshd{t: t, dir: t.TempDir(), port: ln.Addr().(*net.TCPAddr).Port}
+	t.Cleanup(func() { ln.Close() })
 	run(t, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", s.file("host"))
 	run(t, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", s.file("key"))
 	run(t, "ssh-keygen", "-q", "-t", "ed25519", "-N", "secret words", "-f", s.file("locked"))
@@ -132,37 +132,40 @@ func startSSHD(t *testing.T) *sshd {
 	if err != nil {
 		t.Skip(err)
 	}
-	os.WriteFile(s.file("sshd_config"), []byte(fmt.Sprintf("Port %d\nListenAddress 127.0.0.1\nHostKey %s\nAuthorizedKeysFile %s\nPidFile %s\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nUsePAM no\n",
-		s.port, s.file("host"), s.file("authorized"), s.file("pid"))), 0o600)
+	os.WriteFile(s.file("sshd_config"), []byte(fmt.Sprintf("HostKey %s\nAuthorizedKeysFile %s\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nUsePAM no\n",
+		s.file("host"), s.file("authorized"))), 0o600)
 	os.WriteFile(s.file("config"), []byte(fmt.Sprintf("Host lab\n  HostName 127.0.0.1\n  Port %d\n  User %s\nHost *\n  UserKnownHostsFile %s\n  GlobalKnownHostsFile /dev/null\n  IdentityAgent none\n",
 		s.port, me.Username, s.file("known"))), 0o600)
 	s.client = Client{Config: s.file("config")}
-	s.start()
+	if out, err := exec.Command("/usr/sbin/sshd", "-t", "-f", s.file("sshd_config")).CombinedOutput(); err != nil {
+		t.Skip("sshd does not start: ", err, string(out))
+	}
+	go s.serve(ln)
 	return s
 }
 
 func exists(p string) bool           { _, err := os.Stat(p); return err == nil }
 func (s *sshd) file(n string) string { return filepath.Join(s.dir, n) }
 
-func (s *sshd) start() {
-	s.t.Helper()
-	s.cmd = exec.Command("/usr/sbin/sshd", "-D", "-e", "-f", s.file("sshd_config"))
+func (s *sshd) serve(ln net.Listener) {
 	log, _ := os.Create(s.file("log"))
-	s.cmd.Stderr = log
-	if err := s.cmd.Start(); err != nil {
-		s.t.Skip(err)
-	}
-	cmd := s.cmd
-	s.t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
-	for i := 0; i < 200; i++ {
-		if c, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(s.port)); err == nil {
-			c.Close()
+	for {
+		c, err := ln.Accept()
+		if err != nil {
 			return
 		}
-		time.Sleep(50 * time.Millisecond)
+		f, err := c.(*net.TCPConn).File()
+		c.Close()
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command("/usr/sbin/sshd", "-i", "-e", "-f", s.file("sshd_config"))
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = f, f, log
+		if cmd.Start() == nil {
+			go cmd.Wait() // it ends with its connection
+		}
+		f.Close()
 	}
-	b, _ := os.ReadFile(s.file("log"))
-	s.t.Skip("sshd did not start: ", string(b))
 }
 
 func part(err error) string {
@@ -217,7 +220,7 @@ func TestARealSSHServer(t *testing.T) {
 
 	// No rig-roll on the server's port.
 	none := d
-	none.ServerPort = freePort(t)
+	none.ServerPort = noServer
 	tun, err = s.client.Open(ctx, none, known)
 	if err != nil {
 		t.Fatal(err)
@@ -245,18 +248,15 @@ func TestARealSSHServer(t *testing.T) {
 	if _, err := s.client.Open(ctx, wrong, known); part(err) != SignIn || !strings.Contains(err.Error(), "refused your key") {
 		t.Error("a wrong user:", err)
 	}
-	away := Dest{Host: "127.0.0.1", Port: freePort(t)}
+	away := Dest{Host: "127.0.0.1", Port: noServer}
 	if _, err := s.client.Open(ctx, away, known); part(err) != Address {
 		t.Error("nothing there:", err)
 	}
 
 	// The server comes back with another key.
-	s.cmd.Process.Kill()
-	s.cmd.Wait()
 	os.Remove(s.file("host"))
 	os.Remove(s.file("host.pub"))
 	run(t, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", s.file("host"))
-	s.start()
 	if _, err := s.client.Open(ctx, d, known); part(err) != Changed || !strings.Contains(err.Error(), "does not connect") {
 		t.Error("another fingerprint:", err)
 	}

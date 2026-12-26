@@ -42,6 +42,9 @@ type Member struct {
 
 	askMu   sync.Mutex // the engine asks one thing at a time
 	startMu sync.Mutex
+	// statsMu is held for one whole usage reading, so that readings are kept
+	// in the order they were asked: an older one never lands on a newer.
+	statsMu sync.Mutex
 	// idleMu is held while the copy starts fresh in idle time (idle.go),
 	// and while an owner's message is given to it: a message that comes
 	// in meanwhile waits for the new session instead of going into the
@@ -867,11 +870,17 @@ func contains(list []string, s string) bool {
 	return false
 }
 
+// statsAnswered is a test seam: called with Pi's answer on the usage in hand,
+// before it is kept.
+var statsAnswered = func(m *Member) {}
+
 // refreshStats asks Pi what the session has cost and how full its context
 // is, and counts what is new. The member may move on to another session
 // while Pi answers (a fresh start, a task's session), so the report is
 // booked under the session Pi names in it, not the one the member is on.
 func (m *Member) refreshStats() {
+	m.statsMu.Lock()
+	defer m.statsMu.Unlock()
 	p := m.running()
 	if p == nil {
 		return
@@ -892,6 +901,7 @@ func (m *Member) refreshStats() {
 		} `json:"contextUsage"`
 	}
 	json.Unmarshal(resp.Data, &s)
+	statsAnswered(m)
 	f := m.f
 	f.mu.Lock()
 	ms := m.state()

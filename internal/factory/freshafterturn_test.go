@@ -98,7 +98,8 @@ func TestFreshStartOfAMemberAtWorkIsAskedFor(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := project(t, linear, "analyst:spec", "builder:implement")
-			log := pitest.Use(t, pitest.Rule{Match: "slow words", DelayMs: 3000})
+			turn := pitest.NewGate(t)
+			log := pitest.Use(t, pitest.Rule{Match: "slow words", Until: turn.File})
 			f := open(t, dir)
 			start(f)
 			waitFor(t, "the prompt", func() bool { return len(sentTo(t, log, "slow words")) == 1 })

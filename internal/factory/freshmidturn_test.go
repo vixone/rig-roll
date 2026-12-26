@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -415,7 +416,16 @@ func TestASessionOverTheLimitStartsFreshBeforeItsNextTurnAfterARestart(t *testin
 			log := pitest.Use(t, pitest.Rule{Match: noteWords, Reply: "NOTE: so far."})
 			f := open(t, dir)
 			setHandover(t, f, 100000)
-			saidIn(t, f, log, member, "hello")
+			if _, err := f.Say(member, "hello", ""); err != nil {
+				t.Fatal(err)
+			}
+			// The Lead's words open a task, whose brief to the Builder holds
+			// them too: look only at what the member itself was given.
+			waitFor(t, "the member's turn", func() bool {
+				return slices.ContainsFunc(sentAs(log, "prompt", "hello"), func(l string) bool {
+					return strings.HasPrefix(l, "test-"+member+" ")
+				})
+			})
 			settled(t, f, member)
 			m := f.Member(member)
 			f.Close()

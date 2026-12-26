@@ -425,10 +425,11 @@ func TestALateCardAnswerIsDropped(t *testing.T) {
 // dropped; the run goes on from the new lane.
 func TestALateLeadAnswerIsDropped(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement", "reviewer:review")
+	report := pitest.NewGate(t)
 	pitest.Use(t,
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built.", Write: &pitest.Write{Path: "b.txt", Text: "b\n"}},
 		pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: changes needed"},
-		pitest.Rule{Match: "Write a short report", Reply: "Done.", DelayMs: 1500},
+		pitest.Rule{Match: "Write a short report", Reply: "Done.", Until: report.File},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make it", "")
@@ -445,6 +446,7 @@ func TestALateLeadAnswerIsDropped(t *testing.T) {
 	if _, err := f.MoveLaneByOwner("T-1", LaneMerging, HandMove{Seen: LaneLead}); err != nil {
 		t.Fatal(err)
 	}
+	report.Open()
 	waitFor(t, "the late answer dropped", func() bool { return movesHave(t, f, "Dropped a late Lead answer") })
 	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 }

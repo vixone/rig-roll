@@ -14,12 +14,18 @@ import (
 // is what the fresh session ends with.
 func TestAStagePastTheLimitGoesOnInAFreshSession(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
+	build := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: "you are in a fresh session now", Reply: "Built all of it."},
 		pitest.Rule{Match: midStageMark, Reply: "NOTE: half of it is built."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: DefaultHandoverAt + 1, DelayMs: 400})
+		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: DefaultHandoverAt + 1, Until: build.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
+	waitFor(t, "the note asked for", func() bool {
+		b, _ := os.ReadFile(log)
+		return strings.Contains(string(b), midStageMark)
+	})
+	build.Open()
 	waitFor(t, "the fresh session's hand-over", func() bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()

@@ -57,7 +57,7 @@ func TestTheHubStreamSaysWhenALeadsRebuildMovesOn(t *testing.T) {
 	msgs := e.hubStream()
 	waitMark(t, msgs, "idle")
 	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
-	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
+	waitWorking(t, e)
 	if code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{}); code != 200 {
 		t.Fatalf("lead: %d %s", code, msg)
 	}

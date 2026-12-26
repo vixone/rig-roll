@@ -464,11 +464,12 @@ func TestAtTheCapTheGoalsReviewWaits(t *testing.T) {
 	d := r.card("cap")
 	g.Open()
 	waitFor(t, "piece 1 merged", func() bool { return r.pieceDone(1) })
-	time.Sleep(500 * time.Millisecond)
+	waitFor(t, "the goal at its review", func() bool {
+		run := r.goal().Run
+		return run.Step == "work" && run.Stage == "review"
+	})
+	time.Sleep(500 * time.Millisecond) // a review that did not wait would be asked by now
 	before := r.asked(`Stage \"review\"`)
-	if r.goal().Run.Step != "work" || r.goal().Run.Stage != "review" {
-		t.Fatalf("the goal is at %s %s", r.goal().Run.Step, r.goal().Run.Stage)
-	}
 	r.answer(d, "yes", "")
 	r.waitSaid(`Stage \"review\"`, before+1)
 	r.card("merge")

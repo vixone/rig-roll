@@ -227,9 +227,10 @@ func TestATeamOfOneHasNoWordsAboutSendingBack(t *testing.T) {
 // A stage that waits for its own question names the agent too.
 func TestAStageQuestionOfATeamOfOneNamesNoOneElse(t *testing.T) {
 	dir := soloTeam(t, "")
+	stage := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: "waited for your question", Reply: "Built it after the answer."},
-		pitest.Rule{Match: `Stage "work"`, Reply: "Waiting.", DelayMs: 1500},
+		pitest.Rule{Match: `Stage "work"`, Reply: "Waiting.", Until: stage.File},
 		pitest.Rule{Match: "CRITERIA:", Reply: "CRITERIA:\n1. it is built"},
 	)
 	f := openTeam(t, dir)
@@ -242,6 +243,7 @@ func TestAStageQuestionOfATeamOfOneNamesNoOneElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := askCard(t, f, "T-1")
+	stage.Open()
 	waitFor(t, "the wait", func() bool { return strings.HasPrefix(item(t, f, "T-1").Summary, "Waiting for ") })
 	info := f.Summary()
 	for _, s := range append(ownerReads(t, f, "T-1"), strs(t, info)...) {
