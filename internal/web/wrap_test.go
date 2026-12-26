@@ -53,6 +53,7 @@ console.log(/\bellip\b/.test(title.attrs.class), /min-width: 0/.test(style(title
 func TestALongTitleWrapsOnATeamCard(t *testing.T) {
 	src := pageScript(t)
 	js := wrapJS + fn(t, src, "factoryCard") + `
+const S = {};
 const statusOf = () => ['Working', '#fff', '#000'], openFactory = () => {}, connector = () => null, linkMarks = () => null, memberLook = () => ({ color: '#fff', tint: '#000' }), homePath = (p) => p;
 const card = factoryCard({ id: 'a', name: 'A', project: '/p', open: 1, done: 0, status: 'working', activity: 'Builder works on T-9 ' + long, members: [] }, 0, {});
 const act = find(card, hasText('Builder works on T-9 ' + long));
