@@ -104,9 +104,6 @@ func runSplit() (code int, split bool) {
 	if n < 2 || os.Getenv(shardEnv) != "" {
 		return 0, false
 	}
-	if !flag.Parsed() {
-		flag.Parse()
-	}
 	for _, name := range soloFlags {
 		if f := flag.Lookup(name); f != nil && f.Value.String() != f.DefValue {
 			return 0, false
@@ -134,6 +131,9 @@ func runSplit() (code int, split bool) {
 		n = len(queue)
 	}
 	args := argsWithout(os.Args[1:], "test.run", "test.testlogfile")
+	if f := flag.Lookup("test.timeout"); f != nil {
+		args = append(args, "-test.timeout="+f.Value.String()) // usualLimit
+	}
 	// go test keeps a result for as long as what the tests read stays the
 	// same, and learns what they read from a log the test program writes.
 	// Every copy writes a log of its own, and the run puts them together.
@@ -161,7 +161,10 @@ func runSplit() (code int, split bool) {
 		failed bool
 		copies int
 		ran    = map[string]float64{}
+		clock  waitClock
+		short  = shortRun()
 	)
+	defer clock.sayOnStop(stops...)()
 	next := func() (batch []string, number int) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -181,8 +184,15 @@ func runSplit() (code int, split bool) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			mine := rank()
 			for left() > 0 {
-				release := takeSlot()
+				clock.add(0, 1)
+				taken := lineUp(mine, short)
+				clock.add(1, -1)
+				release := func() { taken(); clock.add(-1, 0) }
+				if mine == rankMember {
+					mine = rankTurned
+				}
 				batch, number := next()
 				if batch == nil {
 					release()
@@ -230,6 +240,7 @@ func runSplit() (code int, split bool) {
 		failed = true
 	}
 	if failed {
+		clock.say()
 		fmt.Println("FAIL")
 		return 1, true
 	}

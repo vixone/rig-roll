@@ -47,7 +47,7 @@ func (f *Factory) removable(r *Role) error {
 		return fmt.Errorf("%s leads the team and cannot be removed.", label)
 	}
 	if st := f.stageNaming(r.Name); st != "" {
-		return fmt.Errorf("%s is the only seat for the %s stage. Give that stage to another seat first.", label, st)
+		return fmt.Errorf("%s is the only seat for the %s stage. Give that stage to another seat first, or remove the stage.", label, st)
 	}
 	for _, m := range r.copies {
 		if !f.copyBusy(m) {
@@ -71,16 +71,17 @@ func (f *Factory) removable(r *Role) error {
 	return nil
 }
 
-// RemoveSeat takes a seat out of the team. by is "owner" or "lead"; the
-// Lead says why. When the seat is a near-copy of another (Builder2 beside
+// RemoveSeat takes a seat out of the team. by is "owner", "lead", or
+// "parent" for the Lead of the team this crew was made for (its line in the
+// activity is the caller's: crewDid). A Lead says why. When the seat is a near-copy of another (Builder2 beside
 // Builder), its notes join that seat's; otherwise they are kept in the
 // retired folder with its files. PutBackSeat brings it back.
 func (f *Factory) RemoveSeat(by, role, why string) (string, error) {
 	why = strings.TrimSpace(why)
-	if by != "lead" {
+	if by != "lead" && by != "parent" {
 		by = "owner"
 	}
-	if by == "lead" && why == "" {
+	if by != "owner" && why == "" {
 		return "", errors.New("Say why, in a few plain words (why); the owner reads it.")
 	}
 	f.mu.Lock()
@@ -109,8 +110,12 @@ func (f *Factory) RemoveSeat(by, role, why string) (string, error) {
 
 	where := ".rig-roll/retired/" + folder + "/"
 	text := "You removed " + label + "."
-	if by == "lead" {
-		text = fmt.Sprintf("The Lead removed %s: %s", label, strings.TrimSuffix(why, ".")+".")
+	if by != "owner" {
+		who := "The Lead"
+		if by == "parent" {
+			who = "The parent team's Lead"
+		}
+		text = fmt.Sprintf("%s removed %s: %s", who, label, strings.TrimSuffix(why, ".")+".")
 	}
 	result := fmt.Sprintf("%s is removed. Its files are in %s; ", label, where)
 	if intoLabel != "" {
@@ -138,7 +143,9 @@ func (f *Factory) RemoveSeat(by, role, why string) (string, error) {
 	f.saveState()
 	lead := f.def.Foreman
 	f.mu.Unlock()
-	f.emit(Event{Kind: "note", Member: lead, Text: text + " Its files are in " + where})
+	if by != "parent" {
+		f.emit(Event{Kind: "note", Member: lead, Text: text + " Its files are in " + where})
+	}
 	f.changed()
 	return result, nil
 }
