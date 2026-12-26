@@ -257,6 +257,15 @@ func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
 	if last != nil && last.Commit == head && last.Command == command {
 		return last
 	}
+	f.mu.Lock()
+	stands := false
+	if it := f.items[id]; it != nil && it.Check == last {
+		stands = f.ownFailureStands(it, head)
+	}
+	f.mu.Unlock()
+	if stands {
+		return last
+	}
 	r := f.runCheck(id, command, head, merge)
 	if r == nil {
 		return nil // stopped by a restart: it runs again after it

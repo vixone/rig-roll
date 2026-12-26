@@ -2704,7 +2704,10 @@ decision.
   kept as `check-first-<commit>.txt` in the task's folder, and the Lead is
   told of each test once, again only when its source changed. A named test
   whose function the branches under check add or change since they left the
-  base makes the check count as failed, with the first run's output.
+  base makes the check count as failed, with the first run's output. In a
+  shared check, the task or piece whose test it is keeps that failed result,
+  also when only its base is merged in later (a piece goes back to its
+  worker); the others are checked on their own.
 - When it runs:
   - beside a stage whose worker has the role `review`: the review starts
     while the check waits or runs, and its brief says so (T-200,

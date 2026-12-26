@@ -32,7 +32,7 @@ func flakyCheck(t *testing.T, test string) (command, count string) {
 func TestAFailedCheckIsRunAgainAndTheLeadToldOnce(t *testing.T) {
 	command, count := flakyCheck(t, "TestLucky")
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, 
+	log := pitest.Use(t,
 		pitest.Rule{Match: "Add another", Reply: "Built it.", Write: &pitest.Write{Path: "other.txt", Text: "other\n"}},
 		pitest.Rule{Match: "Add a file", Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
 	f := open(t, dir)
@@ -171,23 +171,87 @@ func TestASharedCheckThatPassesTheSecondTimeDoesNotSplit(t *testing.T) {
 
 const mineTest = "package x\n\nimport \"testing\"\n\nfunc TestMine(t *testing.T) {}\n"
 
-// A test one of the shared check's branches adds counts: the shared check
-// fails and each task goes on its own.
+// A test one of the shared check's branches adds counts: that task keeps the
+// failed result, so it is not checked again where the test may pass by luck.
+// The others are checked on their own.
 func TestASharedCheckWithATestOfItsOwnFails(t *testing.T) {
 	files := fourFiles()
 	files["beta"] = [2]string{"beta_test.go", mineTest}
 	f, _ := waitingMerges(t, []string{"alpha", "beta"}, files)
 	command, count := flakyCheck(t, "TestMine")
 	startChecks(t, f, command, true)
-	waitFor(t, "both merged", merged(t, f, "T-2", "T-3"))
-	for _, id := range []string{"T-2", "T-3"} {
-		it := item(t, f, id)
-		if !hasBlock(it, "counts as failed: TestMine failed the first time, and one of the branches checked together adds or changes it") || !hasBlock(it, "failed (exit 1). Each is checked on its own now") {
-			t.Fatalf("%s: %+v", id, it.Blocks)
+	waitFor(t, "T-2 merged", merged(t, f, "T-2"))
+	waitFor(t, "T-3's merge card", func() bool { d := pending(item(t, f, "T-3")); return d != nil && d.Kind == "merge" })
+	it := item(t, f, "T-3")
+	c := pending(it).Check
+	if c == nil || c.OK || !slices.Equal(c.Own, []string{"TestMine"}) || !strings.Contains(c.Output, "this branch (T-3) adds or changes it") {
+		t.Fatalf("%+v", c)
+	}
+	if !hasBlock(it, "this branch (T-3) adds or changes it") {
+		t.Fatalf("%+v", it.Blocks)
+	}
+	if other := item(t, f, "T-2"); !hasBlock(other, "failed (exit 1). Each is checked on its own now") {
+		t.Fatalf("%+v", other.Blocks)
+	}
+	if n := runs(count); n != 3 {
+		t.Fatalf("%d runs, want 3 (the shared one twice, then T-2 alone)", n)
+	}
+}
+
+// The same for a goal's pieces: the piece whose test it is goes back to its
+// worker with the reason, and the other is checked on its own.
+func TestASharedPieceCheckWithATestOfItsOwnFails(t *testing.T) {
+	g := pitest.NewGate(t)
+	command, count := flakyCheck(t, "TestMine")
+	mine := pitest.Rule{Match: "Add p2 part", Reply: "Built it.", Until: g.File, Write: &pitest.Write{Path: "p2_test.go", Text: mineTest}}
+	r := startGoal(t, goalsBlueprint, command, append([]pitest.Rule{reportRule, mine}, parts(2, g.File)...), pc(1), pc(2))
+	together(t, r, g, 2)
+	r.onGoal(2)
+	for _, p := range pieceTasks(t, r.f, "T-1") {
+		if own := hasBlock(p, "this branch ("+p.ID+") adds or changes it"); own != strings.Contains(p.Title, "p2") {
+			t.Fatalf("%s %q: %+v", p.ID, p.Title, p.Blocks)
 		}
 	}
-	if n := runs(count); n != 4 {
-		t.Fatalf("%d runs, want 4 (the shared one twice, then one each)", n)
+	told := sentAs(r.log, "prompt", "check failed with your work merged")
+	if len(told) != 1 || !strings.Contains(told[0], "adds or changes it") {
+		t.Fatal("the piece's worker was not told why")
+	}
+	if n := runs(count); n < 4 {
+		t.Fatalf("%d runs, want the shared one twice, then one each", n)
+	}
+}
+
+// A failed result of a test the branch adds or changes stays while only the
+// base is merged in, and goes with new work.
+func TestAnOwnFailureStandsThroughABaseMerge(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	commit := func(name string) {
+		os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644)
+		git(t, dir, "add", name)
+		git(t, dir, "commit", "-q", "-m", name)
+	}
+	git(t, dir, "checkout", "-q", "-b", "topic")
+	commit("work.txt")
+	checked := strings.TrimSpace(git(t, dir, "rev-parse", "HEAD"))
+	git(t, dir, "checkout", "-q", "main")
+	commit("other.txt")
+	git(t, dir, "checkout", "-q", "topic")
+	git(t, dir, "merge", "-q", "--no-ff", "--no-edit", "main")
+	pitest.Use(t)
+	f := open(t, dir)
+	it := &Item{Run: &Run{Base: "main"}, Check: &CheckResult{Command: "x", Commit: checked, Own: []string{"TestMine"}}}
+	stands := func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.st.Config.Check = "x"
+		return f.ownFailureStands(it, strings.TrimSpace(git(t, dir, "rev-parse", "HEAD")))
+	}
+	if !stands() {
+		t.Fatal("gone with only the base merged in")
+	}
+	commit("fix.txt")
+	if stands() {
+		t.Fatal("stays over new work")
 	}
 }
 

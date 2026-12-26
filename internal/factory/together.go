@@ -214,7 +214,7 @@ func (f *Factory) solo(it *Item) bool {
 		return false
 	}
 	head, err := worktree.Head(f.Project, it.Branch)
-	return err == nil && head == it.Run.Solo
+	return err == nil && (head == it.Run.Solo || f.ownFailureStands(it, head))
 }
 
 // mergeGroup is the tasks behind it in the merge line that its shared
@@ -326,6 +326,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		}
 		return c.Commit, in, nil
 	})
+	owned := f.ownersOf(r, c, base, byBranch)
 	f.mu.Lock()
 	// The members still waiting for this result: a move by hand meanwhile
 	// took a task out.
@@ -383,7 +384,11 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		for _, id := range in {
 			if x := f.items[id]; x != nil && still(x) {
 				f.goSolo(x)
-				x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The shared check of %s failed (exit %d). Each is checked on its own now, one at a time, so the failing one is found and the others still merge.", strings.Join(in, ", "), r.Code), At: now()})
+				words := fmt.Sprintf("The shared check of %s failed (exit %d). Each is checked on its own now, one at a time, so the failing one is found and the others still merge.", strings.Join(in, ", "), r.Code)
+				if mine := owned[id]; mine != nil { // not checked again
+					x.Check, words = mine, mine.Note
+				}
+				x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: words, At: now()})
 				if x != it {
 					x.Summary = mergeWait(it.ID)
 				}

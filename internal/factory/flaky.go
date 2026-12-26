@@ -282,6 +282,42 @@ func testFuncs(project, rev, path string, names []string) (map[string]string, er
 	return out, nil
 }
 
+// ownersOf finds, after a shared check that counts as failed although its
+// second run passed, whose tests did that: for each such task, the failed
+// result it keeps. Without it that task would be checked alone, where the
+// test may pass by luck and its worker would never hear of it. byBranch maps
+// c's branches to their tasks. Called without f.mu.
+func (f *Factory) ownersOf(r *CheckResult, c *worktree.Candidate, base string, byBranch map[string]string) map[string]*CheckResult {
+	if r == nil || c == nil || len(r.Own) == 0 {
+		return nil
+	}
+	out := map[string]*CheckResult{}
+	for _, s := range c.Steps {
+		id := byBranch[s.Branch]
+		own, err := f.ownTests(base, s.Head, r.Own)
+		if err != nil || len(own) == 0 {
+			continue
+		}
+		mine := *r
+		mine.Commit, mine.Own = s.Head, own
+		mine.Note = fmt.Sprintf("rig-roll's shared check passed on its second run but counts as failed: %s failed the first time, and this branch (%s) adds or changes it, so it has to pass every time. The first run's output is in %s", strings.Join(own, ", "), id, filepath.Join(f.convDir(id), "check-first-"+short(r.Commit)+".txt"))
+		mine.Output = strings.Replace(r.Output, r.Note, mine.Note, 1)
+		out[id] = &mine
+	}
+	return out
+}
+
+// ownFailureStands says whether it's failed result of a test its branch adds
+// or changes still holds at head: since then only the base was merged in, so
+// the team has done nothing about it. Without this, another task's merge
+// would bring a new check, which the test may pass by luck. Call with f.mu
+// held.
+func (f *Factory) ownFailureStands(it *Item, head string) bool {
+	c := it.Check
+	return c != nil && len(c.Own) > 0 && c.Command == f.st.Config.Check && it.Run != nil &&
+		(c.Commit == head || worktree.OnlyBaseSince(f.Project, c.Commit, it.Run.Base, head))
+}
+
 // flakyBack tells the worker who gets a task back why the check counted as
 // failed although its second run passed. Call with f.mu held.
 func (f *Factory) flakyBack(it *Item, s *ofs.Stage) string {
