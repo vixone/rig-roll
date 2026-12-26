@@ -2,18 +2,17 @@ package factory
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"rigroll/internal/platform"
 	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
@@ -42,6 +41,11 @@ type CheckResult struct {
 	Together []string `json:"together,omitempty"`
 	Head     string   `json:"head,omitempty"`
 	BaseTree string   `json:"baseTree,omitempty"`
+	// Note says that the first run failed and the second passed
+	// (flaky.go); Own are the tests among the failed that the work itself
+	// adds or changes, which make the check count as failed all the same.
+	Note string   `json:"note,omitempty"`
+	Own  []string `json:"own,omitempty"`
 }
 
 // FirstEnv marks a test run as a check's. firstEnv in
@@ -70,7 +74,8 @@ func (f *Factory) runCheck(conv, command, commit string, merge bool) *CheckResul
 
 // runCheckOn takes the check worktree, lets prepare make it ready (it
 // returns the commit made ready and the conversations whose folders get the
-// output), and runs the check command there once. ids are the tasks it is
+// output), and runs the check command there, a second time when it fails
+// (flaky.go). ids are the tasks it is
 // for, the first the one whose move by hand stops the check. Called without f.mu held; nil when a
 // restart or a move stopped it.
 func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare func(dir string) (string, []string, error)) *CheckResult {
@@ -96,7 +101,7 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 	}
 	f.joinCheck(mark, convs) // pieces that came to wait meanwhile
 	f.dropCheck(mark, convs) // a shared check may leave some out
-	ctx, cancel := context.WithTimeout(context.Background(), CheckTimeout)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	// A move by hand stops the task's check (lanes.go, rule e).
 	var cut atomic.Bool
@@ -115,41 +120,22 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 		case <-ctx.Done():
 		}
 	}()
-	cmd := exec.CommandContext(ctx, "sh", "-c", command)
-	cmd.Dir = dir
-	// The check's test run goes before the Builders' own runs for the
-	// machine's test places (internal/pirun/pitest/slots.go).
-	cmd.Env = append(os.Environ(), FirstEnv+"=1")
-	// The check's own children (go test starts many) are stopped with it,
-	// and a child that keeps the output open cannot hold the check. A stop
-	// is an interrupt first, so that go test removes its work folder, and
-	// what has not gone two seconds later is killed.
-	platform.Group(cmd)
-	cmd.Cancel = func() error { return platform.Interrupt(cmd) }
-	cmd.WaitDelay = 2 * time.Second
-	var out tailBuffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	err = cmd.Run()
-	if ctx.Err() != nil {
-		platform.Kill(cmd)
+	stopped := func() bool { return f.isClosed() || cut.Load() }
+	run := runCommand(ctx, dir, command)
+	var first *commandRun
+	// The second run is of the same commit, with what the first one left
+	// gone. When that cannot be done, the first result stands.
+	if !stopped() && run.exited && worktree.CheckOut(f.Project, dir, commit) == nil {
+		failed := run
+		first, run = &failed, runCommand(ctx, dir, command)
 	}
-	if f.isClosed() || cut.Load() {
+	if stopped() {
 		return nil // stopped: it runs again
 	}
 	r.Seconds = time.Since(start).Round(100 * time.Millisecond).Seconds()
-	r.Output = out.String()
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-		r.OK = true
-	case ctx.Err() != nil:
-		r.Code = -1
-		r.Error = fmt.Sprintf("The check took longer than %s and was stopped.", CheckTimeout)
-	case errors.As(err, &exit):
-		r.Code = exit.ExitCode()
-	default:
-		r.Code = -1
-		r.Error = "The check could not be started: " + err.Error()
+	r.OK, r.Code, r.Error, r.Output = run.ok, run.code, run.err, run.out
+	if first != nil && run.ok {
+		f.secondPassed(r, conv, convs, *first)
 	}
 	status := "passed"
 	if !r.OK {
@@ -161,7 +147,7 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 	}
 	for _, c := range convs {
 		os.MkdirAll(f.convDir(c), 0o755)
-		store.WriteFile(filepath.Join(f.convDir(c), "check.txt"), []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s%s\n%s", command, commit, status, r.Seconds, together, r.Error, r.Output)))
+		store.WriteFile(filepath.Join(f.convDir(c), "check.txt"), []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s%s\n%s", command, commit, status, r.Seconds, together, cmp.Or(r.Error, r.Note), r.Output)))
 	}
 	if len(r.Output) > 4000 {
 		r.Output = "…" + r.Output[len(r.Output)-4000:]

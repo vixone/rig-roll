@@ -898,6 +898,32 @@ func FileAt(project, rev, path string) (id string, size int64, ok bool) {
 	return f[2], size, err == nil
 }
 
+// MergeBase is the newest commit that a and b both hold.
+func MergeBase(repo, a, b string) (string, error) {
+	out, err := git(repo, "merge-base", a, b)
+	return trim(out), err
+}
+
+// FilesWith are the files of rev, among those spec names, with a line that
+// matches the extended regular expression pattern.
+func FilesWith(repo, rev, pattern, spec string) ([]string, error) {
+	out, err := git(repo, "grep", "-l", "-z", "-E", "-e", pattern, rev, "--", spec)
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return nil, nil // no line matches
+	}
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, f := range strings.Split(out, "\x00") {
+		if _, path, ok := strings.Cut(f, ":"); ok {
+			files = append(files, path)
+		}
+	}
+	return files, nil
+}
+
 // Blob reads the object id.
 func Blob(project, id string) ([]byte, error) {
 	out, err := git(project, "cat-file", "blob", id)
