@@ -241,8 +241,8 @@ func TestARestartNeitherLosesTheLookNorRunsItTwice(t *testing.T) {
 	log = rules("")
 	f = openTools(t, dir)
 	why := retroEntries(t, f, 1)[0].Why
-	if n := len(promptsMarked(t, log, junkLookMatch)); n != len(looks) {
-		t.Errorf("the finished look ran again: %d prompts, was %d", n, len(looks))
+	if n := len(promptsMarked(t, log, junkLookMatch)); n != 0 {
+		t.Errorf("the finished look ran again: %d prompts", n)
 	}
 	if !strings.Contains(why, "(1 in 3 lines); most: unused 1") {
 		t.Errorf("the entry:\n%s", why)
@@ -254,7 +254,7 @@ func TestARestartNeitherLosesTheLookNorRunsItTwice(t *testing.T) {
 func TestAFinishedLookWaitsForARetroThatEnds(t *testing.T) {
 	log := pitest.Use(t,
 		pitest.Rule{Match: junkLookMatch, Reply: findings()},
-		pitest.Rule{Match: retroMatch, Once: true, Fail: "401 authentication_error: invalid x-api-key"},
+		pitest.Rule{Match: "L-1 · retro]", Fail: "401 authentication_error: invalid x-api-key"},
 		pitest.Rule{Match: retroMatch, Reply: junkReply("")},
 	)
 	f, dir := lookTeam(t)

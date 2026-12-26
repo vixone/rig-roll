@@ -221,7 +221,7 @@ func (f *Factory) pickLook(l *junkLook) error {
 	for _, file := range files {
 		if rest := file.Lines - left; rest > 0 {
 			unreadLines += rest
-			unread = append(unread, fmt.Sprintf("%s (%d lines)", file.File, rest))
+			unread = append(unread, fmt.Sprintf("%s (%d %s)", file.File, rest, plural2(rest, "line", "lines")))
 			file = firstLines(file, left)
 		}
 		if file.Lines > 0 {
@@ -273,7 +273,7 @@ func (f *Factory) endLook(l *junkLook, reply, failed string) {
 		if i >= 0 {
 			n := l.Files[i].Lines
 			l.Read, l.UnreadLines = l.Read-n, l.UnreadLines+n
-			l.Unread = append(l.Unread, fmt.Sprintf("%s (%d lines)", l.Files[i].File, n))
+			l.Unread = append(l.Unread, fmt.Sprintf("%s (%d %s)", l.Files[i].File, n, plural2(n, "line", "lines")))
 		}
 	}
 	l.Done, l.Failed, l.Findings = true, strings.TrimRight(oneLine(failed), "."), keepFindings(found, l.Files, stays)
@@ -484,7 +484,7 @@ func (l *junkLook) unread(most int) string {
 		size += len(l.Unread[named]) + 2
 		named++
 	}
-	s := fmt.Sprintf("Not read: %d lines in %d files: %s", l.UnreadLines, len(l.Unread), strings.Join(l.Unread[:named], ", "))
+	s := fmt.Sprintf("Not read: %d %s in %d %s: %s", l.UnreadLines, plural2(l.UnreadLines, "line", "lines"), len(l.Unread), plural2(len(l.Unread), "file", "files"), strings.Join(l.Unread[:named], ", "))
 	if more := len(l.Unread) - named; more > 0 {
 		s += fmt.Sprintf(" and %d more %s", more, plural2(more, "file", "files"))
 	}
