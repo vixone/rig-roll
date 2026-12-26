@@ -13,8 +13,8 @@ blueprint:
       prompt: Build your piece in the files it owns, run the tests of your part, and commit on the branch you are on.
       to: end
 x-rig-roll:
-  # A task is a goal: the Lead splits it into pieces and the owner answers one
-  # plan card.
+  # A task is a goal: the Lead splits it into pieces and one plan card is
+  # answered, by the owner or by the Lead of the team that gave the goal.
   goals: true
   # rig-roll takes the blueprint's next stage; ask has the Lead choose it.
   leadRoutes: rig-roll

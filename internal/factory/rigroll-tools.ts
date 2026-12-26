@@ -342,7 +342,7 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_split",
 		label: "Split a goal",
-		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. The owner then answers one plan card; no piece starts before their Yes.",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. A split with a narrow place is filed only with a reason: a step in which fewer than half of the workers have a piece while as many pieces as workers, or more, wait behind it (one piece that gathers everything at the end is none). Keep clear of one: write what every piece needs into the pieces themselves when it is short; cut the shared thing so that each part holds up only the pieces that use it; or let the others start on a first draft and bring their results in line at the end. The owner then answers one plan card; no piece starts before their Yes.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -363,6 +363,7 @@ export default function (pi: any) {
 					},
 					description: "Every piece of the goal",
 				},
+				reason: opt("Why one thing really has to come first; only for a split with a narrow place that cannot be cut wider"),
 			},
 			required: ["pieces"],
 		},
@@ -629,13 +630,15 @@ export default function (pi: any) {
 	group(
 		"team_card",
 		"Answer a card",
-		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner, with reason saying why only the owner can decide it. Cards asking the owner to approve something you asked for, your retro's proposals, and the card about unmerged branches are theirs alone; spend and link cards need the owner's leave in Settings.",
+		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner, with reason saying why only the owner can decide it. A card of a team you gave work to is yours to answer for the owner; with Yes on its plan or cap card, workers and cap change the numbers. Cards asking the owner to approve something you asked for, your retro's proposals, and the card about unmerged branches are theirs alone; spend and link cards need the owner's leave in Settings.",
 		["answer", "pass"],
 		{
 			card: str("The card, e.g. D-12"),
 			answer: { type: "string", enum: ["yes", "no", "other"], description: "answer: yes, no or other" },
 			text: opt("answer: your own words, with other"),
 			confirm: bool("answer: merge although the check failed"),
+			workers: { type: "integer", description: "answer: the number of workers on a plan card" },
+			cap: { type: "number", description: "answer: the cap in USD on a plan or cap card" },
 		},
 	);
 

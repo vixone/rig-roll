@@ -56,6 +56,10 @@ type Options struct {
 	// OnLinkAnswer is called, outside the lock, when the owner answers a
 	// card that asks whether to pass a task's result on (kind "link").
 	OnLinkAnswer func(f *Factory, item string, d Decision)
+	// OnCrewAnswer takes the answer on a copy of another team's card to
+	// that team, outside the lock; lead is this team's Lead by name, or ""
+	// for the owner (parentcards.go).
+	OnCrewAnswer func(c CrewCard, answer, text string, confirm bool, lead string, plan ...PlanAnswer) error
 	// OnApprove runs an action the Lead asked for once the owner says Yes
 	// on its approve card (kind "approve"), outside the lock. It returns
 	// what came of it for the card.
@@ -213,6 +217,9 @@ type State struct {
 	// Received are the keys of work and notes taken from another computer,
 	// with the item each went to (passed.go).
 	Received map[string]string `json:"received,omitempty"`
+	// Parents are the teams that can answer this one's cards
+	// (parentcards.go).
+	Parents *Parents `json:"parents,omitempty"`
 	// Held stops all work (hold.go); MovedFrom is the project folder a
 	// restored team was saved in.
 	Held      bool   `json:"held,omitempty"`

@@ -22,11 +22,11 @@ func CapFor(def *ofs.Factory) int {
 // seat, or there is no building seat at all. A later analyst or reviewer
 // never takes over: built tasks wait for it, so its copies fill. The caller
 // holds f.mu.
-func (f *Factory) copiesSeat(build []*Role) []*Role {
+func (f *Factory) copiesSeat(build []*Role, most func(*Role) int) []*Role {
 	floor := 0
 	builds := map[string]bool{}
 	for _, r := range build {
-		floor += f.topOf(r)
+		floor += most(r)
 		builds[r.Name] = true
 	}
 	floor = max(floor, 1)
@@ -41,10 +41,10 @@ func (f *Factory) copiesSeat(build []*Role) []*Role {
 		}
 		for i, s := range stages {
 			for _, r := range f.roles {
-				if r.Name != s.Worker || r.Kind == "implement" || r.Name == f.def.Foreman || f.topOf(r) <= floor {
+				if r.Name != s.Worker || r.Kind == "implement" || r.Name == f.def.Foreman || most(r) <= floor {
 					continue
 				}
-				if (r.Kind == "custom" || lastBuild < 0 || i < lastBuild) && (best == nil || f.topOf(r) >= f.topOf(best)) {
+				if (r.Kind == "custom" || lastBuild < 0 || i < lastBuild) && (best == nil || most(r) >= most(best)) {
 					best = r
 				}
 			}

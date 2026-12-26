@@ -134,12 +134,14 @@ func askWait(it *Item) (words, who string) {
 	if it.Run == nil || !it.Run.Asking || it.Run.Fresh || it.Run.Paused != "" || it.State == "done" {
 		return "", ""
 	}
-	var lead, you []string
+	var lead, you, up []string
 	for _, d := range stageAsks(it) {
 		switch {
 		case d.Answer != "" || d.Withdrawn:
 		case d.To == "lead":
 			lead = append(lead, d.ID)
+		case d.To == "parent":
+			up = append(up, leadOf(d.Up)+"'s answer on "+d.ID)
 		default:
 			you = append(you, d.ID)
 		}
@@ -154,6 +156,12 @@ func askWait(it *Item) (words, who string) {
 			who = "lead"
 		}
 		parts = append(parts, "the Lead's answer on "+joinAnd(lead))
+	}
+	if len(up) > 0 {
+		if who == "" {
+			who = "lead" // not the owner's
+		}
+		parts = append(parts, up...)
 	}
 	if len(parts) == 0 {
 		return "", ""
