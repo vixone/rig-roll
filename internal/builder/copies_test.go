@@ -69,8 +69,20 @@ func TestACustomTeamWithCopies(t *testing.T) {
 	if cp := f.Config().TeamCap; cp == nil || *cp != 11 {
 		t.Fatalf("team cap: %v", cp)
 	}
-	if does := factory.ParseSections(f.Def().Workers["lead"].Prompt)["does"]; !strings.Contains(does, "task_create") {
-		t.Fatalf("the Lead is not told to file tasks side by side: %s", does)
+	// The Lead is told once, by rig-roll: its own words are the proposal's.
+	if does := factory.ParseSections(f.Def().Workers["lead"].Prompt)["does"]; does != "Hand each piece to a worker." {
+		t.Fatalf("the Lead's own words: %s", does)
+	}
+	if _, err := f.SayWith("lead", "hello", "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(f.Project, ".rig-roll", "run", "lead.prompt.md")
+	var prompt []byte
+	for end := time.Now().Add(15 * time.Second); len(prompt) == 0 && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		prompt, _ = os.ReadFile(file)
+	}
+	if !strings.Contains(string(prompt), "## Splitting work to go faster") {
+		t.Fatalf("the Lead is not told to split work: %s", prompt)
 	}
 }
 
