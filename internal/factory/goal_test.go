@@ -36,17 +36,6 @@ func splitGate(t *testing.T) (pitest.Gate, pitest.Rule) {
 	return g, pitest.Rule{Match: "Split it into pieces", Reply: "Filed.", Until: g.File}
 }
 
-func splitRunning(f *Factory) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, t := range f.st.LeadQueue {
-		if t.Kind == "split" && t.Running {
-			return true
-		}
-	}
-	return false
-}
-
 // pc is piece n: it owns n.txt and needs the pieces named.
 func pc(n int, needs ...string) Piece {
 	k := fmt.Sprintf("p%d", n)
@@ -57,18 +46,12 @@ func pc(n int, needs ...string) Piece {
 func planned(t *testing.T, f *Factory, g pitest.Gate, pieces ...Piece) *Decision {
 	t.Helper()
 	f.Say("lead", "Build the whole thing", "")
-	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	if _, err := f.GoalSplit("lead", "", pieces); err != nil {
 		t.Fatal(err)
 	}
 	g.Next()
-	return planShown(t, f, "T-1")
-}
-
-func planShown(t *testing.T, f *Factory, id string) *Decision {
-	t.Helper()
-	waitFor(t, "plan card on "+id, func() bool { d := pending(item(t, f, id)); return d != nil && d.Kind == "plan" })
-	return pending(item(t, f, id))
+	return cardShown(t, f, "T-1", "plan")
 }
 
 // pieceTasks are the tasks of the goal's pieces, in the order of the split.
@@ -146,7 +129,7 @@ func TestOneLeadTurnFilesTwentyPiecesAndNothingStartsBeforeYes(t *testing.T) {
 
 	f.Close()
 	f = open(t, dir)
-	d = planShown(t, f, "T-1")
+	d = cardShown(t, f, "T-1", "plan")
 	if n := taskCount(f); n != 1 {
 		t.Errorf("%d tasks after a restart, before the Yes", n)
 	}
@@ -158,7 +141,7 @@ func TestASplitIsRefusedWithWhatIsWrong(t *testing.T) {
 	pitest.Use(t, rule)
 	f := open(t, dir)
 	f.Say("lead", "Build it", "")
-	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 
 	two := func(a, b []string, needs ...string) []Piece {
 		x, y := pc(1), pc(2, needs...)
@@ -208,7 +191,7 @@ func TestASplitIsRefusedWithWhatIsWrong(t *testing.T) {
 		t.Fatalf("corrected split: %v", err)
 	}
 	g.Next()
-	if d := planShown(t, f, "T-1"); !strings.Contains(d.Question, "3 pieces") {
+	if d := cardShown(t, f, "T-1", "plan"); !strings.Contains(d.Question, "3 pieces") {
 		t.Errorf("card: %s", d.Question)
 	}
 	if _, err := f.GoalSplit("lead", "T-1", chain); err == nil {
@@ -235,7 +218,7 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 			t.Errorf("%s: answered", name)
 		}
 	}
-	if got := planShown(t, f, "T-1"); got.Plan.Workers != 6 || got.Plan.Cap != 100 {
+	if got := cardShown(t, f, "T-1", "plan"); got.Plan.Workers != 6 || got.Plan.Cap != 100 {
 		t.Fatalf("a refused answer changed the numbers: %+v", got.Plan)
 	}
 
@@ -243,7 +226,7 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 	if err := f.AnswerWith(d.ID, "other", "Make it one piece", false); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "a new split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "a new split turn", func() bool { return leadRunning(f, "split") })
 	f.mu.Lock()
 	var prompt string
 	for _, lt := range f.st.LeadQueue {
@@ -259,7 +242,7 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Next()
-	d = planShown(t, f, "T-1")
+	d = cardShown(t, f, "T-1", "plan")
 	if got := item(t, f, "T-1").Goal.Pieces; len(got) != 1 || got[0].Key != "p3" {
 		t.Fatalf("pieces %+v", got)
 	}
@@ -278,7 +261,7 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 	if err := f.Continue("T-1"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "a third split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "a third split turn", func() bool { return leadRunning(f, "split") })
 }
 
 // builtPieces holds the builder's turns until the gate opens, and has each piece
@@ -527,7 +510,7 @@ func TestAGoalGoesOnWhileOtherTasksWork(t *testing.T) {
 	waitFor(t, "a piece at work", func() bool { return atWork(f) == 1 })
 
 	f.Say("lead", "Build another thing", "")
-	waitFor(t, "the second split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the second split turn", func() bool { return leadRunning(f, "split") })
 	second := ""
 	f.mu.Lock()
 	for _, t := range f.st.LeadQueue {
@@ -540,7 +523,7 @@ func TestAGoalGoesOnWhileOtherTasksWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	sg.Next()
-	d = planShown(t, f, second)
+	d = cardShown(t, f, second, "plan")
 	if err := f.Answer(d.ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}

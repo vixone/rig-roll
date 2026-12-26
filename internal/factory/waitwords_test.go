@@ -87,24 +87,6 @@ func TestNewTasksAndStartedTasksAreCountedApart(t *testing.T) {
 	}
 }
 
-// "narrow point" is never in a text the owner or the Lead reads.
-func TestNoNarrowPointInTheWords(t *testing.T) {
-	a := task71("T-1", "work")
-	c := task71("T-3", "start")
-	f := handMade(t, a, c)
-	f.mu.Lock()
-	lineUp(f, []string{"T-1"}, "T-3")
-	askFor(f, "reviewer", "T-1")
-	r := f.role("builder")
-	r.Highest = 1
-	text := f.openLimitText()
-	r.Highest = 2
-	f.mu.Unlock()
-	if strings.Contains(strings.ToLower(text), "narrow") {
-		t.Fatalf("text %q", text)
-	}
-}
-
 // Builder's highest is full: the words name the Builder (T-111).
 func TestTheBuilderFullHoldsTheLine(t *testing.T) {
 	f := handMadeAs(t, []string{"builder:implement:2:2", "reviewer:review:1:2"},

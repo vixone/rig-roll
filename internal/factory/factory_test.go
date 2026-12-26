@@ -72,7 +72,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatalf("timed out waiting for %s", what)
+	t.Fatalf("timed out waiting for %s\n%s", what, whereStood())
 }
 
 func item(t *testing.T, f *Factory, id string) *Item {

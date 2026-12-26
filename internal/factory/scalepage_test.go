@@ -33,8 +33,9 @@ func TestThePillNamesEachRunningTask(t *testing.T) {
 	}
 }
 
-// A task held by the team cap says why, and the top bar says the same
-// words, with the task to open.
+// At the team cap a second Builder stage waits: the task says why, the top
+// bar says the same words with the task to open, and it goes on once a copy
+// is free, with no copy past the cap.
 func TestAHeldTaskAndTheTopBarSayTheSame(t *testing.T) {
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:2")
 	build := heldBuild(t)
@@ -56,6 +57,13 @@ func TestAHeldTaskAndTheTopBarSayTheSame(t *testing.T) {
 	}
 	if b := roleInfo(t, f, "builder"); b.Hold == nil || b.Hold.Kind != "cap" || b.Hold.Wait != want {
 		t.Fatalf("the role's hold: %+v", b.Hold)
+	}
+	waitLine(t, f, "Held Builder-2: the team is at its cap of 3.")
+	build.Next()
+	waitFor(t, "T-2 built on Builder-1", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
+	waitLine(t, f, "Builder is no longer held.")
+	if hasLine(f, "Started Builder-2: 1 stage waiting for Builder.") {
+		t.Fatal("a copy started past the cap")
 	}
 	build.Open()
 	waitFor(t, "no longer held", func() bool { return f.Summary().HeldLine == "" })

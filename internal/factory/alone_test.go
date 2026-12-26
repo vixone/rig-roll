@@ -261,7 +261,7 @@ func TestAnAgentAloneTakesATaskToTheMergeCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Say("solo", "Add a file", "")
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	c := item(t, f, "T-1").Run.Criteria
 	if len(c) != 1 || c[0].Mark != "met" {
 		t.Errorf("criteria: %+v", c)

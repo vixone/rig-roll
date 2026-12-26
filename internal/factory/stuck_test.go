@@ -35,12 +35,6 @@ func conv(id, state, summary string, r *Run) *Item {
 	return &Item{ID: id, Kind: "conversation", Member: "lead", Title: "Task " + id, State: state, Summary: summary, Run: r}
 }
 
-func taken(f *Factory, id string) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.inLine(f.items[id]) || f.isActive(id)
-}
-
 // Every way a task came to be open and out of line before lanes were the
 // one store. The lane settles each when the team opens: a finished run is
 // done, a closed or stopped one is Stopped with its Continue, one whose card
@@ -168,10 +162,10 @@ func TestReopenLeavesAFinishedTaskDone(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
-	f.Answer(mergeCard(t, f, "T-1").ID, "yes", "")
+	f.Answer(cardShown(t, f, "T-1", "merge").ID, "yes", "")
 	waitFor(t, "T-1 merged", func() bool { it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
 	f.Say("lead", "Make beta", "")
-	f.Answer(mergeCard(t, f, "T-2").ID, "no", "")
+	f.Answer(cardShown(t, f, "T-2", "merge").ID, "no", "")
 	waitFor(t, "T-2 not merged", func() bool { it := item(t, f, "T-2"); return it.State == "done" && it.Result != nil })
 	want := map[string]string{"T-1": EndMerged, "T-2": EndNotMerged}
 	for id, end := range want {
@@ -187,7 +181,7 @@ func TestReopenLeavesAFinishedTaskDone(t *testing.T) {
 		if err := f.SetItemState(id, "open"); err == nil || err.Error() != id+" is done. File a new task for more work." {
 			t.Fatalf("%s Reopen: %v", id, err)
 		}
-		if it := item(t, f, id); it.State != "done" || it.Lane != LaneDone || taken(f, id) {
+		if it := item(t, f, id); it.State != "done" || it.Lane != LaneDone || inQueue(f, id) {
 			t.Fatalf("%s after Reopen: %+v %+v", id, it, it.Run)
 		}
 	}
@@ -201,9 +195,6 @@ func TestATaskThatBuiltNothingSaysSo(t *testing.T) {
 	waitFor(t, "T-1 done", func() bool { return item(t, f, "T-1").State == "done" })
 	if it := item(t, f, "T-1"); it.Ended != EndNothingBuilt {
 		t.Fatalf("ended %q", it.Ended)
-	}
-	if err := f.SetItemState("T-1", "open"); err == nil || err.Error() != "T-1 is done. File a new task for more work." {
-		t.Fatalf("Reopen: %v", err)
 	}
 }
 
@@ -422,7 +413,7 @@ func TestALeadTurnAtAnotherStepIsDropped(t *testing.T) {
 func TestTheCardsLineLeavesOutACardTheLeadMayAnswer(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
 	_, card := cardTask(t, f, "Add a file") // raised with auto mode off: on the owner
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.mu.Lock()
 	line := f.leadCardsLine()
 	f.mu.Unlock()
@@ -444,7 +435,7 @@ func TestTheCardsLineLeavesOutACardTheLeadMayAnswer(t *testing.T) {
 // hands a card on only with a reason.
 func TestTheLeadIsToldACardIsItsToSettle(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.mu.Lock()
 	lead, builder := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
 	f.mu.Unlock()

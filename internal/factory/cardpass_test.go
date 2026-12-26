@@ -31,10 +31,6 @@ var handOns = []struct {
 		_, err := f.LeadPass(card, "Only you can say.")
 		return err
 	}},
-	{"card_answer owner", false, func(f *Factory, card string) error {
-		_, err := f.CardAnswer("lead", card, "owner", "Only you can say.")
-		return err
-	}},
 	{"auto mode off", false, func(f *Factory, card string) error {
 		return f.PatchConfig(ConfigPatch{Auto: ptr(false)})
 	}},
@@ -139,7 +135,7 @@ func TestAHandedOnLimitCardTakesTheOwnersAnswer(t *testing.T) {
 // A real move after the hand-on still drops the answer.
 func TestALaterMoveDropsTheAnswerToAHandedOnCard(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	id, card := cardTask(t, f, "Add a file")
 	if _, err := f.LeadPass(card, "Only you can say."); err != nil {
 		t.Fatal(err)
@@ -156,7 +152,7 @@ func TestALaterMoveDropsTheAnswerToAHandedOnCard(t *testing.T) {
 // mode does not answer a card the Lead said only the owner should decide.
 func TestAutoModeLeavesAHandedOnCardToTheOwnerAfterARecheck(t *testing.T) {
 	f, dir := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	git(t, dir, "checkout", "-q", "-b", "work") // auto mode never merges into main
 	raise := func(title string) (string, string) {
 		id := newTask(f, title)

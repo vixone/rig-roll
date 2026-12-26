@@ -40,9 +40,10 @@ func gone(t *testing.T, p string) {
 	}
 }
 
-func mergeCard(t *testing.T, f *Factory, id string) *Decision {
+// cardShown waits for the task's card of one kind and returns it.
+func cardShown(t *testing.T, f *Factory, id, kind string) *Decision {
 	t.Helper()
-	waitFor(t, "merge card on "+id, func() bool { d := pending(item(t, f, id)); return d != nil && d.Kind == "merge" })
+	waitFor(t, kind+" card on "+id, func() bool { d := pending(item(t, f, id)); return d != nil && d.Kind == kind })
 	return pending(item(t, f, id))
 }
 
@@ -59,7 +60,7 @@ func TestATaskGetsItsOwnWorktreeAndLosesItOnMerge(t *testing.T) {
 	check := "test -f new.txt"
 	f.PatchConfig(ConfigPatch{Check: &check})
 	f.Say("lead", "Add a file", "")
-	d := mergeCard(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "merge")
 	c := item(t, f, "T-1")
 	task := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
 	if c.Work != filepath.Join("tasks", "T-1") {
@@ -112,7 +113,7 @@ func TestNoAndCloseRemoveTheWorktreeAndKeepTheBranch(t *testing.T) {
 			buildsNewFile(t)
 			f := open(t, dir)
 			f.Say("lead", "Add a file", "")
-			d := mergeCard(t, f, "T-1")
+			d := cardShown(t, f, "T-1", "merge")
 			task := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
 			tip := git(t, dir, "rev-parse", item(t, f, "T-1").Branch)
 			if how == "no" {
@@ -141,7 +142,7 @@ func TestAnOldTaskGoesOnInTheSharedWorktree(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	branch := item(t, f, "T-1").Branch
 	f.Close()
 	// Make it look like a task of before: no work field, no folder of its own.
@@ -190,7 +191,7 @@ func TestOtherKeepsOrRemakesTheWorktree(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	d := mergeCard(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "merge")
 	task := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
 	branch := item(t, f, "T-1").Branch
 	has := func(name string) bool { return strings.Contains(git(t, dir, "ls-tree", "--name-only", branch), name) }
@@ -249,7 +250,7 @@ func TestAFailedRemovalIsToldAndDoesNotBlock(t *testing.T) {
 	buildsNewFile(t)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	d := mergeCard(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "merge")
 	task := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
 	git(t, dir, "worktree", "lock", task)
 	f.Answer(d.ID, "yes", "")
@@ -290,7 +291,7 @@ func TestAMemberResumesItsSessionInTheTasksFolder(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
-	d1 := mergeCard(t, f, "T-1")
+	d1 := cardShown(t, f, "T-1", "merge")
 	f.Say("lead", "Make beta", "")
 	// Merge cards come one at a time: T-2 waits for T-1's.
 	waitFor(t, "T-2 waits for the merge of T-1", func() bool { return item(t, f, "T-2").Summary == "Waiting for the merge of T-1 first." })

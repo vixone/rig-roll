@@ -106,7 +106,7 @@ func TestTwoBuildersBuildTwoTasksAtOnce(t *testing.T) {
 	// The second merge card comes once the first is answered.
 	f.Answer(pending(item(t, f, first)).ID, "yes", "")
 	waitFor(t, "first merged", func() bool { return item(t, f, first).State == "done" })
-	mergeCard(t, f, second)
+	cardShown(t, f, second, "merge")
 }
 
 func TestOneBuilderTakesTasksOneAfterAnother(t *testing.T) {
@@ -123,7 +123,7 @@ func TestOneBuilderTakesTasksOneAfterAnother(t *testing.T) {
 		t.Fatalf("active %v", a)
 	}
 	build.Next() // T-1's; T-2's build stays at the gate
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	// T-1 waits for the owner; T-2 has the place now.
 	waitFor(t, "the builder on T-2", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
 	if s := item(t, f, "T-1"); pending(s) == nil {
@@ -188,7 +188,7 @@ func TestClosingAWaitingTaskLetsGoOfItsPlace(t *testing.T) {
 		return len(f.lineAt) == 0 && !f.isActive(waiting)
 	})
 	review.Open()
-	mergeCard(t, f, busy)
+	cardShown(t, f, busy, "merge")
 	for who, task := range f.BusyWith() {
 		t.Fatalf("%s is still held by %s", who, task)
 	}
@@ -305,7 +305,7 @@ func TestATryAgainStaysWithTheTasksBuilder(t *testing.T) {
 	waitFor(t, "a second builder on T-2", func() bool { return f.BusyWith()["builder-2"] == "T-2" })
 	build.Open()
 	otherMerge(t, f, "T-1", "T-2")
-	if n := prompts(t, log, `# T-2: Make beta\n\nStage \"build\"`); n != 2 {
+	if n := sentWith(t, log, `# T-2: Make beta\n\nStage \"build\"`); n != 2 {
 		t.Fatalf("T-2's brief was sent %d times, want 2", n)
 	}
 	if w := workItems(f, "T-2", "builder"); len(w) != 1 || w[0].State != "done" {

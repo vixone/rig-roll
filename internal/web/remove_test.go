@@ -112,7 +112,7 @@ const info = { folder: '/p/one/.rig-roll', running: [], links: [], unsaved: [] }
 const busyInfo = { folder: '/p/one/.rig-roll', running: [{ id: 'T-3', title: 'Build the parser' }], links: [{ from: 'One', to: 'Two' }], unsaved: [{ id: 'T-3', title: 'Build the parser', files: 2 }] };
 const one = { id: 'one', name: 'One', project: '/p/one' };
 `
-	for _, n := range []string{"goneFrom", "factoryGone", "leaveFactory", "openRemove", "closeRemove", "doRemove", "removeWords", "viewRemove", "loadHub"} {
+	for _, n := range []string{"goneFrom", "factoryGone", "leaveFactory", "forgetTeam", "openRemove", "closeRemove", "doRemove", "removeWords", "viewRemove", "loadHub"} {
 		js += fn(t, src, n)
 	}
 	return js

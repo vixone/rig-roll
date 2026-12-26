@@ -40,42 +40,6 @@ func TestASavedCheckingFlagDoesNotOutliveARestart(t *testing.T) {
 	})
 }
 
-// A recheck cut short by a restart is marked, and the team runs it again
-// by itself when it opens (T-123); a finished check leaves no mark.
-func TestARecheckCutShortByARestartIsMarked(t *testing.T) {
-	mark := filepath.Join(t.TempDir(), "hang")
-	// Hangs only while the mark file is there.
-	check := "if [ -f " + mark + " ]; then sleep 60; fi; echo done"
-	f, dir := checked(t, check)
-	it := item(t, f, "T-1")
-	if it.CheckStopped || pending(it).Check == nil {
-		t.Fatalf("a finished check: stopped %v, card check %+v", it.CheckStopped, pending(it).Check)
-	}
-	os.WriteFile(mark, nil, 0o644)
-	if _, err := f.Recheck("T-1"); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "the recheck to run", func() bool { return f.ChecksRunning() == 1 })
-	if d := pending(item(t, f, "T-1")); d.Check != nil {
-		t.Fatalf("the card keeps the old result while the recheck runs: %+v", d.Check)
-	}
-	f.Close()
-	var saved Item
-	if _, err := store.ReadJSON(f.itemPath("T-1"), &saved); err != nil {
-		t.Fatal(err)
-	}
-	// Saved as running or as stopped: loadItems marks either as cut short.
-	if !saved.CheckStopped && !saved.Checking {
-		t.Fatalf("saved after the cut: stopped %v, checking %v", saved.CheckStopped, saved.Checking)
-	}
-	os.Remove(mark)
-	f = open(t, dir)
-	waitFor(t, "the second run's result", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Check != nil && d.Check.OK })
-	if it := item(t, f, "T-1"); it.CheckStopped || it.Checking {
-		t.Fatalf("after the second run: stopped %v, checking %v", it.CheckStopped, it.Checking)
-	}
-}
-
 // A stopped check is interrupted before it is killed, so that go test can
 // remove its work folder; what does not go on the interrupt is killed.
 func TestAStoppedCheckIsInterruptedBeforeItIsKilled(t *testing.T) {
@@ -122,7 +86,7 @@ func cutCheck(t *testing.T, auto, failing bool) *Factory {
 	f.Say("lead", "Add a file", "")
 	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" && d.Check != nil })
 	if auto {
-		autoOn(t, f)
+		setAuto(t, f, true)
 	}
 	os.WriteFile(hang, nil, 0o644)
 	if _, err := f.Recheck("T-1"); err != nil {

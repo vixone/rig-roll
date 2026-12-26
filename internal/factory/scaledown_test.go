@@ -108,7 +108,7 @@ func TestLoweringHighestDrainsTheSeat(t *testing.T) {
 	waitFor(t, "ten at work", func() bool { return len(f.BusyWith()) == 10 })
 	atOnce(t, f, "1") // hold the line, so that a copy can sit idle
 	newTasks(t, f, 12)
-	mergeCard(t, f, finishBuild(t, f, gates, "builder-2")) // its task has left the build
+	cardShown(t, f, finishBuild(t, f, gates, "builder-2"), "merge") // its task has left the build
 	if n := copyCount(f, "builder"); n != 10 {
 		t.Fatalf("within its highest an idle copy waits: %d copies", n)
 	}
@@ -265,7 +265,7 @@ func TestATaskSentBackAfterTheDrainRunsOnAnotherCopy(t *testing.T) {
 	sent := f.BusyWith()["builder-2"]
 	other := f.BusyWith()["builder-1"]
 	finishBuild(t, f, gates, "builder-2")
-	card := mergeCard(t, f, sent)
+	card := cardShown(t, f, sent, "merge")
 	if err := f.SetBounds("builder", 1, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func TestATaskSentBackAfterTheDrainRunsOnAnotherCopy(t *testing.T) {
 	}
 	waitFor(t, "sent back, waiting", func() bool { return slices.Contains(inLineFor(f, "builder"), sent) })
 	gates[other].Open()
-	mergeCard(t, f, other)
+	cardShown(t, f, other, "merge")
 	waitFor(t, "built again on the copy that stayed", func() bool {
 		it := item(t, f, sent)
 		return it.Summary == "Waiting for the merge of "+other+" first." && it.Run.Members["builder"] == "builder-1"
