@@ -90,7 +90,11 @@ func (f *Factory) extrasOn(role string) []string {
 
 // offeredRows are the rows of a role's extras that need a package.
 func (f *Factory) offeredRows(extras []string) []OfferedRow {
-	return offeredRows(f.opt.Offered, extras)
+	rows := offeredRows(f.opt.Offered, extras)
+	for i := range rows {
+		rows[i].Text = f.named(rows[i].Text)
+	}
+	return rows
 }
 
 // OfferedExtra is one extra's row on this computer, for a team not yet made.

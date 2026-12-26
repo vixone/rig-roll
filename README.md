@@ -117,7 +117,7 @@ In a team member's shell, `stop`, `new`, `import`, `remove`, `restore`, `release
 
 ## A factory
 
-A factory is one team on one project folder. You tell its Lead what you want, the team builds each task on a branch of its own, and nothing reaches your checkout until you say Yes on the merge card.
+A factory is one team on one project folder. You tell its Lead what you want, the team builds each task on a branch of its own, and nothing reaches your checkout until you say Yes on the merge card. A Lead whose team can work on several tasks at once splits what you ask: parts that can be built side by side become tasks of their own and are filed at once, a part waits for another only when it needs its code, and small or tangled work stays one task.
 
 ![A task that waits for its merge: the request, the criteria, who worked on it, and the card with the changed file and the three answers](docs/screenshots/merge-card.png)
 
@@ -126,12 +126,14 @@ A factory is one team on one project folder. You tell its Lead what you want, th
 Press *New factory* and describe the work. A builder agent proposes a team, or you pick a template yourself:
 
 - *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.
-- *Lead and workers*: a Lead and two Workers, up to four when tasks wait. The Lead splits big work, each Worker checks its own, and the Lead judges it.
+- *Lead and workers*: a Lead and one Worker, two when tasks wait. Each Worker checks its own, and the Lead judges it.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
 - *Swarm crew*: a Lead, one to ten Workers and a Reviewer, for one big goal. See [A swarm crew](#a-swarm-crew).
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
+
+A new team starts with one copy of each member and *Scaling* off, so nothing grows by itself. Switch it on in *Settings > Scaling*, or ask your Lead, and rig-roll adds copies while work waits, up to each member's highest. *Lead and workers* and *Swarm crew* start with it on, and so does a team you asked for with several copies; the card says so before your Yes. Teams you already have keep what they have.
 
 A template is the builder's first choice. For other work it builds a team of its own: as few members as do the job, each with its own prompt, tools and extras, and a check that can send the work back. Press a member on the card to read its whole prompt and tools before you launch, and ask in the chat for a change.
 
@@ -391,7 +393,7 @@ Flags given when rig-roll starts win over this: `--model` for members with no mo
 
 ## What it does not do yet
 
-- In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (Settings > Scaling sets how many copies).
+- In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (*Settings > Members* sets how many copies; more than the lowest run while *Scaling* is on).
 - You write a link's words yourself. No builder agent proposes a link yet.
 - Members sealed in a container are still to come.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox: rig-roll stops the usual mistakes, and a shell (a script, a redirect) can still get round it and change your checkout or a linked team's folder.

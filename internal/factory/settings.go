@@ -30,6 +30,7 @@ type MemberPatch struct {
 	Thinking    *string           `json:"thinking"`
 	HandoverAt  *int              `json:"handoverTokens"` // 0 for never
 	ToolsOff    *[]string         `json:"toolsOff"`
+	Extensions  *[]string         `json:"extensions"` // the owner's own, on (ownext.go)
 	Sections    map[string]string `json:"sections"`
 }
 
@@ -75,7 +76,14 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	defer cancel()
 	f.mu.Lock()
 	copies := append([]*Member(nil), m.role.copies...)
+	var err error
+	if p.Extensions != nil {
+		err = checkOwn(m.state().Extensions, *p.Extensions)
+	}
 	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	// The model and thinking belong to the role: every running copy takes them.
 	for _, c := range copies {
 		proc := c.running()
@@ -128,8 +136,17 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		ms.DisplayName = strings.TrimSpace(*p.DisplayName)
 		restart = true
 	}
+	if p.Extensions != nil {
+		f.setOwn(m.Name, ms, *p.Extensions)
+	}
 	if p.ToolsOff != nil {
-		ms.ToolsOff = append([]string{}, (*p.ToolsOff)...)
+		rest, ids, only := splitOff(*p.ToolsOff)
+		for _, id := range ids {
+			ms.Extensions = without(ms.Extensions, id)
+		}
+		if !only {
+			ms.ToolsOff = rest
+		}
 		restart = true
 	}
 	f.saveState()
@@ -210,6 +227,8 @@ type ConfigPatch struct {
 	ModelFallback *FallbackPatch `json:"modelFallback"`
 	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
 	RetroEvery *int `json:"retroEvery"`
+	// ByLead says the Lead makes this change, at the owner's word.
+	ByLead bool `json:"-"`
 	// TasksAtOnce is the limit on tasks started at once: a whole number, 1
 	// or more, or "" or "auto" for rig-roll to decide (TasksLimit).
 	TasksAtOnce json.RawMessage `json:"tasksAtOnce"`
@@ -393,12 +412,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		}
 	}
 	if p.Scaling != nil && f.st.Config.NoScale == *p.Scaling {
-		f.st.Config.NoScale = !*p.Scaling
-		if *p.Scaling {
-			f.scaleLogLine("", "Scaling was switched on, by you.")
-		} else {
-			f.scaleLogLine("", "Scaling was switched off, by you: every role stays at its lowest.")
-		}
+		f.switchScaling(*p.Scaling, p.ByLead) // switch.go
 	}
 	if p.SpendLimit != nil && !f.overLimit() {
 		// Under the new limit: the cards that asked about the old one are
@@ -480,7 +494,7 @@ func (f *Factory) Stop(name string) error {
 		if !m.runsOrOpens() {
 			continue
 		}
-		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "You stopped this member."})
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: f.Named("You stopped this member.")})
 		if err := m.stop(); err != nil && first == nil {
 			first = err
 		}

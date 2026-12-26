@@ -93,7 +93,7 @@ func (f *Factory) parkForDrain(it *Item) bool {
 		return false
 	}
 	if s, _ := askWait(it); s != "" {
-		it.Summary = s // it waits for an answer, with the drain or without
+		it.Summary = f.named(s) // it waits for an answer, with the drain or without
 	} else {
 		it.Summary = drainWait + " no new stage starts."
 	}

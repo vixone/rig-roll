@@ -90,10 +90,10 @@ func (s *Server) hubRebuild(f *factory.Factory, member string, cancel bool) (str
 	if st.Error != "" {
 		return "", errors.New(st.Error)
 	}
-	if s.setRebuild(f.ID, "the Lead of "+f.Name) == nil {
+	if s.setRebuild(f.ID, f.Named("the Lead")+" of "+f.Name) == nil {
 		return "A rebuild is already set for when the team is idle. hub_rebuild with cancel stops it.", nil
 	}
-	msg := waitsFor(s.Hub.DrainStages()) + " No new stage starts in any team until then; the stages running now finish first. It starts once no member of any team has worked for a few seconds, and rig-roll then restarts once and the line goes on by itself. Finish your reply now: your own turn counts as working. You get one line when rig-roll runs on the new build, or the build error if it fails. hub_rebuild with cancel stops it, and the line goes on at once."
+	msg := waitsFor(s.Hub.DrainStages()) + f.Named(" No new stage starts in any team until then; the stages running now finish first. It starts once no member of any team has worked for a few seconds, and rig-roll then restarts once and the line goes on by itself. Finish your reply now: your own turn counts as working. You get one line when rig-roll runs on the new build, or the build error if it fails. hub_rebuild with cancel stops it, and the line goes on at once.")
 	if busy := s.Hub.Busy(); len(busy) > 0 {
 		msg += "\nWorking now: " + strings.Join(busy, "; ") + "."
 	}

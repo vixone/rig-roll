@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"rigroll/internal/offered"
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
 )
@@ -124,6 +125,12 @@ type Member struct {
 	// holds the copy before its next one (restarthold.go). Guarded by mu.
 	calls []openCall
 	held  bool
+	// own are the owner's extensions its Pi loads (ownext.go); shortened says
+	// one of them cut a turn off with a summary rig-roll did not ask for, and
+	// lastReplyTo is where the last turn's answer went. Guarded by mu.
+	own         []offered.OwnExt
+	shortened   bool
+	lastReplyTo string
 }
 
 // ContextUsage is how full a member's context is.
@@ -268,7 +275,11 @@ func (m *Member) ensure() error {
 	return err
 }
 
-func (m *Member) start() error {
+func (m *Member) start() error { return m.startWith(true) }
+
+// startWith starts the member's Pi, with the owner's extensions that are on
+// for it unless own is false.
+func (m *Member) startWith(own bool) error {
 	f := m.f
 	m.takeLatest()
 	f.mu.Lock()
@@ -380,6 +391,12 @@ func (m *Member) start() error {
 		}
 		args = append(args, "-e", ext)
 	}
+	// The owner's extensions that are on for the member, last (ownext.go).
+	var load ownLoad
+	if own {
+		load = f.loadOwn(m, dir, args)
+		args = load.add(args)
+	}
 	if f.opt.ExtraArgs != nil {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
@@ -398,7 +415,7 @@ func (m *Member) start() error {
 		return err
 	}
 	tail := &tailWriter{w: errLog, m: m}
-	p, err := pirun.Start(pirun.Config{Args: args, Dir: dir, Env: env, Stderr: tail, Raw: raw}, m.onEvent)
+	p, err := pirun.Start(pirun.Config{Args: args, Dir: dir, Env: load.env(env), Stderr: tail, Raw: raw}, m.onEvent)
 	if err != nil {
 		raw.Close()
 		errLog.Close()
@@ -408,6 +425,7 @@ func (m *Member) start() error {
 	m.proc, m.closing, m.needRestart, m.status, m.tail, m.dir = p, false, false, "idle", nil, dir
 	m.unsigned = false
 	m.piSess, m.piID = sess, sessionID
+	m.own, m.shortened = load.exts, false
 	m.fellBack = nil // a new Pi starts on the member's own model
 	if m.busy {
 		m.busy = false
@@ -422,6 +440,12 @@ func (m *Member) start() error {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	if len(load.exts) > 0 {
+		// Should it end over one, it is started again without them: no word of this end.
+		m.mu.Lock()
+		m.closing = true
+		m.mu.Unlock()
+	}
 	if resp, err := p.Call(ctx, map[string]any{"type": "get_state"}); err == nil {
 		var st struct {
 			Model *struct {
@@ -457,11 +481,27 @@ func (m *Member) start() error {
 			f.readLevels(ctx, m, p)
 		}
 	} else {
+		if len(load.exts) > 0 {
+			select {
+			case <-p.Done():
+				// It started in the probe and not here: go on without.
+				said := m.stderrTail()
+				m.exited(p)
+				f.ownFailed(m, load.exts, said)
+				return m.startWith(false)
+			case <-time.After(time.Second):
+			}
+		}
 		select {
 		case <-p.Done():
 			return fmt.Errorf("%s's Pi ended as it started. %s", m.Copy, m.stderrTail())
 		default:
 		}
+	}
+	if len(load.exts) > 0 {
+		m.mu.Lock()
+		m.closing = false
+		m.mu.Unlock()
 	}
 	go m.refreshStats()
 	f.emitMember(m)
@@ -517,7 +557,9 @@ func (m *Member) exited(p *pirun.Proc) {
 	}
 	m.mu.Unlock()
 	if !closing {
-		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "This member's Pi ended unexpectedly. The next message starts it again with the same session. " + m.stderrTail()})
+		said := m.stderrTail()
+		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.Named("This member's Pi ended unexpectedly. The next message starts it again with the same session. ") + said})
+		m.ownCrashed(said)
 	}
 	m.f.emitMember(m)
 	go m.f.stopTestHub(m)
@@ -724,6 +766,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		} else {
 			m.replyTo, m.replySide = "", false
 		}
+		m.lastReplyTo = replyTo
 		m.mu.Unlock()
 		if replyTo != "" && text != "" {
 			f.addBlock(replyTo, Block{Who: m.Name, To: "you", Text: text})
@@ -744,9 +787,21 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		f.changed()
 	case "extension_error":
-		var x struct{ Error string }
+		var x struct {
+			Path  string `json:"extensionPath"`
+			Error string
+		}
 		e.Decode(&x)
 		f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "An extension failed: " + x.Error})
+		m.ownError(x.Path, x.Error)
+	case "extension_ui_request":
+		// Only rig-roll's own guard is heard (rigroll-tools.ts): nobody
+		// reads what an extension says.
+		var x struct{ Method, Message string }
+		e.Decode(&x)
+		if x.Method == "notify" && strings.HasPrefix(x.Message, "rig-roll kept ") {
+			f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: f.Named(x.Message)})
+		}
 	case "auto_retry_start":
 		var x struct {
 			ErrorMessage string `json:"errorMessage"`
@@ -758,6 +813,11 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: text})
 	case "compaction_start":
+		var c struct{ Reason string }
+		e.Decode(&c)
+		if c.Reason == "manual" {
+			m.ownCompacted()
+		}
 		// The size is not known again until the next call.
 		m.onPiSession(func(s *SessionState) { s.Tokens = 0 })
 		m.mu.Lock()
@@ -1059,6 +1119,11 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 			model = " on " + m.liveModel.String()
 		}
 		m.mu.Unlock()
+		if aborted && m.cutByExtension() {
+			// The same turn goes on, without the extension (ownext.go).
+			text, images = ownGoOn, nil
+			continue
+		}
 		if failed != "" && !aborted && !limitRetried && isLimitError(failed) && !m.f.cutByAccount(m, failed) && m.onFallbackNext() {
 			// The model's usage limit: the same turn goes on, on the
 			// fallback (fallback.go). Pi skips the failed answer, so the
@@ -1446,7 +1511,7 @@ func (m *Member) startFreshOn(key, note string) error {
 	m.needRestart = true
 	m.ctx = ContextUsage{}
 	m.mu.Unlock()
-	from := "the member's prompt"
+	from := f.Named("the member's prompt")
 	if note != "" {
 		from += " and its handover note"
 	}

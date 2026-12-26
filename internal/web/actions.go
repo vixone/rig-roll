@@ -107,6 +107,7 @@ type actArgs struct {
 	HandoverTokens                          *int // team_seat set
 	Extra                                   string
 	ToolsOff, Needs                         *[]string
+	Extensions                              json.RawMessage // team_seat set: refused
 	Sections                                map[string]string
 	Order                                   []string
 	Count                                   json.RawMessage
@@ -261,6 +262,9 @@ func init() {
 				if c.f.RoleOf(c.target()) == c.f.Lead() && (c.a.ToolsOff != nil || len(c.a.Sections) > 0) {
 					return "", errors.New("You are the Lead: you cannot change your own tools or prompt; the owner can, on your tab.")
 				}
+				if c.a.Extensions != nil {
+					return "", errors.New("Only the owner switches an extension on, on the member's Tools and skills page. You can switch one off: toolsOff ext:<id>. Nothing was changed.")
+				}
 				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, HandoverAt: c.a.HandoverTokens, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
 				if len(patched(c)) == 0 {
 					return "", errors.New("Say what to change: model, thinking, handoverTokens, displayName, toolsOff or sections.")
@@ -414,7 +418,7 @@ func init() {
 			did: func(c *actCtx) string { return "edited " + c.a.ID }},
 		{Name: "task.close", Tool: "team_task", Verb: "close", Route: "POST /api/f/{id}/items/{item}/state", Say: "close any task or item; a running task stops",
 			run: func(c *actCtx) (string, error) {
-				if err := c.f.SetItemStateBy(strings.TrimSpace(c.a.ID), "done", "the Lead", c.reason()); err != nil {
+				if err := c.f.SetItemStateBy(strings.TrimSpace(c.a.ID), "done", c.f.Named("the Lead"), c.reason()); err != nil {
 					return "", err
 				}
 				return "Closed " + c.a.ID + ". Nothing was merged; its branch is kept.", nil
@@ -422,7 +426,7 @@ func init() {
 			did: func(c *actCtx) string { return "closed " + c.a.ID }, Undo: "A stopped task goes back with Reopen; a closed one stays done"},
 		{Name: "task.reopen", Tool: "team_task", Verb: "reopen", Route: "POST /api/f/{id}/items/{item}/state", Say: "reopen a task and put it back in line",
 			run: func(c *actCtx) (string, error) {
-				if err := c.f.SetItemStateBy(strings.TrimSpace(c.a.ID), "open", "the Lead", c.reason()); err != nil {
+				if err := c.f.SetItemStateBy(strings.TrimSpace(c.a.ID), "open", c.f.Named("the Lead"), c.reason()); err != nil {
 					return "", err
 				}
 				return "Reopened " + c.a.ID + ".", nil
@@ -485,7 +489,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, check, small route, how often a retro comes, how many tasks are started at once",
+			Say: "change the team's settings: name, team cap, idle wait, check, small route, how often a retro comes, how many tasks are started at once, Scaling if asked",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -497,6 +501,7 @@ func init() {
 				if p.LeadFree != nil {
 					return "", errors.New("What you may do without asking is changed with action lead_free.")
 				}
+				p.ByLead = true
 				return c.s.patchConfigFor(c.f, p)
 			},
 			did: func(c *actCtx) string {
@@ -886,7 +891,7 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 			ev = append(ev, defEvidence(c)...)
 		}
 		if !a.Always {
-			ev = append(ev, "To let the Lead do this without asking, turn on \""+capital(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings.")
+			ev = append(ev, f.Named("To let the Lead do this without asking, turn on \""+capital(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings."))
 		}
 		return f.AskApproval(a.Name, q, c.reason(), args, ev)
 	}
@@ -929,9 +934,9 @@ func (s *Server) runAction(c *actCtx, a *action) (string, error) {
 	if a.did != nil {
 		did = a.did(c)
 	}
-	line := "The Lead " + did
+	line := c.f.Named("The Lead ") + did
 	if c.approved {
-		line = "On your Yes, the Lead " + did
+		line = c.f.Named("On your Yes, the Lead ") + did
 	}
 	line += ": " + strings.TrimRight(c.reason(), ".") + "."
 	if a.Undo != "" {
@@ -949,7 +954,7 @@ func (s *Server) runApproved(f *factory.Factory, name, args string) (string, err
 	}
 	var in actArgs
 	if err := json.Unmarshal([]byte(args), &in); err != nil {
-		return "", errors.New("The Lead's call could not be read again: " + err.Error())
+		return "", errors.New(f.Named("The Lead's call could not be read again: ") + err.Error())
 	}
 	return s.runAction(&actCtx{s: s, f: f, a: &in, approved: true}, a)
 }
@@ -1071,6 +1076,13 @@ func configFields(p factory.ConfigPatch) []string {
 	}
 	if p.Check != nil {
 		out = append(out, "check "+firstOf(*p.Check, "none"))
+	}
+	if p.Scaling != nil {
+		if *p.Scaling {
+			out = append(out, "Scaling on")
+		} else {
+			out = append(out, "Scaling off")
+		}
 	}
 	if p.RetroEvery != nil {
 		out = append(out, fmt.Sprintf("retro after %d merged tasks", *p.RetroEvery))

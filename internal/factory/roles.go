@@ -391,7 +391,7 @@ func (f *Factory) StopCopy(name string) error {
 	}
 	if m.Name == f.def.Foreman {
 		f.mu.Unlock()
-		return fmt.Errorf("The Lead always runs as one and is not stopped this way.")
+		return errors.New(f.Named("The Lead always runs as one and is not stopped this way."))
 	}
 	if f.copyBusy(m) {
 		f.mu.Unlock()

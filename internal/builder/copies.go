@@ -16,9 +16,6 @@ type CopySpec struct {
 	Highest *int   `json:"highest,omitempty"`
 }
 
-// sideBySide is added to the Lead of a custom team with copies.
-const sideBySide = "- When parts of the work can run side by side, file each as a separate task with task_create, with its full context. rig-roll starts and stops copies by itself as tasks wait."
-
 // manyCopies says whether the proposal lets some member run as more than one.
 func manyCopies(copies []CopySpec) bool {
 	for _, c := range copies {
@@ -33,6 +30,7 @@ func manyCopies(copies []CopySpec) bool {
 // rules of the factory format, and gives the definition as it then is.
 func setCopies(dir string, def *ofs.Factory, copies []CopySpec) (*ofs.Factory, error) {
 	var bad []string
+	several := false // the owner asked for copies, so he asked for Scaling
 	seen := map[string]bool{}
 	for _, c := range copies {
 		w := def.Workers[c.Name]
@@ -58,12 +56,18 @@ func setCopies(dir string, def *ofs.Factory, copies []CopySpec) (*ofs.Factory, e
 			}
 			continue
 		}
+		several = several || (c.Highest != nil && hi > 1) || (c.Lowest != nil && lo > 1)
 		if err := ofs.SetScale(dir, c.Name, lo, hi); err != nil {
 			bad = append(bad, err.Error())
 		}
 	}
 	if len(bad) > 0 {
 		return nil, errors.New("Fix these and propose again:\n- " + strings.Join(bad, "\n- "))
+	}
+	if several {
+		if err := ofs.SetScaling(dir, true); err != nil {
+			return nil, err
+		}
 	}
 	return ofs.Load(dir)
 }

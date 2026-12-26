@@ -361,7 +361,7 @@ func (f *Factory) narrowPoint(limit []*Role) string {
 		if k == 0 {
 			return ""
 		}
-		return fmt.Sprintf("%d %s for the Lead, who runs as one.", k, plural2(k, "task waits", "tasks wait"))
+		return f.named(fmt.Sprintf("%d %s for the Lead, who runs as one.", k, plural2(k, "task waits", "tasks wait")))
 	}
 	for _, r := range limit {
 		if r == best {
@@ -881,6 +881,11 @@ func (f *Factory) teamLine(since int) string {
 		parts = append(parts, p)
 	}
 	line := "Team: " + strings.Join(parts, ", ") + "."
+	if f.st.Config.NoScale {
+		line += " Scaling is off."
+	} else {
+		line += " Scaling is on."
+	}
 	var held []string
 	for _, r := range f.roles {
 		if h, ok := f.holds[r.Name]; ok {
@@ -914,6 +919,7 @@ type ScalingSign struct {
 	Hint    string `json:"hint"`    // what to change, or what it means
 	Copies  int    `json:"copies"`  // copies running, the Lead included
 	TeamCap int    `json:"teamCap"` // 0 is no cap
+	Waiting int    `json:"waiting"` // tasks that wait because Scaling is off
 }
 
 // signRole is a role other than the Lead as the sign sees it.
@@ -970,7 +976,7 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 	switch {
 	case !enabled:
 		s.State = "off"
-		s.Text = "Scaling: off · switched off in Settings · " + count
+		s.Text = "Scaling: off · " + count
 		s.Hint = "Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Settings, Scaling to let rig-roll add copies when work waits."
 	case len(room) == 0:
 		s.State = "noroom"
@@ -1039,5 +1045,12 @@ func (f *Factory) scalingSign() ScalingSign {
 			holds = append(holds, h)
 		}
 	}
-	return scalingState(!f.st.Config.NoScale, roles, holds, copies, f.st.Config.teamCap())
+	s := scalingState(!f.st.Config.NoScale, roles, holds, copies, f.st.Config.teamCap())
+	if n := f.offWaiting(); n > 0 { // switch.go
+		s.Waiting = n
+		wait := fmt.Sprintf("%d %s", n, plural2(n, "task waits", "tasks wait"))
+		s.Text = "Scaling: off · " + wait
+		s.Hint = wait + " because Scaling is off. Switch it on in Settings, Scaling, and rig-roll adds copies while work waits."
+	}
+	return s
 }

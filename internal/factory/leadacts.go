@@ -70,16 +70,16 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 		return errors.New("On this card you may only say Yes, which merges and sends. Turning sending off or naming another branch is the owner's: pass the card on.")
 	case !any:
 		if d.Kind != "ask" && !(d.Kind == "merge" && d.Failed) || d.To != "lead" {
-			return errors.New("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason).")
+			return errors.New(f.named("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason)."))
 		}
 	case d.Kind == "spend" && !f.st.Config.LeadFree[ActMoney]:
-		return errors.New("This card is about the daily spend limit, which stays the owner's: only the owner answers it. The owner can let you with \"Change the daily limit and the slow-down point\" under \"The Lead may do without asking\" in Settings.")
+		return errors.New(f.named("This card is about the daily spend limit, which stays the owner's: only the owner answers it. The owner can let you with \"Change the daily limit and the slow-down point\" under \"The Lead may do without asking\" in Settings."))
 	case d.Kind == "merge" && answer == "yes" && !d.Failed && !f.st.Config.LeadFree[ActMerge]:
 		// Yes on a failed merge card only tries again a merge already
 		// approved.
-		return errors.New("Yes on a merge card changes the owner's checkout, so it stays the owner's; auto mode says Yes by itself when the check passed and the branch does not go into main. You may say No or Other. The owner can let you with \"Say Yes on merge cards\" under \"The Lead may do without asking\" in Settings.")
+		return errors.New(f.named("Yes on a merge card changes the owner's checkout, so it stays the owner's; auto mode says Yes by itself when the check passed and the branch does not go into main. You may say No or Other. The owner can let you with \"Say Yes on merge cards\" under \"The Lead may do without asking\" in Settings."))
 	case d.Kind == "link" && !f.st.Config.LeadFree[ActLinks]:
-		return errors.New("This card passes work on to another team, which stays the owner's: only the owner answers it. The owner can let you with \"Links to other teams\" under \"The Lead may do without asking\" in Settings.")
+		return errors.New(f.named("This card passes work on to another team, which stays the owner's: only the owner answers it. The owner can let you with \"Links to other teams\" under \"The Lead may do without asking\" in Settings."))
 	}
 	return nil
 }
@@ -138,17 +138,17 @@ func (f *Factory) AskApproval(action, question, reason, args string, evidence []
 		}
 	}
 	id := f.nextID("C")
-	ask := "The Lead asks: " + strings.TrimRight(question, ".?") + "?"
+	ask := f.named("The Lead asks: ") + strings.TrimRight(question, ".?") + "?"
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: ask, State: "open", Created: now()}
-	ev := append([]string{"The Lead's reason: " + strings.TrimRight(reason, ".") + "."}, evidence...)
-	ev = append(ev, "Yes: rig-roll does it now and tells the Lead. No: nothing is done.")
+	ev := append([]string{f.named("The Lead's reason: ") + strings.TrimRight(reason, ".") + "."}, evidence...)
+	ev = append(ev, f.named("Yes: rig-roll does it now and tells the Lead. No: nothing is done."))
 	d := &Decision{Kind: "approve", Action: action, Args: args, Question: ask, Evidence: ev}
 	f.items[id] = it
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: d.Question + " Reason: " + reason, At: now()})
 	f.raiseCard(it, d)
 	did := d.ID
 	f.mu.Unlock()
-	f.LeadDid("The Lead asks you to approve: " + question + " (" + did + "). Reason: " + reason)
+	f.LeadDid(f.Named("The Lead asks you to approve: ") + question + " (" + did + "). Reason: " + reason)
 	return fmt.Sprintf("This needs the owner's Yes, so rig-roll put it to them on card %s (%s). Nothing is done until they answer; you are told then. Do not ask again, and do not answer that card.", did, id), nil
 }
 

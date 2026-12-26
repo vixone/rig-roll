@@ -298,8 +298,8 @@ func (f *Factory) nextRunnable() string {
 	}
 	_, _, held := f.newTaskHold(0)
 	room := !held
-	if held && f.st.Config.TasksAtOnce != nil {
-		f.freshenLine() // say the limit, and how many are ahead now
+	if held && (f.st.Config.TasksAtOnce != nil || f.st.Config.NoScale) {
+		f.freshenLine() // say the limit or Scaling off, and how many are ahead now
 	}
 	for _, begun := range []bool{true, false} {
 		if !begun && !room {
@@ -528,11 +528,11 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		if m.Name != lead {
 			// Working members keep one session per conversation; only the
 			// Lead keeps one long session.
-			m.useSession(f.ConversationSession(m.Name, it.ID), work, fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
+			m.useSession(f.ConversationSession(m.Name, it.ID), work, fmt.Sprintf("Session for %s: it starts from %s prompt and the stage brief.", it.ID, f.Named("this member's")))
 		}
-		note := fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID)
+		note := fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s as %s.", stage.Name, it.ID, it.Title, f.Named("this member"), wi.ID)
 		if try > 1 {
-			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member again as %s (try %d of %d).", stage.Name, it.ID, it.Title, wi.ID, try, tries)
+			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s again as %s (try %d of %d).", stage.Name, it.ID, it.Title, f.Named("this member"), wi.ID, try, tries)
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Text: note, About: wi.ID})
 		seen := f.lookAtCheckout(it.ID)
@@ -637,7 +637,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		f.raise(it, &Decision{Kind: "spend", Question: fmt.Sprintf("%s spent %s today, its limit. Raise the limit for today?", f.Name, usd(f.st.Spend[today()])),
-			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), "No leaves the factory stopped. Members finish the turn they are in; nothing new starts.", "The limit itself is in Settings, Spend."}})
+			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), f.named("No leaves the factory stopped. Members finish the turn they are in; nothing new starts."), "The limit itself is in Settings, Spend."}})
 		f.mu.Unlock()
 		return false, nil
 	}
@@ -830,7 +830,7 @@ func (f *Factory) step(id string) (bool, error) {
 			if r.Visits[stage.Name] > VisitLimit {
 				r.Visits[stage.Name] = VisitLimit
 				f.raise(it, &Decision{Kind: "limit", Question: fmt.Sprintf("%s has run %d times in this task. Let it run again?", stage.Name, VisitLimit),
-					Evidence: []string{"Yes runs the stage again and resets the count.", "No ends the run and asks the Lead for a report."}})
+					Evidence: []string{"Yes runs the stage again and resets the count.", f.named("No ends the run and asks the Lead for a report.")}})
 				f.mu.Unlock()
 				return false, nil
 			}
@@ -879,7 +879,7 @@ func (f *Factory) step(id string) (bool, error) {
 			wi.Member = who
 			f.saveItem(wi)
 		}
-		answers := tellAnswers(it)
+		answers := tellAnswers(it, f.named("The Lead"))
 		if !r.Fresh {
 			r.CutOff = false // the stage starts anew
 		}
@@ -943,7 +943,8 @@ func (f *Factory) step(id string) (bool, error) {
 			if !stoppedByHand(it) {
 				r.Asking = true
 				if s, _ := askWait(it); s != "" {
-					it.Summary, wi.Summary = s, s
+					it.Summary = f.named(s)
+					wi.Summary = it.Summary
 				}
 				f.saveItem(wi)
 				f.saveItem(it)
@@ -1147,9 +1148,9 @@ func (f *Factory) step(id string) (bool, error) {
 		g := stage.Gates[r.Gate]
 		if f.st.Config.Auto {
 			// Auto mode: no question is written; the Lead decides.
-			r.Answers = append(r.Answers, fmt.Sprintf("%s: auto mode: the Lead decides this and states its assumption", g.Name))
+			r.Answers = append(r.Answers, fmt.Sprintf("%s: auto mode: %s decides this and states its assumption", g.Name, f.named("the Lead")))
 			r.Gate++
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode skipped the question at " + g.Name + ". The Lead decides it and states its assumption.", At: now()})
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode skipped the question at " + g.Name + f.named(". The Lead decides it and states its assumption."), At: now()})
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
@@ -1157,7 +1158,7 @@ func (f *Factory) step(id string) (bool, error) {
 		f.seatCard(it) // auto mode may have been switched off meanwhile
 		prompt := f.gatePrompt(it, stage, g)
 		gen := it.Gen
-		it.Summary = "The Lead is looking at " + g.Name + "."
+		it.Summary = f.named("The Lead is looking at ") + g.Name + "."
 		f.saveItem(it)
 		f.mu.Unlock()
 		f.changed()
@@ -1297,7 +1298,7 @@ func (f *Factory) step(id string) (bool, error) {
 		prompt := f.routePrompt(it, from, edges)
 		gen := it.Gen
 		if from != "start" {
-			it.Summary = "The Lead is choosing what comes after " + from + "."
+			it.Summary = f.named("The Lead is choosing what comes after ") + from + "."
 			f.saveItem(it)
 		}
 		f.mu.Unlock()
@@ -1312,15 +1313,15 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, err
 		}
 		if next == "" {
-			f.raise(it, routeCard(from, edges, "The Lead did not name a next stage."))
+			f.raise(it, routeCard(from, edges, f.named("The Lead did not name a next stage.")))
 			return false, nil
 		}
 		if next != "end" && f.stageOf(next) == nil {
 			return true, nil // it left the team during the Lead's turn: ask again
 		}
-		text := fmt.Sprintf("The Lead chose: next is %s.", next)
+		text := fmt.Sprintf("%s chose: next is %s.", f.named("The Lead"), next)
 		if from == "start" && next != "end" {
-			text = fmt.Sprintf("Started %s. The Lead chose to begin with %s (%s).%s", it.ID, next, f.memberName(f.stageOf(next).Worker), branchLine(it, f))
+			text = fmt.Sprintf("Started %s. %s chose to begin with %s (%s).%s", it.ID, f.named("The Lead"), next, f.memberName(f.stageOf(next).Worker), branchLine(it, f))
 		}
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
 		f.goTo(it, next)
@@ -1382,7 +1383,7 @@ func (f *Factory) step(id string) (bool, error) {
 		prompt := f.reportPrompt(it)
 		gen := it.Gen
 		if judge {
-			it.Summary = "The Lead is checking the criteria."
+			it.Summary = f.named("The Lead is checking the criteria.")
 			f.saveItem(it)
 		}
 		f.mu.Unlock()
@@ -1397,7 +1398,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if aborted {
 			f.park(it, LaneStopped, "")
-			it.Summary = "Stopped while the Lead wrote the report. Press Continue to go on."
+			it.Summary = f.named("Stopped while the Lead wrote the report. Press Continue to go on.")
 			f.saveItem(it)
 			return false, nil
 		}
@@ -1503,7 +1504,7 @@ func (f *Factory) step(id string) (bool, error) {
 			default:
 				who := "The owner"
 				if d.By == "lead" {
-					who = "The Lead"
+					who = f.named("The Lead")
 				}
 				if it.Goal != nil {
 					// One more piece, then the goal ends again (goalend.go).
@@ -1593,7 +1594,7 @@ func (f *Factory) step(id string) (bool, error) {
 			ev = append(ev, fmt.Sprintf("and %d more files", len(files)-len(shown)))
 		}
 		if rewritten {
-			ev = append(ev, fmt.Sprintf("Warning: the branch no longer contains %s as it was when %s started (%s). A member rewrote the branch's history; read the diff before you merge.", base, conv, baseCommit[:min(10, len(baseCommit))]))
+			ev = append(ev, fmt.Sprintf("Warning: the branch no longer contains %s as it was when %s started (%s). %s the branch's history; read the diff before you merge.", base, conv, baseCommit[:min(10, len(baseCommit))], f.named("A member rewrote")))
 		}
 		ev = append(ev, checkoutEvidence(r)...)
 		// The check's result is on the card itself (Decision.Check), where

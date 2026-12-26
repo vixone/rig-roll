@@ -22,17 +22,35 @@ func (f *Factory) slots() int {
 	if !f.git {
 		return 1
 	}
-	if n := f.st.Config.TasksAtOnce; n != nil {
-		return *n
-	}
 	n := 0
 	for _, r := range f.slotsRoles() {
 		n += f.mostOf(r)
 	}
-	if n < 1 {
-		n = 1
+	n = max(n, 1)
+	// With Scaling off the owner's limit cannot add work the copies have no
+	// room for.
+	if at := f.st.Config.TasksAtOnce; at != nil && (!f.st.Config.NoScale || *at < n) {
+		return *at
 	}
 	return n
+}
+
+// floorOf is how many copies of a role run with Scaling off: its fixed
+// number, else its lowest, and at least one. The caller holds f.mu.
+func (f *Factory) floorOf(r *Role) int {
+	if p := f.st.Pins[r.Name]; p != nil {
+		return p.N
+	}
+	return max(r.Lowest, 1)
+}
+
+// topOf is how far a role goes by itself: its highest, or with Scaling off
+// its floor. The caller holds f.mu.
+func (f *Factory) topOf(r *Role) int {
+	if f.st.Config.NoScale {
+		return f.floorOf(r)
+	}
+	return r.Highest
 }
 
 // shared says whether a task works in the shared worktree: one started
@@ -159,7 +177,7 @@ func (f *Factory) slotsRoles() []*Role {
 // counts it: "3 is Builder's highest", or "Builder is fixed at 2 by you",
 // or the owner's own limit. The caller holds f.mu.
 func (f *Factory) slotsWhy() string {
-	if n := f.st.Config.TasksAtOnce; n != nil {
+	if n := f.st.Config.TasksAtOnce; n != nil && *n == f.slots() {
 		return fmt.Sprintf(`"Tasks started at once" is set to %d in Settings`, *n)
 	}
 	var parts []string
@@ -174,6 +192,15 @@ func (f *Factory) slotsWhy() string {
 func (f *Factory) mostWhy(r *Role) string {
 	label := f.memberName(r.Name)
 	switch p := f.st.Pins[r.Name]; {
+	case f.st.Config.NoScale && p == nil && r.Highest > f.floorOf(r):
+		n := f.floorOf(r)
+		return fmt.Sprintf("%s runs as %d %s while Scaling is off", label, n, plural2(n, "copy", "copies"))
+	case f.st.Config.NoScale && p != nil:
+		by := "you"
+		if p.By == "lead" {
+			by = "the Lead"
+		}
+		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
 	case len(r.copies) > r.Highest && (p == nil || len(r.copies) > p.N):
 		return fmt.Sprintf("%s runs %d copies", label, len(r.copies))
 	case p != nil && p.N > r.Highest:
@@ -209,10 +236,12 @@ func (f *Factory) limitWhy(r *Role) string {
 		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
 	}
 	if f.st.Config.NoScale {
-		if n < r.Lowest {
+		if n < f.floorOf(r) {
 			return ""
 		}
-		return "scaling is switched off in Settings, Scaling"
+		if r.Highest > f.floorOf(r) {
+			return "scaling is switched off in Settings, Scaling"
+		}
 	}
 	if n < r.Highest {
 		return ""

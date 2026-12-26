@@ -218,6 +218,16 @@ func (a *seedAPI) say(text string) (string, error) {
 	return out.Item, nil
 }
 
+// seedScalingAt switches Scaling on: the seed tasks run side by side, and a
+// new Starter team starts with it off.
+func seedScalingAt(url string) error {
+	a, err := seedAPIAt(url)
+	if err != nil {
+		return err
+	}
+	return a.call("PATCH", a.team+"/config", map[string]any{"scaling": true}, nil)
+}
+
 // seedTasksAt gives the test hub at url its seed tasks over the page's API,
 // as the owner would by writing to the Lead.
 func seedTasksAt(url string) error {

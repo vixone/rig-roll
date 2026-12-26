@@ -32,8 +32,8 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 	}
 	d.To = "lead"
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: f.def.Foreman, At: now(),
-		Text: "Auto mode is on, so " + d.ID + " goes to the Lead to settle: " + d.Question})
-	it.Summary = "Waiting on the Lead: " + d.Question
+		Text: "Auto mode is on, so " + d.ID + f.named(" goes to the Lead to settle: ") + d.Question})
+	it.Summary = f.named("Waiting on the Lead: ") + d.Question
 	f.queueCardTurn(it, d)
 	return true
 }

@@ -285,7 +285,7 @@ func TestAnAnswerAfterACutStageIsInTheNextBrief(t *testing.T) {
 		&Decision{ID: "D-1", Kind: "ask", Stage: "build", Question: "Which name?", Answer: "other", Text: "Alpha.", By: "lead"},
 		&Decision{ID: "D-2", Kind: "ask", Stage: "build", Question: "Old?", Withdrawn: true},
 		&Decision{ID: "D-3", Kind: "ask", Stage: "build", Question: "Open?"})
-	lines := tellAnswers(it)
+	lines := tellAnswers(it, "The Lead")
 	if len(lines) != 1 || !strings.Contains(lines[0], `The Lead answered your question D-1 ("Which name?"): Alpha.`) {
 		t.Fatalf("lines %q", lines)
 	}

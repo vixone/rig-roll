@@ -9,7 +9,7 @@ import (
 )
 
 // The template "Lead and workers" stands right after Starter team, with a
-// Lead that has no tool to edit files and one Worker that scales 2 to 4.
+// Lead that has no tool to edit files and one Worker that scales 1 to 2.
 func TestTheLeadAndWorkersTemplate(t *testing.T) {
 	t.Setenv("RIGROLL_HOME", t.TempDir())
 	h, err := newHub("")
@@ -27,7 +27,7 @@ func TestTheLeadAndWorkersTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := def.Workers["worker"]; w.Lowest != 2 || w.Highest != 4 || w.Role != "implement" {
+	if w := def.Workers["worker"]; w.Lowest != 1 || w.Highest != 2 || w.Role != "implement" {
 		t.Fatalf("worker: %d to %d, %s", w.Lowest, w.Highest, w.Role)
 	}
 	if def.Workers["lead"].Role != "foreman" || len(def.Blueprint.Root.Stages) != 1 || def.Blueprint.Root.Stages[0].Worker != "worker" {

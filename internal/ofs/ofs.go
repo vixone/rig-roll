@@ -86,6 +86,9 @@ type Factory struct {
 	// SmallRoute and Auto are x-rig-roll.smallRoute (true when not set) and
 	// x-rig-roll.auto (false when not set) in factory.yaml (switches.go).
 	SmallRoute, Auto bool
+	// Scaling is x-rig-roll.scaling (false when not set): whether a new team
+	// starts with Scaling on.
+	Scaling bool
 	// Report is x-rig-roll.ends: report: a task ends in a result kept in the
 	// project's results folder, not in a merge.
 	Report bool

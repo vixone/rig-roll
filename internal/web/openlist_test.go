@@ -13,7 +13,7 @@ func sideJS(t *testing.T, src string) string {
 	t.Helper()
 	js := wrapJS + strings.Join(regexp.MustCompile(`(?m)^const (DONE_SHOWN|VIEWS|ENDED|SL) = .*$`).FindAllString(src, -1), "\n") + "\n"
 	for _, name := range []string{"taskGroups", "groupRows", "jumpHit", "jumpWhole", "foundGroups", "foundItems", "jumpClear", "sideRows", "firstShown", "openHolds", "waitsOnYou", "lineOrder", "lineTag",
-		"taskRow", "rowEnd", "cardWord", "workTag", "checkMin", "seatOf", "doneToday", "sideTasks", "viewButton", "setMode"} {
+		"taskRow", "rowEnd", "cardWord", "workTag", "checkMin", "seatOf", "doneToday", "sideTasks", "theLead", "viewButton", "setMode"} {
 		js += fn(t, src, name)
 	}
 	return js + `

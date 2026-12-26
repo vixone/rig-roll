@@ -58,6 +58,30 @@ const str = (description: string) => ({ type: "string", description });
 const opt = (description: string) => ({ type: "string", description });
 const needs = (description: string) => ({ type: "array", items: { type: "string" }, description });
 
+// What a description says of the Lead and other members, and what an agent
+// alone in its team reads instead (alone.go; named_test.go reads them all).
+const ALONE: [string, string][] = [
+	["Lead only. ", ""],
+	["the Lead's files also go", "your files also go"],
+	["the first member gets the new words", "the new words are what gets built"],
+	["(message the member working on it, or stop it)", "(stop it if the change cannot wait)"],
+	["stop a member's stage", "stop a running stage"],
+	["a member's stage on the task stops", "the stage running on the task stops"],
+	["(a member, the Lead, the merge or the owner;", "(your own work, the merge or the owner;"],
+	["its member's turn ends", "its running turn ends"],
+	["members' questions, merge", "questions, merge"],
+	["once no member is working", "once you are not working"],
+	["its builder sees this", "whoever builds it sees this"],
+];
+
+// plain rewrites every text of a tool's definition by that table.
+const plain = (v: any): any => {
+	if (typeof v === "string") return ALONE.reduce((s, [a, b]) => s.split(a).join(b), v);
+	if (Array.isArray(v)) return v.map(plain);
+	if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
+	return v;
+};
+
 export default function (pi: any) {
 	// A tool whose description starts with "Lead only." is registered for the
 	// Lead alone. The hub refuses it to every other member anyway, and a
@@ -68,7 +92,8 @@ export default function (pi: any) {
 	const registerTool = (tool: any) => {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		if (skip.includes(tool.name)) return;
-		pi.registerTool(tool);
+		// message_member goes only when the agent is alone.
+		pi.registerTool(skip.includes("message_member") ? plain(tool) : tool);
 	};
 	// A restart of rig-roll cuts no running command (restarthold.go): while
 	// one waits, a member stops here before its next tool call and its next
@@ -370,7 +395,7 @@ export default function (pi: any) {
 		name: "scale_role",
 		label: "Scale a member",
 		description:
-			"Lead only. Fix a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; fix a number only when you know more work is coming. You cannot change a number the owner fixed, and the Lead always runs as one. A number you fix ends by itself once nothing has waited for that member for the idle wait. Say why: it is kept in the Scaling log.",
+			"Lead only. Fix a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; fix a number only when you know more work is coming, and with Scaling off only when the owner asks. You cannot change a number the owner fixed, and the Lead always runs as one. A number you fix ends by itself once nothing has waited for that member for the idle wait. Say why: it is kept in the Scaling log.",
 		promptSnippet: "Fix a member at a number of copies",
 		parameters: {
 			type: "object",
@@ -487,7 +512,7 @@ export default function (pi: any) {
 	group(
 		"team_seat",
 		"Change a seat",
-		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff, sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
+		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff (the whole list of what is off; ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on), sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
 		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "put_back"],
 		{
 			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder"),
@@ -548,7 +573,7 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, check, route, retroEvery, tasksAtOnce. retro: ask for a retro now, when the owner wants one; it comes to you as a turn of its own. export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. tidy_preview: what the next tidy-up removes (folders, merged branches, sessions and files that no open task needs) and what it keeps, and why; tidy does it now, which rig-roll also does by itself at start, once a day and when a task ends. Branches that were never merged go only by the owner's answer on a card. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team. These always ask: lead_free (leadFree: action → true or false), and send_to (sendTo: the branch at the project's git address that rig-roll sends merged work to after each merge, \"\" for off; main and master only the owner picks, in Settings).",
+		"Lead only. set: name, teamCap, idleMinutes, check, route, retroEvery, tasksAtOnce, scaling (only when the owner asks). retro: ask for a retro now, when the owner wants one; it comes to you as a turn of its own. export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. tidy_preview: what the next tidy-up removes (folders, merged branches, sessions and files that no open task needs) and what it keeps, and why; tidy does it now, which rig-roll also does by itself at start, once a day and when a task ends. Branches that were never merged go only by the owner's answer on a card. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team. These always ask: lead_free (leadFree: action → true or false), and send_to (sendTo: the branch at the project's git address that rig-roll sends merged work to after each merge, \"\" for off; main and master only the owner picks, in Settings).",
 		["set", "retro", "money", "auto", "send_to", "lead_free", "model_fallback", "export", "definition_preview", "definition_update", "definition_undo", "tidy_preview", "tidy", "delete_team"],
 		{
 			name: opt("set: the team's name"),
@@ -561,6 +586,7 @@ export default function (pi: any) {
 				anyOf: [{ type: "integer", minimum: 1 }, { type: "string", enum: ["auto"] }],
 				description: 'set: how many tasks may be started at once, or "auto" for rig-roll to decide; lowering it stops nothing, new tasks wait',
 			},
+			scaling: bool("set: Scaling on or off, only when the owner asks; on, rig-roll adds copies while work waits"),
 			spendLimit: num("money: USD a day, 0 for none"),
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			auto: bool("auto: auto mode on or off"),
@@ -920,6 +946,17 @@ export default function (pi: any) {
 		limitSeen(event.provider, String(event.model ?? ""), 200, headers);
 	});
 
+	// With extensions of the owner's own (ownext.go), none of them may put
+	// the member on another session: rig-roll keeps it by its id.
+	if (process.env.RIGROLL_OWN_EXTENSIONS === "1") {
+		for (const event of ["session_before_switch", "session_before_fork", "session_before_tree"]) {
+			pi.on(event, async (_event: any, ctx: any) => {
+				ctx?.ui?.notify?.("rig-roll kept this member's session: an extension tried to replace or branch it.", "warning");
+				return { cancel: true };
+			});
+		}
+	}
+
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async () => {
 		try {
@@ -929,7 +966,8 @@ export default function (pi: any) {
 				name: String(t.name ?? ""),
 				description: String(t.description ?? ""),
 				parameters: t.parameters ? JSON.stringify(t.parameters) : "",
-				source: String(t.sourceInfo?.source ?? t.source ?? ""),
+				// "rigroll" is the page's Team group, not an extension's.
+				source: String(t.sourceInfo?.path ?? "").endsWith("rigroll-tools.ts") ? "rigroll" : String(t.sourceInfo?.source ?? t.source ?? ""),
 			}));
 			await call("tools", { tools: all });
 		} catch {

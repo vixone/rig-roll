@@ -13,7 +13,7 @@ func (f *Factory) MoveTask(member, id, where, ref string) (string, error) {
 	if member != f.def.Foreman {
 		return "", errors.New("Only the Lead can move tasks.")
 	}
-	return f.moveTask("The Lead", id, where, ref)
+	return f.moveTask(f.Named("The Lead"), id, where, ref)
 }
 
 // MoveTaskByOwner is the owner's Run next, Move up and Move down on the page.

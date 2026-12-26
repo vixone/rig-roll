@@ -276,7 +276,7 @@ func (f *Factory) SetAway(id, key string, change func(*Away)) {
 	tell := ""
 	if a.Trouble != "" && a.Trouble != a.Told {
 		a.Told = a.Trouble
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: a.Trouble + " The Lead can try again, take it back or close it.", At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: a.Trouble + f.named(" The Lead can try again, take it back or close it."), At: now()})
 		tell = fmt.Sprintf("%s, handed to %s: %s Try again (team_task hand), take it back (team_task take_back) or close it.", id, a.Name, a.Trouble)
 	}
 	if *a == before {

@@ -7,7 +7,7 @@ import "testing"
 func paneJS(t *testing.T, src string) string {
 	t.Helper()
 	js := ""
-	for _, name := range []string{"centrePane", "taskActs", "workBox", "decisionCard", "cardQuestion", "cardWords", "atTime", "ageText", "seatOf", "menuBox", "moreButton", "lineTag"} {
+	for _, name := range []string{"centrePane", "taskActs", "workBox", "decisionCard", "cardQuestion", "cardWords", "atTime", "ageText", "seatOf", "menuBox", "moreButton", "lineTag", "theLead"} {
 		js += fn(t, src, name)
 	}
 	return js

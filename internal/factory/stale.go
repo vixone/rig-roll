@@ -250,7 +250,7 @@ func (f *Factory) lookEnded(t *LeadTurn, res leadResult) func() {
 	kind, text := "note", ""
 	if why := noAnswer(res); why != "" {
 		f.lookAgain = staleNow().Add(backlogRetry)
-		kind, text = "error", "The Lead did not get through the weekly look at old tasks: "+why+"."
+		kind, text = "error", f.named("The Lead did not get through the weekly look at old tasks: ")+f.named(why)+"."
 		if f.hasOld() { // a look at notes alone has taken them
 			text += " It is asked again in 15 minutes."
 		}
@@ -262,7 +262,7 @@ func (f *Factory) lookEnded(t *LeadTurn, res leadResult) func() {
 		if text == "" {
 			return func() {}
 		}
-		text = "The Lead looked at the tasks that were in the Backlog for over 30 days. " + text
+		text = f.named("The Lead looked at the tasks that were in the Backlog for over 30 days. ") + text
 	}
 	lead := f.def.Foreman
 	return func() {

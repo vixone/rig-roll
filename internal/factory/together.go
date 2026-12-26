@@ -372,7 +372,11 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		f.goSolo(x)
 		x.Rank = f.nextRank() // at the end of the merge line
 		x.Summary = mergeWait(it.ID)
-		x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("This branch conflicts with %s in the shared check before the merge, so it was left out of it. It goes on its own once they merged: the clash then goes back to its Builder.", strings.Join(in, ", ")), At: now()})
+		then := "the clash then goes back to its Builder"
+		if f.alone() {
+			then = "a clash then comes to you as a card"
+		}
+		x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("This branch conflicts with %s in the shared check before the merge, so it was left out of it. It goes on its own once they merged: %s.", strings.Join(in, ", "), then), At: now()})
 		f.saveItem(x)
 	}
 	if !r.OK {

@@ -36,7 +36,7 @@ func (f *Factory) proofOf(it *Item) (bool, string) {
 	}
 	if it.Lane == LaneLead {
 		if k := f.leadStale(it.ID); k != "" {
-			return false, "the Lead did not answer the " + turnWords(k)
+			return false, f.named("the Lead did not answer the ") + turnWords(k)
 		}
 	}
 	if f.isActive(it.ID) {
@@ -250,7 +250,7 @@ func (f *Factory) askOwnerOn(it *Item, what string, late bool) {
 	case LaneWaiting:
 		yes = "Yes puts it back in line to start."
 	case LaneLead:
-		yes = "Yes hands it to the Lead again."
+		yes = f.named("Yes hands it to the Lead again.")
 	case LaneMerging:
 		yes = "Yes tries the merge again."
 	}
@@ -262,7 +262,7 @@ func (f *Factory) askOwnerOn(it *Item, what string, late bool) {
 		yes = "Yes starts it without waiting for " + strings.Join(it.Needs, ", ") + "."
 		why = capital(what) + "."
 	case late:
-		q = fmt.Sprintf("The Lead did not answer %s's %s twice. Go on (ask again)?", id, strings.TrimPrefix(what, "the Lead did not answer the "))
+		q = fmt.Sprintf("%s did not answer %s's %s twice. Go on (ask again)?", f.named("The Lead"), id, strings.TrimPrefix(what, f.named("the Lead did not answer the ")))
 		yes = "Yes asks again at " + at + "."
 		why = capital(what) + " twice. Continue, or move it by hand."
 	case f.isActive(id):

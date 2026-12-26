@@ -219,7 +219,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 	if !ok || back != "" && (n < 1 || n > len(marks)) {
 		// It never blocks: the merge card says nothing was verified.
 		for i := range marks {
-			marks[i].Mark, marks[i].Why = MarkUnproven, "The Lead's verdict could not be read."
+			marks[i].Mark, marks[i].Why = MarkUnproven, f.named("The Lead's verdict could not be read.")
 		}
 		r.Criteria = marks
 		return false
@@ -231,7 +231,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 	c := &marks[n-1]
 	if c.Mark != MarkNotMet {
 		if c.Mark == MarkMet || c.Why == "" || c.Why == noMark {
-			c.Why = "The Lead sent the task back for it."
+			c.Why = f.named("The Lead sent the task back for it.")
 		}
 		c.Mark = MarkNotMet
 	}
@@ -252,9 +252,12 @@ func (f *Factory) accept(it *Item, reply string) bool {
 			no = "it was sent back " + times(r.SentBack) + " already"
 		case len(f.backStages(it)) == 0:
 			no = f.noOneElse()
+			if f.alone() {
+				no = f.memberName(f.def.Foreman) + " did all of the work itself"
+			}
 		}
 		r.Criteria = marks
-		r.Refused = fmt.Sprintf("Warning: the Lead wanted to send this back to %s because criterion %d was not met. rig-roll did not: %s.", back, n, no)
+		r.Refused = fmt.Sprintf("Warning: %s wanted to send this back to %s because criterion %d was not met. rig-roll did not: %s.", f.named("the Lead"), back, n, no)
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: strings.TrimPrefix(r.Refused, "Warning: "), At: now()})
 		return false
 	}

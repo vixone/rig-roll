@@ -33,12 +33,19 @@ import (
 
 // ownerPiDir is the owner's own Pi folder, read only; tests replace it,
 // and RIGROLL_OWNER_PI names another one (pitest.Main sets it, so no
-// package's tests read the owner's folder).
+// package's tests read the owner's folder). Else it is where his Pi's own
+// PI_CODING_AGENT_DIR says.
 var ownerPiDir = func() string {
 	if d := os.Getenv("RIGROLL_OWNER_PI"); d != "" {
 		return d
 	}
 	home, _ := os.UserHomeDir()
+	if d := os.Getenv("PI_CODING_AGENT_DIR"); d != "" {
+		if rest, ok := strings.CutPrefix(d, "~/"); ok {
+			return filepath.Join(home, rest)
+		}
+		return d
+	}
 	return filepath.Join(home, ".pi", "agent")
 }
 
@@ -355,7 +362,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 	}
 	skill, err := f.findImpeccable()
 	if err != nil {
-		return "", err
+		return "", errors.New(f.Named(err.Error()))
 	}
 	select {
 	case <-f.closed:

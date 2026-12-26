@@ -1,7 +1,9 @@
 package factory
 
 import (
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,8 +26,8 @@ func workerCopies(f *Factory) (running, busy int) {
 	return
 }
 
-// A team from the template "Lead and workers": two Workers before any task,
-// up to four when tasks wait, two again when idle, and no size question.
+// A team from the template "Lead and workers": one Worker before any task,
+// up to two when tasks wait, one again when idle, and no size question.
 func TestALeadAndWorkersTeam(t *testing.T) {
 	dir := project(t, "")
 	def := DefDir(dir)
@@ -41,15 +43,15 @@ func TestALeadAndWorkersTeam(t *testing.T) {
 		pitest.Rule{Match: `Stage "work"`, Reply: "Done.", Until: gate.File},
 	)
 	f := open(t, dir)
-	waitFor(t, "two Workers", func() bool { n, _ := workerCopies(f); return n == 2 })
+	waitFor(t, "one Worker", func() bool { n, _ := workerCopies(f); return n == 1 })
 	for _, text := range []string{"Part one", "Part two", "Part three", "Part four", "Part five", "Part six"} {
 		if _, err := f.Say("lead", text, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
-	waitFor(t, "four Workers at work", func() bool { _, busy := workerCopies(f); return busy == 4 })
-	for range 20 { // two tasks still wait
-		if n, _ := workerCopies(f); n > 4 {
+	waitFor(t, "two Workers at work", func() bool { _, busy := workerCopies(f); return busy == 2 })
+	for range 20 { // four tasks still wait
+		if n, _ := workerCopies(f); n > 2 {
 			t.Fatalf("%d Workers", n)
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -63,9 +65,19 @@ func TestALeadAndWorkersTeam(t *testing.T) {
 	}
 	quickIdle(t, f)
 	gate.Open()
-	waitFor(t, "two Workers again", func() bool { n, busy := workerCopies(f); return n == 2 && busy == 0 })
+	// Between two tasks no Worker is busy for a moment: wait for all six.
+	waitFor(t, "every task's work", func() bool {
+		for i := range 6 {
+			it, ok := f.Item(fmt.Sprintf("T-%d", i+1))
+			if !ok || it.Run == nil || !slices.ContainsFunc(it.Run.Log, func(s StageRun) bool { return s.Stage == "work" }) {
+				return false
+			}
+		}
+		return true
+	})
+	waitFor(t, "one Worker again", func() bool { n, busy := workerCopies(f); return n == 1 && busy == 0 })
 	time.Sleep(500 * time.Millisecond) // five idle waits
-	if n, _ := workerCopies(f); n != 2 {
+	if n, _ := workerCopies(f); n != 1 {
 		t.Fatalf("%d Workers when idle", n)
 	}
 }

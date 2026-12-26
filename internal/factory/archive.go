@@ -307,7 +307,7 @@ func (f *Factory) archiveHeld(id string, a aside) string {
 	}
 	for _, t := range f.st.LeadQueue {
 		if t.Task == id {
-			return "the Lead has a turn about it"
+			return f.named("the Lead has a turn about it")
 		}
 	}
 	for _, m := range f.members {

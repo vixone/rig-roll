@@ -235,6 +235,12 @@ type MemberState struct {
 	// session. Nil means the default; 0 turns it off.
 	HandoverAt *int     `json:"handoverTokens,omitempty"`
 	ToolsOff   []string `json:"toolsOff,omitempty"`
+	// Extensions are the owner's own Pi extensions switched on for the role,
+	// ExtTools the tools each brought at the last start and ExtFault what is
+	// wrong with one, by id (ownext.go).
+	Extensions []string            `json:"extensions,omitempty"`
+	ExtTools   map[string][]string `json:"extTools,omitempty"`
+	ExtFault   map[string]string   `json:"extFault,omitempty"`
 	// SessionID, Handover, Fresh and Work are from older state.json files,
 	// read once and moved to State.Sessions.
 	SessionID string  `json:"sessionId,omitempty"`
@@ -357,6 +363,7 @@ func (f *Factory) spreadHandoverAt() {
 
 // Factory is one factory.
 type Factory struct {
+	own ownProbes // ownext.go
 	// checkMu keeps one check at a time in the shared check worktree
 	// (.rig-roll/check), so a check never runs on files another check
 	// checked out under it. A merge's check goes before a review's.
@@ -600,6 +607,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.migrateSessions()
 	if f.creating = !old; f.creating {
 		f.st.Provider = opt.Provider
+		f.st.Config.NoScale = !f.def.Scaling && !scaleNewTeams
 	}
 	f.buildRoles()
 	f.creating = false

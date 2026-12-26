@@ -175,6 +175,7 @@ button.sb-grp:hover{color:var(--ink)}
 .steps-live{list-style:none;margin:0;padding:9px 12px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--soft)}
 .tm-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:12px 8px 0;border-top:1px solid var(--line);color:var(--mute)}
 .tm-foot>div{display:flex;justify-content:space-between;gap:8px}
+.tm-parts{display:flex;flex-direction:column;gap:1px}.tm-parts h2{display:flex;justify-content:space-between;padding:0 8px 4px}
 .lnk{padding:0;border:0;background:transparent;color:var(--accent);font-size:inherit;text-align:left;text-decoration:none}.lnk:hover{color:var(--accent2);text-decoration:underline;text-underline-offset:2px}
 .ibtn{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;flex:none;box-sizing:border-box;border:1px solid var(--line2);border-radius:7px;background:transparent;color:var(--soft)}
 .ibtn:hover,.ibtn[aria-expanded=true]{border-color:var(--edge2);color:var(--ink)}
@@ -828,6 +829,12 @@ function look(name, role, i) {
 }
 function memberLook(mem) { const l = look(mem.name, mem.role, mem.key); if (mem.lead) l.list = 'Tasks'; return l; }
 const SL = { open: ['Open', 'var(--accent)', 'var(--accent-tint)'], waiting: ['Waiting on you', 'var(--you)', 'var(--you-tint)'], done: ['Done', 'var(--mute)', 'var(--lit)'] };
+// theLead is what a line for the owner calls the Lead: alone in its team, its
+// name (as alone() in the server).
+function theLead() {
+  const f = typeof S === 'object' && S.fac, ms = f && !f.report && f.members;
+  return ms && ms.length === 1 ? ms[0].displayName : 'the Lead';
+}
 // slOf is an item's state label: a member's question the Lead holds in auto
 // mode waits on the Lead, not on you.
 // A finished task says how it ended: only a merged one reads Merged, in
@@ -841,7 +848,7 @@ function slOf(it) {
   const at = it.atWork, busy = () => [workTag(at)].concat(SL.open.slice(1));
   if (it.goal && it.goal.ask && it.state !== 'done') return SL.waiting; // a piece of it may ask
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
-  if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', 'var(--accent)', 'var(--accent-tint)'];
+  if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on ' + theLead(), 'var(--accent)', 'var(--accent-tint)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', 'var(--mute)', 'var(--lit)'];
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, 'var(--you)', 'var(--you-tint)'] : [it.place, 'var(--accent)', 'var(--accent-tint)'];
@@ -1949,8 +1956,9 @@ function fullButton(own) {
 // the header breaks onto a second line.
 const SIGN = 'flex: 0 1 auto; min-width: 0; max-width: 320px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; text-align: left; ';
 // scaleShown says whether the top bar shows the scaling sign: only while
-// scaling holds work back or is switched off. Settings, Scaling shows it always.
-function scaleShown(sc) { return !!sc && (sc.state === 'held' || sc.state === 'off'); }
+// scaling holds work back, or tasks wait because it is off. Settings, Scaling
+// shows it always.
+function scaleShown(sc) { return !!sc && (sc.state === 'held' || (sc.state === 'off' && !!sc.waiting)); }
 // ownerSign is the team's sign while a card waits on the owner: "Waiting on
 // you · 1 decision", and a click opens the first waiting item. The sidebar
 // lists them all, so the sign shows only where the list is folded away: a
@@ -2315,7 +2323,7 @@ function awayBox(it) {
   const theirs = a.name + (a.task ? ' ' + a.task : '');
   return h('div', { id: 'away', style: 'display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (a.trouble ? 'var(--you-edge)' : 'var(--line2)') + '; background: var(--card); font-size: 13px' },
     h('p', { style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere; color: ' + (a.trouble ? 'var(--you)' : 'var(--soft)') }, there ? it.summary : 'Built by ' + theirs + '. It is reviewed and merged here.'),
-    a.trouble ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'Ask the Lead to try again, take it back, or close it.') : null,
+    a.trouble ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'Ask ' + theLead() + ' to try again, take it back, or close it.') : null,
     h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
       a.task ? h('button', { class: 'gbtn small', type: 'button', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + a.team, '', a.task) }, 'Open ' + theirs) : null,
       there ? h('button', { class: 'gbtn small', type: 'button', id: 'take-back', title: 'It comes back to Waiting here, and ' + a.name + ' stops working on it', onclick: () => laneItem(it, 'waiting') }, 'Take it back') : null));
@@ -3069,7 +3077,7 @@ function doneToday(items) { const day = new Date().toDateString(); return items.
 function sideTasks() {
   const q = S.jump.trim(), older = (S.fac && S.fac.older) || 0;
   const head = h('div', { class: 'sb-head' }, viewButton(VIEWS[0], 'sb-title', 'Tasks', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'T')),
-    h('button', { class: 'sb-icon', id: 'new-task', type: 'button', 'aria-label': 'New task', title: 'New task (T on Tasks). Or ask the Lead in Chat', onclick: newConversation }, icon(I.plus, 15, { sw: '2.2' })));
+    h('button', { class: 'sb-icon', id: 'new-task', type: 'button', 'aria-label': 'New task', title: 'New task (T on Tasks). Or ask ' + theLead() + ' in Chat', onclick: newConversation }, icon(I.plus, 15, { sw: '2.2' })));
   const groups = q ? foundGroups() : taskGroups().filter((g) => g.items.length || (g.id === 'done' && older));
   const open = groups.some((g) => !g.fold);
   return [head, h('div', { id: 'task-list', class: 'sb-list', role: q ? 'group' : null, 'aria-label': q ? 'Tasks found' : null },
@@ -3101,7 +3109,7 @@ function headBar(f, where, extra) {
     extra || null,
     h('div', { style: 'flex: 1' }),
     lateSign(f),
-    scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.state) }, f.scaling.text) : null,
+    scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
     // A held team's line is never cut: it holds the command to type.
     f.teamHeld ? h('div', { id: 'held-line', style: 'flex: 0 1 auto; min-width: min(100%, 280px); max-width: 420px; padding: 6px 10px; border-radius: 7px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; color: var(--you); background: var(--you-tint)' }, f.heldLine)
       : f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => showItem(f.heldItem) : null, style: SIGN + 'color: var(--you); background: transparent; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
@@ -3167,8 +3175,8 @@ const PARTS_SHOWN = 6;
 function seatParts(mem) {
   if (!mem || mem.lead || !mem.name) return null;
   const all = lineOrder(itemsOf(mem.name)), shown = S.partsAll ? all : all.slice(0, PARTS_SHOWN), lk = memberLook(mem);
-  return h('section', { class: 'tm-parts', id: 'seat-parts', 'aria-label': mem.displayName + ': ' + lk.list, style: 'display: flex; flex-direction: column; gap: 1px' },
-    h('h2', { style: 'display: flex; justify-content: space-between; padding: 0 8px 4px' }, h('span', null, mem.displayName + ': ' + lk.list.toLowerCase()), h('span', { class: 'mono', style: 'font-size: 11px; font-weight: 400; color: var(--mute)' }, String(all.length))),
+  return h('section', { class: 'tm-parts', id: 'seat-parts', 'aria-label': mem.displayName + ': ' + lk.list },
+    h('h2', null, h('span', null, mem.displayName + ': ' + lk.list.toLowerCase()), h('span', { class: 'mono', style: 'font-size: 11px; font-weight: 400; color: var(--mute)' }, String(all.length))),
     all.length ? null : h('p', { class: 'sb-note' }, 'A part shows here when the Lead hands ' + mem.displayName + ' one.'),
     shown.map((it) => h('button', { class: 'sb-row', type: 'button', 'data-part': it.id, title: it.title + '\n' + slOf(it)[0], 'aria-current': S.mode === 'tasks' && it.id === curOpenId() ? 'page' : null, onclick: () => openItem(it.member, it.id) },
       glyph(waitsOnYou(it) ? 'wait' : it.state === 'done' ? 'done' : 'going'), h('span', { class: 'mono sb-id', style: 'width: auto' }, it.id), h('span', { class: 'ellip', style: 'flex: 1; min-width: 0' }, it.title.replace(/^\w+ for /, '')))),
@@ -3848,7 +3856,7 @@ function decisionCard(dec, it, pending) {
   return h('section', { id: pending ? 'decision-card' : null, class: 'askcard' + (pending && dec.to !== 'lead' ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
     h('div', { style: 'display: flex; flex-direction: column; gap: 5px' },
       h('h2', { style: 'margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere' }, linkify(cardQuestion(dec)), met ? h('span', { style: 'font-weight: 400; color: var(--mute)' }, ' ' + met) : null),
-      pending && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, 'Auto mode is on, so the Lead decides this for you. You can still answer it yourself.') : null),
+      pending && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, 'Auto mode is on, so ' + theLead() + ' decides this for you. You can still answer it yourself.') : null),
     merge ? criteriaBox(dec.id, dec.criteria, true) : null,
     evidence.length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px' },
       evidence.map((t) => h('li', { style: 'display: flex; gap: 9px; align-items: flex-start; color: var(--soft)' }, h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 4px; height: 4px; margin: 8px 3px 0; border-radius: 50%; background: var(--thumb)' }), h('span', { style: (dec.kind === 'retro' ? 'min-width: 0; white-space: pre-wrap; ' : '') + 'overflow-wrap: anywhere' }, linkify(t))))) : null,
@@ -3876,7 +3884,7 @@ function decisionCard(dec, it, pending) {
         h('button', { class: 'gbtn ink', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, 'Send answer')) : null)
       : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: var(--soft)' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
       : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-        h('span', { style: 'color: var(--soft)' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
+        h('span', { style: 'color: var(--soft)' }, dec.by === 'lead' ? 'Answered by ' + theLead() + ': ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
         dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: var(--accent); font-weight: 500' }, it.summary) : null));
 }
 // centrePane is a task's page: one centred column with its title, a line of
@@ -3890,7 +3898,7 @@ function centrePane(mem, lk) {
   if (!it) return pane(h('div', { id: openId ? null : 'new-task-page', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('div', { class: 'col', style: 'padding-top: calc(14vh / var(--scale)); display: flex; flex-direction: column; gap: 10px' },
       h('h1', { style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em' }, openId ? 'Loading ' + openId + '…' : mem.lead ? 'New task' : mem.displayName + ' has nothing open'),
-      openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? ((S.fac || {}).report ? 'A task is one thing you ask the team to find out. The team searches the web, checks what it found and ends in a result, kept as a file in the project\'s results folder.' : 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.') : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
+      openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? ((S.fac || {}).report ? 'A task is one thing you ask the team to find out. The team searches the web, checks what it found and ends in a result, kept as a file in the project\'s results folder.' : theLead() === 'the Lead' ? 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'A task is one thing you ask ' + theLead() + ' to do. It reports back here and asks you when a decision is yours.') : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
       !openId && mem.lead ? replyBox() : null)));
   // The list's line, so both name the same one at work.
   const line = ((S.fac && S.fac.items) || []).find((x) => x.id === openId);
@@ -3992,10 +4000,10 @@ function criteriaBox(key, cs, marks) {
 // Lead handed on says so.
 function decHead(dec, pending, nameOf) {
   const onLead = pending && dec.to === 'lead';
-  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
+  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on ' + theLead() : '');
   const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'cap' ? 'Spending cap' + (pending ? ', for you to decide' : '') : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
-  if (onLead) return (what || 'Decision') + ', waiting on the Lead';
-  if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
+  if (onLead) return (what || 'Decision') + ', waiting on ' + theLead();
+  if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by ' + theLead();
   return what || 'Decision for you';
 }
 // editForm is the title, the text and the needs of a waiting task, open for
@@ -4031,7 +4039,7 @@ function replyBox() {
       h('div', { class: 'cbox-foot' },
         attachButton((ev) => { addFiles(ev.target.files, key); ev.target.value = ''; }),
         h('div', { style: 'flex: 1' }),
-        h('label', { id: 'new-later', title: 'Keep this task for later: it does not start until you or the Lead move it to Waiting', style: 'display: inline-flex; align-items: center; gap: 6px; padding-right: 6px; font-size: 13px; color: ' + (S.later ? 'var(--ink)' : 'var(--mute)') + '; cursor: pointer' },
+        h('label', { id: 'new-later', title: 'Keep this task for later: it does not start until you or ' + theLead() + ' move it to Waiting', style: 'display: inline-flex; align-items: center; gap: 6px; padding-right: 6px; font-size: 13px; color: ' + (S.later ? 'var(--ink)' : 'var(--mute)') + '; cursor: pointer' },
           h('input', { type: 'checkbox', checked: !!S.later, onchange: (ev) => { S.later = ev.target.checked; render(); } }), 'Later (Backlog)'),
         h('button', { class: 'gbtn ink small', onclick: () => send('reply'), disabled: S.sending }, S.later ? 'Keep it' : 'Start it'))));
 }
@@ -4154,7 +4162,8 @@ function markedParts(text) {
 // A role's tab: its name, with the number of copies when it has several,
 // and "fixed" when its count is set by hand.
 function quiet(m) { return !m.lead && !(m.copies || []).length; }
-// signStyle colours the scaling sign: green on, yellow held, grey off.
+// signStyle colours the scaling sign: green on, yellow held (or off with
+// tasks waiting for it), grey off.
 function signStyle(state) {
   if (state === 'on') return 'color: var(--ok); background: transparent';
   if (state === 'held') return 'color: var(--you); background: transparent';
@@ -4291,7 +4300,7 @@ function scaleStatus(mem, off) {
     if (past) parts.push('A number you fix can go past the range; the Lead\'s cannot.');
     if (cs.length > p.n) parts.push(cs.length + ' run, fixed at ' + p.n + ': an idle copy stops at once; a working one finishes its stage first, then stops.');
   } else if (off) {
-    parts.push('Scaling is switched off for the team, so it stays at Lowest (' + lo + '). The Scaling switch is at the top of Settings, Scaling.');
+    parts.push('Scaling is switched off for the team, so it stays at ' + (lo === 0 ? 'one copy' : 'Lowest (' + lo + ')') + '. The Scaling switch is at the top of Settings, Scaling.');
   } else if (same) {
     parts.push('rig-roll is deciding, but Lowest and Highest are both ' + lo + ', so it stays at ' + lo + '. Raise Highest to let it scale.');
   } else {
@@ -4887,20 +4896,22 @@ function proposalCard(p) {
     h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 11px; padding: 3px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, titleCase(m.name))),
     h('span', { style: 'flex: 1 1 160px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px' },
       h('span', { style: 'flex: 1 1 200px; min-width: 0; font-size: 13px; color: var(--soft)' }, m.job || ''),
-      h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute); white-space: nowrap; min-width: 15ch' }, copiesText(m)))];
+      h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute); white-space: nowrap; min-width: 15ch' }, copiesText(m, p.scaling === false)))];
     // A server older than this page sends no prompt: its rows do not open.
     if (!m.prompt) return h('div', { style: line }, row);
     return h('details', { id: 'np-seat-' + m.name, open: !!open[m.name], ontoggle: (ev) => { open[m.name] = ev.target.open; } },
       h('summary', { style: 'display: flex; align-items: flex-start; gap: 10px' }, h('span', { class: 'chev', style: 'display: flex; flex: 0 0 auto; margin-top: 5px; color: var(--mute)' }, icon(I.chev, 12, { sw: '2.4' })), h('span', { style: line + '; flex: 1; min-width: 0' }, row)),
       seatDetail(m)); });
   const note = (color, text) => h('span', { style: 'font-size: 12px; line-height: 1.5; color: ' + color }, text);
-  const noGit = S.nf.check && S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web) && p.members.some((m) => m.highest > 1);
+  const noGit = S.nf.check && S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web) && p.scaling !== false && p.members.some((m) => m.highest > 1);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--ok-edge); border-radius: 12px; background: var(--card)' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { class: 'cap' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
       h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (nfTemplates().find((t) => t.id === p.template) || { name: p.template }).name)),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
     p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '') + (s.back ? ' (can send back to ' + s.back + ')' : '')).join(' → ')) : null,
+    // A server older than this page says nothing about Scaling.
+    typeof p.scaling !== 'boolean' ? null : note('var(--soft)', p.scaling ? 'Scaling: on. rig-roll adds copies while work waits and stops the ones that are idle.' : 'Scaling: off. Switch it on in Settings, Scaling, when you want more copies.'),
     p.cap ? note('var(--soft)', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
     noGit ? note('var(--you)', 'More copies won\'t help until this folder is a git repository.') : null,
     p.schedule ? h('div', { id: 'np-schedule', style: 'display: flex; flex-direction: column; gap: 4px' },
@@ -4929,8 +4940,11 @@ function seatDetail(m) {
       s.ask ? text('Then asks you: ' + s.ask) : null,
       s.back ? text('Can send work back to ' + s.back + '.') : null)));
 }
-// copiesText is a proposed member's numbers of copies in plain words.
-function copiesText(m) {
+// copiesText is a proposed member's numbers of copies in plain words; off is
+// a team that starts with Scaling off.
+function copiesText(m, off) {
+  const n = Math.max(1, m.lowest);
+  if (off && m.highest > n) return n + (n === 1 ? ' copy' : ' copies') + ', up to ' + m.highest;
   if (m.lowest === m.highest) return m.highest + (m.highest === 1 ? ' copy' : ' copies');
   return m.lowest + ' to ' + m.highest + ' copies';
 }
@@ -5317,6 +5331,25 @@ function offeredRow(r, p) {
     r.ready && r.state !== 'failed' && S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; overflow-wrap: anywhere; color: ' + (r.state === 'failed' ? 'var(--you)' : 'var(--soft)') }, r.text),
     open && p.tools.length ? p.list(p.tools, true) : null); // wide: the box is narrower than the page
 }
+// ownRow is one of the owner's own Pi extensions (ownext.go) on a member's
+// Tools and skills page: a row as offeredRow's, with a switch that is off
+// until he turns it on for this member. p is the member's page: name, color,
+// list, the extension's tools and set, which switches it.
+function ownRow(r, p) {
+  const key = 'own:' + r.id, open = !!(S.openTools || {})[key], n = p.tools.filter((t) => p.isOn(t)).length;
+  return h('div', { class: 'offered', 'data-own': r.id, style: 'display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid ' + (r.fault ? 'var(--you-edge)' : 'var(--line)') + '; border-radius: 8px; background: var(--card)' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px' },
+      h('div', { style: 'display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0' },
+        h('span', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px' },
+          h('span', { style: 'font-size: 13px; min-width: 0; overflow-wrap: anywhere; color: ' + (r.on ? p.color : 'var(--mute)') }, r.name),
+          p.tools.length ? h('button', { class: 'hv', type: 'button', id: 'tools-' + key, 'aria-expanded': String(open), 'aria-label': 'Tools of ' + r.name + ': ' + n + ' of ' + p.tools.length + ' on', onclick: () => { S.openTools = Object.assign({}, S.openTools, { [key]: !open }); render(); }, style: 'display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--edge); background: transparent; font-size: 12px; color: var(--soft)' },
+            'Tools: ' + n + ' of ' + p.tools.length + ' on', icon(open ? I.down : I.chev, 12)) : null),
+        h('span', { class: 'offered-from', style: 'font-size: 12px; color: var(--mute); overflow-wrap: anywhere' }, r.from)),
+      h('button', { class: 'swbtn', id: 'sw-' + key, role: 'switch', 'aria-checked': String(r.on), 'aria-label': r.name, onclick: () => p.set(!r.on) }, h('span', { class: 'tgl' }, h('i')))),
+    r.fault ? h('span', { class: 'own-fault', style: 'font-size: 13px; overflow-wrap: anywhere; color: var(--you)' }, r.fault) : null,
+    r.on && !r.fault && !p.tools.length ? h('span', { style: 'font-size: 13px; color: var(--soft)' }, r.tools ? 'It brings no tools.' : 'Its tools show after ' + p.name + '\'s next start.') : null,
+    open && p.tools.length ? p.list(p.tools, true) : null);
+}
 async function changeOffered(r) {
   const remove = r.state === 'installed';
   try {
@@ -5333,7 +5366,9 @@ function setTools(mem) {
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
   const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with the impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
-  const other = (t) => TEAM.indexOf(t.name) < 0 && !TEST[t.name];
+  // rig-roll says which tools are its own; TEAM is for a list saved before that.
+  const team = (t) => t.source === 'rigroll' || TEAM.indexOf(t.name) >= 0;
+  const other = (t) => !team(t) && !TEST[t.name];
   // A package's tools show with its row (offeredRow), not as tiles, also
   // those Pi has not turned on; only what Pi reported has parameters.
   const offered = mem.offered || [];
@@ -5342,21 +5377,29 @@ function setTools(mem) {
     const t = (mem.tools || []).find((x) => x.name === name);
     return Object.assign(t ? asRow(t) : { key: name, name: name, params: '' }, { what: TEST[name], why: off.indexOf('extra:' + r.extra) >= 0 ? 'Switched off with ' + r.title : '' });
   }) }));
+  // The owner's own extensions: their tools too show with their rows.
+  const own = mem.own || [];
+  const ownTools = own.reduce((a, r) => a.concat(r.tools || []), []);
+  const mine = own.map((r) => ({ row: r, tools: (r.on && r.tools || []).map((name) => {
+    const t = (mem.tools || []).find((x) => x.name === name);
+    return Object.assign(t ? asRow(t) : { key: name, name: name, params: '' }, { what: (t && t.description) || 'A tool of ' + r.name + '.' });
+  }) }));
+  const setOwn = (id, on) => { const now = own.filter((r) => r.on && r.id !== id).map((r) => r.id); patchMember(mem.name, { extensions: on ? now.concat([id]) : now }, 'Applies from the next message.'); };
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
-  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name] && pkg.indexOf(t.name) < 0).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
+  const groups = [['Coding', coding], ['Team', rep.filter((t) => team(t) && !TEST[t.name]).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name] && pkg.indexOf(t.name) < 0).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t) && ownTools.indexOf(t.name) < 0).map(asRow)]];
   const built = mem.builtinSkills || {};
   const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.' }));
   const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
   // Impeccable comes with mock pages and is not loaded without them.
   const mock = offered.find((r) => r.extra === 'design');
   if (mock) skills.filter((t) => t.name === 'impeccable').forEach((t) => { t.why = off.indexOf('extra:design') >= 0 ? 'Off with ' + mock.title + '.' : off.indexOf('design') >= 0 ? 'Off while the design tool is off.' : ''; });
-  const all = groups.concat(packs.map((p) => [p.row.title, p.tools])).reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
+  const all = groups.concat(packs.concat(mine).map((p) => ['', p.tools])).reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
   const isOn = (t) => off.indexOf(t.key) < 0 && !t.why;
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => h('button', { class: 'swbtn', role: 'switch', 'aria-checked': String(isOn(t)), 'aria-label': t.name, disabled: !!t.why, title: t.why || null, onclick: () => toggle(t.key) }, h('span', { class: 'tgl' }, h('i')));
   const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (isOn(t) ? lk.color : 'var(--mute)') }, t.name);
   const head = (title) => h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: var(--pop); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute)' }, title);
-  const list = (ts, wide) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(' + (wide ? 220 : 190) + 'px, 1fr)); gap: 8px' },
+  const list = (ts, wide) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(' + (wide ? 220 : 190) + 'px, 100%), 1fr)); gap: 8px' },
     ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' }, nameOf(t), sw(t))))
     : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' },
       h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
@@ -5369,6 +5412,9 @@ function setTools(mem) {
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]) }, x[1])))),
     skillsGroup(mem, skills.concat(added), off, sw, lk),
     groups.filter((g) => g[1].length || g[0] === 'Extras' && offered.length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), g[0] === 'Extras' ? packs.map((p) => offeredRow(p.row, { name: mem.displayName, color: lk.color, off: off, isOn: isOn, sw: sw, list: list, tools: p.tools })) : null, g[1].length ? list(g[1]) : null)),
+    own.length ? h('div', { id: 'own-group', style: 'display: flex; flex-direction: column; gap: 8px' }, head('Your Pi extensions'),
+      h('span', { style: 'font-size: 13px; color: var(--soft)' }, 'An extension is a program that runs with your rights, and can ' + (theLead() === 'the Lead' ? 'give a member that only reads a tool that writes.' : 'add tools that write.')),
+      mine.map((p) => ownRow(p.row, { name: mem.displayName, color: lk.color, isOn: isOn, list: list, tools: p.tools, set: (on) => setOwn(p.row.id, on) }))) : null,
     rep.length ? null : h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
 }
 // skillsGroup is the Skills group of a member's Tools and skills page: the
@@ -5689,21 +5735,21 @@ function setScale() {
     h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       list(
         sg ? setRow({ id: 'scale-state', sw: true, label: 'Scaling', help: sg.hint || 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest.',
-          ctl: [h('span', { style: 'font-size: 13px; text-align: right; color: ' + (sg.state === 'on' ? 'var(--ok)' : sg.state === 'held' ? 'var(--you)' : 'var(--mute)') }, sg.text),
+          ctl: [h('span', { style: 'font-size: 13px; text-align: right; color: ' + (sg.state === 'on' ? 'var(--ok)' : sg.state === 'held' || sg.waiting ? 'var(--you)' : 'var(--mute)') }, sg.text),
             setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })] }) : null,
         setRow({ label: 'Team cap', forId: 'cfg-cap', help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.',
           ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
         setRow({ label: 'Stop idle copies after', forId: 'cfg-idle', help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.',
           ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
-        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
+        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
           ctl: cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }) })),
       h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', setLink('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', setLink('Spend', 'spend'), '.')),
     (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: var(--you)' }, x)),
     (v.tasks || []).length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Tasks now', 'A task that has started goes on before any task that has not.'),
-      list(v.tasks.map((x) => h('div', { class: 'scale-task', style: 'display: grid; grid-template-columns: 56px 170px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 8px 16px' },
-        h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, x.id),
-        cell(x.short, 'color: var(--ink)'), cell(x.text, 'min-width: 0; overflow-wrap: anywhere'))))) : null,
+      list(v.tasks.map((x) => h('div', { class: 'scale-task', style: 'display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 16px' },
+        h('span', { class: 'mono', style: 'flex: 0 0 56px; font-size: 12px; color: var(--mute)' }, x.id),
+        cell(x.short, 'flex: 0 0 170px; color: var(--ink)'), cell(x.text, 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere'))))) : null,
     v.holds.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Held now'),
       list(v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? 'var(--bad)' : 'var(--you)')))))) : null,
@@ -5715,7 +5761,7 @@ function setScale() {
 function scaleHelp(f) {
   const idle = f.idleMinutes === undefined ? 10 : f.idleMinutes, slow = f.slowAtPercent || 80;
   return [
-    'rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap.',
+    'With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.',
     'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + '. It never stops in the middle of a stage, and a seat never drops below Lowest.',
     'A fixed number switches rig-roll\'s choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.',
     'Money: past ' + slow + '% of the daily limit no extra copies start; at the limit the factory pauses and asks you.',

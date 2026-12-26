@@ -316,7 +316,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
   `leadRoutes` (`rig-roll`: rig-roll routes by the Reviewer's verdict, also
   when absent; `ask`: the Lead does). The templates and `factory/` write all
   three out. A research team's file has `ends: report` beside them: its tasks
-  end in a result file, not a merge (8.2). The page's two switches and the Lead's `team_settings` write
+  end in a result file, not a merge (8.2). `scaling` (false when absent)
+  only says what a new team starts with (8.6, T-285). The page's two switches and the Lead's `team_settings` write
   the folder at once, without restarting a member; a hand edit counts from
   the next time the definition is loaded.
   A new role gets into a team only through a template, or by adding a
@@ -750,7 +751,10 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
 
 - Working folder: `<project>/.rig-roll/work` for a git project, else the
   project folder.
-- `run/<member>.prompt.md` is composed by rig-roll: the worker's prompt from
+- `run/<member>.prompt.md` is composed by rig-roll: for the Lead its fixed
+  role and, when the team can run two tasks or more at once (T-280), how to
+  split work so that parts are built side by side (with `goal_split` in a
+  team with goals); the worker's prompt from
   `worker.md`, then a fixed section "How this team works" (who the other
   members are, that work arrives as stage briefs, that the final message of a
   turn is the hand-over, where to work, never to merge or push), then the
@@ -927,6 +931,9 @@ order).
   a task says "Queued: 3 tasks are ahead of it, and "Tasks started at once"
   is set to 2 in Settings. It starts when a place is free." The Scaling list
   does not blame a member's highest for it.
+- With Scaling off (T-285) the places are the members' fixed numbers, else
+  their lowest and at least one, in place of their highest; the owner's
+  number can lower that and not raise it.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout.
@@ -1117,6 +1124,12 @@ now takes those turns (`internal/factory/aside.go`).
 - **What it may do:** read files, keep notes and add to the decisions log. It
   gets no other tools, skills or web search, and the hub refuses it every
   other call: it cannot answer a card, move a task or write to a member.
+- **No splitting:** it cannot file tasks, so its prompt leaves out how to split
+  work (4.5) and says its criteria cover all that the task asks for. Where the
+  Lead splits a task at its start (not in a team with goals), it is told to
+  answer a task of several parts that could be built at the same time with one
+  fixed line. The turn then goes to the Lead's own session. A request that is
+  one change, or says not to split it, is sized there as before.
 - **Its session:** `<factory>-lead-2`. It starts empty, with no handover note,
   when it was unused for five minutes, after a restart, or past the handover
   limit. Its Pi stops when nothing waits.
@@ -1173,7 +1186,32 @@ settings, extensions or packages.
 - **Extra skills, extensions and MCP servers** come in only through the
   factory's own settings (passed as `--skill` and `-e`), so a factory behaves
   the same wherever it is imported. Pi is always started with `--no-skills`,
-  so a skill nobody chose never loads (T-165).
+  so a skill nobody chose never loads (T-165). The one exception is below.
+- **The owner's own extensions (T-287).** The owner can switch on, per
+  member, an extension his own Pi loads for every project: a package in the
+  `settings.json` of his Pi folder (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`),
+  or a file or folder in its `extensions` folder. All are off at first, and
+  only he switches one on; the Lead can switch one off. rig-roll only reads
+  that folder (`internal/offered/own.go`). Of a package only the extension
+  files are loaded, with `-e` after rig-roll's own, not its skills;
+  pi-web-access and pi-impeccable stay under Extras. An extension runs with
+  the owner's rights.
+  - **A short probe first.** `--tools` hides a tool it does not name, and a
+    `-e` file that does not load ends Pi at start. So before a member's
+    start a Pi with `--no-session` loads the same files and reports their
+    tools. One Pi names on stderr is left out and its row says why; a member
+    with a fixed list gets the others' tool names in the list. Tools an
+    extension registers after the session starts are not in it.
+  - **The session is rig-roll's.** With one of them on, rig-roll's tools
+    cancel every switch, fork and tree move an extension asks for. A summary
+    rig-roll did not ask for cannot be stopped (Pi ends the turn first), so
+    the member's extensions are switched off, the rows say why, and the
+    member is asked to go on. pi-toolkit's own compaction is off
+    (`OPS_BUDGET_DISABLED`).
+  - **Nothing stops the work.** A question to the person at the screen is
+    turned down, as for any extension. One that is not on this computer
+    (another computer, a server, Docker), does not load or takes Pi down
+    is left out or switched off, and its row says so.
 
 ### 4.9 Tidy-up: an ended task leaves nothing behind (T-156, build T1)
 
@@ -1822,7 +1860,7 @@ under an open task.
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
 | `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
 | `DELETE /api/f/{id}/members/{m}/skills/{name}` | Take an added skill from a member |
-| `PATCH /api/f/{id}/config` | Name, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
+| `PATCH /api/f/{id}/config` | Name, check, spend limit, auto, route; scaling: `scaling` (on or off), `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
 | `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
 | `GET /api/f/{id}/archive?words=` | The archived tasks that hold every word, the last one done first (4.10): `{items, total}`, at most 200 items |
 | `GET /api/f/{id}/tidy` | What the next tidy-up removes and keeps, with sizes and reasons (4.9): `{remove, keep, size, last, card, cardItem}`. It changes nothing |
@@ -1900,8 +1938,9 @@ address (`?view=`), so a reload and the browser's Back keep it.
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
   on · 3 of 6 copies", "Scaling: on, held by the team cap of 6 · 6 of 6
-  copies", or why it is off; a click opens Settings, Scaling. It shows while it
-  is held or off, so a team that scales as it should has no sign.
+  copies", or "Scaling: off · 2 tasks wait"; a click opens Settings, Scaling.
+  It shows while it is held, or off with tasks waiting because of that, so a
+  team that scales as it should, or has nothing waiting, has no sign.
 - **Team** (`teamPane`): one row for each member, or for each copy when a seat
   runs several, with its ring, its name and its task, else what it does
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
@@ -2049,6 +2088,14 @@ on too, each with its switch. A package switched off is stored as
 `extra:<id>` in toolsOff, with the single switches kept beside it; the
 member's Pi then starts without its extension, its tools and, for mock pages,
 impeccable.
+
+**Your Pi extensions (T-287, 4.8).** A group with one row for each, under
+one line: an extension is a program that runs with your rights, and can give
+a member that only reads a tool that writes. A row has its name, where it
+comes from, a switch for this member (off at first) and, once the member has
+started with it, its tools, opened and switched as a package's are. What is
+wrong with one is said on its row. The ones on are `extensions` in the
+member's state; `ext:<id>` in toolsOff switches one off and is not kept.
 
 **Skills (T-165; shipped-skills design §9, "As built").** The Skills group is
 always there and ends with "Add a skill": a box takes a skills.sh page,
@@ -2285,8 +2332,9 @@ on the mission.
   lowest and highest number (`copies`, written with `ofs.SetScale` under its
   rules; the Lead is always one). Without them a custom member is one and a
   template keeps its own. "A lead and 10 workers" is a Lead and one member
-  with highest 10; different jobs stay separate members. In a custom team
-  with copies the Lead is told to file side-by-side work as separate tasks.
+  with highest 10; different jobs stay separate members. A number above 1
+  switches Scaling on for the new team, and the card says whether it is on
+  (T-285).
   When the highest numbers and the Lead come to more than 6, Launch saves
   that sum as the new team's cap; a cap an earlier team saved in the folder
   stays, and the owner is told when that team's numbers differ from the card.
@@ -2747,12 +2795,25 @@ decision.
   the browser.
 
 **Lead and workers template (T-230).** Template `workers`, offered right
-after Starter team: a Lead and one Worker that runs as two to four copies,
+after Starter team: a Lead and one Worker that runs as one to two copies
+(T-285; two to four before),
 and one stage worked by the Worker, who checks its own diff. The Lead splits
-big work into tasks with files of their own, and with no Reviewer judges
+big work, as every Lead does that can run several tasks (4.5), and with no Reviewer judges
 each from the diff and the check; its shell runs commands, it has no tool
 that edits files. In the New factory chat "a lead and N workers" is this
 template with highest N (N = 1: lowest 1 too).
+
+**Scaling starts off (T-285).** A new team starts with Scaling off and one
+copy of each member; a template says otherwise with `x-rig-roll.scaling:
+true`, as Swarm crew (1 to 10 Workers) and Lead and workers (1 to 2) do.
+The team's own settings hold the switch from then on: an update from the
+template or a move to another computer keeps it, and a team that exists
+has it on unless someone switched it off. The owner switches it in
+Settings, Scaling; the Lead with `team_settings` (`scaling`), only when the
+owner asks. A switch starts the Lead's Pi again on the same session before
+its next turn, so its prompt says what now holds. Off, every member stays
+at its fixed number, else its lowest and at least one; copies at work
+finish their stage first.
 
 **Solo template and Results (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools and web
