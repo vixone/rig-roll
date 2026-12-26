@@ -121,6 +121,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "hold":
 		out = f.Hold(copyName)
 	case "message_member":
+		if said, team, terr := s.Hub.TeamMessage(f, copyName, in.To, in.Text, in.About); team { // another team's name
+			out, err = said, terr
+			break
+		}
 		out, err = f.MessageMember(copyName, in.To, in.Text, in.About, in.EndCommand)
 	case "ask_owner":
 		out, err = f.AskOwner(copyName, in.Question, in.Evidence, in.About)

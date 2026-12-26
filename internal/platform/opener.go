@@ -62,7 +62,7 @@ func OpenURL(url string) error {
 	if !ok {
 		return fmt.Errorf("No desktop here: open %s yourself.", url)
 	}
-	return exec.Command(cmd, args...).Start()
+	return startAndReap(cmd, args...)
 }
 
 // Reveal shows a file in the system's file manager.
@@ -71,7 +71,18 @@ func Reveal(path string) error {
 	if !ok {
 		return errors.New("No desktop here: this computer has no way to show a folder.")
 	}
-	return exec.Command(cmd, args...).Start()
+	return startAndReap(cmd, args...)
+}
+
+// startAndReap starts a program and waits for it in the background, so no
+// dead process stays behind.
+func startAndReap(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }
 
 // RevealLabel is what the button that shows a file is called on this
