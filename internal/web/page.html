@@ -22,7 +22,7 @@
    uses the same names and stays within that window. */
 :root{
   --z-stick:1;--z-head:2; /* content: sticky headings, the Board's headers, link dots */
-  --z-panel:10;--z-menu:15;--z-ask:20;--z-wire:30;--z-hint:35;--z-pop:40;--z-topbar:50; /* popovers */
+  --z-panel:10;--z-menu:15;--z-ask:20;--z-wire:30;--z-hint:35;--z-pop:40;--z-notice:45;--z-topbar:50; /* popovers */
   --z-window:100; /* the backdrop of a window */
   --z-toast:200; /* the error message, readable over a window */
 }
@@ -102,6 +102,22 @@ summary::-webkit-details-marker{display:none}
 .toast.ok{border-color:var(--ok-edge);background:var(--ok-solid);color:var(--ok)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;box-sizing:border-box;max-width:min(640px,calc(100vw / var(--scale) - 32px));padding:10px 14px;border-radius:10px;border:1px solid var(--bad-edge);background:var(--bad-solid);color:var(--bad);z-index:var(--z-toast);white-space:pre-wrap}
 select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;height:36px;padding:0 8px}
+/* The notices of waiting cards (T-309): a strip under the view, three side by
+   side, so they lie over nothing. Where the page flows (1125px and less) it
+   sticks to the bottom, one wide, on its own ground. */
+.notices{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--bg)}
+.nlist{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:calc(40vh / var(--scale));overflow-y:auto}
+.notice{flex:none;display:flex;align-items:flex-start;border:1px solid var(--you-edge);border-radius:10px;background:var(--pop)}
+.ngo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:9px 4px 9px 12px;border:0;border-radius:10px;background:transparent;text-align:left}
+.notice:hover{background:var(--raised)}
+.nq{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
+.nx{flex:none;width:26px;height:26px;margin:6px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--mute)}
+.nx:hover{background:var(--hover);color:var(--ink)}
+.ngo:focus-visible,.nx:focus-visible{outline-offset:-2px}
+@media (max-width: 1125px){.notices{position:sticky;bottom:0;z-index:var(--z-notice);flex-direction:column;align-items:stretch}.nlist{flex:1 1 auto;grid-template-columns:minmax(0,1fr)}}
+/* A short desktop window with notices: the list stays low, the chat's feed
+   gives way and a long message scrolls in its box, so Send stays above the strip. */
+@media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
@@ -1195,7 +1211,7 @@ function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeou
 function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
 
 setInterval(loadApp, 60000);
-async function loadHub() { if (!S.app) loadApp(); try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
+async function loadHub() { if (!S.app) loadApp(); try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
 // ---------- plan limits (T-229) ----------
 // How much of the owner's subscription limits is used, in a panel under the
 // spend in both top bars. The hub's overview holds the figures; opening the
@@ -1317,6 +1333,58 @@ document.addEventListener('click', () => {
   setPref('asked', true);
   Notification.requestPermission().then(() => render());
 }, true);
+// ---------- notices in the page (T-309) ----------
+// Every card that waits shows as a notice until it is opened, closed or
+// answered, whatever the browser allows. Which were closed or seen is kept in
+// the browser, so it holds over a reload.
+function cardKey(w) { return w.factory + '/' + w.decision; }
+let closedHeld = []; // for a browser that keeps nothing
+function closedCards() { let v; try { v = JSON.parse(localStorage.getItem('rigroll.closedCards')); } catch (e) { /* private mode */ } return Array.isArray(v) ? v : closedHeld; }
+function keepClosed(keys) { closedHeld = keys; try { localStorage.setItem('rigroll.closedCards', JSON.stringify(keys)); } catch (e) { /* private mode */ } }
+function closeNotice(key) { keepClosed(closedCards().filter((k) => k !== key).concat(key)); render(); }
+// pruneClosed forgets the cards that wait no longer. A server that does not
+// answer has answered none of its own.
+function pruneClosed() {
+  const live = new Set(((S.hub && S.hub.waiting) || []).map(cardKey));
+  const away = ((S.hub && S.hub.servers) || []).filter((s) => s.state !== 'ok').map((s) => s.id);
+  const was = closedCards(), kept = was.filter((k) => live.has(k) || away.includes(serverOf(k)));
+  if (kept.length !== was.length) keepClosed(kept);
+}
+// The newest first: seenCards holds them in the order the page met them.
+function waitingNotices() {
+  const closed = new Set(closedCards()), order = [...seenCards];
+  return ((S.hub && S.hub.waiting) || []).filter((w) => !closed.has(cardKey(w))).sort((a, b) => order.indexOf(cardKey(b)) - order.indexOf(cardKey(a)));
+}
+function openNotice(w) { closeNotice(cardKey(w)); openFactory(w.factory, '', w.item); }
+// A clicked button is let go: it becomes the next card's, and Enter would press it.
+function viewNotices() {
+  const ws = waitingNotices(), most = innerWidth <= 1125 ? 1 : 3; // one where the page flows
+  if (!ws.length) return null;
+  return h('aside', { class: 'notices', 'aria-label': 'Cards that wait on you', 'aria-live': 'polite' },
+    h('div', { class: 'nlist' }, (S.allNotices ? ws : ws.slice(0, most)).map((w) => h('div', { class: 'notice' },
+      h('button', { class: 'ngo', type: 'button', title: w.question || w.kind, onclick: (ev, el) => { el.blur(); openNotice(w); } },
+        h('span', { class: 'ellip', style: 'font-size: 12px; color: var(--you)' }, w.factoryName + ' · ' + w.item),
+        h('span', { class: 'nq' }, w.question || w.kind)),
+      h('button', { class: 'nx', type: 'button', title: 'Close this notice', 'aria-label': 'Close the notice for ' + w.factoryName + ' ' + w.item, onclick: (ev, el) => { el.blur(); closeNotice(cardKey(w)); } }, icon(I.x, 12))))),
+    ws.length > most ? h('button', { class: 'gbtn small', id: 'notice-more', type: 'button', 'aria-expanded': String(!!S.allNotices), style: 'align-self: flex-end; background: var(--pop)', onclick: () => { S.allNotices = !S.allNotices; render(); } }, S.allNotices ? 'Show fewer' : (ws.length - most) + ' more waiting') : null);
+}
+// sawCard: a card the owner has on screen needs no notice.
+function sawCard() {
+  if (S.view !== 'factory' || document.hidden || S.modal || S.switcher || S.settings) return;
+  const el = document.querySelector('[data-decision]'), pane = document.getElementById('centre-scroll');
+  if (!el || !pane) return;
+  const w = waitingNotices().find((x) => x.factory === S.fid && x.decision === el.getAttribute('data-decision'));
+  if (!w) return;
+  const c = el.getBoundingClientRect(), p = pane.getBoundingClientRect();
+  const strip = document.querySelector('.notices'); // where the page flows it lies over the bottom
+  const foot = Math.min(p.bottom, innerHeight, strip ? strip.getBoundingClientRect().top : innerHeight);
+  if (Math.min(c.bottom, foot) - Math.max(c.top, p.top, 0) >= 60) closeNotice(cardKey(w));
+}
+addEventListener('scroll', sawCard, true);
+addEventListener('resize', render);
+addEventListener('focus', render); // the browser's permission may have changed
+addEventListener('storage', render); // another tab closed a notice
+document.addEventListener('visibilitychange', render);
 async function loadSetup() {
   try {
     const s = await api('GET', '/api/setup');
@@ -4195,7 +4263,7 @@ function decisionCard(dec, it, pending) {
   const evidence = (dec.evidence || []).filter((t) => !(met && /^Met \d+ of \d+\.$/.test(t)));
   const kind = dec.crew ? dec.crew.kind : dec.kind, numbers = kind === 'plan' || kind === 'cap';
   const plain = kind === 'look' || kind === 'schedule' || kind === 'retro';
-  return h('section', { id: pending ? 'decision-card' : null, class: 'askcard' + (pending && !dec.to ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
+  return h('section', { id: pending ? 'decision-card' : null, 'data-decision': pending ? dec.id : null, class: 'askcard' + (pending && !dec.to ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
     h('div', { style: 'display: flex; flex-direction: column; gap: 5px' },
       h('h2', { style: 'margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere' }, linkify(cardQuestion(dec)), met ? h('span', { style: 'font-weight: 400; color: var(--mute)' }, ' ' + met) : null),
       pending && dec.to ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, (dec.relayed ? dec.up + "'s Lead passed this on to you, so it is on that team's page too." : dec.to === 'parent' ? dec.up + "'s Lead gave this team its work, so it answers this for you." : dec.crew ? dec.crew.name + ' works for this team, so ' + theLead() + ' answers this for you.' : 'Auto mode is on, so ' + theLead() + ' decides this for you.') + (dec.relayed ? ' Answer it in either place.' : ' You can still answer it yourself.')) : null),
@@ -7559,14 +7627,25 @@ function setKeys() {
   const sw = (id, k, label, note) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-bottom: 1px solid var(--line)' },
     h('input', { type: 'checkbox', id, checked: pref(k, true), onchange: (ev) => { setPref(k, ev.target.checked); if (k === 'notify' && ev.target.checked && perm === 'default') Notification.requestPermission().then(() => render()); } }),
     h('label', { for: id, style: 'display: flex; flex-direction: column; gap: 2px; flex: 1' }, h('span', null, label), h('span', { style: 'font-size: 12px; color: var(--mute)' }, note)));
+  const may = perm !== 'granted' ? { denied: 'Blocked: the browser does not let this page notify you. Allow notifications in the browser\'s site settings for this page.', default: 'Not asked, or not answered yet.', unsupported: 'This browser has no desktop notifications.' }[perm]
+    : pref('notify', true) ? 'On: a notification for each new card that waits on you. Clicking it opens the factory.' : 'Allowed by the browser, switched off here.';
+  const extra = (id, label, act, note) => h('div', { style: 'display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--line)' },
+    h('button', { class: 'gbtn small', id, type: 'button', onclick: act }, label),
+    h('span', { style: 'flex: 1 1 220px; font-size: 12px; color: var(--mute)' }, note));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { id: 'app-version', style: 'display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card)' },
       h('span', { style: 'flex: 0 0 110px' }, 'rig-roll version'),
       h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, S.app ? S.app.version || 'unknown' : '…')),
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card)' },
       sw('pref-title', 'title', 'Count in the tab title', 'The tab reads (2) rig-roll while two cards wait on you.'),
-      sw('pref-notify', 'notify', 'Desktop notification', perm === 'granted' ? 'A notification for each new card that waits on you. Clicking it opens the factory.' : perm === 'denied' ? 'The browser blocks notifications for this page; allow them in its site settings.' : perm === 'unsupported' ? 'This browser has no desktop notifications.' : 'The browser asks once whether this page may notify you.')),
+      sw('pref-notify', 'notify', 'Desktop notification', may + ' A notice in the page shows for each card, whatever is set here.'),
+      perm === 'granted' && pref('notify', true) ? extra('notify-test', 'Send a test notification', testNotification, 'If nothing appears, your computer\'s own notification settings hold it back.') : null,
+      perm === 'default' ? extra('notify-ask', 'Ask again', () => Notification.requestPermission().then(() => render()), 'If no question appears, allow notifications in the browser\'s site settings for this page.') : null),
     keyRows());
+}
+function testNotification() {
+  try { const n = new Notification('rig-roll test notification', { body: 'Notifications work.' }); n.onclick = () => { window.focus(); n.close(); }; }
+  catch (e) { toast('This browser cannot show a notification from this page.'); }
 }
 function keyRows() {
   const rows = [
@@ -7644,7 +7723,9 @@ function draw() {
   const stick = !feedEl || feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 80;
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
-  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); min-height: 640px; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
+  const notices = viewNotices();
+  // Drawn a quarter larger, 640px is 800 of the window: less with notices, so the strip stays in sight.
+  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); min-height: ' + (notices ? '480px' : '640px') + '; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
     S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
@@ -7657,6 +7738,7 @@ function draw() {
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
     S.modal === 'keys' ? viewKeys() : null,
+    notices ? behind(notices) : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   keepChosen(() => keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); }));
@@ -7700,6 +7782,7 @@ function draw() {
   if (S.seatNext && S.settings === 'members') { const el = document.getElementById('seat-' + S.seatNext); if (el) { el.scrollIntoView({ block: 'start' }); const fld = el.querySelector('input:not([disabled])'); if (fld) fld.focus({ preventScroll: true }); S.seatNext = ''; } }
   // The model the arrow keys reached is kept in view inside its list.
   if (S.modelScroll) { const r = document.querySelector('[data-mrow="sel"]'); if (r) r.scrollIntoView({ block: 'nearest' }); S.modelScroll = false; }
+  sawCard();
 }
 // keepFocus runs a draw and, if it swapped the focused field for a new one
 // with the same id, puts the focus and the caret back.
