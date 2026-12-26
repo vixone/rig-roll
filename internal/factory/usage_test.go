@@ -25,7 +25,9 @@ func session(t *testing.T, f *Factory, id string, at time.Time, costs ...float64
 }
 
 func usageTeam(t *testing.T) (*Factory, time.Time) {
-	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
+	// Held, so no sweep at start takes the sessions written here: their tasks
+	// are not there.
+	f := heldOpen(t, project(t, linear, "analyst:spec", "builder:implement"))
 	noon := time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local)
 	old := flowNow
 	flowNow = func() time.Time { return noon }
