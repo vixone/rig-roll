@@ -399,6 +399,40 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 @media (max-width: 450px){
 .mwin,.mwin.right{left:4px;right:4px}.mwin:not(.set-pick-list){padding-left:10px;padding-right:10px}
 }
+/* The Copies window (T-318): a box for each copy, one status line, then the
+   two choices, a row each. Minus, number and plus are one box. */
+.mwin.copies-win{padding:0;gap:0}
+.cpart{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.cpart+.cpart,.scale-ctl+.cpart{border-top:1px solid var(--line)}
+.chead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.chead b{min-width:0;font-weight:600;overflow-wrap:anywhere}.chead span{flex:none;color:var(--mute);font-variant-numeric:tabular-nums}
+.scale-ctl .cboxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.cboxes button,.cboxes i{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:28px;box-sizing:border-box;padding:0 4px;border:1px solid transparent;border-radius:6px;font-size:12px;font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cboxes button,.cboxes .busy{background:var(--lit);color:var(--ink)}
+.cboxes button:hover{border-color:var(--edge2)}
+.cboxes button::before,.cboxes .busy::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.cboxes .idle,.cboxes .rest{background:var(--hover);color:var(--mute)}
+.cboxes .free{border:1px dashed var(--edge)}
+.scale-ctl .scale-status{margin:0;font-size:12px;color:var(--soft);overflow-wrap:anywhere}
+.scale-ctl .scale-status.bad{color:var(--bad)}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:34px}
+.radio{display:inline-flex;align-items:center;gap:9px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--soft);font-weight:500;white-space:nowrap}
+.radio::before{content:'';flex:none;box-sizing:border-box;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--dim)}
+.radio:hover,.radio[aria-checked=true]{color:var(--ink)}
+.radio[aria-checked=true]::before{border:4.5px solid var(--accent)}
+.range{display:inline-flex;align-items:center;gap:7px;margin-left:auto;color:var(--mute)}
+.range.unused{opacity:.5}
+.scale-ctl .num-field{flex:none;gap:0 !important;height:30px;box-sizing:border-box;border:1px solid var(--edge);border-radius:7px;background:var(--bg)}
+.scale-ctl .num-field:hover,.scale-ctl .num-field:focus-within{border-color:var(--edge2)}
+.scale-ctl .num-field:has([aria-invalid]){border-color:var(--bad)}
+.scale-ctl .num-field>*{width:24px !important;height:28px !important;padding:0 !important;border:0 !important;border-radius:6px !important;background:transparent !important}
+.scale-ctl .num-field input{color:var(--ink);font-weight:500}
+.scale-ctl .num-field>.num-step:hover:not(:disabled){background:var(--hover) !important}
+@media (max-width: 450px){
+.cpart{padding:12px 10px}.range{gap:5px}
+.scale-ctl .cboxes{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}
+.cboxes button,.cboxes i{gap:4px;padding:0 2px}
+.scale-ctl .num-field>*{width:22px !important}
+}
 /* The box that adds a skill: its body scrolls, its parts keep their height; and the facts of a skill. */
 #sk-body>*{flex:none}
 .sk-about{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -4614,36 +4648,40 @@ function numField(o) {
 // a draft, and the whole control goes in one call a moment after the last
 // change, once its fields are right: no Save button.
 const SCALE_DECIDES = 'rig-roll decides', SCALE_FIXED = 'Fixed number';
-// copyNow says what one copy does now, for the status line.
-function copyNow(c) {
-  if (c.task) return c.displayName + ' on ' + c.task + (c.stage ? ' ' + c.stage : '');
-  return c.displayName + (c.running ? ' has no task yet' : ' is ready, no task yet');
-}
-// scaleStatus is the status line under a seat's scale control: what runs
-// now and who decides, in plain words. off: scaling is switched off for the
-// whole team.
-function scaleStatus(mem, off) {
+// scaleMost is the most copies a seat runs now: its fixed number, with
+// Scaling off its lowest and at least one, else its Highest.
+function scaleMost(mem, off) { return mem.pin ? mem.pin.n : off ? Math.max(1, mem.lowest) : mem.highest; }
+// scaleStatus is the status line under a seat's copy boxes: what happens
+// now, in a sentence. off: scaling is switched off for the whole team;
+// waiting: the stages and messages that wait for a copy of the seat.
+function scaleStatus(mem, off, waiting) {
   if (mem.lead) return 'The Lead always runs as one.';
   if (isOff(mem)) return offText(mem) + '. No work goes to this seat.' + (mem.hold ? ' ' + mem.hold.wait : '');
-  const cs = mem.copies || [], p = mem.pin, lo = mem.lowest, hi = mem.highest;
-  const parts = [cs.length ? cs.length + ' ' + (cs.length === 1 ? 'copy' : 'copies') + ': ' + cs.map(copyNow).join(', ') + '.' : 'No copy is running. One starts when work comes.'];
-  const same = typeof lo === 'number' && lo === hi;
+  const cs = mem.copies || [], p = mem.pin, lo = mem.lowest, hi = mem.highest, parts = [];
+  const waits = (n) => n + (n === 1 ? ' task waits' : ' tasks wait'), drains = ': an idle copy stops at once; a working one finishes its stage first, then stops.';
+  const idle = cs.filter((c) => !c.task && c.status !== 'working').length;
   if (p) {
-    const who = p.by === 'lead' ? 'the Lead' : 'you';
     const past = p.n > hi ? ', which is above Highest (' + hi + ')' : p.n < lo ? ', which is below Lowest (' + lo + ')' : '';
-    parts.push('Fixed at ' + p.n + ' by ' + who + past + (p.why ? ': ' + String(p.why).replace(/\.$/, '') : '') + '.');
-    if (past) parts.push('A number you fix can go past the range; the Lead\'s cannot.');
-    if (cs.length > p.n) parts.push(cs.length + ' run, fixed at ' + p.n + ': an idle copy stops at once; a working one finishes its stage first, then stops.');
+    const why = p.why ? ': ' + String(p.why).replace(/\.$/, '') : '';
+    if (past) parts.push('Fixed at ' + p.n + ' by ' + (p.by === 'lead' ? 'the Lead' : 'you') + past + why + '.', 'A number you fix can go past the range; the Lead\'s cannot.');
+    else if (p.by === 'lead') parts.push('Fixed by the Lead' + why + '.');
+    if (cs.length > p.n) parts.push(cs.length + ' run, fixed at ' + p.n + drains);
   } else if (off) {
     parts.push('Scaling is switched off for the team, so it stays at ' + (lo === 0 ? 'one copy' : 'Lowest (' + lo + ')') + '. The Scaling switch is at the top of Settings, Scaling.');
-  } else if (same && cs.length <= hi) {
-    parts.push('rig-roll is deciding, but Lowest and Highest are both ' + lo + ', so it stays at ' + lo + '. Raise Highest to let it scale.');
-  } else {
-    parts.push('rig-roll is deciding.');
+    if (waiting) parts.push(waits(waiting) + ' for a free ' + mem.displayName + '.');
+  } else if (cs.length > hi) {
+    parts.push(cs.length + ' run, Highest is ' + hi + drains);
   }
-  if (!p && !off && cs.length > hi) parts.push(cs.length + ' run, Highest is ' + hi + ': an idle copy stops at once; a working one finishes its stage first, then stops.');
-  if (mem.hold) parts.push(mem.hold.wait);
-  return parts.join(' ');
+  // At its highest the server's words name every task; the sentence below is shorter.
+  if (mem.hold && !(mem.hold.kind === 'highest' && waiting && !idle)) parts.push(mem.hold.wait);
+  if (parts.length) return parts.join(' ');
+  const forThem = waiting === 1 ? 'the task that waits.' : 'the ' + waiting + ' tasks that wait.';
+  if (!cs.length) return waiting ? 'One is starting for ' + forThem : 'None runs now. One starts when work comes.';
+  if (idle) return (cs.length - idle) + ' busy, ' + idle + ' idle. ' + (waiting ? waits(waiting) : 'No task waits') + '.';
+  const all = cs.length === 1 ? 'The one ' + mem.displayName + ' is busy' : 'All ' + cs.length + ' are busy';
+  if (!waiting) return all + '. No task waits.';
+  if (cs.length < scaleMost(mem, off)) return 'One more is starting for ' + forThem;
+  return all + ', and ' + waits(waiting) + '.';
 }
 // scaleBase is a seat's scale control as the server has it now.
 function scaleBase(mem) {
@@ -4705,6 +4743,23 @@ async function saveScale(mem, anyway) {
   }
 }
 function undoScale(mem) { delete S.scaleDraft[mem.name]; if (S.scaleAsk && S.scaleAsk.role === mem.name) S.scaleAsk = null; render(); }
+// copyBoxes is one small box for each copy of a seat, and a dashed one for
+// each it has room for. A box with a task opens it. Past 20 boxes, the last
+// one says how many more there are.
+function copyBoxes(mem, off) {
+  const cs = mem.copies || [];
+  const still = (cls, label, txt) => h('li', null, h('i', { class: cls, role: 'img', title: label, 'aria-label': label }, txt));
+  const boxes = cs.map((c) => {
+    if (!c.task) { const does = c.status === 'working' ? 'busy' : 'idle'; return still(does, c.displayName + ', ' + does, does); }
+    const label = c.displayName + ', open ' + c.task;
+    // setBack goes too, or closing Settings goes back to the member behind it.
+    return h('li', null, h('button', { type: 'button', id: 'cp-' + c.name, title: label, 'aria-label': label,
+      onclick: () => { S.settings = null; S.setBack = ''; S.cell = ''; showItem(c.task); } }, c.task));
+  });
+  for (let i = cs.length; i < scaleMost(mem, off); i++) boxes.push(still('free', 'Room for one more', ''));
+  if (boxes.length > 20) boxes.splice(20, boxes.length, h('li', null, h('i', { class: 'rest' }, '+' + (boxes.length - 20) + ' more')));
+  return boxes.length ? h('ul', { class: 'cboxes' }, boxes) : null;
+}
 // scaleEditor is the scale control of one seat. where keeps the field ids
 // apart ('size' on Settings, Members, the only place it shows). The Lead gets one line and no controls.
 function scaleEditor(mem, where) {
@@ -4714,65 +4769,54 @@ function scaleEditor(mem, where) {
   const d = scaleDraftOf(mem), chk = scaleChecks(d, f.teamCap || 0), changed = draftChanged(d);
   const bad = scaleBad(d, chk), cap = f.teamCap || 0;
   const id = (k) => 'sc-' + where + '-' + k + '-' + mem.name;
+  const waiting = (((S.scale && S.scale.roles) || []).find((r) => r.name === mem.name) || {}).waiting || 0;
   // A change is sent 600 ms after the last one, so stepping from 1 to 4
   // starts the copies once; a draft with a wrong field waits.
   const set = (k, v) => {
-    d[k] = v; d.err = ''; render();
+    d[k] = v; d.err = '';
+    if (k !== 'mode') d.mode = k === 'n' ? 'fixed' : 'auto'; // a number chooses its row
+    render();
     soon('scale-' + mem.name, () => { const now = S.scaleDraft[mem.name]; if (now && draftChanged(now) && !scaleBad(now, scaleChecks(now, (S.fac || {}).teamCap || 0))) saveScale(mem); }, 600);
   };
   const ask = S.scaleAsk && S.scaleAsk.role === mem.name ? S.scaleAsk : null;
   const btn = (txt, label, fn, dis, pri) => h('button', { class: 'gbtn tiny' + (pri && !dis ? ' ink' : ''), onclick: fn, disabled: !!dis, 'aria-label': label }, txt);
-  const num = (k, label, min, on, max) => numField({ id: id(k), value: d[k], label, min, max, on, bad: !!(chk[k] && on), width: '52px', onSet: (v) => set(k, v) });
-  const field = (k, label, min, on) => h('span', { style: 'display: inline-flex; flex-direction: column; align-items: center; gap: 2px; vertical-align: top' }, num(k, label + ' for ' + mem.displayName, min, on), h('span', { style: 'font-size: 11px; color: var(--mute)' }, label));
-  const errs = (...ks) => ks.filter((k) => chk[k]).map((k) => h('span', { class: 'scale-err', role: 'alert', style: 'font-size: 12px; color: var(--bad)' }, chk[k]));
-  const choice = (mode, title, ...body) => {
-    const on = d.mode === mode;
-    return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-      h('button', { class: 'hv', id: id(mode), role: 'radio', 'aria-checked': String(on), onclick: () => set('mode', mode), style: 'align-self: flex-start; display: inline-flex; align-items: center; gap: 9px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; font-size: 13px; font-weight: 500; color: ' + (on ? 'var(--ink)' : 'var(--soft)') },
-        h('span', { style: 'width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: ' + (on ? '4.5px solid var(--accent)' : '1.5px solid var(--dim)') }), title),
-      on ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding-left: 23px' }, body) : null);
-  };
+  const num = (k, label, min, on, max) => numField({ id: id(k), value: d[k], label, min, max, bad: !!(chk[k] && on), width: '24px', onSet: (v) => set(k, v) });
+  const errs = (...ks) => ks.filter((k) => chk[k]).map((k) => h('span', { class: 'scale-err', role: 'alert', style: 'flex: 1 1 100%; font-size: 12px; color: var(--bad)' }, chk[k]));
   const auto = d.mode === 'auto', fixed = d.mode === 'fixed';
-  return h('div', { class: 'scale-ctl', style: 'display: flex; flex-direction: column; gap: 8px' },
-    h('div', { role: 'radiogroup', 'aria-label': 'Who decides how many copies of ' + mem.displayName + ' run. Saved: ' + scaleChoice(mem), style: 'display: flex; flex-direction: column; gap: 4px' },
-      choice('auto', SCALE_DECIDES,
-        h('div', { class: 'scale-range', style: 'display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--soft)' },
-          h('div', { style: 'display: flex; align-items: flex-start; flex-wrap: wrap; column-gap: 8px; row-gap: 4px' },
-            h('span', { style: 'line-height: 28px; white-space: nowrap' }, 'Runs between'),
-            h('span', { style: 'display: inline-flex; align-items: flex-start; gap: 8px; white-space: nowrap' }, field('lo', 'Lowest', '0', auto), h('span', { style: 'line-height: 28px' }, 'and')),
-            h('span', { style: 'display: inline-flex; align-items: flex-start; gap: 8px; white-space: nowrap' }, field('hi', 'Highest', '1', auto), h('span', { style: 'line-height: 28px' }, 'copies,'))),
-          h('span', null, 'depending on how much work waits.')),
-        h('span', { style: dim }, 'Lowest copies stay up even when idle. Highest is the most rig-roll will start.'),
-        auto ? errs('lo', 'hi') : null, auto && chk.note ? h('span', { style: dim }, chk.note) : null),
-      choice('fixed', SCALE_FIXED,
-        h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--soft)' }, 'Always run',
+  // The row not chosen is dimmed but works.
+  const row = (mode, title, fields, ...under) => {
+    const on = d.mode === mode;
+    return h('div', { class: 'pick' },
+      h('button', { type: 'button', class: 'radio', id: id(mode), role: 'radio', 'aria-checked': String(on), onclick: () => set('mode', mode) }, title),
+      h('span', { class: on ? 'range' : 'range unused' }, fields), under);
+  };
+  const boxes = copyBoxes(mem, off);
+  return h('div', { class: 'scale-ctl' },
+    h('div', { class: 'cpart' },
+      h('div', { class: 'chead' }, h('b', null, 'Copies of ' + mem.displayName), h('span', null, (mem.copies || []).length + ' running')),
+      boxes,
+      h('p', { class: mem.hold && mem.hold.kind === 'failing' ? 'scale-status bad' : 'scale-status', 'aria-live': 'polite' }, scaleStatus(mem, off, waiting))),
+    h('div', { class: 'cpart' },
+      h('div', { role: 'radiogroup', 'aria-label': 'Who decides how many copies of ' + mem.displayName + ' run. Saved: ' + scaleChoice(mem), style: 'display: flex; flex-direction: column; gap: 4px' },
+        row('auto', SCALE_DECIDES,
+          [num('lo', 'Lowest for ' + mem.displayName, '0', auto), 'to', num('hi', 'Highest for ' + mem.displayName, '1', auto)],
+          auto ? errs('lo', 'hi') : null, auto && chk.note ? h('span', { style: 'flex: 1 1 100%; ' + dim }, chk.note) : null),
+        row('fixed', SCALE_FIXED,
           num('n', 'Fixed number of copies of ' + mem.displayName, '0', fixed, cap > 0 ? String(cap - 1) : null),
-          'copies until you switch back to ' + SCALE_DECIDES + '.'),
-        errs('n'))),
+          fixed ? errs('n') : null)),
     ask ? h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--you-edge); background: var(--you-tint); font-size: 12px; color: var(--you)' },
       h('span', { style: 'flex: 1 1 160px' }, ask.text),
       btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true)),
       btn('No', 'No, keep it as it is', () => undoScale(mem))) : null,
     changed && bad ? h('span', { class: 'scale-wait', style: 'font-size: 12px; color: var(--you)' }, 'Not saved: it is sent once the field above is right.') : null,
     d.err ? h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
-      h('span', { class: 'scale-err', role: 'alert', style: 'font-size: 12px; color: var(--bad)' }, d.err), btn('Take it back', 'Take the change back', () => undoScale(mem))) : null,
-    h('span', { class: 'scale-status', 'aria-live': 'polite', style: 'font-size: 12px; color: ' + (mem.hold ? (mem.hold.kind === 'failing' ? 'var(--bad)' : 'var(--you)') : 'var(--soft)') }, scaleStatus(mem, off)),
-    mem.scaleWhy ? h('span', { class: 'scale-why', style: dim }, 'Last change: ' + mem.scaleWhy) : null);
+      h('span', { class: 'scale-err', role: 'alert', style: 'font-size: 12px; color: var(--bad)' }, d.err), btn('Take it back', 'Take the change back', () => undoScale(mem))) : null));
 }
 // scaleChoice is a seat's choice in a few words: "rig-roll decides, 1 to 3"
 // or "Fixed at 2 by you".
 function scaleChoice(mem) {
   if (mem.lead) return 'Always one';
   return mem.pin ? 'Fixed at ' + mem.pin.n + ' by ' + (mem.pin.by === 'lead' ? 'the Lead' : 'you') : SCALE_DECIDES + ', ' + mem.lowest + ' to ' + mem.highest;
-}
-// scaleHeadline is the line at the top of a seat's control: the saved
-// choice, and while a change is not saved, that change too, so the line
-// never seems to contradict the option chosen below it.
-function scaleHeadline(mem, d) {
-  const now = scaleChoice(mem);
-  if (mem.lead || !d || !draftChanged(d)) return now;
-  const draft = d.mode === 'fixed' ? 'fixed at ' + d.n : SCALE_DECIDES + ', ' + d.lo + ' to ' + d.hi;
-  return 'Now: ' + now.charAt(0).toLowerCase() + now.slice(1) + '. Not saved yet: ' + draft + '.';
 }
 function ctxColor(mem) {
   const at = mem.handoverTokens || 0, t = (mem.context && mem.context.tokens) || 0;
@@ -5988,9 +6032,8 @@ function setMembers() {
   // Two seats on the latest models share a provider by rig-roll's own
   // choice, which is not warned about.
   const builders = ms.filter((m) => m.role === 'implement'), same = ms.filter((m) => m.role === 'review' && builders.some((b) => prov(b) && prov(b) === prov(m) && !(b.line && m.line)));
-  const waiting = {}; ((S.scale && S.scale.roles) || []).forEach((r) => { waiting[r.name] = r.waiting; });
   const row = (m) => {
-    const l = memberLook(m), up = (m.copies || []).length, w = waiting[m.name] || 0, warned = same.indexOf(m) >= 0, never = freshNever(m);
+    const l = memberLook(m), warned = same.indexOf(m) >= 0, never = freshNever(m);
     // cell is one value of the line: a button, and its window while open.
     // at puts the focus into the window that opens.
     const cell = (id, what, face, win, at, extra, font) => {
@@ -6010,11 +6053,9 @@ function setMembers() {
     const thinking = () => h('div', { class: 'mwin set-pick-list', role: 'listbox', 'aria-label': 'Thinking of ' + m.displayName, onkeydown: (ev, box) => { if (ev.key === 'Tab') memberClose(); else pickKey(ev, box); } },
       levels.map((t) => h('button', { type: 'button', class: 'hv mopt', role: 'option', tabindex: '-1', 'aria-selected': String(t === think),
         onclick: () => { memberClose(true); if (t !== think) patchMember(m.name, { thinking: t }, m.displayName + ' thinks at ' + t + '.'); } }, h('span', null, t), t === think ? icon(I.check, 13, { sw: '2.4' }) : null)));
-    const copies = () => h('div', { class: 'mwin right', style: 'width: 320px', role: 'dialog', 'aria-label': 'Copies of ' + m.displayName },
-      h('span', { class: 'seat-now', style: 'color: var(--soft)' }, up + (up === 1 ? ' copy' : ' copies') + ' now' + (w ? ' · ' + w + (w === 1 ? ' stage waits' : ' stages wait') : '')),
-      h('span', { class: 'scale-head', style: 'color: ' + (S.scaleDraft[m.name] && draftChanged(S.scaleDraft[m.name]) ? 'var(--you)' : 'var(--mute)') }, scaleHeadline(m, S.scaleDraft[m.name])),
+    const copies = () => h('div', { class: 'mwin right copies-win', style: 'width: 344px', role: 'dialog', 'aria-label': 'Copies of ' + m.displayName },
       scaleEditor(m, 'size'),
-      m.removable ? h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team', style: 'align-self: flex-start' }, 'Remove this seat') : null);
+      m.removable ? h('div', { class: 'cpart' }, h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team', style: 'align-self: flex-start' }, 'Remove this seat')) : null);
     return h('div', { id: 'seat-' + m.name, class: 'seat-card', style: 'scroll-margin-top: 12px' },
       h('div', { class: 'mrow' },
         h('span', { class: 'mwho' }, seatRing(m, null, 22), h('span', { class: 'ellip', title: m.displayName }, m.displayName)),
