@@ -342,7 +342,7 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_split",
 		label: "Split a goal",
-		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. The owner then answers one plan card; no piece starts before their Yes.",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. A split with a narrow place is filed only with a reason: a step in which fewer than half of the workers have a piece while as many pieces as workers, or more, wait behind it (one piece that gathers everything at the end is none). Keep clear of one: write what every piece needs into the pieces themselves when it is short; cut the shared thing so that each part holds up only the pieces that use it; or let the others start on a first draft and bring their results in line at the end. The owner then answers one plan card; no piece starts before their Yes.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -363,6 +363,7 @@ export default function (pi: any) {
 					},
 					description: "Every piece of the goal",
 				},
+				reason: opt("Why one thing really has to come first; only for a split with a narrow place that cannot be cut wider"),
 			},
 			required: ["pieces"],
 		},
