@@ -318,11 +318,23 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 // had before, then one already on the task's session, then the first one
 // not in a turn, then any not in a stage. Call with f.mu held.
 func (f *Factory) freeCopy(it *Item, r *Role) *Member {
-	free := func(m *Member) bool { return f.busy[m.Copy] == "" && f.ending[m.Copy] == "" }
+	sess := f.ConversationSession(r.Name, it.ID)
+	free := func(m *Member) bool {
+		return f.busy[m.Copy] == "" && f.ending[m.Copy] == "" && (m.coming == 0 || m.sessKey() == sess)
+	}
+	// A message is on its way to this task's session: only its copy may take
+	// the stage, or the session would move from under it (reserve.go).
+	for _, m := range r.copies {
+		if m.coming > 0 && m.sessKey() == sess {
+			if free(m) {
+				return m
+			}
+			return nil
+		}
+	}
 	if held := f.copyNamed(it.Run.Members[r.Name]); held != nil && held.role == r && free(held) {
 		return held
 	}
-	sess := f.ConversationSession(r.Name, it.ID)
 	for _, m := range r.copies {
 		if free(m) && m.sessKey() == sess {
 			return m

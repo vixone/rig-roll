@@ -39,6 +39,9 @@ type Member struct {
 	// usedAt is when the copy was last given work or let go of it; the
 	// scaling loop counts its idle time from then. Guarded by f.mu.
 	usedAt time.Time
+	// coming counts the messages picked for this copy and not yet with its
+	// Pi (reserve.go). Guarded by f.mu.
+	coming int
 
 	askMu   sync.Mutex // the engine asks one thing at a time
 	startMu sync.Mutex
@@ -1226,8 +1229,15 @@ type Image struct {
 }
 
 func (m *Member) sayWith(text, replyTo string, images []Image) error {
+	return m.sayThen(text, replyTo, images, func() {})
+}
+
+// sayThen is sayWith that calls given once the words are with Pi, or will not
+// get there.
+func (m *Member) sayThen(text, replyTo string, images []Image, given func()) error {
 	locked := m.idleMu.TryLock()
 	if locked && !m.dueBeforeSay() {
+		defer given()
 		defer m.idleMu.Unlock()
 		return m.sayLocked(text, replyTo, images, m.stopCount())
 	}
@@ -1244,6 +1254,7 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 	}
 	m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: words})
 	go func() {
+		defer given()
 		if !locked {
 			m.idleMu.Lock()
 		}
@@ -1445,7 +1456,8 @@ func (m *Member) overThreshold() bool {
 func (m *Member) useSession(id, work, why string) {
 	f := m.f
 	f.mu.Lock()
-	changed := f.putOnSession(m, id, work)
+	// A copy a message is on its way to stays on that session (reserve.go).
+	changed := (m.coming == 0 || m.sessKey() == id) && f.putOnSession(m, id, work)
 	f.mu.Unlock()
 	if changed {
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: why})
