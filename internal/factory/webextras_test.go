@@ -16,9 +16,7 @@ import (
 func fakeOwnerPi(t *testing.T, skill, web bool) (string, string) {
 	t.Helper()
 	pi := t.TempDir()
-	old := testPiDir
-	testPiDir = pi
-	t.Cleanup(func() { testPiDir = old })
+	useOwnerPi(t, pi)
 	sk := filepath.Join(pi, "skills", "writing-for-agents")
 	pkg := filepath.Join(pi, "npm", "node_modules", "pi-web-access")
 	packages := `["npm:other-thing"]`

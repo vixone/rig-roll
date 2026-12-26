@@ -140,7 +140,7 @@ func TestAnInstallDoesNotCutAWorkingMember(t *testing.T) {
 // copy wins while it is there.
 func TestTheOwnersOwnCopy(t *testing.T) {
 	_, own := fakeOwnerPi(t, false, true)
-	settings := filepath.Join(testPiDir, "settings.json")
+	settings := filepath.Join(ownerPiDir(), "settings.json")
 	before, _ := os.ReadFile(settings)
 	f, s, dir, root := offeredTeam(t)
 	if a := restarted(t, f, dir, "builder"); !strings.Contains(a, `"-e","`+own+`"`) {

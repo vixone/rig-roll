@@ -475,7 +475,9 @@ func (m *Member) startWith(own bool) error {
 		}
 		f.mu.Lock()
 		if st.Model != nil {
+			m.mu.Lock() // turns read liveModel under it
 			m.liveModel = &ModelRef{st.Model.Provider, st.Model.ID}
+			m.mu.Unlock()
 			m.images = contains(st.Model.Input, "image")
 			if m.state().Model == nil {
 				m.state().Model = &ModelRef{st.Model.Provider, st.Model.ID}

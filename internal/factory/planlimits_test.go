@@ -21,7 +21,9 @@ func planTeam(t *testing.T) (*Factory, *plan.Store) {
 	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "t")
 	t.Setenv("OPENAI_API_KEY", "")
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
+	f.mu.Lock() // the loops that open started read it
 	f.opt.Plan = s
+	f.mu.Unlock()
 	return f, s
 }
 
