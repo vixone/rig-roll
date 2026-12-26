@@ -267,7 +267,7 @@ say('reveal', q('[data-item="T-1"]').scrolled, S.reveal === '');
 
 show({ settings: 'members', seatNext: 'builder' });
 say('seat', $('seat-builder').scrolled, S.seatNext === '');
-`);
+`)
 	want := `field true true 2 3
 card true
 reveal 1 true
@@ -295,7 +295,7 @@ click($('spend-open')); say('opens', S.settings);
 show({}, { scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true } }); say('no sign', !$('scale-sign'));
 show({}, { status: 'waiting', pill: 'Waiting on you', pillItem: 'T-1' });
 say('sign', !!$('owner-sign'));
-`);
+`)
 	want := `keys true
 skill true
 skill card true
@@ -319,7 +319,7 @@ show(); click(nav('Analytics')); paint(); say('analytics', S.mode, !!$('marker-a
 show({ settings: 'agent' }); click(button('Tidy')); paint(); say('tidy', S.settings, !!$('marker-tidy'));
 show({ mode: 'board' }); click(q('.sb-title')); say('heading', S.mode);
 show({ mode: 'board', boardOpen: 'T-1' }); click($('chat-full')); say('full', S.mode);
-`);
+`)
 	want := `analytics analytics true
 tidy tidy true
 heading tasks
@@ -454,7 +454,7 @@ func TestThePagesModelsAndResearchTeamsAreWired(t *testing.T) {
 	got := wired(t, `
 const posted = () => calls.filter((c) => c.startsWith('POST')).join(' ; ');
 const web = { title: 'Web search', ready: false, state: 'none', text: 'Free search.', from: 'not installed' };
-const form = (ready) => { openNewFactory('research'); Object.assign(S.nf, { name: 'Notes', folder: '/p/notes', provider: 'chatgpt', seats: { makers: [], seats: [], web: Object.assign({}, web, { ready }) } }); paint(); return button('Launch factory'); };
+const form = (ready) => { openNewFactory('research'); Object.assign(S.nf, { busy: false, name: 'Notes', folder: '/p/notes', provider: 'chatgpt', seats: { makers: [], seats: [], web: Object.assign({}, web, { ready }) } }); paint(); return button('Launch factory'); };
 S.view = 'home'; S.hub = { factories: [], waiting: [], links: [], templates: [{ id: 'research', name: 'Research', roles: [], members: [] }] };
 say('launch', form(false).hasAttribute('disabled'), form(true).hasAttribute('disabled'));
 calls.length = 0; click(form(true)); await settle(); say('provider', posted().includes('"provider":"chatgpt"'));
