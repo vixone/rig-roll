@@ -385,6 +385,29 @@ func command(line []byte) {
 			time.Sleep(10 * time.Millisecond)
 		}
 		respond(id, typ, true, nil, "")
+	case "compact":
+		// Like Pi, compacting aborts a turn under way first.
+		mu.Lock()
+		s, ch := streaming, abortCh
+		mu.Unlock()
+		if s {
+			close(ch)
+		}
+		if sess.Turns == 0 {
+			respond(id, typ, false, nil, "Nothing to compact (session too small)")
+			return
+		}
+		done := func() {
+			emit(map[string]any{"type": "compaction_start", "reason": "manual"})
+			emit(map[string]any{"type": "compaction_end", "reason": "manual", "aborted": false})
+			respond(id, typ, true, map[string]any{"summary": "a summary"}, "")
+		}
+		// A rule for "/compact" holds it at its gate.
+		if r := pick("/compact"); r != nil && r.Match == "/compact" {
+			go func() { held(r, nil); done() }()
+			return
+		}
+		done()
 	case "clear_queue":
 		mu.Lock()
 		q := steering

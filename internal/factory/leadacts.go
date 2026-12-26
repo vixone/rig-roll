@@ -271,23 +271,30 @@ func (f *Factory) StopBy(name, who string) error {
 	return first
 }
 
-// FreshStartBy starts a fresh session for a member the Lead names. The
-// handover note takes a turn of the member's own, so it runs on its own and
-// the Lead is told if it fails.
+// FreshStartBy starts a fresh session for a member the Lead names, after
+// the step under way if it works (asked.go). The handover note takes a turn
+// of the member's own, so it runs on its own and the Lead is told if it
+// fails.
 func (f *Factory) FreshStartBy(name, why string) error {
 	m := f.ChatMember(name)
 	if m == nil {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}
-	if m.Busy() {
-		return errors.New("This member is working. Stop it first, or wait until it is idle.")
-	}
 	go func() {
-		if err := m.Fresh("the Lead asked for it: " + strings.TrimRight(why, ".")); err != nil {
+		if err := m.request(Want{Kind: "fresh", Why: "the Lead asked for it: " + strings.TrimRight(why, "."), Lead: true}); err != nil {
 			f.TellLead(m.displayName() + " could not start fresh: " + err.Error())
 		}
 	}()
 	return nil
+}
+
+// CompactBy is Compact asked by the Lead, who is told if it fails later.
+func (f *Factory) CompactBy(name, instructions string) error {
+	m := f.ChatMember(name)
+	if m == nil {
+		return fmt.Errorf("This factory has no member called %q.", name)
+	}
+	return m.request(Want{Kind: "compact", Instructions: instructions, Lead: true})
 }
 
 // SetItemStateBy is SetItemState, with who ("you" or "the Lead") and the

@@ -47,6 +47,9 @@ type SessionState struct {
 	// was last called: what a stage starts on (startfresh.go).
 	Tokens int       `json:"tokens,omitempty"`
 	Called time.Time `json:"called,omitzero"`
+	// Want is a fresh start or a compaction asked for and still to come
+	// (asked.go).
+	Want *Want `json:"want,omitempty"`
 	// Model is the version this session took for a seat on a line, as of the
 	// owner's choice Pick (latest.go).
 	Model *ModelRef `json:"model,omitempty"`
@@ -222,7 +225,8 @@ func (f *Factory) copyBusy(m *Member) bool {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.busy
+	// Between a turn stopped as asked and the work going on (midstage.go).
+	return m.busy || m.saying && m.midAsked != ""
 }
 
 // role is the role with this name, or nil. Call with f.mu held.
@@ -367,6 +371,7 @@ type CopyInfo struct {
 	Stage       string `json:"stage,omitempty"` // that task's stage
 	Running     bool   `json:"running"`
 	Session     string `json:"session"`
+	Asked       string `json:"asked,omitempty"` // "fresh" or "compact", still to come (asked.go)
 }
 
 // StopCopy stops one idle copy of a role by hand: its Pi ends and the copy
