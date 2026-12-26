@@ -37,6 +37,12 @@ func (f *Factory) SayOutside(text, ref string) (waits bool, err error) {
 // words or without. blind says the Lead's model takes no images, so it got
 // their paths only.
 func (f *Factory) SayOutsidePictures(text, ref string, pictures [][]byte) (waits, blind bool, err error) {
+	return f.SayQuoted(text, "", ref, pictures)
+}
+
+// SayQuoted is SayOutsidePictures for words that answer a message on the
+// phone: quote is that message (phonequote.go), "" for none.
+func (f *Factory) SayQuoted(text, quote, ref string, pictures [][]byte) (waits, blind bool, err error) {
 	text = strings.TrimSpace(text)
 	if text == "" && len(pictures) == 0 {
 		return false, false, errors.New("There is nothing to send.")
@@ -80,7 +86,7 @@ func (f *Factory) SayOutsidePictures(text, ref string, pictures [][]byte) (waits
 		waits = waits || t.Running && !t.Aside || t.Owner
 	}
 	queue, taken := f.st.LeadQueue, f.st.OutsideTaken
-	turn := &LeadTurn{ID: f.nextID("L"), Kind: "owner", Prompt: text, Owner: true, Ref: ref, At: now()}
+	turn := &LeadTurn{ID: f.nextID("L"), Kind: "owner", Prompt: asReply(quote, text), Owner: true, Ref: ref, At: now()}
 	f.st.LeadQueue = append(queue, turn)
 	f.st.OutsideTaken = append(taken, ref)
 	if n := len(f.st.OutsideTaken); n > outsideKept {
@@ -93,7 +99,7 @@ func (f *Factory) SayOutsidePictures(text, ref string, pictures [][]byte) (waits
 		f.mu.Unlock()
 		return false, false, err
 	}
-	f.emit(Event{Kind: "you", Member: m.Name, Text: text, Via: "phone"})
+	f.emit(Event{Kind: "you", Member: m.Name, Text: text, Quote: quote, Via: "phone"})
 	f.leadChanged()
 	f.mu.Unlock()
 	f.changed()

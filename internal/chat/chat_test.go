@@ -26,6 +26,7 @@ type hubStub struct {
 	teams   []chat.Team
 	said    []string // "team: text", once per ref
 	refs    []string
+	quotes  []string // what went with each of said
 	replies map[string][]chat.Reply
 	subs    chan struct{}
 	waits   bool
@@ -51,7 +52,7 @@ func (s *hubStub) ChatTeams() []chat.Team {
 	return slices.Clone(s.teams)
 }
 
-func (s *hubStub) SayOutside(team, text, ref string) (bool, error) {
+func (s *hubStub) SayOutside(team, text, quote, ref string) (bool, error) {
 	if s.onSay != nil {
 		s.onSay()
 	}
@@ -63,6 +64,7 @@ func (s *hubStub) SayOutside(team, text, ref string) (bool, error) {
 	if !slices.Contains(s.refs, ref) {
 		s.refs = append(s.refs, ref)
 		s.said = append(s.said, team+": "+text)
+		s.quotes = append(s.quotes, quote)
 	}
 	return s.waits, nil
 }
