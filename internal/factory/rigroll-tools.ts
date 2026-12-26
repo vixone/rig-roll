@@ -378,7 +378,7 @@ export default function (pi: any) {
 				},
 				cap: {
 					type: "object",
-					properties: { number: { type: "number", description: "Dollars; 0 for no cap" }, words: str("The words of the goal that name it, copied exactly, e.g. no cap") },
+					properties: { number: { type: "number", description: "Dollars; 0 for no cap" }, words: str("The words of the goal that name it, copied exactly, e.g. no cap; rig-roll refuses words the goal does not have") },
 					required: ["number", "words"],
 					description: "Only when the goal names a spending cap (optional)",
 				},
