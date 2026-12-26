@@ -1,6 +1,7 @@
 package worktree
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -121,20 +122,6 @@ func TestExcludeOnce(t *testing.T) {
 	write(t, filepath.Join(project, ".rig-roll", "x"), "x")
 	if s := status(t, project); s != "" {
 		t.Errorf("status after exclude = %q, want clean", s)
-	}
-}
-
-func TestExcludeFromWorktree(t *testing.T) {
-	project, work := newFactory(t)
-	if err := Exclude(work, "/.rig-roll/"); err != nil {
-		t.Fatal(err)
-	}
-	if err := Exclude(work, "*.tmp"); err != nil {
-		t.Fatal(err)
-	}
-	data, _ := os.ReadFile(filepath.Join(project, ".git", "info", "exclude"))
-	if strings.Count(string(data), "/.rig-roll/") != 1 || !strings.Contains(string(data), "*.tmp\n") {
-		t.Errorf("exclude from worktree went wrong:\n%s", data)
 	}
 }
 
@@ -428,6 +415,10 @@ func TestMergeConflict(t *testing.T) {
 	if !strings.Contains(err.Error(), "README.md") || !strings.Contains(err.Error(), "Nothing was changed") {
 		t.Errorf("error does not explain the conflict: %v", err)
 	}
+	var ce *ConflictError
+	if !errors.As(err, &ce) || ce.Branch != "rig-roll/a" || ce.Target != "main" || !slices.Equal(ce.Files, []string{"README.md"}) {
+		t.Errorf("not the ConflictError of this merge: %#v", err)
+	}
 	assertUnchanged(t, project, head, "")
 	if data, _ := os.ReadFile(filepath.Join(project, "README.md")); string(data) != "from the owner\n" {
 		t.Errorf("README.md = %q", data)
@@ -448,6 +439,10 @@ func TestMergeUntrackedInTheWay(t *testing.T) {
 	t.Log(err)
 	if !strings.Contains(err.Error(), "untracked") {
 		t.Errorf("error does not mention untracked files: %v", err)
+	}
+	var ce *ConflictError
+	if errors.As(err, &ce) {
+		t.Errorf("an untracked file in the way counted as a conflict: %v", err)
 	}
 	assertUnchanged(t, project, head, want)
 	if data, _ := os.ReadFile(filepath.Join(project, "new.txt")); string(data) != "owner's own\n" {

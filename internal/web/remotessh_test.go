@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -183,13 +182,9 @@ func (f *fakeFar) add(laptop *env, name, key string) {
 
 func (f *fakeFar) restart(laptop *env) *env {
 	s := &Server{Hub: laptop.hub, KeyDir: laptop.srv.KeyDir, RemoteRetry: 50 * time.Millisecond, SSH: laptop.srv.SSH}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	f.t.Cleanup(ts.Close)
+	e := serve(f.t, s)
 	f.t.Cleanup(s.Close)
-	return &env{t: f.t, ts: ts, host: s.Host, hub: laptop.hub, srv: s}
+	return e
 }
 
 func TestASavedSSHServerIsOpenedAtStartAndAfterADrop(t *testing.T) {

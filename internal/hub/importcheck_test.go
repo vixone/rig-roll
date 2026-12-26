@@ -29,11 +29,7 @@ func specFolder(t *testing.T, blueprint string) string {
 
 func TestImportRefusesATeamThatCannotStart(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "", Reply: "ok"})
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	nested, _ := filepath.Abs(filepath.Join("..", "ofs", "testdata", "import", "v1alpha1"))
 	for _, c := range []struct{ name, spec, want string }{
 		{"no blueprint", specFolder(t, ""), "The factory has no blueprint with a start, so rig-roll does not know who goes first."},
@@ -92,11 +88,7 @@ func TestImportRefusesATeamThatCannotStart(t *testing.T) {
 // start is registered and keeps the sentence that says so.
 func TestAReusedDefinitionThatCannotStartKeepsTheRegisteredSentence(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "", Reply: "ok"})
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	project := t.TempDir()
 	def := factory.DefDir(project)
 	os.MkdirAll(filepath.Dir(def), 0o755)

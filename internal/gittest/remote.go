@@ -17,23 +17,15 @@ func Bare(t testing.TB, root, path string) {
 	t.Helper()
 	src := t.TempDir()
 	Repo(t, src)
-	run := func(dir string, args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"}, args...)...)
-		cmd.Dir, cmd.Env = dir, env()
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	run(src, "tag", "v1")
-	run(src, "checkout", "-q", "-b", "dev")
+	Run(t, src, "tag", "v1")
+	Run(t, src, "checkout", "-q", "-b", "dev")
 	if err := os.WriteFile(filepath.Join(src, "dev.txt"), []byte("dev\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	run(src, "add", ".")
-	run(src, "commit", "-q", "-m", "dev")
-	run(src, "checkout", "-q", "main")
-	run(root, "clone", "-q", "--bare", src, path)
+	Run(t, src, "add", ".")
+	Run(t, src, "commit", "-q", "-m", "dev")
+	Run(t, src, "checkout", "-q", "main")
+	Run(t, root, "clone", "-q", "--bare", src, path)
 }
 
 // SSH puts a stand-in ssh first on the PATH that serves the repositories

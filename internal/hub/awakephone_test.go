@@ -13,11 +13,7 @@ import (
 func TestTheComputerStaysAwakeForThePhone(t *testing.T) {
 	turn := pitest.NewGate(t)
 	pitest.Use(t, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	if _, err := h.Create(CreateRequest{Name: "Other", Project: defined(t, true)}); err != nil {
 		t.Fatal(err)
 	}

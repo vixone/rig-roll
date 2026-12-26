@@ -3,7 +3,6 @@ package web
 import (
 	"encoding/json"
 	"io/fs"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,13 +23,8 @@ func TestNewFactoryFromAGitAddressOnThePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Hub: h, Token: "secret"}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	e := &env{t: t, ts: ts, host: s.Host, hub: h, srv: s}
-	t.Cleanup(func() { ts.Close(); h.Close() })
+	t.Cleanup(h.Close)
+	e := serve(t, &Server{Hub: h, Token: "secret"})
 	post := func(path string, body map[string]string) (int, map[string]any) {
 		t.Helper()
 		resp, b := e.do("POST", path, e.origin(), body, nil)
@@ -75,7 +69,7 @@ func TestNewFactoryFromAGitAddressOnThePage(t *testing.T) {
 	if _, err := b.ProposeFactory(c.ID, builder.Proposal{Name: "Card", Template: "starter", Folder: "/nowhere/else"}); err != nil {
 		t.Fatal(err)
 	}
-	s.Builder = b
+	e.srv.Builder = b
 	gittest.Bare(t, remotes, "o/card.git")
 	code, out = post("/api/builder/chats/"+c.ID+"/confirm", map[string]string{"name": "Card", "folder": "", "git": "git@host:o/card.git"})
 	if code != 200 {
