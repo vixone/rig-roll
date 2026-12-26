@@ -195,6 +195,8 @@ func (f *Factory) acceptPrompt(it *Item) string {
 			if c.Note != "" {
 				b.WriteString("  " + c.Note + "\n")
 			}
+		} else if it.Run.Unchecked {
+			b.WriteString("- rig-roll's check: not run yet on this commit; it runs in Merging, before the merge card. Nothing merges without a passed check, so judge what depends on it as if it passes\n")
 		} else {
 			b.WriteString("- rig-roll's check: this team has no check command, so nothing was run\n")
 		}

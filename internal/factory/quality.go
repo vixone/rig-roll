@@ -122,7 +122,11 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		}
 		b.WriteString("## rig-roll's check and the full diff\n\n")
 		if it.Run.BriefPending {
-			fmt.Fprintf(&b, "The check is not done yet: rig-roll runs `%s` on commit %s of this branch while you review. A \"ready\" verdict is held until the check has ended. On \"changes needed\", a check that still waits for its turn is dropped and the task goes back at once; a running one is waited for. If the check fails, rig-roll stops your turn and gives you the review again with the result. Do not run the whole suite yourself, and judge what depends on the check as if it passes.\n", f.st.Config.Check, short(it.Run.ReviewCommit))
+			held := "A check that still waits for its turn when you answer is dropped: on \"ready\" the task goes on and is checked before its merge, on \"changes needed\" it goes back at once. A running check is waited for."
+			if !f.checkedAtMerge(it) {
+				held = "A \"ready\" verdict is held until the check has ended. On \"changes needed\", a check that still waits for its turn is dropped and the task goes back at once; a running one is waited for."
+			}
+			fmt.Fprintf(&b, "The check is not done yet: rig-roll runs `%s` on commit %s of this branch while you review. %s If the check fails, rig-roll stops your turn and gives you the review again with the result. Do not run the whole suite yourself, and judge what depends on the check as if it passes.\n", f.st.Config.Check, short(it.Run.ReviewCommit), held)
 		} else if c := it.Check; c != nil {
 			status := "PASSED"
 			if !c.OK {
