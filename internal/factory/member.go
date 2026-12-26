@@ -116,6 +116,9 @@ type Member struct {
 	// compacting while Pi summarises. Guarded by mu.
 	stops              int
 	saying, compacting bool
+	// sending is closed once the words of whoever marked the member busy
+	// are with Pi, or will not be; nil then (saymeet.go). Guarded by mu.
+	sending chan struct{}
 	// sendMu is held from the last look at stops until Pi has the words
 	// (earlystop.go). sentStops is the count the last prompt went with,
 	// opening the turns on their way; stageTask and stageGen the stage the
@@ -1033,6 +1036,8 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 	m.mu.Lock()
 	outer := m.asking // a handover note asked for between two halves of a turn
 	m.asking = true
+	// Where this turn's answer goes, and the last run seen.
+	to, last := m.replyTo, m.idle
 	m.mu.Unlock()
 	defer func() {
 		// However the turn ends, no later turn is taken for a stage's.
@@ -1070,11 +1075,16 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 			m.mu.Unlock()
 			continue
 		}
+		if m.idle != last && m.replyTo == "" {
+			m.replyTo = to // a message that ran first took it
+		}
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
 		m.cut = false
 		m.midReset(!m.noting && !m.aside, mids < midStageMost)
 		done := m.idle
+		last = done
+		sent := m.sendingLocked()
 		m.mu.Unlock()
 		m.pickModel(p)
 		m.f.emitMember(m)
@@ -1091,11 +1101,15 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 		cancel()
 		if errors.Is(err, errStopped) {
 			m.owedNothing()
-			m.setBusy(false)
-			return "", true, nil
 		}
 		if err != nil {
 			m.setBusy(false)
+		}
+		sent()
+		if errors.Is(err, errStopped) {
+			return "", true, nil
+		}
+		if err != nil {
 			if strings.Contains(err.Error(), "already") && tries < 3 {
 				time.Sleep(500 * time.Millisecond)
 				continue
@@ -1254,6 +1268,18 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	m.mu.Lock()
+	if sending := m.sending; m.busy && sending != nil {
+		// Its prompt is not with Pi yet: a steer would be refused, and a
+		// prompt would take its place (saymeet.go).
+		m.mu.Unlock()
+		sayWaits(m)
+		select {
+		case <-sending:
+			return m.sayLocked(text, replyTo, images, stops)
+		case <-m.f.closed:
+			return errClosed
+		}
+	}
 	working := m.busy
 	follow := false
 	if !working {
@@ -1265,6 +1291,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 		m.turnTask = "" // the owner's chat is no goal's (goallimits.go)
 		m.midReset(follow, follow)
 		m.saying = follow
+		defer m.sendingLocked()()
 	}
 	done := m.idle
 	m.mu.Unlock()
@@ -1285,6 +1312,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 		m.pickModel(p)
 	}
 	m.mu.Lock()
+	wasTo, wasSide := m.replyTo, m.replySide
 	if replyTo != "" {
 		m.replyTo = replyTo
 		m.replySide = working
@@ -1300,7 +1328,8 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 	}
 	// A turn ends in Pi a moment after its last event: a steer can find the
 	// turn over ("not running") and a prompt the turn still on ("already").
-	// Each refusal sends the other kind, for a second at most.
+	// Another's turn is waited out. In the message's own, each refusal sends
+	// the other kind, for a second at most.
 	typ := "prompt"
 	if working {
 		typ = "steer"
@@ -1311,6 +1340,21 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 		resp, err = m.send(ctx, p, cmd(typ), stops)
 		if err == nil || errors.Is(err, errStopped) || flips >= 100 {
 			break
+		}
+		if working && strings.Contains(err.Error(), "not running") {
+			m.mu.Lock()
+			if replyTo != "" && m.replyTo == replyTo && m.replySide {
+				m.replyTo, m.replySide = wasTo, wasSide // the ending turn's answer
+			}
+			m.mu.Unlock()
+			select {
+			case <-done:
+			case <-p.Done():
+				m.exited(p)
+			case <-m.f.closed:
+				return errClosed
+			}
+			return m.sayLocked(text, replyTo, images, stops)
 		}
 		if typ == "steer" && strings.Contains(err.Error(), "not running") {
 			// Its turn ended just before the steer arrived: a new prompt then.
