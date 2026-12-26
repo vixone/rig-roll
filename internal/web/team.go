@@ -45,7 +45,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, errors.New("The Lead's second session only sizes tasks: it may not use "+tool+"."))
 		return
 	}
-	if tool := r.PathValue("tool"); groupTool(tool) {
+	if tool := r.PathValue("tool"); groupTool(tool) && !ownSeatRemove(tool, raw) {
 		out, err := s.leadAct(f, copyName, tool, raw)
 		if err != nil {
 			fail(w, http.StatusConflict, err)
