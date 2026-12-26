@@ -128,7 +128,7 @@ func TestEachMemberStartsFreshAtItsOwnNumberAfterATurn(t *testing.T) {
 func TestEachMemberStartsFreshAtItsOwnNumberBeforeAStage(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t)
-	f := open(t, dir)
+	f := openUnswept(t, dir)
 	freshAt(t, f, "analyst", 100000)
 	freshAt(t, f, "builder", 200000)
 	f.mu.Lock()
@@ -138,7 +138,7 @@ func TestEachMemberStartsFreshAtItsOwnNumberBeforeAStage(t *testing.T) {
 	f.saveState()
 	f.mu.Unlock()
 	f.Close()
-	f = open(t, dir)
+	f = openUnswept(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the build stage", func() bool {
 		list, _ := promptsOn(t, log, taskLine)

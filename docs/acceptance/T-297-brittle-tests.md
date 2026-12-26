@@ -34,6 +34,20 @@ it asked for a compaction before the turn had let go of its member (test;
 | `F/TestALongStageGetsOneLookForEachStretch`, `F/TestNoAnswerOrAWrongFormGoesOn` | They read a second look from the Lead's queue, but the running Lead loop can take it first. | Test | `d1e0e98`: they read the Lead's prompt. |
 | `W/TestFlowUsesTheSameCosts` | The sweep at start could take sessions written for tasks that are not there. | Test | `d1e0e98`: the test's team runs no sweep. |
 
+The next run, on `40b2c52`, failed one test:
+
+| Test | Cause | At fault | Done |
+|---|---|---|---|
+| `F/TestAnOldTeamAndStateLoadAndRun` | The sweep at start could take the saved session of a task that is not there. | Test | Its team starts with no sweep (`openUnswept`). |
+
+That cause had now shown twice, so it was searched for: in a copy of the code
+the sweep at start ran before `Open` returned, and then 300 ms late, over the
+factory, web and hub packages. It found these, which save a session of T-1
+before T-1 is there. They now start with no sweep too (test):
+`F/TestAStageStartsFreshInAnAlmostFullChat`,
+`F/TestABuildStageInAFullChatGetsItsBriefInAFreshOne` and
+`F/TestEachMemberStartsFreshAtItsOwnNumberBeforeAStage`.
+
 ## Found by searching
 
 ### A turn had to still run while the test looked or acted (test)
@@ -126,5 +140,6 @@ Each had a fixed delay. Now a gate holds the turn until the test lets it go.
 
 ## Known and not fixed
 
-A message that arrives while an ending turn still holds its member can still go
-ahead of a fresh start asked for in that turn (rig-roll).
+rig-roll: a member's turn asks for a fresh start; the turn ends but has not yet
+let go of its member; a message for that member arrives now; it can be sent
+before the fresh start, so it runs on the old session.

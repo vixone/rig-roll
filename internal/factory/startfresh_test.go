@@ -36,7 +36,7 @@ func TestAStageStartsFreshInAnAlmostFullChat(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				dir := project(t, buildOnly, "builder:implement")
 				log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
-				f := open(t, dir)
+				f := openUnswept(t, dir)
 				setHandover(t, f, c.limit)
 				turn := func(text string) {
 					m := f.Member("builder-1")
@@ -64,7 +64,7 @@ func TestAStageStartsFreshInAnAlmostFullChat(t *testing.T) {
 				}
 				if restart {
 					f.Close()
-					f = open(t, dir)
+					f = openUnswept(t, dir)
 				}
 				turn("second")
 
@@ -96,13 +96,13 @@ func TestAStageStartsFreshInAnAlmostFullChat(t *testing.T) {
 func TestABuildStageInAFullChatGetsItsBriefInAFreshOne(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	log := pitest.Use(t)
-	f := open(t, dir)
+	f := openUnswept(t, dir)
 	f.mu.Lock()
 	f.st.Sessions[taskLine] = &SessionState{ID: taskLine, Tokens: DefaultHandoverAt * 9 / 10}
 	f.saveState()
 	f.mu.Unlock()
 	f.Close()
-	f = open(t, dir)
+	f = openUnswept(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the build stage", func() bool {
 		list, _ := promptsOn(t, log, taskLine)

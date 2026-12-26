@@ -27,6 +27,15 @@ func heldOpen(t *testing.T, dir string) *Factory {
 	return open(t, dir)
 }
 
+// openUnswept opens a running factory whose start sweeps nothing, for a test
+// that saves what belongs to a task that is not there yet.
+func openUnswept(t *testing.T, dir string) *Factory {
+	t.Helper()
+	f := heldOpen(t, dir)
+	f.startWork()
+	return f
+}
+
 // run starts the loops of a held factory.
 func run(f *Factory) {
 	f.engine.Add(3)
