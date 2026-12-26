@@ -66,7 +66,9 @@ func (f *Factory) checkGoal(id string) (p goalProblem, stopped bool, err error) 
 	if err != nil {
 		return p, false, err
 	}
-	p.check = f.checkBranch(id, true)
+	if p.check, err = f.checkBranch(id, true); err != nil {
+		return p, false, err
+	}
 	return p, p.check == nil && command != "", nil
 }
 

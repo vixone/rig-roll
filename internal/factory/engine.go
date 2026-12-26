@@ -429,13 +429,7 @@ func (f *Factory) drive(id string) {
 		if err != nil {
 			f.mu.Lock()
 			if it := f.items[id]; it != nil && it.Run != nil && !stoppedByHand(it) {
-				if err != errClosed && !(!isSignIn(err) && f.pieceTrouble(it, "its run stopped: "+err.Error())) {
-					f.park(it, LaneStopped, "")
-					it.Failed = true
-					it.Summary = "Stopped: " + err.Error()
-					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Press Continue to go on, or send a message about this task.", At: now()})
-					f.saveItem(it)
-				}
+				f.runStopped(it, err)
 			}
 			f.mu.Unlock()
 			return
@@ -797,13 +791,17 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			f.mu.Unlock()
 			f.changed()
-			head, _, _ := f.readyBranch(id)
+			head, _, _, err := f.readyBranch(id)
 			f.mu.Lock()
 			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the review") {
 				// Closed meanwhile (a restart): this step runs again after
 				// the restart.
 				f.mu.Unlock()
 				return false, nil
+			}
+			if err != nil {
+				f.mu.Unlock()
+				return false, err
 			}
 			f.noteReview(it, head)
 		}
@@ -1375,11 +1373,15 @@ func (f *Factory) step(id string) (bool, error) {
 			g := it.Gen
 			f.checkWords(it, "report")
 			f.mu.Unlock()
-			f.checkBranch(id, false)
+			_, err := f.checkBranch(id, false)
 			f.mu.Lock()
 			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the report") {
 				f.mu.Unlock()
 				return false, nil
+			}
+			if err != nil {
+				f.mu.Unlock()
+				return false, err
 			}
 		}
 		text, sum := f.ownReport(it)
@@ -1593,8 +1595,9 @@ func (f *Factory) step(id string) (bool, error) {
 		f.mu.Unlock()
 		rewritten := baseCommit != "" && !worktree.Contains(f.Project, branch, baseCommit)
 		check := shared
+		var lost error
 		if check == nil {
-			check = f.checkBranch(conv, true)
+			check, lost = f.checkBranch(conv, true)
 		}
 		n, files, err := worktree.Ahead(f.Project, branch, base)
 		changes, _ := worktree.Numstat(f.Project, base, branch)
@@ -1604,6 +1607,9 @@ func (f *Factory) step(id string) (bool, error) {
 			// Closed meanwhile (a restart): no card without its check;
 			// this step runs again after the restart.
 			return false, nil
+		}
+		if lost != nil {
+			return false, lost
 		}
 		if err != nil {
 			return false, err

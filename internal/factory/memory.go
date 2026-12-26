@@ -182,7 +182,10 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 	full := f.Named("This member already has 100 notes. Remove some (note_remove, or team_notes for another member).")
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
-	ns := f.Notes(member)
+	ns, err := f.ReadNotes(member)
+	if err != nil {
+		return Note{}, err
+	}
 	if len(ns) >= notesMax {
 		return Note{}, errors.New(full)
 	}
