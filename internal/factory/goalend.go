@@ -381,6 +381,11 @@ func (f *Factory) freshBase(it *Item, d *Decision) bool {
 		d.Used = false // it is done again
 		return false
 	case err == nil && !p.any():
+		if f.st.Pause != nil { // the check may end during one (pause.go)
+			d.Used = false
+			it.Summary = pauseWait + " the merge runs after Resume."
+			return false
+		}
 		return true
 	}
 	why := it.Run.Base + " moved, and it does not merge and check cleanly"

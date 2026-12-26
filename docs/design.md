@@ -3798,10 +3798,10 @@ takes it up later.
 - **What holds.** Each member finishes the command it is in and waits before
   its next command or model call (the hold of a restart, `restarthold.go`).
   No step, merge or check starts; a check under way finishes and its result is
-  kept, and a merge under way ends, with the check it needs. No turn starts by
-  itself: no look at long tasks, Backlog turn, retro, schedule, card turn or
-  handover note, and the watchdog of Merging does nothing. New tasks are taken
-  and wait.
+  kept, and a merge waits for Resume, also when its check ends in the pause.
+  No turn starts by itself: no look at long tasks, Backlog turn, retro,
+  schedule, card turn or handover note, and the watchdog of Merging does
+  nothing. New tasks are taken and wait.
 - **The Lead still answers the owner.** A turn of the Lead that the owner's
   message waits behind is set aside and given again after Resume. A message to
   any other member waits for Resume.
