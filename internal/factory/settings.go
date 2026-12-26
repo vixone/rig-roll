@@ -376,7 +376,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	}
 	if p.Auto != nil {
 		f.st.Config.Auto = *p.Auto
-		if !*p.Auto {
+		if *p.Auto {
+			f.startPlans() // goalnumbers.go
+		} else {
 			// The Lead no longer answers for the owner: its open questions
 			// go to the owner.
 			for _, it := range f.items {
