@@ -310,11 +310,11 @@ func (f *Factory) forgetBrief(m *Member) {
 	}
 }
 
-// dueBeforeSay says whether the owner's message has something to wait for: a
-// copy whose Pi is not running (a restart) with a request still to come or a
-// session over the limit.
+// dueBeforeSay says whether the owner's message has something to wait for: an
+// idle copy with a request still to come (one asked for as a turn ended), or,
+// with its Pi not running (a restart), a session over the limit.
 func (m *Member) dueBeforeSay() bool {
-	return !m.Busy() && m.running() == nil && (m.wanted() != nil || m.overThreshold())
+	return !m.Busy() && (m.wanted() != nil || m.running() == nil && m.overThreshold())
 }
 
 // doBeforeSay does it. Call with idleMu held.

@@ -109,9 +109,10 @@ func TestAMembersOwnNoteRestartsNoPi(t *testing.T) {
 			n.after("a removed note", member, false, func() error { return n.RemoveOwnNote(member, "N-2") })
 			n.after("a merged task", member, false, func() error { return n.endTask(task) })
 			p := n.after("a fresh session", member, true, func() error {
-				// A turn lets go of its member a moment after it ends.
-				waitFor(t, "a fresh session", func() bool { return n.Member(member).Fresh("the test asks") == nil })
-				return nil
+				// A turn lets go of its member a moment after it ends: asked
+				// before that, the fresh start is only noted for later.
+				settled(t, n.Factory, member)
+				return n.Member(member).Fresh("the test asks")
 			})
 			for text, want := range map[string]bool{"Run make first.": false, "The old path.": false, "Skip the slow test.": false, "## Your notes": false} {
 				if strings.Contains(p, text) != want {
