@@ -213,7 +213,22 @@ func TestAtTheCapTheReportWaitsAndNoStopsTheGoal(t *testing.T) {
 // that waits, not for a lost one.
 func notRepaired(t *testing.T, r *goalRig) {
 	t.Helper()
-	r.f.mu.Lock()
+	// The passes below run with no time between them, so a task caught
+	// between two steps would count as lost: wait until none is, and keep the
+	// lock. A lost one never passes, and the wait fails.
+	waitFor(t, "every task accounted for", func() bool {
+		r.f.mu.Lock()
+		for _, it := range r.f.items {
+			if !isTask(it) || it.Lane == "" {
+				continue
+			}
+			if ok, _ := r.f.proofOf(it); !ok {
+				r.f.mu.Unlock()
+				return false
+			}
+		}
+		return true
+	})
 	defer r.f.mu.Unlock()
 	for range 3 {
 		r.f.watchOnce()
