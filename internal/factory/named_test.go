@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"rigroll/internal/pirun"
 	"rigroll/internal/pirun/pitest"
 )
 
@@ -274,5 +275,16 @@ func TestOnlyATeamOfOneGoesByName(t *testing.T) {
 		if got := two.Named(in); got != in {
 			t.Errorf("a team: %q", got)
 		}
+	}
+}
+
+// rig-roll's guard against the owner's extensions speaks in the chat too.
+func TestATeamOfOneIsNamedWhenItsSessionIsKept(t *testing.T) {
+	f := openTeam(t, soloTeam(t, ""))
+	t.Cleanup(f.Close)
+	f.chatMember("solo").onEvent(pirun.Event{Type: "extension_ui_request", Line: []byte(`{"method":"notify","message":"rig-roll kept this member's session: an extension tried to replace or branch it."}`)})
+	want := ": rig-roll kept Solo's session: an extension tried to replace or branch it."
+	if got := notes(f); !slices.ContainsFunc(got, func(s string) bool { return strings.HasSuffix(s, want) }) {
+		t.Errorf("notes: %q", got)
 	}
 }

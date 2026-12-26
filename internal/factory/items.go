@@ -1489,6 +1489,8 @@ type MemberInfo struct {
 	// RunsOn is the line on the tab while a copy runs on a fallback model
 	// because its own is near its usage limit (fallback.go).
 	RunsOn string `json:"runsOn,omitempty"`
+	// Own are the rows of the owner's own Pi extensions (ownext.go).
+	Own []OwnRow `json:"own,omitempty"`
 	// Also is what the Lead's second session is on (aside.go).
 	Also string `json:"also,omitempty"`
 	// BuiltinSkills are those of Skills that rig-roll carries, by name, each
@@ -1548,6 +1550,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	if f.opt.TeamTools {
 		extras := extOf(f.def.Workers[r.Name]).Extras
 		info.Missing, info.Offered = f.extraMissing(extras), f.offeredRows(extras)
+		info.Own = f.ownRows(r.Name)
 	}
 	if m := f.chatMember(r.Name); m != nil && m.sess().Want != nil {
 		info.Asked = m.sess().Want.Kind

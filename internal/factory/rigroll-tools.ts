@@ -512,7 +512,7 @@ export default function (pi: any) {
 	group(
 		"team_seat",
 		"Change a seat",
-		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff, sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
+		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff (the whole list of what is off; ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on), sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
 		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "put_back"],
 		{
 			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder"),
@@ -945,6 +945,17 @@ export default function (pi: any) {
 		limitSeen(event.provider, String(event.model ?? ""), 200, headers);
 	});
 
+	// With extensions of the owner's own (ownext.go), none of them may put
+	// the member on another session: rig-roll keeps it by its id.
+	if (process.env.RIGROLL_OWN_EXTENSIONS === "1") {
+		for (const event of ["session_before_switch", "session_before_fork", "session_before_tree"]) {
+			pi.on(event, async (_event: any, ctx: any) => {
+				ctx?.ui?.notify?.("rig-roll kept this member's session: an extension tried to replace or branch it.", "warning");
+				return { cancel: true };
+			});
+		}
+	}
+
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async () => {
 		try {
@@ -954,7 +965,8 @@ export default function (pi: any) {
 				name: String(t.name ?? ""),
 				description: String(t.description ?? ""),
 				parameters: t.parameters ? JSON.stringify(t.parameters) : "",
-				source: String(t.sourceInfo?.source ?? t.source ?? ""),
+				// "rigroll" is the page's Team group, not an extension's.
+				source: String(t.sourceInfo?.path ?? "").endsWith("rigroll-tools.ts") ? "rigroll" : String(t.sourceInfo?.source ?? t.source ?? ""),
 			}));
 			await call("tools", { tools: all });
 		} catch {

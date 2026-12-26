@@ -175,6 +175,7 @@ button.sb-grp:hover{color:var(--ink)}
 .steps-live{list-style:none;margin:0;padding:9px 12px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--soft)}
 .tm-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:12px 8px 0;border-top:1px solid var(--line);color:var(--mute)}
 .tm-foot>div{display:flex;justify-content:space-between;gap:8px}
+.tm-parts{display:flex;flex-direction:column;gap:1px}.tm-parts h2{display:flex;justify-content:space-between;padding:0 8px 4px}
 .lnk{padding:0;border:0;background:transparent;color:var(--accent);font-size:inherit;text-align:left;text-decoration:none}.lnk:hover{color:var(--accent2);text-decoration:underline;text-underline-offset:2px}
 .ibtn{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;flex:none;box-sizing:border-box;border:1px solid var(--line2);border-radius:7px;background:transparent;color:var(--soft)}
 .ibtn:hover,.ibtn[aria-expanded=true]{border-color:var(--edge2);color:var(--ink)}
@@ -3173,8 +3174,8 @@ const PARTS_SHOWN = 6;
 function seatParts(mem) {
   if (!mem || mem.lead || !mem.name) return null;
   const all = lineOrder(itemsOf(mem.name)), shown = S.partsAll ? all : all.slice(0, PARTS_SHOWN), lk = memberLook(mem);
-  return h('section', { class: 'tm-parts', id: 'seat-parts', 'aria-label': mem.displayName + ': ' + lk.list, style: 'display: flex; flex-direction: column; gap: 1px' },
-    h('h2', { style: 'display: flex; justify-content: space-between; padding: 0 8px 4px' }, h('span', null, mem.displayName + ': ' + lk.list.toLowerCase()), h('span', { class: 'mono', style: 'font-size: 11px; font-weight: 400; color: var(--mute)' }, String(all.length))),
+  return h('section', { class: 'tm-parts', id: 'seat-parts', 'aria-label': mem.displayName + ': ' + lk.list },
+    h('h2', null, h('span', null, mem.displayName + ': ' + lk.list.toLowerCase()), h('span', { class: 'mono', style: 'font-size: 11px; font-weight: 400; color: var(--mute)' }, String(all.length))),
     all.length ? null : h('p', { class: 'sb-note' }, 'A part shows here when the Lead hands ' + mem.displayName + ' one.'),
     shown.map((it) => h('button', { class: 'sb-row', type: 'button', 'data-part': it.id, title: it.title + '\n' + slOf(it)[0], 'aria-current': S.mode === 'tasks' && it.id === curOpenId() ? 'page' : null, onclick: () => openItem(it.member, it.id) },
       glyph(waitsOnYou(it) ? 'wait' : it.state === 'done' ? 'done' : 'going'), h('span', { class: 'mono sb-id', style: 'width: auto' }, it.id), h('span', { class: 'ellip', style: 'flex: 1; min-width: 0' }, it.title.replace(/^\w+ for /, '')))),
@@ -5323,6 +5324,25 @@ function offeredRow(r, p) {
     r.ready && r.state !== 'failed' && S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; overflow-wrap: anywhere; color: ' + (r.state === 'failed' ? 'var(--you)' : 'var(--soft)') }, r.text),
     open && p.tools.length ? p.list(p.tools, true) : null); // wide: the box is narrower than the page
 }
+// ownRow is one of the owner's own Pi extensions (ownext.go) on a member's
+// Tools and skills page: a row as offeredRow's, with a switch that is off
+// until he turns it on for this member. p is the member's page: name, color,
+// list, the extension's tools and set, which switches it.
+function ownRow(r, p) {
+  const key = 'own:' + r.id, open = !!(S.openTools || {})[key], n = p.tools.filter((t) => p.isOn(t)).length;
+  return h('div', { class: 'offered', 'data-own': r.id, style: 'display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid ' + (r.fault ? 'var(--you-edge)' : 'var(--line)') + '; border-radius: 8px; background: var(--card)' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px' },
+      h('div', { style: 'display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0' },
+        h('span', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px' },
+          h('span', { style: 'font-size: 13px; min-width: 0; overflow-wrap: anywhere; color: ' + (r.on ? p.color : 'var(--mute)') }, r.name),
+          p.tools.length ? h('button', { class: 'hv', type: 'button', id: 'tools-' + key, 'aria-expanded': String(open), 'aria-label': 'Tools of ' + r.name + ': ' + n + ' of ' + p.tools.length + ' on', onclick: () => { S.openTools = Object.assign({}, S.openTools, { [key]: !open }); render(); }, style: 'display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--edge); background: transparent; font-size: 12px; color: var(--soft)' },
+            'Tools: ' + n + ' of ' + p.tools.length + ' on', icon(open ? I.down : I.chev, 12)) : null),
+        h('span', { class: 'offered-from', style: 'font-size: 12px; color: var(--mute); overflow-wrap: anywhere' }, r.from)),
+      h('button', { class: 'swbtn', id: 'sw-' + key, role: 'switch', 'aria-checked': String(r.on), 'aria-label': r.name, onclick: () => p.set(!r.on) }, h('span', { class: 'tgl' }, h('i')))),
+    r.fault ? h('span', { class: 'own-fault', style: 'font-size: 13px; overflow-wrap: anywhere; color: var(--you)' }, r.fault) : null,
+    r.on && !r.fault && !p.tools.length ? h('span', { style: 'font-size: 13px; color: var(--soft)' }, r.tools ? 'It brings no tools.' : 'Its tools show after ' + p.name + '\'s next start.') : null,
+    open && p.tools.length ? p.list(p.tools, true) : null);
+}
 async function changeOffered(r) {
   const remove = r.state === 'installed';
   try {
@@ -5339,7 +5359,9 @@ function setTools(mem) {
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
   const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with the impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
-  const other = (t) => TEAM.indexOf(t.name) < 0 && !TEST[t.name];
+  // rig-roll says which tools are its own; TEAM is for a list saved before that.
+  const team = (t) => t.source === 'rigroll' || TEAM.indexOf(t.name) >= 0;
+  const other = (t) => !team(t) && !TEST[t.name];
   // A package's tools show with its row (offeredRow), not as tiles, also
   // those Pi has not turned on; only what Pi reported has parameters.
   const offered = mem.offered || [];
@@ -5348,21 +5370,29 @@ function setTools(mem) {
     const t = (mem.tools || []).find((x) => x.name === name);
     return Object.assign(t ? asRow(t) : { key: name, name: name, params: '' }, { what: TEST[name], why: off.indexOf('extra:' + r.extra) >= 0 ? 'Switched off with ' + r.title : '' });
   }) }));
+  // The owner's own extensions: their tools too show with their rows.
+  const own = mem.own || [];
+  const ownTools = own.reduce((a, r) => a.concat(r.tools || []), []);
+  const mine = own.map((r) => ({ row: r, tools: (r.on && r.tools || []).map((name) => {
+    const t = (mem.tools || []).find((x) => x.name === name);
+    return Object.assign(t ? asRow(t) : { key: name, name: name, params: '' }, { what: (t && t.description) || 'A tool of ' + r.name + '.' });
+  }) }));
+  const setOwn = (id, on) => { const now = own.filter((r) => r.on && r.id !== id).map((r) => r.id); patchMember(mem.name, { extensions: on ? now.concat([id]) : now }, 'Applies from the next message.'); };
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
-  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name] && pkg.indexOf(t.name) < 0).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
+  const groups = [['Coding', coding], ['Team', rep.filter((t) => team(t) && !TEST[t.name]).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name] && pkg.indexOf(t.name) < 0).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t) && ownTools.indexOf(t.name) < 0).map(asRow)]];
   const built = mem.builtinSkills || {};
   const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.' }));
   const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
   // Impeccable comes with mock pages and is not loaded without them.
   const mock = offered.find((r) => r.extra === 'design');
   if (mock) skills.filter((t) => t.name === 'impeccable').forEach((t) => { t.why = off.indexOf('extra:design') >= 0 ? 'Off with ' + mock.title + '.' : off.indexOf('design') >= 0 ? 'Off while the design tool is off.' : ''; });
-  const all = groups.concat(packs.map((p) => [p.row.title, p.tools])).reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
+  const all = groups.concat(packs.concat(mine).map((p) => ['', p.tools])).reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
   const isOn = (t) => off.indexOf(t.key) < 0 && !t.why;
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => h('button', { class: 'swbtn', role: 'switch', 'aria-checked': String(isOn(t)), 'aria-label': t.name, disabled: !!t.why, title: t.why || null, onclick: () => toggle(t.key) }, h('span', { class: 'tgl' }, h('i')));
   const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (isOn(t) ? lk.color : 'var(--mute)') }, t.name);
   const head = (title) => h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: var(--pop); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute)' }, title);
-  const list = (ts, wide) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(' + (wide ? 220 : 190) + 'px, 1fr)); gap: 8px' },
+  const list = (ts, wide) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(' + (wide ? 220 : 190) + 'px, 100%), 1fr)); gap: 8px' },
     ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' }, nameOf(t), sw(t))))
     : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' },
       h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
@@ -5375,6 +5405,9 @@ function setTools(mem) {
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]) }, x[1])))),
     skillsGroup(mem, skills.concat(added), off, sw, lk),
     groups.filter((g) => g[1].length || g[0] === 'Extras' && offered.length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), g[0] === 'Extras' ? packs.map((p) => offeredRow(p.row, { name: mem.displayName, color: lk.color, off: off, isOn: isOn, sw: sw, list: list, tools: p.tools })) : null, g[1].length ? list(g[1]) : null)),
+    own.length ? h('div', { id: 'own-group', style: 'display: flex; flex-direction: column; gap: 8px' }, head('Your Pi extensions'),
+      h('span', { style: 'font-size: 13px; color: var(--soft)' }, 'An extension is a program that runs with your rights, and can ' + (theLead() === 'the Lead' ? 'give a member that only reads a tool that writes.' : 'add tools that write.')),
+      mine.map((p) => ownRow(p.row, { name: mem.displayName, color: lk.color, isOn: isOn, list: list, tools: p.tools, set: (on) => setOwn(p.row.id, on) }))) : null,
     rep.length ? null : h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
 }
 // skillsGroup is the Skills group of a member's Tools and skills page: the

@@ -1182,7 +1182,32 @@ settings, extensions or packages.
 - **Extra skills, extensions and MCP servers** come in only through the
   factory's own settings (passed as `--skill` and `-e`), so a factory behaves
   the same wherever it is imported. Pi is always started with `--no-skills`,
-  so a skill nobody chose never loads (T-165).
+  so a skill nobody chose never loads (T-165). The one exception is below.
+- **The owner's own extensions (T-287).** The owner can switch on, per
+  member, an extension his own Pi loads for every project: a package in the
+  `settings.json` of his Pi folder (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`),
+  or a file or folder in its `extensions` folder. All are off at first, and
+  only he switches one on; the Lead can switch one off. rig-roll only reads
+  that folder (`internal/offered/own.go`). Of a package only the extension
+  files are loaded, with `-e` after rig-roll's own, not its skills;
+  pi-web-access and pi-impeccable stay under Extras. An extension runs with
+  the owner's rights.
+  - **A short probe first.** `--tools` hides a tool it does not name, and a
+    `-e` file that does not load ends Pi at start. So before a member's
+    start a Pi with `--no-session` loads the same files and reports their
+    tools. One Pi names on stderr is left out and its row says why; a member
+    with a fixed list gets the others' tool names in the list. Tools an
+    extension registers after the session starts are not in it.
+  - **The session is rig-roll's.** With one of them on, rig-roll's tools
+    cancel every switch, fork and tree move an extension asks for. A summary
+    rig-roll did not ask for cannot be stopped (Pi ends the turn first), so
+    the member's extensions are switched off, the rows say why, and the
+    member is asked to go on. pi-toolkit's own compaction is off
+    (`OPS_BUDGET_DISABLED`).
+  - **Nothing stops the work.** A question to the person at the screen is
+    turned down, as for any extension. One that is not on this computer
+    (another computer, a server, Docker), does not load or takes Pi down
+    is left out or switched off, and its row says so.
 
 ### 4.9 Tidy-up: an ended task leaves nothing behind (T-156, build T1)
 
@@ -2058,6 +2083,14 @@ on too, each with its switch. A package switched off is stored as
 `extra:<id>` in toolsOff, with the single switches kept beside it; the
 member's Pi then starts without its extension, its tools and, for mock pages,
 impeccable.
+
+**Your Pi extensions (T-287, 4.8).** A group with one row for each, under
+one line: an extension is a program that runs with your rights, and can give
+a member that only reads a tool that writes. A row has its name, where it
+comes from, a switch for this member (off at first) and, once the member has
+started with it, its tools, opened and switched as a package's are. What is
+wrong with one is said on its row. The ones on are `extensions` in the
+member's state; `ext:<id>` in toolsOff switches one off and is not kept.
 
 **Skills (T-165; shipped-skills design §9, "As built").** The Skills group is
 always there and ends with "Add a skill": a box takes a skills.sh page,
