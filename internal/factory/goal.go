@@ -45,6 +45,10 @@ type Goal struct {
 	// answered about them; Words what they said for the Lead (trouble.go).
 	Asked int    `json:"asked,omitempty"`
 	Words string `json:"words,omitempty"`
+	// Still is the last standstill of a handed goal, and clock counts
+	// towards the next (goalprogress.go).
+	Still *Standstill `json:"still,omitempty"`
+	clock stillClock
 }
 
 // Piece is one part of a goal. Task is its task, once the owner said Yes.
