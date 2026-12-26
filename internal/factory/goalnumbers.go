@@ -32,24 +32,35 @@ type PlanSaid struct {
 
 const saidLimit = 80 // characters of the quoted words
 
-// goalTexts is what the owner asked for in a goal, whether by the task, by his
-// own words on an earlier plan or by what he wrote on the task since. A handed
-// goal's words are the giving team's.
+// goalTexts is what the owner asked for in a goal: the task, what he wrote on
+// it and his own words on an earlier plan. A handed goal's words are the
+// giving team's.
 func goalTexts(it *Item) []string {
 	texts := []string{it.Run.Request}
+	for _, b := range it.Blocks {
+		if b.Who == "you" {
+			texts = append(texts, b.Text)
+		}
+	}
 	for _, d := range it.Decisions {
 		if d.Kind == "plan" && d.Answer == "other" && !d.Auto {
 			texts = append(texts, d.Text)
 		}
 	}
-	for _, note := range it.Run.Notes {
-		for _, start := range []string{"The owner says:\n", "The owner now says:\n"} {
-			if words, ok := strings.CutPrefix(note, start); ok {
-				texts = append(texts, words)
-			}
+	return texts
+}
+
+// unreadWords are the owner's messages about a goal that the Lead has not had
+// yet: they wait for its running turn to end, and in auto mode the plan would
+// start before it read them. Call with f.mu held.
+func (f *Factory) unreadWords(task string) []string {
+	var words []string
+	for _, t := range f.st.LeadQueue {
+		if t.Task == task && t.Kind == "owner" && !t.Running {
+			words = append(words, t.Prompt)
 		}
 	}
-	return texts
+	return words
 }
 
 // planNumbers are the numbers the plan of a goal proposes, and the lines of

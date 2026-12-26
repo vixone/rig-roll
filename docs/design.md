@@ -1560,7 +1560,8 @@ cannot be handed over.
    - **Numbers the goal names** (`goalnumbers.go`). `goal_split` takes
      `workers` and `cap`, each a number with the words of the goal it comes
      from: the task's text, the owner's words on an earlier plan and what he
-     wrote on the task since. rig-roll refuses a split whose words are not
+     wrote on the task since. A message sent while the Lead splits reaches it
+     in the split's answer. rig-roll refuses a split whose words are not
      there or do not name that number (cap 0: they say there is none), so no
      goal runs without a cap unless its words say so or somebody answers the
      card that way. The workers never go above the highest number of copies
@@ -1763,7 +1764,7 @@ Every member has a list in the left pane. In slice 1:
 `items/<id>.json`:
 
 A goal (5.1) is a task that also has `goal`: its pieces (`key`, `title`,
-`what`, `done`, `files`, `needs`, and `task` once the owner said Yes),
+`what`, `done`, `files`, `needs`, and `task` once the plan has its Yes),
 `workers` and `cap`. Each piece's task has `partOf`, the goal's id, and the
 goal `needs` all of them. The plan card (`kind` `plan`) carries the two
 numbers as `plan`. `goal.firstCap` keeps the plan card's cap, `goalSpent`

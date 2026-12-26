@@ -2,6 +2,7 @@ package factory
 
 import (
 	"math"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -260,4 +261,68 @@ func TestANumberNeedsWordsThatNameIt(t *testing.T) {
 	if err := checkSaid([]string{"cap $0.50"}, true, SaidNumber{0, "cap $0"}); err == nil {
 		t.Error("cap $0 cut out of $0.50 was taken for no cap")
 	}
+}
+
+// A message on the goal is the owner's words too. One sent while the Lead
+// splits waits for that turn to end, so the split's reply tells it.
+func TestAMessageOnTheGoalCountsAsItsWords(t *testing.T) {
+	g, rule := splitGate(t)
+	pitest.Use(t, rule, everyBuildHeld(t))
+	f := open(t, goalProject(t))
+	autoSwitch(t, f, true)
+	f.Say("lead", "Build the whole thing", "")
+	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	if _, err := f.Say("lead", "Cap it at $20.", "T-1"); err != nil {
+		t.Fatal(err)
+	}
+	said, err := f.GoalSplit("lead", "", []Piece{pc(1)})
+	if err != nil || !strings.Contains(said, "Cap it at $20.") || !strings.Contains(said, "goal_split again") {
+		t.Fatalf("the split's reply does not tell the message: %q %v", said, err)
+	}
+	if _, err := f.GoalSplit("lead", "", []Piece{pc(1)}, PlanSaid{Cap: &SaidNumber{20, "Cap it at $20"}}); err != nil {
+		t.Fatal(err)
+	}
+	g.Next()
+	if d := startedByItself(t, f); d.Plan.Cap != 20 {
+		t.Fatalf("plan numbers %+v", d.Plan)
+	}
+}
+
+func TestInAutoModeASpentOrStuckGoalStillAsks(t *testing.T) {
+	stillAsks := func(t *testing.T, r *goalRig, kind string) {
+		t.Helper()
+		if d := r.card(kind); d.Auto || d.To != "" {
+			t.Errorf("the %s card: auto %v, held for %q", kind, d.Auto, d.To)
+		}
+	}
+	t.Run("cap", func(t *testing.T) {
+		g, rules := costly(t, 1.5, 0)
+		r := cappedGoal(t, 1, 2, rules, 1, pc(1), pc(2))
+		autoSwitch(t, r.f, true)
+		r.waitSaid("Add p1 part", 1)
+		g[0].Open()
+		stillAsks(t, r, "cap")
+	})
+	t.Run("paused", func(t *testing.T) {
+		gate := filepath.Join(t.TempDir(), "gate")
+		rules, pieces := eight(3, gate)
+		r, _ := troubled(t, "true", rules, pieces...)
+		autoSwitch(t, r.f, true)
+		for _, n := range []string{"1", "2", "3"} {
+			openGate(t, gate+n)
+		}
+		stillAsks(t, r, "pieces")
+	})
+	t.Run("failed end", func(t *testing.T) {
+		g := pitest.NewGate(t)
+		rules := append([]pitest.Rule{reportRule,
+			{Match: "The end of this goal failed", Reply: "Only the owner can settle it."},
+			{Match: "Fix the end of", Reply: "No idea."},
+		}, parts(1, g.File)...)
+		r := startGoal(t, goalsBlueprint, "test ! -f bad.txt", rules, pc(1))
+		autoSwitch(t, r.f, true)
+		r.onMain("bad.txt", "bad\n")
+		g.Open()
+		stillAsks(t, r, "goal")
+	})
 }

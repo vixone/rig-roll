@@ -50,7 +50,7 @@ type Goal struct {
 	Words string `json:"words,omitempty"`
 }
 
-// Piece is one part of a goal. Task is its task, once the owner said Yes.
+// Piece is one part of a goal. Task is its task, once the plan has its Yes.
 type Piece struct {
 	Key   string   `json:"key"`
 	Title string   `json:"title"`
@@ -129,7 +129,7 @@ func (f *Factory) isGoal(it *Item) bool {
 	return it.Goal != nil || it.Branch == "" && f.def.Goals && f.leadLike() && f.implementStage() != nil
 }
 
-// released says whether the owner said Yes and the pieces are tasks.
+// released says whether the plan has its Yes and the pieces are tasks.
 func released(it *Item) bool {
 	return it.Goal != nil && len(it.Goal.Pieces) > 0 && it.Goal.Pieces[0].Task != ""
 }
@@ -209,7 +209,11 @@ func (f *Factory) GoalSplit(member, task string, pieces []Piece, said ...PlanSai
 		next = "Auto mode is on, so rig-roll starts them when you end your turn."
 	}
 	reply := append([]string{fmt.Sprintf("Filed %d pieces of %s. %s", len(clean), task, next)}, lines...)
-	return strings.Join(append(reply, line), " "), nil
+	reply = append(reply, line)
+	if words := f.unreadWords(task); len(words) > 0 {
+		reply = append(reply, "The owner wrote while you split it. Unless your split takes this in already, call goal_split again before you end your turn:\n"+strings.Join(words, "\n"))
+	}
+	return strings.Join(reply, " "), nil
 }
 
 // checkSplit reads the Lead's pieces: each complete, the needs known and
