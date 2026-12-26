@@ -22,13 +22,15 @@ func (h *Hub) ChatTeams() []chat.Team {
 	return out
 }
 
-// SayOutside gives a team's Lead the owner's words from the phone.
-func (h *Hub) SayOutside(team, text, ref string) (bool, error) {
+// SayOutside gives a team's Lead the owner's words from the phone, with the
+// message they answer, quoted.
+func (h *Hub) SayOutside(team, text, quote, ref string) (bool, error) {
 	f := h.Factory(team)
 	if f == nil {
 		return false, errNoTeam
 	}
-	return f.SayOutside(text, ref)
+	waits, _, err := f.SayQuoted(text, quote, ref, nil)
+	return waits, err
 }
 
 // OutsideReplies are a team's answers that have not gone back to the phone.
@@ -127,6 +129,15 @@ func (h *Hub) CardEnd(team, item, card string) (string, bool) {
 		return "", true
 	}
 	return f.PhoneCardEnd(item, card)
+}
+
+// CardQuestion is what a card asks, "" when it is no longer kept.
+func (h *Hub) CardQuestion(team, item, card string) string {
+	f, _ := h.cardsOf(team)
+	if f == nil {
+		return ""
+	}
+	return f.PhoneCardQuestion(item, card)
 }
 
 // AnswerCard answers a card as the page does.
