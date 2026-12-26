@@ -1,0 +1,524 @@
+{
+ "entries": [
+  {
+   "team": "solo",
+   "job": "rounding",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.2174336,
+   "secs": 62.670403167,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "rounding",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.21536939999999996,
+   "secs": 58.477538333,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "rounding",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.417509,
+   "secs": 99.020973833,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "analyst anthropic/claude-sonnet-5-6 medium",
+    "builder anthropic/claude-sonnet-5-6 medium",
+    "reviewer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "rounding",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.3912429,
+   "secs": 97.904935917,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "analyst anthropic/claude-sonnet-5-6 medium",
+    "builder anthropic/claude-sonnet-5-6 medium",
+    "reviewer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "search",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.12587939999999997,
+   "secs": 48.060199666,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "search",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.11651020000000001,
+   "secs": 48.322875875,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "search",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.2700985,
+   "secs": 93.421585709,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "analyst anthropic/claude-sonnet-5-6 medium",
+    "builder anthropic/claude-sonnet-5-6 medium",
+    "reviewer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "search",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.2497351,
+   "secs": 87.665305042,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "analyst anthropic/claude-sonnet-5-6 medium",
+    "builder anthropic/claude-sonnet-5-6 medium",
+    "reviewer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "rounding",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.16925079999999998,
+   "secs": 57.748485958,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "rounding",
+   "arm": "new",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.181904,
+   "secs": 62.311246583,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "rounding",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.3128554,
+   "secs": 97.578365833,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "analyst anthropic/claude-sonnet-5-6 medium",
+    "builder anthropic/claude-sonnet-5-6 medium",
+    "reviewer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "rounding",
+   "arm": "new",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.303265,
+   "secs": 97.336599125,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "analyst anthropic/claude-sonnet-5-6 medium",
+    "builder anthropic/claude-sonnet-5-6 medium",
+    "reviewer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "search",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.12821539999999998,
+   "secs": 47.008402334,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "search",
+   "arm": "new",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.1321604,
+   "secs": 51.985220667,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "search",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.27180119999999997,
+   "secs": 86.98449525,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "analyst anthropic/claude-sonnet-5-6 medium",
+    "builder anthropic/claude-sonnet-5-6 medium",
+    "reviewer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "search",
+   "arm": "new",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.2310312,
+   "secs": 87.718673834,
+   "base": "1e11d481",
+   "head": "8cedde64",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "analyst anthropic/claude-sonnet-5-6 medium",
+    "builder anthropic/claude-sonnet-5-6 medium",
+    "reviewer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock, discount codes and customers\"",
+   "cost": 0.095524,
+   "secs": 18.008659875,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock, discount codes and customers added\"",
+   "cost": 0.0778252,
+   "secs": 18.177733375,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "independent",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "4 tasks: T-1 \"Add three things to the shop, each in new files of its ow...\" needs T-2 T-3 T-4 [p1 needs []] [p2 needs []] [p3 needs []]; T-2 \"Tasks: stock book with CSV\"; T-3 \"Tasks: discount codes with expiry\"; T-4 \"Tasks: customer address book with JSON\"",
+   "cost": 0.25753,
+   "secs": 34.511301208,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "independent",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "4 tasks: T-1 \"Add three things to the shop, each in new files of its ow...\" needs T-2 T-3 T-4 [p1 needs []] [p2 needs []] [p3 needs []]; T-2 \"Stock: a stock book with CSV save and load\"; T-3 \"Discounts: percent and fixed codes with expiry\"; T-4 \"Customers: an address book with JSON save and load\"",
+   "cost": 0.2345606,
+   "secs": 34.555321042,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.1054544,
+   "secs": 18.658066333,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: each has its own currency\"",
+   "cost": 0.091972,
+   "secs": 20.733089958,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "groundwork",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "7 tasks: T-1 \"The shop will sell in more than euros. Add a currency typ...\" needs T-3 T-4 T-5 T-6 T-7 [p1 needs []] [p2 needs [p1]] [p3 needs [p1]] [p4 needs [p1]] [p5 needs [p2 p3 p4]]; T-2 \"Tasks: prices round to the right cent\"; T-3 \"Tasks: orders have a currency and rates load\"; T-4 \"Tasks: invoice shows currency and euro total\" needs T-3; T-5 \"Tasks: sales report totals in euros\" needs T-3; T-6 \"Tasks: CSV keeps each order's currency\" needs T-3; T-7 \"Docs: README explains currencies and rates\" needs T-4 T-5 T-6",
+   "cost": 0.25435260000000004,
+   "secs": 60.915028792,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "groundwork",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "6 tasks: T-1 \"The shop will sell in more than euros. Add a currency typ...\" needs T-2 T-3 T-4 T-5 T-6 [p1 needs []] [p2 needs [p1]] [p3 needs [p1]] [p4 needs [p1]] [p5 needs [p2 p3 p4]]; T-2 \"Currency type, rates from JSON, order currency\"; T-3 \"Invoice in the order's currency plus euro total\" needs T-2; T-4 \"Sales report in euros with currency subtotals\" needs T-2; T-5 \"CSV keeps each order's currency, old files load\" needs T-2; T-6 \"README and a test of the whole currency flow\" needs T-3 T-4 T-5",
+   "cost": 0.23226960000000002,
+   "secs": 58.458004625,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock, discount codes and customers\"",
+   "cost": 0.09267899999999998,
+   "secs": 14.511659833,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "new",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock, discount codes and customers\"",
+   "cost": 0.078194,
+   "secs": 16.921879,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "independent",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "4 tasks: T-1 \"Add three things to the shop, each in new files of its ow...\" needs T-2 T-3 T-4 [p1 needs []] [p2 needs []] [p3 needs []]; T-2 \"Tasks: Stock book with tests and CSV\"; T-3 \"Tasks: Discount codes with expiry and tests\"; T-4 \"Tasks: Customer address book with tests and JSON\"",
+   "cost": 0.1705888,
+   "secs": 34.545874208,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "independent",
+   "arm": "new",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "5 tasks: T-1 \"Add three things to the shop, each in new files of its ow...\" needs T-2 T-3 T-4 T-5 [p1 needs []] [p2 needs []] [p3 needs []] [p4 needs [p1 p2 p3]]; T-2 \"Stock: a stock book with CSV save and load\"; T-3 \"Discounts: percent and fixed codes with expiry\"; T-4 \"Customers: an address book with JSON save and load\"; T-5 \"Docs: README lists the three new files\" needs T-2 T-3 T-4",
+   "cost": 0.146695,
+   "secs": 33.950051666,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.1125728,
+   "secs": 19.905412167,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "new",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.0881778,
+   "secs": 20.671710875,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "groundwork",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "6 tasks: T-1 \"The shop will sell in more than euros. Add a currency typ...\" needs T-2 T-3 T-4 T-5 T-6 [p1 needs []] [p2 needs [p1]] [p3 needs [p1]] [p4 needs [p1]] [p5 needs [p2 p3 p4]]; T-2 \"Currency type, rates from JSON, order currency\"; T-3 \"Invoice in the order's currency, plus euros\" needs T-2; T-4 \"Sales report in euros with currency subtotals\" needs T-2; T-5 \"CSV keeps each order's currency, old files load\" needs T-2; T-6 \"README and a test of the whole currency path\" needs T-3 T-4 T-5",
+   "cost": 0.23259239999999998,
+   "secs": 51.567278334,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "groundwork",
+   "arm": "new",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "7 tasks: T-1 \"The shop will sell in more than euros. Add a currency typ...\" needs T-2 T-3 T-4 T-5 T-6 T-7 [p1 needs []] [p2 needs [p1]] [p3 needs [p1]] [p4 needs [p1]] [p5 needs [p1]] [p6 needs [p2 p3 p4 p5]]; T-2 \"Orders: every order has a currency\"; T-3 \"Rates: load from a JSON file\" needs T-2; T-4 \"CSV: export and import keep the currency\" needs T-2; T-5 \"Invoice: order's currency and euro total\" needs T-2; T-6 \"Report: euro total, subtotal per currency\" needs T-2; T-7 \"Docs: README covers currencies\" needs T-3 T-4 T-5 T-6",
+   "cost": 0.2199276,
+   "secs": 56.055553917,
+   "base": "1e11d481",
+   "head": "2d2a581d",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  }
+ ]
+}

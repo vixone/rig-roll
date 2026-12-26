@@ -100,3 +100,33 @@ together" kept all three independent parts in one task, also for `workers`: a
 Lead judges a part "a few minutes of building". "A few lines are not big enough"
 kept the currency request whole. What works is judging a part by whether it has
 files of its own.
+
+## Prompts say each rule once (T-356)
+
+The old arm is rig-roll as built from `1e11d481`, the new one as built from the
+branch, where each rule stands once across the prompt, the role file and the
+tool descriptions. The Lead ran Claude Opus 5.6 at medium. All runs are in
+`t356ledger.json`; they cost $6.23.
+
+Jobs run to the merge (`-teams solo,starter -jobs rounding,search -rounds 2`):
+
+| Team | Prompts | Jobs right | A run |
+|---|---|---|---|
+| solo | old | 4 of 4 | $0.16 |
+| solo | new | 4 of 4 | $0.16 |
+| starter | old | 4 of 4 | $0.32 |
+| starter | new | 4 of 4 | $0.29 |
+
+The Lead's first turn only (`-split -teams starter,swarm -jobs
+independent,groundwork -arms old,new -rounds 2`):
+
+- starter: one task for the whole job in all 8 runs, old and new.
+- swarm, independent: old 3 and 3 pieces side by side; new 3, and 3 with a
+  last piece for the README, as the split rules ask of shared documents.
+- swarm, groundwork: old 5 pieces both times (1, 3, 1 side by side); new 5
+  (1, 3, 1) and 6 (1, 4, 1).
+- No split was refused.
+
+The new text did no worse in any of these. It is a small sample, and it tries
+neither the debug and research teams, nor the factory/ team, a goal in
+trouble, a crew, mocks or schedules.
