@@ -4560,8 +4560,9 @@ function filesBox(dec, it) {
   const open = S.openFiles || (S.openFiles = {});
   return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
     h('span', { style: 'font-size: 12px; font-weight: 600; color: var(--mute)' }, 'Changed files'),
-    dec.files.map((f) => { const key = dec.id + ':' + f.path; return h('details', { 'data-held': true, open: !!open[key], ontoggle: (ev) => { if (!!open[key] === ev.target.open) return; open[key] = ev.target.open; if (ev.target.open) { load(); render(); } }, style: 'border: 1px solid var(--line); border-radius: 8px; background: var(--bg)' },
-      h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px' },
+    dec.files.map((f) => { const key = dec.id + ':' + f.path; return h('details', { 'data-held': true, open: !!open[key], style: 'border: 1px solid var(--line); border-radius: 8px; background: var(--bg)' },
+      // The click opens it, not toggle: a redraw can run between the two.
+      h('summary', { class: 'mono', onclick: (ev) => { ev.preventDefault(); open[key] = !open[key]; if (open[key]) load(); render(); }, style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px' },
         icon(I.chev, 12, { sw: '2.4' }), h('span', { style: 'flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink)' }, f.path),
         f.binary ? h('span', { style: 'color: var(--mute)' }, 'binary') : [h('span', { style: 'color: var(--ok)' }, '+' + f.added), h('span', { style: 'color: var(--bad)' }, '−' + f.removed)]),
       open[key] ? h('pre', { class: 'mono', style: 'margin: 0; padding: 8px 10px; max-height: 420px; overflow: auto; font-size: 12px; border-top: 1px solid var(--line)' }, patchOf(f.path).split('\n').map(line)) : null); }));

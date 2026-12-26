@@ -97,11 +97,11 @@ const render = () => { renders++; };
 const api = async () => ({ files: ['a.go', 'b.go'].map((path) => ({ path, patch: build + ' ' + path })) });
 const card = (id) => ({ id, files: [{ path: 'a.go', added: 1, removed: 0 }, { path: 'b.go', added: 1, removed: 0 }] });
 const tick = () => new Promise((r) => setImmediate(r));
-// As the browser does it: the row opens itself, and only a render redraws.
+// The row's own click: only a render redraws.
 const openRow = async (dec, i) => {
   const tree = () => filesBox(dec, { id: 'T-1' });
   const before = renders;
-  all(tree(), (n) => n.tag === 'details')[i].props.ontoggle({ target: { open: true } });
+  all(tree(), (n) => n.tag === 'summary')[i].props.onclick({ preventDefault: () => {} });
   await tick();
   if (renders === before) return 'not drawn again';
   return text(all(all(tree(), (n) => n.tag === 'details')[i], (n) => n.tag === 'pre')[0]);
@@ -119,8 +119,8 @@ const openRow = async (dec, i) => {
 	}
 }
 
-// A new card drawn over the old one has its rows closed: none is left open
-// and empty, so the first click on a row shows its changes.
+// A click on a file row holds though the page redraws at once, and a new card
+// drawn over the old one has its rows closed: none is left open and empty.
 func TestANewMergeCardDrawnOverTheOldHasNoOpenEmptyRow(t *testing.T) {
 	src := pageScript(t)
 	js := `
@@ -147,12 +147,18 @@ const page = draw(), render = () => morph(page, draw());
 const rows = () => page.childNodes.filter((n) => n.nodeName === 'DETAILS');
 const words = (n) => n.nodeType === 3 ? n.data : n.childNodes.map(words).join('');
 const look = () => rows().map((r) => (r.hasAttribute('open') ? 'open:' : 'closed:') + r.childNodes.filter((n) => n.nodeName === 'PRE').map(words).join('')).join(' ');
-// As the browser does it: the row opens or closes itself, then says so.
+// As the browser does it: the click, then, unless the page took it over, the
+// row opens or closes itself and says so later. A redraw that was waiting (a
+// member's words arriving) runs in between.
 const click = async (i) => {
-  const r = rows()[i], open = !r.hasAttribute('open');
-  if (open) r.setAttribute('open', ''); else r.removeAttribute('open');
-  r.__on.toggle({ target: { open } });
+  const r = rows()[i], summary = r.childNodes.find((n) => n.nodeName === 'SUMMARY');
+  let taken = false;
+  if (summary.__on && summary.__on.click) summary.__on.click({ preventDefault: () => { taken = true; } });
+  if (!taken) { if (r.hasAttribute('open')) r.removeAttribute('open'); else r.setAttribute('open', ''); }
+  render();
+  if (r.__on && r.__on.toggle) r.__on.toggle({ target: { open: r.hasAttribute('open') } });
   await new Promise((done) => setImmediate(done));
+  render();
 };
 (async () => {
   await click(0); await click(1); render(); console.log(look());
@@ -161,7 +167,7 @@ const click = async (i) => {
   await click(1); console.log(look());
 })();
 `
-	want := "open:patch a.go open:patch b.go\nclosed:patch a.go open:patch b.go\nclosed: closed:\nclosed: open:patch b.go"
+	want := "open:patch a.go open:patch b.go\nclosed: open:patch b.go\nclosed: closed:\nclosed: open:patch b.go"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
