@@ -71,6 +71,9 @@ type Message struct {
 	Attached []Attached
 	Group    string
 	ReplyTo  int64 // the number of the message it answers, 0: none
+	// Quote is the words of that message, or under what it holds; "" when
+	// the sender wrote it himself.
+	Quote string
 	// Press is the data of a pressed button, of the message ID; PressID is
 	// what Ack takes.
 	Press, PressID string
@@ -106,12 +109,13 @@ type Reply struct {
 // Teams is what the bridge needs of the hub.
 type Teams interface {
 	ChatTeams() []Team
-	// SayOutside gives the team's Lead the owner's words once per ref.
-	// waits says the Lead has something of the owner's to finish first.
-	SayOutside(team, text, ref string) (waits bool, err error)
+	// SayOutside gives the team's Lead the owner's words once per ref, with
+	// the message they answer, quoted, or "". waits says the Lead has
+	// something of the owner's to finish first.
+	SayOutside(team, text, quote, ref string) (waits bool, err error)
 	// SayPictures is SayOutside with pictures, with words or without;
 	// blind says the Lead's model takes no images (pictures.go).
-	SayPictures(team, text, ref string, pictures [][]byte) (waits, blind bool, err error)
+	SayPictures(team, text, quote, ref string, pictures [][]byte) (waits, blind bool, err error)
 	// OutsideReplies are the answers not yet taken over with OutsideSent.
 	OutsideReplies(team string) []Reply
 	OutsideSent(team, ref string) error
@@ -125,6 +129,8 @@ type Teams interface {
 	// CardEnd says whether a card is still open, and if not what became of
 	// it.
 	CardEnd(team, item, card string) (end string, open bool)
+	// CardQuestion is what a card asks, "" when it is no longer kept.
+	CardQuestion(team, item, card string) string
 	// AnswerCard answers a card as the page does; confirm is the second Yes
 	// that ErrCheckFailed asks for.
 	AnswerCard(team, card, answer, text string, confirm bool) error
@@ -186,7 +192,11 @@ type message struct {
 	teamKey
 	Text string `json:"text"`
 	Ref  string `json:"ref"`
-	Kind string `json:"kind,omitempty"` // "": words for the Lead; task, status, stats
+	// Quote is the message the words answer (quote.go). Settled: that one is
+	// a card, and this is what became of it.
+	Quote   string `json:"quote,omitempty"`
+	Settled string `json:"settled,omitempty"`
+	Kind    string `json:"kind,omitempty"` // "": words for the Lead; task, status, stats
 	// Question is the "Which team?" message the team was tapped on.
 	Question int64 `json:"question,omitempty"`
 	// Attached are the pictures it goes with, downloaded once the team is
@@ -816,6 +826,9 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 	}
 	bot, _, _ := strings.Cut(b.st.Token, ":")
 	p := message{Ref: fmt.Sprintf("%s:%d:%d", bot, m.Chat, m.ID), Kind: kind}
+	if command == "" { // words for a Lead, not a command
+		p.Quote = quoteOf(m.Quote)
+	}
 	if kind == "stats" { // it never asks which team, nor moves the pin
 		period, team, bad := statsAsked(teams, words)
 		if bad != "" {

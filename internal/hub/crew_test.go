@@ -83,7 +83,7 @@ func TestACrewIsMadeAndTakesATask(t *testing.T) {
 	if !workers {
 		t.Fatal("the crew was not made from the picked template")
 	}
-	if ls := h.Links(); len(ls) != 1 || ls[0].From != "a" || ls[0].To != "a-crew" || ls[0].When != "hand" || !ls[0].Ask || ls[0].Prompt != crewAsked.Prompt {
+	if ls := h.Links(); len(ls) != 1 || ls[0].From != "a" || ls[0].To != "a-crew" || ls[0].When != "hand" || ls[0].Ask || ls[0].Prompt != crewAsked.Prompt {
 		t.Fatalf("links %+v", ls)
 	}
 	if remotes := gitIn(t, crew.Project, "remote"); remotes != "" {
@@ -95,15 +95,6 @@ func TestACrewIsMadeAndTakesATask(t *testing.T) {
 
 	id := keptTask(t, a, "Build the parser")
 	if _, err := h.Hand("a", "A crew", []string{id}, "", ""); err != nil {
-		t.Fatal(err)
-	}
-	var card string
-	for _, d := range item(t, a, id).Decisions {
-		if d.Kind == "link" {
-			card = d.ID
-		}
-	}
-	if err := a.Answer(card, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "A's merge card", func() bool { return mergeCardOf(item(t, a, id)) != "" })

@@ -161,7 +161,7 @@ components:
 Three questions decide where a thing goes:
 
 1. What waits on me? It is the first group of the sidebar, in the header and in the tab's title.
-2. What is happening? The team column says who works on what, and Live shows the last steps.
+2. What is happening? The team column says who works on what.
 3. What was done? The open task tells its story from the request to the merge, on one line down the page.
 
 The page is `internal/web/page.html`. Its colours are CSS variables with the names used here (`--bg`, `--ink`, `--you`). `tokens_test.go` fails when a colour stands anywhere else, and when an ink is hard to read on a surface.
@@ -253,7 +253,7 @@ The page is made for a computer's screen. It fills the window, and each part scr
 | Sidebar | 256px | the factory and its switcher, the search, Chat, Board and Analytics, the tasks in groups, All factories and Settings |
 | Header | 48px high | where you are, then the signs and Auto, today's spend, Rebuild |
 | Column | 720px, centred | the open task, or a chat |
-| Team | 268px | every member and what it does, Live, what the chosen member did, today's figures |
+| Team | 268px | every member and what it does, what the chosen member did, today's figures |
 
 - **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box. You make a task in the Lead's chat or with the plus beside Tasks.
 - **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no team, only the header, the chat's line and the column. What waits on you then stands in the header. The other views always keep the sidebar.
@@ -268,7 +268,7 @@ Under 1180px the team stands as one row under the header. Under 900px the page s
 
 ## Depth
 
-A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), the Board's side panel (`-12px 0 32px`) and the figures over a chart (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
+A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), the Board's side panel (`-12px 0 32px`), a card being moved on All factories (`0 16px 40px`) and the figures over a chart (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
 
 Every z-index is one of the `--z-` names in `page.html`, never a number. `layers_test.go` checks it.
 
