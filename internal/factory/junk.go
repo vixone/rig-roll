@@ -499,7 +499,9 @@ func (x *junkFinding) entry() string {
 	return s
 }
 
-func junkStays(n int) string { return plural2(n, "looks like junk and stays", "look like junk and stay") }
+func junkStays(n int) string {
+	return plural2(n, "looks like junk and stays", "look like junk and stay")
+}
 
 func junkLinesOf(n int) string { return fmt.Sprintf("%d line%s", n, plural(n)) }
 
