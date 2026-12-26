@@ -3816,7 +3816,7 @@ function workBox(it) {
 }
 // A goal is one card and one row; its pieces stand inside it (it.partOf).
 // goalLine is how far it is and what it cost: "3 of 20 done · $4.10 of $20".
-function goalLine(g) { return g.done + ' of ' + g.total + ' done · ' + money(g.spent) + ' of ' + money(g.cap).replace('.00', ''); }
+function goalLine(g) { return g.done + ' of ' + g.total + ' done · ' + money(g.spent) + (g.cap ? ' of ' + money(g.cap).replace('.00', '') : ', no spending cap'); }
 const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going'], done: ['Done', 'done'], trouble: ['In trouble', 'wait'], dropped: ['Dropped', 'ended'] };
 // goalBox is a goal's page: how far it is, why it stands or goes slowly and
 // every piece. Its own last line shows once the pieces are all in or it is
@@ -3861,20 +3861,22 @@ function planDraft(dec) {
 }
 function planNumbers(dec) {
   const d = planDraft(dec);
-  const field = (key, label, o) => h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
+  const field = (key, label, o, help) => h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
     h('label', { for: 'plan-' + key, style: 'color: var(--soft)' }, label),
-    numField(Object.assign({ id: 'plan-' + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)));
+    numField(Object.assign({ id: 'plan-' + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)),
+    help ? h('span', { style: 'color: var(--mute)' }, help) : null);
   const raise = dec.kind === 'cap', limit = (!raise && S.fac && S.fac.spendLimit) || 0;
+  const none = d.cap.trim() !== '' && Number(d.cap) === 0;
   return h('div', { style: 'display: flex; gap: 10px 24px; flex-wrap: wrap; font-size: 13px' },
     raise ? null : field('workers', 'Workers at once', { min: 1, max: 10, width: '56px' }),
-    field('cap', raise ? 'New spending cap in dollars' : 'Spending cap in dollars', { min: 0, step: 'any', width: '96px', buttons: false }),
-    limit > 0 && limit < Number(d.cap) ? h('div', { id: 'plan-warn', role: 'status', style: 'flex-basis: 100%; color: var(--you); overflow-wrap: anywhere' }, "Today's spend limit is " + money(limit) + ', lower than this cap: rig-roll asks you about that limit first.') : null);
+    field('cap', raise ? 'New spending cap in dollars' : 'Spending cap in dollars', { min: 0, step: 'any', width: '96px', buttons: false }, '0 means no limit'),
+    limit > 0 && (none || limit < Number(d.cap)) ? h('div', { id: 'plan-warn', role: 'status', style: 'flex-basis: 100%; color: var(--you); overflow-wrap: anywhere' }, "Today's spend limit is " + money(limit) + (none ? ', and it still holds this goal with no cap' : ', lower than this cap') + ': rig-roll asks you about that limit first.') : null);
 }
-// planSent is what a Yes sends; a field that holds no number goes as 0, which
-// the server refuses in plain words.
+// planSent is what a Yes sends; a field that holds no number goes as 0 workers
+// or a cap of -1, which the server refuses in plain words. A cap of 0 is none.
 function planSent(dec) {
-  const d = planDraft(dec), w = Number(d.workers);
-  return { workers: Number.isInteger(w) ? w : 0, cap: Number(d.cap) || 0 };
+  const d = planDraft(dec), w = Number(d.workers), c = d.cap.trim() === '' ? -1 : Number(d.cap);
+  return { workers: Number.isInteger(w) ? w : 0, cap: Number.isFinite(c) ? c : -1 };
 }
 // decisionCard is the task's card: the question, what speaks for it, and
 // the answers, or how it was answered.

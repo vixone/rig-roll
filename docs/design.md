@@ -1514,7 +1514,7 @@ cannot be handed over.
    file; paths are compared written one way, without case. A refused split
    files nothing.
 2. One plan card shows the pieces, the number of workers (6 at first, 1 to
-   10) and the spending cap ($100 at first, above $0). The owner can change
+   10) and the spending cap ($100 at first; 0 means no cap). The owner can change
    both on the page; a Yes on the phone takes the numbers shown. Only the
    owner answers it, in auto mode too. No starts nothing and stops the goal
    (Reopen plans again). Other goes to the Lead, whose new split replaces
@@ -1598,7 +1598,7 @@ members' messages to each other still go.
   it. At the cap none of these starts. A card of kind `cap` says what was
   spent and which pieces are left, and proposes the cap plus the first cap.
   Only the owner answers it, in auto mode too: Yes with a cap above what was
-  spent goes on, No stops the goal. When only the merge is left, no card is
+  spent, or 0 for no cap, goes on, No stops the goal. When only the merge is left, no card is
   raised, and an open one is withdrawn, as it is when the goal ends. Today's spend limit works as before; the plan card warns when it
   is lower than the cap typed there.
 - **The account's usage limit**, told by ChatGPT's own words, or for

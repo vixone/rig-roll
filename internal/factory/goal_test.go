@@ -2,6 +2,7 @@ package factory
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -228,8 +229,9 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 	money := func(c float64) *float64 { return &c }
 	for name, p := range map[string]PlanAnswer{
 		"no workers": {Workers: num(0)}, "too many": {Workers: num(11)},
-		"no cap": {Cap: money(0)}, "negative cap": {Cap: money(-5)},
-		"good workers, bad cap": {Workers: num(3), Cap: money(0)},
+		"no number": {Cap: money(math.NaN())}, "negative cap": {Cap: money(-5)},
+		"endless cap":           {Cap: money(math.Inf(1))},
+		"good workers, bad cap": {Workers: num(3), Cap: money(-1)},
 	} {
 		if err := f.AnswerWith(d.ID, "yes", "", false, p); err == nil {
 			t.Errorf("%s: answered", name)
