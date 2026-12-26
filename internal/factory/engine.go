@@ -1646,7 +1646,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		ev = append(f.skippedEvidence(it), ev...)
-		ev = append(goalEvidence(it), ev...)
+		ev = append(f.goalEvidence(it), ev...)
 		ev = append(criteriaEvidence(r), ev...)
 		r.Conflict = nil
 		if r.MergeFrom != "" {
