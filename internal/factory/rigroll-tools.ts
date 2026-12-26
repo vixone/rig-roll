@@ -121,6 +121,7 @@ const ALONE: [string, string][] = [
 	["Lead only. ", ""],
 	["another member of your rig-roll team", "the Lead of a team linked to yours"],
 	["ask a member something", "ask them something"],
+	["The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2, or a linked team's name", "A linked team's name"],
 	["the Lead's files also go", "your files also go"],
 	["the first member gets the new words", "the new words are what gets built"],
 	["(message the member working on it, or stop it)", "(stop it if the change cannot wait)"],

@@ -119,3 +119,179 @@ func teamTurns(f *factory.Factory) (out []factory.LeadTurnInfo) {
 	}
 	return out
 }
+
+func TestAMessageToATeamThatCannotTakeItSaysWhy(t *testing.T) {
+	h, a, b, id, _, _ := wordsHub(t)
+
+	// No handed work: a task nothing was handed for, and a task that is none.
+	other := keptTask(t, a, "Kept here")
+	wordsRefused(t, h, a, "lead", "B", other, "Say which handed work this is about, with about. With B now: "+id)
+	wordsRefused(t, h, a, "lead", "B", "T-99", "T-99")
+	wordsRefused(t, h, b, "builder", "A", "T-1", "Only the Lead")
+
+	links := h.Links()
+	if err := h.RemoveLink(links[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	wordsRefused(t, h, a, "lead", "B", id, "The link between you and B was removed.")
+	wordsRefused(t, h, b, "lead", "A", "T-1", "The link between you and A was removed.")
+	if _, err := h.AddLinkWhen("a", "b", "Build.", false, "", "hand"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The link it was handed by is the one that counts.
+	wordsRefused(t, h, a, "lead", "B", id, "The link between you and B was removed.")
+}
+
+func TestAMessageAboutWorkThatEndedSaysWhy(t *testing.T) {
+	h, a, b, id, _, _ := wordsHub(t)
+	if _, err := b.StopTask("lead", "T-1", "not now"); err != nil {
+		t.Fatal(err)
+	}
+	wordsRefused(t, h, a, "lead", "B", id, "The work has ended at B")
+	if _, err := a.StopTask("lead", id, "no"); err != nil {
+		t.Fatal(err)
+	}
+	wordsRefused(t, h, a, "lead", "B", id, "")
+	wordsRefused(t, h, b, "lead", "A", "T-1", "")
+	if got := words(t, a, id); len(got) != 0 {
+		t.Errorf("A's task: %v", got)
+	}
+}
+
+func TestAMessageToARemovedTeamSaysWhy(t *testing.T) {
+	h, a, _, id, _, _ := wordsHub(t)
+	if err := h.Remove("b"); err != nil {
+		t.Fatal(err)
+	}
+	wordsRefused(t, h, a, "lead", "B", id, "B was removed.")
+}
+
+func TestAMessageToAHeldTeamSaysWhy(t *testing.T) {
+	h, a, b, id, _, _ := wordsHub(t)
+	home, bDir := h.opt.Home, b.Project
+	h.Close()
+	if _, err := factory.SetHeld(bDir, true); err != nil {
+		t.Fatal(err)
+	}
+	h, err := New(crewOptions(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	h.Start()
+	a = h.Factory("a")
+	wordsRefused(t, h, a, "lead", "B", id, "B is held.")
+}
+
+// What was accepted and then cannot arrive is said on the sender's task and
+// to its Lead.
+func TestAMessageThatFailsLaterIsSaid(t *testing.T) {
+	h, a, _, id, log, _ := wordsHub(t)
+	away, _ := a.AwayOf(id)
+	h.handMu.Lock()
+	a.AddTeamWord(id, "Too late.", factory.TeamWord{Key: "k1", Hand: away.Key, From: "A", To: "B"})
+	err := h.RemoveLink(h.Links()[0].ID)
+	h.handMu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	why := "A: Too late. [failed The link between you and B was removed.]"
+	waitFor(t, "the failure", func() bool { return slices.Equal(words(t, a, id), []string{why}) })
+	waitFor(t, "A's Lead to be told", func() bool { return strings.Contains(read(t, log), "did not arrive: The link") })
+}
+
+func TestMessagesSurviveARestartAndComeOnceInOrder(t *testing.T) {
+	work := pitest.NewGate(t)
+	h, a, b, id, log, _ := wordsHub(t, pitest.Rule{Match: "Say when you are ready", Reply: "Ready.", Until: work.File})
+	home := h.opt.Home
+	reopen := func() {
+		t.Helper()
+		h.Close()
+		var err error
+		if h, err = New(crewOptions(home)); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(h.Close)
+		h.Start()
+		a, b = h.Factory("a"), h.Factory("b")
+	}
+	b.TellLead("Say when you are ready")
+	waitFor(t, "B's Lead at work", func() bool { return strings.Contains(read(t, log), "Say when you are ready") })
+
+	// Cut between sending and arriving.
+	away, _ := a.AwayOf(id)
+	h.handMu.Lock()
+	a.AddTeamWord(id, "First word.", factory.TeamWord{Key: "k1", Hand: away.Key, From: "A", To: "B"})
+	a.AddTeamWord(id, "Second word.", factory.TeamWord{Key: "k2", Hand: away.Key, From: "A", To: "B"})
+	h.cancel()
+	h.handMu.Unlock()
+	reopen()
+	waitFor(t, "both arrive", func() bool { return len(teamTurns(b)) == 2 })
+	want := []string{"A: First word. [delivered]", "A: Second word. [delivered]"}
+	waitFor(t, "A's task", func() bool { return slices.Equal(words(t, a, id), want) })
+
+	// Cut between arriving and being read.
+	reopen()
+	work.Open()
+	waitFor(t, "B's Lead to read them", func() bool { return len(teamTurns(b)) == 0 })
+	if got := words(t, b, "T-1"); !slices.Equal(got, want) {
+		t.Errorf("B's task: %v", got)
+	}
+	if got := words(t, a, id); !slices.Equal(got, want) {
+		t.Errorf("A's task: %v", got)
+	}
+	got := read(t, log)
+	if first, second := strings.Index(got, "First word."), strings.Index(got, "Second word."); first < 0 || second < first {
+		t.Errorf("read at %d and %d", first, second)
+	}
+}
+
+func TestTheLimitStopsAnExchange(t *testing.T) {
+	h, a, b, id, _, _ := wordsHub(t)
+	away, _ := a.AwayOf(id)
+	for range factory.TeamDayLimit - 1 {
+		a.CountTeamWord(id, away.Key)
+	}
+	say(t, h, b, "A", "The twentieth.", "T-1")
+	wordsRefused(t, h, a, "lead", "B", id, "limit of 20 messages a day")
+	wordsRefused(t, h, b, "lead", "A", "T-1", "limit of 20 messages a day")
+	for name, at := range map[string]*factory.Item{"A": item(t, a, id), "B": item(t, b, "T-1")} {
+		n := 0
+		for _, x := range at.Blocks {
+			if x.Who == "rig-roll" && strings.Contains(x.Text, "which is the limit") {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("%s's task says it %d times", name, n)
+		}
+	}
+}
+
+// A message steered into a Lead's turn that owes rig-roll an answer leaves the
+// answer as it was.
+func TestAMessageSteeredIntoAReportLeavesTheReport(t *testing.T) {
+	report := pitest.NewGate(t)
+	h, a, b, id, log, gate := wordsHub(t,
+		pitest.Rule{Match: "Write a short report", Reply: "Report: the parser is in parser.txt.", Until: report.File},
+		pitest.Rule{Match: "Use tabs.", Reply: "Tabs it is."})
+	gate.Open()
+	waitFor(t, "B's Lead at its report", func() bool { return strings.Contains(read(t, log), "Write a short report") })
+	say(t, h, a, "B", "Use tabs.", id)
+	waitFor(t, "the steer", func() bool { return strings.Contains(read(t, log), `"type":"steer"`) })
+	report.Open()
+	waitFor(t, "A's merge card", func() bool { return mergeCardOf(item(t, a, id)) != "" })
+	waitFor(t, "the waiting turn goes", func() bool { return len(teamTurns(b)) == 0 })
+	if _, ok := b.TheirTask("T-1", item(t, a, id).Away.Key); !ok {
+		t.Fatal("B's task is gone")
+	}
+	var report1, tabs bool
+	for _, x := range item(t, a, id).Blocks {
+		report1 = report1 || strings.Contains(x.Text, "the parser is in parser.txt")
+		tabs = tabs || x.Team == nil && strings.Contains(x.Text, "Tabs it is.")
+	}
+	if !report1 || tabs {
+		t.Errorf("A's task has the report %v, the reply to the message %v", report1, tabs)
+	}
+}

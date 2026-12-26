@@ -2755,6 +2755,28 @@ the card where the owner starts to the card where he ends.
       twice. When the parent cannot take a card (removed, held, not open, no
       Lead, or no link), it goes to the owner and stays theirs. One level
       only: a passed card never goes on to a parent's parent.
+  - **Words between the two Leads (T-338).** While work is handed over, each
+    Lead writes to the other with `message_member`: the other team's name as
+    `to`, its own task as `about` (a piece counts as its goal). Members'
+    names win; no other member may write to another team. It reaches a Lead
+    at work at once, as a steer, and an idle one as a turn of its own, and
+    it names the team and both tasks.
+    - **Weight**, said in each message: from the team that gave the work, the
+      owner's stand-in, though it gives no Yes that is the owner's alone; from
+      the team that has it, a report to judge, never an order.
+    - Both tasks show each message, with who wrote to whom. It is saved on
+      the sender's task before it goes, and the other team takes it once, so
+      a restart between loses and repeats none. One steered into a running
+      turn stays queued until Pi says the model has it.
+    - The sender is told why when the other team cannot take it: removed,
+      held, the link removed, or the work ended (to the team that has the
+      work, also once its task there is closed or stopped). One accepted and
+      then not delivered is marked on the sender's task and told to its Lead.
+    - **Limit:** 20 messages a day for each hand-over, both ways together.
+      The next is refused, and both tasks say so once that day.
+    - An agent alone in its team keeps `message_member` while a hand link
+      reaches it.
+    - `internal/factory/teamwords.go`, `internal/hub/teamwords.go`.
 
 ### 8.4 Slice 5: schedules
 
