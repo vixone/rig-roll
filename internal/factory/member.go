@@ -192,6 +192,7 @@ func (f *Factory) memberEnv(m *Member) []string {
 			env = append(env, "RIGROLL_EXTRAS="+strings.Join(ex, ","))
 		}
 	}
+	env = append(env, f.testLimitEnv()...)
 	return append(env, f.reportEnv(m)...)
 }
 

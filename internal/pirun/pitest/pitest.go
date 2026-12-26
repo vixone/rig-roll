@@ -3,6 +3,7 @@ package pitest
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -62,17 +63,16 @@ func Main(m *testing.M) {
 	// Saves skip the flush to disk in tests: see store.NoSyncEnv. The copies
 	// started below and any hub a test starts inherit it.
 	os.Setenv(noSyncEnv, "1")
+	if !flag.Parsed() {
+		flag.Parse()
+	}
+	usualLimit()
 	code, split := runSplit()
 	if !split {
 		// A test that starts this program again (the store's does) gets a
 		// copy that runs at once, under the place taken here.
 		os.Setenv(shardEnv, "solo")
-		release := takeSlot()
-		// What a test starts of this program again runs in this place, as a
-		// copy's does: with one place it would wait for its own parent.
-		os.Setenv(shardEnv, "1")
-		code = m.Run()
-		release()
+		code = runSolo(m)
 	}
 	os.RemoveAll(dir)
 	os.Exit(code)
