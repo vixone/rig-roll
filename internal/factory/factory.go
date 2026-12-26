@@ -666,6 +666,7 @@ func (f *Factory) startWork() {
 	f.tidyDaily(true)
 	f.mu.Unlock()
 	f.retroDue() // the merge that made it due may have been the last thing before the stop
+	f.carryAskedAtStart()
 }
 
 // folderSwitches takes the small route and auto mode from the folder. A

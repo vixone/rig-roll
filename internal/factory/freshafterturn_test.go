@@ -89,29 +89,24 @@ func TestAMessageWhileTheContextSizeIsReadNamesNoNote(t *testing.T) {
 	}
 }
 
-// A member in a stage or in a turn refuses at once, not when it ends.
-func TestFreshStartStillRefusesAMemberAtWork(t *testing.T) {
-	for name, c := range map[string]struct {
-		start func(f *Factory)
-		words string
-	}{
-		"a stage": {func(f *Factory) { go f.Member("builder").ask("slow words") },
-			"This member is busy with a stage. Stop it first, or wait until it is idle."},
-		"a turn": {func(f *Factory) { f.Say("builder", "slow words", "") },
-			"This member is working. Stop it first, or wait until it is idle."},
+// A member in a stage or in a turn takes the press at once, not when its
+// work ends, and keeps it for after the step under way (asked.go).
+func TestFreshStartOfAMemberAtWorkIsAskedFor(t *testing.T) {
+	for name, start := range map[string]func(f *Factory){
+		"a stage": func(f *Factory) { go f.Member("builder").ask("slow words") },
+		"a turn":  func(f *Factory) { f.Say("builder", "slow words", "") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := project(t, linear, "analyst:spec", "builder:implement")
 			log := pitest.Use(t, pitest.Rule{Match: "slow words", DelayMs: 3000})
 			f := open(t, dir)
-			c.start(f)
+			start(f)
 			waitFor(t, "the prompt", func() bool { return len(sentTo(t, log, "slow words")) == 1 })
-			err := freshStartAnswer(t, freshStart(f, "builder"))
-			if err == nil || err.Error() != c.words {
+			if err := freshStartAnswer(t, freshStart(f, "builder")); err != nil {
 				t.Fatalf("Fresh start answered %v", err)
 			}
-			if !f.Member("builder").Busy() {
-				t.Fatal("it answered only when the work was over")
+			if !f.Member("builder").Busy() || f.Asked("builder") != "fresh" {
+				t.Fatalf("busy %v, asked %q", f.Member("builder").Busy(), f.Asked("builder"))
 			}
 		})
 	}

@@ -179,8 +179,13 @@ func TestAnExtensionThatShortensTheSessionIsSwitchedOff(t *testing.T) {
 	log := pitest.Use(t)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
+	// A turn first: Pi compacts nothing in a new session.
+	if _, err := f.SayWith("builder", "hi", "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	turnsOver(t, f, "builder")
 	switchOn(t, f, "builder", ids...)
-	if _, err := f.LiveModel("builder"); err != nil { // its Pi starts, no turn
+	if _, err := f.LiveModel("builder"); err != nil { // its Pi starts again, no turn
 		t.Fatal(err)
 	}
 	if err := f.Compact("builder", ""); err != nil {

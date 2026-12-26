@@ -103,21 +103,26 @@ type Member struct {
 	// Guarded by mu.
 	noting   bool
 	idleNote bool
-	// The handover inside a stage (midstage.go): midOn while a stage's turn
-	// may be asked for a note, midAsked once it was, midNote once Pi gave
+	// The stop inside a turn (midstage.go): midOn while the turn may be
+	// asked to stop, midAuto while the limit may ask, midByLimit once it did,
+	// midAsked what was asked ("fresh" or "compact"), midNote once Pi gave
 	// the request to the model.
-	midOn, midAsked, midNote bool
+	midOn, midAuto, midByLimit, midNote bool
+	midAsked                            string
+	// stops counts the Stops; saying is set while sayTurn follows the turn;
+	// compacting while Pi summarises. Guarded by mu.
+	stops              int
+	saying, compacting bool
 	// calls are the tool calls the turn is in; held is set while a restart
 	// holds the copy before its next one (restarthold.go). Guarded by mu.
 	calls []openCall
 	held  bool
-	// own are the owner's extensions its Pi loads (ownext.go); compacting
-	// says rig-roll asked for the summary under way, shortened that an
-	// extension did, and lastReplyTo is where the last turn's answer went.
-	// Guarded by mu.
-	own                   []offered.OwnExt
-	compacting, shortened bool
-	lastReplyTo           string
+	// own are the owner's extensions its Pi loads (ownext.go); shortened says
+	// one of them cut a turn off with a summary rig-roll did not ask for, and
+	// lastReplyTo is where the last turn's answer went. Guarded by mu.
+	own         []offered.OwnExt
+	shortened   bool
+	lastReplyTo string
 }
 
 // ContextUsage is how full a member's context is.
@@ -412,7 +417,7 @@ func (m *Member) startWith(own bool) error {
 	m.proc, m.closing, m.needRestart, m.status, m.tail, m.dir = p, false, false, "idle", nil, dir
 	m.unsigned = false
 	m.piSess, m.piID = sess, sessionID
-	m.own, m.compacting, m.shortened = load.exts, false, false
+	m.own, m.shortened = load.exts, false
 	m.fellBack = nil // a new Pi starts on the member's own model
 	if m.busy {
 		m.busy = false
@@ -747,17 +752,23 @@ func (m *Member) onEvent(e pirun.Event) {
 			// is what was said after them, never the run's own answer.
 			text = m.sideText
 		}
-		m.replyTo, m.replySide, m.lastReplyTo = "", false, replyTo
+		if (m.midNote || m.noting) && !(m.replySide && m.sideText != "") {
+			// A note is no answer: the conversation is owed one still.
+			text, m.replySide = "", false
+		} else {
+			m.replyTo, m.replySide = "", false
+		}
+		m.lastReplyTo = replyTo
 		m.mu.Unlock()
 		if replyTo != "" && text != "" {
 			f.addBlock(replyTo, Block{Who: m.Name, To: "you", Text: text})
 		}
 		m.mu.Lock()
-		noting := m.noting
+		noting, saying := m.noting, m.saying
 		m.mu.Unlock()
 		m.setBusy(false)
 		m.goOnAfterRefusal(replyTo)
-		if m.Name != f.def.Foreman && !noting {
+		if m.Name != f.def.Foreman && !noting && !saying {
 			// A member's own chat starts fresh in idle time once past the
 			// limit (idle.go); the Lead's queue does it after the turn's
 			// answer is handed over (leadq.go). The note's own turn never
@@ -801,6 +812,9 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		// The size is not known again until the next call.
 		m.onPiSession(func(s *SessionState) { s.Tokens = 0 })
+		m.mu.Lock()
+		m.ctx.Tokens, m.ctx.Percent = 0, 0
+		m.mu.Unlock()
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Summarising older messages to make room in the context."})
 	}
 }
@@ -933,7 +947,10 @@ func (m *Member) ask(text string) (reply string, aborted bool, err error) {
 // task whose stage's turn this is, or "" (askLocked).
 func (m *Member) askWith(text string, images []Image, stage string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
-	defer m.askMu.Unlock()
+	defer m.releaseAsk()
+	if err := m.askedFirst(); err != nil {
+		return "", false, err
+	}
 	if stage != "" {
 		if err := m.freshForStage(); err != nil {
 			return "", false, err
@@ -955,9 +972,12 @@ func (m *Member) askWith(text string, images []Image, stage string) (reply strin
 // the task again when the turn works its stage, else "".
 func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, activity string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
-	defer m.askMu.Unlock()
+	defer m.releaseAsk()
 	// The context size as it is after the last turn, not as last read.
 	m.refreshStats()
+	if err := m.askedFirst(); err != nil {
+		return "", false, err
+	}
 	if m.overThreshold() {
 		if err := m.freshLocked("its context passed its limit"); err != nil {
 			return "", false, err
@@ -979,13 +999,17 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, acti
 func (m *Member) askLocked(text string, images []Image, stage string) (reply string, aborted bool, err error) {
 	limitRetried := false
 	mids, refusals := 0, 0
+	request, pictures := requestOf(text), images
+	stops := m.stopCount()
 	m.mu.Lock()
+	outer := m.asking // a handover note asked for between two halves of a turn
 	m.asking = true
 	m.mu.Unlock()
 	defer func() {
 		// However the turn ends, no later turn is taken for a stage's.
 		m.mu.Lock()
-		m.midOn, m.midAsked, m.midNote, m.asking = false, false, false, false
+		m.midReset(false, false)
+		m.asking = outer
 		m.mu.Unlock()
 	}()
 	for tries := 0; ; tries++ {
@@ -1013,7 +1037,7 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
 		m.cut = false
-		m.midOn, m.midAsked, m.midNote = stage != "" && m.Name != m.f.def.Foreman && mids < midStageMost, false, false
+		m.midReset(!m.noting && !m.aside, mids < midStageMost)
 		done := m.idle
 		m.mu.Unlock()
 		m.pickModel(p)
@@ -1057,8 +1081,8 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 			return "", false, ErrEnded
 		}
 		said, failed, aborted := m.lastText, m.lastErr, m.aborted
-		midNote := m.midNote
-		m.midOn, m.midAsked, m.midNote = false, false, false
+		midNote, kind, byLimit := m.midNote, m.midAsked, m.midByLimit
+		m.midOn = false
 		model := ""
 		if m.liveModel != nil {
 			model = " on " + m.liveModel.String()
@@ -1091,14 +1115,22 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 			}
 			return said, false, fmt.Errorf("%s's model call%s failed: %s.", Title(m.Name), model, strings.TrimRight(failed, "."))
 		}
-		if midNote && !aborted {
-			// What it said is its handover note, not the stage's hand-over:
-			// the stage goes on in a fresh session (midstage.go).
-			if err := m.startFresh(strings.TrimSpace(said)); err != nil {
-				return "", false, err
+		if midNote && aborted {
+			m.noteStopped(kind)
+			return "", true, nil
+		}
+		if midNote {
+			// What it said is its handover note or its OK, not the answer:
+			// the work goes on after it (midstage.go).
+			goOn, stopped, err := m.moveOn(kind, said, stops)
+			if err != nil || stopped {
+				m.owedNothing()
+				return "", stopped, err
 			}
-			mids++
-			text, images = midStageGoOn+text, nil
+			if byLimit {
+				mids++
+			}
+			tries, text, images = 0, goOn+request, pictures
 			continue
 		}
 		return said, aborted, nil
@@ -1114,6 +1146,9 @@ func (m *Member) answerAbout() string {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.midNote {
+		return "" // its note is no answer (midstage.go)
+	}
 	return m.replyTo
 }
 
@@ -1130,21 +1165,34 @@ type Image struct {
 }
 
 func (m *Member) sayWith(text, replyTo string, images []Image) error {
-	if !m.idleMu.TryLock() {
-		// The copy writes its handover note in idle time: the message
-		// waits for the fresh session, and is never steered into the note.
-		m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Writing its handover note first; the message follows on the fresh session."})
-		go func() {
-			m.idleMu.Lock()
-			defer m.idleMu.Unlock()
-			if err := m.sayLocked(text, replyTo, images); err != nil && !isSignIn(err) {
-				m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given: " + err.Error()})
-			}
-		}()
-		return nil
+	locked := m.idleMu.TryLock()
+	if locked && !m.dueBeforeSay() {
+		defer m.idleMu.Unlock()
+		return m.sayLocked(text, replyTo, images)
 	}
-	defer m.idleMu.Unlock()
-	return m.sayLocked(text, replyTo, images)
+	// The copy writes its handover note in idle time, compacts, or has to
+	// first: the message waits, and is never steered into the note.
+	words := "Writing its handover note first; the message follows on the fresh session."
+	m.mu.Lock()
+	if m.compacting {
+		words = "Compacting first; the message follows."
+	}
+	m.mu.Unlock()
+	if locked {
+		words = "Making room in its context first; the message follows."
+	}
+	m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: words})
+	go func() {
+		if !locked {
+			m.idleMu.Lock()
+		}
+		defer m.idleMu.Unlock()
+		m.doBeforeSay()
+		if err := m.sayLocked(text, replyTo, images); err != nil && !isSignIn(err) {
+			m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given: " + err.Error()})
+		}
+	}()
+	return nil
 }
 
 func (m *Member) sayLocked(text, replyTo string, images []Image) error {
@@ -1159,12 +1207,32 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	defer cancel()
 	m.mu.Lock()
 	working := m.busy
+	follow := false
 	if !working {
+		// sayTurn follows the turn, so it can be stopped in its middle and
+		// go on. While askMu is another's, it runs to its end.
+		follow = !m.aside && m.askMu.TryLock()
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
 		m.turnTask = "" // the owner's chat is no goal's (goallimits.go)
+		m.midReset(follow, follow)
+		m.saying = follow
 	}
+	done, stops := m.idle, m.stops
 	m.mu.Unlock()
+	followed := false
+	if follow {
+		defer func() {
+			if followed {
+				return
+			}
+			m.mu.Lock()
+			m.midReset(false, false)
+			m.saying = false
+			m.mu.Unlock()
+			m.releaseAsk()
+		}()
+	}
 	if !working {
 		m.pickModel(p)
 	}
@@ -1225,6 +1293,9 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	json.Unmarshal(resp.Data, &d)
 	if d.Disposition == "handled" {
 		m.setBusy(false)
+	} else if follow {
+		followed = true
+		go m.sayTurn(p, done, text, images, stops)
 	}
 	return nil
 }
@@ -1232,6 +1303,9 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 // stop ends the member's current turn: queued messages are dropped, then
 // the run is aborted.
 func (m *Member) stop() error {
+	m.mu.Lock()
+	m.stops++
+	m.mu.Unlock()
 	p := m.running()
 	if p == nil {
 		return nil
@@ -1248,10 +1322,14 @@ func (m *Member) stop() error {
 func (m *Member) overThreshold() bool {
 	m.f.mu.Lock()
 	at := m.state().handoverAt()
+	tokens := m.sess().Tokens // kept over a restart, when no Pi has told yet
 	m.f.mu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return at > 0 && m.proc != nil && m.ctx.Tokens >= at
+	if m.proc != nil && m.ctx.Tokens > 0 {
+		tokens = m.ctx.Tokens
+	}
+	return at > 0 && tokens >= at
 }
 
 // useSession puts the copy on the session line with the given root id from
@@ -1317,22 +1395,6 @@ const HandoverPrompt = "You are about to continue in a fresh session, which will
 	"(name them, do not paste them), and what comes next. Keep it under 400 words. First save anything that should " +
 	"outlive this conversation with note_add, if you have that tool. Then reply with the handover note only."
 
-// Fresh has the member write a handover note, then starts it on a new
-// session that begins with that note.
-func (m *Member) Fresh(why string) error {
-	if !m.askMu.TryLock() {
-		if m.idleNoting() {
-			return nil // it starts fresh already (idle.go): no second one
-		}
-		return errors.New("This member is busy with a stage. Stop it first, or wait until it is idle.")
-	}
-	defer m.askMu.Unlock()
-	if m.Busy() {
-		return errors.New("This member is working. Stop it first, or wait until it is idle.")
-	}
-	return m.freshLocked(why)
-}
-
 func (m *Member) freshLocked(why string) error {
 	return m.freshSaying("Starting a fresh session because " + why + ". Asking for a handover note first.")
 }
@@ -1344,6 +1406,12 @@ func (m *Member) freshSaying(say string) error {
 	f.mu.Lock()
 	key := m.sessKey() // the session the note is for, even if the copy moves meanwhile
 	f.mu.Unlock()
+	if f.kept(m) > 0 {
+		// The note is asked for only of a running Pi.
+		if err := m.ensure(); err != nil {
+			return err
+		}
+	}
 	if m.running() != nil {
 		m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: say})
 		m.mu.Lock()
@@ -1388,6 +1456,7 @@ func (m *Member) startFreshOn(key, note string) error {
 	s.ID = id
 	s.Handover = note
 	s.Tokens, s.Called = 0, time.Time{}
+	s.Want = nil // a fresh session is what was asked for, or more
 	m.freshPinLocked(key)
 	f.saveState()
 	f.mu.Unlock()
@@ -1402,36 +1471,6 @@ func (m *Member) startFreshOn(key, note string) error {
 	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Fresh session " + id + ". It starts from " + from + "."})
 	f.emitMember(m)
 	return m.ensure()
-}
-
-// Compact asks Pi to summarise the member's older messages now.
-func (m *Member) Compact(instructions string) error {
-	if m.Busy() {
-		return errors.New("This member is working. Compact it when it is idle.")
-	}
-	p := m.running()
-	if p == nil {
-		return errors.New("This member's Pi is not running, so there is nothing to compact.")
-	}
-	m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Compacting the context."})
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	cmd := map[string]any{"type": "compact"}
-	if strings.TrimSpace(instructions) != "" {
-		cmd["customInstructions"] = instructions
-	}
-	m.mu.Lock()
-	m.compacting = true
-	m.mu.Unlock()
-	_, err := p.Call(ctx, cmd)
-	m.mu.Lock()
-	m.compacting = false
-	m.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	go m.refreshStats()
-	return nil
 }
 
 // modelName is the member's model as provider/id, as far as rig-roll knows.

@@ -67,8 +67,8 @@ console.log(label(with_(144000)) + ' | ' + label(NONE));
 }
 
 // The row's Compact and Fresh start are the More menu's: the same copy,
-// greyed at the same times with the same reason, and a greyed one does
-// nothing.
+// also while it works (T-284), greyed at the same times with the same
+// reason, and a greyed one does nothing.
 func TestTheContextButtonsAreTheMenus(t *testing.T) {
 	js := chatBarJS(t) + `
 const same = (mem) => {
@@ -82,28 +82,25 @@ const click = (mem) => { calls = []; btns(draw(mem)).forEach((b) => b.props.oncl
 const idle = BUILDER.copies.map((c) => Object.assign({}, c, { status: 'idle' }));
 const cases = [['working member', seat(1), ''], ['chosen at work', seat(3), 'builder-2'], ['chosen idle', seat(3), 'builder-3'],
   ['none chosen, at work', seat(3), ''], ['none chosen, idle', seat(3, { status: 'idle', copies: idle }), ''],
-  ['no figures', NONE, ''], ['lead', LEAD, '']];
+  ['no figures', NONE, ''], ['lead', LEAD, ''], ['fresh asked', seat(1, { copies: [], asked: 'fresh' }), '']];
 for (const [what, mem, sel] of cases) {
   S.copySel.builder = sel;
   console.log(what + ': ' + same(mem) + ' -> ' + click(mem));
 }
-console.log(btns(draw(seat(1)))[0].props.style);
+console.log(btns(draw(seat(1, { copies: [], asked: 'fresh' })))[0].props.style);
 `
-	off := func(who string) string {
-		r := "true Waits until " + who + " is not working"
-		return r + " / " + r + " -> nothing\n"
-	}
 	on := func(who string) string {
-		return "false Have Pi summarise older messages now / false Write a handover note, then continue in a new session -> " +
+		return "false Have Pi summarise older messages; a working member goes on after it / false Write a handover note, then continue in a new session -> " +
 			who + "/compact {}, " + who + "/fresh {}\n"
 	}
-	want := "working member: " + off("Builder-1") +
-		"chosen at work: " + off("Builder-2") +
+	want := "working member: " + on("builder-1") +
+		"chosen at work: " + on("builder-2") +
 		"chosen idle: " + on("builder-3") +
-		"none chosen, at work: " + off("Builder") +
+		"none chosen, at work: " + on("builder") +
 		"none chosen, idle: " + on("builder") +
 		"no figures: " + on("builder") +
 		"lead: " + on("lead") +
+		"fresh asked: true A fresh start is asked for, which makes it needless / true Comes after the step under way; the work then goes on -> nothing\n" +
 		"color: var(--off); cursor: default"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
