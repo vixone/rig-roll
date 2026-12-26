@@ -1471,6 +1471,10 @@ Rules:
 - Stop on a member sends `clear_queue` then `abort`. If that member was
   working a stage, the run pauses and the task says "Stopped at
   <stage>". A message about that task continues it.
+- Pi takes a steer while it settles a turn, when no run is left to read it.
+  So a turn that was steered ends only after `clear_queue`, and words still
+  queued go to Pi again as one prompt in the same turn (T-330, `unread.go`).
+  What a Stop dropped stays dropped.
 - *Added while building slice 1:* a run that is paused (a card waiting, or
   stopped) does not hold the line; the next queued task may run
   meanwhile. Because all tasks share the one worktree, a run
