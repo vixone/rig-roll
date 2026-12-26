@@ -540,11 +540,14 @@ func takeCap(it *Item, d *Decision, in []PlanAnswer) error {
 			n.Cap = *a.Cap
 		}
 	}
-	if !(n.Cap > it.GoalSpent) || math.IsInf(n.Cap, 0) {
-		return fmt.Errorf("The new cap must be more than the %s spent.", dollars(cents(it.GoalSpent)))
+	if n.Cap != 0 && !(n.Cap > it.GoalSpent) || math.IsInf(n.Cap, 0) { // 0 lifts the cap
+		return fmt.Errorf("The new cap must be more than the %s spent, or 0 for no limit.", dollars(cents(it.GoalSpent)))
 	}
 	it.Goal.Cap, d.Plan = n.Cap, &n
 	d.Question = fmt.Sprintf("%s has spent %s. Raise its spending cap to %s?", it.ID, dollars(cents(it.GoalSpent)), dollars(n.Cap))
+	if n.Cap == 0 {
+		d.Question = fmt.Sprintf("%s has spent %s. Go on with no spending cap?", it.ID, dollars(cents(it.GoalSpent)))
+	}
 	return nil
 }
 
