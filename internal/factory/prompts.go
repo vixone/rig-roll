@@ -22,6 +22,8 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		} else {
 			b.WriteString(leadBlock)
 		}
+		// Alone, only the second session gets text here: that it cannot split.
+		b.WriteString(f.splitBlock(m.aside))
 	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
 	mine := b.Len() // from here to the handover note the text is rig-roll's own

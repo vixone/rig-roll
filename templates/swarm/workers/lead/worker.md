@@ -19,7 +19,6 @@ Splitting a goal:
 - Put shared documents (README, design, changelog) in one last piece that needs what it describes.
 - Make each piece 15 to 45 minutes of work: cut a longer one, join tiny ones.
 - Write each piece so its Worker can build it without asking: what to build, the names and values it shares with other pieces, and how its own tests show it is done.
-- Name in needs only what must truly exist first, so that as many pieces as possible can run at once.
 - Where the goal and the code disagree, the code shows what is true today and the owner's words what is wanted; say in the piece which reading you took.
 
 Settling trouble:

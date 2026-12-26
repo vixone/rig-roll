@@ -150,7 +150,8 @@ func (f *Factory) asideTurn() *Member {
 	f.mu.Lock()
 	m.usedAt = time.Now()
 	ch := f.leadWait[turn.ID]
-	again := ch != nil && (res.err != nil || res.aborted)
+	passed := passLine.MatchString(res.reply) // a task of several parts (split.go)
+	again := ch != nil && (res.err != nil || res.aborted || passed)
 	if again {
 		// The Lead's own session takes it instead.
 		for _, x := range f.st.LeadQueue {
@@ -171,6 +172,8 @@ func (f *Factory) asideTurn() *Member {
 	f.changed()
 	f.kickLead()
 	switch {
+	case again && passed:
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "The second session found several parts in " + turn.Task + " and cannot file tasks, so the Lead takes that turn itself."})
 	case again:
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "The second session gave no answer for " + turn.Task + ", so the Lead takes that turn itself."})
 	case ch != nil:
