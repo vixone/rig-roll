@@ -357,8 +357,8 @@ func (f *Factory) pauseHeld(m *Member) {
 			waits = true
 		}
 	}
-	if running != nil && waits && !running.Paused {
-		running.Paused = true
+	if running != nil && waits && !running.SetAside {
+		running.SetAside = true
 		f.saveState()
 		go m.stop()
 	}
@@ -368,7 +368,7 @@ func (f *Factory) pauseHeld(m *Member) {
 // be given again after Resume. Call with f.mu held.
 func (f *Factory) keepPaused(id string, res leadResult) bool {
 	for _, t := range f.st.LeadQueue {
-		if t.ID == id && t.Paused && res.aborted {
+		if t.ID == id && t.SetAside && res.aborted {
 			t.Running = false
 			f.saveState()
 			f.leadChanged(t.Task)

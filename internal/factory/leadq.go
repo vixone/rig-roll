@@ -49,9 +49,9 @@ type LeadTurn struct {
 	// Limited is a turn the account's limit cut off: it goes again, first,
 	// saying so (goallimits.go).
 	Limited bool `json:"limited,omitempty"`
-	// Paused is a turn a pause set aside for the owner's message: it goes
+	// SetAside is a turn a pause put back for the owner's message: it goes
 	// again after Resume, first, saying so (pause.go).
-	Paused bool `json:"paused,omitempty"`
+	SetAside bool `json:"setAside,omitempty"`
 	// Images is set when pictures go with the piece (lead-mail/<id>.json).
 	Images bool `json:"images,omitempty"`
 	// Ref names a message from outside the page (outside.go).
@@ -271,7 +271,7 @@ func (f *Factory) leadOrder() []*LeadTurn {
 			return 0
 		case lastOfAll(t.Kind):
 			return 4 // also when a restart cut it
-		case t.Follow, t.Cut, t.Limited, t.Paused:
+		case t.Follow, t.Cut, t.Limited, t.SetAside:
 			return 1
 		case t.Owner:
 			return 2
@@ -363,9 +363,9 @@ func (f *Factory) leadLoop() {
 		if turn.Limited {
 			again = cutLead
 		}
-		if turn.Paused {
+		if turn.SetAside {
 			again = pausedLead
-			t.Paused = false // until it is set aside once more
+			t.SetAside = false // until it is set aside once more
 		}
 		goals := f.limitGoal(f.items[turn.Task]) != nil
 		// A change in the team's size since the Lead's last turn is told

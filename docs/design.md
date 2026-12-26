@@ -3692,6 +3692,37 @@ cards through its own bot.
   Mac (Linux, Docker) rig-roll does nothing about sleep: the window offers
   no switch and says to keep the computer awake yourself.
 
+### 8.12 Pause and resume (T-331)
+
+The owner stops all work for a while, mostly ahead of an account's limit, and
+takes it up later.
+
+- **Who.** *Pause* on the team's page (no end, the reset of the 5-hour limit,
+  or a time), or the Lead's `team_pause`, on the owner's word only. It takes
+  the crews made for the team along; a crew made during a pause starts paused.
+  *Resume* on the team wakes the crews its pause held. A crew that was paused
+  on its own stays paused, and Resume on a crew wakes only that crew.
+- **What holds.** Each member finishes the command it is in and waits before
+  its next command or model call (the hold of a restart, `restarthold.go`).
+  No step, merge or check starts; a check under way finishes and its result is
+  kept. No turn starts by itself: no look at long tasks, Backlog turn, retro,
+  schedule, card turn or handover note. New tasks are taken and wait.
+- **The Lead still answers the owner.** A turn of the Lead that the owner's
+  message waits behind is set aside and given again after Resume. A message to
+  any other member waits for Resume.
+- **Resume** goes on in the same session and folder. The paused time counts in
+  no work time and no visit. A task stopped by hand before stays stopped. A
+  scheduled time missed runs once.
+- **Saved** in the team's state (`pause`), so it survives a restart, a
+  rebuild, a rebuild called off and midnight. It is separate from the held
+  state of a restored team and from the drain of a rebuild.
+- **A named end** (`until`) is a time in the owner's zone, or `5h`: the reset
+  of the fullest 5-hour limit the team runs on. When rig-roll does not know
+  that, it refuses and asks for a time. At the end work goes on by itself and
+  the owner is told in one line, on the page and the phone.
+- **Shown** with since when and by whom, and *Resume* beside it: the team's
+  header, its card on the wall, `/status` and the phone's notice.
+
 ## 9. The mission store (removed by T-110) and the decisions log
 
 **Removed by T-110.** The owner dropped mx on Dec 21 (decisions log E-81):
