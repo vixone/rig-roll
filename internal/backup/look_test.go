@@ -1,6 +1,12 @@
 package backup
 
-import "testing"
+import (
+	"testing"
+
+	"rigroll/internal/pirun/pitest"
+)
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 // The checkout of a retro's look at junk code is built again, so it is not saved.
 func TestTheLooksFolderIsLeftOut(t *testing.T) {
