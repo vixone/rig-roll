@@ -263,10 +263,10 @@ func TestWrongKeysAreSlowedAndTheRightOneIsNot(t *testing.T) {
 	if e.srv.guesses.wrong != 5 {
 		t.Fatalf("%d guesses counted", e.srv.guesses.wrong)
 	}
-	// The sixth wrong key is held for some seconds, so that "the right one
+	// The sixth wrong key is held for a second, so that "the right one
 	// does not wait for it" is an order, not a time on a busy computer.
 	e.srv.guesses.mu.Lock()
-	e.srv.guesses.next = time.Now().Add(3 * time.Second)
+	e.srv.guesses.next = time.Now()
 	e.srv.guesses.mu.Unlock()
 	slow := make(chan time.Duration, 1)
 	go func() { _, d := ask("no"); slow <- d }()

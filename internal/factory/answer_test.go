@@ -17,10 +17,12 @@ func lastBlock(it *Item) Block {
 
 func TestOwnWordsOnAMergeCardGoBackToTheTeamNow(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	// The second pass through build is slow, so the summary can be read.
+	// The second pass through understand is held, so the summary can be read.
+	plan := pitest.NewGate(t)
+	plan.Next() // the first pass
 	pitest.Use(t,
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Once: true, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
-		pitest.Rule{Match: `Stage "understand"`, Reply: "Planned again.", DelayMs: 400},
+		pitest.Rule{Match: `Stage "understand"`, Reply: "Planned again.", Until: plan.File},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
@@ -49,8 +51,9 @@ func TestOwnWordsOnAMergeCardGoBackToTheTeamNow(t *testing.T) {
 
 func TestOwnWordsOnAMergeCardSendTheTaskBackAtOnce(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
+	other := pitest.NewGate(t) // never opened: T-2 stays at work
 	pitest.Use(t,
-		pitest.Rule{Match: "# T-2", Reply: "slow", DelayMs: 1500},
+		pitest.Rule{Match: "# T-2", Reply: "slow", Until: other.File},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	f := open(t, dir)

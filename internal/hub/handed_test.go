@@ -106,7 +106,10 @@ func mergeCardOf(it *factory.Item) string {
 }
 
 func TestHandedTaskComesBackToOneMergeCard(t *testing.T) {
-	h, a, b := crewHub(t, false, crewRules(2000))
+	work := pitest.NewGate(t)
+	rules := crewRules(0)
+	rules[0].Until = work.File
+	h, a, b := crewHub(t, false, rules)
 	id := keptTask(t, a, "Build the parser")
 	need := keptTask(t, a, "Use the parser")
 	if _, err := a.EditTaskWith("lead", need, factory.TaskEdit{Needs: &[]string{id}}); err != nil {
@@ -141,6 +144,7 @@ func TestHandedTaskComesBackToOneMergeCard(t *testing.T) {
 		t.Fatalf("B's Lead got:\n%s", first)
 	}
 	waitFor(t, "how far it is there", func() bool { return strings.Contains(item(t, a, id).Summary, "With B as T-1: Work") })
+	work.Open()
 
 	waitFor(t, "A's merge card", func() bool { return mergeCardOf(item(t, a, id)) != "" })
 	it = item(t, a, id)
@@ -429,10 +433,14 @@ func TestTakeBackAndStopEndTheirWork(t *testing.T) {
 }
 
 func TestHandedTaskClashesAsAnyBranch(t *testing.T) {
-	h, a, _ := crewHub(t, false, crewRules(2000))
+	work := pitest.NewGate(t)
+	rules := crewRules(0)
+	rules[0].Until = work.File
+	h, a, _ := crewHub(t, false, rules)
 	id := keptTask(t, a, "Build the parser")
 	hand(t, h, id)
 	commitFile(t, a.Project, "parser.txt", "another parser\n")
+	work.Open()
 	waitFor(t, "the clash", func() bool {
 		it := item(t, a, id)
 		return it.Run != nil && (it.Run.Conflict != nil || said(it, "clash"))
@@ -440,7 +448,10 @@ func TestHandedTaskClashesAsAnyBranch(t *testing.T) {
 }
 
 func TestHandedTaskSurvivesARestart(t *testing.T) {
-	h, a, b := crewHub(t, false, crewRules(3000))
+	work := pitest.NewGate(t)
+	rules := crewRules(0)
+	rules[0].Until = work.File
+	h, a, b := crewHub(t, false, rules)
 	home := h.opt.Home
 	id := keptTask(t, a, "Build the parser")
 	aDir, bDir := a.Project, b.Project
@@ -482,6 +493,7 @@ func TestHandedTaskSurvivesARestart(t *testing.T) {
 	waitFor(t, "it to go", func() bool { return item(t, a, id).Away != nil && item(t, a, id).Away.Task == "T-1" })
 	// While it is there.
 	reopen()
+	work.Open()
 	// While it comes back: B finished, A not yet told.
 	waitFor(t, "B to finish", func() bool { return item(t, b, "T-1").Ended == factory.EndHandedBack })
 	reopen()

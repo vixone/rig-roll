@@ -257,7 +257,8 @@ func TestNoIdleFreshStartWhenTheLimitIsOff(t *testing.T) {
 // note is written wait for it, and run on the fresh session.
 func TestATurnDuringTheNoteRunsOnTheFreshSession(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply, DelayMs: 1200})
+	note := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply, Until: note.File})
 	f := open(t, dir)
 	setHandover(t, f, 1500)
 	f.TellLead("first words")
@@ -267,13 +268,13 @@ func TestATurnDuringTheNoteRunsOnTheFreshSession(t *testing.T) {
 		b, _ := promptsOn(t, log, "test-builder")
 		return handovers(a) == 1 && handovers(b) == 1
 	})
-	start := time.Now()
 	// No second fresh start: the later turns end under the limit.
 	setHandover(t, f, 0)
 	f.TellLead("second words")
 	if _, err := f.Say("builder", "second builder words", ""); err != nil {
 		t.Fatal(err)
 	}
+	note.Open()
 	for _, line := range []string{"test-lead", "test-builder"} {
 		waitFor(t, line+" second turn", func() bool {
 			p, _ := promptsOn(t, log, line)
@@ -290,7 +291,6 @@ func TestATurnDuringTheNoteRunsOnTheFreshSession(t *testing.T) {
 			t.Fatalf("%s session %+v", line, s)
 		}
 	}
-	t.Logf("the later turns waited %v for the note (the fake takes 1.2 s)", time.Since(start))
 }
 
 func TestNoIdleFreshStartWhileTheDailyLimitHolds(t *testing.T) {
@@ -334,7 +334,8 @@ func TestNoIdleFreshStartOnceADrainBegan(t *testing.T) {
 // A rebuild that begins while the note is written waits for it.
 func TestARebuildWaitsForANoteUnderWay(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply, DelayMs: 1500})
+	note := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply, Until: note.File})
 	f := open(t, dir)
 	setHandover(t, f, 1500)
 	go f.leadTurn("", "check", "lead words", nil, false)
@@ -346,6 +347,7 @@ func TestARebuildWaitsForANoteUnderWay(t *testing.T) {
 	if b := f.Busy(); len(b) == 0 {
 		t.Fatal("the hub sees no one working")
 	}
+	note.Open()
 	waitFor(t, "the fresh session", func() bool { return sessionOf(f, "lead") == "test-lead.1" })
 	waitFor(t, "the drain free", func() bool { return f.DrainStages() == 0 && len(f.Busy()) == 0 })
 }

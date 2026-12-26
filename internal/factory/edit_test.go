@@ -186,7 +186,8 @@ func TestEditRacingTheStart(t *testing.T) {
 // End to end: the builder's first brief has the edited request.
 func TestTheFirstBriefHasTheEditedRequest(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
-	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 600, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
+	build := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
@@ -194,6 +195,7 @@ func TestTheFirstBriefHasTheEditedRequest(t *testing.T) {
 	if _, err := f.EditTaskByOwner("T-2", "Make zeta", "Make zeta instead"); err != nil {
 		t.Fatal(err)
 	}
+	build.Next() // T-1's build ends; T-2's stays under way
 	waitFor(t, "T-2 to start", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
 	var brief string
 	waitFor(t, "the brief of T-2", func() bool {

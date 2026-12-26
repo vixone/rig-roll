@@ -16,10 +16,11 @@ import (
 // Builder, also when the task's tries to fix one are used up.
 func TestAnAskedRecheckSendsAClashBackWithTheTriesUsedUp(t *testing.T) {
 	count := filepath.ToSlash(filepath.Join(t.TempDir(), "count"))
+	fix := pitest.NewGate(t)
 	rules := append([]pitest.Rule{
 		// Its brief holds the fix's words too, so it comes first.
 		{Match: "Review the conflict resolution", Reply: "Fine.\nVERDICT: ready"},
-		{Match: "rig-roll found that", Reply: "Resolved.", DelayMs: 1500, Write: &pitest.Write{Path: "parser.txt", Text: "resolved\n"}},
+		{Match: "rig-roll found that", Reply: "Resolved.", Until: fix.File, Write: &pitest.Write{Path: "parser.txt", Text: "resolved\n"}},
 	}, toCard...)
 	e := startSelf(t, &fakeUpdater{}, rules...)
 	f := mergeCard(t, e, "echo run >> '"+count+"'; echo checked")
@@ -72,5 +73,6 @@ func TestAnAskedRecheckSendsAClashBackWithTheTriesUsedUp(t *testing.T) {
 		if clashes != i+1 {
 			t.Fatalf("%d, %s: %d clash lines", i, who, clashes)
 		}
+		fix.Next()
 	}
 }

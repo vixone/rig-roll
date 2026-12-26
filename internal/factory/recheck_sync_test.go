@@ -34,9 +34,10 @@ func cardOnList(t *testing.T) (f *Factory, dir, count, hang string) {
 	os.WriteFile(filepath.Join(dir, "list.txt"), []byte(listStart), 0o644)
 	git(t, dir, "add", "list.txt")
 	git(t, dir, "commit", "-q", "-m", "list")
+	fix := pitest.NewGate(t) // never opened
 	pitest.Use(t,
-		// The fix of a clash takes its time, so the task is seen in build.
-		pitest.Rule{Match: "rig-roll found that", Reply: "Resolved.", DelayMs: 3000},
+		// The fix of a clash does not end, so the task is seen in build.
+		pitest.Rule{Match: "rig-roll found that", Reply: "Resolved.", Until: fix.File},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "list.txt", Text: listTeam}},
 	)
 	f = open(t, dir)

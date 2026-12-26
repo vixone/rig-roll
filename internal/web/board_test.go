@@ -47,13 +47,14 @@ func laneOnBoard(t *testing.T, e *env, fid, id string) string {
 	return ""
 }
 
-// planningTask starts a team whose Analyst takes long over the plan, and
+// planningTask starts a team whose Analyst does not finish the plan, and
 // says a task: it waits until the Analyst's copy is at work on it, in
 // Understand.
 func planningTask(t *testing.T) (*env, string, *factory.Factory) {
 	t.Helper()
 	e := start(t)
-	pitest.Use(t, pitest.Rule{Match: `Stage "understand"`, Reply: "The plan.", DelayMs: 15000})
+	plan := pitest.NewGate(t) // never opened
+	pitest.Use(t, pitest.Rule{Match: `Stage "understand"`, Reply: "The plan.", Until: plan.File})
 	fid := e.create("Board")
 	if resp, b := e.do("POST", "/api/f/"+fid+"/say", e.origin(), map[string]any{"member": "lead", "text": "Build the parser", "new": true}, nil); resp.StatusCode != 200 {
 		t.Fatalf("say: %d %s", resp.StatusCode, b)

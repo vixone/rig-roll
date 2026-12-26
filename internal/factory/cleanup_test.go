@@ -164,7 +164,8 @@ func TestTheRetroCleansUpNotes(t *testing.T) {
 // note the turn listed.
 func TestANoteAddedMeanwhileStays(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	pitest.Use(t, pitest.Rule{Match: retroMatch, DelayMs: 1500,
+	turn := pitest.NewGate(t)
+	pitest.Use(t, pitest.Rule{Match: retroMatch, Until: turn.File,
 		Reply: cleanReply(`{"builder": {"remove": ["N-1", "N-3"], "add": ["Sum."]}, "analyst": {"remove": ["N-1", "N-2"]}}`)})
 	f := open(t, dir)
 	putNotes(t, f, "builder", 3)
@@ -179,6 +180,7 @@ func TestANoteAddedMeanwhileStays(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	turn.Open()
 	cleaned(t, f)
 	ns := f.Notes("builder")
 	if noteIDs(ns) != "N-2 N-3 N-4" || ns[1].Text != "Took the id." || ns[2].Text != "Sum." {

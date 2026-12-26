@@ -53,7 +53,8 @@ POST /api/f/f/items/T-3/edit {"title":"Waits"}`
 // edit route; left out, an edit leaves them.
 func TestNeedsPassThroughTheToolsAndTheRoute(t *testing.T) {
 	e := start(t)
-	pitest.Use(t, pitest.Rule{Match: "", Reply: "Slow.", DelayMs: 20000})
+	turn := pitest.NewGate(t) // never opened
+	pitest.Use(t, pitest.Rule{Match: "", Reply: "Slow.", Until: turn.File})
 	fid := e.create("Needs")
 	f := e.hub.Factory(fid)
 	e.do("POST", "/api/f/"+fid+"/say", e.origin(), map[string]any{"member": "lead", "text": "First", "new": true}, nil)

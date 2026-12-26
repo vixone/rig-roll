@@ -16,12 +16,13 @@ import (
 // from the team as the server sends it.
 func TestTheSignCountsOnlyCardsOnTheOwner(t *testing.T) {
 	e := start(t)
+	lead := pitest.NewGate(t) // never opened
 	pitest.Use(t,
 		pitest.Rule{Match: "Choose where the run goes next", Reply: "Ready.\nNEXT: end"},
 		pitest.Rule{Match: `Stage "review"`, Reply: "Looks right. VERDICT ready"},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "parser.txt", Text: "parser\n"}},
-		// The Lead's turn on the card runs long, so the card stays held.
-		pitest.Rule{Match: "rig-roll could not answer this card by itself", Reply: "Looking.", DelayMs: 30000},
+		// The Lead's turn on the card does not end, so the card stays held.
+		pitest.Rule{Match: "rig-roll could not answer this card by itself", Reply: "Looking.", Until: lead.File},
 	)
 	fid := e.create("Cards")
 	f := e.hub.Factory(fid)

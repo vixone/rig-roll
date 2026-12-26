@@ -70,7 +70,8 @@ const verdictHeld = "Reviewed; rig-roll's check still runs."
 // while it runs: the brief, the task's line and the board say so. A verdict
 // given before the check has passed waits for it.
 func TestTheReviewStartsBeforeTheCheckAndItsVerdictWaits(t *testing.T) {
-	f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "Looks right.\nVERDICT: ready", DelayMs: 2000})
+	review := pitest.NewGate(t)
+	f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "Looks right.\nVERDICT: ready", Until: review.File})
 	f.checkMu.Lock(true) // another task's check has the folder
 	f.Say("lead", "Make alpha", "")
 	working := func(check string) func() bool {
@@ -94,7 +95,7 @@ func TestTheReviewStartsBeforeTheCheckAndItsVerdictWaits(t *testing.T) {
 		}
 	}
 	waitFor(t, "the brief", func() bool { return promptsWith(t, log, `Stage "review"`, notDone) == 1 })
-
+	review.Open()
 	waitFor(t, "the held verdict", func() bool { return item(t, f, "T-1").Summary == verdictHeld })
 	if b := f.BusyWith()["reviewer-1"]; b != "" {
 		t.Fatalf("the Reviewer is still on %q", b)
@@ -118,10 +119,16 @@ func TestTheReviewStartsBeforeTheCheckAndItsVerdictWaits(t *testing.T) {
 // A check that passes during the review changes nothing for the Reviewer,
 // and its verdict goes straight on.
 func TestAVerdictAfterThePassedCheckGoesOn(t *testing.T) {
-	f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "VERDICT: ready", DelayMs: 2000})
+	review := pitest.NewGate(t)
+	f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "VERDICT: ready", Until: review.File})
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the brief", func() bool { return promptsWith(t, log, `Stage "review"`, notDone) == 1 })
 	openCheck(t, gate, "0")
+	waitFor(t, "the passed check during the review", func() bool {
+		a := atWorkOn(f, "T-1")
+		return a.Kind == "member" && a.Stage == "review" && a.Check == ""
+	})
+	review.Open()
 	cardAfterReview(t, f)
 	if n := briefs(t, log, "review"); n != 1 {
 		t.Fatalf("%d review briefs", n)
@@ -417,8 +424,9 @@ func TestATaskTakenOffItsReviewTakesTheBaseInNextTime(t *testing.T) {
 func TestTheReviewAgainKeepsItsNotes(t *testing.T) {
 	const words = "Keep the answer short."
 	dir := project(t, buildReview, "builder:implement", "reviewer:review")
+	build := pitest.NewGate(t)
 	log := pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 1500, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 		pitest.Rule{Match: "FAILED with exit code", Reply: "VERDICT: ready"},
 		pitest.Rule{Match: notDone, Reply: "VERDICT: ready"},
 	)
@@ -432,6 +440,7 @@ func TestTheReviewAgainKeepsItsNotes(t *testing.T) {
 	f.mu.Lock()
 	f.items["T-1"].Run.Notes = append(f.items["T-1"].Run.Notes, words)
 	f.mu.Unlock()
+	build.Open()
 	waitFor(t, "the held verdict", func() bool { return item(t, f, "T-1").Summary == verdictHeld })
 	openCheck(t, gate, "1")
 	cardAfterReview(t, f)
