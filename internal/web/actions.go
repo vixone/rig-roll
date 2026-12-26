@@ -37,6 +37,9 @@ import (
 //     asked at all.
 //   - Removing the whole team (team.delete), and links to other teams
 //     (hub.links) and their cards: they reach past this team.
+//   - Making a team or a crew (hub.teams, teamnew.go), for the same reason,
+//     but not in a turn the owner's own message started: his words are the
+//     Yes. Only the team on rig-roll's own checkout can.
 //   - Yes on a merge card (card.merge): a merge changes the owner's
 //     checkout. This is a setting only; the Lead's team_card answer checks
 //     it.
@@ -66,6 +69,8 @@ type action struct {
 	Ask    string
 	Key    string
 	Always bool
+	// makesTeams marks team_new's rows (teamnew.go).
+	makesTeams bool
 	// Why is why a page route has no Lead tool.
 	Why string
 	// Undo says how to undo it, for the activity line.
@@ -115,6 +120,7 @@ type actArgs struct {
 	Lowest, Highest                         *int
 	After, Stage, Worker, Prompt, Dir, What string
 	From, To, When, Link, Into, Lane        string
+	Template, Folder, Git, Branch           string // team_new (teamnew.go)
 	Team                                    string
 	IDs                                     []string
 	Ask                                     *bool
@@ -767,9 +773,7 @@ func init() {
 		{Name: "page.chat_unpair", Route: "DELETE /api/chat/pair", Why: "The owner's bot and phone are his own, for every team."},
 		{Name: "page.chat_cards", Route: "PUT /api/chat/cards", Why: "Whether cards reach the owner's phone is his own choice, for every team."},
 		{Name: "page.chat_reports", Route: "PUT /api/chat/reports", Why: "Which reports reach the owner's phone is his own choice, for every team."},
-		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer or a git address with its key, which the owner gives on the hub; it is not a change to this team."},
 		{Name: "page.send_key", Route: "POST /api/f/{id}/send/key", Why: "The key to the git address is the owner's secret; no member gives or changes it."},
-		{Name: "page.crew", Route: "POST /api/f/{id}/crew", Why: "A crew is a new team with a clone of its own on this computer, which the owner makes on the hub; it is not a change to this team."},
 		{Name: "page.new_team_preview", Route: "POST /api/factories/preview", Why: "It shows the owner which model each member of a team about to be made would get, and changes nothing."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
@@ -793,6 +797,7 @@ func init() {
 		{Name: "page.far", Route: "POST /api/far/{id}/{op}", Why: "Another rig-roll passes linked work to and from a team here; the link is what the owner or the Lead makes."},
 	}
 	actions = append(actions, scheduleActions...)
+	actions = append(actions, teamRows()...)
 }
 
 // actionFor is the row for a tool and its action field.
@@ -864,6 +869,9 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 	if a == nil || a.run == nil || (a.Verb != "" && verb == "") {
 		return "", fmt.Errorf("%s needs an action: one of %s.", tool, strings.Join(verbsOf(tool), ", "))
 	}
+	if err := a.refused(f); err != nil {
+		return "", err
+	}
 	c := &actCtx{s: s, f: f, a: &in}
 	if a.Read {
 		return a.run(c)
@@ -874,7 +882,7 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 	if a.self != "" && c.target() != "" && f.RoleOf(c.target()) == f.Lead() {
 		return "", fmt.Errorf("You are the Lead: you cannot %s.", a.self)
 	}
-	if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) {
+	if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) && !a.atOnce(f) {
 		args, facts := string(raw), []string(nil)
 		if a.before != nil {
 			var err error
@@ -923,6 +931,9 @@ func capFiles(lines []string) []string {
 
 // runAction does an action and puts its line in the team's activity.
 func (s *Server) runAction(c *actCtx, a *action) (string, error) {
+	if err := a.refused(c.f); err != nil { // again: a card is answered later
+		return "", err
+	}
 	out, err := a.run(c)
 	if err != nil {
 		return "", err
@@ -982,7 +993,7 @@ func askList(f *factory.Factory) []ActionInfo {
 	seen := map[string]bool{}
 	out := []ActionInfo{}
 	for _, a := range actions {
-		if a.Ask == "" || a.Always || seen[a.key()] {
+		if a.Ask == "" || a.Always || seen[a.key()] || a.refused(f) != nil {
 			continue
 		}
 		seen[a.key()] = true
@@ -1404,12 +1415,15 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	if want("actions") {
 		var rows []map[string]string
 		for _, a := range actions {
-			if a.run == nil || a.Member {
+			if a.run == nil || a.Member || a.refused(f) != nil {
 				continue
 			}
 			how := "do now"
 			if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) {
 				how = "asks the owner"
+				if a.makesTeams {
+					how = "at once when the owner's own message asks, else asks the owner"
+				}
 			}
 			rows = append(rows, map[string]string{"tool": a.Tool, "action": a.Verb, "does": a.Say, "how": how})
 		}

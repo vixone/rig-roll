@@ -175,7 +175,8 @@ func (f *Factory) memberEnv(m *Member) []string {
 		env = append(env, f.goalEnv()...)
 	}
 	if f.rebuilds(m) {
-		env = append(env, "RIGROLL_CAN_REBUILD=1")
+		// team_new goes with it, but not to an agent alone (aloneDrops).
+		env = append(env, "RIGROLL_CAN_REBUILD=1", "RIGROLL_MAKES_TEAMS=1")
 	}
 	if f.opt.TeamTools {
 		// The extension registers only the extra tools the spec asks for.
@@ -362,7 +363,7 @@ func (m *Member) startWith(own bool) error {
 				}
 			}
 			if f.rebuilds(m) {
-				allow = append(allow, "hub_rebuild")
+				allow = append(allow, "hub_rebuild", "team_new")
 			}
 			for _, t := range extraToolNames(extOf(f.def.Workers[m.Name]).Extras) {
 				if contains(gone, t) || contains(WebToolNames, t) && webExt == "" {

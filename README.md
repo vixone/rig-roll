@@ -223,6 +223,8 @@ Whatever you can do to a team on the page, the Lead can do with its tools when y
 
 Each change shows in the team's activity with the Lead's reason.
 
+The Lead of the team that works on rig-roll itself can also make a new team, or a crew for its own: write "make a research team for ~/notes" and it does, then tells you the folder and the page's address. When the idea is not from a message of yours, it asks you on a card first. It never takes a key in the chat; a git address that needs one goes through *New factory*. No other team's Lead can do this.
+
 A few things ask you first on a card, even in auto mode:
 
 - the daily limit and the slow-down point

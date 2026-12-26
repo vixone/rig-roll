@@ -3064,8 +3064,8 @@ Agentic access parity: whatever the owner can do to a team through the
 page, the Lead can do through a tool. One table of actions in
 `internal/web/actions.go` says, for every page route that changes
 something and for every member tool, which Lead tool does the same, or why
-there is none (uploads, Reveal, removing an added skill, the hub's builder chat, Pi setup, new
-teams, the command line's stop). A test walks every non-GET route in the
+there is none (uploads, Reveal, removing an added skill, the hub's builder chat, Pi setup,
+the command line's stop). A test walks every non-GET route in the
 web package and every tool in `rigroll-tools.ts` and fails on one that is
 not in the table, so a new page action needs its Lead tool.
 
@@ -3112,6 +3112,18 @@ no action. Rebuilds stay as `hub_rebuild`.
 The owner can let the Lead do each approval item without asking, one
 setting each, under "The Lead may do without asking" in Factory config
 (`Config.LeadFree`, `GET /api/f/{id}/actions`).
+
+**New teams (T-296).** Only the Lead of the team that works on rig-roll's own
+checkout (the one with `hub_rebuild`), and not an agent alone, has
+`team_new`. Action `team` makes a team from a template on a folder, on a git
+address that needs no key, or, with neither, on a new folder under the
+projects folder. Action `crew` does what "Make a crew" does for this team. In
+a turn the owner's own message started it is done at once; any other turn,
+an answer to a card included, raises an approve card (setting `hub.teams`),
+which keeps only the tool's fields. Words he types on the card that asks
+whether the members may go on talking count as his message. The tool takes no key or token: for an
+address that needs one the answer names the New factory window. Every other
+caller is refused, and these rows do not show in its settings or `team_read`.
 
 **Guards.** Refused in plain words: the Lead stopping, fresh-starting,
 compacting or scaling itself; stopping a copy at work unless the call says
