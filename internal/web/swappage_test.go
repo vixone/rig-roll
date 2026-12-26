@@ -5,19 +5,20 @@ import (
 	"testing"
 )
 
-// Cards swap places by dragging (T-306). The page's own code runs on a small
-// stand-in for the wall: four places in a row, their elements reused by
-// place, as the page's redraw does.
-func TestACardIsDraggedToAnotherPlace(t *testing.T) {
+// wallJS is the page's own code for moving a card, on a small stand-in for the
+// wall: four places in a row, their elements reused by place, as the page's
+// redraw does. only is the cards the wall shows, as a filter would.
+func wallJS(t *testing.T) string {
+	t.Helper()
 	src := pageScript(t)
 	i := strings.Index(src, "\n// ---------- moving a card")
 	j := strings.Index(src, "\n// ---------- removing a factory ----------")
 	if i < 0 || j < i {
 		t.Fatal("no part about moving a card")
 	}
-	js := fn(t, src, "homeAll") + fn(t, src, "pg") + `
+	return fn(t, src, "homeAll") + fn(t, src, "pg") + `
 const S = { view: 'home', hub: { factories: ['a', 'b', 'c', 'd'].map((id) => ({ id })) } };
-const listeners = {}, sent = [], toasts = [];
+const listeners = {}, sent = [], toasts = [], pressed = [];
 let still = false, fails = false, wanted = null, clone = null, finish = [];
 const addEventListener = (t, f) => { (listeners[t] = listeners[t] || []).push(f); };
 const removeEventListener = (t, f) => { listeners[t] = (listeners[t] || []).filter((x) => x !== f); };
@@ -33,12 +34,14 @@ const places = [0, 1, 2, 3].map((i) => ({ card: '', gone: false, offsetLeft: i *
   addEventListener() {}, removeEventListener() {},
   cloneNode: () => (clone = { style: {}, attributes: [], classList: { add() {} }, setAttribute() {}, querySelectorAll: () => [], remove() { clone = null; },
     animate() { const a = {}; finish.push(() => a.onfinish()); return a; } }) }));
-let shown = [], only = null;
+let shown = [], only = null, queued = false;
+const onWall = (f) => !only || only.includes(f.id);
 function draw() {
-  shown = homeAll().filter((f) => !only || only.includes(f.id)).map((f, i) => { places[i].card = f.id; places[i].gone = !!S.drag && S.drag.id === f.id; return places[i]; });
+  queued = false;
+  shown = homeAll().filter(onWall).map((f, i) => { places[i].card = f.id; places[i].gone = !!S.drag && S.drag.id === f.id; return places[i]; });
 }
 const render = draw;
-const document = { documentElement: { currentCSSZoom: 1 }, activeElement: null, addEventListener() {}, body: { appendChild() {}, classList: { add() {}, remove() {} } },
+const document = { documentElement: { currentCSSZoom: 1 }, activeElement: null, addEventListener: (t, f) => { if (t === 'pointerdown') pressed.push(f); }, body: { appendChild() {}, classList: { add() {}, remove() {} } },
   querySelectorAll: () => shown,
   querySelector(s) { const m = s.match(/data-card="(.*)"/); if (m) return shown.find((p) => p.card === m[1]) || null; return s.startsWith('[data-wall=') ? wall : null; } };
 async function api(method, path, body) { sent.push(method + ' ' + path + ' ' + body.a + ',' + body.b); if (fails) throw new Error('disk full'); wanted = body; }
@@ -52,7 +55,13 @@ const down = (id, x, type) => cardDown({ button: 0, pointerId: 1, pointerType: t
 const to = (x, y) => fire('pointermove', { pointerId: 1, clientX: x, clientY: y === undefined ? 10 : y });
 const up = (x, y) => fire('pointerup', { pointerId: 1, clientX: x, clientY: y === undefined ? 10 : y });
 const land = async () => { finish.splice(0).forEach((f) => f()); await tick(); };
-const reset = () => { S.hub = { factories: ['a', 'b', 'c', 'd'].map((id) => ({ id })) }; sent.length = 0; slid.length = 0; draw(); };
+const reset = () => { S.hub = { factories: ['a', 'b', 'c', 'd'].map((id) => ({ id })) }; only = null; sent.length = 0; slid.length = 0; draw(); };
+`
+}
+
+// Cards swap places by dragging (T-306).
+func TestACardIsDraggedToAnotherPlace(t *testing.T) {
+	js := wallJS(t) + `
 (async () => {
   draw();
   // A click: nothing is lifted and nothing swallows it.
@@ -106,6 +115,67 @@ const reset = () => { S.hub = { factories: ['a', 'b', 'c', 'd'].map((id) => ({ i
 		"long press true (a)bcd",
 		"touch bacd",
 		"reduced motion 0 cbad false",
+	}, "\n")
+	if got := node(t, js); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The cards shown or their places change while a card is held: a team changes
+// state under a filter, one is removed, or the window narrows. The card under
+// the pointer is the one swapped with, and a card that left the wall is not.
+func TestTheWallChangesUnderADraggedCard(t *testing.T) {
+	js := wallJS(t) + `
+(async () => {
+  // b leaves the wall while a is held: the third place now holds d.
+  reset(); down('a', 10); to(30); only = ['a', 'c', 'd']; draw(); to(210); console.log('one left', order(), S.drag.over);
+  up(210); await land(); console.log('dropped', order(), sent.join());
+  // The same before the page has drawn it.
+  reset(); down('a', 10); to(30); only = ['a', 'c', 'd']; queued = true; to(210); console.log('not drawn yet', order(), S.drag.over);
+  up(210); await land(); console.log('dropped', sent.join());
+  // The card aimed at leaves the wall: the one now under the pointer counts.
+  reset(); down('a', 10); to(210); only = ['a', 'b', 'd']; draw(); console.log('aimed one left', order(), S.drag.over === '');
+  up(210); await land(); console.log('dropped', sent.join());
+  // The card aimed at is removed, and no redraw comes before the release.
+  reset(); down('a', 10); to(310); S.hub = { factories: S.hub.factories.slice(0, 3) }; up(310); await land(); console.log('removed', order(), sent.length);
+  // The held card leaves the wall: there is no place to swap.
+  reset(); down('a', 10); to(30); only = ['b', 'c', 'd']; draw(); to(110); console.log('held one left', order(), S.drag.over === '', !!clone);
+  up(110); await land(); console.log('dropped', order(), sent.length, !!clone);
+  // The wall turns into two columns under the pointer.
+  reset(); down('a', 10); to(30); places.forEach((p, i) => { p.offsetLeft = (i % 2) * 100; p.offsetTop = Math.floor(i / 2) * 100; });
+  to(110, 110); console.log('narrowed', order(), S.drag.over);
+  up(110, 110); await land(); console.log('dropped', sent.join());
+  places.forEach((p, i) => { p.offsetLeft = i * 100; p.offsetTop = 0; });
+  // By keyboard: the arrows follow the wall as it is now.
+  const key = (k) => dragKey({ key: k, preventDefault() {} });
+  reset(); keyPick('a'); only = ['a', 'c', 'd']; draw(); key('ArrowRight'); console.log('key', order(), S.drag.over);
+  only = ['a', 'd']; draw(); console.log('key, it left', order(), viewMoveHint().kids[0]);
+  key('Enter'); await tick(); console.log('key placed', !!S.drag, sent.length);
+  reset(); keyPick('a'); only = ['b', 'c', 'd']; draw(); key('ArrowRight'); console.log('key, held left', order(), S.drag.over === '');
+  key('Escape');
+  // A press ends a move by keyboard; the card it lands on moves back, so the
+  // click opens nothing.
+  reset(); keyPick('a'); key('ArrowRight'); pressed.forEach((f) => f()); fire('pointerup', { pointerId: 2 });
+  console.log('press', !!S.drag, order(), (listeners.click || []).length); await tick(5); console.log('after it', (listeners.click || []).length);
+})();`
+	want := strings.Join([]string{
+		"one left dc(a) d",
+		"dropped dca POST /api/factories/swap a,d",
+		"not drawn yet dc(a) d",
+		"dropped POST /api/factories/swap a,d",
+		"aimed one left (a)bd true",
+		"dropped POST /api/factories/swap a,d",
+		"removed abc 0",
+		"held one left bcd true true",
+		"dropped bcd 0 false",
+		"narrowed dbc(a) d",
+		"dropped POST /api/factories/swap a,d",
+		"key c(a)d c",
+		"key, it left (a)d Moving A: choose the card to swap places with, using the arrow keys. Escape cancels.",
+		"key placed false 0",
+		"key, held left bcd true",
+		"press false abcd 1",
+		"after it 0",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)

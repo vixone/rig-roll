@@ -2251,12 +2251,17 @@ async function bdConfirm() {
 function homeAll() {
   let all = (S.hub && S.hub.factories) || [];
   if (S.moved) all = inOrder(all, S.moved);
-  return S.drag && S.drag.over ? swapped(all, S.drag.id, S.drag.over) : all;
+  const d = S.drag;
+  // A card that has left the wall is neither aimed at nor swapped.
+  if (d && d.over && ![d.id, d.over].every((id) => all.some((f) => f.id === id && onWall(f)))) d.over = '';
+  return d && d.over ? swapped(all, d.id, d.over) : all;
 }
-function homeShown() {
+// onWall is whether the wall shows a factory, under its filter and search.
+function onWall(f) {
   const q = S.homeQuery.trim().toLowerCase();
-  return homeAll().filter((f) => (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0));
+  return (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0);
 }
+function homeShown() { return homeAll().filter(onWall); }
 // HOME_SHOW are the four ways to look at the wall, each with its sign.
 const HOME_SHOW = [['all', 'All factories', null], ['waiting', 'Waiting on you', 'wait'], ['working', 'Working', 'going'], ['idle', 'Idle', 'next']];
 // homeSide is the hub page's left column: find, what the wall shows, the
@@ -2696,8 +2701,8 @@ function factoryCard(f, i, groups) {
 
 // ---------- moving a card: two cards of a section swap places ----------
 // S.drag is the card being moved: its id, its section ('' for this computer,
-// else the server's id), the section's places as they were when it was lifted,
-// and the card it is over. S.moved is the new order while it is saved. A
+// else the server's id), the section's places (read again only when something
+// else changes the wall), and the card it is over. S.moved is the new order while it is saved. A
 // redraw keeps both, so nothing a team reports drops a drag.
 function swapped(list, a, b) {
   const i = list.findIndex((f) => f.id === a), j = list.findIndex((f) => f.id === b);
@@ -2726,19 +2731,39 @@ function reorder(change) {
     if (a && (a.left !== b.left || a.top !== b.top)) el.animate([{ transform: 'translate(' + pg(a.left - b.left) + 'px, ' + pg(a.top - b.top) + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
   });
 }
-// pickUp notes the section's places: the pointer is tested against these,
-// never against cards on the move.
+// standing is where a section's cards stand now; a slide leaves offsets alone.
+function standing(section) {
+  const wall = wallOf(section);
+  return wall ? Array.from(wall.querySelectorAll('[data-card]')).map((el) => ({ id: el.getAttribute('data-card'), x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })) : [];
+}
+// readPlaces notes each place under the card that holds it when no swap is
+// shown. The pointer is tested against these, never against cards on the move.
+function readPlaces() {
+  const d = S.drag, now = standing(d.section);
+  d.seen = JSON.stringify(now);
+  d.slots = now.map((s) => d.over && (s.id === d.id || s.id === d.over) ? Object.assign(s, { id: s.id === d.id ? d.over : d.id }) : s);
+}
+// sync draws what a team has just reported and, when that changed the wall,
+// reads the places again.
+function sync() {
+  if (queued) draw();
+  if (S.drag && S.drag.seen !== JSON.stringify(standing(S.drag.section))) readPlaces();
+}
 function pickUp(id, how) {
   const card = cardAt(id), wall = card && card.closest('[data-wall]');
   if (!wall) return null;
   S.linkPop = null;
-  const slots = Array.from(wall.querySelectorAll('[data-card]')).map((el) => ({ id: el.getAttribute('data-card'), x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }));
-  S.drag = { id, how, section: wall.getAttribute('data-wall'), slots, over: '' };
+  S.drag = { id, how, section: wall.getAttribute('data-wall'), over: '' };
+  readPlaces();
   return S.drag;
 }
 function aimAt(over) {
-  if (over === S.drag.id) over = '';
-  if (over !== S.drag.over) reorder(() => { S.drag.over = over; });
+  const d = S.drag;
+  // A held card that has left the wall has no place to give.
+  if (over === d.id || !cardAt(d.id)) over = '';
+  if (over === d.over) return;
+  reorder(() => { d.over = over; });
+  d.seen = JSON.stringify(standing(d.section)); // our own swap changes no place
 }
 // floating is the card that follows the pointer: a copy outside the page, so
 // that a redraw never touches it.
@@ -2753,6 +2778,12 @@ function floating(card, r) {
   document.body.appendChild(c);
   return c;
 }
+// The click that ends a drag is not a click on what is under it.
+function swallowClick() {
+  const swallow = (c) => { c.stopPropagation(); c.preventDefault(); };
+  addEventListener('click', swallow, true);
+  setTimeout(() => removeEventListener('click', swallow, true), 0);
+}
 // cardDown starts a drag: a mouse or pen lifts the card once it has moved, a
 // finger after a long press, so that a swipe still scrolls.
 function cardDown(ev, id) {
@@ -2762,8 +2793,9 @@ function cardDown(ev, id) {
   const mine = () => S.drag === d && !d.landing;
   const follow = () => {
     d.clone.style.transform = 'translate(' + pg(x - x0) + 'px, ' + pg(y - y0) + 'px)';
+    sync();
     const wall = wallOf(d.section);
-    if (!wall) return;
+    if (!mine() || !wall) return;
     const w = wall.getBoundingClientRect(), px = pg(x - w.left), py = pg(y - w.top);
     const at = d.slots.find((s) => px >= s.x && px < s.x + s.w && py >= s.y && py < s.y + s.h);
     aimAt(at ? at.id : '');
@@ -2812,10 +2844,7 @@ function cardDown(ev, id) {
     if (e.type !== 'blur' && e.pointerId !== ev.pointerId) return;
     off();
     if (!d) return; // a click
-    // The click that ends a drag is not a click on what is under it.
-    const swallow = (c) => { c.stopPropagation(); c.preventDefault(); };
-    addEventListener('click', swallow, true);
-    setTimeout(() => removeEventListener('click', swallow, true), 0);
+    swallowClick();
     if (!mine()) return; // Escape put it back
     if (e.type === 'pointerup' && roamed) { x = e.clientX; y = e.clientY; follow(); }
     dragEnd(e.type === 'pointerup');
@@ -2841,7 +2870,8 @@ function dragEnd(keep) {
   const d = S.drag;
   if (!d || d.landing) return;
   d.landing = true;
-  const over = keep && d.over && [d.id, d.over].every((id) => homeAll().some((f) => f.id === id)) ? d.over : '';
+  homeAll(); // it forgets a card that has left the wall
+  const over = keep ? d.over : '';
   if (over) { S.moved = homeAll().map((f) => f.id); d.over = ''; draw(); } else reorder(() => { d.over = ''; });
   const done = () => {
     if (S.drag !== d) return;
@@ -2880,17 +2910,25 @@ function dragKey(ev) {
   const d = S.drag;
   if (ev.key === 'Escape') { ev.preventDefault(); dragEnd(false); return; }
   if (d.how !== 'key' || d.landing) return; // the other keys wait until the card is down
+  sync();
+  if (S.drag !== d) return;
   if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dragEnd(true); return; }
   if (ev.key === 'Tab') ev.preventDefault();
   if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(ev.key)) return;
   ev.preventDefault();
   const i = d.slots.findIndex((s) => s.id === (d.over || d.id)), at = d.slots[i];
+  if (!at) return; // the held card has left the wall
   const column = d.slots.filter((s) => Math.abs(s.x - at.x) < 2);
   const to = ev.key === 'ArrowRight' ? d.slots[i + 1] : ev.key === 'ArrowLeft' ? d.slots[i - 1]
     : ev.key === 'ArrowDown' ? column.find((s) => s.y > at.y) : column.filter((s) => s.y < at.y).pop();
   if (to) { aimAt(to.id); focusCard(d.id); }
 }
-document.addEventListener('pointerdown', () => { if (S.drag && S.drag.how === 'key') dragEnd(false); }, true);
+document.addEventListener('pointerdown', () => {
+  if (!S.drag || S.drag.how !== 'key') return;
+  // The card under the pointer is about to move back: the press is no click on it.
+  if (S.drag.over) addEventListener('pointerup', swallowClick, { capture: true, once: true });
+  dragEnd(false);
+}, true);
 addEventListener('blur', () => { if (S.drag && S.drag.how === 'key') dragEnd(false); });
 function viewMoveHint() {
   const d = S.drag;
