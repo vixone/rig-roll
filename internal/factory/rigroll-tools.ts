@@ -57,6 +57,7 @@ function shot(answer: string) {
 const str = (description: string) => ({ type: "string", description });
 const opt = (description: string) => ({ type: "string", description });
 const needs = (description: string) => ({ type: "array", items: { type: "string" }, description });
+const flag = (description: string) => ({ type: "boolean", description });
 
 // What a description says of the Lead and other members, and what an agent
 // alone in its team reads instead (alone.go; named_test.go reads them all).
@@ -342,7 +343,7 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_split",
 		label: "Split a goal",
-		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. A split with a narrow place is filed only with a reason: a step in which fewer than half of the workers have a piece while as many pieces as workers, or more, wait behind it (one piece that gathers everything at the end is none). Keep clear of one: write what every piece needs into the pieces themselves when it is short; cut the shared thing so that each part holds up only the pieces that use it; or let the others start on a first draft and bring their results in line at the end. The owner then answers one plan card; no piece starts before their Yes.",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). noCheck: true marks a piece that changes nothing the check could test, such as notes, findings or a report: it goes onto the goal's branch without the check, so the pieces that need it start at once (the goal's end still checks everything). Never mark code, or docs, prompts or templates that tests read. Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. A split with a narrow place is filed only with a reason: a step in which fewer than half of the workers have a piece while as many pieces as workers, or more, wait behind it (one piece that gathers everything at the end is none). Keep clear of one: write what every piece needs into the pieces themselves when it is short; cut the shared thing so that each part holds up only the pieces that use it; or let the others start on a first draft and bring their results in line at the end. The owner then answers one plan card; no piece starts before their Yes.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -358,6 +359,7 @@ export default function (pi: any) {
 							done: str("How to tell it is done"),
 							files: needs("The files or folders it owns"),
 							needs: needs("The keys of the pieces it needs first (optional)"),
+							noCheck: flag("Changes nothing the check could test (optional)"),
 						},
 						required: ["key", "title", "what", "done", "files"],
 					},
@@ -375,7 +377,7 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_change",
 		label: "Settle a piece in trouble",
-		description: "Lead only. Settle a goal's pieces in trouble in one call; all of it happens or nothing. retry: keys of pieces in trouble to try again as they are, keeping their branch and work. drop: keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs. change: unfinished pieces to change (a changed piece in trouble is tried again). add: new pieces, to split a piece again. Finished pieces cannot change, needs must not go in a circle, and two unfinished pieces that could run together must not own the same file or folder.",
+		description: "Lead only. Settle a goal's pieces in trouble in one call; all of it happens or nothing. retry: keys of pieces in trouble to try again as they are, keeping their branch and work. drop: keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs. change: unfinished pieces to change (a changed piece in trouble is tried again). add: new pieces, to split a piece again. noCheck in change or add sets or clears the mark of a piece that changes nothing the check could test (notes, findings, a report; never code, or docs, prompts or templates that tests read), which goes onto the goal's branch without the check. Finished pieces cannot change, needs must not go in a circle, and two unfinished pieces that could run together must not own the same file or folder.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -393,6 +395,7 @@ export default function (pi: any) {
 							done: opt("How to tell it is done now (optional)"),
 							files: needs("The files or folders it owns now (optional)"),
 							needs: needs("The keys of the pieces it needs now; an empty list for none (optional)"),
+							noCheck: flag("Sets or clears: changes nothing the check could test (optional)"),
 						},
 						required: ["key"],
 					},
@@ -410,6 +413,7 @@ export default function (pi: any) {
 							files: needs("The files or folders it owns"),
 							needs: needs("The keys of the pieces it needs first (optional)"),
 							replaces: opt("The piece this one stands in for; pieces that needed it need this one (optional)"),
+							noCheck: flag("Changes nothing the check could test (optional)"),
 						},
 						required: ["key", "title", "what", "done", "files"],
 					},

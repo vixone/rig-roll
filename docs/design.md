@@ -1544,6 +1544,10 @@ cannot be handed over.
    spreads, such as "Side by side: 11, then 1, then 51, 19, 1, 1", with any
    narrow place and the reason: in the answer, in the goal's chat and first
    on the plan card. Later changes and fix pieces are not checked.
+   The Lead may mark a piece `noCheck`: it changes nothing the check could
+   test, such as notes, findings or a report. Never code, or docs, prompts
+   or templates that tests read. The plan card says which pieces are marked
+   (T-327).
 2. One plan card shows the pieces, the number of workers (6 at first, 1 to
    10) and the spending cap ($100 at first; 0 means no cap). The owner can change
    both on the page; a Yes on the phone takes the numbers shown. Only the
@@ -1558,7 +1562,8 @@ cannot be handed over.
    goal's pieces have a member at once; the team's own limits can make it
    fewer.
 4. A finished piece goes onto the goal's branch after a check that passed,
-   and ends "On the goal's branch". A piece that needs it starts then; a
+   a marked one without a check of its own (8.7), and ends "On the goal's
+   branch". A piece that needs it starts then; a
    task outside the goal that needs it waits for the goal's merge. A piece
    has no result, phone news, send or merged count of its own: the goal
    has them once. How pieces merge and how the goal ends is in 8.7.
@@ -1597,7 +1602,7 @@ it goes on.
 The Lead gets one turn for each piece in trouble, which says what happened
 and lists the pieces, and settles it with one `goal_change` call: `retry`
 (try again, with time and cost counted anew), `drop`, `change` (title, what,
-done, files, needs) and `add` (new pieces, each may say which piece it
+done, files, needs, noCheck) and `add` (new pieces, each may say which piece it
 `replaces`; pieces that needed the old one then need its replacements). One
 call splits again. The call is all or nothing and refused in plain words
 when it touches a finished piece, reuses a key, leaves no piece, makes the
@@ -3179,6 +3184,14 @@ the worktree is gone after the merge and the branch remains.
   the output; the second time it goes to the Lead as a piece in trouble
   (5.1; Continue allows one more round). A piece with no commits ends as nothing built. A fix piece
   and a team without a check command run no check.
+- A marked piece (5.1) that changed only files it owns runs no check either,
+  and does not stand in that line: it is merged as soon as it is finished,
+  also while a check runs, and its page says that the goal's end checks
+  everything. What it took in from the goal's branch is not its change. With
+  a file outside its own it takes the check like any other piece, and its
+  page names the files. A check that was running meanwhile still counts: its
+  pieces are merged onto the branch as it is by then, and only a clash sends
+  them into a new candidate (`nocheck.go`, T-327).
 - The goal's end: the step `goalsync` merges the owner's branch into the
   goal's and runs the full check. Then the review stage, where the team has
   one, reads the goal's changes, the Lead judges and reports, and the merge
