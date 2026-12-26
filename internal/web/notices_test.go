@@ -19,6 +19,7 @@ const text = (n) => typeof n !== 'object' ? String(n) : n.kids.map(text).join(' 
 const rows = () => all(viewNotices(), (n) => n.props.class === 'notice');
 const shown = () => rows().map((n) => text(n).trim()).join(' | ');
 function render() {} function icon() { return null; } const I = {};
+let letGo = 0; const el_ = { blur: () => { letGo++; } };
 let opened = []; function openFactory(f, m, item) { opened.push(f + ' ' + item); }
 let innerWidth = 1440, innerHeight = 900;
 const card = (factory, decision, item, question) => ({ factory, factoryName: factory.toUpperCase(), decision, item, question });
@@ -41,10 +42,11 @@ for (const perm of ['granted', 'denied', 'default', 'unsupported']) {
 const hub = { waiting: [card('a', 'D-1', 'T-1', 'Merge T-1?')], servers: [{ id: 's', name: 'Box', state: 'ok', waiting: [card('b', 'D-2', 'T-2', 'Build it?')] }] };
 mergeServers(hub); S.hub = hub; setPref('notify', false); notifyWaiting();
 console.log(shown()); // the newest first, the switch off
-all(rows()[0], (n) => n.props.class === 'ngo')[0].props.onclick();
+all(rows()[0], (n) => n.props.class === 'ngo')[0].props.onclick({}, el_);
 console.log('opened ' + opened.join() + ': ' + shown());
-all(rows()[0], (n) => n.props.class === 'nx')[0].props.onclick();
+all(rows()[0], (n) => n.props.class === 'nx')[0].props.onclick({}, el_);
 console.log('closed, opened ' + opened.length + ': ' + shown() + viewNotices());
+console.log('let go of ' + letGo); // the button must not become the next card's
 `)
 	want := `granted: A · T-1 Merge T-1?
 denied: A · T-1 Merge T-1?
@@ -52,7 +54,8 @@ default: A · T-1 Merge T-1?
 unsupported: A · T-1 Merge T-1?
 B (Box) · T-2 Build it? | A · T-1 Merge T-1?
 opened s~b T-2: A · T-1 Merge T-1?
-closed, opened 1: null`
+closed, opened 1: null
+let go of 2`
 	if out != want {
 		t.Fatalf("got\n%s\nwant\n%s", out, want)
 	}
@@ -190,5 +193,33 @@ func TestNoticesLieOverNoContent(t *testing.T) {
 	}
 	if len(rules) == 0 || !strings.Contains(rules[0], "flex:none") || !strings.Contains(rules[0], "background:var(--bg)") {
 		t.Errorf("the notices have no room of their own: %s", all)
+	}
+}
+
+// The page is drawn a quarter larger, so .root's least height is more window
+// than it looks: with the strip under the view it must still fit a laptop.
+func TestNoticesFitAShortWindow(t *testing.T) {
+	src := pageScript(t)
+	out := node(t, fn(t, src, "draw")+`
+let tree, strip = null;
+const app = { firstChild: {} };
+const document = { getElementById: (id) => id === 'app' ? app : null, querySelector: () => null, documentElement: { style: {} } };
+const S = { view: 'home', items: {}, open: {} };
+const h = (tag, props) => ({ props: props || {} });
+function behind(v) { return v; } function viewHome() {} function viewFactory() {} function viewLinking() {} function viewNotices() { return strip; }
+function keepChosen(f) { f(); } function keepFocus(f) { f(); } function morph(a, b) { tree = b; }
+function fitBoxes() {} function planPlace() {} function anAfter() {} function sawCard() {} function curOpenId() {} function pref() {}
+let queued;
+for (const n of [null, {}]) { strip = n; draw(); console.log(/min-height: (\d+)px/.exec(tree.props.style)[1]); }
+`)
+	// In the chat the feed gives way and a long message scrolls in its box.
+	for _, rule := range []string{".root:has(>.notices) [id=feed]{min-height:0 !important", ".root:has(>.notices) #say{max-height:"} {
+		if !strings.Contains(string(page), rule) {
+			t.Errorf("no rule %s", rule)
+		}
+	}
+	// 640 without notices, as before; with them it fits a 650px window.
+	if out != "640\n480" {
+		t.Fatalf("got %q", out)
 	}
 }
