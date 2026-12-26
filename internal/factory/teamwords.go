@@ -34,11 +34,11 @@ type TeamWord struct {
 	Hand string `json:"hand"` // the hand-over it is about
 	From string `json:"from"` // the sending team's name
 	To   string `json:"to"`
-	// State is "" while the sender's message has not arrived, then
+	// Status is "" while the sender's message has not arrived, then
 	// "delivered" or "failed", with Why.
-	State string `json:"state,omitempty"`
-	Why   string `json:"why,omitempty"`
-	N     int    `json:"n,omitempty"` // the order it was written in
+	Status string `json:"status,omitempty"`
+	Why    string `json:"why,omitempty"`
+	N      int    `json:"n,omitempty"` // the order it was written in
 }
 
 // HandOver is one hand-over as the team at one of its ends knows it.
@@ -188,7 +188,7 @@ func (f *Factory) TeamWordsWaiting() []WaitingWord {
 	var out []WaitingWord
 	for _, it := range f.items {
 		for _, b := range it.Blocks {
-			if b.Team != nil && b.Team.State == "" {
+			if b.Team != nil && b.Team.Status == "" {
 				out = append(out, WaitingWord{Task: it.ID, Text: b.Text, Word: *b.Team})
 			}
 		}
@@ -221,9 +221,9 @@ func (f *Factory) TeamWordDone(task, key, why string) {
 		return
 	}
 	w := *it.Blocks[i].Team
-	w.State, w.Why = "delivered", why
+	w.Status, w.Why = "delivered", why
 	if why != "" {
-		w.State = "failed"
+		w.Status = "failed"
 	}
 	it.Blocks[i].Team = &w // a new one: the page's copy of the item may share the old
 	f.saveItem(it)
@@ -267,7 +267,7 @@ func (f *Factory) TakeTeamWord(task, theirs, text string, gave bool, w TeamWord)
 		f.mu.Unlock()
 		return errors.New("that team has no Lead")
 	}
-	w.State = "delivered"
+	w.Status = "delivered"
 	// The block may be there already, when rig-roll stopped just after it.
 	if !slices.ContainsFunc(it.Blocks, func(b Block) bool { return b.Team != nil && b.Team.Key == w.Key }) {
 		it.Blocks = append(it.Blocks, Block{Who: "link", Text: text, At: now(), Team: &w})

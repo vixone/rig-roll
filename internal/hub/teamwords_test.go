@@ -13,13 +13,13 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// words are the messages in a task, as "from: text [state why]".
+// words are the messages in a task, as "from: text [status why]".
 func words(t *testing.T, f *factory.Factory, id string) []string {
 	t.Helper()
 	var out []string
 	for _, b := range item(t, f, id).Blocks {
 		if b.Team != nil {
-			out = append(out, strings.TrimSpace(b.Team.From+": "+b.Text+" ["+b.Team.State+" "+b.Team.Why)+"]")
+			out = append(out, strings.TrimSpace(b.Team.From+": "+b.Text+" ["+b.Team.Status+" "+b.Team.Why)+"]")
 		}
 	}
 	return out
