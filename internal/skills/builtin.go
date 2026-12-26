@@ -14,6 +14,16 @@ func RolePrompts() []byte {
 	return text
 }
 
+// BuiltinFiles are the files of a skill rig-roll carries, by name.
+func BuiltinFiles(name string) map[string][]byte {
+	out := map[string][]byte{}
+	entries, _ := builtins.ReadDir("skills/" + name)
+	for _, e := range entries {
+		out[e.Name()], _ = builtins.ReadFile("skills/" + name + "/" + e.Name())
+	}
+	return out
+}
+
 // Builtin is the SKILL.md of a skill rig-roll carries and its description.
 // A name it does not carry gives nothing.
 func Builtin(name string) ([]byte, string) {
