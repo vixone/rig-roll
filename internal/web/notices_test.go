@@ -110,16 +110,19 @@ func TestACardInViewNeedsNoNotice(t *testing.T) {
 let top_ = 300;
 const box = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) });
 const el = { getAttribute: () => 'D-1', getBoundingClientRect: () => ({ top: top_, bottom: top_ + 400 }) };
-const document = { hidden: false, querySelector: () => el, getElementById: () => box(60, 900) };
+let strip = null; // the notices, stuck over the bottom where the page flows
+const document = { hidden: false, querySelector: (s) => s === '.notices' ? strip : el, getElementById: () => box(60, 900) };
 Object.assign(S, { view: 'factory', fid: 'a' });
 const tryIt = (why) => { closedHeld = []; delete store['rigroll.closedCards']; sawCard(); console.log(why + ': ' + rows().length); };
 tryIt('in view');
+top_ = 700; strip = box(750, 900); tryIt('behind the strip'); strip = null;
 top_ = 880; tryIt('below the fold'); top_ = -380; tryIt('scrolled past'); top_ = 300;
 document.hidden = true; tryIt('tab hidden'); document.hidden = false;
 S.settings = 'keys'; tryIt('under a window'); S.settings = null;
 S.fid = 'b'; tryIt('another team');
 `)
 	want := `in view: 0
+behind the strip: 1
 below the fold: 1
 scrolled past: 1
 tab hidden: 1
