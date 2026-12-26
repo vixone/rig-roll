@@ -104,7 +104,7 @@ func (s *sendTeam) mine(t *testing.T, file, text string) string {
 func (s *sendTeam) merge(t *testing.T, first ...func()) string {
 	t.Helper()
 	s.f.Say("lead", "Change the readme", "")
-	d := mergeCard(t, s.f, "T-1")
+	d := cardShown(t, s.f, "T-1", "merge")
 	for _, do := range first {
 		do()
 	}
@@ -197,7 +197,7 @@ func TestSendingIsOffUntilSetAndAMergeElsewhereIsNotSent(t *testing.T) {
 	}
 	s.on(t, "work")
 	s.f.Say("lead", "Change the readme", "")
-	d := mergeCard(t, s.f, "T-1")
+	d := cardShown(t, s.f, "T-1", "merge")
 	git(t, s.dir, "checkout", "-q", "-b", "side")
 	s.f.Answer(d.ID, "yes", "")
 	waitFor(t, "the merge", func() bool { return item(t, s.f, "T-1").Ended == EndMerged })

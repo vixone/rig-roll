@@ -29,10 +29,11 @@ func judged(f *Factory, id string, d time.Duration) {
 	f.items[id].Kept = &Kept{At: rfc(staleNow().Add(-d)), Why: "not yet."}
 }
 
-func looks(f *Factory) int {
+// turns counts the Lead's turns of one kind in the queue.
+func turns(f *Factory, kind string) int {
 	n := 0
 	for _, q := range leadQueue(f) {
-		if q.Kind == "look" {
+		if q.Kind == kind {
 			n++
 		}
 	}
@@ -154,14 +155,14 @@ func TestS4ATaskIsToldOfOncePerStay(t *testing.T) {
 	atClock(t, start.Add(8*dayLong))
 	hand(t, f, inside, LaneStopped, HandMove{})
 	f.watchAges()
-	if looks(f) != 0 {
+	if turns(f, "look") != 0 {
 		t.Fatal("told twice in one stay")
 	}
 	hand(t, f, id, LaneBacklog, HandMove{})
 	hand(t, f, id, LaneWaiting, HandMove{})
 	stood(f, id, 4*dayLong)
 	f.watchAges()
-	if looks(f) != 1 {
+	if turns(f, "look") != 1 {
 		t.Fatal("a new stay is not told of")
 	}
 }
@@ -170,7 +171,7 @@ func TestS4ATaskIsToldOfOncePerStay(t *testing.T) {
 // hour, and a week with nothing new makes none, also over a restart.
 func TestS5FiftyBacklogTasksMakeOneTurnAWeek(t *testing.T) {
 	f, dir := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	start := time.Now()
 	atClock(t, start)
 	var reply []string
@@ -188,10 +189,10 @@ func TestS5FiftyBacklogTasksMakeOneTurnAWeek(t *testing.T) {
 			atClock(t, start.Add(time.Duration(from*7*24+h)*time.Hour))
 			f.backlogAsk()
 			f.watchAges()
-			if backlogTurns(f) != 0 {
+			if turns(f, "backlog") != 0 {
 				t.Fatal("asked twice about the same tasks")
 			}
-			if looks(f) == 0 {
+			if turns(f, "look") == 0 {
 				continue
 			}
 			n++
@@ -247,7 +248,7 @@ func TestS5WhenTheWeeklyLookIsAsked(t *testing.T) {
 			c.set(f)
 			f.watchAges()
 			f.watchAges()
-			if n := looks(f); n != c.want {
+			if n := turns(f, "look"); n != c.want {
 				t.Fatalf("%d looks, want %d", n, c.want)
 			}
 		})
@@ -295,12 +296,12 @@ func TestS5AFailedWeeklyLookComesAgain(t *testing.T) {
 		t.Fatalf("the owner reads %q", said)
 	}
 	f.watchAges()
-	if looks(f) != 0 {
+	if turns(f, "look") != 0 {
 		t.Fatal("asked again at once")
 	}
 	atClock(t, start.Add(16*time.Minute))
 	f.watchAges()
-	if looks(f) != 1 {
+	if turns(f, "look") != 1 {
 		t.Fatal("not asked again")
 	}
 }
@@ -596,7 +597,7 @@ func TestNotesRideOnTheLeadsNextTurn(t *testing.T) {
 	}
 	atClock(t, start.Add(8*dayLong))
 	f.watchAges()
-	if looks(f) != 1 {
+	if turns(f, "look") != 1 {
 		t.Fatal("no look for a note that waited a week")
 	}
 	if prompt, _ := endLook(t, f, leadResult{reply: "Read it."}, nil); !strings.Contains(prompt, "only the notes above") {

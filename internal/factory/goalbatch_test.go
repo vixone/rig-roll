@@ -115,7 +115,7 @@ func TestPiecesOfTwoGoalsNeverShareACheck(t *testing.T) {
 	rules := append([]pitest.Rule{{Match: "# T-4: Build another", Reply: "Filed.", Until: split.File}, reportRule}, parts(4, g.File)...)
 	r := startGoal(t, goalsBlueprint, check, rules, pc(1), pc(2))
 	r.f.Say("lead", "Build another thing", "")
-	waitFor(t, "the second split", func() bool { return splitRunning(r.f) })
+	waitFor(t, "the second split", func() bool { return leadRunning(r.f, "split") })
 	if _, err := r.f.GoalSplit("lead", "", []Piece{pc(3), pc(4)}); err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestPiecesOfTwoGoalsNeverShareACheck(t *testing.T) {
 		}
 		return second != ""
 	})
-	r.answer(planShown(t, r.f, second), "yes", "")
+	r.answer(cardShown(t, r.f, second, "plan"), "yes", "")
 	waitFor(t, "its pieces", func() bool { return len(pieceTasks(t, r.f, second)) == 2 })
 	together(t, r, g, 4, "T-1", second)
 	// A run for each goal's pieces, and one at each goal's end.

@@ -239,7 +239,7 @@ func warned(t *testing.T, dir, command, path, text string) (*Item, *Decision) {
 			Write: &pitest.Write{Path: path, Text: text}})
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	d := mergeCard(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "merge")
 	return item(t, f, "T-1"), d
 }
 

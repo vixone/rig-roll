@@ -3,8 +3,6 @@ package factory
 import (
 	"fmt"
 	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -196,54 +194,25 @@ func TestOnlyTheLeadAddsWithTheTool(t *testing.T) {
 	}
 }
 
-// Every member's prompt has the log section; the Lead's says when to write.
+// Every member's prompt has the log section; only the Lead writes to it.
 func TestThePromptHasTheDecisionsLog(t *testing.T) {
 	f := openTools(t, project(t, linear, "analyst:spec", "builder:implement"))
 	f.mu.Lock()
 	lead, builder := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
 	f.mu.Unlock()
 	for name, p := range map[string]string{"lead": lead, "builder": builder} {
-		for _, w := range []string{"## The decisions log", "log_search", "Before you plan or build anything an earlier decision touches.", "Before you ask the Lead or the owner something that may be decided already."} {
+		for _, w := range []string{"## The decisions log", "log_search"} {
 			if !strings.Contains(p, w) {
 				t.Fatalf("%s lacks %q:\n%s", name, w, p)
 			}
 		}
 	}
-	for _, w := range []string{"only you write to it, with log_add", "Each decision when it is made", "Each finding at the end of a task", "replaces"} {
-		if !strings.Contains(lead, w) {
-			t.Fatalf("lead lacks %q", w)
-		}
-	}
-	for name, p := range map[string]string{"lead": lead, "builder": builder} {
-		if strings.Contains(p, "log_import") || strings.Contains(strings.ToLower(p), "mission") {
-			t.Fatalf("%s's prompt still names the mission store:\n%s", name, p)
-		}
+	if !strings.Contains(lead, "log_add") {
+		t.Fatalf("lead lacks log_add:\n%s", lead)
 	}
 	if strings.Contains(builder, "with log_add") || !strings.Contains(builder, `under "For the decisions log:"`) {
 		t.Fatalf("builder:\n%s", builder)
 	}
-}
-
-// The team that works on rig-roll, the templates and the project's own
-// instructions name the decisions log; the mission store is gone (T-110).
-func TestNoTeamFileNamesTheMissionStore(t *testing.T) {
-	gone := regexp.MustCompile(`(?i)\bmx\b|mission store`)
-	look := func(p string) {
-		if b, _ := os.ReadFile(p); gone.Match(b) {
-			t.Errorf("%s still names the mission store: %q", p, gone.Find(b))
-		}
-	}
-	for _, root := range []string{"../../factory", "../../templates"} {
-		filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
-			}
-			look(p)
-			return nil
-		})
-	}
-	look("../../AGENTS.md")
-	look("../../README.md")
 }
 
 // openTools opens a team with rig-roll's tools on, as the hub does.

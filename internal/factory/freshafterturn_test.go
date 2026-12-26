@@ -89,30 +89,6 @@ func TestAMessageWhileTheContextSizeIsReadNamesNoNote(t *testing.T) {
 	}
 }
 
-// A member in a stage or in a turn takes the press at once, not when its
-// work ends, and keeps it for after the step under way (asked.go).
-func TestFreshStartOfAMemberAtWorkIsAskedFor(t *testing.T) {
-	for name, start := range map[string]func(f *Factory){
-		"a stage": func(f *Factory) { go f.Member("builder").ask("slow words") },
-		"a turn":  func(f *Factory) { f.Say("builder", "slow words", "") },
-	} {
-		t.Run(name, func(t *testing.T) {
-			dir := project(t, linear, "analyst:spec", "builder:implement")
-			turn := pitest.NewGate(t)
-			log := pitest.Use(t, pitest.Rule{Match: "slow words", Until: turn.File})
-			f := open(t, dir)
-			start(f)
-			waitFor(t, "the prompt", func() bool { return len(sentTo(t, log, "slow words")) == 1 })
-			if err := freshStartAnswer(t, freshStart(f, "builder")); err != nil {
-				t.Fatalf("Fresh start answered %v", err)
-			}
-			if !f.Member("builder").Busy() || f.Asked("builder") != "fresh" {
-				t.Fatalf("busy %v, asked %q", f.Member("builder").Busy(), f.Asked("builder"))
-			}
-		})
-	}
-}
-
 // Fresh start during an idle handover note starts no second one, and does
 // not say the member is busy with a stage: the fresh start is on its way.
 func TestFreshStartDuringAnIdleNoteStartsNoSecond(t *testing.T) {

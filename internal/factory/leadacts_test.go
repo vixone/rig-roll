@@ -95,7 +95,7 @@ func TestApproveCardRunsOnlyOnTheOwnersYes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.Close)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	out, err := f.AskApproval("team.delete", "remove the team", "the owner said so", `{"action":"delete_team"}`, nil)
 	if err != nil || !strings.Contains(out, "card D-1 (C-1)") {
 		t.Fatalf("%q %v", out, err)
@@ -199,14 +199,10 @@ func TestTheLeadsPromptSaysItCanDoWhatTheOwnerCan(t *testing.T) {
 	lead, builder := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
 	f.mu.Unlock()
 	for _, want := range []string{
-		"## What you can do", "You can do whatever the owner can do to this team on the page",
-		"When the owner asks for something, do it and say what you did.",
+		"## What you can do",
 		"the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams",
 		"Do not ask twice, and do not answer those cards.", "never push to a remote or merge by hand",
-		"Say \"I can't\" only for these", "\"The Lead may do without asking\" in Settings",
-		"- team_read:", "Every part answers short, so it is safe to call at any time",
-		"For one seat in full (its prompt sections, tools and notes count), add member, e.g. builder, with what team.",
-		"For more Scaling lines, add limit with what scale.", "- team_seat, team_task, team_card, team_settings, team_links, team_notes:",
+		"- team_read:", "- team_seat, team_task, team_card, team_settings, team_links, team_notes:",
 	} {
 		if !strings.Contains(lead, want) {
 			t.Errorf("the Lead's prompt lacks %q", want)

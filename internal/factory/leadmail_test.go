@@ -55,15 +55,6 @@ func leadKinds(t *testing.T, log string) map[string]int {
 	return n
 }
 
-func blockBy(it *Item, who, text string) bool {
-	for _, b := range it.Blocks {
-		if b.Who == who && strings.Contains(b.Text, text) {
-			return true
-		}
-	}
-	return false
-}
-
 func mergeCardOf(t *testing.T, f *Factory, id string) *Item {
 	t.Helper()
 	waitFor(t, "merge card", func() bool { d := pending(item(t, f, id)); return d != nil && d.Kind == "merge" })
