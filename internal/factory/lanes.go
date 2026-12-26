@@ -1349,5 +1349,6 @@ func (f *Factory) watchLoop() {
 		f.wakeEngine() // a wait for a clashed task may be over (clashhold.go)
 		f.backlogAsk()
 		f.watchAges()
+		f.LookForStill(time.Now()) // goalprogress.go
 	}
 }

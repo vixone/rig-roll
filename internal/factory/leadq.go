@@ -69,6 +69,9 @@ type LeadTurn struct {
 	// Piece is the task of the piece a turn of kind trouble is about
 	// (trouble.go).
 	Piece string `json:"piece,omitempty"`
+	// Still numbers the standstill a turn of kind still is about
+	// (goalprogress.go).
+	Still int `json:"still,omitempty"`
 	// Long is what a turn of kind long is about; its prompt is written as
 	// the Lead takes it (longwatch.go).
 	Long *LongLook `json:"long,omitempty"`
@@ -118,13 +121,13 @@ var turnStep = map[string]string{"size": "size", "split": "size", "brief": "size
 var kindWords = map[string]string{
 	"size": "size check", "split": "split of a goal", "brief": "brief", "gate": "gate question", "parts": "split of a plan", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
-	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble", "long": "look at a long task",
+	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble", "long": "look at a long task", "still": "a goal that stands still",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
 	"size": "size", "split": "split", "brief": "brief", "gate": "gate", "parts": "plan split", "route": "route", "report": "report", "stage": "stage",
-	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble", "long": "long task",
+	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble", "long": "long task", "still": "standstill",
 }
 
 func turnWords(kind string) string {
@@ -345,7 +348,7 @@ func (f *Factory) leadLoop() {
 			}
 			continue
 		}
-		if t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) || t.Kind == "trouble" && !f.troubleTake(t) || t.Kind == "long" && !f.longTake(t) {
+		if t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) || t.Kind == "trouble" && !f.troubleTake(t) || t.Kind == "long" && !f.longTake(t) || t.Kind == "still" && !f.stillTake(t) {
 			f.removeTurn(t.ID) // not due any more; it is asked again
 			f.saveState()
 			f.mu.Unlock()
@@ -454,6 +457,8 @@ func (f *Factory) leadLoop() {
 			after = f.lookEnded(&turn, res)
 		} else if turn.Kind == "trouble" {
 			f.troubleEnded(&turn)
+		} else if turn.Kind == "still" {
+			f.stillEnded(&turn, res)
 		} else if turn.Kind == "long" {
 			after = f.longEnded(&turn, res)
 		} else if turn.Kind == "card" {
@@ -544,6 +549,8 @@ func activityOf(t *LeadTurn) string {
 		return "Holding a retro"
 	case "backlog":
 		return "Going through the Backlog"
+	case "still":
+		return "Looking at why the goal stands still" + on
 	case "look":
 		return "Taking the weekly look at old tasks"
 	case "long":

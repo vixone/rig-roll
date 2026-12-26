@@ -272,10 +272,16 @@ func (f *Factory) endPause(timed bool) bool {
 		}
 	}
 	f.closeHold()
-	for _, m := range f.members {
-		m.mu.Lock()
-		m.held = false
-		m.mu.Unlock()
+	var freed []*Member
+	if !f.holdMembers { // else a restart goes on holding them
+		for _, m := range f.members {
+			m.mu.Lock()
+			if m.held {
+				m.held = false
+				freed = append(freed, m)
+			}
+			m.mu.Unlock()
+		}
 	}
 	for _, it := range f.line() {
 		if strings.HasPrefix(it.Summary, pauseWait) || strings.HasPrefix(it.Summary, "Queued: "+pauseWait) {
@@ -301,6 +307,9 @@ func (f *Factory) endPause(timed bool) bool {
 	f.free.Broadcast()
 	f.saveState()
 	f.mu.Unlock()
+	for _, m := range freed {
+		f.emitMember(m)
+	}
 	for _, m := range cut {
 		if !m.Busy() { // else its turn was never cut, and goes on
 			go func() {
@@ -417,3 +426,6 @@ func (m *Member) isHeld() bool {
 	defer m.mu.Unlock()
 	return m.held
 }
+
+// heldPaused is what a copy the pause holds shows as its status.
+const heldPaused = "Paused, goes on at Resume"

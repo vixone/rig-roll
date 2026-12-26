@@ -56,7 +56,7 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 			return errors.New(f.named("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason)."))
 		}
 	case d.Kind == "plan":
-		return errors.New("This card starts a goal's pieces and spends the owner's money. Only the owner answers it, in auto mode too.")
+		return errors.New("This card starts a goal's pieces and spends the owner's money, so you cannot answer it. Only the owner answers it, or the Lead of the team that gave the goal.")
 	case d.Kind == "goal":
 		return errors.New("This card says a goal's end still fails after your try. Only the owner answers it, in auto mode too.")
 	case d.Kind == "cap":

@@ -499,16 +499,17 @@ type Factory struct {
 	// no line (scaling.go). Guarded by mu.
 	drain bool
 	// hold is set while a restart or a pause holds the members, and closed
-	// when they go on (restarthold.go, pause.go); restarting says a restart
-	// does. pausedSum is the time paused before the pause that pauseMark
-	// began. Guarded by mu.
-	hold       chan struct{}
-	restarting bool
-	pausedSum  time.Duration
-	pauseMark  time.Time
-	aside      *Member // the Lead's second session (aside.go)
-	holdShown  map[string]ScaleHold
-	holdGone   map[string]time.Time
+	// when they go on (restarthold.go, pause.go). restarting says a restart
+	// does, holdMembers that its members wait too. pausedSum is the time
+	// paused before the pause that pauseMark began. Guarded by mu.
+	hold        chan struct{}
+	restarting  bool
+	holdMembers bool
+	pausedSum   time.Duration
+	pauseMark   time.Time
+	aside       *Member // the Lead's second session (aside.go)
+	holdShown   map[string]ScaleHold
+	holdGone    map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
 	tests testHubs
 	// design is the team's mock site and impeccable's helper (design.go).
@@ -663,6 +664,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.offerFolds()
 	f.initRetro()
 	f.offerDamaged()
+	f.startPlans() // one left open before auto mode was switched on
 	if f.sched, _, err = readSchedules(f.dir); err != nil {
 		return nil, err
 	}
@@ -895,6 +897,8 @@ func (f *Factory) reloadLocked(all bool) ([]*Member, error) {
 	f.tellGoneStages()
 	f.saveState()
 	f.wakeScale()
+	f.startPlans()
+	f.wakeEngine()
 	return dropped, nil
 }
 

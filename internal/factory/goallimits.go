@@ -134,7 +134,7 @@ func (f *Factory) heldTurn(t *LeadTurn) bool {
 	if f.st.Pause != nil && !(t.Owner && t.Kind == "owner") {
 		return true
 	}
-	return !t.Owner && t.Kind != "member" && f.goalStop(f.limitGoal(f.items[t.Task])) != ""
+	return !t.Owner && t.Kind != "member" && f.goalStop(f.limitGoal(f.items[t.Task])) != "" || f.stillHeld(t)
 }
 
 // billGoal counts new cost against its goal: a member's by the task of its

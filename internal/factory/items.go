@@ -132,7 +132,8 @@ type Item struct {
 	MergeTried    string `json:"mergeTried,omitempty"`
 	// Merging is set, never saved, while rig-roll merges the branch into
 	// the owner's checkout: no move is made meanwhile.
-	Merging bool `json:"-"`
+	Merging      bool   `json:"-"`
+	MergingSince string `json:"-"`
 	// Archived is set, never saved, on an item read from items/archive/:
 	// it is done for good and its file is not written again (archive.go).
 	Archived bool `json:"archived,omitempty"`
@@ -1564,6 +1565,8 @@ type MemberInfo struct {
 	Own []OwnRow `json:"own,omitempty"`
 	// Also is what the Lead's second session is on (aside.go).
 	Also string `json:"also,omitempty"`
+	// Held names the copies that wait for rig-roll's restart or for Resume.
+	Held []string `json:"held,omitempty"`
 	// BuiltinSkills are those of Skills that rig-roll carries, by name, each
 	// with its description.
 	BuiltinSkills map[string]string `json:"builtinSkills,omitempty"`
@@ -1578,7 +1581,7 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 		c.Stage = it.Run.Stage
 		asks, _ = askWait(it)
 	}
-	activity := m.activity
+	activity, held := m.activity, m.held
 	m.mu.Unlock()
 	asks = f.named(asks) // after m.mu: the name takes it
 	c.DisplayName = m.copyLabel()
@@ -1589,6 +1592,8 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 	switch {
 	case c.Status == "ended":
 		c.StatusText = "Ended"
+	case c.Status == "working" && held:
+		c.StatusText = f.heldWords()
 	case c.Status == "working" && activity != "":
 		c.StatusText = activity
 	case c.Status == "working":
@@ -1713,6 +1718,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		info.StatusText = "Idle"
 	}
 	f.asideInfo(&info)
+	f.heldInfo(&info, r)
 	return info
 }
 
@@ -1751,6 +1757,7 @@ type Summary struct {
 	// PillMember and PillItem are what the pill is about: a click opens them.
 	PillMember string       `json:"pillMember,omitempty"`
 	PillItem   string       `json:"pillItem,omitempty"`
+	Busy       *Busy        `json:"busy,omitempty"` // checknow.go
 	Members    []MemberInfo `json:"members"`
 	Open       int          `json:"open"`
 	Done       int          `json:"done"`
@@ -1995,6 +2002,7 @@ func (f *Factory) Summary() Summary {
 			}
 		}
 	}
+	f.checkNow(&s)
 	return s
 }
 
