@@ -3,12 +3,14 @@ package factory
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/store"
 )
 
 // sent is one prompt a fake Pi was given: the session it was on and the
@@ -374,8 +376,8 @@ func TestAFailedIdleNoteIsTriedBeforeTheNextTurn(t *testing.T) {
 	}
 }
 
-// After a restart nothing is known of the context until the first turn:
-// no note at start-up.
+// Nothing is written at start-up. The size is kept with the session, so one
+// over the limit starts fresh before its first turn, not after it (T-284).
 func TestNoHandoverAtStartUp(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
@@ -386,17 +388,25 @@ func TestNoHandoverAtStartUp(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	setHandover(t, f, 1500) // the saved session is now past the limit
 	f.Close()
+	// The saved session is now past the limit. Set in the file, after the
+	// close: a running factory could still write its idle note.
+	f.mu.Lock()
+	at := 1500
+	f.st.Members["lead"].HandoverAt = &at
+	err := store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st)
+	f.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
 	f = open(t, dir)
 	quiet(t, log, "test-lead", 0)
 	if _, _, err := f.leadTurn("", "check", "first after restart", nil, false); err != nil {
 		t.Fatal(err)
 	}
 	p, _ := promptsOn(t, log, "test-lead")
-	if len(p) != 4 || handovers(p) != 0 || !strings.Contains(p[3].text, "first after restart") {
+	if len(p) < 5 || p[3].text != HandoverPrompt || p[3].sess != "test-lead" ||
+		!strings.Contains(p[4].text, "first after restart") || p[4].sess != "test-lead.1" {
 		t.Fatalf("prompts %+v", p)
 	}
-	// Its size is known after that turn: past the limit, it starts fresh.
-	waitFor(t, "the fresh session", func() bool { return sessionOf(f, "lead") == "test-lead.1" })
 }
