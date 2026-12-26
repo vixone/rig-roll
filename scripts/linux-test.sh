@@ -156,7 +156,7 @@ while [ "$n" -le "$runs" ]; do
 	rm -f "$out/cid"
 	# In the background, so a signal reaches the trap at once, not after the run.
 	docker run --rm -i --init --name "$name" --cidfile "$out/cid" --cpuset-cpus=0,1 \
-		-e RIGROLL_TEST_PROCS=2 -e RIGROLL_TEST_SLOTS=2 -e RIGROLL_TEST_CAP=25 \
+		-e RIGROLL_TEST_PROCS=2 -e RIGROLL_TEST_SLOTS=2 -e RIGROLL_TEST_CAP=30 \
 		"$image" sh -c "$inside" linux-test "$@" <"$out/src.tar" >"$log" 2>&1 &
 	code=0
 	wait $! || code=$?

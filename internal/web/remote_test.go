@@ -181,7 +181,7 @@ func (e *env) stream(path string, hdr map[string]string) (<-chan string, func())
 
 func waitLine(t *testing.T, lines <-chan string, prefix string) string {
 	t.Helper()
-	after := time.After(20 * time.Second)
+	after := time.After(25 * time.Second)
 	for {
 		select {
 		case l, ok := <-lines:

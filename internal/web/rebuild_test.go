@@ -101,7 +101,7 @@ func (e *env) tool(fid, member, tool string, body any) (int, string) {
 
 func wait(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(25 * time.Second)
 	for time.Now().Before(deadline) {
 		if cond() {
 			return

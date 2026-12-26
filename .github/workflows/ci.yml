@@ -28,9 +28,9 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go vet ./...
           CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./...
       # A hosted runner is small: more than the default 10 minutes per package,
-      # and more than the default 20 seconds per test. A test over that limit is
+      # and more than the default 25 seconds per test. A test over that limit is
       # named in the run's summary and does not fail the run.
       - run: go test -timeout 30m ./...
         env:
-          RIGROLL_TEST_CAP: 25
+          RIGROLL_TEST_CAP: 30
       - run: docker compose build

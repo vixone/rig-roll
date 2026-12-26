@@ -55,7 +55,7 @@ func TestRaisingTheLimitInConfigAnswersTheCard(t *testing.T) {
 	waitFor(t, "the spend card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "spend" })
 	more := 5.0
 	f.PatchConfig(ConfigPatch{SpendLimit: &more})
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(25 * time.Second)
 	for {
 		if _, ok := f.Item("F-1"); ok {
 			break

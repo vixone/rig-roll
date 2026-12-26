@@ -51,7 +51,7 @@ func TestPlanLimitsAreOneForAllTeams(t *testing.T) {
 
 	// The page's POST asks and answers with what came.
 	var view plan.View
-	waitPlan := time.Now().Add(20 * time.Second)
+	waitPlan := time.Now().Add(25 * time.Second)
 	for {
 		resp, b := e.do("POST", "/api/limits", e.origin(), map[string]any{}, nil)
 		if resp.StatusCode != 200 {

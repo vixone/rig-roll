@@ -63,7 +63,7 @@ func TestTheLinuxSeriesPasses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"--cpuset-cpus=0,1", "--name rigroll-linux-test-ci", "RIGROLL_TEST_CAP=25", "linux-test ./..."} {
+	for _, want := range []string{"--cpuset-cpus=0,1", "--name rigroll-linux-test-ci", "RIGROLL_TEST_CAP=30", "linux-test ./..."} {
 		if !strings.Contains(string(args), want) {
 			t.Errorf("docker run has no %q", want)
 		}

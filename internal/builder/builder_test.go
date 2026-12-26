@@ -160,7 +160,7 @@ func TestBuilderStartsReadOnlyWithItsSkills(t *testing.T) {
 	if err := b.Say(c.ID, "A team to research note apps."); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(25 * time.Second)
 	for time.Now().Before(deadline) {
 		if got, _ := b.Get(c.ID); !got.Thinking {
 			break

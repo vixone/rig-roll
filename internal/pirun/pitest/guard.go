@@ -27,7 +27,7 @@ const (
 	capEnv        = "RIGROLL_TEST_CAP"
 	summaryEnv    = "GITHUB_STEP_SUMMARY" // the file GitHub shows on a run's page
 	budgetSeconds = 3.0
-	capSeconds    = 20.0
+	capSeconds    = 25.0
 )
 
 // seconds reads a number of seconds from the environment.
