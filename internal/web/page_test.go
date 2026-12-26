@@ -657,32 +657,29 @@ func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 	}
 }
 
-func TestARoleWithCopiesShowsItsCountAndChips(t *testing.T) {
+func TestARoleWithCopiesShowsItsCountAndStrip(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + `
+	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + `
 const one = { displayName: 'Reviewer', statusText: 'Working on R-1 for T-2', status: 'working', working: 1, copies: [{ name: 'reviewer-1' }] };
 const two = { displayName: 'Builder', statusText: 'Working on S-1 for T-1', status: 'working', working: 1, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', status: 'working', running: true },
   { name: 'builder-2', displayName: 'Builder-2', task: '', status: 'idle', running: true }] };
-console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyChip(two.copies[0]), copyChip(two.copies[1]),
-  copyChip({ name: 'builder-3', displayName: 'Builder-3', status: 'idle', running: false })].join(' | '));
+console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two)].join(' | '));
 `
-	// A copy rig-roll started whose Pi has not run yet is ready, never
-	// "not started" beside the log's "Started Builder-3" (T-60).
-	want := "Reviewer | Working on R-1 for T-2 | Builder ×2 | 1 working | Builder-1 · T-31 | Builder-2 · idle | Builder-3 · ready, no task yet"
+	want := "Reviewer | Working on R-1 for T-2 | Builder ×2 | 1 working"
 	if got := node(t, js); got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
-	if !strings.Contains(src, "copyChips(mem, '24px'),") {
-		t.Fatal("the chips are not above the live pane")
+	if !strings.Contains(src, "copyStrip(mem),") {
+		t.Fatal("the strip is not above the live pane")
 	}
 }
 
-// A role's tab, its copies and the button on a waiting message: fixed,
-// at 0 copies, failing, a copy's task with its stage.
+// A role's tab, its scale and the button on a waiting message: fixed,
+// at 0 copies, failing.
 func TestARolesScaleInWords(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + fn(t, src, "scaleChoice") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
+	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "scaleChoice") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
 const SCALE_DECIDES = 'rig-roll decides';
 const fixed = { displayName: 'Builder', status: 'working', working: 1, pin: { n: 3, by: 'owner' }, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', stage: 'build', status: 'working', running: true },
@@ -691,11 +688,11 @@ const none = { displayName: 'Reviewer', statusText: 'Idle', status: 'idle', lowe
 const failing = { displayName: 'Analyst', statusText: 'Idle', status: 'idle', hold: { kind: 'failing' }, copies: [] };
 const byLead = { displayName: 'Builder', pin: { n: 2, by: 'lead', why: 'three tasks need building' }, copies: [] };
 const lead = { displayName: 'Lead', lead: true, statusText: 'Idle', copies: [{ name: 'lead' }] };
-console.log([roleTab(fixed), roleStatus(fixed), copyChip(fixed.copies[0]), scaleChoice(fixed),
+console.log([roleTab(fixed), roleStatus(fixed), scaleChoice(fixed),
   roleTab(none), roleStatus(none), quiet(none), roleStatus(failing), scaleChoice(byLead), scaleChoice(none),
   roleStatus(lead), quiet(lead), scaleChoice(lead), sendNowLabel(fixed, 'builder-1')].join(' | '));
 `
-	want := "Builder ×2 · fixed | 1 working | Builder-1 · T-31 build | Fixed at 3 by you | " +
+	want := "Builder ×2 · fixed | 1 working | Fixed at 3 by you | " +
 		"Reviewer | starts when needed | true | cannot start | Fixed at 2 by the Lead | rig-roll decides, 1 to 3 | " +
 		"Idle | false | Always one | Send to Builder-1 now"
 	if got := node(t, js); got != want {
@@ -817,7 +814,7 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 		"btn('No', 'No, keep it as it is', () => undoScale(mem))", "'Last change: ' + mem.scaleWhy",
 		"if (e.data && e.data.confirm) S.scaleAsk", "btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true))",
 		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
-		"board ? null : copyChips(mem, '24px'),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
+		"board ? null : copyStrip(mem),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
 		"setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })",
 		"'How this works'", "h('details', { id: 'scale-help'",
 		"cfgStep({ id: 'cfg-cap'", "cfgStep({ id: 'cfg-idle'", "cfgStep({ id: 'cfg-slow'", "cfgStep({ id: 'cfg-limit'",
@@ -890,7 +887,7 @@ func TestThePageShowsTheScalingSign(t *testing.T) {
 func TestThePageShowsScaling(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
-		"board ? null : copyChips(mem, '24px'),", "id: 'held-line'", "showItem(f.heldItem)",
+		"board ? null : copyStrip(mem),", "id: 'held-line'", "showItem(f.heldItem)",
 		"['scale', 'Scaling']", "['members', 'Members']", "case 'scale': return { body: setScale() };", "case 'members': return { body: setMembers() };", "if (S.settings === 'scale' || S.settings === 'members') loadScale();",
 		"'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "patch: (n) => ({ slowAtPercent: n })",

@@ -34,7 +34,7 @@ S.mode = 'board'; S.boardOpen = 'T-5';
 console.log(!!bar(panelOf(BUILDER)) + ' ' + text(byData(panelOf(BUILDER), 'row', 'who')));
 `
 	want := "who\n" +
-		"ctx-compact,ctx-fresh,more-btn,chat-full\n" +
+		"chat-task,ctx-compact,ctx-fresh,more-btn,chat-full\n" +
 		"who,runs-on,copies\n" +
 		"false Builder-1building · 2 hopus-5-5 · 12k of 1M"
 	if got := node(t, js); got != want {
@@ -51,7 +51,7 @@ for (const n of [100000, 150000, 180000]) console.log(shown(draw(with_(n))));
 for (const context of [{}, undefined]) console.log(shown(draw(seat(1, { context }))));
 console.log(shown(draw(Object.assign(with_(180000), { handoverTokens: 0 }))));
 const label = (mem) => find(bar(draw(mem)), (n) => n.props.role === 'img').props['aria-label'];
-console.log(label(with_(144000)) + ' | ' + label(NONE));
+console.log(label(with_(144000)) + ' | ' + label(seat(1, { context: {} })));
 `
 	btns := ", ctx-compact=Compact ctx-fresh=Fresh start\n"
 	want := "bar 10% var(--soft), mark 17.5%, 100k of 1M var(--mute)" + btns +
@@ -82,12 +82,12 @@ const click = (mem) => { calls = []; btns(draw(mem)).forEach((b) => b.props.oncl
 const idle = BUILDER.copies.map((c) => Object.assign({}, c, { status: 'idle' }));
 const cases = [['working member', seat(1), ''], ['chosen at work', seat(3), 'builder-2'], ['chosen idle', seat(3), 'builder-3'],
   ['none chosen, at work', seat(3), ''], ['none chosen, idle', seat(3, { status: 'idle', copies: idle }), ''],
-  ['no figures', NONE, ''], ['lead', LEAD, ''], ['fresh asked', seat(1, { copies: [], asked: 'fresh' }), '']];
+  ['no figures', NONE, ''], ['lead', LEAD, ''], ['fresh asked', seat(1, { copies: [Object.assign({}, BUILDER.copies[0], { asked: 'fresh' })] }), '']];
 for (const [what, mem, sel] of cases) {
   S.copySel.builder = sel;
   console.log(what + ': ' + same(mem) + ' -> ' + click(mem));
 }
-console.log(btns(draw(seat(1, { copies: [], asked: 'fresh' })))[0].props.style);
+console.log(btns(draw(seat(1, { copies: [Object.assign({}, BUILDER.copies[0], { asked: 'fresh' })] })))[0].props.style);
 `
 	on := func(who string) string {
 		return "false Have Pi summarise older messages; a working member goes on after it / false Write a handover note, then continue in a new session -> " +
@@ -96,9 +96,9 @@ console.log(btns(draw(seat(1, { copies: [], asked: 'fresh' })))[0].props.style);
 	want := "working member: " + on("builder-1") +
 		"chosen at work: " + on("builder-2") +
 		"chosen idle: " + on("builder-3") +
-		"none chosen, at work: " + on("builder") +
-		"none chosen, idle: " + on("builder") +
-		"no figures: " + on("builder") +
+		"none chosen, at work:  -> nothing\n" +
+		"none chosen, idle:  -> nothing\n" +
+		"no figures:  -> nothing\n" +
 		"lead: " + on("lead") +
 		"fresh asked: true A fresh start is asked for, which makes it needless / true Comes after the step under way; the work then goes on -> nothing\n" +
 		"color: var(--off); cursor: default"

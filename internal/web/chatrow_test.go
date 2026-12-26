@@ -23,11 +23,10 @@ const itemsOf = (pane) => all(menuOf(pane), (n) => n.props.role === 'menuitem');
 `
 }
 
-// One row stands above the messages: the copy (one runs, or one is chosen)
-// or the member, its task, stage and time or its state, the model, the
-// context, Compact, Fresh start and More (chatbar_test.go has the last
-// ones). Another row shows only for several copies, none, a hold or another
-// model.
+// One row stands above the messages: the copy and what it does, the model,
+// the context, Compact, Fresh start and More (chathead_test.go has the
+// second line, chatbar_test.go the context). Another row shows only for
+// another model, a copy that cannot start, or the strip of several copies.
 func TestAMembersChatHasOneCalmRow(t *testing.T) {
 	js := chatRowJS(t) + `
 const hold = { wait: 'Held: 1 is the highest.', kind: 'highest' };
@@ -70,22 +69,24 @@ console.log(ctx(12000) + ', ' + ctx(150000) + ', ' + ctx(175000));
 const q = cls(panelWho(seat(1), LK, NOW), 'panel-quiet');
 console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.props.style.split(';')[0]).join(' | '));
 `
-	const quiet = "|opus-5-5|12k of 1M|CompactFresh start"
-	want := "lead: Lead|idle" + quiet + "\n" +
-		"lead at work: Lead|working" + quiet + "\n" +
-		"none: Builder|idle|opus-5-5|No context figures yet|CompactFresh start / No copy runs now. One starts when work comes for Builder.\n" +
-		"off: Builder|idle|opus-5-5|No context figures yet|CompactFresh start / Off: fixed at 0 copies by you. No work goes to this seat.\n" +
-		"one: Builder-1|T-5 building · 2 h" + quiet + "\n" +
-		"one idle: Builder-3|idle" + quiet + "\n" +
-		"one ended: Builder-1|ended" + quiet + "\n" +
-		"held: Builder-1|T-5 building · 2 h" + quiet + " / Held: 1 is the highest.\n" +
-		"other model: Builder-1|T-5 building · 2 h" + quiet + " / Runs on sonnet until 14:00.\n" +
-		"two: Builder|2 working" + quiet + " / All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 build\n" +
-		"two, one chosen: Builder-2|T-6 waiting on you · 5 min" + quiet + " / All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 build|Held: 1 is the highest.\n" +
-		"chosen copy gone: Builder|2 working" + quiet + " / All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 build\n" +
+	const acts = "|12k of 1MCompactFresh start"
+	const task = "T-5 Make the parser <b>fast</b>· opus-5-5" + acts
+	const all = "All 2 Builders2 at work. Everything they do, in one chat.· opus-5-5 / All|1|2\n"
+	want := "lead: Leadidle· opus-5-5" + acts + "\n" +
+		"lead at work: Leadworking· opus-5-5" + acts + "\n" +
+		"none: BuilderNone runs now. One starts when work comes.· opus-5-5\n" +
+		"off: BuilderOff: fixed at 0 copies by you. No work goes to this seat.· opus-5-5\n" +
+		"one: Builder" + task + "\n" +
+		"one idle: Builderidle· opus-5-5" + acts + "\n" +
+		"one ended: Builderended· opus-5-5" + acts + "\n" +
+		"held: Builder" + task + "\n" +
+		"other model: Builder" + task + " / Runs on sonnet until 14:00.\n" +
+		"two: " + all +
+		"two, one chosen: Builder-2T-6 Second· opus-5-5|No context figures yetCompactFresh start / All|1|2\n" +
+		"chosen copy gone: " + all +
 		"a,b\n" +
 		"Builder-1 is working, Builder is working, none\n" +
-		"who ctx-compact=Compact,ctx-fresh=Fresh start,more-btn=More,chat-full=Full screen 0\n" +
+		"who chat-task=T-5 Make the parser <b>fast</b>,ctx-compact=Compact,ctx-fresh=Fresh start,more-btn=More,chat-full=Full screen 0\n" +
 		"Builder-1building · 2 hopus-5-5 · 12k of 1M\n" +
 		"null, color: var(--you), color: var(--bad)\n" +
 		"opus-5-5 ·  [panel-model] flex: 1 1 0 | 12k of 1M [] flex: none"
@@ -151,7 +152,8 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 }
 
 // Compact and Fresh start act on the copy the row names, working or not
-// (T-284): never on the seat's first copy while another one is chosen.
+// (T-284): never on the seat's first copy while another one is chosen, and
+// with All picked there are none (T-319).
 func TestCompactAndFreshStartActOnTheCopyTheRowNames(t *testing.T) {
 	js := chatRowJS(t) + fn(t, pageScript(t), "memberAction") + `
 function loadFactory() {}
@@ -177,8 +179,8 @@ console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), LK, NOW)));
 `
 	own := "More for Builder-2: builder-2/compact {}, builder-2/fresh {}\n" +
 		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
-		"More for Builder: builder/compact {}, builder/fresh {}\n" +
-		"More for Builder: builder/compact {}, builder/fresh {}\n" +
+		"More for Builder: nothing\n" +
+		"More for Builder: nothing\n" +
 		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
 		"More for Lead: lead/compact {}, lead/fresh {}\n"
 	want := own + "More for Builder-2: builder-2/compact {}, builder-2/fresh {}"

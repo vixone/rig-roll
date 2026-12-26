@@ -11,9 +11,10 @@ import (
 
 // The end of a goal: once every piece is on its branch, rig-roll brings the
 // owner's branch into it and runs the full check (step goalsync), the
-// Reviewer reads the goal's changes (step work), the Lead judges and reports
-// (step report), and one merge card asks the owner. What fails or is found
-// becomes new pieces, never more than twice each; then a card asks.
+// Reviewer reads the goal's changes where the team has a review stage (step
+// work), the Lead judges and reports (step report), and one merge card asks
+// the owner. What fails or is found becomes new pieces, never more than
+// twice each; then a card asks.
 
 const (
 	goalFixes  = 2 // fix pieces for a failed end before the Lead takes it
@@ -154,7 +155,7 @@ func (f *Factory) goalFailed(it *Item, p goalProblem) (bool, error) {
 			return false, nil
 		}
 	}
-	goOn, _, _ := goalAfter(it)
+	goOn, _, _ := f.goalAfter(it)
 	f.goalCard(it, fmt.Sprintf("%s: the goal's branch is still not clean after fix pieces and the Lead's try. %s", it.ID, goOn), what)
 	return false, nil
 }
@@ -201,13 +202,17 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 			fmt.Fprintf(&b, "%s\n\n", p.What)
 		}
 	}
-	fmt.Fprintf(&b, "If the review found something that must be fixed, call goal_split now with small new pieces (keys not used before: %s)", strings.Join(pieceKeys(g), ", "))
+	who := "you"
+	if f.reviewStage() != nil {
+		who = "the review"
+	}
+	fmt.Fprintf(&b, "If %s found something that must be fixed, call goal_split now with small new pieces (keys not used before: %s)", who, strings.Join(pieceKeys(g), ", "))
 	if g.Rounds < goalRounds {
 		b.WriteString("; rig-roll builds them and checks again, so write no report then.")
 	} else {
 		b.WriteString(". There were two rounds of such pieces already, so the owner is asked before any more is built: write your report all the same, saying what is left.")
 	}
-	goOn, _, then := goalAfter(it)
+	goOn, _, then := f.goalAfter(it)
 	b.WriteString("\n\nOtherwise write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain. " + then)
 	if f.judged(it) {
 		b.WriteString("\n\n## Then judge each criterion\n\n" + criteriaList(r.Criteria) + "\nAfter the report, one line for each criterion, by its number:\n\n1: met – <why>\n2: not met – <why>\n3: could not verify – <why>")
@@ -252,7 +257,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 // goalCard asks the owner how a goal's end goes on.
 // Git cannot merge a clash, so then Yes is one more try.
 func (f *Factory) goalCard(it *Item, question, why string) {
-	_, yes, _ := goalAfter(it)
+	_, yes, _ := f.goalAfter(it)
 	if it.Goal.Clashed != nil {
 		question = fmt.Sprintf("%s: %s still clashes with the goal's branch after fix pieces and the Lead's try. Try one more fix piece?", it.ID, it.Run.Base)
 		yes = "Yes has a worker try once more to take " + it.Run.Base + " in."
@@ -261,12 +266,17 @@ func (f *Factory) goalCard(it *Item, question, why string) {
 }
 
 // goalEvidence is what a goal's merge card says of an end that did not pass.
-func goalEvidence(it *Item) (out []string) {
+// Call with f.mu held.
+func (f *Factory) goalEvidence(it *Item) (out []string) {
 	if it.Goal == nil {
 		return nil
 	}
 	if it.Report == "" {
-		out = []string{"Not reviewed and no report: the goal's end did not pass, so both were skipped."}
+		skipped := "No report: the goal's end did not pass, so it was skipped."
+		if f.reviewStage() != nil {
+			skipped = "Not reviewed and no report: the goal's end did not pass, so both were skipped."
+		}
+		out = []string{skipped}
 	}
 	if d := droppedLine(it); d != "" {
 		out = append(out, d)
