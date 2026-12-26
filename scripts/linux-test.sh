@@ -42,7 +42,7 @@ image=rigroll-linux-test:go$go_version
 docker build -q -t "$image" - >/dev/null <<EOF_IMAGE
 FROM golang:$go_version
 COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
-RUN apt-get update -qq && apt-get install -qq -y git >/dev/null && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update -qq && apt-get install -qq -y git openssh-server >/dev/null && rm -rf /var/lib/apt/lists/* \
  && useradd -m tester
 USER tester
 ENV GOFLAGS=-mod=mod GOTOOLCHAIN=local
