@@ -222,9 +222,13 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 	if direct != nil {
 		dstName = direct.copyLabel()
 	}
+	given := func() {}
 	if ending && direct == nil && to != f.Lead() {
 		// The copy is picked here, so that its commands can be ended.
-		if direct = f.routeCopySkip(dstRole, idOf(conv), skip); direct != nil && conv != nil {
+		if direct = f.routeCopySkip(dstRole, idOf(conv), skip); direct != nil {
+			given = f.reserve(direct)
+		}
+		if direct != nil && conv != nil {
 			direct.mu.Lock()
 			direct.current = conv.ID
 			direct.mu.Unlock()
@@ -242,7 +246,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 	case direct != nil:
 		var err error
 		if ending {
-			ended, err = direct.sayEnding(msg)
+			ended, err = direct.sayEnding(msg, given)
 		} else {
 			err = direct.say(msg, "")
 		}

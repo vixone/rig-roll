@@ -345,6 +345,18 @@ func command(line []byte) {
 			f.Close()
 		}
 	}
+	// A refused prompt or steer is also listed in $FAKEPI_LOG.refused, so a
+	// test can tell it from words that were taken.
+	refuse := func(why string) {
+		if log := os.Getenv("FAKEPI_LOG"); log != "" {
+			f, _ := os.OpenFile(log+".refused", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+			if f != nil {
+				fmt.Fprintf(f, "%s %s\n", sessID, strings.TrimSpace(string(line)))
+				f.Close()
+			}
+		}
+		respond(id, typ, false, nil, why)
+	}
 	switch typ {
 	case "prompt":
 		// rig-roll's extension command runs at once, also during a turn.
@@ -354,7 +366,7 @@ func command(line []byte) {
 			return
 		}
 		if why := refusal(msg); why != "" {
-			respond(id, typ, false, nil, why)
+			refuse(why)
 			return
 		}
 		mu.Lock()
@@ -362,7 +374,7 @@ func command(line []byte) {
 		mu.Unlock()
 		if busy {
 			if sb, _ := c["streamingBehavior"].(string); sb == "" {
-				respond(id, typ, false, nil, "Agent is already processing. Specify streamingBehavior")
+				refuse("Agent is already processing. Specify streamingBehavior")
 				return
 			}
 			mu.Lock()
@@ -386,7 +398,7 @@ func command(line []byte) {
 			return
 		}
 		mu.Unlock()
-		respond(id, typ, false, nil, "Agent is not running")
+		refuse("Agent is not running")
 	case "abort":
 		mu.Lock()
 		ch := abortCh
