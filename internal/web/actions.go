@@ -313,7 +313,7 @@ func init() {
 				if err := c.f.FreshStartBy(c.target(), c.reason()); err != nil {
 					return "", err
 				}
-				return c.name() + " writes a handover note and starts a fresh session. You are told if that fails.", nil
+				return c.name() + " writes a handover note and starts a fresh session, after the step under way if it is working; its work then goes on. You are told if that fails.", nil
 			},
 			did: func(c *actCtx) string { return "started " + c.name() + " fresh" }},
 		{Name: "seat.compact", Tool: "team_seat", Verb: "compact", Route: "POST /api/f/{id}/members/{m}/compact", self: "compact yourself from here; the owner can, on your tab", Say: "compact a member's context",
@@ -321,8 +321,11 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
-				if err := c.f.Compact(c.target(), c.a.Instructions); err != nil {
+				if err := c.f.CompactBy(c.target(), c.a.Instructions); err != nil {
 					return "", err
+				}
+				if c.f.Asked(c.target()) == "compact" {
+					return c.name() + " is compacted after the step under way; its work then goes on.", nil
 				}
 				return "Compacted " + c.name() + "'s context.", nil
 			},

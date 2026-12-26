@@ -109,8 +109,9 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
   find(draw(busy), (n) => n.props.id === 'more-btn').props.onclick();
   console.log(S.moreOpen + ' ' + focused + ' ' + menuOf(draw(busy)).props.style.includes('right: 16px;') + ' ' + (menuOf(draw(busy)).props.onkeydown === moreKey));
   console.log(names(draw(busy)));
-  itemsOf(draw(busy))[1].props.onclick(); itemsOf(draw(busy))[2].props.onclick();
-  console.log(actions.length + ' ' + S.moreOpen);
+  itemsOf(draw(busy))[1].props.onclick(); S.moreOpen = true; itemsOf(draw(busy))[2].props.onclick();
+  console.log(actions.join(',') + ' ' + S.moreOpen);
+  actions.length = 0; S.moreOpen = true;
   console.log(names(draw(LEAD)));
   const pick = (i) => { S.settings = null; S.revealNext = ''; S.sizeFor = ''; S.moreOpen = true; const b = itemsOf(draw(idle))[i]; b.props.onclick(); return text(b.kids[0]) + ' ' + S.moreOpen + ' ' + [S.settings, S.revealNext, S.sizeFor].filter(Boolean).join(','); };
   console.log([0, 1, 2, 3, 4].map(pick).join(' | ') + ' ' + actions.join(','));
@@ -127,8 +128,8 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 `
 	want := "false\n" +
 		"true more-0 true true\n" +
-		"Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k (off) | Fresh start (off) | How many copiesrig-roll decides, 2 to 4 | Settings for Builder\n" +
-		"0 true\n" +
+		"Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k | Fresh start | How many copiesrig-roll decides, 2 to 4 | Settings for Builder\n" +
+		"compact,fresh false\n" +
 		"Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k | Fresh start | Settings for Lead\n" +
 		"Change model false agent,model-q | Compact false  | Fresh start false  | How many copies false members,builder | Settings for Builder false agent compact,fresh\n" +
 		"false\n" +
@@ -149,8 +150,8 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 	}
 }
 
-// Compact and Fresh start act on the copy the row names, and wait only for
-// that copy: never on the seat's first copy while another one is chosen.
+// Compact and Fresh start act on the copy the row names, working or not
+// (T-284): never on the seat's first copy while another one is chosen.
 func TestCompactAndFreshStartActOnTheCopyTheRowNames(t *testing.T) {
 	js := chatRowJS(t) + fn(t, pageScript(t), "memberAction") + `
 function loadFactory() {}
@@ -159,7 +160,7 @@ const act = (pane) => {
   const two = itemsOf(pane).filter((b) => /^(Compact|Fresh start)/.test(text(b)));
   two.forEach((b) => { S.moreOpen = true; b.props.onclick(); });
   S.moreOpen = true;
-  return menuOf(pane).props['aria-label'] + ': ' + (calls.map((c) => c.replace('POST /api/f/team/members/', '')).join(', ') || two[1].props.title);
+  return menuOf(pane).props['aria-label'] + ': ' + (calls.map((c) => c.replace('POST /api/f/team/members/', '')).join(', ') || 'nothing');
 };
 S.moreOpen = true;
 const idle = BUILDER.copies.map((c) => Object.assign({}, c, { status: 'idle' }));
@@ -174,9 +175,9 @@ console.log(act(draw(LEAD)));
 S.mode = 'board'; S.m = 'builder'; S.boardOpen = 'T-6'; S.copySel.builder = 'builder-1';
 console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), LK, NOW)));
 `
-	own := "More for Builder-2: Waits until Builder-2 is not working\n" +
+	own := "More for Builder-2: builder-2/compact {}, builder-2/fresh {}\n" +
 		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
-		"More for Builder: Waits until Builder is not working\n" +
+		"More for Builder: builder/compact {}, builder/fresh {}\n" +
 		"More for Builder: builder/compact {}, builder/fresh {}\n" +
 		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
 		"More for Lead: lead/compact {}, lead/fresh {}\n"

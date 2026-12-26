@@ -2,6 +2,7 @@ package factory
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -541,11 +542,16 @@ func TestAClashWhenAPieceStartsAgainIsCheckedForMarkers(t *testing.T) {
 func TestAHandMoveEndsATroubleAndItsCounts(t *testing.T) {
 	shortLimits(t, time.Hour, 1)
 	dear := pitest.Rule{Match: "Add p1 part", Reply: "Built it.", Until: filepath.Join(t.TempDir(), "never"), Cost: 2, Once: true}
-	// The piece's Pi goes on over the move, with the rule for after it.
-	then := pitest.Rule{Match: "Add p1 part", Reply: "Built it.", Write: &pitest.Write{Path: "p1.txt", Text: "p1\n"}}
-	r, lead := troubled(t, "true", []pitest.Rule{dear, then}, pc(1))
+	r, lead := troubled(t, "true", []pitest.Rule{dear}, pc(1))
 	x := r.stopped(1)
 	r.turn(1)
+	waitFor(t, "the stopped piece's folder taken", func() bool {
+		_, err := os.Stat(filepath.Join(r.f.dir, taskWork(x.ID)))
+		return os.IsNotExist(err)
+	})
+	// The tidy-up takes a stopped piece's folder, so after the move its Pi
+	// starts anew, having forgotten "once": give it the rule for after.
+	r.script(pitest.Rule{Match: "Add p1 part", Reply: "Built it.", Write: &pitest.Write{Path: "p1.txt", Text: "p1\n"}})
 	if _, err := r.f.MoveLaneByOwner(x.ID, LaneWaiting, HandMove{Seen: LaneStopped}); err != nil {
 		t.Fatal(err)
 	}
