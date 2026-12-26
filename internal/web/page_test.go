@@ -936,7 +936,7 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 	}
 	for _, want := range []string{
 		"isOff(mem) ? offText(mem) + '. No work goes to this seat.'",
-		"m.removable ? h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
+		"m.removable ? h('div', { class: 'cpart' }, h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
 		"api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name))",
 	} {
 		if !strings.Contains(src, want) {

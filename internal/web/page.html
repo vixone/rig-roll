@@ -424,9 +424,12 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .scale-ctl .num-field{flex:none;gap:0 !important;height:30px;box-sizing:border-box;border:1px solid var(--edge);border-radius:7px;background:var(--bg)}
 .scale-ctl .num-field:hover,.scale-ctl .num-field:focus-within{border-color:var(--edge2)}
 .scale-ctl .num-field:has([aria-invalid]){border-color:var(--bad)}
+.scale-ctl .num-field>input:focus-visible{outline:none}
+.scale-ctl .num-field:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
 .scale-ctl .num-field>*{width:24px !important;height:28px !important;padding:0 !important;border:0 !important;border-radius:6px !important;background:transparent !important}
 .scale-ctl .num-field input{color:var(--ink);font-weight:500}
 .scale-ctl .num-field>.num-step:hover:not(:disabled){background:var(--hover) !important}
+.scale-ctl .num-field>.num-step:focus-visible{outline-offset:-2px}
 @media (max-width: 450px){
 .cpart{padding:12px 10px}.range{gap:5px}
 .scale-ctl .cboxes{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}
@@ -4682,7 +4685,7 @@ function scaleStatus(mem, off, waiting) {
     parts.push(cs.length + ' run, Highest is ' + hi + drains);
   }
   // At its highest the server's words name every task; the sentence below is shorter.
-  if (mem.hold && !(mem.hold.kind === 'highest' && waiting && !idle)) parts.push(mem.hold.wait);
+  if (mem.hold && !(mem.hold.kind === 'highest' && waiting && !idle && cs.length >= hi)) parts.push(mem.hold.wait);
   if (parts.length) return parts.join(' ');
   const forThem = waiting === 1 ? 'the task that waits.' : 'the ' + waiting + ' tasks that wait.';
   if (!cs.length) return waiting ? 'One is starting for ' + forThem : 'None runs now. One starts when work comes.';

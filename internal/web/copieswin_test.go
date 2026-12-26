@@ -1,6 +1,7 @@
 package web
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -94,6 +95,7 @@ say({ copies: busy(1) }, 2, true);
 // At its highest the server's words name every task: the short sentence stands.
 say({ copies: busy(10), hold: { kind: 'highest', wait: 'Waiting for Worker (busy with T-2 and T-3).' } }, 1);
 // Kept where it says more: new tasks held by another seat.
+say({ copies: busy(3), hold: { kind: 'highest', wait: 'New tasks wait for the Reviewer.' } }, 2);
 say({ copies: busy(10), hold: { kind: 'highest', wait: '2 new tasks wait in line.' } }, 0);
 say({ copies: busy(3).concat(copy(4)), hold: { kind: 'highest', wait: 'Reviewer is behind.' } }, 2);
 say({ copies: busy(3), hold: { kind: 'failing', wait: 'Waiting for Worker: it cannot start.' } }, 2);
@@ -119,6 +121,7 @@ console.log(text(cls(draw(seat({ copies: busy(10) })), 'scale-status')[0]));
 		"The one Worker is busy. No task waits.",
 		"Scaling is switched off for the team, so it stays at Lowest (1). The Scaling switch is at the top of Settings, Scaling. 2 tasks wait for a free Worker.",
 		"All 10 are busy, and 1 task waits.",
+		"New tasks wait for the Reviewer.",
 		"2 new tasks wait in line.",
 		"Reviewer is behind.",
 		"Waiting for Worker: it cannot start.",
@@ -216,6 +219,24 @@ const btn = (label) => all(draw(m), (n) => n.props['aria-label'] === label)[0];
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The focus ring goes round the joined number box, not the number alone,
+// where it would cover the box's border and the steps beside it.
+func TestTheCopiesWindowRingsTheWholeNumberBox(t *testing.T) {
+	src, err := os.ReadFile("page.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		".scale-ctl .num-field>input:focus-visible{outline:none}",
+		".scale-ctl .num-field:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}",
+		".scale-ctl .num-field>.num-step:focus-visible{outline-offset:-2px}",
+	} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("the page lacks %q", want)
+		}
 	}
 }
 
