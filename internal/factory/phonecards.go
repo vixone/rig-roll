@@ -32,7 +32,11 @@ func (f *Factory) PhoneCards() []PhoneCard {
 		if d.To != "" || d.Kind == "merge" && it.Checking {
 			continue
 		}
-		p := PhoneCard{ID: d.ID, Item: it.ID, Kind: f.cardKind(d), Question: d.Question, Facts: slices.Clone(d.Evidence), Words: d.Kind != "retro" && d.Kind != "look" && d.Kind != "schedule" && d.Kind != "cap"}
+		kind := d.Kind
+		if d.Crew != nil {
+			kind = d.Crew.Kind
+		}
+		p := PhoneCard{ID: d.ID, Item: it.ID, Kind: f.cardKind(d), Question: d.Question, Facts: slices.Clone(d.Evidence), Words: kind != "retro" && kind != "look" && kind != "schedule" && kind != "cap"}
 		if t := f.conversationOf(it.ID); t != nil {
 			p.Task = strings.TrimSpace(t.ID + " " + t.Title)
 		}
@@ -65,6 +69,12 @@ func mergeFacts(d *Decision) []string {
 // cardKind is the short name of a card. Call with f.mu held.
 func (f *Factory) cardKind(d *Decision) string {
 	switch d.Kind {
+	case "crew":
+		of := &Decision{Kind: d.Crew.Kind}
+		if of.Kind == "ask" {
+			return d.Crew.Name + " asks"
+		}
+		return d.Crew.Name + ": " + f.cardKind(of)
 	case "merge":
 		if d.Failed {
 			return "Merge failed"
@@ -156,6 +166,8 @@ func (f *Factory) PhoneCardEnd(item, id string) (end string, open bool) {
 	}
 	who := "You answered: "
 	switch {
+	case d.ByName != "":
+		who = d.ByName + " answered: "
 	case d.By == "lead":
 		who = f.named("The Lead answered: ")
 	case d.By == "auto" || d.Auto:

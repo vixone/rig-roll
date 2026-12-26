@@ -930,10 +930,12 @@ const ENDED = { merged: 'Merged', 'on-goal': 'On the goal’s branch', refused: 
 function slOf(it) {
   const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
+  // A card may wait on the Lead of the team that gave the work.
+  const up = it.wait === 'parent' ? it.up : open.length && open.every((x) => x.to === 'parent' && !x.relayed) ? open[0].up : '';
   const at = it.atWork, busy = () => [workTag(at)].concat(SL.open.slice(1));
   if (it.goal && it.goal.ask && it.state !== 'done') return SL.waiting; // a piece of it may ask
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
-  if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on ' + theLead(), 'var(--accent)', 'var(--accent-tint)'];
+  if (it.state === 'waiting' && (up || it.wait === 'lead' || onLead)) return ['Waiting on ' + (up ? up + "'s Lead" : theLead()), 'var(--accent)', 'var(--accent-tint)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', 'var(--mute)', 'var(--lit)'];
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, 'var(--you)', 'var(--you-tint)'] : [it.place, 'var(--accent)', 'var(--accent-tint)'];
@@ -4181,9 +4183,12 @@ function opensAtTop(id) {
 // cardWords are the words of a card's three answers. A merge says what each
 // does: Yes merges, No ends the task and keeps its branch, Other sends the
 // work back with the owner's words.
+// A card of kind crew stands for another team's card and takes its words.
 function cardWords(dec, it) {
-  if (dec.kind === 'cap') return ['Raise the cap', 'Stop the goal'];
-  if (dec.kind !== 'merge') return ['Yes', 'No', 'Other'];
+  const kind = dec.crew ? dec.crew.kind : dec.kind;
+  if (kind === 'cap') return ['Raise the cap', 'Stop the goal'];
+  if (kind !== 'merge') return ['Yes', 'No', 'Other'];
+  if (dec.crew) return ['Merge', 'Do not merge', 'Send back'];
   const base = (it.run && it.run.base) || 'main';
   return [dec.failed ? 'Try the merge again' : 'Merge into ' + base, 'Do not merge', 'Send back'];
 }
@@ -4203,7 +4208,8 @@ function planNumbers(dec) {
     h('label', { for: 'plan-' + key, style: 'color: var(--soft)' }, label),
     numField(Object.assign({ id: 'plan-' + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)),
     help ? h('span', { style: 'color: var(--mute)' }, help) : null);
-  const raise = dec.kind === 'cap', limit = (!raise && S.fac && S.fac.spendLimit) || 0;
+  // Another team's card carries its own numbers; this team's limit is not theirs.
+  const raise = (dec.crew || dec).kind === 'cap', limit = (!raise && !dec.crew && S.fac && S.fac.spendLimit) || 0;
   const none = d.cap.trim() !== '' && Number(d.cap) === 0;
   return h('div', { style: 'display: flex; gap: 10px 24px; flex-wrap: wrap; font-size: 13px' },
     raise ? null : field('workers', 'Workers at once', { min: 1, max: 10, width: '56px' }),
@@ -4221,11 +4227,12 @@ function planSent(dec) {
 function decisionCard(dec, it, pending) {
   const [yes, no, other] = cardWords(dec, it), merge = dec.kind === 'merge', met = merge ? metWords(dec.criteria) : '';
   const evidence = (dec.evidence || []).filter((t) => !(met && /^Met \d+ of \d+\.$/.test(t)));
-  const plain = dec.kind === 'look' || dec.kind === 'schedule' || dec.kind === 'retro';
-  return h('section', { id: pending ? 'decision-card' : null, class: 'askcard' + (pending && dec.to !== 'lead' ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
+  const kind = dec.crew ? dec.crew.kind : dec.kind, numbers = kind === 'plan' || kind === 'cap';
+  const plain = kind === 'look' || kind === 'schedule' || kind === 'retro';
+  return h('section', { id: pending ? 'decision-card' : null, class: 'askcard' + (pending && !dec.to ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
     h('div', { style: 'display: flex; flex-direction: column; gap: 5px' },
       h('h2', { style: 'margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere' }, linkify(cardQuestion(dec)), met ? h('span', { style: 'font-weight: 400; color: var(--mute)' }, ' ' + met) : null),
-      pending && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, 'Auto mode is on, so ' + theLead() + ' decides this for you. You can still answer it yourself.') : null),
+      pending && dec.to ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, (dec.relayed ? dec.up + "'s Lead passed this on to you, so it is on that team's page too." : dec.to === 'parent' ? dec.up + "'s Lead gave this team its work, so it answers this for you." : dec.crew ? dec.crew.name + ' works for this team, so ' + theLead() + ' answers this for you.' : 'Auto mode is on, so ' + theLead() + ' decides this for you.') + (dec.relayed ? ' Answer it in either place.' : ' You can still answer it yourself.')) : null),
     merge ? criteriaBox(dec.id, dec.criteria, true) : null,
     evidence.length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px' },
       evidence.map((t) => h('li', { style: 'display: flex; gap: 9px; align-items: flex-start; color: var(--soft)' }, h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 4px; height: 4px; margin: 8px 3px 0; border-radius: 50%; background: var(--thumb)' }), h('span', { style: (dec.kind === 'retro' ? 'min-width: 0; white-space: pre-wrap; ' : '') + 'overflow-wrap: anywhere' }, linkify(t))))) : null,
@@ -4237,14 +4244,14 @@ function decisionCard(dec, it, pending) {
       h('button', { class: 'gbtn', onclick: () => { S.confirmMerge = ''; render(); } }, 'Cancel')) : null,
     pending && dec.action === 'skill.propose' ? h('button', { class: 'gbtn', id: 'sk-read', style: 'align-self: flex-start', onclick: () => openSkillCard(dec) }, 'Read it first') : null,
     pending ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
-      dec.kind === 'plan' || dec.kind === 'cap' ? planNumbers(dec) : null,
+      numbers ? planNumbers(dec) : null,
       h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
-        h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (merge && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes', '', false, dec.kind === 'plan' || dec.kind === 'cap' ? planSent(dec) : undefined); } }, yes),
-        merge && !plain ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : '') }, no),
+        h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes', '', false, numbers ? planSent(dec) : undefined); } }, yes),
+        merge && !plain ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '') }, no),
         dec.kind === 'refused' ? h('button', { class: 'gbtn', id: 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
         !other ? null : plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other),
         merge ? h('button', { class: 'gbtn', 'data-answer': 'no', style: 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null),
-      dec.kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+      kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
         h('label', { for: 'no-reason', style: 'font-size: 13px; color: var(--mute)' }, 'If No: why? Optional; it goes in the decisions log, and later retros are told.'),
         h('input', { id: 'no-reason', class: 'field', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No' })) : null,
       other && !plain && S.otherOpen ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
@@ -4253,7 +4260,7 @@ function decisionCard(dec, it, pending) {
         h('button', { class: 'gbtn ink', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, 'Send answer')) : null)
       : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: var(--soft)' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
       : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-        h('span', { style: 'color: var(--soft)' }, dec.by === 'lead' ? 'Answered by ' + theLead() + ': ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
+        h('span', { style: 'color: var(--soft)' }, dec.byName ? 'Answered by ' + dec.byName + ': ' : dec.by === 'lead' ? 'Answered by ' + theLead() + ': ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
         dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: var(--accent); font-weight: 500' }, it.summary) : null));
 }
 // centrePane is a task's page: one centred column with its title, a line of
@@ -4330,8 +4337,8 @@ function centrePane(mem, lk) {
       h('ol', { class: 'tl' },
         (it.blocks || []).map((b, i) => [entry(b, i), i === 0 && r.criteria ? h('li', { class: 'ev' }, criteriaBox(it.id, r.criteria, judged)) : null]), // under the request
         isConv ? ((box) => box ? h('li', { class: 'ev' }, box) : null)(workBox(it)) : null,
-        dec ? h('li', { class: pendingDec && dec.to !== 'lead' ? 'now' : '' },
-          h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { class: 'dec-head', style: 'color: ' + (pendingDec && dec.to !== 'lead' ? 'var(--you)' : 'var(--soft)') }, decHead(dec, pendingDec, nameOf)), waited ? h('span', null, '· waiting ' + (waited === 'just now' ? 'since now' : waited)) : null),
+        dec ? h('li', { class: pendingDec && !dec.to ? 'now' : '' },
+          h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { class: 'dec-head', style: 'color: ' + (pendingDec && !dec.to ? 'var(--you)' : 'var(--soft)') }, decHead(dec, pendingDec, nameOf)), waited ? h('span', null, '· waiting ' + (waited === 'just now' ? 'since now' : waited)) : null),
           decisionCard(dec, it, pendingDec)) : null),
       isConv && !it.archived ? h('p', { style: 'margin: 28px 0 0 30px; font-size: 13px; color: var(--mute)' }, 'Anything else about ' + it.id + '? Tell ' + nameOf(lead()) + ' in ', h('button', { class: 'lnk', type: 'button', id: 'to-chat', onclick: () => pickMember(lead()) }, 'Chat'), ' ', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'C')) : null)));
 }
@@ -4368,10 +4375,12 @@ function criteriaBox(key, cs, marks) {
 // In auto mode a card the Lead holds waits on the Lead (T-124); one the
 // Lead handed on says so.
 function decHead(dec, pending, nameOf) {
-  const onLead = pending && dec.to === 'lead';
-  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on ' + theLead() : '');
-  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'cap' ? 'Spending cap' + (pending ? ', for you to decide' : '') : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
-  if (onLead) return (what || 'Decision') + ', waiting on ' + theLead();
+  const onLead = pending && !!dec.to && !dec.relayed;
+  const lead = () => dec.to === 'parent' ? dec.up + "'s Lead" : theLead();
+  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on ' + lead() : '');
+  const what = dec.crew ? dec.crew.name + ' asks' : dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'cap' ? 'Spending cap' + (pending ? ', for you to decide' : '') : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
+  if (onLead) return (what || 'Decision') + ', waiting on ' + lead();
+  if (pending && dec.relayed) return (what || 'Decision for you') + ', handed on by ' + dec.up + "'s Lead";
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by ' + theLead();
   return what || 'Decision for you';
 }

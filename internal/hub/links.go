@@ -167,6 +167,9 @@ func (h *Hub) AddLinkWhen(from, to, prompt string, ask bool, into, when string) 
 	if l, err = h.keepLink(l); err != nil {
 		return Link{}, err
 	}
+	if when == "hand" {
+		h.tellParents(to) // cardsup.go: its first card goes up
+	}
 	h.notify()
 	return l, nil
 }

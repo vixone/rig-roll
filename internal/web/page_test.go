@@ -26,9 +26,10 @@ func node(t *testing.T, js string) string {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	p := filepath.Join(t.TempDir(), "t.js")
+	dir := t.TempDir()
+	p := filepath.Join(dir, "t.js")
 	os.WriteFile(p, []byte(js), 0o644)
-	out, err := exec.Command(bin, p).CombinedOutput()
+	out, err := exec.Command(bin, "--require", standIns(t, dir), p).CombinedOutput()
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}

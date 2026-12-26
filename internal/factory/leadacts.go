@@ -48,6 +48,13 @@ func (f *Factory) LeadDid(text string) {
 // Call with f.mu held.
 func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 	switch {
+	case d.Kind == "crew": // another team's card (parentcards.go)
+		if d.Crew.Owner && yesIsOwners(d.Crew.Kind, answer) {
+			return errOwnersYes
+		}
+		if !any && d.To != "lead" {
+			return errors.New(f.named("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason)."))
+		}
 	case d.Kind == "plan":
 		return errors.New("This card starts a goal's pieces and spends the owner's money. Only the owner answers it, in auto mode too.")
 	case d.Kind == "goal":
@@ -87,10 +94,10 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 // LeadAnswer is the Lead's answer on any open card, as the owner could give
 // it on the page (team_card answer). confirm is the second Yes to a merge
 // whose check failed.
-func (f *Factory) LeadAnswer(card, answer, text string, confirm bool) (string, error) {
+func (f *Factory) LeadAnswer(card, answer, text string, confirm bool, plan ...PlanAnswer) (string, error) {
 	card = strings.TrimSpace(card)
 	answer = strings.ToLower(strings.TrimSpace(answer))
-	if err := f.answerCard("lead", true, card, answer, text, confirm); err != nil {
+	if err := f.answerCard("lead", true, card, answer, text, confirm, plan...); err != nil {
 		if errors.Is(err, ErrCheckFailed) {
 			return "", errors.New("The check on this branch failed. Answer again with confirm true to merge it anyway.")
 		}
@@ -107,6 +114,10 @@ func (f *Factory) LeadPass(card, reason string) (string, error) {
 	f.mu.Lock()
 	_, d := f.findDecision(card)
 	held := d != nil && d.Answer == "" && d.To == "lead"
+	whom := "the owner"
+	if d != nil {
+		whom = whoAnswers(d)
+	}
 	f.mu.Unlock()
 	if d == nil {
 		return "", fmt.Errorf("There is no decision %s.", card)
@@ -115,7 +126,7 @@ func (f *Factory) LeadPass(card, reason string) (string, error) {
 		if d.Answer != "" || d.Withdrawn {
 			return "", errors.New("This card is not open any more.")
 		}
-		return card + " waits on the owner already.", nil
+		return card + " waits on " + whom + " already.", nil
 	}
 	if strings.TrimSpace(reason) == "" {
 		return "", errors.New("Say why the owner must decide this: hand a card on only with a reason.")
@@ -133,8 +144,9 @@ func (f *Factory) AskApproval(action, question, reason, args string, evidence []
 	f.mu.Lock()
 	for _, c := range f.openCards() {
 		if c.d.Kind == "approve" && c.d.Action == action && sameCall(c.d.Args, args) {
+			whom := whoAnswers(c.d)
 			f.mu.Unlock()
-			return fmt.Sprintf("This waits on the owner already, on card %s (%s). Do not ask again; you are told when they answer.", c.d.ID, c.item.ID), nil
+			return fmt.Sprintf("This waits on %s already, on card %s (%s). Do not ask again; you are told when they answer.", whom, c.d.ID, c.item.ID), nil
 		}
 	}
 	id := f.nextID("C")
@@ -146,8 +158,15 @@ func (f *Factory) AskApproval(action, question, reason, args string, evidence []
 	f.items[id] = it
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: d.Question + " Reason: " + reason, At: now()})
 	f.raiseCard(it, d)
-	did := d.ID
+	did, up := d.ID, ""
+	if d.To == "parent" {
+		up = leadOf(d.Up)
+	}
 	f.mu.Unlock()
+	if up != "" {
+		f.LeadDid(f.Named("The Lead asks ") + up + " to approve: " + question + " (" + did + "). Reason: " + reason)
+		return fmt.Sprintf("This needs a Yes, so rig-roll put it to %s, who answers for the owner, on card %s (%s). Nothing is done until it is answered; you are told then. Do not ask again, and do not answer that card.", up, did, id), nil
+	}
 	f.LeadDid(f.Named("The Lead asks you to approve: ") + question + " (" + did + "). Reason: " + reason)
 	return fmt.Sprintf("This needs the owner's Yes, so rig-roll put it to them on card %s (%s). Nothing is done until they answer; you are told then. Do not ask again, and do not answer that card.", did, id), nil
 }
@@ -168,7 +187,7 @@ func sameCall(a, b string) bool {
 }
 
 // approved is what an answer on an approve card does, outside the lock.
-func (f *Factory) approved(item, card, action, args, question, answer, text string) func() {
+func (f *Factory) approved(item, card, action, args, question, answer, text, who string) func() {
 	return func() {
 		var line string
 		switch answer {
@@ -181,14 +200,14 @@ func (f *Factory) approved(item, card, action, args, question, answer, text stri
 				out, err = f.opt.OnApprove(f, action, args)
 			}
 			if err != nil {
-				line = fmt.Sprintf("The owner said Yes to %s (%s), but it did not work: %s", card, question, err.Error())
+				line = fmt.Sprintf("%s said Yes to %s (%s), but it did not work: %s", who, card, question, err.Error())
 			} else {
-				line = fmt.Sprintf("The owner said Yes to %s (%s). Done: %s", card, question, out)
+				line = fmt.Sprintf("%s said Yes to %s (%s). Done: %s", who, card, question, out)
 			}
 		case "no":
-			line = fmt.Sprintf("The owner said No to %s (%s). Nothing was done.", card, question)
+			line = fmt.Sprintf("%s said No to %s (%s). Nothing was done.", who, card, question)
 		default:
-			line = fmt.Sprintf("The owner answered %s (%s) with: %s. Nothing was done.", card, question, text)
+			line = fmt.Sprintf("%s answered %s (%s) with: %s. Nothing was done.", who, card, question, text)
 		}
 		f.mu.Lock()
 		if it := f.items[item]; it != nil {
