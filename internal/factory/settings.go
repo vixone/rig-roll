@@ -480,28 +480,7 @@ func (f *Factory) Config() Config {
 // Stop ends the current turn of a role's copies, or of one copy named by
 // its own name. A stage it was working pauses at that stage.
 func (f *Factory) Stop(name string) error {
-	f.mu.Lock()
-	var ms []*Member
-	if r := f.role(name); r != nil {
-		ms = append(ms, r.copies...)
-	} else if m := f.copyNamed(name); m != nil {
-		ms = append(ms, m)
-	}
-	f.mu.Unlock()
-	if len(ms) == 0 {
-		return fmt.Errorf("This factory has no member called %q.", name)
-	}
-	var first error
-	for _, m := range ms {
-		if !m.runsOrOpens() {
-			continue
-		}
-		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: f.Named("You stopped this member.")})
-		if err := m.stop(); err != nil && first == nil {
-			first = err
-		}
-	}
-	return first
+	return f.stopMember(name, f.Named("You stopped this member."))
 }
 
 // MemberNames lists the members in tab order.

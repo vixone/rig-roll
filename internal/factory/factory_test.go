@@ -13,7 +13,7 @@ import (
 
 func TestMain(m *testing.M) { pitest.Main(m) }
 
-// git and waitFor are the shared helpers under the names the tests use.
+// git is the shared helper under the name the tests use.
 var git = gittest.Run
 
 // project makes a git project with a factory definition in .rig-roll/factory.
@@ -51,7 +51,11 @@ func open(t *testing.T, dir string) *Factory {
 	return f
 }
 
-var waitFor = pitest.Wait
+// A wait that runs out of time also says where the run stood.
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	pitest.Wait(t, what, cond, whereStood)
+}
 
 func item(t *testing.T, f *Factory, id string) *Item {
 	t.Helper()

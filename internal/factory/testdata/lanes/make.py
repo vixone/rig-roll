@@ -5,7 +5,10 @@
 
 It keeps each item's place (state, step, stage, pause, cards, line) and
 drops what people and members wrote (requests, hand-overs, blocks, card
-text, prompts), so no secret goes into the repository.
+text, prompts), so no secret goes into the repository. A branch is written
+as rig-roll/<id>, without the words of the request in its name, and finished
+work items that no task points to are left out, all but T-1, which a test
+reads.
 """
 import glob, json, os, sys
 
@@ -16,9 +19,14 @@ for old in glob.glob(os.path.join(here, "items", "*.json")):
     os.remove(old)
 
 GONE = "(removed)"
-for p in sorted(glob.glob(os.path.join(src, "items", "*.json"))):
-    d = json.load(open(p))
+items = {p: json.load(open(p)) for p in sorted(glob.glob(os.path.join(src, "items", "*.json")))}
+named = {(d.get("run") or {}).get("workItem") for d in items.values()}
+for p, d in items.items():
+    if d.get("kind") == "work" and d.get("state") == "done" and d["id"] not in named | {"T-1"}:
+        continue
     out = {k: d[k] for k in ("id", "kind", "member", "state", "parent", "branch", "work", "created", "updated", "ended", "talk") if k in d}
+    if out.get("branch"):
+        out["branch"] = "rig-roll/" + (d.get("parent") or d["id"])
     out["title"] = d["id"] + " " + d.get("kind", "")
     out["summary"] = GONE
     out["blocks"] = []

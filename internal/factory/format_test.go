@@ -22,7 +22,7 @@ import (
 )
 
 // oldTeam makes a project whose .rig-roll is as a rig-roll before formats
-// left it: today's team of testdata/lanes, a moves.log over two months, and
+// left it: the recorded team of testdata/lanes, a moves.log over two months, and
 // the agents' logs. most > 0 keeps only that many items.
 func oldTeam(t *testing.T, most int) string {
 	t.Helper()
