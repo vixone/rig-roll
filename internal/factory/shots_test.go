@@ -45,22 +45,13 @@ func cardSaysShotMissing(it *Item) bool {
 	return false
 }
 
-func saidSentBack(it *Item) bool {
-	for _, b := range it.Blocks {
-		if b.Who == "rig-roll" && strings.Contains(b.Text, shotMissing) {
-			return true
-		}
-	}
-	return false
-}
-
 // A page change handed over with no new screenshot goes back to the
 // Builder once; the second hand-over without one goes on, and the merge
 // card says the screenshot is missing.
 func TestAPageChangeWithoutAScreenshotGoesBackOnce(t *testing.T) {
 	_, it, builds := shotRun(t, nil, "internal/web/page.html", "")
-	if builds != 2 || !saidSentBack(it) {
-		t.Fatalf("build briefs %d, sent back %v", builds, saidSentBack(it))
+	if builds != 2 || !hasBlock(it, shotMissing) {
+		t.Fatalf("build briefs %d, sent back %v", builds, hasBlock(it, shotMissing))
 	}
 	if !it.Run.ShotAsked || !it.Run.ShotMissing || !cardSaysShotMissing(it) {
 		t.Fatalf("run %+v, card %v", it.Run, pending(it).Evidence)
@@ -99,7 +90,7 @@ func TestAScreenshotOnTheSecondTryPasses(t *testing.T) {
 // A task that changes no page file is never sent back.
 func TestAGoOnlyTaskIsNotAskedForAScreenshot(t *testing.T) {
 	_, it, builds := shotRun(t, nil, "main.go", "")
-	if builds != 1 || saidSentBack(it) || it.Run.ShotAsked || cardSaysShotMissing(it) {
+	if builds != 1 || hasBlock(it, shotMissing) || it.Run.ShotAsked || cardSaysShotMissing(it) {
 		t.Fatalf("build briefs %d, run %+v", builds, it.Run)
 	}
 }
@@ -107,7 +98,7 @@ func TestAGoOnlyTaskIsNotAskedForAScreenshot(t *testing.T) {
 // An empty list of page files switches the rule off.
 func TestAnEmptyPageFileListSwitchesTheRuleOff(t *testing.T) {
 	f, it, builds := shotRun(t, &[]string{}, "internal/web/page.html", "")
-	if builds != 1 || saidSentBack(it) || cardSaysShotMissing(it) {
+	if builds != 1 || hasBlock(it, shotMissing) || cardSaysShotMissing(it) {
 		t.Fatalf("build briefs %d, run %+v", builds, it.Run)
 	}
 	if c := f.Config(); c.PageFiles == nil || len(*c.PageFiles) != 0 {

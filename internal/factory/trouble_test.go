@@ -47,7 +47,7 @@ func (r *goalRig) stopped(n int) *Item {
 // turn waits for the Lead to be on a trouble turn.
 func (r *goalRig) turn(n int) {
 	r.t.Helper()
-	waitFor(r.t, "trouble turn", func() bool { return prompts(r.t, r.log, troubleAsk) >= n })
+	waitFor(r.t, "trouble turn", func() bool { return sentWith(r.t, r.log, troubleAsk) >= n })
 }
 
 func (r *goalRig) change(c GoalChange) string {
@@ -412,9 +412,9 @@ func TestTheOwnerIsAskedWhenTooManyPiecesNeedTheLead(t *testing.T) {
 					words = "Keep the pages apart."
 				}
 				r.answer(d, answer, words)
-				waitFor(t, "the Lead's turn", func() bool { return prompts(t, r.log, troubleAsk)+prompts(t, r.log, "Keep the pages apart.") > 0 })
+				waitFor(t, "the Lead's turn", func() bool { return sentWith(t, r.log, troubleAsk)+sentWith(t, r.log, "Keep the pages apart.") > 0 })
 				if answer == "other" {
-					waitFor(t, "the owner's words", func() bool { return prompts(t, r.log, "The owner said about the pieces: Keep the pages apart.") > 0 })
+					waitFor(t, "the owner's words", func() bool { return sentWith(t, r.log, "The owner said about the pieces: Keep the pages apart.") > 0 })
 				}
 				lead.Open()
 				waitFor(t, "every piece retried or asked", func() bool {
@@ -574,7 +574,7 @@ func TestAStoppedGoalKeepsItsTroubleForLater(t *testing.T) {
 	leads := r.log // the Lead's Pi goes on, and writes where it did
 	r.stopAndContinue(lead.Next)
 	// The Lead has its turn about the piece again.
-	waitFor(t, "a new trouble turn", func() bool { return prompts(t, leads, troubleAsk) >= 2 })
+	waitFor(t, "a new trouble turn", func() bool { return sentWith(t, leads, troubleAsk) >= 2 })
 	if x := r.piece(1); x.Lane != LaneStopped || r.goal().Goal.Pieces[0].Trouble == "" {
 		t.Errorf("p1 in %s", x.Lane)
 	}

@@ -27,7 +27,7 @@ func longTurn(t *testing.T, f *Factory, log string) {
 		t.Fatal(err)
 	}
 	f.queueLeadNote("T-1", "owner", "LONGTALK about the old task", "T-1", true, nil)
-	waitFor(t, "the long turn", func() bool { return prompts(t, log, "LONGTALK") == 1 })
+	waitFor(t, "the long turn", func() bool { return sentWith(t, log, "LONGTALK") == 1 })
 }
 
 func blocksSaying(t *testing.T, f *Factory, task, text string) int {
@@ -69,7 +69,7 @@ func TestASizeTurnPassesALongTurnOfTheLead(t *testing.T) {
 	if _, err := f.Say(f.Lead(), "Second thing", ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the size turn", func() bool { return prompts(t, log, "Is this small?") == 1 })
+	waitFor(t, "the size turn", func() bool { return sentWith(t, log, "Is this small?") == 1 })
 	f.queueLeadNote("", "note", "NEWS-FOR-LATER", "", false, nil)
 
 	// While both run, the page has both, and the Lead is one member.
@@ -94,7 +94,7 @@ func TestASizeTurnPassesALongTurnOfTheLead(t *testing.T) {
 	}
 
 	size.Next()
-	waitFor(t, "T-2 in its first stage", func() bool { return prompts(t, log, `Stage \"understand\"`) == 1 })
+	waitFor(t, "T-2 in its first stage", func() bool { return sentWith(t, log, `Stage \"understand\"`) == 1 })
 	it := item(t, f, "T-2")
 	brief, err := os.ReadFile(f.briefPath("T-2"))
 	if it.Title != "Lead: sized beside" || runStage(f, "T-2") != "understand" || err != nil || !strings.Contains(string(brief), "1. it works") {
@@ -103,7 +103,7 @@ func TestASizeTurnPassesALongTurnOfTheLead(t *testing.T) {
 	if got := sentTo(t, log, "Is this small?"); !slices.Equal(got, []string{"test-lead-2.1"}) {
 		t.Fatalf("the size turn went to %v", got)
 	}
-	if prompts(t, log, "L-90") != 0 || blocksSaying(t, f, "T-1", "The long answer.") != 0 {
+	if sentWith(t, log, "L-90") != 0 || blocksSaying(t, f, "T-1", "The long answer.") != 0 {
 		t.Fatal("the second session took the news, or the long turn was cut")
 	}
 	// The spend of the second session is the Lead's, the task's and the day's.
@@ -116,7 +116,7 @@ func TestASizeTurnPassesALongTurnOfTheLead(t *testing.T) {
 
 	long.Next()
 	waitFor(t, "the long answer", func() bool { return blocksSaying(t, f, "T-1", "The long answer.") == 1 })
-	waitFor(t, "the news", func() bool { return prompts(t, log, "NEWS-FOR-LATER") == 1 })
+	waitFor(t, "the news", func() bool { return sentWith(t, log, "NEWS-FOR-LATER") == 1 })
 	if blocksSaying(t, f, "T-2", "The long answer.") != 0 {
 		t.Fatal("the long answer went to the new task")
 	}
@@ -149,11 +149,11 @@ func TestASizeTurnWaitsForTheLeadFirst(t *testing.T) {
 	f.Say(f.Lead(), "Second thing", "")
 	waitFor(t, "the size turn in line", func() bool { return strings.Contains(f.Summary().LeadLine, "T-2 size") })
 	time.Sleep(100 * time.Millisecond)
-	if prompts(t, log, "Is this small?") != 0 {
+	if sentWith(t, log, "Is this small?") != 0 {
 		t.Fatal("it did not wait its minute")
 	}
 	long.Next()
-	waitFor(t, "the size turn", func() bool { return prompts(t, log, "Is this small?") == 1 })
+	waitFor(t, "the size turn", func() bool { return sentWith(t, log, "Is this small?") == 1 })
 	if got := sentTo(t, log, "Is this small?"); !slices.Equal(got, []string{"test-lead"}) {
 		t.Fatalf("the size turn went to %v", got)
 	}
@@ -194,7 +194,7 @@ func TestARestartInBothTurnsLosesAndRepeatsNothing(t *testing.T) {
 	f := open(t, dir)
 	longTurn(t, f, log)
 	f.Say(f.Lead(), "Second thing", "")
-	waitFor(t, "the size turn", func() bool { return prompts(t, log, "Is this small?") == 1 })
+	waitFor(t, "the size turn", func() bool { return sentWith(t, log, "Is this small?") == 1 })
 	f.Close()
 
 	again, plan := pitest.NewGate(t), pitest.NewGate(t)
@@ -204,14 +204,14 @@ func TestARestartInBothTurnsLosesAndRepeatsNothing(t *testing.T) {
 		pitest.Rule{Match: `Stage "understand"`, Reply: "Planned.", Until: plan.File},
 	)
 	f = open(t, dir)
-	waitFor(t, "T-2 in its first stage", func() bool { return prompts(t, log, `Stage \"understand\"`) == 1 })
+	waitFor(t, "T-2 in its first stage", func() bool { return sentWith(t, log, `Stage \"understand\"`) == 1 })
 	if got := sentTo(t, log, "Is this small?"); !slices.Equal(got, []string{"test-lead-2.2"}) {
 		t.Fatalf("the size turn went to %v", got)
 	}
 	again.Next()
 	waitFor(t, "the long answer", func() bool { return blocksSaying(t, f, "T-1", "The long answer.") == 1 })
 	waitFor(t, "an empty queue", func() bool { return len(f.Summary().LeadQueue) == 0 })
-	if prompts(t, log, "LONGTALK about") != 1 || prompts(t, log, "Is this small?") != 1 || blocksSaying(t, f, "T-1", "The long answer.") != 1 {
+	if sentWith(t, log, "LONGTALK about") != 1 || sentWith(t, log, "Is this small?") != 1 || blocksSaying(t, f, "T-1", "The long answer.") != 1 {
 		t.Fatal("a turn was asked or answered twice")
 	}
 	plan.Open()

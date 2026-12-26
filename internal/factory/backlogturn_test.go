@@ -18,7 +18,7 @@ const backlogMatch = "you have not judged them yet"
 func idleTeam(t *testing.T) *Factory {
 	t.Helper()
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	return f
 }
 
@@ -36,16 +36,6 @@ func later(t *testing.T, f *Factory, who, title, text string) string {
 		t.Fatal("not filed", err)
 	}
 	return f.Items()[0].ID
-}
-
-func backlogTurns(f *Factory) int {
-	n := 0
-	for _, q := range leadQueue(f) {
-		if q.Kind == "backlog" {
-			n++
-		}
-	}
-	return n
 }
 
 // answerBacklog takes the Lead's turn by hand and gives it a reply; it
@@ -83,18 +73,6 @@ func endBacklog(t *testing.T, f *Factory, res leadResult, during func()) string 
 		}
 	}
 	return strings.Join(notes, "\n")
-}
-
-func backlogPrompts(t *testing.T, log string) []string {
-	t.Helper()
-	all, _ := leadPrompts(t, log)
-	var out []string
-	for _, p := range all {
-		if strings.Contains(firstLine(p), "· backlog]") {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 func keptWhy(t *testing.T, f *Factory, id string) string {
@@ -147,7 +125,7 @@ func TestWhenTheLeadIsAskedAboutTheBacklog(t *testing.T) {
 			c.set(f)
 			f.backlogAsk()
 			f.backlogAsk() // never a second one while it waits
-			if n := backlogTurns(f); n != c.want {
+			if n := turns(f, "backlog"); n != c.want {
 				t.Fatalf("%d turns, want %d", n, c.want)
 			}
 		})
@@ -280,7 +258,7 @@ func TestTheLeadsAnswerAboutTheBacklogIsCarriedOut(t *testing.T) {
 	f.backlogAsk()
 	f.EditTaskWith("lead", silent, TaskEdit{Title: "Backlog: five again"})
 	f.backlogAsk()
-	if backlogTurns(f) != 0 {
+	if turns(f, "backlog") != 0 {
 		t.Fatal("asked again with nothing new")
 	}
 	f.EditTaskWith("lead", c, TaskEdit{Add: "The design is there."})
@@ -371,14 +349,14 @@ func TestAFailedTurnAboutTheBacklogComesAgainLater(t *testing.T) {
 			t.Fatalf("%+v: %s %+v", res, it.Lane, it.Kept)
 		}
 		f.backlogAsk()
-		if backlogTurns(f) != 0 {
+		if turns(f, "backlog") != 0 {
 			t.Fatal("asked again at once")
 		}
 		f.mu.Lock()
 		f.backlogAgain = time.Now().Add(-time.Second)
 		f.mu.Unlock()
 		f.backlogAsk()
-		if backlogTurns(f) != 1 {
+		if turns(f, "backlog") != 1 {
 			t.Fatal("not asked again")
 		}
 	}
@@ -397,10 +375,10 @@ func TestAutoModeOnAndTheStartAskAboutTheBacklog(t *testing.T) {
 	f := open(t, dir)
 	later(t, f, "lead", "One", "Do one.")
 	time.Sleep(200 * time.Millisecond)
-	if len(backlogPrompts(t, log)) != 0 {
+	if len(promptsMarked(t, log, "· backlog]")) != 0 {
 		t.Fatal("asked with auto mode off")
 	}
-	autoOn(t, f)
+	setAuto(t, f, true)
 	waitFor(t, "T-1 kept", func() bool { return item(t, f, "T-1").Kept != nil })
 	f.mu.Lock()
 	f.items["T-1"].Kept = nil
@@ -409,7 +387,7 @@ func TestAutoModeOnAndTheStartAskAboutTheBacklog(t *testing.T) {
 	f.Close()
 	f = open(t, dir)
 	waitFor(t, "T-1 kept after the start", func() bool { return item(t, f, "T-1").Kept != nil })
-	if n := len(backlogPrompts(t, log)); n != 2 {
+	if n := len(promptsMarked(t, log, "· backlog]")); n != 2 {
 		t.Fatalf("%d turns, want 2", n)
 	}
 }
@@ -421,18 +399,18 @@ func TestTheBacklogTurnAndARebuild(t *testing.T) {
 	rules, note := heldNote(t, pitest.Rule{Match: backlogMatch, Reply: "T-1: keep: not decided"})
 	log := pitest.Use(t, rules...)
 	f := open(t, dir)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.TellLead("slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
 	later(t, f, "lead", "One", "Do one.")
-	waitFor(t, "the turn waiting", func() bool { return backlogTurns(f) == 1 })
+	waitFor(t, "the turn waiting", func() bool { return turns(f, "backlog") == 1 })
 	f.SetDrain(true)
 	if n := f.DrainStages(); n != 0 {
 		t.Fatalf("the rebuild waits for %d stages", n)
 	}
 	note.Open()
 	waitFor(t, "an empty queue", func() bool { return len(leadQueue(f)) == 0 && len(f.Busy()) == 0 })
-	if len(backlogPrompts(t, log)) != 0 || item(t, f, "T-1").Kept != nil {
+	if len(promptsMarked(t, log, "· backlog]")) != 0 || item(t, f, "T-1").Kept != nil {
 		t.Fatal("the Lead was asked during the drain")
 	}
 	f.SetDrain(false)
@@ -458,7 +436,7 @@ func TestANightWithTasksInTheBacklog(t *testing.T) {
 	later(t, f, "owner", "Four", "Do four.")
 	f.PatchConfig(ConfigPatch{Check: ptr("true")})
 	f.Say("lead", "Last of the day", "")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	waitFor(t, "the night's work merged", func() bool {
 		return item(t, f, "T-1").Ended == EndMerged && item(t, f, "T-2").Ended == EndMerged && item(t, f, "T-2").Result != nil
 	})
@@ -473,7 +451,7 @@ func TestANightWithTasksInTheBacklog(t *testing.T) {
 		t.Helper()
 		f.backlogAsk()
 		time.Sleep(300 * time.Millisecond)
-		if n := len(backlogPrompts(t, log)); n != 1 || backlogTurns(f) != 0 {
+		if n := len(promptsMarked(t, log, "· backlog]")); n != 1 || turns(f, "backlog") != 0 {
 			t.Fatalf("%s: %d turns, want 1", when, n)
 		}
 	}
@@ -484,8 +462,8 @@ func TestANightWithTasksInTheBacklog(t *testing.T) {
 	if _, err := f.EditTaskByOwner("T-3", "", "Do three, as designed."); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the second turn", func() bool { return len(backlogPrompts(t, log)) == 2 && item(t, f, "T-3").Kept != nil })
-	if p := backlogPrompts(t, log)[1]; !strings.Contains(p, "### T-3:") || strings.Contains(p, "### T-4:") {
+	waitFor(t, "the second turn", func() bool { return len(promptsMarked(t, log, "· backlog]")) == 2 && item(t, f, "T-3").Kept != nil })
+	if p := promptsMarked(t, log, "· backlog]")[1]; !strings.Contains(p, "### T-3:") || strings.Contains(p, "### T-4:") {
 		t.Fatalf("the second turn lists\n%s", p)
 	}
 }

@@ -176,7 +176,7 @@ func TestAPlanBuiltAsOne(t *testing.T) {
 			f := open(t, dir)
 			setAuto(t, f, true)
 			f.Say("lead", "Write a and b", "")
-			mergeCard(t, f, "T-1")
+			cardShown(t, f, "T-1", "merge")
 			a := item(t, f, "T-1")
 			if taskIDs(f) != "T-1" || sentWith(t, log, partsTurn) != c.turns {
 				t.Fatalf("tasks %s, %d turns", taskIDs(f), sentWith(t, log, partsTurn))
@@ -265,7 +265,7 @@ func TestABuilderOfOneCopyGetsNoPartsTurn(t *testing.T) {
 	f := open(t, dir)
 	setAuto(t, f, true)
 	f.Say("lead", "Write a and b", "")
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	if taskIDs(f) != "T-1" || sentWith(t, log, partsTurn) != 0 || sentWith(t, log, "rig-roll reads the end of your hand-over") != 0 {
 		t.Fatal("a team with one builder was asked about parts")
 	}

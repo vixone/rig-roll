@@ -50,7 +50,7 @@ func TestAutoModeQuestionGoesToTheLead(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	out, err := f.AskOwner("builder", "Keep the old name?", []string{"Two callers use it."}, "T-1")
 	if err != nil {
 		t.Fatal(err)
@@ -121,8 +121,8 @@ func TestOwnerAnsweringFirstBeatsTheLead(t *testing.T) {
 	)
 	f := open(t, dir)
 	conversation(t, f)
-	mergeCard(t, f, "T-1")
-	autoOn(t, f)
+	cardShown(t, f, "T-1", "merge")
+	setAuto(t, f, true)
 	f.AskOwner("builder", "Keep the old name?", nil, "T-1")
 	d := askCard(t, f, "T-1")
 	waitFor(t, "the question with the Lead", func() bool { return logHas(t, log, "asks (card") })
@@ -162,7 +162,7 @@ func TestOnlyTheLeadAnswersCards(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.AskOwner("builder", "Keep the old name?", nil, "T-1")
 	d := askCard(t, f, "T-1")
 	for _, m := range []string{"analyst", "builder"} {
@@ -189,7 +189,7 @@ func TestTheLeadPassesAQuestionOn(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.AskOwner("builder", "Delete the old data?", nil, "T-1")
 	d := askCard(t, f, "T-1")
 	if _, err := f.CardAnswer("lead", d.ID, "owner", ""); err != nil {
@@ -212,7 +212,7 @@ func TestTheLeadsOwnQuestionGoesToTheOwner(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	if _, err := f.AskOwner("lead", "Ship it today?", nil, "T-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestSwitchingAutoOffHandsLeadCardsToTheOwner(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.AskOwner("builder", "Keep the old name?", nil, "T-1")
 	off := false
 	if err := f.PatchConfig(ConfigPatch{Auto: &off}); err != nil {
@@ -241,7 +241,7 @@ func TestAutoPromptsSayQuestionsGoToTheLead(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t)
 	f := open(t, dir)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.mu.Lock()
 	builder, lead := f.composePrompt(f.member("builder"), f.work), f.composePrompt(f.member("lead"), f.work)
 	f.mu.Unlock()

@@ -158,7 +158,7 @@ func TestASecondSessionLeavesATaskOfSeveralPartsToTheLead(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.queueLeadNote("", "note", "PRIME: A new task starts.", "", false, nil)
-	waitFor(t, "the first message", func() bool { return prompts(t, log, "PRIME") == 1 })
+	waitFor(t, "the first message", func() bool { return sentWith(t, log, "PRIME") == 1 })
 	longTurn(t, f, log)
 	f.Say(f.Lead(), "Second thing", "")
 	waitFor(t, "the turn put back", func() bool {

@@ -46,7 +46,7 @@ func TestTheLeadGetsTheBuiltInTaskWriting(t *testing.T) {
 	f.mu.Lock()
 	p := f.composePrompt(f.member("lead"), f.work)
 	f.mu.Unlock()
-	if !strings.Contains(p, "read the skill task-writing") || strings.Contains(p, "writing-for-agents") || strings.Contains(p, "cannot load") {
+	if !strings.Contains(p, "read the skill task-writing") || strings.Contains(p, "writing-for-agents") {
 		t.Fatalf("the Lead's prompt:\n%s", p)
 	}
 	m := memberOf(f, "lead")

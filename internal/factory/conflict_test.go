@@ -255,7 +255,7 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	waitFor(t, "card B", func() bool { d := pending(item(t, f, "T-2")); return d != nil && d.Kind == "merge" })
 	d := pending(item(t, f, "T-2"))
 	unchanged(t, dir, head)
-	if c := mergeCards(item(t, f, "T-2")); c != 1 {
+	if c := countKind(item(t, f, "T-2"), "merge"); c != 1 {
 		t.Fatalf("%d merge cards for B", c)
 	}
 	if !strings.Contains(lastClash(item(t, f, "T-2")), "Sending it back to Builder to resolve before the merge card") {
@@ -301,16 +301,6 @@ func TestADirtyCheckoutStillRefuses(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(dir, "README.md")); string(got) != "from the team\n" {
 		t.Fatalf("README.md = %q", got)
 	}
-}
-
-func mergeCards(it *Item) int {
-	n := 0
-	for _, d := range it.Decisions {
-		if d.Kind == "merge" {
-			n++
-		}
-	}
-	return n
 }
 
 func lastClash(it *Item) string {

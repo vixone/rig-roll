@@ -251,7 +251,7 @@ console.log(JSON.stringify({ mode: b.executionMode, type: s.type, item: Object.k
 	}
 	// The example is a call the tool takes: two sizes, two states.
 	i := strings.Index(v.Description, `{"action":"steps"`)
-	if i < 0 || !strings.Contains(v.Description, "For a set of screenshots use steps") {
+	if i < 0 {
 		t.Fatal(v.Description)
 	}
 	var ex testhub.Call

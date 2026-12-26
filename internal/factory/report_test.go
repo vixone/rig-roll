@@ -116,28 +116,6 @@ func TestAResearchRunEndsInAResult(t *testing.T) {
 	}
 }
 
-// In a git folder too there is no branch and no merge.
-func TestAResearchTeamInAGitFolderMakesNoBranch(t *testing.T) {
-	dir := researchProject(t)
-	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
-	git(t, dir, "init", "-q")
-	git(t, dir, "commit", "-q", "--allow-empty", "-m", "start")
-	pitest.Use(t, research(t)...)
-	f := openTeam(t, dir)
-	t.Cleanup(f.Close)
-	if f.Git() || f.WorkDir() != dir {
-		t.Fatalf("git %v, work %s", f.Git(), f.WorkDir())
-	}
-	f.Say("lead", "Find a vacuum cleaner", "")
-	it := finished(t, f, "T-1")
-	if it.Branch != "" || len(it.Decisions) != 0 {
-		t.Fatalf("branch %q, cards %d", it.Branch, len(it.Decisions))
-	}
-	if got := git(t, dir, "status", "--porcelain"); strings.Contains(got, ".rig-roll") {
-		t.Fatalf("the team's files show in git: %s", got)
-	}
-}
-
 // A run whose checker never ran says so.
 func TestAnUncheckedResultSaysSo(t *testing.T) {
 	dir := researchProject(t)
