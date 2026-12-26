@@ -261,7 +261,7 @@ func TestAResolvedConflictIsCheckedDespiteAnOwnFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make alpha", "")
-	d := cardAfterReview(t, f)
+	d := cardShown(t, f, "T-1", "merge")
 	if d.Check == nil || d.Check.OK {
 		t.Fatalf("%+v", d.Check)
 	}
@@ -292,7 +292,7 @@ func TestATestTheTaskAddsCountsAsFailed(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make alpha", "")
-	d := cardAfterReview(t, f)
+	d := cardShown(t, f, "T-1", "merge")
 	c := d.Check
 	if c.OK || c.Code != 1 || !slices.Equal(c.Own, []string{"TestMine"}) || !strings.Contains(c.Output, "first output") ||
 		!strings.Contains(c.Output, "TestMine failed the first time, and this branch adds or changes it") {
@@ -424,7 +424,7 @@ func TestARestartStopOrMoveDuringTheSecondRun(t *testing.T) {
 				f.Close()
 				waitFor(t, "the check's processes to end", func() bool { return !platform.Alive(sleeper) })
 				f = open(t, dir)
-				d := cardAfterReview(t, f)
+				d := cardShown(t, f, "T-1", "merge")
 				// The check began again with a first run, so it has a second.
 				if !d.Check.OK || !strings.Contains(d.Check.Note, "TestLucky") || runs(count) != 4 {
 					t.Fatalf("%d runs, check %+v", runs(count), d.Check)
@@ -491,7 +491,7 @@ func TestTheReviewerIsToldInAToolCallOnly(t *testing.T) {
 				time.Sleep(300 * time.Millisecond)
 			}
 			turn.Open()
-			cardAfterReview(t, f)
+			cardShown(t, f, "T-1", "merge")
 			it := item(t, f, "T-1")
 			if steered() != tool || briefs(t, log, "review") != 1 || verdict(it.Run.Handover) != "ready" || strings.Contains(it.Run.Handover, lateLine) {
 				t.Fatalf("steered %v, hand-over %q", steered(), it.Run.Handover)

@@ -33,7 +33,7 @@ func TestATeamSavedWithAMissionStillOpens(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	f.Close()
 	saved, err := os.ReadFile(state)
 	if err != nil {

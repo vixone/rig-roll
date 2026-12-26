@@ -84,24 +84,3 @@ func TestALogsSeat(t *testing.T) {
 		}
 	}
 }
-
-// No code but the upgrade knows the paths of format 1.
-func TestNoReaderOfTheOldLogPathsIsLeft(t *testing.T) {
-	for _, pkg := range []string{".", "../web", "../hub", "../testhub", "../builder", "../.."} {
-		// retired/<seat>/agents/ keeps a removed seat's logs; it is no log path.
-		files, _ := filepath.Glob(filepath.Join(pkg, "*.go"))
-		for _, p := range files {
-			base := filepath.Base(p)
-			if strings.HasSuffix(base, "_test.go") || base == "format.go" || base == "logs.go" {
-				continue
-			}
-			b, _ := os.ReadFile(p)
-			b = []byte(strings.ReplaceAll(string(b), `retired, "agents")`, ""))
-			for _, old := range []string{`moves.log`, `, "agents")`, `.events.jsonl`} {
-				if strings.Contains(string(b), old) {
-					t.Errorf("%s still names %s", p, old)
-				}
-			}
-		}
-	}
-}

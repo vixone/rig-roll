@@ -67,7 +67,7 @@ func TestTheRetroListsEveryMembersNotes(t *testing.T) {
 	store.WriteJSON(f.notesPath("builder"), ns)
 	f.RetroNow()
 	cleaned(t, f)
-	p := retroPrompts(t, log)[0]
+	p := promptsMarked(t, log, "· retro]")[0]
 	for _, want := range []string{
 		"Aim at about 10 per member", "how to run and test things, standing wishes of the owner, traps no code shows, and what an open task needs", "what a finished task changed",
 		"### lead (Lead): 1 note\n\n- N-1, 2026-12-20: lead note 1\n", "### analyst (Analyst): 0 notes", "### builder (Builder): 3 notes\n\n- N-1, 2026-12-20 (until T-9 is merged): builder note 1\n- N-2, 2026-12-20: builder note 2\n- N-3, 2026-12-20: builder note 3\n",

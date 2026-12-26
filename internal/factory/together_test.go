@@ -79,7 +79,7 @@ func startChecks(t *testing.T, f *Factory, command string, auto bool) {
 		t.Fatal(err)
 	}
 	if auto {
-		autoOn(t, f)
+		setAuto(t, f, true)
 	}
 	if err := f.Answer(pending(item(t, f, "T-1")).ID, "yes", ""); err != nil {
 		t.Fatal(err)
@@ -329,7 +329,7 @@ func TestWaitingMergesAfterARestartShareOneCheck(t *testing.T) {
 	if err := f.PatchConfig(ConfigPatch{Check: &command}); err != nil {
 		t.Fatal(err)
 	}
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.Close()
 	// T-1 ended while rig-roll was down: nothing holds the line now.
 	path := filepath.Join(dir, ".rig-roll", "items", "T-1.json")

@@ -121,7 +121,7 @@ func TestATaskOfATeamOfOneNamesNoOneElse(t *testing.T) {
 				}
 			}
 			f.Say("solo", "Add a file", "")
-			d := mergeCard(t, f, "T-1") // its check failed: there is no new.txt
+			d := cardShown(t, f, "T-1", "merge") // its check failed: there is no new.txt
 			look()
 			if err := f.Answer(d.ID, "other", "Make the check pass"); err != nil {
 				t.Fatal(err)
@@ -199,7 +199,7 @@ func TestATeamOfOneHasNoWordsAboutSendingBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Say("solo", "Change the page", "")
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	f.Say("solo", "Edit it too", "")
 	// T-2 changes the same file, so it waits for T-1 to merge.
 	waitFor(t, "T-2 behind T-1", func() bool { return item(t, f, "T-2").Summary == "Waiting for the merge of T-1 first." })
@@ -235,7 +235,7 @@ func TestAStageQuestionOfATeamOfOneNamesNoOneElse(t *testing.T) {
 	)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.Say("solo", "Build it", "")
 	said := func(part string) bool { b, _ := os.ReadFile(log); return strings.Contains(string(b), part) }
 	waitFor(t, "the stage", func() bool { return said(`Stage \"work\" of the blueprint`) })

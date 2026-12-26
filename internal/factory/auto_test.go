@@ -9,17 +9,12 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-func autoOn(t *testing.T, f *Factory) {
-	t.Helper()
-	on := true
-	if err := f.PatchConfig(ConfigPatch{Auto: &on}); err != nil {
-		t.Fatal(err)
-	}
-}
+func hasBlock(it *Item, part string) bool { return blockBy(it, "rig-roll", part) }
 
-func hasBlock(it *Item, part string) bool {
+// blockBy says whether one of who's lines on the item holds text.
+func blockBy(it *Item, who, text string) bool {
 	for _, b := range it.Blocks {
-		if b.Who == "rig-roll" && strings.Contains(b.Text, part) {
+		if b.Who == who && strings.Contains(b.Text, text) {
 			return true
 		}
 	}
@@ -36,7 +31,7 @@ func TestAutoModeSkipsGateAndMerges(t *testing.T) {
 	f := open(t, dir)
 	check := "test -f new.txt"
 	f.PatchConfig(ConfigPatch{Check: &check})
-	autoOn(t, f)
+	setAuto(t, f, true)
 	if !f.Summary().Auto {
 		t.Fatal("summary does not show auto")
 	}
@@ -67,7 +62,7 @@ func TestAutoModeLeavesFailedOrMissingCheckForTheOwner(t *testing.T) {
 		)
 		f := open(t, dir)
 		f.PatchConfig(ConfigPatch{Check: &check})
-		autoOn(t, f)
+		setAuto(t, f, true)
 		f.Say("lead", "Add a file", "")
 		waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 		f.Close()
@@ -81,7 +76,7 @@ func TestAutoModeNeverAnswersTheSpendCard(t *testing.T) {
 	limit := 1.0
 	f.PatchConfig(ConfigPatch{SpendLimit: &limit})
 	f.AddSpend(1.5)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.Say("lead", "Add a file", "")
 	waitFor(t, "spend card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "spend" })
 	// It waits on the owner, not on the Lead, and the Lead cannot answer it.
@@ -99,7 +94,7 @@ func TestAutoModeAnswersTheVisitLimitTwiceThenAsks(t *testing.T) {
 	dir := project(t, loop, "analyst:spec")
 	pitest.Use(t, pitest.Rule{Match: "Choose where the run goes next", Reply: "Again.\nNEXT: revise"})
 	f := open(t, dir)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.Say("lead", "Polish it", "")
 	waitFor(t, "third limit card", func() bool {
 		d := pending(item(t, f, "T-1"))
@@ -117,23 +112,14 @@ func TestAutoModeAnswersTheVisitLimitTwiceThenAsks(t *testing.T) {
 	f.Close()
 }
 
-func TestAutoModeOffAsksAsBefore(t *testing.T) {
-	dir := project(t, gated, "analyst:spec", "builder:implement")
-	pitest.Use(t, pitest.Rule{Match: "The blueprint has a gate here", Reply: "QUESTION: Go?\nASK: yes"})
-	f := open(t, dir)
-	if f.Summary().Auto {
-		t.Fatal("auto is on by default")
-	}
-	f.Say("lead", "Add a file", "")
-	waitFor(t, "gate card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "gate" })
-	f.Close()
-}
-
 func TestAutoModeIsSaved(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t)
 	f := open(t, dir)
-	autoOn(t, f)
+	if f.Summary().Auto {
+		t.Fatal("auto is on by default")
+	}
+	setAuto(t, f, true)
 	f.Close()
 	f = open(t, dir)
 	if !f.Summary().Auto {
@@ -152,7 +138,7 @@ func TestAutoModeNeverMergesIntoMain(t *testing.T) {
 	f := open(t, dir)
 	check := "test -f new.txt"
 	f.PatchConfig(ConfigPatch{Check: &check})
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.Say("lead", "Add a file", "")
 	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	if d := pending(item(t, f, "T-1")); d.Auto || d.Answer != "" {

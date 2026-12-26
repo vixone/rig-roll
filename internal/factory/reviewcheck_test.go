@@ -58,12 +58,6 @@ func visits(f *Factory) int {
 	return f.items["T-1"].Run.Visits["review"]
 }
 
-func cardAfterReview(t *testing.T, f *Factory) *Decision {
-	t.Helper()
-	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
-	return pending(item(t, f, "T-1"))
-}
-
 const verdictHeld = "Reviewed; rig-roll's check still runs."
 
 // The review starts while the check waits for the check folder and goes on
@@ -107,7 +101,7 @@ func TestTheReviewStartsBeforeTheCheckAndItsVerdictWaits(t *testing.T) {
 		t.Fatalf("on before the check passed: %v %+v", pending(it), it.Run.Log)
 	}
 	openCheck(t, gate, "0")
-	d := cardAfterReview(t, f)
+	d := cardShown(t, f, "T-1", "merge")
 	if d.Check == nil || !d.Check.OK {
 		t.Fatalf("the card's check %+v", d.Check)
 	}
@@ -129,7 +123,7 @@ func TestAVerdictAfterThePassedCheckGoesOn(t *testing.T) {
 		return a.Kind == "member" && a.Stage == "review" && a.Check == ""
 	})
 	review.Open()
-	cardAfterReview(t, f)
+	cardShown(t, f, "T-1", "merge")
 	if n := briefs(t, log, "review"); n != 1 {
 		t.Fatalf("%d review briefs", n)
 	}
@@ -141,7 +135,7 @@ func TestAVerdictAfterThePassedCheckGoesOn(t *testing.T) {
 // voided is how many reviews were dropped with a line saying so.
 func failedReview(t *testing.T, f *Factory, log string, voided int) {
 	t.Helper()
-	d := cardAfterReview(t, f)
+	d := cardShown(t, f, "T-1", "merge")
 	if d.Check == nil || d.Check.OK {
 		t.Fatalf("the card's check %+v", d.Check)
 	}
@@ -223,7 +217,7 @@ func TestARestartDuringTheReviewAndItsCheck(t *testing.T) {
 	waitFor(t, "the check again", func() bool { return atWorkOn(f, "T-1").Check == "runs" })
 	openCheck(t, gate, "0")
 	review.Open()
-	cardAfterReview(t, f)
+	cardShown(t, f, "T-1", "merge")
 	if visits(f) != 1 {
 		t.Fatalf("%d visits", visits(f))
 	}
@@ -243,7 +237,7 @@ func TestARestartWhileTheVerdictWaits(t *testing.T) {
 				return briefs(t, log, "review") == 2 && item(t, f, "T-1").Summary == verdictHeld
 			})
 			openCheck(t, gate, code)
-			d := cardAfterReview(t, f)
+			d := cardShown(t, f, "T-1", "merge")
 			if d.Check == nil || d.Check.OK != (code == "0") {
 				t.Fatalf("the card's check %+v", d.Check)
 			}
@@ -296,7 +290,7 @@ func TestAStopOrMoveWhileTheVerdictWaits(t *testing.T) {
 			if _, err := f.MoveLaneByOwner("T-1", "review", HandMove{Seen: LaneStopped}); err != nil {
 				t.Fatal(err)
 			}
-			cardAfterReview(t, f)
+			cardShown(t, f, "T-1", "merge")
 			if n := briefs(t, log, "review"); n != 2 {
 				t.Fatalf("%d review briefs", n)
 			}
@@ -313,7 +307,7 @@ func TestAReviewWithoutACheckSaysSoAsBefore(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
-	cardAfterReview(t, f)
+	cardShown(t, f, "T-1", "merge")
 	if n := promptsWith(t, log, `Stage "review"`, "This factory has no check command"); n != 1 {
 		t.Fatalf("%d briefs", n)
 	}
@@ -443,7 +437,7 @@ func TestTheReviewAgainKeepsItsNotes(t *testing.T) {
 	build.Open()
 	waitFor(t, "the held verdict", func() bool { return item(t, f, "T-1").Summary == verdictHeld })
 	openCheck(t, gate, "1")
-	cardAfterReview(t, f)
+	cardShown(t, f, "T-1", "merge")
 	if n := promptsWith(t, log, `Stage "review"`, "FAILED with exit code", words); n != 1 {
 		t.Fatalf("%d briefs with the failure and the words", n)
 	}

@@ -338,16 +338,6 @@ func fixingClash(t *testing.T, extra ...pitest.Rule) (f *Factory, dir, log strin
 	return f, dir, log, fix
 }
 
-// tried says whether a fix was sent back as not accepted.
-func tried(it *Item) bool {
-	for _, b := range it.Blocks {
-		if strings.Contains(b.Text, "(try ") {
-			return true
-		}
-	}
-	return false
-}
-
 // Main moved on while the clash was fixed: rig-roll merges the newer main
 // itself, and nothing goes back to the Builder.
 func TestNewerWorkIsMergedInAfterAClashFix(t *testing.T) {
@@ -358,8 +348,8 @@ func TestNewerWorkIsMergedInAfterAClashFix(t *testing.T) {
 	fix.Open()
 	waitFor(t, "a new merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	it := item(t, f, "T-1")
-	if it.Run.Fixes != 1 || count(t, log, fixBrief) != 1 || tried(it) {
-		t.Fatalf("fixes %d, fix briefs %d, tried %v", it.Run.Fixes, count(t, log, fixBrief), tried(it))
+	if it.Run.Fixes != 1 || count(t, log, fixBrief) != 1 || saidLine(it, "(try ") {
+		t.Fatalf("fixes %d, fix briefs %d, tried %v", it.Run.Fixes, count(t, log, fixBrief), saidLine(it, "(try "))
 	}
 	git(t, dir, "merge-base", "--is-ancestor", "main", it.Branch)
 	found := false
@@ -385,8 +375,8 @@ func TestANewerConflictGoesBackToTheBuilder(t *testing.T) {
 	fix.Open()
 	waitFor(t, "a new merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	it := item(t, f, "T-1")
-	if it.Run.Fixes != 1 || count(t, log, newerBrief) != 1 || tried(it) {
-		t.Fatalf("fixes %d, newer briefs %d, tried %v", it.Run.Fixes, count(t, log, newerBrief), tried(it))
+	if it.Run.Fixes != 1 || count(t, log, newerBrief) != 1 || saidLine(it, "(try ") {
+		t.Fatalf("fixes %d, newer briefs %d, tried %v", it.Run.Fixes, count(t, log, newerBrief), saidLine(it, "(try "))
 	}
 	if ev := pending(it).Evidence; !strings.Contains(strings.Join(ev, "\n"), "was resolved in: README.md") {
 		t.Fatalf("evidence %v", ev)

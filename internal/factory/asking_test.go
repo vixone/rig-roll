@@ -27,7 +27,7 @@ func askRig(t *testing.T, more ...pitest.Rule) (*Factory, string, string) {
 		pitest.Rule{Match: `Stage "build"`, Reply: "Waiting for the answer.", Until: asking.File},
 		pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})...)
 	f := open(t, dir)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	return f, log, dir
 }
 

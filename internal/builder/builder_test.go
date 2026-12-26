@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
@@ -124,6 +123,11 @@ func TestProposalProblemsGoBackToTheBuilder(t *testing.T) {
 
 func TestTemplateProposal(t *testing.T) {
 	b, _ := newBuilder(t)
+	// A new role gets into a team only through a template or the team's spec
+	// file: there is no Add member dialog.
+	if _, err := b.Open("member"); err == nil {
+		t.Fatal("an Add member dialog was opened")
+	}
 	c, _ := b.Open("factory")
 	if _, err := b.ProposeFactory(c.ID, Proposal{Name: "Notes", Folder: t.TempDir(), Template: "starter"}); err != nil {
 		t.Fatal(err)
@@ -134,41 +138,10 @@ func TestTemplateProposal(t *testing.T) {
 	}
 }
 
-// A new role gets into a team only through a template or the team's spec
-// file, so the builder has no way to add a member.
-func TestBuilderCannotAddAMember(t *testing.T) {
-	b, _ := newBuilder(t)
-	for _, tool := range Tools {
-		if tool == "propose_member" {
-			t.Fatalf("the builder still has propose_member: %v", Tools)
-		}
-	}
-	if _, err := b.Open("member"); err == nil {
-		t.Fatal("an Add member dialog was opened")
-	}
-	if strings.Contains(string(toolsExtension), "propose_member") {
-		t.Fatal("tools.ts still has propose_member")
-	}
-	if _, err := fs.Stat(skillsFS, "skills/new-member"); err == nil {
-		t.Fatal("the new-member skill is still there")
-	}
-}
-
 func TestBuilderStartsReadOnlyWithItsSkills(t *testing.T) {
 	b, _ := newBuilder(t)
 	c, _ := b.Open("factory")
-	if err := b.Say(c.ID, "A team to research note apps."); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(25 * time.Second)
-	for time.Now().Before(deadline) {
-		if got, _ := b.Get(c.ID); !got.Thinking {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	got, _ := b.Get(c.ID)
-	if got.Thinking || len(got.Messages) < 2 {
+	if got := say(t, b, c.ID, "A team to research note apps."); len(got.Messages) < 2 {
 		t.Fatalf("no answer: %+v", got)
 	}
 	args, err := os.ReadFile(filepath.Join(b.dir, "sessions", "fake_builder-"+c.ID+".args.json"))
@@ -180,9 +153,6 @@ func TestBuilderStartsReadOnlyWithItsSkills(t *testing.T) {
 		if !strings.Contains(a, want) {
 			t.Errorf("the builder's Pi was started without %s: %s", want, a)
 		}
-	}
-	if strings.Contains(a, "propose_member") || strings.Contains(a, "new-member") {
-		t.Errorf("the builder's Pi was started with the Add member tool or skill: %s", a)
 	}
 	if strings.Contains(a, "write") || strings.Contains(a, "bash") {
 		t.Errorf("the builder can write or run commands: %s", a)

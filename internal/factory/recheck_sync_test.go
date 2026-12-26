@@ -164,7 +164,7 @@ func TestTheWatchdogsRepairBringsTheBaseInFirst(t *testing.T) {
 	f.drain = false
 	f.mu.Unlock()
 	at(3*time.Minute + 30*time.Second) // the merge step raises the card
-	d := mergeCard(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "merge")
 	holdsBase(t, dir, d, base)
 }
 

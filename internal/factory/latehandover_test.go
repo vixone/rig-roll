@@ -19,7 +19,7 @@ func heldPlan(t *testing.T, plan string, rules []pitest.Rule, messages ...string
 	log = pitest.Use(t, append([]pitest.Rule{{Match: `Stage "understand"`, Reply: plan, Until: gate.File}}, rules...)...)
 	f := open(t, dir)
 	f.Say("lead", "Plan a change", "")
-	waitFor(t, "the plan's turn", func() bool { return prompts(t, log, `Stage \"understand\"`) == 1 })
+	waitFor(t, "the plan's turn", func() bool { return sentWith(t, log, `Stage \"understand\"`) == 1 })
 	for _, m := range messages {
 		if _, err := f.MessageMember("builder", "analyst", m, "T-1"); err != nil {
 			t.Fatal(err)
@@ -102,7 +102,7 @@ func TestAReviewersLaterVerdictCounts(t *testing.T) {
 				pitest.Rule{Match: `Stage "review"`, Reply: c.first, Until: gate.File, Once: true},
 				pitest.Rule{Match: "Look again", Reply: c.late})
 			f.Say("lead", "Make it", "")
-			waitFor(t, "the review's turn", func() bool { return prompts(t, log, `Stage \"review\"`) == 1 })
+			waitFor(t, "the review's turn", func() bool { return sentWith(t, log, `Stage \"review\"`) == 1 })
 			if _, err := f.MessageMember("builder", "reviewer", "Look again", "T-1"); err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +123,7 @@ func TestTheLeadsSetFormIsReadWithTheOwnersLateWords(t *testing.T) {
 		pitest.Rule{Match: "Is this small?", Reply: threeCriteria, Until: gate.File},
 		pitest.Rule{Match: "Any news?", Reply: "Yes, I am sizing it."})
 	f.Say("lead", "Make it", "")
-	waitFor(t, "the size turn", func() bool { return prompts(t, log, "Is this small?") == 1 })
+	waitFor(t, "the size turn", func() bool { return sentWith(t, log, "Is this small?") == 1 })
 	if err := f.Member("lead").say("Any news?", "T-1"); err != nil {
 		t.Fatal(err)
 	}
