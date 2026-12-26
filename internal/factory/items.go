@@ -1980,7 +1980,11 @@ func (f *Factory) Summary() Summary {
 				}
 			}
 			if last != nil {
-				s.Activity = fmt.Sprintf("Last: %s %q, %s", last.ID, last.Title, strings.ToLower(stateWord(last.State)))
+				word := strings.ToLower(stateWord(last.State))
+				if up := f.waitsUp(last); up != "" {
+					word = "waiting on " + up + "."
+				}
+				s.Activity = fmt.Sprintf("Last: %s %q, %s", last.ID, last.Title, word)
 			}
 		}
 	}

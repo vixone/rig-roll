@@ -387,6 +387,10 @@ func TestTheParentsLeadMergesTheCrewsOwnWork(t *testing.T) {
 	if d.Crew.Kind != "merge" || len(crew.PhoneCards())+len(crew.Summary().Waiting) != 0 {
 		t.Fatalf("copy: %+v", d)
 	}
+	// The crew's tile says who it waits on.
+	if line := crew.Summary().Activity; !strings.HasSuffix(line, "waiting on A's Lead.") {
+		t.Fatalf("tile: %q", line)
+	}
 	if _, err := a.LeadAnswer(d.ID, "yes", "", false); err != nil {
 		t.Fatal(err)
 	}

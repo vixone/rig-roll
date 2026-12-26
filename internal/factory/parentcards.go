@@ -149,6 +149,19 @@ func (f *Factory) routeUp(it *Item, d *Decision) bool {
 	return true
 }
 
+// waitsUp is the parent's Lead a task's open card waits on; "" for none.
+// Call with f.mu held.
+func (f *Factory) waitsUp(task *Item) string {
+	for _, it := range f.items {
+		if it.ID == task.ID || it.Parent == task.ID {
+			if d := it.pending(); d != nil && d.To == "parent" {
+				return leadOf(d.Up)
+			}
+		}
+	}
+	return ""
+}
+
 // whoAnswers is who a card waits on, in words: "the owner", or a parent's
 // Lead.
 func whoAnswers(d *Decision) string {
