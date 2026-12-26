@@ -192,7 +192,7 @@ A swarm crew takes one big goal. Its Lead cuts it into pieces that do not edit t
 
 - **Make one.** *New factory*, the *Swarm crew* template, on a git project.
 - **What you send.** One goal in words, such as "add user accounts with sign up, sign in and password reset".
-- **The cards you answer.** First the plan card: the pieces, how many Workers run at once (6) and a spending cap ($100), and you can change both numbers. Nothing is built before your Yes. At the end one merge card. In between a card asks only when something is stuck: many pieces in trouble, the cap reached, or a result that is still not clean.
+- **The cards you answer.** First the plan card: the pieces, how many Workers run at once (6) and a spending cap ($100), and you can change both numbers; 0 as the cap means no cap. Nothing is built before your Yes. At the end one merge card. In between a card asks only when something is stuck: many pieces in trouble, the cap reached, or a result that is still not clean.
 - **What it costs.** Six Workers cost about $40 an hour at list prices with Claude Sonnet. The crew's daily limit starts at $150, because the usual $10 would stop it in about 15 minutes. *Settings* changes it.
 - **Stopping.** *Stop goal* on the goal stops every unfinished piece and keeps the work; *Continue* goes on.
 - **Linked to your team.** On your team's card press *Make a crew* and pick *Swarm crew*. Then tell your Lead "give this goal to the crew". Your Lead's hand-over asks you first, and the plan card asks you in the crew; your task says when a card waits there. There is no merge card in the crew: the finished work comes back to your team as one branch, which your team reviews, checks and asks you to merge. To stop it, take the task back.
