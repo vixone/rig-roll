@@ -527,11 +527,11 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		if m.Name != lead {
 			// Working members keep one session per conversation; only the
 			// Lead keeps one long session.
-			m.useSession(f.ConversationSession(m.Name, it.ID), work, fmt.Sprintf("Session for %s: it starts from %s prompt and the stage brief.", it.ID, f.named("this member's")))
+			m.useSession(f.ConversationSession(m.Name, it.ID), work, fmt.Sprintf("Session for %s: it starts from %s prompt and the stage brief.", it.ID, f.Named("this member's")))
 		}
-		note := fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s as %s.", stage.Name, it.ID, it.Title, f.named("this member"), wi.ID)
+		note := fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s as %s.", stage.Name, it.ID, it.Title, f.Named("this member"), wi.ID)
 		if try > 1 {
-			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s again as %s (try %d of %d).", stage.Name, it.ID, it.Title, f.named("this member"), wi.ID, try, tries)
+			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s again as %s (try %d of %d).", stage.Name, it.ID, it.Title, f.Named("this member"), wi.ID, try, tries)
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Text: note, About: wi.ID})
 		seen := f.lookAtCheckout(it.ID)
@@ -878,7 +878,7 @@ func (f *Factory) step(id string) (bool, error) {
 			wi.Member = who
 			f.saveItem(wi)
 		}
-		answers := tellAnswers(it)
+		answers := tellAnswers(it, f.named("The Lead"))
 		if !r.Fresh {
 			r.CutOff = false // the stage starts anew
 		}
@@ -942,7 +942,8 @@ func (f *Factory) step(id string) (bool, error) {
 			if !stoppedByHand(it) {
 				r.Asking = true
 				if s, _ := askWait(it); s != "" {
-					it.Summary, wi.Summary = s, s
+					it.Summary = f.named(s)
+					wi.Summary = it.Summary
 				}
 				f.saveItem(wi)
 				f.saveItem(it)

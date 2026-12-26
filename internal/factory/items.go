@@ -958,7 +958,7 @@ func (f *Factory) answeredBy(d *Decision, by string) error {
 	who := "you"
 	switch d.By {
 	case "lead":
-		who = f.named("the Lead")
+		who = f.Named("the Lead")
 	case "auto":
 		who = "auto mode"
 	default:
@@ -1048,7 +1048,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	f.free.Broadcast() // the waiting stage says who must answer now
 	f.mu.Unlock()
 	if asker != "" {
-		go f.deliver(asker, task, "["+about+"] The Lead passed your question "+id+" on to the owner. Their answer comes to you as a message.", "", nil)
+		go f.deliver(asker, task, "["+about+"] "+f.Named("The Lead passed your question ")+id+" on to the owner. Their answer comes to you as a message.", "", nil)
 	}
 	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: f.Named("The Lead passed ") + id + " on " + about + " to you."})
 	f.changed()
@@ -1506,6 +1506,7 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 	}
 	activity := m.activity
 	m.mu.Unlock()
+	asks = f.named(asks) // after m.mu: the name takes it
 	c.DisplayName = m.copyLabel()
 	c.Session = m.sess().ID
 	switch {

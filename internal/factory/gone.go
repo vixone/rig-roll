@@ -74,7 +74,7 @@ func (f *Factory) reseatGone(it *Item) {
 	f.tellGone(it)
 	f.dropDrivenTurns(it.ID)
 	f.releaseTask(it.ID)
-	r.Notes = append(r.Notes, tellAnswers(it)...)
+	r.Notes = append(r.Notes, tellAnswers(it, f.named("The Lead"))...)
 	toldAnswers(it)
 	r.noAsk()
 	r.Fresh = false

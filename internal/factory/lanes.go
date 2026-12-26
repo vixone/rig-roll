@@ -755,7 +755,7 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 	f.saveState()
 	f.mu.Unlock()
 	if stopPieces {
-		f.stopPieces(id, f.named(whoWords(who)))
+		f.stopPieces(id, f.Named(whoWords(who)))
 	}
 	for _, m := range stop {
 		if who == "lead" {

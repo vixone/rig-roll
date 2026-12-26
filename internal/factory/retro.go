@@ -530,7 +530,7 @@ func (f *Factory) checkProposal(p *RetroProposal) error {
 			return err
 		}
 		if c.Role == f.def.Foreman {
-			return errors.New("the Lead always runs as exactly one")
+			return errors.New(f.named("the Lead always runs as exactly one"))
 		}
 		if c.Lowest == nil || c.Highest == nil {
 			return errors.New("a team size needs lowest and highest")

@@ -176,6 +176,84 @@ func TestATeamOfOneIsToldHowToInstallAnExtra(t *testing.T) {
 	}
 }
 
+// What rig-roll says of a Builder comes with a stage for one (implement), and
+// a team of one has none: two open tasks on one page file, with no screenshot
+// and a base that moved and clashes, say nothing of it.
+func TestATeamOfOneHasNoWordsAboutSendingBack(t *testing.T) {
+	dir := soloTeam(t, "")
+	work := func(id, title string) pitest.Rule {
+		return pitest.Rule{Match: "# " + id + ": " + title + "\n\nStage", Reply: "Built it.",
+			Write: &pitest.Write{Path: dir + "/.rig-roll/tasks/" + id + "/internal/web/page.html", Text: id + "\n"}}
+	}
+	work1, work2 := work("T-1", "Change the page"), work("T-2", "Edit it too")
+	pitest.Use(t,
+		pitest.Rule{Match: "VERDICT: accept", Reply: "Fine.\n1: met – seen in the diff\nVERDICT: accept"},
+		pitest.Rule{Match: "CRITERIA:", Reply: "CRITERIA:\n1. the page is there"},
+		work1, work2,
+	)
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	off, check := false, "true"
+	if err := f.PatchConfig(ConfigPatch{Auto: &off, Check: &check}); err != nil {
+		t.Fatal(err)
+	}
+	f.Say("solo", "Change the page", "")
+	mergeCard(t, f, "T-1")
+	f.Say("solo", "Edit it too", "")
+	// T-2 changes the same file, so it waits for T-1 to merge.
+	waitFor(t, "T-2 behind T-1", func() bool { return item(t, f, "T-2").Summary == "Waiting for the merge of T-1 first." })
+	os.MkdirAll(filepath.Join(dir, "internal", "web"), 0o755)
+	os.WriteFile(filepath.Join(dir, "internal", "web", "page.html"), []byte("the owner's\n"), 0o644)
+	git(t, dir, "add", "internal")
+	git(t, dir, "commit", "-q", "-m", "the owner's")
+	back, err := f.Recheck("T-1")
+	if err != nil || back {
+		t.Fatalf("recheck: %v %v", back, err)
+	}
+	waitFor(t, "checked again", func() bool { return !item(t, f, "T-1").Checking })
+	for _, id := range []string{"T-1", "T-2"} {
+		if it := item(t, f, id); len(f.branchFiles(it)) == 0 {
+			t.Errorf("%s changed no file", id)
+		}
+		for _, s := range append(ownerReads(t, f, id), notes(f)...) {
+			if saysSomeoneElse(s) {
+				t.Errorf("%s says: %s", id, s)
+			}
+		}
+	}
+}
+
+// A stage that waits for its own question names the agent too.
+func TestAStageQuestionOfATeamOfOneNamesNoOneElse(t *testing.T) {
+	dir := soloTeam(t, "")
+	log := pitest.Use(t,
+		pitest.Rule{Match: "waited for your question", Reply: "Built it after the answer."},
+		pitest.Rule{Match: `Stage "work"`, Reply: "Waiting.", DelayMs: 1500},
+		pitest.Rule{Match: "CRITERIA:", Reply: "CRITERIA:\n1. it is built"},
+	)
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	autoOn(t, f)
+	f.Say("solo", "Build it", "")
+	said := func(part string) bool { b, _ := os.ReadFile(log); return strings.Contains(string(b), part) }
+	waitFor(t, "the stage", func() bool { return said(`Stage \"work\" of the blueprint`) })
+	if _, err := f.AskOwner("solo", "Which name?", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	d := askCard(t, f, "T-1")
+	waitFor(t, "the wait", func() bool { return strings.HasPrefix(item(t, f, "T-1").Summary, "Waiting for ") })
+	info := f.Summary()
+	for _, s := range append(ownerReads(t, f, "T-1"), strs(t, info)...) {
+		if saysSomeoneElse(s) {
+			t.Errorf("says: %s", s)
+		}
+	}
+	if _, err := f.LeadAnswer(d.ID, "yes", "", false); err != nil { // team_card
+		t.Fatal(err)
+	}
+	waitFor(t, "the answer", func() bool { return said("Solo answered your question") })
+}
+
 // The words change for a team of one only, and only rig-roll's own.
 func TestOnlyATeamOfOneGoesByName(t *testing.T) {
 	alone := openTeam(t, soloTeam(t, ""))

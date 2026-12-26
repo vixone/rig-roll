@@ -260,6 +260,7 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 	p := TaskPlace{ID: it.ID, Title: it.Title, Text: it.Summary}
 	r := it.Run
 	asks, who := askWait(it)
+	asks = f.named(asks)
 	switch {
 	case asks != "":
 		// A stage waits for the answer to its member's question (asking.go).
