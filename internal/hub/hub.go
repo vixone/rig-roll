@@ -41,6 +41,8 @@ type Entry struct {
 	// CrewOf is the team this one was made as a crew for (crew.go): its
 	// project folder is a clone rig-roll made.
 	CrewOf string `json:"crewOf,omitempty"`
+	// CrewAuto says the crew has had its start on auto mode (crewauto.go).
+	CrewAuto bool `json:"crewAuto,omitempty"`
 }
 
 // Template is a spec folder a factory can be made from.
@@ -319,6 +321,7 @@ func (h *Hub) Start() {
 	for _, e := range reg {
 		h.open(e)
 	}
+	h.startOldCrews()
 	h.handing.Add(1)
 	go func() { defer h.handing.Done(); h.handLoop() }()
 }
@@ -633,7 +636,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 			out.Notes = append(out.Notes, note)
 		}
 	}
-	if f.Config().Auto {
+	if f.Config().Auto && req.crewOf == "" { // a crew's is said by MakeCrew
 		out.Notes = append(out.Notes, "Auto mode is on, as the team's folder says: the team goes on without asking, except when really blocked. Switch it off with the Auto button on the team's page or in Settings, How work runs.")
 	}
 	h.notify()
