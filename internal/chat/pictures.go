@@ -120,6 +120,9 @@ func (b *Bridge) albumPart(m Message) {
 		a := &b.st.Asked[i]
 		a.Attached = append(slices.Clip(a.Attached), pictures...)
 		a.Text = joinWords(a.Text, m.Text)
+		if a.Kind == "" && a.Quote == "" {
+			a.Quote = quoteOf(m.Quote)
+		}
 		if len(left) > 0 {
 			b.put(teamKey{}, leftOut(left))
 		}
@@ -131,7 +134,7 @@ func (b *Bridge) albumPart(m Message) {
 		album.Attached = append(slices.Clip(was.Attached), m.Attached...)
 		album.Text = joinWords(album.Text, m.Text)
 		if album.ReplyTo == 0 {
-			album.ReplyTo = m.ReplyTo
+			album.ReplyTo, album.Quote = m.ReplyTo, m.Quote
 		}
 	}
 	b.st.Album, b.albumAt = &album, time.Now()

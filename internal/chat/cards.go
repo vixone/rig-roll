@@ -60,6 +60,7 @@ type press struct {
 	Answer string `json:"answer"`       // yes | no | other | merge | cancel
 	Text   string `json:"text,omitempty"`
 	Ack    string `json:"ack,omitempty"` // empty for a reply
+	Msg    int64  `json:"msg,omitempty"` // the number of a reply
 }
 
 // SetCards turns cards on the phone on or off.
@@ -119,13 +120,14 @@ func (b *Bridge) replied(m Message, text string) bool {
 	if c == nil {
 		return false
 	}
-	b.st.Press = &press{Team: c.Team, Item: c.Item, ID: c.ID, Answer: "other", Text: text}
+	b.st.Press = &press{Team: c.Team, Item: c.Item, ID: c.ID, Answer: "other", Text: text, Msg: m.ID}
 	b.st.Talk = talk{cardKey(c.Team), b.opt.Now()}
 	return true
 }
 
 // answerPress gives the saved answer to its card. One that comes too late
-// changes nothing and is told what became of the card.
+// changes nothing: a press is told what became of the card, and the words of
+// a reply go to the Lead (quote.go).
 func (b *Bridge) answerPress() {
 	b.mu.Lock()
 	p, token := b.st.Press, b.st.Token
@@ -148,15 +150,8 @@ func (b *Bridge) answerPress() {
 	case end == "":
 		end, open = b.opt.Teams.CardEnd(p.Team, p.Item, p.ID)
 	}
-	toast, say, asks := "", "", false
-	switch {
-	case !open:
-		toast = end
-		if p.Ack == "" {
-			say = "Nothing was changed. " + end
-		}
-	case p.Answer == "cancel":
-	default:
+	say, asks := "", false
+	if open && p.Answer != "cancel" {
 		answer, confirm := p.Answer, false
 		if answer == "merge" {
 			// Only after the second question, else it is asked.
@@ -167,7 +162,21 @@ func (b *Bridge) answerPress() {
 			asks = true
 		case err != nil:
 			say = err.Error()
+			if p.Ack == "" { // settled while the reply was on its way?
+				if e, still := b.opt.Teams.CardEnd(p.Team, p.Item, p.ID); !still {
+					end, open, say = e, false, ""
+				}
+			}
 		}
+	}
+	toast := ""
+	var late *message // a reply's words, on their way to the Lead
+	switch {
+	case open:
+	case p.Ack == "":
+		late = b.lateReply(*p, end)
+	default:
+		toast = end
 	}
 	teams := b.opt.Teams.ChatTeams()
 	if t, ok := find(teams, cardKey(p.Team)); ok && say != "" && len(teams) > 1 {
@@ -179,6 +188,9 @@ func (b *Bridge) answerPress() {
 		return // unpaired meanwhile
 	}
 	b.st.Press = nil
+	if late != nil {
+		b.st.Pending = late // in the save that drops the press
+	}
 	if c := b.card(p.Team, p.ID); c != nil && open && c.Confirm != asks {
 		c.Confirm, c.Edit = asks, true
 	}

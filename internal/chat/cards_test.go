@@ -17,6 +17,7 @@ import (
 type cardStub struct {
 	cards    []chat.Card
 	ends     map[string]string // by card id
+	was      map[string]string // the questions of closed cards
 	answered []string          // "id answer text confirm"
 	refuse   map[string]error  // by card id
 	onAnswer func()
@@ -38,6 +39,12 @@ func (s *hubStub) CardEnd(team, item, id string) (string, bool) {
 		}
 	}
 	return s.ends[id], false
+}
+
+func (s *hubStub) CardQuestion(team, item, id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.was[id]
 }
 
 func (s *hubStub) AnswerCard(team, id, answer, text string, confirm bool) error {
@@ -86,6 +93,14 @@ func (s *hubStub) close(id, end string) {
 		s.ends = map[string]string{}
 	}
 	s.ends[id] = end
+	if s.was == nil {
+		s.was = map[string]string{}
+	}
+	for _, c := range s.cards {
+		if c.ID == id {
+			s.was[id] = c.Question
+		}
+	}
 	s.cards = slices.DeleteFunc(s.cards, func(c chat.Card) bool { return c.ID == id })
 	s.mu.Unlock()
 	s.Changed()
@@ -200,26 +215,27 @@ func TestAPressAndAReplyAnswerACard(t *testing.T) {
 		t.Fatalf("answers: %q", got)
 	}
 
-	// A second press and a late reply change nothing and say why.
+	// A second press and a late reply change nothing: the press says why,
+	// the reply's words go to the Lead (quote_test.go).
 	r.tg.Press(standin.From{}, one.ID, "no")
 	if acks := r.acked(3); acks[2] != "You answered: yes." {
 		t.Fatalf("acks: %q", acks)
 	}
 	n := len(r.tg.Sent())
 	r.tg.Say(standin.From{Text: "changed my mind", ReplyTo: two.ID})
-	if got := r.sent(n + 1)[n]; got != "Nothing was changed. You answered: no." {
+	if got := r.sent(n + 1)[n]; got != "That card was already settled, so nothing was changed.\nYou answered: no.\nYour words went to the Lead." {
 		t.Fatalf("a late reply: %q", got)
 	}
 	r.read()
 	if got := r.hub.answers(); len(got) != 3 {
 		t.Fatalf("answers: %q", got)
 	}
-	if said := r.hub.got(); len(said) != 0 {
-		t.Fatalf("a reply to a card reached the Lead: %q", said)
+	if said := r.hub.got(); !slices.Equal(said, []string{"alpha: changed my mind"}) {
+		t.Fatalf("only the late reply reaches the Lead: %q", said)
 	}
-	// A reply to anything else still does.
+	// A reply to anything else does too.
 	r.tg.Say(standin.From{Text: "hello", ReplyTo: r.tg.Sent()[0].ID})
-	waitFor(t, "hello", func() bool { return len(r.hub.got()) == 1 })
+	waitFor(t, "hello", func() bool { return len(r.hub.got()) == 2 })
 }
 
 func TestACardSettledElsewhereLosesItsButtons(t *testing.T) {

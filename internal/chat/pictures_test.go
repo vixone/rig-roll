@@ -30,7 +30,7 @@ type pictureStub struct {
 	blind bool
 }
 
-func (s *hubStub) SayPictures(team, text, ref string, pictures [][]byte) (bool, bool, error) {
+func (s *hubStub) SayPictures(team, text, quote, ref string, pictures [][]byte) (bool, bool, error) {
 	if s.onSay != nil {
 		s.onSay()
 	}
@@ -42,6 +42,7 @@ func (s *hubStub) SayPictures(team, text, ref string, pictures [][]byte) (bool, 
 	if !slices.Contains(s.refs, ref) {
 		s.refs = append(s.refs, ref)
 		s.said = append(s.said, team+": "+text)
+		s.quotes = append(s.quotes, quote)
 		s.taken = append(s.taken, joined(pictures))
 	}
 	return s.waits, s.blind, nil
