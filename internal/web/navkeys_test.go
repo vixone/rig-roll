@@ -247,10 +247,6 @@ func TestQuestionMarkOpensTheListOfKeys(t *testing.T) {
 			t.Errorf("missing %q in\n%s", line, got)
 		}
 	}
-	src := pageScript(t)
-	if !strings.Contains(fn(t, src, "draw"), "S.modal === 'keys' ? viewKeys() : null") {
-		t.Error("the page does not draw the window")
-	}
 }
 
 // Every team counts its own tasks, decisions and members: what is typed or

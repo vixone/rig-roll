@@ -216,7 +216,7 @@ member prompt lead true`
 
 func TestThePageClosesTheMoreMenuWhenTheViewChanges(t *testing.T) {
 	got := wired(t, `
-const steps = { pickMember: () => pickMember('builder'), openSettings: () => openSettings('agent'), goHome, openFactory: () => openFactory('team'),
+const steps = { pickMember: () => pickMember('builder'), openSettings: () => openSettings('agent'), goHome, openFactory: () => { S.lastFid = 'team'; openFactory('team'); }, // the same team: teamSwitched does not close it
   readAddress: () => { location.pathname = '/f/team'; location.search = '?view=chat'; fire('popstate', window); } };
 for (const [name, step] of Object.entries(steps)) { show({ moreOpen: true }); step(); say(name, S.moreOpen); }
 `)
@@ -346,6 +346,11 @@ for (const [id, key, more] of [['say', 'lead', { mode: 'chat' }], ['reply', 'c:l
 }
 show({ mode: 'chat', feeds: { lead: [{ k: 'you', text: 'See [image-1].\n\nThe owner attached:\n- [image-1] /p/up/1-a.png (shown to you as an image)' }] } });
 const mark = q('a.img-mark'); say(mark.textContent, mark.getAttribute('href'), mark.getAttribute('target'));
+
+S.view = 'home'; openNewFactory(); paint();
+const bd = () => $('bd-say');
+bd().scrollHeight = 100; bd().value = 'longer'; fire('input', bd()); say('bd typed', bd().style.height);
+bd().scrollHeight = 60; bd().value = 'short'; S.bd.draft = 'short'; paint(); say('bd drawn', bd().style.height);
 `)
 	want := `say pasted "[image-1]" true
 say removed "" true
@@ -357,7 +362,9 @@ reply removed "" true
 reply typed 102px
 reply drawn 62px
 reply sent true
-[image-1] /api/f/team/uploads/1-a.png _blank`
+[image-1] /api/f/team/uploads/1-a.png _blank
+bd typed 102px
+bd drawn 62px`
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -495,6 +502,25 @@ words false false true
 result true
 members true true
 tab Now on the fallback`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePageNamesWhoIsAtWorkAndEachSeatsFreshStart(t *testing.T) {
+	got := wired(t, `
+open();
+S.fac.items[0].atWork = { kind: 'member', name: 'Builder-2', stage: 'build' }; paint();
+say('row', q('[data-item="T-1"]').getAttribute('title').includes('Builder-2 · build'));
+say('task', q('.work-tag').textContent);
+
+show({}, { members: [member('lead', { handoverTokens: 90000 }), member('builder', { handoverTokens: 175000 })] });
+for (const seat of ['builder', 'lead']) { an().seat = seat; say(seat, anHand()); }
+`)
+	want := `row true
+task Builder-2 · build
+builder 175000
+lead 90000`
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

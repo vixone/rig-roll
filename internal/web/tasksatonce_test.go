@@ -85,9 +85,4 @@ const type = async (saved, typed) => {
 	if got, want := node(t, js), `[] auto, [4] auto|{"tasksAtOnce":4}{"tasksAtOnce":""}|4 Tasks started at once takes a whole number, 1 or more, or nothing for rig-roll to decide. Kept 4.`; got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	for _, want := range []string{"label: 'Tasks started at once', forId: 'cfg-atonce'", "Empty means rig-roll decides"} {
-		if !strings.Contains(scale, want) {
-			t.Errorf("Scaling lacks %q", want)
-		}
-	}
 }

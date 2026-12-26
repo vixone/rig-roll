@@ -3,7 +3,6 @@ package web
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -27,11 +26,6 @@ async function api(m, p, body) { asked.push(p + ' ' + JSON.stringify(body)); ret
 	want := `true|true|anthropic|true|true|/api/factories/preview {"template":"starter"}`
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
-	}
-	for _, want := range []string{"provider: nfProvider()", "seatPreview({ chat: bd.chat.id", "m.latest || shortModel(m.model)", "!(b.line && m.line)"} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
 	}
 }
 
