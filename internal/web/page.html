@@ -4905,7 +4905,8 @@ function viewCrew() {
           p.folder ? para('rig-roll clones the project into ' + homePath(p.folder) + ', from the branch ' + p.branch + ' as last committed. Changes not committed are not in the clone, and neither are files git ignores.') : null,
           para('The crew has a daily limit of its own: ' + money((tpl && tpl.limit) || p.limit) + '. ' + (tpl && tpl.limit ? tpl.limitWhy + ' ' : '') + 'You can change it in the crew\'s settings.'),
           para('Both teams use the same model sign-in, so together they reach its usage limit sooner.'),
-          para('Before each hand-over a card asks you.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
+          para('The crew runs on auto mode: it goes on without asking, except when really blocked. You can switch that off on the crew\'s page.'),
+          para('Work goes to the crew without a card. You can switch Ask me first on for the link, on All factories.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
       cw.busy ? h('p', { role: 'status', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft)' }, 'Cloning the project and making the crew. A large repository can take some minutes.') : null,
       cw.error ? h('p', { id: 'cw-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; font-size: 13px; line-height: 1.5; color: var(--bad); white-space: pre-wrap; overflow-wrap: anywhere' }, cw.error) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
@@ -4948,6 +4949,7 @@ function seatPreview(req, of) {
       h('div', { style: 'flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere' },
         h('span', { style: 'color: var(--soft)' }, s.words),
         s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, s.model) : null))),
+    r.auto ? h('p', { id: 'nf-auto', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, 'Auto mode is on: the team goes on without asking, except when really blocked. You can switch it off on the team\'s page.') : null,
     r.limit ? h('p', { id: 'nf-limit', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, 'Daily limit: ' + money(r.limit) + '. ' + r.limitWhy) : null);
   // A research team cannot be launched until web search is installed.
   return r.web && !r.web.ready ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' }, nfWebBox(r.web), models) : models;

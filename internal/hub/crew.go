@@ -191,7 +191,7 @@ func (h *Hub) crewMaker(project string) string {
 }
 
 // MakeCrew clones the team's folder, makes a team from the template on the
-// clone with the same check command, and links the two. After a failure no
+// clone with the same check command and auto mode on, and links the two. After a failure no
 // clone, team or link is left, and the first team's folder is never changed.
 func (h *Hub) MakeCrew(id string, req CrewRequest) (_ *Created, failed error) {
 	// What can be refused without the clone is refused before it.
@@ -245,20 +245,27 @@ func (h *Hub) MakeCrew(id string, req CrewRequest) (_ *Created, failed error) {
 		}
 		return nil, fmt.Errorf("The crew was not made, because the link to it could not be made. %w", err)
 	}
+	out.Notes = append(out.Notes, crewAutoWords)
 	return out, nil
 }
 
-// joinCrew gives the new team the first team's check command and links them.
+// joinCrew gives the new team the first team's check command and auto mode,
+// and links them.
 func (h *Hub) joinCrew(from *factory.Factory, crew, prompt string) error {
 	to := h.Factory(crew)
 	if to == nil {
 		return errors.New("The new team is not there any more.")
 	}
+	auto := true
+	patch := factory.ConfigPatch{Auto: &auto}
 	if check := from.Config().Check; check != "" {
-		if err := to.PatchConfig(factory.ConfigPatch{Check: &check}); err != nil {
-			return err
-		}
+		patch.Check = &check
 	}
-	_, err := h.AddLinkWhen(from.ID, crew, prompt, true, "", "hand")
-	return err
+	if err := to.PatchConfig(patch); err != nil {
+		return err
+	}
+	if _, err := h.AddLinkWhen(from.ID, crew, prompt, false, "", "hand"); err != nil {
+		return err
+	}
+	return h.markCrewAuto(crew)
 }
