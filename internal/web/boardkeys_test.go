@@ -45,7 +45,7 @@ document.querySelectorAll = () => columns().map((c) => Object.assign(wrap(c, 0),
 document.querySelector = (q) => drawn().flat().find((e) => q.includes('"' + e.id + '"')) || null;
 let swKeys = [];
 const sideRows = () => [{ member: 'lead', id: 'T-1' }, { member: 'lead', id: 'T-2' }], curOpenId = () => 'T-1';
-const planEscape = () => false, pickEscape = () => false, navKey = () => false, swKey = (k) => { swKeys.push(k); return true; };
+const planEscape = () => false, pickEscape = () => false, memberEscape = () => false, navKey = () => false, swKey = (k) => { swKeys.push(k); return true; };
 ` + keys + `
 S.view = 'factory'; S.boardSel = '';
 const press = (key, more) => {
