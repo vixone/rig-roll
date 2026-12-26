@@ -62,13 +62,18 @@ func git(dir string, args ...string) (string, error) {
 }
 
 func gitRaw(dir string, args ...string) (string, string, error) {
+	return gitRawEnv(dir, nil, args...)
+}
+
+// gitRawEnv is gitRaw with more environment variables.
+func gitRawEnv(dir string, env []string, args ...string) (string, string, error) {
 	path, err := exec.LookPath("git")
 	if err != nil {
 		return "", "", errors.New("git is not installed or not on the PATH")
 	}
 	cmd := exec.Command(path, args...)
 	cmd.Dir = dir
-	cmd.Env = gitEnv()
+	cmd.Env = append(gitEnv(), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb
@@ -515,7 +520,8 @@ func merge(project, rev, name string, message ...string) error {
 	}
 
 	args := append(append(identity(project), "merge", "--no-ff"), append(message, rev)...)
-	stdout, stderr, mergeErr := gitRaw(project, args...)
+	// In English, so the reason for a refusal is known below.
+	stdout, stderr, mergeErr := gitRawEnv(project, []string{"LC_ALL=C"}, args...)
 	if mergeErr == nil {
 		return nil
 	}
