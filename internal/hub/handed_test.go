@@ -51,12 +51,7 @@ func crewHub(t *testing.T, ask bool, rules []pitest.Rule) (*Hub, *factory.Factor
 	pitest.Use(t, rules...)
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	opt := crewOptions(t.TempDir())
-	h, err := New(opt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	h.Start()
+	h := startHub(t, opt)
 	project := defined(t, true)
 	clone := filepath.Join(t.TempDir(), "crew")
 	gitIn(t, project, "clone", "-q", project, clone)
@@ -343,12 +338,7 @@ func TestHandedTaskOfAHeldTeamIsSaidUntilItIsReleased(t *testing.T) {
 	if _, err := factory.SetHeld(bDir, true); err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(crewOptions(home))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	h.Start()
+	h = startHub(t, crewOptions(home))
 	a = h.Factory("a")
 	waitFor(t, "the held team", func() bool {
 		it := item(t, a, id)
@@ -458,12 +448,7 @@ func TestHandedTaskSurvivesARestart(t *testing.T) {
 	reopen := func() {
 		t.Helper()
 		h.Close()
-		var err error
-		if h, err = New(crewOptions(home)); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(h.Close)
-		h.Start()
+		h = startHub(t, crewOptions(home))
 		a, b = h.Factory("a"), h.Factory("b")
 		if a == nil || b == nil || a.Project != aDir || b.Project != bDir {
 			t.Fatal("the teams did not come back")
@@ -477,11 +462,7 @@ func TestHandedTaskSurvivesARestart(t *testing.T) {
 	}
 	h.Close()
 	os.WriteFile(def, []byte("broken: ["), 0o644)
-	if h, err = New(crewOptions(home)); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	h.Start()
+	h = startHub(t, crewOptions(home))
 	a = h.Factory("a")
 	hand(t, h, id)
 	if it := item(t, a, id); it.Away.Status != "sending" || it.Away.Trouble == "" {

@@ -37,11 +37,7 @@ func cloneHub(t *testing.T) (h *Hub, remotes, projects string) {
 	remotes = t.TempDir()
 	gittest.Bare(t, remotes, "o/app.git")
 	projects = filepath.Join(t.TempDir(), "projects")
-	h, err := New(Options{Home: t.TempDir(), Projects: projects, Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h = openHub(t, Options{Home: t.TempDir(), Projects: projects, Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"}})
 	return h, remotes, projects
 }
 

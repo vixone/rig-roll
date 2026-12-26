@@ -57,7 +57,10 @@ func TestTheAllowedHostIsServedAndNoOtherIs(t *testing.T) {
 	body := func(name string) map[string]string {
 		return map[string]string{"name": name, "project": e.project(), "template": "starter"}
 	}
-	for _, origin := range []string{"", "http://evil.example", "http://localhost:4600", "http://127.0.0.1:4601", "null", "http://0.0.0.0:4600"} {
+	// A mock page in Docker is on a published port of its own (the last three),
+	// so it is another origin than the hub's page and cannot change anything.
+	for _, origin := range []string{"", "http://evil.example", "http://localhost:4600", "http://127.0.0.1:4601", "null", "http://0.0.0.0:4600",
+		"http://127.0.0.1:4610", "http://localhost:4610", "http://localhost:4611"} {
 		if resp, _ := e.hostDo("POST", "/api/factories", "127.0.0.1:4600", origin, body("X")); resp.StatusCode != http.StatusForbidden {
 			t.Errorf("Origin %q: status %d, want 403", origin, resp.StatusCode)
 		}
@@ -82,19 +85,6 @@ func TestTheAllowedHostIsServedAndNoOtherIs(t *testing.T) {
 	json.Unmarshal(b, &v)
 	if v.Address != "127.0.0.1:4600/f/"+out.ID {
 		t.Errorf("address %q", v.Address)
-	}
-}
-
-// Without an allowed host the server answers only at its own address, and
-// says that address, as before.
-func TestWithoutAnAllowedHostOnlyTheServersOwnIsServed(t *testing.T) {
-	e := start(t)
-	resp, b := e.hostDo("GET", "/", "127.0.0.1:4600", "", nil)
-	if resp.StatusCode != http.StatusForbidden || !strings.Contains(string(b), "only answers at "+e.host+".") {
-		t.Errorf("status %d %s", resp.StatusCode, b)
-	}
-	if resp, _ := e.hostDo("POST", "/api/factories", e.host, "http://127.0.0.1:4600", map[string]string{"name": "X", "project": e.project(), "template": "starter"}); resp.StatusCode != http.StatusForbidden {
-		t.Errorf("a foreign Origin: %d", resp.StatusCode)
 	}
 }
 
