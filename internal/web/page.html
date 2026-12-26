@@ -204,6 +204,7 @@ button.sb-grp:hover{color:var(--ink)}
 /* A card being moved: its free place, the copy that follows the pointer, and the one picked up with M. */
 .fcard.gone{visibility:hidden}
 .fcard.lifted{position:fixed;z-index:var(--z-wire);margin:0;min-height:0;pointer-events:none;transition:none;font-family:Geist,system-ui,sans-serif;font-size:14px;line-height:1.45;color:var(--ink)}
+.fcard.lifted .kbd{visibility:hidden}
 .fcard.held,.fcard.held:focus-within{border-color:var(--accent);box-shadow:0 16px 40px var(--shade)}
 .moving,.moving *{cursor:grabbing !important}
 .fstate{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;line-height:20px}
