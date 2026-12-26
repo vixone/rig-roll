@@ -250,7 +250,10 @@ func init() {
 		{Name: "seat.scale_old", Tool: "scale_role", Say: "fix a member at a number of copies within its lowest and highest"},
 		// T-55's Remove this seat; seat_remove checks the guards itself
 		// (not the Lead, not a seat a stage names, no copy at work).
-		{Name: "seat.remove", Tool: "seat_remove", Route: "DELETE /api/f/{id}/roles/{role}", Say: "remove a seat from the team"},
+		{Name: "seat.remove", Tool: "seat_remove", Route: "DELETE /api/f/{id}/roles/{role}", Say: "remove a seat from the team",
+			// Only for a crew: without team, SeatRemoveTool does it (team.go).
+			run: func(c *actCtx) (string, error) { return c.f.RemoveSeat("parent", c.target(), c.reason()) },
+			did: func(c *actCtx) string { return "removed the seat " + c.target() }},
 		{Name: "card.answer_old", Tool: "card_answer", Say: "answer a member's question held for the Lead"},
 		{Name: "hub.rebuild", Tool: "hub_rebuild", Route: "POST /api/app/rebuild", Say: "rebuild and restart rig-roll"},
 		{Name: "hub.rebuild_cancel", Tool: "hub_rebuild", Route: "POST /api/app/rebuild/cancel", Say: "cancel a rebuild set for later"},
@@ -407,6 +410,16 @@ func init() {
 			did: func(c *actCtx) string {
 				return "added the stage " + c.a.Stage + " after " + c.a.After + " to the blueprint"
 			}},
+
+		{Name: "seat.remove_stage", Tool: "team_seat", Verb: "remove_stage", Route: "DELETE /api/f/{id}/stages/{stage}", Say: "remove a stage from the blueprint",
+			run: func(c *actCtx) (string, error) {
+				if err := c.f.RemoveStage(c.a.Stage); err != nil {
+					return "", err
+				}
+				return "Removed the stage " + c.a.Stage + ". What led to it goes where it went.", nil
+			},
+			did:  func(c *actCtx) string { return "removed the stage " + c.a.Stage + " from the blueprint" },
+			Undo: "Add a stage in Settings"},
 
 		// --- tasks ---
 		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",

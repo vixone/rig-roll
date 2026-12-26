@@ -483,13 +483,14 @@ export default function (pi: any) {
 		name: "seat_remove",
 		label: "Remove a seat",
 		description:
-			"Lead only. Take a seat (a member such as builder2) out of the team, only when the owner asks. Its copies stop, its tab goes away, and its files move to .rig-roll/retired/<name>/; when it is a near-copy of another seat, its notes join that seat's. rig-roll refuses the Lead, a seat a stage of the blueprint names, and a seat with a copy at work. team_seat put_back brings it back. Say why: the owner reads it.",
+			"Lead only. Take a seat (a member such as builder2) out of the team, only when the owner asks. Its copies stop, its tab goes away, and its files move to .rig-roll/retired/<name>/; when it is a near-copy of another seat, its notes join that seat's. rig-roll refuses the Lead, a seat a stage of the blueprint names (team_seat remove_stage takes the stage out first), and a seat with a copy at work. team_seat put_back brings it back. Say why: the owner reads it. team: do it to a crew made for your team instead.",
 		promptSnippet: "Remove a seat from the team",
 		parameters: {
 			type: "object",
 			properties: {
 				role: str("The seat, e.g. builder2"),
 				why: str("Why, in a few plain words; the owner reads it"),
+				team: opt("A crew made for your team (name or id), to remove its seat; leave out for your own team"),
 			},
 			required: ["role", "why"],
 		},
@@ -580,8 +581,8 @@ export default function (pi: any) {
 	group(
 		"team_seat",
 		"Change a seat",
-		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff (the whole list of what is off; ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on), sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0. team: do it to a crew made for your team instead, its Lead's seat included: only set (model, thinking, toolsOff, sections), scale and bounds.",
-		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "put_back"],
+		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff (the whole list of what is off; ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on), sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). remove_stage: take a stage out (stage), only when the owner asks; what led to it goes where it went. It is refused while a task stands at the stage, for the only stage, and where a stage chooses by condition. put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0. team: do it to a crew made for your team instead, its Lead's seat included: only set (model, thinking, toolsOff, sections), scale, bounds and remove_stage.",
+		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "remove_stage", "put_back"],
 		{
 			team: opt("A crew made for your team (name or id), to change its seat; leave out for your own team"),
 			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder"),
@@ -599,7 +600,7 @@ export default function (pi: any) {
 			instructions: opt("compact: what to keep"),
 			wait: opt("send_now: the waiting message, e.g. W-2"),
 			copy: opt("send_now: the copy, e.g. builder-1"),
-			stage: opt("add_stage: the new stage's name"),
+			stage: opt("add_stage: the new stage's name; remove_stage: the stage to remove"),
 			after: opt("add_stage: the stage it comes after"),
 			worker: opt("add_stage: the member who works it"),
 			prompt: opt("add_stage: what the stage does"),

@@ -188,7 +188,7 @@ func TestRemoveSeatIsRefusedWhereTheTeamNeedsIt(t *testing.T) {
 	f := open(t, dir)
 	for role, want := range map[string]string{
 		"lead":    "Lead leads the team and cannot be removed.",
-		"builder": "Builder is the only seat for the build stage. Give that stage to another seat first.",
+		"builder": "Builder is the only seat for the build stage. Give that stage to another seat first, or remove the stage.",
 		"nobody":  `There is no member "nobody".`,
 	} {
 		if _, err := f.RemoveSeat("owner", role, ""); err == nil || err.Error() != want {
