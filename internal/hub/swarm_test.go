@@ -27,17 +27,6 @@ func swarmOptions(home string) Options {
 	return opt
 }
 
-func swarmHub(t *testing.T, opt Options) *Hub {
-	t.Helper()
-	h, err := New(opt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	h.Start()
-	return h
-}
-
 func repo(t *testing.T) string {
 	t.Helper()
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
@@ -69,7 +58,7 @@ func startsWith(t *testing.T, f *factory.Factory, swarm bool) {
 
 func TestOnlyTheSwarmTemplateStartsWithAHigherLimit(t *testing.T) {
 	pitest.Use(t)
-	h := swarmHub(t, swarmOptions(t.TempDir()))
+	h := startHub(t, swarmOptions(t.TempDir()))
 	for id, want := range map[string]float64{"swarm": 150, "workers": 0} {
 		p, err := h.Preview(CreateRequest{Template: id})
 		if err != nil || p.Limit != want || (p.LimitWhy != "") != (want != 0) {
@@ -272,7 +261,7 @@ func TestAGoalGivenToASwarmCrewGoesToOneMergeCardAndTheMerge(t *testing.T) {
 	rules := swarmRules(split, build)
 	rules[1].Until = report.File // the Lead's report turn
 	log := pitest.Use(t, rules...)
-	h := swarmHub(t, swarmOptions(t.TempDir()))
+	h := startHub(t, swarmOptions(t.TempDir()))
 	out, err := h.Create(CreateRequest{Name: "Swarm", Project: repo(t), Template: "swarm"})
 	if err != nil {
 		t.Fatal(err)
@@ -345,7 +334,7 @@ func handGoal(t *testing.T) *givingTeam {
 	g := &givingTeam{t: t, split: pitest.NewGate(t), build: pitest.NewGate(t), lead: pitest.NewGate(t)}
 	lead := pitest.Rule{Match: "a team you gave work to", Until: g.lead.File}
 	g.log = pitest.Use(t, append([]pitest.Rule{lead}, swarmRules(g.split, g.build)...)...)
-	g.h = swarmHub(t, swarmOptions(t.TempDir()))
+	g.h = startHub(t, swarmOptions(t.TempDir()))
 	if _, err := g.h.Create(CreateRequest{Name: "A", Project: repo(t), Template: "workers"}); err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +411,7 @@ func TestAHandedGoalSurvivesARestart(t *testing.T) {
 	g.planned()
 	home := g.h.opt.Home
 	g.h.Close()
-	g.h = swarmHub(t, swarmOptions(home))
+	g.h = startHub(t, swarmOptions(home))
 	g.a, g.crew = g.h.Factory("a"), g.h.Factory("crew")
 	g.build.Open()
 	g.merged()

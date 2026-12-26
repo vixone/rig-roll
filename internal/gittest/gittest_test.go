@@ -2,7 +2,6 @@ package gittest
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,16 +11,7 @@ import (
 
 func TestMain(m *testing.M) { pitest.Main(m) }
 
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir, cmd.Env = dir, env()
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+var git = Run
 
 // A copy is a whole repository to git: on main, one commit, nothing changed,
 // and it takes a commit of its own that the next copy does not see.

@@ -30,11 +30,7 @@ func TestAnExportedTeamComesBackWithItsOwnSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	fresh := t.TempDir()
 	got, err := h.Create(CreateRequest{Name: "Again", Project: fresh, SpecDir: out})
 	if err != nil {
@@ -72,11 +68,7 @@ func TestAnImportWithABadOwnSettingWritesNothing(t *testing.T) {
 	}
 	sentence := inv.Problems[0].Message
 
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	fresh := t.TempDir()
 	_, err = h.Create(CreateRequest{Name: "Bad", Project: fresh, SpecDir: src})
 	if err == nil || !strings.Contains(err.Error(), sentence) {
@@ -98,11 +90,7 @@ func TestAnExportedTeamKeepsItsSwitches(t *testing.T) {
 	manifest := filepath.Join(factory.DefDir(project), "factory.yaml")
 	data, _ := os.ReadFile(manifest)
 	os.WriteFile(manifest, append(data, "x-rig-roll:\n  leadRoutes: ask\n"...), 0o644)
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	made, err := h.Create(CreateRequest{Name: "First", Project: project})
 	if err != nil {
 		t.Fatal(err)

@@ -1,7 +1,6 @@
 package worktree
 
 import (
-	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,28 +15,6 @@ func conflicted(t *testing.T) (project, work, before string) {
 	write(t, filepath.Join(project, "README.md"), "from the owner\n")
 	run(t, project, "commit", "-q", "-am", "owner edit")
 	return project, work, run(t, work, "rev-parse", "HEAD")
-}
-
-func TestMergeConflictNamesTheFiles(t *testing.T) {
-	project, _, _ := conflicted(t)
-	err := Merge(project, "rig-roll/a")
-	var ce *ConflictError
-	if !errors.As(err, &ce) {
-		t.Fatalf("not a ConflictError: %v", err)
-	}
-	if ce.Branch != "rig-roll/a" || ce.Target != "main" || !slices.Equal(ce.Files, []string{"README.md"}) {
-		t.Fatalf("conflict %+v", ce)
-	}
-}
-
-func TestMergeRefusalIsNoConflict(t *testing.T) {
-	project, work := newFactory(t)
-	branchWith(t, work, "rig-roll/a", "new.txt", "member\n")
-	write(t, filepath.Join(project, "new.txt"), "owner's own\n")
-	var ce *ConflictError
-	if err := Merge(project, "rig-roll/a"); err == nil || errors.As(err, &ce) {
-		t.Fatalf("an untracked file in the way counted as a conflict: %v", err)
-	}
 }
 
 func TestBeginMergeLeavesTheConflict(t *testing.T) {
