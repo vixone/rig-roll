@@ -1965,14 +1965,19 @@ address (`?view=`), so a reload and the browser's Back keep it.
   runs several, with its ring, its name and its task, else what it does
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
   chat. Under it, in a member's chat, what that member did (its findings,
-  builds or reviews, the newest six first). Then *Live*: the last steps of the
-  copy on the open task, or of one that works. Then what was merged today.
+  builds or reviews, the newest six first). Then what was merged today.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
 it does now, its members, and its links. Drag from the dot of one card to
 another's, or click both, to link two teams (8.3). A server's teams stand
-under the server's name. The sidebar finds a factory, chooses what the wall
+under the server's name. Two cards of one section swap places (T-306): drag a
+card by any part but a button or the dot (on touch, after a long press), or
+press `M` on it, choose the other with the arrows and press `Enter`; `Esc`, or
+letting go away from another card, puts it back. The order is kept in
+`registry.json`; a server's order is this computer's, kept in `servers.json`.
+New teams come last, and outline colours follow the links, not the cards.
+The sidebar finds a factory, chooses what the wall
 shows (all, waiting, working, idle), starts a team from a template, and has
 Phone and Servers.
 
@@ -2075,6 +2080,7 @@ slow-down point, the tasks started at once, and every change with its time.
 | `,` | Settings |
 | `G` then `H` | All factories |
 | `N` | a new factory, on All factories |
+| `M` | on All factories, moves the chosen card: the arrows pick the card to swap with, `Enter` places it |
 | `Esc` | closes whatever is open |
 
 ### 6.4 The prompt editor and `worker.md`
