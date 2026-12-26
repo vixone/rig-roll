@@ -103,7 +103,7 @@ func TestATimedOutWaitShowsWhereTheRunStood(t *testing.T) {
 	waitFor(t, "the held turn", func() bool { return strings.Contains(whereStood(), "running=true") })
 	got := whereStood()
 	for _, want := range []string{
-		"task T-1 lane=revise step=work stage=revise",
+		"task T-1 lane=owner step=work stage=revise",
 		"open card D-", " limit on T-1",
 		"Lead queue L-", "running=true",
 		"the fake Pi's log, last lines:", "Hold here",
