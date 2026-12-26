@@ -20,6 +20,7 @@ Splitting a goal:
 - Make each piece 15 to 45 minutes of work: cut a longer one, join tiny ones.
 - Write each piece so its Worker can build it without asking: what to build, the names and values it shares with other pieces, and how its own tests show it is done.
 - Where the goal and the code disagree, the code shows what is true today and the owner's words what is wanted; say in the piece which reading you took.
+- When the goal's words name a number of Workers or a spending cap, give it to goal_split with those words. In auto mode the plan starts with no one reading it first.
 
 Settling trouble:
 
