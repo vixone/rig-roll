@@ -276,6 +276,13 @@ the team's folder is on, at its last commit, into the projects folder
 the crew cannot send or push into the first folder, makes the team there on
 the Lead's model maker, gives it the first team's check command and links the
 two with *What the Lead hands over* (8.3). The first folder is never changed.
+A crew starts on auto mode, whatever its template, and its link with *Ask me
+first* off: the Lead hands over only when the owner asked for it. Both can be
+switched as for any team and link. A crew made before gets both at the first
+start that knows this, once, with a line in its activity; `crewAuto` in
+`registry.json` remembers it, so no later start undoes the owner's choice. A
+crew that is held or cannot start then gets it at a later one. The code is
+`internal/hub/crewauto.go`.
 A taken team name is refused, as
 work is handed over by name; the window offers a free one. A step that fails
 leaves no clone, team or link. Refused in plain words: a team on a server,
@@ -1642,17 +1649,19 @@ It has been tried only with a stand-in model.
 
 - **What you send:** one goal in words, on a git project.
 - **The cards you answer:** the plan card (the pieces, 6 Workers at once and
-  a $100 spending cap, both numbers yours to change), and at the end one
-  merge card. Other cards come only when something is stuck: pieces in
-  trouble, the cap reached, or a result that is still not clean.
+  a $100 spending cap, both numbers yours to change). The team runs on auto
+  mode, so a merge card comes at the end only when auto mode does not answer
+  it: the check failed or there is none, or the merge goes into `main`. Other
+  cards come only when something is stuck: pieces in trouble, the cap reached,
+  or a result that is still not clean.
 - **What it costs:** six Workers cost about $40 an hour at list prices with
   Claude Sonnet. The crew's daily limit starts at $150; *Settings* changes
   it.
 - **Stopping:** *Stop goal* stops every unfinished piece and keeps the work;
   *Continue* goes on.
 - **Linking it to your team:** press *Make a crew* on your team's card, pick
-  *Swarm crew*, and tell your Lead "give this goal to the crew". A card asks
-  you before it goes, and the plan card asks you in the crew. There is no
+  *Swarm crew*, and tell your Lead "give this goal to the crew". It goes
+  without a card, and the plan card asks you in the crew. There is no
   merge card in the crew: the work comes back to your team as one branch,
   which your team reviews, checks and asks you to merge. Taking the task back
   stops it.
@@ -1660,7 +1669,7 @@ It has been tried only with a stand-in model.
 As built: template `swarm` (`templates/swarm`), "Swarm
 crew": a Lead (tier strong) that splits, settles trouble and judges, a Worker
 that runs as 1 to 10 copies, and a Reviewer that reads the whole goal once,
-with `x-rig-roll.goals: true`. It names no models, so Workers get the model
+with `x-rig-roll.goals: true` and `auto: true`. It names no models, so Workers get the model
 the Starter team's Builder gets. The Lead's prompt holds the rules of a
 split: groundwork first, one owner for each file, shared documents in one
 last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
@@ -2499,8 +2508,8 @@ the card where the owner starts to the card where he ends.
   the sending project's folder, the branch and the merge commit. The Lead,
   not a fixed rule, decides whether the instruction applies. The prompt
   goes into the page and into prompts as text only.
-- **Ask me first** stays, as a switch on each link, on by default and not
-  asked while linking: each piece of work waits on a card for the owner
+- **Ask me first** stays, as a switch on each link, on by default (off on the
+  link a crew comes with) and not asked while linking: each piece of work waits on a card for the owner
   ("Send T-n's result to B's Lead? Your instruction: …") before it crosses
   teams. Automatic passes it on at once.
 - **Into** (T-147): the lane of the other team the work lands in, Waiting
@@ -2651,7 +2660,7 @@ the card where the owner starts to the card where he ends.
   - Removing the link cancels what has not gone yet; what is there comes back.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
   - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
-    team on a clone of its folder, with *Ask me first*.
+    team on a clone of its folder, with *Ask me first* off.
 
 ### 8.4 Slice 5: schedules
 

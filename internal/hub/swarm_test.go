@@ -291,13 +291,12 @@ func handGoal(t *testing.T) *givingTeam {
 	if err != nil {
 		t.Fatal(err)
 	}
-	words := strings.Fields(said) // "A card asks the owner before T-1 goes to Crew."
+	words := strings.Fields(said) // "T-1 is with Crew as T-1."
 	i := slices.IndexFunc(words, func(w string) bool { return strings.HasPrefix(w, "T-") })
 	if i < 0 {
 		t.Fatalf("Hand said %q", said)
 	}
 	g.id = words[i]
-	yes(t, g.a, cardOf(t, g.a, g.id, "link"))
 	return g
 }
 

@@ -90,6 +90,9 @@ func newTeamCard(c *actCtx) ([]string, string, error) {
 	case git == "" && strings.TrimSpace(a.Folder) == "":
 		facts = append(facts, "It gets a new folder under rig-roll's projects folder.")
 	}
+	if a.Action == "crew" || strings.TrimSpace(a.Template) == "swarm" {
+		facts = append(facts, "It starts on auto mode: it goes on without asking, except when really blocked.")
+	}
 	b, err := json.Marshal(keep)
 	return facts, string(b), err
 }
