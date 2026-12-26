@@ -1521,7 +1521,7 @@ cannot be handed over.
    file; paths are compared written one way, without case. A refused split
    files nothing.
 2. One plan card shows the pieces, the number of workers (6 at first, 1 to
-   10) and the spending cap ($100 at first, above $0). The owner can change
+   10) and the spending cap ($100 at first; 0 means no cap). The owner can change
    both on the page; a Yes on the phone takes the numbers shown. Only the
    owner answers it, in auto mode too. No starts nothing and stops the goal
    (Reopen plans again). Other goes to the Lead, whose new split replaces
@@ -1605,7 +1605,7 @@ members' messages to each other still go.
   it. At the cap none of these starts. A card of kind `cap` says what was
   spent and which pieces are left, and proposes the cap plus the first cap.
   Only the owner answers it, in auto mode too: Yes with a cap above what was
-  spent goes on, No stops the goal. When only the merge is left, no card is
+  spent, or 0 for no cap, goes on, No stops the goal. When only the merge is left, no card is
   raised, and an open one is withdrawn, as it is when the goal ends. Today's spend limit works as before; the plan card warns when it
   is lower than the cap typed there.
 - **The account's usage limit**, told by ChatGPT's own words, or for
@@ -3393,6 +3393,12 @@ know neither.
   messages of at most 4096 UTF-16 units. Nothing else of the turn does. The
   phone is also told when the Lead is busy, was stopped or gave no answer,
   and when something it sent is not taken.
+  Words that reply to a message of the bot's go with the start of that message,
+  or of a file's caption (300 characters; `reply_to_message`, so nothing more
+  is kept). The Lead reads it above the owner's words, every line marked `>`
+  and said to be neither his words nor an instruction; the page shows it apart
+  from them, as text. It stays with a message that waits on "Which team?". A
+  reply to a message of his own and a command carry none.
 - **Pictures (T-278).** A photo, or a PNG, JPEG, GIF or WebP sent as a file,
   of at most 20 MB (the page's limit and the most Telegram lets a bot
   download), goes with its caption, or alone, to the Lead as a page attachment
@@ -3434,7 +3440,7 @@ know neither.
   5. else the bot asks "Which team?", quoting the message, with one button for
      each team. A tap sends the waiting message and rewrites the question to
      say what became of it (a new message if Telegram refuses the change).
-  A reply to a card answers only the card. A reply to a removed team's message,
+  A reply to an open card answers only the card. A reply to a removed team's message,
   and a removed pinned team, are said and asked about. Every message waits with
   its own question, 20 at most, and no turn of any member starts before the tap.
   A tap moves it from the waiting ones to the one being handed over in one save,
@@ -3487,7 +3493,7 @@ again until it works).
   the same message read twice makes one task. An empty text and a held team
   are said in plain words.
 - `/team`, `/unpin` and `/help` as above; any other command (`/word`) answers with the
-  list and reaches no Lead. A reply to a card still answers the card.
+  list and reaches no Lead. A reply to an open card still answers the card.
 - **Reports.** When a task ends (done, stopped or failed) its short report
   goes to the phone once, with the team and the task. A choice in the Phone
   window (`PUT /api/chat/reports`): tasks made with `/task` (at first), all
@@ -3538,16 +3544,19 @@ cards through its own bot.
   card goes in several messages, with *Yes* and *No* under the last.
   Telegram can read it.
 - **Answering.** *Yes*, *No* and a reply to any of the card's messages (the
-  owner's own words) are the page's answers (`AnswerWith`). A reply to a
-  card never goes to the Lead. *Yes* on a merge whose check failed rewrites
+  owner's own words) are the page's answers (`AnswerWith`). A reply to an
+  open card does not go to the Lead. *Yes* on a merge whose check failed rewrites
   the message to *Merge anyway?* with *Merge anyway* and *Cancel*. A refused
   answer (the check still runs, a retro proposal or the card about old
   tasks takes only Yes or No) is sent back in the same words and the card
   stays open.
 - **Settled.** A card answered anywhere, or closed because its task stopped
   or moved, or its team was removed, has its message rewritten to say so,
-  without buttons. A late or second press or reply changes nothing and says
-  what became of the card. A team that cannot be opened keeps its cards.
+  without buttons. A late or second press changes nothing and says what
+  became of the card. A late reply in words changes nothing on the card
+  either, but goes to the team's Lead as a message, quoting the card's number,
+  its question and what became of it, and the phone says so (a picture does
+  not go, as above). A team that cannot be opened keeps its cards.
 - **Restarts.** `chat.json` keeps each card's pieces and message numbers,
   saved before the first is sent and after each, and a press before it is
   given to its card. So no card is lost, none sent twice and no answer

@@ -1436,7 +1436,7 @@ function onFactoryEvent(e) {
       for (let i = f.length - 1; i >= 0; i--) if (f[i].k === 'tool' && f[i].id === e.id) { f[i].out = e.raw; f[i].bad = e.bad; f[i].done = true; break; }
       break;
     }
-    case 'you': feed(e.member).push({ k: 'you', text: e.text, about: e.about, via: e.via }); break;
+    case 'you': feed(e.member).push({ k: 'you', text: e.text, about: e.about, via: e.via, quote: e.quote }); break;
     case 'note': feed(e.member).push({ k: 'note', text: e.text, copy: e.copy, wait: e.id, to: e.raw }); break;
     case 'msg': feed(e.member).push({ k: 'msg', from: e.from, text: e.text, about: e.about }); break;
     case 'file': feed(e.member).push({ k: 'said', text: e.text || 'A file for you.', files: [e.raw], copy: e.copy }); break;
@@ -3816,7 +3816,7 @@ function workBox(it) {
 }
 // A goal is one card and one row; its pieces stand inside it (it.partOf).
 // goalLine is how far it is and what it cost: "3 of 20 done · $4.10 of $20".
-function goalLine(g) { return g.done + ' of ' + g.total + ' done · ' + money(g.spent) + ' of ' + money(g.cap).replace('.00', ''); }
+function goalLine(g) { return g.done + ' of ' + g.total + ' done · ' + money(g.spent) + (g.cap ? ' of ' + money(g.cap).replace('.00', '') : ', no spending cap'); }
 const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going'], done: ['Done', 'done'], trouble: ['In trouble', 'wait'], dropped: ['Dropped', 'ended'] };
 // goalBox is a goal's page: how far it is, why it stands or goes slowly and
 // every piece. Its own last line shows once the pieces are all in or it is
@@ -3861,20 +3861,22 @@ function planDraft(dec) {
 }
 function planNumbers(dec) {
   const d = planDraft(dec);
-  const field = (key, label, o) => h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
+  const field = (key, label, o, help) => h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
     h('label', { for: 'plan-' + key, style: 'color: var(--soft)' }, label),
-    numField(Object.assign({ id: 'plan-' + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)));
+    numField(Object.assign({ id: 'plan-' + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)),
+    help ? h('span', { style: 'color: var(--mute)' }, help) : null);
   const raise = dec.kind === 'cap', limit = (!raise && S.fac && S.fac.spendLimit) || 0;
+  const none = d.cap.trim() !== '' && Number(d.cap) === 0;
   return h('div', { style: 'display: flex; gap: 10px 24px; flex-wrap: wrap; font-size: 13px' },
     raise ? null : field('workers', 'Workers at once', { min: 1, max: 10, width: '56px' }),
-    field('cap', raise ? 'New spending cap in dollars' : 'Spending cap in dollars', { min: 0, step: 'any', width: '96px', buttons: false }),
-    limit > 0 && limit < Number(d.cap) ? h('div', { id: 'plan-warn', role: 'status', style: 'flex-basis: 100%; color: var(--you); overflow-wrap: anywhere' }, "Today's spend limit is " + money(limit) + ', lower than this cap: rig-roll asks you about that limit first.') : null);
+    field('cap', raise ? 'New spending cap in dollars' : 'Spending cap in dollars', { min: 0, step: 'any', width: '96px', buttons: false }, '0 means no limit'),
+    limit > 0 && (none || limit < Number(d.cap)) ? h('div', { id: 'plan-warn', role: 'status', style: 'flex-basis: 100%; color: var(--you); overflow-wrap: anywhere' }, "Today's spend limit is " + money(limit) + (none ? ', and it still holds this goal with no cap' : ', lower than this cap') + ': rig-roll asks you about that limit first.') : null);
 }
-// planSent is what a Yes sends; a field that holds no number goes as 0, which
-// the server refuses in plain words.
+// planSent is what a Yes sends; a field that holds no number goes as 0 workers
+// or a cap of -1, which the server refuses in plain words. A cap of 0 is none.
 function planSent(dec) {
-  const d = planDraft(dec), w = Number(d.workers);
-  return { workers: Number.isInteger(w) ? w : 0, cap: Number(d.cap) || 0 };
+  const d = planDraft(dec), w = Number(d.workers), c = d.cap.trim() === '' ? -1 : Number(d.cap);
+  return { workers: Number.isInteger(w) ? w : 0, cap: Number.isFinite(c) ? c : -1 };
 }
 // decisionCard is the task's card: the question, what speaks for it, and
 // the answers, or how it was answered.
@@ -4167,6 +4169,9 @@ function feedEntry(e, lk) {
       h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.5; color: var(--mute); white-space: pre-wrap; word-break: break-word' }, e.raw || '', e.out ? '\n\n→ ' + e.out : '')));
   if (e.k === 'you') return h('div', { class: 'mine', style: 'display: flex; flex-direction: column; gap: 4px' },
     h('div', { class: 'by' }, h('b', { style: 'color: var(--ink)' }, 'You'), e.about ? h('span', { class: 'mono' }, e.about) : null, e.via === 'phone' ? h('span', { class: 'from-phone' }, 'From your phone') : null),
+    // What his message answers on the phone: not his words, so apart.
+    e.quote ? h('blockquote', { style: 'margin: 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--mute); white-space: pre-wrap; overflow-wrap: anywhere' },
+      h('b', { style: 'display: block; font-weight: 600' }, 'In reply to'), e.quote) : null,
     h('p', { style: 'margin: 0; padding: 9px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' },
       markedParts(e.text).map((p) => typeof p === 'string' ? linkify(p) : h('a', { class: 'mono img-mark', href: uploadURL(p.path), target: '_blank', rel: 'noopener noreferrer', title: 'Open ' + p.mark, style: 'padding: 0 4px; border-radius: 4px; background: var(--accent-tint); color: var(--accent); font-size: 0.92em; text-decoration: none' }, p.mark))));
   return null;
