@@ -425,9 +425,16 @@ func command(line []byte) {
 			emit(map[string]any{"type": "compaction_end", "reason": "manual", "aborted": false})
 			respond(id, typ, true, map[string]any{"summary": "a summary"}, "")
 		}
-		// A rule for "/compact" holds it at its gate.
+		// A rule for "/compact" holds it at its gate, or with Fail refuses it.
 		if r := pick("/compact"); r != nil && r.Match == "/compact" {
-			go func() { held(r, nil); done() }()
+			go func() {
+				held(r, nil)
+				if r.Fail != "" {
+					respond(id, typ, false, nil, r.Fail)
+					return
+				}
+				done()
+			}()
 			return
 		}
 		done()
