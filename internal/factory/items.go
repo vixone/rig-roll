@@ -132,7 +132,8 @@ type Item struct {
 	MergeTried    string `json:"mergeTried,omitempty"`
 	// Merging is set, never saved, while rig-roll merges the branch into
 	// the owner's checkout: no move is made meanwhile.
-	Merging bool `json:"-"`
+	Merging      bool   `json:"-"`
+	MergingSince string `json:"-"`
 	// Archived is set, never saved, on an item read from items/archive/:
 	// it is done for good and its file is not written again (archive.go).
 	Archived bool `json:"archived,omitempty"`
@@ -1746,6 +1747,7 @@ type Summary struct {
 	// PillMember and PillItem are what the pill is about: a click opens them.
 	PillMember string       `json:"pillMember,omitempty"`
 	PillItem   string       `json:"pillItem,omitempty"`
+	Busy       *Busy        `json:"busy,omitempty"` // checknow.go
 	Members    []MemberInfo `json:"members"`
 	Open       int          `json:"open"`
 	Done       int          `json:"done"`
@@ -1990,6 +1992,7 @@ func (f *Factory) Summary() Summary {
 			}
 		}
 	}
+	f.checkNow(&s)
 	return s
 }
 

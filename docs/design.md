@@ -2014,6 +2014,10 @@ address (`?view=`), so a reload and the browser's Back keep it.
   copies", or "Scaling: off · 2 tasks wait"; a click opens Settings, Scaling.
   It shows while it is held, or off with tasks waiting because of that, so a
   team that scales as it should, or has nothing waiting, has no sign.
+  While no member works and rig-roll checks or merges (T-337), the team's word
+  says so ("Checking T-84", "Merging T-84", "Check waits: T-85") here, on its
+  card at home and in the switcher; its line adds how many wait and for how
+  long, and the switcher shows it above the seats.
 - **Team** (`teamPane`): one row for each member, or for each copy when a seat
   runs several, with its ring, its name and its task, else what it does
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
