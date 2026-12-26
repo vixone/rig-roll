@@ -1310,6 +1310,19 @@ var (
 	mergeNow    = time.Now
 )
 
+// longLimits are the signs of a task that takes long (longwatch.go): a stage
+// worked on for Stage, one command for Command, or a task sent back Returns
+// times gets one Lead turn of kind long. Again is when the next look is due
+// if the Lead names no time, Least and Most bound the time it may name.
+// longNow is their clock.
+var (
+	longLimits = struct {
+		Stage, Command, Again, Least, Most time.Duration
+		Returns                            int
+	}{30 * time.Minute, 10 * time.Minute, 30 * time.Minute, 5 * time.Minute, 4 * time.Hour, 3}
+	longNow = time.Now
+)
+
 func (f *Factory) watchLoop() {
 	defer f.engine.Done()
 	t := time.NewTicker(watchEvery)
@@ -1328,6 +1341,7 @@ func (f *Factory) watchLoop() {
 		}
 		f.mu.Unlock()
 		f.watchMerging()
+		f.watchLong()
 		f.wakeEngine() // a wait for a clashed task may be over (clashhold.go)
 		f.backlogAsk()
 		f.watchAges()
