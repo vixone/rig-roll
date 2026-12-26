@@ -62,7 +62,11 @@ type rule struct {
 	// Until, when set, is a gate the turn waits at, in place of a delay:
 	// see held.
 	Until string `json:"until,omitempty"`
-	used  bool
+	// SettleUntil is a gate the turn waits at after agent_end, as Pi does
+	// while an extension's agent_settled handler runs: a steer is then
+	// taken, and no run reads it.
+	SettleUntil string `json:"settleUntil,omitempty"`
+	used        bool
 }
 
 // held waits out the rule's delay, or waits at its gate, and reports
@@ -126,6 +130,8 @@ var (
 	streaming bool
 	ending    bool          // the run takes no more steering
 	linger    time.Duration // the rule's LingerMs
+	settle    string        // the rule's SettleUntil
+	settling  bool          // the run is over and agent_settled not out yet
 	steering  []string
 	abortCh   chan struct{}
 	lastText  string
@@ -391,7 +397,7 @@ func command(line []byte) {
 		go run(msg)
 	case "steer", "follow_up":
 		mu.Lock()
-		if streaming && !ending {
+		if streaming && !ending || settling {
 			steering = append(steering, msg)
 			mu.Unlock()
 			respond(id, typ, true, map[string]any{"disposition": "queued"}, "")
@@ -565,7 +571,13 @@ func run(msg string) {
 	emit(map[string]any{"type": "agent_end", "messages": []any{}, "willRetry": false})
 	time.Sleep(linger)
 	mu.Lock()
-	streaming, ending, linger = false, false, 0
+	if gate := settle; gate != "" {
+		streaming, settling = false, true
+		mu.Unlock()
+		held(&rule{Until: gate}, nil)
+		mu.Lock()
+	}
+	streaming, ending, settling, linger, settle = false, false, false, 0, ""
 	mu.Unlock()
 	emit(map[string]any{"type": "agent_settled", "aborted": aborted})
 	if aborted {
@@ -601,6 +613,7 @@ func turn(msg string) bool {
 		}
 		reply = r.Reply
 		linger = time.Duration(r.LingerMs) * time.Millisecond
+		settle = r.SettleUntil
 		if r.Fail != "" {
 			// A model call that fails at once, as with a lapsed subscription.
 			emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "error", "errorMessage": r.Fail}})

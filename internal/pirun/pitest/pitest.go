@@ -106,6 +106,9 @@ type Rule struct {
 	SignIn string `json:"signIn,omitempty"`
 	// Until is a Gate's File: the turn waits there, in place of DelayMs.
 	Until string `json:"until,omitempty"`
+	// SettleUntil is a Gate's File: the turn is over and waits there before
+	// agent_settled, taking steers no run will read.
+	SettleUntil string `json:"settleUntil,omitempty"`
 }
 
 // Gate holds the turns of a rule until the test lets them go on. It stands

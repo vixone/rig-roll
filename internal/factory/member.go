@@ -128,8 +128,13 @@ type Member struct {
 	// engine gave and the task's Gen then. Guarded by mu.
 	sendMu             sync.Mutex
 	sentStops, opening int
-	stageTask          string
-	stageGen           int
+	// steered are the steers of this turn; ending is set once no run of it
+	// would read another; resumed while words it left unread are read
+	// (unread.go). Guarded by mu.
+	steered         []*steeredWords
+	ending, resumed bool
+	stageTask       string
+	stageGen        int
 	// calls are the tool calls the turn is in; held is set while a restart
 	// holds the copy before its next one (restarthold.go). Guarded by mu.
 	calls []openCall
@@ -618,8 +623,10 @@ func (m *Member) onEvent(e pirun.Event) {
 	switch e.Type {
 	case "agent_start":
 		m.mu.Lock()
-		m.userMsgs, m.side, m.sideText, m.sideLast = 0, false, "", false
-		m.moved = false
+		if !m.resumed { // else what it reads now came late in the turn
+			m.userMsgs, m.side, m.sideText, m.sideLast = 0, false, "", false
+		}
+		m.ending, m.moved = false, false
 		m.mu.Unlock()
 		m.setBusy(true)
 	case "message_update":
@@ -761,6 +768,9 @@ func (m *Member) onEvent(e pirun.Event) {
 		m.mu.Unlock()
 		if answered {
 			m.onPiSession(func(s *SessionState) { s.Called = time.Now() })
+		}
+		if m.wordsLeft(e, s.Aborted) {
+			return
 		}
 		m.mu.Lock()
 		m.lastText, m.lastErr, m.aborted = m.runText, m.runErr, s.Aborted
@@ -1086,6 +1096,7 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
 		m.cut = false
+		m.noSteers(false)
 		m.midReset(!m.noting && !m.aside, mids < midStageMost)
 		done := m.idle
 		last = done
@@ -1302,6 +1313,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
 		m.turnTask = "" // the owner's chat is no goal's (goallimits.go)
+		m.noSteers(false)
 		m.midReset(follow, follow)
 		m.saying = follow
 		defer m.sendingLocked()()
