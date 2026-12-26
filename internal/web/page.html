@@ -171,8 +171,6 @@ button.sb-grp:hover{color:var(--ink)}
 .tm-row{display:flex;align-items:center;gap:9px;box-sizing:border-box;width:100%;min-height:36px;padding:4px 8px;border:0;border-radius:7px;background:transparent;text-align:left;color:var(--ink)}
 .tm-row:hover{background:var(--hover)}.tm-row[aria-pressed=true]{background:var(--lit)}
 .tm-row .st{margin-left:auto;font-size:12px;color:var(--mute);text-align:right}
-.tm-box{border:1px solid var(--line2);border-radius:8px;background:var(--card)}
-.steps-live{list-style:none;margin:0;padding:9px 12px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--soft)}
 .tm-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:12px 8px 0;border-top:1px solid var(--line);color:var(--mute)}
 .tm-foot>div{display:flex;justify-content:space-between;gap:8px}
 .tm-parts{display:flex;flex-direction:column;gap:1px}.tm-parts h2{display:flex;justify-content:space-between;padding:0 8px 4px}
@@ -196,11 +194,17 @@ button.sb-grp:hover{color:var(--ink)}
 .hwait{display:grid;grid-template-columns:14px 44px minmax(0,1fr) auto auto;align-items:center;gap:10px;box-sizing:border-box;width:100%;padding:10px 14px;border:0;background:transparent;text-align:left;font-size:13px}
 .hwait:hover{background:var(--hover)}
 .hwait .go{color:var(--you);font-weight:500;display:inline-flex;align-items:center;gap:5px}
-.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
-.fcard{position:relative;box-sizing:border-box;min-width:0;min-height:184px;display:flex;flex-direction:column;gap:12px;padding:15px 16px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;transition:border-color .15s ease-out}
+.wall{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
+.fcard{position:relative;box-sizing:border-box;min-width:0;min-height:184px;display:flex;flex-direction:column;gap:12px;padding:15px 16px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;transition:border-color .15s ease-out;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .fcard:hover,.fcard:focus-within{border-color:var(--edge2)}
 .fcard.you{border-color:var(--you-edge)}.fcard.you:hover,.fcard.you:focus-within{border-color:var(--you)}.fcard.err{border-color:var(--bad-edge)}
 .fcard h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.005em}
+/* A card being moved: its free place, the copy that follows the pointer, and the one picked up with M. */
+.fcard.gone{visibility:hidden}
+.fcard.lifted{position:fixed;z-index:var(--z-wire);margin:0;min-height:0;pointer-events:none;transition:none;font-family:Geist,system-ui,sans-serif;font-size:14px;line-height:1.45;color:var(--ink)}
+.fcard.lifted .kbd{visibility:hidden}
+.fcard.held,.fcard.held:focus-within{border-color:var(--accent);box-shadow:0 16px 40px var(--shade)}
+.moving,.moving *{cursor:grabbing !important}
 .fstate{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;line-height:20px}
 .fact2{margin:0;min-height:38px;font-size:13px;line-height:1.45;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .fteam{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--mute)}
@@ -255,7 +259,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 @media (max-width: 1475px){
 .fgrid.withteam{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"head" "team" "body"}
 .tm{flex-direction:row;align-items:center;gap:6px;padding:6px 16px;border-left:0;border-bottom:1px solid var(--line);overflow-x:auto}
-.tm h2,.tm-box,.tm-foot,.tm-parts{display:none}
+.tm h2,.tm-foot,.tm-parts{display:none}
 .tm-who{display:flex;flex-direction:row-reverse;align-items:center;gap:6px}
 .tm-list{flex-direction:row;gap:4px}.tm-row{white-space:nowrap}.tm-row .st{margin-left:0}
 }
@@ -988,7 +992,7 @@ function serverSection(s, shown, groups) {
       serverButton('sv-open-' + s.id, 'Change', () => openServerForm(s))),
     s.error && s.state !== 'ok' ? line(s.error, 'var(--soft)') : null,
     s.note ? line(s.note, 'var(--you)') : null,
-    cards.length ? h('div', { class: 'wall' }, cards)
+    cards.length ? h('div', { class: 'wall', 'data-wall': s.id }, cards)
       : s.state === 'ok' && !(s.factories || []).length ? line('No factory on this server yet.', 'var(--mute)') : null);
 }
 function serverButton(id, label, fn, danger, off) { return h('button', { class: 'gbtn small' + (danger ? ' bad' : ''), type: 'button', id, disabled: off, onclick: fn }, label); }
@@ -1436,7 +1440,7 @@ function onFactoryEvent(e) {
       for (let i = f.length - 1; i >= 0; i--) if (f[i].k === 'tool' && f[i].id === e.id) { f[i].out = e.raw; f[i].bad = e.bad; f[i].done = true; break; }
       break;
     }
-    case 'you': feed(e.member).push({ k: 'you', text: e.text, about: e.about, via: e.via }); break;
+    case 'you': feed(e.member).push({ k: 'you', text: e.text, about: e.about, via: e.via, quote: e.quote }); break;
     case 'note': feed(e.member).push({ k: 'note', text: e.text, copy: e.copy, wait: e.id, to: e.raw }); break;
     case 'msg': feed(e.member).push({ k: 'msg', from: e.from, text: e.text, about: e.about }); break;
     case 'file': feed(e.member).push({ k: 'said', text: e.text || 'A file for you.', files: [e.raw], copy: e.copy }); break;
@@ -2028,6 +2032,7 @@ function pickMember(name, copy) {
 document.addEventListener('keydown', (ev) => {
   const tag = (ev.target && ev.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (S.drag) { dragKey(ev); return; }
   if (ev.key === 'Escape') {
     if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); } // only this window, not Settings under it
     else if (S.modal === 'skill' && ev.target.id === 'sk-filter' && S.sk.filter) { ev.preventDefault(); S.sk.filter = ev.target.value = ''; render(); }
@@ -2239,11 +2244,22 @@ async function bdConfirm() {
 }
 
 // ---------- views: the hub ----------
-function homeAll() { return ((S.hub && S.hub.factories) || []); }
-function homeShown() {
-  const q = S.homeQuery.trim().toLowerCase();
-  return homeAll().filter((f) => (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0));
+// homeAll is the factories in the order the cards stand: the server's, with a
+// move being saved and the swap a drag is showing on top.
+function homeAll() {
+  let all = (S.hub && S.hub.factories) || [];
+  if (S.moved) all = inOrder(all, S.moved);
+  const d = S.drag;
+  // A card that has left the wall is neither aimed at nor swapped.
+  if (d && d.over && ![d.id, d.over].every((id) => all.some((f) => f.id === id && onWall(f)))) d.over = '';
+  return d && d.over ? swapped(all, d.id, d.over) : all;
 }
+// onWall is whether the wall shows a factory, under its filter and search.
+function onWall(f) {
+  const q = S.homeQuery.trim().toLowerCase();
+  return (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0);
+}
+function homeShown() { return homeAll().filter(onWall); }
 // HOME_SHOW are the four ways to look at the wall, each with its sign.
 const HOME_SHOW = [['all', 'All factories', null], ['waiting', 'Waiting on you', 'wait'], ['working', 'Working', 'going'], ['idle', 'Idle', 'next']];
 // homeSide is the hub page's left column: find, what the wall shows, the
@@ -2305,11 +2321,12 @@ function viewHome() {
           h('section', { 'aria-label': 'Factories' },
             h('div', { class: 'home-head' }, h('h2', null, plain ? 'Factories' : title), h('span', { class: 'n' }, plain ? String(here.length) : shown.length + ' of ' + all.length),
               plain ? null : h('button', { class: 'lnk', type: 'button', style: 'font-size: 13px', onclick: () => { S.homeFilter = 'all'; S.homeQuery = ''; render(); } }, 'Show all')),
-            h('div', { class: 'wall' }, here,
+            h('div', { class: 'wall', 'data-wall': '' }, here,
               plain ? h('button', { class: 'fnew', type: 'button', onclick: () => openNewFactory() }, icon(I.plus, 18), h('span', { style: 'font-size: 14px; font-weight: 500; color: var(--ink)' }, 'New factory'),
                 h('span', { style: 'text-align: center; max-width: 220px' }, 'Pick a template and the folder it works in.')) : null),
             S.hub && shown.length === 0 && !plain ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'No factory matches.') : null),
-          hubServers().map((s) => serverSection(s, shown, groups))))));
+          hubServers().map((s) => serverSection(s, shown, groups))))),
+    S.drag && S.drag.how === 'key' ? viewMoveHint() : null);
 }
 // Links whose factories are on the page, and links made here with a server's
 // team that is not listed now (its server is away, or the team is gone), so
@@ -2363,22 +2380,20 @@ const LINK_COLOURS = ['#93B4F0', '#B69CFF', '#6CCFBF', '#E79BC6', '#C3CC7A'];
 const CONN_ON = 'var(--accent)';
 // linkGroups gives each factory in a linked group the group's outline
 // colour: factories joined by links, either way, are one group. Groups
-// take colours in the order their first factory shows on the page.
+// take colours in the order of the links, so moving a card changes none.
 function linkGroups(ids, links) {
   const up = {};
   const top = (x) => { while (up[x] !== x) x = up[x] = up[up[x]]; return x; };
   ids.forEach((id) => { up[id] = id; });
-  links.forEach((l) => { if (l.from in up && l.to in up) up[top(l.from)] = top(l.to); });
-  const linked = new Set();
-  links.forEach((l) => { if (l.from in up && l.to in up) { linked.add(l.from); linked.add(l.to); } });
+  const here = links.filter((l) => l.from in up && l.to in up);
+  here.forEach((l) => { up[top(l.from)] = top(l.to); });
   const colourOf = {}, out = {};
   let n = 0;
-  ids.forEach((id) => {
-    if (!linked.has(id)) return;
-    const g = top(id);
+  here.forEach((l) => {
+    const g = top(l.from);
     if (!(g in colourOf)) colourOf[g] = LINK_COLOURS[n++ % LINK_COLOURS.length];
-    out[id] = colourOf[g];
   });
+  ids.forEach((id) => { if (top(id) in colourOf) out[id] = colourOf[top(id)]; });
   return out;
 }
 // pg turns a place on the screen into the page's own pixels: the page is
@@ -2655,8 +2670,14 @@ function factoryCard(f, i, groups) {
   // A server's team that cannot be reached keeps what was last heard of it.
   const away = f.server && f.server.state !== 'ok' ? serverState(f.server) : '';
   const word = away ? 'Not reached' : f.error ? 'Cannot start' : st[0], sign = away || f.error ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
-  return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : ''), role: 'button', tabindex: '0', 'data-card': f.id, 'aria-label': f.name + ', ' + word, onclick: open,
-    onkeydown: (ev) => { if (ev.target.getAttribute('data-card') === f.id && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(); } },
+  const moved = S.drag && S.drag.id === f.id ? (S.drag.how === 'key' ? ' held' : ' gone') : '';
+  return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : '') + moved, role: 'button', tabindex: '0', id: 'card-' + f.id, 'data-card': f.id, 'aria-label': f.name + ', ' + word, 'aria-keyshortcuts': 'M', onclick: open,
+    onpointerdown: (ev) => cardDown(ev, f.id),
+    onkeydown: (ev) => {
+      if (S.drag || ev.target.getAttribute('data-card') !== f.id) return;
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); }
+      else if ((ev.key === 'm' || ev.key === 'M') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); keyPick(f.id); }
+    },
     style: colour ? 'box-shadow: 0 0 0 1.5px ' + colour + '80' : null },
     connector(f, colour),
     h('div', { style: 'display: flex; align-items: flex-start; gap: 10px' },
@@ -2674,6 +2695,243 @@ function factoryCard(f, i, groups) {
       f.server ? null : h('button', { class: 'gbtn tiny', type: 'button', id: 'crew-card-' + f.id, 'aria-label': 'Make a crew for ' + f.name, title: 'Make a second team that takes work from this one', onclick: () => openCrew(f.id, 'crew-card-' + f.id) }, 'Make a crew'),
       // The nearest handler takes a click, so this never opens the card.
       h('button', { class: 'no sb-icon', id: 'rm-card-' + f.id, 'aria-label': 'Remove ' + f.name, title: 'Remove this factory', onclick: () => openRemove(f, 'rm-card-' + f.id) }, icon(I.trash, 14)))));
+}
+
+// ---------- moving a card: two cards of a section swap places ----------
+// S.drag is the card being moved: its id, its section ('' for this computer,
+// else the server's id), the section's places (read again only when something
+// else changes the wall), and the card it is over. S.moved is the new order while it is saved. A
+// redraw keeps both, so nothing a team reports drops a drag.
+function swapped(list, a, b) {
+  const i = list.findIndex((f) => f.id === a), j = list.findIndex((f) => f.id === b);
+  if (i < 0 || j < 0) return list;
+  const out = list.slice(); out[i] = list[j]; out[j] = list[i];
+  return out;
+}
+// inOrder sorts by a saved order of ids; a factory not in it stays after them.
+function inOrder(list, ids) { const at = (f) => { const i = ids.indexOf(f.id); return i < 0 ? ids.length : i; }; return list.slice().sort((a, b) => at(a) - at(b)); }
+function stillness() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function wallOf(section) { return document.querySelector('[data-wall="' + CSS.escape(section) + '"]'); }
+function cardAt(id) { return document.querySelector('[data-wall] [data-card="' + CSS.escape(id) + '"]'); }
+function focusCard(id) { const el = cardAt(id); if (el) el.focus(); }
+function moveable() { return !S.drag && !S.moved && !S.wire && !S.tag; }
+// reorder draws a new order and lets each card that changed place slide there.
+function reorder(change) {
+  const cards = () => Array.from(document.querySelectorAll('[data-wall] [data-card]'));
+  const was = new Map(cards().map((el) => [el.getAttribute('data-card'), el.getBoundingClientRect()]));
+  change();
+  draw();
+  if (stillness()) return;
+  const all = cards();
+  all.forEach((el) => el.getAnimations().forEach((a) => a.cancel())); // a redraw gives an element another card
+  all.forEach((el) => {
+    const a = was.get(el.getAttribute('data-card')), b = el.getBoundingClientRect();
+    if (a && (a.left !== b.left || a.top !== b.top)) el.animate([{ transform: 'translate(' + pg(a.left - b.left) + 'px, ' + pg(a.top - b.top) + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
+  });
+}
+// standing is where a section's cards stand now; a slide leaves offsets alone.
+function standing(section) {
+  const wall = wallOf(section);
+  return wall ? Array.from(wall.querySelectorAll('[data-card]')).map((el) => ({ id: el.getAttribute('data-card'), x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })) : [];
+}
+// readPlaces notes each place under the card that holds it when no swap is
+// shown. The pointer is tested against these, never against cards on the move.
+function readPlaces() {
+  const d = S.drag, now = standing(d.section);
+  d.seen = JSON.stringify(now);
+  d.slots = now.map((s) => d.over && (s.id === d.id || s.id === d.over) ? Object.assign(s, { id: s.id === d.id ? d.over : d.id }) : s);
+}
+// sync draws what a team has just reported and, when that changed the wall,
+// reads the places again.
+function sync() {
+  if (queued) draw();
+  if (S.drag && S.drag.seen !== JSON.stringify(standing(S.drag.section))) readPlaces();
+}
+function pickUp(id, how) {
+  const card = cardAt(id), wall = card && card.closest('[data-wall]');
+  if (!wall) return null;
+  S.linkPop = null;
+  S.drag = { id, how, section: wall.getAttribute('data-wall'), over: '' };
+  readPlaces();
+  return S.drag;
+}
+function aimAt(over) {
+  const d = S.drag;
+  // A held card that has left the wall has no place to give.
+  if (over === d.id || !cardAt(d.id)) over = '';
+  if (over === d.over) return;
+  reorder(() => { d.over = over; });
+  d.seen = JSON.stringify(standing(d.section)); // our own swap changes no place
+}
+// floating is the card that follows the pointer: a copy outside the page, so
+// that a redraw never touches it.
+function floating(card, r) {
+  const c = card.cloneNode(true);
+  [c].concat(Array.from(c.querySelectorAll('*'))).forEach((el) => Array.from(el.attributes).forEach((a) => { if (/^(id|role|tabindex|data-.*)$/.test(a.name)) el.removeAttribute(a.name); }));
+  c.setAttribute('aria-hidden', 'true'); c.setAttribute('inert', '');
+  c.classList.add('lifted');
+  Object.assign(c.style, { left: pg(r.left) + 'px', top: pg(r.top) + 'px', width: pg(r.width) + 'px', height: pg(r.height) + 'px' });
+  // A linked team's outline stays, with the shadow under it.
+  c.style.boxShadow = (c.style.boxShadow ? c.style.boxShadow + ', ' : '') + '0 16px 40px var(--shade)';
+  document.body.appendChild(c);
+  return c;
+}
+// The click that ends a drag is not a click on what is under it.
+function swallowClick() {
+  const swallow = (c) => { c.stopPropagation(); c.preventDefault(); };
+  addEventListener('click', swallow, true);
+  setTimeout(() => removeEventListener('click', swallow, true), 0);
+}
+// cardDown starts a drag: a mouse or pen lifts the card once it has moved, a
+// finger after a long press, so that a swipe still scrolls.
+function cardDown(ev, id) {
+  if (ev.button !== 0 || !moveable() || ev.target.closest('button')) return;
+  const node = ev.target, touch = ev.pointerType === 'touch', x0 = ev.clientX, y0 = ev.clientY;
+  let x = x0, y = y0, d = null, roamed = false, timer = 0;
+  const mine = () => S.drag === d && !d.landing;
+  const follow = () => {
+    d.clone.style.transform = 'translate(' + pg(x - x0) + 'px, ' + pg(y - y0) + 'px)';
+    sync();
+    const wall = wallOf(d.section);
+    if (!mine() || !wall) return;
+    const w = wall.getBoundingClientRect(), px = pg(x - w.left), py = pg(y - w.top);
+    const at = d.slots.find((s) => px >= s.x && px < s.x + s.w && py >= s.y && py < s.y + s.h);
+    aimAt(at ? at.id : '');
+  };
+  // Each frame: near the top or the bottom the page scrolls under the card,
+  // and a redraw may have moved the wall.
+  const roll = () => {
+    if (!mine()) return;
+    requestAnimationFrame(roll);
+    if (!roamed) return;
+    const home = document.querySelector('.home'), own = home && home.scrollHeight > home.clientHeight + 1;
+    const r = own ? home.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    const by = y < r.top + 56 ? -10 : y > r.bottom - 56 ? 10 : 0;
+    if (by && own) home.scrollTop += by; else if (by) scrollBy(0, by);
+    follow();
+  };
+  const lift = () => {
+    const card = cardAt(id);
+    if (!card || !moveable() || !pickUp(id, touch ? 'touch' : 'mouse')) { off(); return; }
+    d = S.drag;
+    if (card.contains(document.activeElement)) document.activeElement.blur();
+    getSelection().removeAllRanges();
+    const r = card.getBoundingClientRect();
+    d.left = pg(r.left); d.top = pg(r.top);
+    d.clone = floating(card, r);
+    document.body.classList.add('moving');
+    draw();
+    requestAnimationFrame(roll);
+  };
+  const move = (e) => {
+    if (e.pointerId !== ev.pointerId) return;
+    x = e.clientX; y = e.clientY;
+    const far = Math.abs(x - x0) + Math.abs(y - y0) >= 6;
+    if (!d) {
+      if (!far) return;
+      if (touch) { off(); return; } // a swipe: the page scrolls
+      lift();
+      if (!d) return;
+    }
+    if (!mine()) return;
+    e.preventDefault();
+    roamed = roamed || far;
+    follow();
+  };
+  const up = (e) => {
+    if (e.type !== 'blur' && e.pointerId !== ev.pointerId) return;
+    off();
+    if (!d) return; // a click
+    swallowClick();
+    if (!mine()) return; // Escape put it back
+    if (e.type === 'pointerup' && roamed) { x = e.clientX; y = e.clientY; follow(); }
+    dragEnd(e.type === 'pointerup');
+  };
+  const menu = (e) => e.preventDefault();
+  const on = [['pointermove', move], ['pointerup', up], ['pointercancel', up], ['blur', up], ['contextmenu', menu]];
+  const off = () => { clearTimeout(timer); on.forEach(([t, fun]) => removeEventListener(t, fun)); };
+  on.forEach(([t, fun]) => addEventListener(t, fun));
+  if (!touch) return;
+  // On the touched node too: a redraw can take it off the page, and then the
+  // document no longer hears it.
+  const hold = (e) => {
+    if (d && e.cancelable) e.preventDefault(); // no scroll, and no click after
+    if (e.type !== 'touchmove') ['touchmove', 'touchend', 'touchcancel'].forEach((t) => node.removeEventListener(t, hold));
+  };
+  ['touchmove', 'touchend', 'touchcancel'].forEach((t) => node.addEventListener(t, hold, { passive: false }));
+  timer = setTimeout(lift, 400);
+}
+// Registered from the start: a browser may not let a later one stop a scroll.
+document.addEventListener('touchmove', (e) => { if (S.drag && S.drag.how === 'touch' && e.cancelable) e.preventDefault(); }, { passive: false });
+// dragEnd puts the card down: in the place of the card it is over, or back.
+function dragEnd(keep) {
+  const d = S.drag;
+  if (!d || d.landing) return;
+  d.landing = true;
+  homeAll(); // it forgets a card that has left the wall
+  const over = keep ? d.over : '';
+  if (over) { S.moved = homeAll().map((f) => f.id); d.over = ''; draw(); } else reorder(() => { d.over = ''; });
+  const done = () => {
+    if (S.drag !== d) return;
+    dropDrag();
+    draw();
+    if (d.how === 'key') focusCard(d.id);
+    if (over) saveMove(d.id, over);
+  };
+  const card = cardAt(d.id), wall = wallOf(d.section);
+  if (!d.clone || !card || !wall || stillness()) return done();
+  const w = wall.getBoundingClientRect(); // offsets leave out a slide under way
+  const to = 'translate(' + (pg(w.left) + card.offsetLeft - d.left) + 'px, ' + (pg(w.top) + card.offsetTop - d.top) + 'px)';
+  const glide = d.clone.animate([{ transform: d.clone.style.transform || 'none' }, { transform: to }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+  glide.onfinish = glide.oncancel = done;
+}
+function dropDrag() {
+  if (S.drag.clone) { S.drag.clone.remove(); document.body.classList.remove('moving'); }
+  S.drag = null;
+}
+async function saveMove(a, b) {
+  try {
+    await api('POST', '/api/factories/swap', { a, b });
+    await loadHub();
+    S.moved = null; render();
+  } catch (e) {
+    const card = cardAt(a), had = !!card && document.activeElement === card;
+    reorder(() => { S.moved = null; });
+    if (had) focusCard(a);
+    toast('The new places could not be saved: ' + e.message);
+  }
+}
+// By keyboard: M picks the focused card up, the arrows choose the card to
+// swap with, Enter places it.
+function keyPick(id) { if (moveable() && pickUp(id, 'key')) { draw(); focusCard(id); } }
+function dragKey(ev) {
+  const d = S.drag;
+  if (ev.key === 'Escape') { ev.preventDefault(); dragEnd(false); return; }
+  if (d.how !== 'key' || d.landing) return; // the other keys wait until the card is down
+  sync();
+  if (S.drag !== d) return;
+  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dragEnd(true); return; }
+  if (ev.key === 'Tab') ev.preventDefault();
+  if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(ev.key)) return;
+  ev.preventDefault();
+  const i = d.slots.findIndex((s) => s.id === (d.over || d.id)), at = d.slots[i];
+  if (!at) return; // the held card has left the wall
+  const column = d.slots.filter((s) => Math.abs(s.x - at.x) < 2);
+  const to = ev.key === 'ArrowRight' ? d.slots[i + 1] : ev.key === 'ArrowLeft' ? d.slots[i - 1]
+    : ev.key === 'ArrowDown' ? column.find((s) => s.y > at.y) : column.filter((s) => s.y < at.y).pop();
+  if (to) { aimAt(to.id); focusCard(d.id); }
+}
+document.addEventListener('pointerdown', () => {
+  if (!S.drag || S.drag.how !== 'key') return;
+  // The card under the pointer is about to move back: the press is no click on it.
+  if (S.drag.over) addEventListener('pointerup', swallowClick, { capture: true, once: true });
+  dragEnd(false);
+}, true);
+addEventListener('blur', () => { if (S.drag && S.drag.how === 'key') dragEnd(false); });
+function viewMoveHint() {
+  const d = S.drag;
+  return h('div', { role: 'status', style: 'position: fixed; z-index: var(--z-hint); left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--you-edge); background: var(--pop); font-size: 13px; color: var(--ink); box-shadow: 0 8px 24px var(--shade)' },
+    'Moving ' + factoryName(d.id) + (d.over ? ': Enter swaps it with ' + factoryName(d.over) : ': choose the card to swap places with, using the arrow keys') + '. Escape cancels.');
 }
 
 // ---------- removing a factory ----------
@@ -3176,28 +3434,6 @@ function seatRow(m, c, i) {
     h('span', { class: 'ellip', style: 'min-width: 0' + (quiet(m) ? '; color: var(--mute)' : '') }, c && several ? c.displayName : m.displayName, m.pin && i === 0 ? h('span', { style: 'color: var(--mute)' }, ' · fixed') : null),
     h('span', { class: 'st' + (mono ? ' mono' : ''), style: 'color: ' + colour }, word)));
 }
-// liveSeat is whose steps the Live box shows: the copy on the open task,
-// else one that works, but not the one whose chat is open.
-function liveSeat() {
-  const at = [];
-  members().forEach((m) => (m.copies || []).forEach((c) => { if (c.status === 'working') at.push({ mem: m, copy: c }); }));
-  const open = S.mode === 'tasks' ? curOpenId() : '';
-  return at.find((x) => x.copy.task && x.copy.task === open) || at.find((x) => S.mode !== 'chat' || x.mem.name !== S.m) || null;
-}
-function liveBox() {
-  const L = liveSeat();
-  if (!L) return null;
-  const several = (L.mem.copies || []).length > 1, c = L.mem.context || {};
-  const steps = (S.feeds[L.mem.name] || []).filter((e) => (e.k === 'tool' || e.k === 'said') && (!e.copy || e.copy === L.copy.name)).slice(-4);
-  const line = (e) => e.k === 'tool' ? e.tool + ' ' + (e.text || '') : (e.text || '').replace(/\s+/g, ' ');
-  return h('section', { class: 'tm-box', id: 'live-box', 'aria-label': 'Live: ' + L.copy.displayName },
-    h('div', { style: 'display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line)' },
-      h('h2', { class: 'ellip', style: 'color: var(--ink)' }, 'Live · ', h('span', { style: 'color: ' + memberLook(L.mem).color }, L.copy.displayName)),
-      c.window && !several ? h('span', { class: 'mono', style: 'margin-left: auto; flex: none; font-size: 11px; color: var(--mute)' }, tokensText(c.tokens) + ' / ' + tokensText(c.window)) : null),
-    steps.length ? h('ol', { class: 'steps-live mono' }, steps.map((e) => h('li', { class: 'ellip', title: line(e).slice(0, 400) }, e.k === 'tool' && !e.done ? h('span', { class: 'live', style: 'color: var(--ok)' }, '● ') : null, line(e).slice(0, 120))))
-      : h('p', { style: 'margin: 0; padding: 9px 12px; font-size: 12px; color: var(--mute)' }, L.copy.statusText || 'At work.'),
-    h('div', { style: 'padding: 0 12px 10px; font-size: 12px' }, h('button', { class: 'lnk', type: 'button', onclick: () => pickMember(L.mem.name, several ? L.copy.name : undefined) }, 'Open ' + L.copy.displayName + "'s chat")));
-}
 // seatParts lists what the open member made: a member's own parts of tasks,
 // which the Lead's list does not hold.
 const PARTS_SHOWN = 6;
@@ -3221,7 +3457,6 @@ function teamPane(mem) {
         h('button', { class: 'sb-icon', id: 'open-models', type: 'button', 'aria-label': 'Models and copies', title: 'Models and copies of the team', onclick: () => openSettings('members') }, icon(I.chip, 15, { sw: '1.8' }))),
       h('ul', { class: 'tm-list' }, ms.map((m) => (m.copies || []).length > 1 ? m.copies.map((c, i) => seatRow(m, c, i)) : seatRow(m, (m.copies || [])[0], 0)))),
     S.mode === 'chat' || (mem && !mem.lead) ? seatParts(mem) : null,
-    liveBox(),
     h('div', { class: 'tm-foot' }, h('div', null, h('span', null, git ? 'Merged today' : 'Done today'), h('span', { class: 'mono', style: 'color: var(--ink)' }, String(doneToday(ended))))));
 }
 function viewFactory() {
@@ -4169,6 +4404,9 @@ function feedEntry(e, lk) {
       h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.5; color: var(--mute); white-space: pre-wrap; word-break: break-word' }, e.raw || '', e.out ? '\n\n→ ' + e.out : '')));
   if (e.k === 'you') return h('div', { class: 'mine', style: 'display: flex; flex-direction: column; gap: 4px' },
     h('div', { class: 'by' }, h('b', { style: 'color: var(--ink)' }, 'You'), e.about ? h('span', { class: 'mono' }, e.about) : null, e.via === 'phone' ? h('span', { class: 'from-phone' }, 'From your phone') : null),
+    // What his message answers on the phone: not his words, so apart.
+    e.quote ? h('blockquote', { style: 'margin: 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--mute); white-space: pre-wrap; overflow-wrap: anywhere' },
+      h('b', { style: 'display: block; font-weight: 600' }, 'In reply to'), e.quote) : null,
     h('p', { style: 'margin: 0; padding: 9px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' },
       markedParts(e.text).map((p) => typeof p === 'string' ? linkify(p) : h('a', { class: 'mono img-mark', href: uploadURL(p.path), target: '_blank', rel: 'noopener noreferrer', title: 'Open ' + p.mark, style: 'padding: 0 4px; border-radius: 4px; background: var(--accent-tint); color: var(--accent); font-size: 0.92em; text-decoration: none' }, p.mark))));
   return null;
@@ -4668,7 +4906,8 @@ function viewCrew() {
           p.folder ? para('rig-roll clones the project into ' + homePath(p.folder) + ', from the branch ' + p.branch + ' as last committed. Changes not committed are not in the clone, and neither are files git ignores.') : null,
           para('The crew has a daily limit of its own: ' + money((tpl && tpl.limit) || p.limit) + '. ' + (tpl && tpl.limit ? tpl.limitWhy + ' ' : '') + 'You can change it in the crew\'s settings.'),
           para('Both teams use the same model sign-in, so together they reach its usage limit sooner.'),
-          para('Before each hand-over a card asks you.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
+          para('The crew runs on auto mode: it goes on without asking, except when really blocked. You can switch that off on the crew\'s page.'),
+          para('Work goes to the crew without a card. You can switch Ask me first on for the link, on All factories.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
       cw.busy ? h('p', { role: 'status', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft)' }, 'Cloning the project and making the crew. A large repository can take some minutes.') : null,
       cw.error ? h('p', { id: 'cw-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; font-size: 13px; line-height: 1.5; color: var(--bad); white-space: pre-wrap; overflow-wrap: anywhere' }, cw.error) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
@@ -4711,6 +4950,7 @@ function seatPreview(req, of) {
       h('div', { style: 'flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere' },
         h('span', { style: 'color: var(--soft)' }, s.words),
         s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, s.model) : null))),
+    r.auto ? h('p', { id: 'nf-auto', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, 'Auto mode is on: the team goes on without asking, except when really blocked. You can switch it off on the team\'s page.') : null,
     r.limit ? h('p', { id: 'nf-limit', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, 'Daily limit: ' + money(r.limit) + '. ' + r.limitWhy) : null);
   // A research team cannot be launched until web search is installed.
   return r.web && !r.web.ready ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' }, nfWebBox(r.web), models) : models;
@@ -7272,6 +7512,7 @@ function keyRows() {
     [',', 'Settings'],
     ['G then H', 'Back to all factories'],
     ['N', 'New factory, on All factories'],
+    ['M', 'On All factories, on a chosen card: move it; the arrow keys pick the card to swap with, Enter places it'],
     ['?', 'Show this list of keys'],
     ['Esc', 'Close whatever is open'],
   ];
@@ -7321,6 +7562,7 @@ let queued = false;
 function render() { if (queued) return; queued = true; requestAnimationFrame(draw); }
 function draw() {
   queued = false;
+  if (S.drag && S.view !== 'home') dropDrag(); // the wall is gone, and the move with it
   // Settings may have gone to another member; the task behind it stays.
   if (!S.settings && S.setBack) { if (S.mode === 'tasks' && S.m !== S.setBack) { S.m = S.setBack; syncAddress(); } S.setBack = ''; }
   const feedEl = document.getElementById('feed');

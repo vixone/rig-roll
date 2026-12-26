@@ -40,6 +40,8 @@ type serverEntry struct {
 	// the known_hosts line of the fingerprint the owner accepted.
 	SSH *sshlink.Dest `json:"ssh,omitempty"`
 	Pin string        `json:"pin,omitempty"`
+	// Order is the owner's order of the server's teams on this rig-roll.
+	Order []string `json:"order,omitempty"`
 }
 
 type serversFile struct {
@@ -204,7 +206,9 @@ func (s *Server) serverViews() []ServerView {
 	var out []ServerView
 	for _, rm := range s.remotes.list {
 		rm.mu.Lock()
-		out = append(out, rm.view)
+		v := rm.view
+		v.Factories = ordered(v.Factories, rm.entry.Order)
+		out = append(out, v)
 		rm.mu.Unlock()
 	}
 	return out
@@ -388,6 +392,7 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 	rm.mu.Lock()
 	same := equalRaw(rm.view.Factories, h.Factories) && equalRaw(rm.view.Waiting, h.Waiting) && equalRaw(rm.view.Links, h.Links) && equalRaw(rm.view.Templates, h.Templates)
 	rm.view.Factories, rm.view.Waiting, rm.view.Links, rm.view.Templates = h.Factories, nonNil(h.Waiting), nonNil(h.Links), nonNil(h.Templates)
+	rm.entry.Order = keptOrder(rm.entry.Order, h.Factories)
 	rm.mu.Unlock()
 	if s.showMocks(rm, h.Factories) || !same {
 		s.wakeServers()

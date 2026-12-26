@@ -112,8 +112,14 @@ func (b *Bridge) deliver(p *message, pictures [][]byte, left []string) (string, 
 		return b.stats(teams, p.teamKey, p.Text), false
 	}
 	t, ok := find(teams, p.teamKey)
+	// What a late reply to a card is told first, sent or not.
+	settled := ""
+	if p.Settled != "" {
+		// On a line of its own: it may end without a full stop.
+		settled = "That card was already settled, so nothing was changed.\n" + p.Settled + "\n"
+	}
 	if !ok {
-		return "Not sent: that team was removed.", false
+		return settled + "Not sent: that team was removed.", false
 	}
 	// With several teams, every message is told which one got it.
 	name, several, to := label(teams, t), len(teams) > 1 || p.Question != 0, ""
@@ -147,18 +153,23 @@ func (b *Bridge) deliver(p *message, pictures [][]byte, left []string) (string, 
 	var waits, blind bool
 	var err error
 	if len(pictures) > 0 {
-		waits, blind, err = b.opt.Teams.SayPictures(t.ID, p.Text, p.Ref, pictures)
+		waits, blind, err = b.opt.Teams.SayPictures(t.ID, p.Text, p.Quote, p.Ref, pictures)
 	} else {
-		waits, err = b.opt.Teams.SayOutside(t.ID, p.Text, p.Ref)
+		waits, err = b.opt.Teams.SayOutside(t.ID, p.Text, p.Quote, p.Ref)
 	}
 	switch {
 	case err != nil && several:
-		return "Not sent" + to + ". " + err.Error(), false
+		return settled + "Not sent" + to + ". " + err.Error(), false
 	case err != nil:
-		return "The team could not take your message, so send it again later. " + err.Error(), false
+		return settled + "The team could not take your message, so send it again later. " + err.Error(), false
 	}
 	said := ""
-	if several {
+	switch {
+	case settled != "" && several:
+		said = settled + "Your words went to the Lead of " + name + "."
+	case settled != "":
+		said = settled + "Your words went to the Lead."
+	case several:
 		said = "Sent" + to + "."
 	}
 	if waits {

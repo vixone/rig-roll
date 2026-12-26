@@ -151,6 +151,8 @@ type Preview struct {
 	// the usual one, and LimitWhy the reason.
 	Limit    float64 `json:"limit,omitempty"`
 	LimitWhy string  `json:"limitWhy,omitempty"`
+	// Auto says the team starts on auto mode.
+	Auto bool `json:"auto,omitempty"`
 }
 
 // Preview says which model each member would get if Create were called with
@@ -167,7 +169,7 @@ func (h *Hub) Preview(req CreateRequest) (*Preview, error) {
 		return nil, err
 	}
 	list := h.ModelList()
-	out := &Preview{Makers: []factory.Maker{}}
+	out := &Preview{Makers: []factory.Maker{}, Auto: def.Auto}
 	if project == "" || !hadTeam(project) {
 		out.Makers = append(out.Makers, factory.Makers(list)...)
 		out.Provider = h.preselect(out.Makers)

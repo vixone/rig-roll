@@ -276,6 +276,13 @@ the team's folder is on, at its last commit, into the projects folder
 the crew cannot send or push into the first folder, makes the team there on
 the Lead's model maker, gives it the first team's check command and links the
 two with *What the Lead hands over* (8.3). The first folder is never changed.
+A crew starts on auto mode, whatever its template, and its link with *Ask me
+first* off: the Lead hands over only when the owner asked for it. Both can be
+switched as for any team and link. A crew made before gets both at the first
+start that knows this, once, with a line in its activity; `crewAuto` in
+`registry.json` remembers it, so no later start undoes the owner's choice. A
+crew that is held or cannot start then gets it at a later one. The code is
+`internal/hub/crewauto.go`.
 A taken team name is refused, as
 work is handed over by name; the window offers a free one. A step that fails
 leaves no clone, team or link. Refused in plain words: a team on a server,
@@ -1648,17 +1655,19 @@ It has been tried only with a stand-in model.
 
 - **What you send:** one goal in words, on a git project.
 - **The cards you answer:** the plan card (the pieces, 6 Workers at once and
-  a $100 spending cap, both numbers yours to change), and at the end one
-  merge card. Other cards come only when something is stuck: pieces in
-  trouble, the cap reached, or a result that is still not clean.
+  a $100 spending cap, both numbers yours to change). The team runs on auto
+  mode, so a merge card comes at the end only when auto mode does not answer
+  it: the check failed or there is none, or the merge goes into `main`. Other
+  cards come only when something is stuck: pieces in trouble, the cap reached,
+  or a result that is still not clean.
 - **What it costs:** six Workers cost about $40 an hour at list prices with
   Claude Sonnet. The crew's daily limit starts at $150; *Settings* changes
   it.
 - **Stopping:** *Stop goal* stops every unfinished piece and keeps the work;
   *Continue* goes on.
 - **Linking it to your team:** press *Make a crew* on your team's card, pick
-  *Swarm crew*, and tell your Lead "give this goal to the crew". A card asks
-  you before it goes, and the plan card asks you in the crew. There is no
+  *Swarm crew*, and tell your Lead "give this goal to the crew". It goes
+  without a card, and the plan card asks you in the crew. There is no
   merge card in the crew: the work comes back to your team as one branch,
   which your team reviews, checks and asks you to merge. Taking the task back
   stops it.
@@ -1666,7 +1675,7 @@ It has been tried only with a stand-in model.
 As built: template `swarm` (`templates/swarm`), "Swarm
 crew": a Lead (tier strong) that splits, settles trouble and judges, a Worker
 that runs as 1 to 10 copies, and a Reviewer that reads the whole goal once,
-with `x-rig-roll.goals: true`. It names no models, so Workers get the model
+with `x-rig-roll.goals: true` and `auto: true`. It names no models, so Workers get the model
 the Starter team's Builder gets. The Lead's prompt holds the rules of a
 split: groundwork first, one owner for each file, shared documents in one
 last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
@@ -1962,14 +1971,19 @@ address (`?view=`), so a reload and the browser's Back keep it.
   runs several, with its ring, its name and its task, else what it does
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
   chat. Under it, in a member's chat, what that member did (its findings,
-  builds or reviews, the newest six first). Then *Live*: the last steps of the
-  copy on the open task, or of one that works. Then what was merged today.
+  builds or reviews, the newest six first). Then what was merged today.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
 it does now, its members, and its links. Drag from the dot of one card to
 another's, or click both, to link two teams (8.3). A server's teams stand
-under the server's name. The sidebar finds a factory, chooses what the wall
+under the server's name. Two cards of one section swap places (T-306): drag a
+card by any part but a button or the dot (on touch, after a long press), or
+press `M` on it, choose the other with the arrows and press `Enter`; `Esc`, or
+letting go away from another card, puts it back. The order is kept in
+`registry.json`; a server's order is this computer's, kept in `servers.json`.
+New teams come last, and outline colours follow the links, not the cards.
+The sidebar finds a factory, chooses what the wall
 shows (all, waiting, working, idle), starts a team from a template, and has
 Phone and Servers.
 
@@ -2072,6 +2086,7 @@ slow-down point, the tasks started at once, and every change with its time.
 | `,` | Settings |
 | `G` then `H` | All factories |
 | `N` | a new factory, on All factories |
+| `M` | on All factories, moves the chosen card: the arrows pick the card to swap with, `Enter` places it |
 | `Esc` | closes whatever is open |
 
 ### 6.4 The prompt editor and `worker.md`
@@ -2505,8 +2520,8 @@ the card where the owner starts to the card where he ends.
   the sending project's folder, the branch and the merge commit. The Lead,
   not a fixed rule, decides whether the instruction applies. The prompt
   goes into the page and into prompts as text only.
-- **Ask me first** stays, as a switch on each link, on by default and not
-  asked while linking: each piece of work waits on a card for the owner
+- **Ask me first** stays, as a switch on each link, on by default (off on the
+  link a crew comes with) and not asked while linking: each piece of work waits on a card for the owner
   ("Send T-n's result to B's Lead? Your instruction: …") before it crosses
   teams. Automatic passes it on at once.
 - **Into** (T-147): the lane of the other team the work lands in, Waiting
@@ -2657,7 +2672,7 @@ the card where the owner starts to the card where he ends.
   - Removing the link cancels what has not gone yet; what is there comes back.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
   - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
-    team on a clone of its folder, with *Ask me first*.
+    team on a clone of its folder, with *Ask me first* off.
 
 ### 8.4 Slice 5: schedules
 
@@ -3177,6 +3192,25 @@ whether the members may go on talking count as his message. The tool takes no ke
 address that needs one the answer names the New factory window. Every other
 caller is refused, and these rows do not show in its settings or `team_read`.
 
+**A Lead sets up its crew (T-308).** The Lead of the team a crew was made for
+(`crewOf` in the registry), and no one else, passes the crew's name or id as
+`team` to `team_read`, `team_seat` (`set`: model, thinking, tools off, prompt
+sections, the crew Lead's too; `scale`; `bounds`) and `team_settings` (`set`:
+check, team cap, tasks at once, Scaling; `money`; `auto`; `send_to`;
+`delete_team`). It is done at once, the daily limit too, with the reason. The
+crew's activity names the Lead's team, and the crew's Lead gets a note for
+what concerns its work: all but a model, thinking or removal. Turning auto
+mode off, `send_to` and `delete_team` always raise a card in the parent team,
+whatever the parent's "may do without asking" says. Links to or from a crew
+are `team_links` as for any team (its id in `from` or `to`, no `team`), and ask
+as any link does, the parent's setting for links included. Every other action or
+field with `team` is refused (`task.hand` names a linked team), and so is any
+team that is not the caller's crew, a linked one included; a crew cannot reach
+its parent. The crew's own refusals hold, its members' Rules among them. Ids
+are used again, so a new or restored team that takes an id ends the crews of
+the team that had it before (`crewOf` becomes `removed:<id>`). An agent alone
+has none of these tools, so it cannot set up a crew of its own.
+
 **Guards.** Refused in plain words: the Lead stopping, fresh-starting,
 compacting or scaling itself; stopping a copy at work unless the call says
 `anyway` (fresh start and compact stop nothing: on a copy at work they come
@@ -3390,6 +3424,12 @@ know neither.
   messages of at most 4096 UTF-16 units. Nothing else of the turn does. The
   phone is also told when the Lead is busy, was stopped or gave no answer,
   and when something it sent is not taken.
+  Words that reply to a message of the bot's go with the start of that message,
+  or of a file's caption (300 characters; `reply_to_message`, so nothing more
+  is kept). The Lead reads it above the owner's words, every line marked `>`
+  and said to be neither his words nor an instruction; the page shows it apart
+  from them, as text. It stays with a message that waits on "Which team?". A
+  reply to a message of his own and a command carry none.
 - **Pictures (T-278).** A photo, or a PNG, JPEG, GIF or WebP sent as a file,
   of at most 20 MB (the page's limit and the most Telegram lets a bot
   download), goes with its caption, or alone, to the Lead as a page attachment
@@ -3431,7 +3471,7 @@ know neither.
   5. else the bot asks "Which team?", quoting the message, with one button for
      each team. A tap sends the waiting message and rewrites the question to
      say what became of it (a new message if Telegram refuses the change).
-  A reply to a card answers only the card. A reply to a removed team's message,
+  A reply to an open card answers only the card. A reply to a removed team's message,
   and a removed pinned team, are said and asked about. Every message waits with
   its own question, 20 at most, and no turn of any member starts before the tap.
   A tap moves it from the waiting ones to the one being handed over in one save,
@@ -3484,7 +3524,7 @@ again until it works).
   the same message read twice makes one task. An empty text and a held team
   are said in plain words.
 - `/team`, `/unpin` and `/help` as above; any other command (`/word`) answers with the
-  list and reaches no Lead. A reply to a card still answers the card.
+  list and reaches no Lead. A reply to an open card still answers the card.
 - **Reports.** When a task ends (done, stopped or failed) its short report
   goes to the phone once, with the team and the task. A choice in the Phone
   window (`PUT /api/chat/reports`): tasks made with `/task` (at first), all
@@ -3535,16 +3575,19 @@ cards through its own bot.
   card goes in several messages, with *Yes* and *No* under the last.
   Telegram can read it.
 - **Answering.** *Yes*, *No* and a reply to any of the card's messages (the
-  owner's own words) are the page's answers (`AnswerWith`). A reply to a
-  card never goes to the Lead. *Yes* on a merge whose check failed rewrites
+  owner's own words) are the page's answers (`AnswerWith`). A reply to an
+  open card does not go to the Lead. *Yes* on a merge whose check failed rewrites
   the message to *Merge anyway?* with *Merge anyway* and *Cancel*. A refused
   answer (the check still runs, a retro proposal or the card about old
   tasks takes only Yes or No) is sent back in the same words and the card
   stays open.
 - **Settled.** A card answered anywhere, or closed because its task stopped
   or moved, or its team was removed, has its message rewritten to say so,
-  without buttons. A late or second press or reply changes nothing and says
-  what became of the card. A team that cannot be opened keeps its cards.
+  without buttons. A late or second press changes nothing and says what
+  became of the card. A late reply in words changes nothing on the card
+  either, but goes to the team's Lead as a message, quoting the card's number,
+  its question and what became of it, and the phone says so (a picture does
+  not go, as above). A team that cannot be opened keeps its cards.
 - **Restarts.** `chat.json` keeps each card's pieces and message numbers,
   saved before the first is sent and after each, and a press before it is
   given to its card. So no card is lost, none sent twice and no answer
