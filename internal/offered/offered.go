@@ -139,13 +139,18 @@ func packageDir(base, src string) string {
 			return ""
 		}
 		return filepath.Join(base, "npm", "node_modules", filepath.FromSlash(name))
+	case isGit(src):
+		if d := gitDir(src); d != "" {
+			return filepath.Join(base, "git", d)
+		}
+		return ""
 	case strings.HasPrefix(src, "~/"):
 		home, _ := os.UserHomeDir()
 		return filepath.Join(home, src[2:])
 	case filepath.IsAbs(src):
 		return src
-	case strings.HasPrefix(src, "./") || strings.HasPrefix(src, "../"):
-		return filepath.Join(base, src)
+	case src != "" && !strings.Contains(src, ":"):
+		return filepath.Join(base, src) // a path from the settings' folder
 	}
 	return ""
 }
