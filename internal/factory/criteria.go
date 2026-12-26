@@ -211,12 +211,12 @@ func criteriaNote(it *Item, reviews bool) string {
 }
 
 // tellCriteria gives the new criteria to every member that holds the task, at
-// its next tool call: no turn is stopped. The Lead made the change itself.
-// The caller holds f.mu.
+// its next tool call: no turn is stopped. The Lead too when it holds a stage
+// there: the owner's Yes applies a change without it. The caller holds f.mu.
 func (f *Factory) tellCriteria(it *Item) {
 	for name, task := range f.busy {
 		m := f.copyNamed(name)
-		if task != it.ID || m == nil || m.Name == f.def.Foreman {
+		if task != it.ID || m == nil {
 			continue
 		}
 		msg := criteriaNoteMark + " " + criteriaNote(it, m.Kind == "review") + " Go on with your stage."

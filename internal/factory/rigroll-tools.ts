@@ -357,10 +357,10 @@ export default function (pi: any) {
 
 	registerTool({
 		name: "task_edit",
-		label: "Edit a waiting task",
+		label: "Edit a task",
 		description:
-			"Lead only. Change a task that waits in line and has not started yet: its title, its whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. A task in the Backlog can be edited the same way. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. The title follows the title rule in your prompt. needs replaces the list of tasks it waits for (an empty list drops them): it sits in Blocked until they are all merged.",
-		promptSnippet: "Change a task that has not started yet",
+			"Lead only. Change a task. One that waits in line and has not started yet takes a new title, a new whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. A task in the Backlog can be edited the same way. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. What counts as done on a started task that has not ended can be replaced: send id, criteria (the whole new list, 1 to 5; the team's standing criteria stay by themselves) and reason, which the owner reads in the task's chat. Do it when the owner cuts or changes what a started task must do, or the work shows a criterion is wrong, never only to get it passed. Whoever works on it is told without being stopped, and marks already given go and are judged again. With auto mode off the owner says Yes on a card first. The title follows the title rule in your prompt. needs replaces the list of tasks it waits for (an empty list drops them): it sits in Blocked until they are all merged.",
+		promptSnippet: "Change a waiting task, or a started task's criteria",
 		parameters: {
 			type: "object",
 			properties: {
@@ -369,6 +369,8 @@ export default function (pi: any) {
 				text: opt("A new text for the whole request (optional)"),
 				add: opt("A short correction added to the end of the request, dated (optional)"),
 				needs: needs("The whole new list of tasks that must be merged before it starts; [] drops them (optional)"),
+				criteria: { type: "array", items: { type: "string" }, description: "The whole new list of what counts as done, for a started task; send it with reason and nothing else (optional)" },
+				reason: opt("Why the criteria change; the owner reads it (with criteria only)"),
 			},
 			required: ["id"],
 		},

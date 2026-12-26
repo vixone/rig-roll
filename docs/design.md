@@ -2969,6 +2969,15 @@ finish their stage first.
    - The task lists its criteria under the request, and the merge card
      repeats the list, each with ● met, ○ not met or ? could not verify
      (T-140; §6 there).
+   - The Lead can replace the criteria of a started task that has not ended
+     (`task_edit` with `criteria` and `reason`, T-300), when the owner cuts
+     or changes what it must do, or the work shows a criterion is wrong. The
+     team's standing criteria stay. With auto mode off the owner says Yes on
+     a card first. All marks go and are judged again: a review or report
+     begun on the old list does not count, and an open merge card is
+     withdrawn. `brief.md` keeps the earlier lists with date and reason, the
+     task's chat shows the owner one line, and a member at work is told
+     without its turn being stopped.
 
 ### 8.7 Task worktrees and the conflict fixer (T-17, T-18)
 

@@ -75,6 +75,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Cancel                                                                                                     bool
 		Role, Why                                                                                                  string
 		Count                                                                                                      json.RawMessage
+		Criteria                                                                                                   []string
 		// The extra tools: testhub, browser, git_view and design.
 		Action, URL, Target, Key, Name, Code, Commit string
 		Width, Height                                int
@@ -160,7 +161,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "task_stop":
 		out, err = f.StopTask(member, in.ID, in.Reason)
 	case "task_edit":
-		out, err = f.EditTaskWith(member, in.ID, factory.TaskEdit{Title: in.Title, Text: in.Text, Add: in.Add, Needs: in.Needs})
+		out, err = f.EditTaskWith(member, in.ID, factory.TaskEdit{Title: in.Title, Text: in.Text, Add: in.Add, Needs: in.Needs, Criteria: in.Criteria, Reason: in.Reason})
 	case "task_move":
 		if strings.TrimSpace(in.Lane) != "" {
 			out, err = f.MoveLane(member, in.ID, in.Lane, factory.HandMove{Seen: in.Seen, Stage: in.Stage, Need: in.Need, Sure: in.Sure})
