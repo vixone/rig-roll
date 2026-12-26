@@ -23,12 +23,11 @@ func TestTheNarrowTeamRowHidesWhatItsRuleNames(t *testing.T) {
 	if !strings.Contains(css[:at], "\n.tm-parts{display:flex;flex-direction:column") {
 		t.Error("the member's list has no layout of its own ahead of the narrow rule")
 	}
-	js := treeJS + fn(t, src, "teamPane") + fn(t, src, "seatParts") + fn(t, src, "liveBox") + fn(t, src, "doneToday") + `
-const PARTS_SHOWN = 6, S = { mode: 'chat', fac: {}, feeds: {}, partsAll: false };
+	js := treeJS + fn(t, src, "teamPane") + fn(t, src, "seatParts") + fn(t, src, "doneToday") + `
+const PARTS_SHOWN = 6, S = { mode: 'chat', fac: {}, partsAll: false };
 const mem = { name: 'builder', displayName: 'Builder' };
 const members = () => [], lead = () => 'lead', seatRow = () => null, openSettings = () => {};
-const memberLook = () => ({ list: 'Builds', color: 'red' }), tokensText = String, pickMember = () => {};
-const liveSeat = () => ({ mem, copy: { name: 'builder-1', displayName: 'Builder' } });
+const memberLook = () => ({ list: 'Builds', color: 'red' });
 const lineOrder = (x) => x, slOf = () => ['At work'], waitsOnYou = () => false, curOpenId = () => '', openItem = () => {}, render = () => {};
 const itemsOf = (name) => name === 'builder' ? [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: 'T-' + n, member: name, title: 'Part ' + n })) : [];
 const pane = teamPane(mem);

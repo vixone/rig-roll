@@ -205,7 +205,8 @@ func TestAReplyToAnyPieceOfATeamsMessageReachesIt(t *testing.T) {
 	r.hub.close("C-1", "You answered: no.")
 	n = len(r.tg.Sent())
 	r.tg.Say(standin.From{Text: "do it", ReplyTo: card.ID})
-	has(t, r.sent(n + 1)[n], "Books:\nNothing was changed.")
+	has(t, r.sent(n + 1)[n], "Your words went to the Lead of Books.")
+	r.said("books: do it")
 	replyTo(r.last())
 }
 

@@ -141,9 +141,8 @@ type message struct {
 		ID   int64  `json:"id"`
 		Type string `json:"type"`
 	} `json:"chat"`
-	ReplyTo *struct {
-		ID int64 `json:"message_id"`
-	} `json:"reply_to_message"`
+	// ReplyTo is the whole message this one answers.
+	ReplyTo *message `json:"reply_to_message"`
 	// What is not words: Caption is then what is written under it, and
 	// Group names the album it is part of. A photo comes in several sizes,
 	// the largest last. An animation has document set too.
@@ -227,8 +226,11 @@ func (b *Bot) Receive(ctx context.Context, token string, after int64) ([]chat.Me
 			if x.From.Username != "" {
 				m.Name = strings.TrimSpace(m.Name + " (@" + x.From.Username + ")")
 			}
-			if x.ReplyTo != nil {
-				m.ReplyTo = x.ReplyTo.ID
+			if r := x.ReplyTo; r != nil {
+				m.ReplyTo = r.ID
+				if r.From.ID != x.From.ID { // his own is not quoted
+					m.Quote = cmp.Or(r.Text, r.Caption)
+				}
 			}
 		}
 		if p := u.Press; p != nil && p.Message != nil {

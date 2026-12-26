@@ -58,38 +58,6 @@ console.log(workBox({ id: 'T-5' }));
 	}
 }
 
-// Live shows the last steps of the copy on the open task; with no such
-// copy, of one that works, but not of the member whose chat is open. A
-// member's words and a tool's go in as text.
-func TestLiveShowsTheCopyOnTheOpenTask(t *testing.T) {
-	src := pageScript(t)
-	js := treeJS + fn(t, src, "liveSeat") + fn(t, src, "liveBox") + `
-let open = 'T-2'; const picked = [];
-const curOpenId = () => open, memberLook = () => ({ color: 'c' }), tokensText = (n) => n / 1000 + 'k', pickMember = (m, c) => picked.push(m + ':' + c);
-const copy = (n, task) => ({ name: n, displayName: n.toUpperCase(), status: 'working', statusText: 'Working on ' + task, task });
-const members = () => [
-  { name: 'builder', context: { tokens: 1000, window: 200000 }, copies: [copy('b-1', 'T-1'), copy('b-2', 'T-2')] },
-  { name: 'reviewer', context: { tokens: 4000, window: 200000 }, copies: [copy('r-1', 'T-3')] }];
-const S = { mode: 'tasks', m: 'lead', feeds: { builder: [{ k: 'tool', tool: 'read', text: 'a.go', copy: 'b-1', done: true }, { k: 'tool', tool: 'bash', text: 'go test', copy: 'b-2' }, { k: 'you', text: 'hi' }] } };
-const see = () => { const b = liveBox(); return b ? text(b) : 'none'; };
-console.log(see());
-all(liveBox(), (n) => n.tag === 'button')[0].props.onclick(); console.log(picked.join());
-open = 'T-9'; console.log(see());
-S.mode = 'chat'; S.m = 'builder'; console.log(see());
-members()[1].copies = []; S.m = 'reviewer'; console.log(liveSeat().copy.name);
-`
-	want := strings.Join([]string{
-		"Live · B-2● bash go testOpen B-2's chat",
-		"builder:b-2",
-		"Live · B-1read a.goOpen B-1's chat",
-		"Live · R-14k / 200kWorking on T-3Open R-1's chat",
-		"b-1",
-	}, "\n")
-	if got := node(t, js); got != want {
-		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
 // The bar beside today's spend fills with the day's limit and turns to the
 // colour of what waits on the owner from 80 percent; with no limit the
 // header says "today" in its place.
@@ -127,7 +95,7 @@ func TestTheTeamColumnCountsTheDaysTasks(t *testing.T) {
 	src := pageScript(t)
 	js := treeJS + fn(t, src, "teamPane") + fn(t, src, "doneToday") + `
 const now = new Date().toISOString(), old = '2020-01-01T10:00:00Z';
-const S = { mode: 'tasks', fac: {} }, members = () => [], lead = () => 'lead', liveBox = () => null, seatParts = () => null, seatRow = () => null, openSettings = () => {};
+const S = { mode: 'tasks', fac: {} }, members = () => [], lead = () => 'lead', seatParts = () => null, seatRow = () => null, openSettings = () => {};
 let items = [];
 const itemsOf = () => items;
 const foot = (git, list) => { S.fac.git = git; items = list; return text(all(teamPane({ lead: true }), (n) => n.props.class === 'tm-foot')[0]); };

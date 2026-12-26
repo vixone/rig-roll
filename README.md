@@ -84,7 +84,7 @@ The page is made for a computer's screen. A team has four views:
 - **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand.
 - **Analytics.** What the team spent, where the time goes, and what fills each member's context.
 
-At the right of Tasks and Chat stands the team: who works on what, and the last steps as they happen. At the top are *Auto* (the team goes on without asking unless it is really blocked), today's spend, and *Rebuild*, which builds rig-roll from its source and restarts it.
+At the right of Tasks and Chat stands the team: who works on what. A click on a member opens its chat, with every step. At the top are *Auto* (the team goes on without asking unless it is really blocked), today's spend, and *Rebuild*, which builds rig-roll from its source and restarts it.
 
 **A restart and running work.** *Rebuild* (also by the Lead, and auto mode's own update) builds while the team works. Then, before it restarts, each member finishes the command it is in and waits before the next one, a running check or merge ends, and no new one starts. After the restart each member goes on where it was. rig-roll waits at most 5 minutes. After that *Rebuild* restarts anyway and names what it cut; auto mode's update lets the members go on and tries again later. A merge is never cut. While it waits, the page names what it waits for, and you can press *Restart now* or *Cancel*. Commands a member started in the background are not waited for.
 
@@ -347,7 +347,7 @@ What you write to the bot reaches a team's Lead, and only the Lead's answer come
 4. the team you are talking with: the one the last message went to or came from, if that was less than 30 minutes ago;
 5. otherwise the bot asks *Which team?* with a button for each, and your tap sends the message there. You do not type it again.
 
-The bot always says which team got a message, and every answer names its team. `/team` lists your teams.
+A reply takes the start of the message it answers along, marked as a quote, so the Lead knows what you mean. The bot always says which team got a message, and every answer names its team. `/team` lists your teams.
 
 Only your paired phone is answered. Until one is paired, the bot tells whoever writes to it in private how to pair it, or that a code did not work, at most once a minute each; a group gets nothing. Messages sent before pairing are not passed on, so send them again.
 Pictures go too: a photo, or a PNG, JPEG, WebP or GIF sent as a file, of up to 20 MB, with what you write under it or with nothing. Pictures sent together arrive as one message; rig-roll waits until none has come for 3 seconds. The Lead sees them as if you had attached them on the page, its chat there shows them, and `/task` with words under a picture makes a task that has it. In a reply to a card only the words count, and a picture without words leaves the card open. Not taken: a HEIC picture (send it as a photo instead), other files, voice messages, videos, animations and stickers. The bot says what did not go and why, also when a picture cannot be downloaded or the Lead's model takes no images (the Lead then gets only the file's path).
@@ -365,7 +365,7 @@ The bot's menu lists its commands, which rig-roll answers itself, without a turn
 
 When a task you added with `/task` ends, its short report comes to your phone. In the Phone window you can have the reports of all tasks, or of none. A schedule (Settings > Schedules) has a switch *Send me the result*: the whole result of each task it opens comes to your phone, in several messages when it is long, and it tells you when a run failed or waits for you.
 
-Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
+Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons; a reply to such a card changes nothing on it and goes to the team's Lead, with the card's question and what became of it. To stop them, clear *Send cards that wait on you* in the Phone window.
 
 The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other, so also your tasks, the reports, the results and the Lead's files. Give each rig-roll a bot of its own: two on one bot get in each other's way.
 
