@@ -298,13 +298,24 @@ func TestJunkResearchTeamHasNoCode(t *testing.T) {
 	if len(f.junkEnv()) != 1 || len(f.junkTools()) != 1 {
 		t.Fatal("no junk_list for a team with code")
 	}
-	f.def.Report = true
-	defer func() { f.def.Report = false }()
+	git := f.git
+	f.def.Report, f.git = true, false // as open sets up a research team
+	defer func() { f.def.Report, f.git = false, git }()
 	if f.junkEnv() != nil || f.junkTools() != nil {
 		t.Fatal("a research team has junk_list")
 	}
 	if _, err := f.JunkList("lead", []byte(`{"action":"size"}`)); err == nil || !strings.Contains(err.Error(), "no code to clean") {
 		t.Fatal(err)
+	}
+	// A new task goes to the searcher with no turn of the Lead, so whoever is
+	// asked knows what to answer.
+	for _, name := range []string{"lead", "builder"} {
+		f.mu.Lock()
+		p := f.composePrompt(f.member(name), f.work)
+		f.mu.Unlock()
+		if !strings.Contains(p, "no code to clean") {
+			t.Fatalf("%s is not told: %s", name, p)
+		}
 	}
 }
 
