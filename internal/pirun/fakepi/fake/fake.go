@@ -78,7 +78,7 @@ func held(r *rule, abort <-chan struct{}) (aborted bool) {
 	}
 	os.WriteFile(r.Until+".reached", nil, 0o644)
 	for {
-		if _, err := os.Stat(r.Until + ".open"); err == nil || os.Remove(r.Until) == nil {
+		if _, err := os.Stat(r.Until + ".open"); err == nil || Claim(r.Until) {
 			return false
 		}
 		select {
@@ -87,6 +87,17 @@ func held(r *rule, abort <-chan struct{}) (aborted bool) {
 			return true
 		}
 	}
+}
+
+// Claim takes the file away and reports whether this caller was the one. It
+// renames, because on macOS two removes of one file can both succeed.
+func Claim(path string) bool {
+	taken := fmt.Sprintf("%s.taken-%d", path, os.Getpid())
+	if os.Rename(path, taken) != nil {
+		return false
+	}
+	os.Remove(taken)
+	return true
 }
 
 type session struct {
