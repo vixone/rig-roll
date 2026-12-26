@@ -20,7 +20,7 @@ func TestATeamSavedWithAMissionStillOpens(t *testing.T) {
 	b, _ := os.ReadFile(lead)
 	os.WriteFile(lead, append(b, []byte("\nThe plan lives in the mission store under mission-abcd: read it with mx before you plan.\n")...), 0o644)
 	old := map[string]any{
-		"members": map[string]any{}, "counters": map[string]any{}, "queue": []string{}, "spend": map[string]any{},
+		"format": OldestFormat, "members": map[string]any{}, "counters": map[string]any{}, "queue": []string{}, "spend": map[string]any{},
 		"config": map[string]any{"mission": "mission-abcd", "name": "Old team"},
 	}
 	state := filepath.Join(dir, ".rig-roll", "state.json")

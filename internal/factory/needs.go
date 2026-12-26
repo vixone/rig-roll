@@ -83,7 +83,7 @@ func (f *Factory) needLost(id string) string {
 		return "was closed"
 	case EndNothingBuilt:
 		return "ended with nothing built"
-	case EndNotMerged, EndRefused:
+	case EndNotMerged:
 		return "ended without a merge"
 	case EndHandedBack:
 		return "was handed to another team"

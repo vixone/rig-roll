@@ -200,9 +200,9 @@ type State struct {
 	FlakyTold map[string]bool `json:"flakyTold,omitempty"`
 	// Send is "Send merged work to" while it is on (send.go).
 	Send *Send `json:"send,omitempty"`
-	// SwitchesInFolder: the small route and auto mode are read from the
-	// folder. A state.json without it is from before they moved there, and
-	// its own values are written to the folder once (folderSwitches).
+	// SwitchesInFolder is always set, for older builds: without it they take
+	// the team for one from before the small route and auto mode moved to the
+	// folder, and write their old values into factory.yaml.
 	SwitchesInFolder bool `json:"switchesInFolder,omitempty"`
 	// AddedSkills are the skills the owner added from the internet, with the
 	// roles that have each (skills.go).
@@ -259,10 +259,7 @@ type MemberState struct {
 	Extensions []string            `json:"extensions,omitempty"`
 	ExtTools   map[string][]string `json:"extTools,omitempty"`
 	ExtFault   map[string]string   `json:"extFault,omitempty"`
-	// SessionID, Handover, Fresh and Work are from older state.json files,
-	// read once and moved to State.Sessions.
-	SessionID string  `json:"sessionId,omitempty"`
-	Cost      float64 `json:"cost"` // over all of the role's sessions
+	Cost       float64             `json:"cost"` // over all of the role's sessions
 	// SessionCost is the cost Pi last reported for each session, so a
 	// session that is used again is not counted twice.
 	SessionCost map[string]float64 `json:"sessionCost,omitempty"`
@@ -590,7 +587,7 @@ func Open(opt Options) (_ *Factory, err error) {
 			f.lock.release(f.dir)
 		}
 	}()
-	if err := (&upgrade{dir: f.dir, def: def, git: f.git}).run(); err != nil {
+	if err := (&upgrade{dir: f.dir}).run(); err != nil {
 		return nil, err
 	}
 	moved := false
@@ -623,9 +620,8 @@ func Open(opt Options) (_ *Factory, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s is damaged: %w", filepath.Join(f.dir, "state.json"), err)
 	}
-	if err := f.folderSwitches(old); err != nil {
-		return nil, err
-	}
+	f.st.SwitchesInFolder = true // for older builds (State)
+	f.copySwitches()
 	if f.st.Members == nil {
 		f.st.Members = map[string]*MemberState{}
 	}
@@ -640,7 +636,9 @@ func Open(opt Options) (_ *Factory, err error) {
 		f.openHold()
 	}
 	f.startLead()
-	f.migrateSessions()
+	if f.st.Sessions == nil {
+		f.st.Sessions = map[string]*SessionState{}
+	}
 	if f.creating = !old; f.creating {
 		f.st.Provider = opt.Provider
 		f.st.Config.NoScale = !f.def.Scaling && !scaleNewTeams
@@ -648,7 +646,6 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.buildRoles()
 	f.creating = false
 	f.spreadHandoverAt()
-	f.dropOldWriting()
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
@@ -656,7 +653,6 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.tidyAtOpen()
 	f.seatLanes()
 	f.tellGoneStages()
-	f.mendRefused()
 	f.loadEvents()
 	f.notesMu.Lock()
 	f.cleanUp() // a restart cut it
@@ -706,35 +702,6 @@ func (f *Factory) startWork() {
 	f.mu.Unlock()
 	f.retroDue() // the merge that made it due may have been the last thing before the stop
 	f.carryAskedAtStart()
-}
-
-// folderSwitches takes the small route and auto mode from the folder. A
-// team whose state.json (old) still holds them itself has them written to
-// its folder first, once: they are what the team ran on until now.
-func (f *Factory) folderSwitches(old bool) error {
-	if old && !f.st.SwitchesInFolder {
-		var was struct {
-			Config struct {
-				NoRoute bool `json:"noRoute"`
-				Auto    bool `json:"auto"`
-			} `json:"config"`
-		}
-		if _, err := store.ReadJSON(filepath.Join(f.dir, "state.json"), &was); err != nil {
-			return err
-		}
-		route := !was.Config.NoRoute
-		if err := ofs.SetSwitches(DefDir(f.Project), &route, &was.Config.Auto); err != nil {
-			return fmt.Errorf("The team's small route and auto mode could not be moved into its factory.yaml:\n%w", err)
-		}
-		def, err := ofs.Load(DefDir(f.Project))
-		if err != nil {
-			return err
-		}
-		f.def = def
-	}
-	f.st.SwitchesInFolder = true
-	f.copySwitches()
-	return nil
 }
 
 // copySwitches fills the config's copies from the definition; f.mu is held.

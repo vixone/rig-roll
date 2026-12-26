@@ -9,21 +9,43 @@ import (
 
 // The check of a commit under review runs beside the review (T-200). The
 // Reviewer's verdict is held until the check has a result; a failed check
-// stops the turn and gives the review again with that result.
+// stops the turn and gives the review again with that result. "changes
+// needed" does not wait for a check that has not got the check folder: that
+// one is dropped (T-375).
 
 // reviewCheck is one such check, from its wait for the check folder on.
 type reviewCheck struct {
 	commit, command string
 	done            chan struct{} // closed when it ended
+	drop            chan struct{} // closed when it is not to run
+	taken           bool          // it has the folder; under f.mu
 }
 
-func (c *reviewCheck) over() bool {
+func (c *reviewCheck) over() bool { return shut(c.done) }
+
+// shut says whether ch is closed; a nil one is not.
+func shut(ch <-chan struct{}) bool {
 	select {
-	case <-c.done:
+	case <-ch:
 		return true
 	default:
 		return false
 	}
+}
+
+// sendsBack says whether a review's reply sends the work back to be changed,
+// so no check of this commit is waited for in line. A review that may answer
+// old criteria is given again, so it does not.
+func sendsBack(r *Run, kind, reply string) bool {
+	return kind == "review" && verdict(reply) == "changes needed" && (r.Conflict != nil || !staleVerdict(r, reply))
+}
+
+// dropReviewCheck takes a check that still waits out of the line: its
+// goroutine ends without running it. Call with f.mu held.
+func (f *Factory) dropReviewCheck(id string, c *reviewCheck) {
+	close(c.drop)
+	delete(f.reviewChecks, id) // the next review starts a new one
+	f.checkMu.wake()
 }
 
 // noteReview notes the commit a new review is of; a result for another
@@ -70,16 +92,17 @@ func (f *Factory) reviewCheckOf(it *Item) *reviewCheck {
 		}
 		return c
 	}
-	c := &reviewCheck{commit: commit, command: command, done: make(chan struct{})}
+	c := &reviewCheck{commit: commit, command: command, done: make(chan struct{}), drop: make(chan struct{})}
 	if f.reviewChecks == nil {
 		f.reviewChecks = map[string]*reviewCheck{}
 	}
 	f.reviewChecks[id] = c
 	f.checkJobs.Add(1) // a rebuild waits for it (selfupdate.go)
 	started := f.job(func() {
-		r := f.runCheck(id, command, commit, false)
+		r := f.runCheck(id, command, commit, false, c)
 		f.mu.Lock()
-		// r is nil when a restart or a move stopped the check.
+		// r is nil when a restart or a move stopped the check, or a
+		// "changes needed" dropped it.
 		if it := f.items[id]; r != nil && it != nil && it.Run != nil && it.Run.ReviewCommit == commit {
 			it.Check = r
 			f.saveItem(it)
@@ -141,10 +164,11 @@ func (f *Factory) stopOnFailedCheck(id string, m *Member) (end func()) {
 }
 
 // holdVerdict keeps a task whose review is done until the commit under
-// review has its check's result. It reports false when the wait ended
-// another way: the factory closes, or the task was stopped or moved. Call
-// with f.mu held; it is held again on return.
-func (f *Factory) holdVerdict(it *Item) bool {
+// review has its check's result. With back, the review sends the work back,
+// so a check that still waits for its turn is dropped instead. It reports
+// false when the wait ended another way: the factory closes, or the task was
+// stopped or moved. Call with f.mu held; it is held again on return.
+func (f *Factory) holdVerdict(it *Item, back bool) bool {
 	g := it.Gen
 	for {
 		if f.isClosed() {
@@ -158,6 +182,11 @@ func (f *Factory) holdVerdict(it *Item) bool {
 		}
 		c := f.reviewCheckOf(it)
 		if c == nil {
+			return true
+		}
+		if back && !c.taken {
+			f.dropReviewCheck(it.ID, c)
+			it.Run.BriefPending = false // nothing is left to fail this review
 			return true
 		}
 		if s := "Reviewed; rig-roll's check still runs."; it.Summary != s {

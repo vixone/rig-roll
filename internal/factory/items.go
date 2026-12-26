@@ -69,7 +69,7 @@ type Item struct {
 	Report   string `json:"report,omitempty"`
 	// MergeCommit is the owner's branch head right after rig-roll merged.
 	MergeCommit string `json:"mergeCommit,omitempty"`
-	// Ended is how a finished task ended (EndMerged, EndRefused, ...), so
+	// Ended is how a finished task ended (EndMerged, EndNotMerged, ...), so
 	// the page tells a merged task from one that ended with nothing merged.
 	Ended string `json:"ended,omitempty"`
 	// Stuck is set only on the copy Item returns: the task is open, yet
@@ -328,9 +328,6 @@ func (f *Factory) loadItems() error {
 				return fmt.Errorf("The damaged file items/%s could not be moved to items/damaged/: %w", name, err)
 			}
 			continue // the owner gets a card (offerDamaged)
-		}
-		if it.Ended == "" {
-			it.Ended = endedOf(it)
 		}
 		if it.Checking {
 			// Nothing runs while the team opens: the hub stopped before the

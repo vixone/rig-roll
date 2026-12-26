@@ -330,25 +330,6 @@ func (m *Member) sess() *SessionState {
 	return s
 }
 
-// migrateSessions moves what older state.json files kept per member (the
-// session, its fresh starts, handover note and folder) to the session's own
-// record. Call with f.mu held.
-func (f *Factory) migrateSessions() {
-	if f.st.Sessions == nil {
-		f.st.Sessions = map[string]*SessionState{}
-	}
-	for _, ms := range f.st.Members {
-		if ms.SessionID == "" {
-			continue
-		}
-		root, _, _ := strings.Cut(ms.SessionID, ".")
-		if f.st.Sessions[root] == nil {
-			f.st.Sessions[root] = &SessionState{ID: ms.SessionID, Fresh: ms.Fresh, Handover: ms.Handover, Work: ms.Work}
-		}
-		ms.SessionID, ms.Fresh, ms.Handover, ms.Work = "", 0, "", ""
-	}
-}
-
 // copyLabel is a copy as the owner reads it: "Builder-2", or the role's
 // own name for the Lead. Call with f.mu held.
 func (m *Member) copyLabel() string {
