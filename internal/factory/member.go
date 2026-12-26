@@ -68,6 +68,8 @@ type Member struct {
 	side        bool          // the run is answering a message that came in during it (a steer)
 	sideText    string        // the last thing said in reply to such a message
 	sideLast    bool          // the last thing said in the run was sideText
+	teamLate    bool          // a linked team's words were read after the answer (teamwords.go)
+	answered    bool          // the run's last message called no tool (teamwords.go)
 	lastText    string        // the last thing said in the last finished run
 	runErr      string        // the model error the current run's last message ended on
 	lastErr     string        // the same for the last finished run
@@ -312,7 +314,7 @@ func (m *Member) startWith(own bool) error {
 	ms := *m.state()
 	ms.Model = f.seatModelLocked(m)
 	toolsOff, skillArgs := f.toolsOff(m.Name), f.skillArgs(m.Name, dir)
-	alone := f.alone()
+	drops := f.droppedAlone()
 	sess := m.sess()
 	sessionID := sess.ID
 	var scratch string
@@ -391,8 +393,8 @@ func (m *Member) startWith(own bool) error {
 				allow = append(allow, t)
 			}
 		}
-		if alone {
-			allow = slices.DeleteFunc(slices.Clone(allow), func(t string) bool { return slices.Contains(aloneDrops, t) })
+		if drops != nil {
+			allow = slices.DeleteFunc(slices.Clone(allow), func(t string) bool { return slices.Contains(drops, t) })
 		}
 		args = append(args, "--tools", strings.Join(allow, ","))
 	}
@@ -421,9 +423,9 @@ func (m *Member) startWith(own bool) error {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
 	env := f.memberEnv(m)
-	if alone {
+	if drops != nil {
 		// The extension registers none of these.
-		env = append(env, "RIGROLL_SKIP="+strings.Join(aloneDrops, ","))
+		env = append(env, "RIGROLL_SKIP="+strings.Join(drops, ","))
 	}
 	raw, err := openDayFile(agents, m.Copy, ".jsonl")
 	if err != nil {
@@ -627,7 +629,8 @@ func (m *Member) onEvent(e pirun.Event) {
 	case "agent_start":
 		m.mu.Lock()
 		if !m.resumed { // else what it reads now came late in the turn
-			m.userMsgs, m.side, m.sideText, m.sideLast = 0, false, "", false
+			m.userMsgs, m.side, m.sideText, m.sideLast, m.answered = 0, false, "", false, false
+			m.teamLate = false
 			m.leftErr, m.moved = "", false
 		}
 		m.ending = false
@@ -654,6 +657,9 @@ func (m *Member) onEvent(e pirun.Event) {
 			}
 		}
 		e.Decode(&msg)
+		if msg.Message.Role == "user" && m.teamSteered(msg.Message.Content) {
+			return
+		}
 		if msg.Message.Role == "user" && (m.midNoteBegins(msg.Message.Content) || isCheckNote(msg.Message.Content) || m.lookInRun(msg.Message.Content)) {
 			return
 		}
@@ -674,6 +680,9 @@ func (m *Member) onEvent(e pirun.Event) {
 		if msg.Message.Role != "assistant" {
 			return
 		}
+		m.mu.Lock()
+		m.answered = msg.Message.StopReason != "toolUse"
+		m.mu.Unlock()
 		if u := msg.Message.Usage; u != nil && u.Total > 0 {
 			m.contextNow(u.Total, msg.Message.StopReason == "toolUse")
 		}
@@ -692,6 +701,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				m.sideText = text
 			}
 			switch {
+			case m.teamLate: // it answers them, and takes no answer's place
 			case m.late:
 				m.after = append(m.after, text)
 			case !m.side || m.Name != f.def.Foreman:

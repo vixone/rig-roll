@@ -119,6 +119,11 @@ func (f *Factory) aloneText(m *Member, text string) string {
 	if webErr != nil { // Pi gets none of these tools then
 		pairs = append(pairs, ", "+strings.Join(WebToolNames, ", "), "")
 	}
+	drops := f.droppedAlone()
+	text = strings.Join(out, "\n\n")
+	if f.st.Linked {
+		text = teamToolLine(text)
+	}
 	s := strings.NewReplacer(append(pairs,
 		"the next member, or the Lead, gets exactly that message", "rig-roll keeps exactly that message",
 		"; another member of the team makes the changes", "",
@@ -129,7 +134,6 @@ func (f *Factory) aloneText(m *Member, text string) string {
 		"Tell the owner and the team which", "Tell the owner which",
 		"(card_answer)", "(team_card)",
 		"As the Lead, rig-roll", "rig-roll",
-		"As the Lead in auto mode, rig-roll", "In auto mode, rig-roll",
 		"and every member has them on PATH", "and they stay on PATH",
 		"so a copy in your home folder does not take", "so what is in your home folder does not take",
 		"## Working with the team\n\nrig-roll gives you tools for teamwork:", "## Your tools from rig-roll\n",
@@ -138,14 +142,14 @@ func (f *Factory) aloneText(m *Member, text string) string {
 		"It waits until every member is idle", "It waits until you are idle",
 		"ask the Lead or the owner", "ask the owner",
 		"; take in what members marked under \"For the decisions log:\" in their hand-overs.", ".",
-	)...).Replace(strings.Join(out, "\n\n"))
+	)...).Replace(text)
 	var lines []string
 	for _, l := range strings.Split(s, "\n") {
 		if rest, ok := strings.CutPrefix(l, "- "); ok {
 			name := rest[:max(strings.IndexAny(rest, ":,"), 0)]
 			if name == "team_seat" { // one line for the grouped tools
 				l = "- team_task, team_card: what the owner can do to a task or a card on the page, each with an action field and a reason the owner reads: close, reopen, continue or recheck any task; answer or pass on any card."
-			} else if slices.Contains(aloneDrops, name) {
+			} else if slices.Contains(drops, name) {
 				continue
 			}
 		}
