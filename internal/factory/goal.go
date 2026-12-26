@@ -195,7 +195,7 @@ func (f *Factory) GoalSplit(member, task string, pieces []Piece, said ...PlanSai
 	if err != nil {
 		return "", err
 	}
-	why := clip(flatWords(from.Reason), 500)
+	why := ClipRunes(flatWords(from.Reason), 500)
 	g := &Goal{Pieces: clean, PlanNumbers: n, Numbers: lines}
 	line, narrow := spreadLine(clean, g.Workers, why)
 	if narrow && why == "" {
@@ -440,7 +440,7 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 	}
 	if it.Goal == nil {
 		f.toOwner(it, fmt.Sprintf("The Lead filed no pieces for %s. Ask it again?", id),
-			[]string{"The Lead said: " + clip(reply, 500), "Yes asks it again. No stops the goal.", "Other: your words go to the Lead with the goal."}, "", "The Lead filed no pieces.")
+			[]string{"The Lead said: " + ClipRunes(reply, 500), "Yes asks it again. No stops the goal.", "Other: your words go to the Lead with the goal."}, "", "The Lead filed no pieces.")
 		return false, nil
 	}
 	return true, nil

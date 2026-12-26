@@ -49,7 +49,7 @@ func (f *Factory) laneWords(summary string) string {
 	if c := f.opt.SignIn; c != "" && strings.Contains(summary, c) {
 		return summary
 	}
-	return clip(firstLine(summary), 300)
+	return ClipRunes(firstLine(summary), 300)
 }
 
 // signInError is a fault that only signing in mends: it is not tried again.

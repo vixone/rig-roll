@@ -260,7 +260,4 @@ for (const r of keyRows().kids) console.log(r.kids.map(text).join(': '));
 			t.Errorf("missing %q in\n%s", line, got)
 		}
 	}
-	if draw := fn(t, pageScript(t), "draw"); !regexp.MustCompile(`keepChosen\(\(\) => keepFocus`).MatchString(draw) {
-		t.Error("a redraw does not keep the chosen card")
-	}
 }

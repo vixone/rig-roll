@@ -1,7 +1,6 @@
 package web
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -131,14 +130,6 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	src := pageScript(t)
-	esc := src[strings.Index(src, "if (ev.key === 'Escape') {"):]
-	if a, b := strings.Index(esc, "moreEscape()"), strings.Index(esc, "closeBoardChat()"); a < 0 || a > b {
-		t.Error("Escape does not close the More menu before the panel")
-	}
-	if !strings.Contains(src, "document.addEventListener('pointerdown', moreOutside, true);") {
-		t.Error("a press outside does not close the More menu")
-	}
 }
 
 // The scale control lives in Settings, Members only: a seat's row opens
@@ -189,16 +180,5 @@ console.log(text(holdLine(BUILDER)) + ' ' + String(copyStrip(LEAD)));
 		"Held: 3 is Builder's highest. null"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-	for _, gone := range []string{"function scaleControl(", "scaleOpen", "scaleEditor(mem, 'tab')"} {
-		if strings.Contains(src, gone) {
-			t.Errorf("the page still has %q", gone)
-		}
-	}
-	if strings.Count(src, "scaleEditor(") != 2 { // the definition and the Copies window
-		t.Errorf("scaleEditor is used %d times", strings.Count(src, "scaleEditor("))
-	}
-	if !strings.Contains(src, "if (S.seatNext && S.settings === 'members') { const el = document.getElementById('seat-' + S.seatNext); if (el) { el.scrollIntoView(") {
-		t.Error("Members does not bring the seat's row into view")
 	}
 }

@@ -153,8 +153,8 @@ func (m *Member) openCall(id, tool string, args map[string]any) {
 	words, _, _ = strings.Cut(strings.TrimSpace(words), "\n")
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.calls = append(m.calls, openCall{id: id, tool: tool, words: clip(words, 100), at: longNow(), end: make(chan bool, 1)})
-	m.noteStep(memberStep{id: id, words: tool + ": " + clip(words, 100), open: true})
+	m.calls = append(m.calls, openCall{id: id, tool: tool, words: ClipRunes(words, 100), at: longNow(), end: make(chan bool, 1)})
+	m.noteStep(memberStep{id: id, words: tool + ": " + ClipRunes(words, 100), open: true})
 }
 
 func (m *Member) endCall(id string, byLead bool) {

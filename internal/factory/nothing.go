@@ -62,7 +62,7 @@ func parseNothing(reply string) string {
 	if strings.IndexFunc(why, unicode.IsLetter) < 0 || why == "<reason>" {
 		return ""
 	}
-	return clipRunes(why, 300)
+	return ClipRunes(why, 300)
 }
 
 // endNothing ends a task as done with nothing to do. No member has worked on

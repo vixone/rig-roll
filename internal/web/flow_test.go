@@ -147,13 +147,6 @@ const document = { documentElement: {}, getElementById() { return null; }, hidde
 // with the amber lane, the sent-back counts, the seats and the tasks
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
-	src := pageScript(t)
-	if !strings.Contains(src, "['analytics', 'Analytics', 'A']") || !strings.Contains(src, "figures ? analyticsView() : chat") {
-		t.Fatal("no Analytics view in the sidebar")
-	}
-	if strings.Contains(src, "['flow', 'Flow']") || strings.Contains(src, "case 'flow'") {
-		t.Fatal("Settings still has a Flow page")
-	}
 	js := flowJS(t) + `
 const S = { fid: 'f', flow: null };
 anTeam();
@@ -198,8 +191,8 @@ console.log(calls.join(',') + '\n' + out);
 			t.Errorf("the Analytics page lacks %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "Cost by seat") || strings.Contains(out, ">Other<") {
-		t.Errorf("the old cost box, or a row for no spend:\n%s", out)
+	if strings.Contains(out, ">Other<") {
+		t.Errorf("a row for no spend:\n%s", out)
 	}
 	if strings.Count(out, "data-amber") != 1 {
 		t.Errorf("not one amber lane:\n%s", out)

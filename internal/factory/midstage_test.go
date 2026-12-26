@@ -40,7 +40,7 @@ func TestAStagePastTheLimitGoesOnInAFreshSession(t *testing.T) {
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, ".rig-roll", "run", "builder-1.prompt.md"))
 	if !strings.Contains(string(b), "NOTE: half of it is built.") {
-		t.Fatalf("the note is not in the fresh session's prompt:\n%s", clip(string(b), 2000))
+		t.Fatalf("the note is not in the fresh session's prompt:\n%s", ClipRunes(string(b), 2000))
 	}
 	// The stage's request goes along again, and the note asked for is a
 	// steer: nothing the member was doing is cut off.
@@ -52,7 +52,7 @@ func TestAStagePastTheLimitGoesOnInAFreshSession(t *testing.T) {
 		again = again || id == "test-builder-T-1.1" && strings.Contains(rest, `"type":"prompt"`) && strings.Contains(rest, "you are in a fresh session now") && strings.Contains(rest, `Stage \"build\"`)
 	}
 	if !steer || !again {
-		t.Fatalf("steer %v, the request again %v:\n%s", steer, again, clip(string(cmds), 3000))
+		t.Fatalf("steer %v, the request again %v:\n%s", steer, again, ClipRunes(string(cmds), 3000))
 	}
 	for _, e := range f.Since(0) {
 		if e.Kind == "error" {

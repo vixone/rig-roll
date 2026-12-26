@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -140,7 +141,7 @@ func (s *standin) complete(w http.ResponseWriter, r *http.Request) {
 				p.exit[member], _ = strconv.Atoi(m[1])
 			}
 			if p.exit[member] != 0 {
-				p.output[member] = last[max(0, len(last)-600):]
+				p.output[member] = strings.ToValidUTF8(last[max(0, len(last)-600):], "")
 			}
 		}
 		s.mu.Unlock()
