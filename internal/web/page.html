@@ -263,10 +263,29 @@ button.sb-grp:hover{color:var(--ink)}
 .cbox-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px}
 .cbtn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;cursor:pointer}.cbtn:hover{background:var(--hover);color:var(--ink)}
 .cbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-/* A member's chat row: its buttons stay together, so Full screen never wraps
-   alone; on a phone "Fresh start asked" needs the room (T-284). */
-.chat-acts{display:flex;align-items:center;gap:10px}
-@media (max-width: 450px){.panel-row.own{padding-left:16px !important;padding-right:16px !important}.chat-acts{gap:4px}.chat-acts .cbtn{padding:0 6px}}
+/* A member's chat row (T-319): two lines beside the ring, then the context
+   and the buttons, which wrap together so Full screen never wraps alone; under
+   them the copies as a strip of numbers. The task's name comes first: the
+   model has no height, so when it does not fit beside the task it wraps out of
+   sight. On a phone Compact and Fresh start stand only in the menu. */
+.panel-row.own{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-sizing:border-box;min-height:60px;padding:9px 16px;border-bottom:1px solid var(--line);font-size:13px}
+.chat-id{flex:1 1 220px;min-width:0}
+.chat-id .panel-name{font-size:14px;line-height:20px;font-weight:600}
+.chat-does{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:6px;overflow:hidden;font-size:12px;line-height:18px;color:var(--mute)}
+.chat-now{display:flex;align-items:flex-start;gap:6px;min-width:0;max-width:100%}.chat-now>.chat-dot{margin-top:6px}
+.chat-says{min-width:0;overflow-wrap:anywhere}
+.chat-task{min-width:0;padding:0;border:0;background:transparent;color:var(--soft);line-height:18px;text-align:left;cursor:pointer}.chat-task:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.chat-task:focus-visible{outline-offset:-2px}
+.chat-model{height:0;white-space:nowrap}
+.chat-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--thumb)}.chat-dot.on{background:var(--ok)}
+.chat-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-left:auto;font-variant-numeric:tabular-nums}
+.chat-acts{display:flex;align-items:center;gap:2px;margin-left:auto}
+.chat-acts .ibtn{border:0}.chat-acts .ibtn:hover,.chat-acts .ibtn[aria-expanded="true"],.chat-acts .ibtn[aria-pressed="true"]{background:var(--hover)}
+.copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:7px 16px;border-bottom:1px solid var(--line)}
+.copies button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;min-width:34px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}.copies button:hover{background:var(--hover);color:var(--ink)}
+.copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
+.seat-hold{padding:8px 16px 8px 58px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
+@media (max-width: 760px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
+@media (max-width: 560px){.chat-acts .cbtn{display:none}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 .steps{border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .steps>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--mute)}.steps>summary:hover{color:var(--ink)}
@@ -893,10 +912,12 @@ const ENDED = { merged: 'Merged', 'on-goal': 'On the goal’s branch', refused: 
 function slOf(it) {
   const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
+  // A card may wait on the Lead of the team that gave the work.
+  const up = it.wait === 'parent' ? it.up : open.length && open.every((x) => x.to === 'parent' && !x.relayed) ? open[0].up : '';
   const at = it.atWork, busy = () => [workTag(at)].concat(SL.open.slice(1));
   if (it.goal && it.goal.ask && it.state !== 'done') return SL.waiting; // a piece of it may ask
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
-  if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on ' + theLead(), 'var(--accent)', 'var(--accent-tint)'];
+  if (it.state === 'waiting' && (up || it.wait === 'lead' || onLead)) return ['Waiting on ' + (up ? up + "'s Lead" : theLead()), 'var(--accent)', 'var(--accent-tint)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', 'var(--mute)', 'var(--lit)'];
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, 'var(--you)', 'var(--you-tint)'] : [it.place, 'var(--accent)', 'var(--accent-tint)'];
@@ -3900,39 +3921,79 @@ function chatState(mem, cp, now, here) {
   if (st === 'working') return cp || !mem.working ? 'working' : mem.working + ' working';
   return st === 'ended' ? 'ended' : 'idle';
 }
-// panelWho is the one row about who a chat is with: the ring, the copy, its
-// state, the model and the context, then More (⋯). It is the same row on
-// the Board (the panel's second row, about the copy on the task, else the
-// seat's only one) and, with own, over a member's own chat, which has the
-// room for the context's bar, Compact and Fresh start. Full screen stands
-// last. In a narrow row the model is cut first, then the name and the
-// state; the context never is.
+// panelWho is the one row about who a chat is with. On the Board it is the
+// panel's second row: the ring, the copy on the task (else the seat's only
+// one), its state, the model and the context, More (⋯) and Full screen; in a
+// narrow row the model is cut first, then the name and the state, never the
+// context. With own it stands over a member's own chat (chatHead).
 function panelWho(mem, lk, now, own) {
-  const only = (mem.copies || []).length === 1 ? mem.copies[0] : null;
-  const cp = own ? chatCopy(mem) : panelCopy(mem, S.boardOpen) || only, name = cp ? cp.displayName : mem.displayName;
-  const state = chatState(mem, cp, now, own ? '' : S.boardOpen), pad = own ? own.pad : '16px';
-  const busy = cp ? cp.status === 'working' : mem.status === 'working';
-  const c = mem.context || {}, col = ctxColor(mem);
-  const ctx = c.window && !own ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
-  const model = panelModel(mem.model) + (own && mem.thinking && mem.thinking !== 'off' ? ' · thinking ' + mem.thinking : '');
   // More and Full screen end the row.
   const end = [
     moreButton('More'),
     fullButton(!!own),
   ];
-  return h('div', { class: 'panel-row' + (own ? ' own' : ''), 'data-row': 'who', style: 'position: relative; display: flex; align-items: center;' + (own ? ' flex-wrap: wrap;' : '') + ' gap: 6px 10px; padding: 8px ' + (own ? '24px' : pad) + '; border-bottom: 1px solid var(--line); font-size: 13px' },
-    seatRing(mem, cp ? cp.name : '', own ? 24 : 20),
+  if (own) return chatHead(mem, own, end);
+  const only = (mem.copies || []).length === 1 ? mem.copies[0] : null;
+  const cp = panelCopy(mem, S.boardOpen) || only, name = cp ? cp.displayName : mem.displayName;
+  const state = chatState(mem, cp, now, S.boardOpen);
+  const busy = cp ? cp.status === 'working' : mem.status === 'working';
+  const c = mem.context || {}, col = ctxColor(mem);
+  const ctx = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
+  const model = panelModel(mem.model);
+  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px' },
+    seatRing(mem, cp ? cp.name : '', 20),
     h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
     state ? h('span', { class: 'panel-state ellip', title: state, style: 'flex: 0 1 auto; min-width: 0; color: ' + (busy ? 'var(--ok)' : 'var(--mute)') }, state) : null,
-    own ? [h('span', { class: 'panel-model mono ellip', title: shortModel(mem.model), style: 'flex: 1000 1 150px; max-width: max-content; min-width: 0; font-size: 12px; color: var(--mute)' }, model), ctxMeter(mem), h('span', { style: 'flex: 1' }),
-      h('span', { class: 'chat-acts' }, h('span', { style: 'display: flex; gap: 2px' }, ctxActs(mem, own, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label))), end)]
-      : h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: var(--dim)' },
-        // The separator is inside the model's box, so it goes away with the model.
-        h('span', { class: 'panel-model', style: 'flex: 1 1 0; width: 0; min-width: 0; overflow: hidden' },
-          h('span', { class: 'ellip', style: 'display: block; text-align: right' + (ctx ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
-        ctx ? h('span', { style: 'flex: none' }, h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx)) : null),
-    own ? null : end,
+    h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: var(--dim)' },
+      // The separator is inside the model's box, so it goes away with the model.
+      h('span', { class: 'panel-model', style: 'flex: 1 1 0; width: 0; min-width: 0; overflow: hidden' },
+        h('span', { class: 'ellip', style: 'display: block; text-align: right' + (ctx ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
+      ctx ? h('span', { style: 'flex: none' }, h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx)) : null),
+    end,
     S.moreOpen ? moreMenu(mem, cp, own) : null);
+}
+// chatHead is the row over a member's own chat (T-319): the copy's name, under
+// it what it does, then that copy's context, Compact and Fresh start. With All
+// picked, or none running, there is no copy to show those for.
+function chatHead(mem, own, end) {
+  const cs = mem.copies || [], cp = chatCopy(mem), several = cs.length > 1;
+  // A server older than this page sends no context for a copy; an only copy's is the member's.
+  const mine = cp ? Object.assign({}, mem, { context: cp.context || (several ? null : mem.context) }) : mem;
+  const name = !several ? mem.displayName : cp ? cp.displayName : 'All ' + cs.length + ' ' + mem.displayName.replace(/s$/i, '') + 's';
+  const model = panelModel(mem.model) + (mem.thinking && mem.thinking !== 'off' ? ', thinking ' + mem.thinking : '');
+  return h('div', { class: 'panel-row own', 'data-row': 'who' },
+    seatRing(mem, cp ? cp.name : '', 30),
+    h('div', { class: 'chat-id' },
+      h('div', { class: 'panel-name ellip', title: name }, name),
+      h('div', { class: 'chat-does' }, h('span', { class: 'chat-now' }, chatDoes(mem, cp)), h('span', { class: 'chat-model', title: shortModel(mem.model) }, '· ' + model))),
+    h('span', { class: 'chat-end' },
+      cp ? ctxMeter(mine) : null,
+      h('span', { class: 'chat-acts' },
+        cp ? ctxActs(mem, own, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label)) : null,
+        end)),
+    S.moreOpen ? moreMenu(mine, cp, own) : null);
+}
+// chatDoes is the second line of that row: a dot, green at work, then the
+// copy's task, which opens on a click, or words for where there is none.
+function chatDoes(mem, cp) {
+  const cs = mem.copies || [], dot = (on) => h('span', { class: 'chat-dot' + (on ? ' on' : ''), 'aria-hidden': 'true' });
+  const says = (on, text) => [dot(on), h('span', { class: 'chat-says' }, text)];
+  if (!cs.length && !mem.lead) return says(false, isOff(mem) ? offText(mem) + '. No work goes to this seat.' : 'None runs now. One starts when work comes.');
+  if (!cp && cs.length > 1) {
+    const busy = cs.filter((c) => c.status === 'working').length;
+    return says(busy > 0, busy + ' at work' + (cs.length > busy ? ', ' + (cs.length - busy) + ' idle' : '') + '. Everything they do, in one chat.');
+  }
+  const st = (cp || mem).status;
+  if (cp && cp.task) {
+    const task = copyTask(cp);
+    return [dot(st === 'working'), h('button', { class: 'chat-task ellip', id: 'chat-task', type: 'button', title: 'Open ' + task, onclick: () => showItem(cp.task) }, task)];
+  }
+  return says(st === 'working', st === 'working' || st === 'ended' ? st : cs.length > 1 ? 'Idle, ready for the next task' : 'idle');
+}
+// copyTask is a copy's task by its id and name: "T-2 Web hunt".
+function copyTask(c) {
+  const it = ((S.fac && S.fac.items) || []).find((x) => x.id === c.task) || boardTask(c.task);
+  return it ? c.task + ' ' + it.title : c.task;
 }
 // ctxActs are Compact and Fresh start, for the More menu and ctxRow. They
 // act on cp, the copy the row names (null: the member), also while it works:
@@ -3950,7 +4011,7 @@ function ctxActs(mem, own, cp) {
 }
 // moreEntries are the More menu's entries, in order; '-' is a divider. own is a member's own chat (panelWho): no Show in
 // Tasks there, but How many copies, which opens the seat's scale control in
-// Settings, Members.
+// Settings, Members; with no copy picked there is no Compact or Fresh start.
 function moreEntries(mem, own, cp) {
   const c = mem.context || {}, at = mem.handoverTokens || 0;
   const [compact, freshStart] = ctxActs(mem, own, cp);
@@ -3959,9 +4020,9 @@ function moreEntries(mem, own, cp) {
   return [
     own ? null : { label: 'Open the task', act: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); } },
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
-    '-',
-    Object.assign(compact, { small: [used, fresh].filter(Boolean).join(' · ') }),
-    freshStart,
+    own && !cp ? null : '-',
+    own && !cp ? null : Object.assign(compact, { small: [used, fresh].filter(Boolean).join(' · ') }),
+    own && !cp ? null : freshStart,
     '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
@@ -4120,7 +4181,16 @@ function workBox(it) {
 // A goal is one card and one row; its pieces stand inside it (it.partOf).
 // goalLine is how far it is and what it cost: "3 of 20 done · $4.10 of $20".
 function goalLine(g) { return g.done + ' of ' + g.total + ' done · ' + money(g.spent) + (g.cap ? ' of ' + money(g.cap).replace('.00', '') : ', no spending cap'); }
-const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going'], done: ['Done', 'done'], trouble: ['In trouble', 'wait'], dropped: ['Dropped', 'ended'] };
+const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going'], checkwait: ['Waiting for its check', 'next'], checking: ['Being checked', 'next'], merging: ['Waiting to be merged', 'next'], done: ['Done', 'done'], trouble: ['In trouble', 'wait'], dropped: ['Dropped', 'ended'] };
+// goalHolds is why fewer workers are at work than the goal may have, and the
+// piece that holds up the most others, which opens on a click.
+function goalHolds(x) {
+  const is = { working: 'is being worked on', checkwait: 'is waiting for its check', checking: 'is being checked', merging: 'is waiting to be merged', trouble: 'is in trouble', asking: 'waits for an answer' };
+  return h('p', { id: 'goal-holds' }, x.at + ' of ' + x.of + (x.of === 1 ? ' worker' : ' workers') + ' at work.',
+    x.id ? [' ' + x.waiting + (x.waiting === 1 ? ' piece waits for ' : ' pieces wait for '),
+      h('button', { class: 'lnk', type: 'button', onclick: () => openItem(lead(), x.id) }, x.id),
+      ', ' + x.title.replace(/\.$/, '') + ', which ' + (is[x.state] || 'waits for a worker') + '.'] : null);
+}
 // goalBox is a goal's page: how far it is, why it stands or goes slowly and
 // every piece. Its own last line shows once the pieces are all in or it is
 // stopped; before that it only names the pieces. A piece that is a task opens
@@ -4128,6 +4198,7 @@ const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going
 function goalBox(g, summary) {
   return h('section', { class: 'goal', id: 'goal', 'aria-label': 'Pieces of the goal' },
     h('p', { style: 'font-weight: 600' }, goalLine(g)),
+    g.hold ? goalHolds(g.hold) : null,
     g.why ? h('p', { id: 'goal-why', class: 'bad' }, linkify(g.why)) : summary && (g.stopped || g.done === g.total) ? h('p', { style: 'color: var(--soft)' }, linkify(summary)) : null,
     h('ul', null, g.pieces.map((p) => {
       const [word, mark] = PIECE_STATES[p.state] || PIECE_STATES.waiting;
@@ -4146,9 +4217,12 @@ function opensAtTop(id) {
 // cardWords are the words of a card's three answers. A merge says what each
 // does: Yes merges, No ends the task and keeps its branch, Other sends the
 // work back with the owner's words.
+// A card of kind crew stands for another team's card and takes its words.
 function cardWords(dec, it) {
-  if (dec.kind === 'cap') return ['Raise the cap', 'Stop the goal'];
-  if (dec.kind !== 'merge') return ['Yes', 'No', 'Other'];
+  const kind = dec.crew ? dec.crew.kind : dec.kind;
+  if (kind === 'cap') return ['Raise the cap', 'Stop the goal'];
+  if (kind !== 'merge') return ['Yes', 'No', 'Other'];
+  if (dec.crew) return ['Merge', 'Do not merge', 'Send back'];
   const base = (it.run && it.run.base) || 'main';
   return [dec.failed ? 'Try the merge again' : 'Merge into ' + base, 'Do not merge', 'Send back'];
 }
@@ -4168,7 +4242,8 @@ function planNumbers(dec) {
     h('label', { for: 'plan-' + key, style: 'color: var(--soft)' }, label),
     numField(Object.assign({ id: 'plan-' + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)),
     help ? h('span', { style: 'color: var(--mute)' }, help) : null);
-  const raise = dec.kind === 'cap', limit = (!raise && S.fac && S.fac.spendLimit) || 0;
+  // Another team's card carries its own numbers; this team's limit is not theirs.
+  const raise = (dec.crew || dec).kind === 'cap', limit = (!raise && !dec.crew && S.fac && S.fac.spendLimit) || 0;
   const none = d.cap.trim() !== '' && Number(d.cap) === 0;
   return h('div', { style: 'display: flex; gap: 10px 24px; flex-wrap: wrap; font-size: 13px' },
     raise ? null : field('workers', 'Workers at once', { min: 1, max: 10, width: '56px' }),
@@ -4186,11 +4261,12 @@ function planSent(dec) {
 function decisionCard(dec, it, pending) {
   const [yes, no, other] = cardWords(dec, it), merge = dec.kind === 'merge', met = merge ? metWords(dec.criteria) : '';
   const evidence = (dec.evidence || []).filter((t) => !(met && /^Met \d+ of \d+\.$/.test(t)));
-  const plain = dec.kind === 'look' || dec.kind === 'schedule' || dec.kind === 'retro';
-  return h('section', { id: pending ? 'decision-card' : null, 'data-decision': pending ? dec.id : null, class: 'askcard' + (pending && dec.to !== 'lead' ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
+  const kind = dec.crew ? dec.crew.kind : dec.kind, numbers = kind === 'plan' || kind === 'cap';
+  const plain = kind === 'look' || kind === 'schedule' || kind === 'retro';
+  return h('section', { id: pending ? 'decision-card' : null, 'data-decision': pending ? dec.id : null, class: 'askcard' + (pending && !dec.to ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
     h('div', { style: 'display: flex; flex-direction: column; gap: 5px' },
       h('h2', { style: 'margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere' }, linkify(cardQuestion(dec)), met ? h('span', { style: 'font-weight: 400; color: var(--mute)' }, ' ' + met) : null),
-      pending && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, 'Auto mode is on, so ' + theLead() + ' decides this for you. You can still answer it yourself.') : null),
+      pending && dec.to ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, (dec.relayed ? dec.up + "'s Lead passed this on to you, so it is on that team's page too." : dec.to === 'parent' ? dec.up + "'s Lead gave this team its work, so it answers this for you." : dec.crew ? dec.crew.name + ' works for this team, so ' + theLead() + ' answers this for you.' : 'Auto mode is on, so ' + theLead() + ' decides this for you.') + (dec.relayed ? ' Answer it in either place.' : ' You can still answer it yourself.')) : null),
     merge ? criteriaBox(dec.id, dec.criteria, true) : null,
     evidence.length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px' },
       evidence.map((t) => h('li', { style: 'display: flex; gap: 9px; align-items: flex-start; color: var(--soft)' }, h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 4px; height: 4px; margin: 8px 3px 0; border-radius: 50%; background: var(--thumb)' }), h('span', { style: (dec.kind === 'retro' ? 'min-width: 0; white-space: pre-wrap; ' : '') + 'overflow-wrap: anywhere' }, linkify(t))))) : null,
@@ -4202,14 +4278,14 @@ function decisionCard(dec, it, pending) {
       h('button', { class: 'gbtn', onclick: () => { S.confirmMerge = ''; render(); } }, 'Cancel')) : null,
     pending && dec.action === 'skill.propose' ? h('button', { class: 'gbtn', id: 'sk-read', style: 'align-self: flex-start', onclick: () => openSkillCard(dec) }, 'Read it first') : null,
     pending ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
-      dec.kind === 'plan' || dec.kind === 'cap' ? planNumbers(dec) : null,
+      numbers ? planNumbers(dec) : null,
       h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
-        h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (merge && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes', '', false, dec.kind === 'plan' || dec.kind === 'cap' ? planSent(dec) : undefined); } }, yes),
-        merge && !plain ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : '') }, no),
+        h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes', '', false, numbers ? planSent(dec) : undefined); } }, yes),
+        merge && !plain ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '') }, no),
         dec.kind === 'refused' ? h('button', { class: 'gbtn', id: 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
         !other ? null : plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other),
         merge ? h('button', { class: 'gbtn', 'data-answer': 'no', style: 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null),
-      dec.kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+      kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
         h('label', { for: 'no-reason', style: 'font-size: 13px; color: var(--mute)' }, 'If No: why? Optional; it goes in the decisions log, and later retros are told.'),
         h('input', { id: 'no-reason', class: 'field', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No' })) : null,
       other && !plain && S.otherOpen ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
@@ -4218,7 +4294,7 @@ function decisionCard(dec, it, pending) {
         h('button', { class: 'gbtn ink', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, 'Send answer')) : null)
       : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: var(--soft)' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
       : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-        h('span', { style: 'color: var(--soft)' }, dec.by === 'lead' ? 'Answered by ' + theLead() + ': ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
+        h('span', { style: 'color: var(--soft)' }, dec.byName ? 'Answered by ' + dec.byName + ': ' : dec.by === 'lead' ? 'Answered by ' + theLead() + ': ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
         dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: var(--accent); font-weight: 500' }, it.summary) : null));
 }
 // centrePane is a task's page: one centred column with its title, a line of
@@ -4295,8 +4371,8 @@ function centrePane(mem, lk) {
       h('ol', { class: 'tl' },
         (it.blocks || []).map((b, i) => [entry(b, i), i === 0 && r.criteria ? h('li', { class: 'ev' }, criteriaBox(it.id, r.criteria, judged)) : null]), // under the request
         isConv ? ((box) => box ? h('li', { class: 'ev' }, box) : null)(workBox(it)) : null,
-        dec ? h('li', { class: pendingDec && dec.to !== 'lead' ? 'now' : '' },
-          h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { class: 'dec-head', style: 'color: ' + (pendingDec && dec.to !== 'lead' ? 'var(--you)' : 'var(--soft)') }, decHead(dec, pendingDec, nameOf)), waited ? h('span', null, '· waiting ' + (waited === 'just now' ? 'since now' : waited)) : null),
+        dec ? h('li', { class: pendingDec && !dec.to ? 'now' : '' },
+          h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { class: 'dec-head', style: 'color: ' + (pendingDec && !dec.to ? 'var(--you)' : 'var(--soft)') }, decHead(dec, pendingDec, nameOf)), waited ? h('span', null, '· waiting ' + (waited === 'just now' ? 'since now' : waited)) : null),
           decisionCard(dec, it, pendingDec)) : null),
       isConv && !it.archived ? h('p', { style: 'margin: 28px 0 0 30px; font-size: 13px; color: var(--mute)' }, 'Anything else about ' + it.id + '? Tell ' + nameOf(lead()) + ' in ', h('button', { class: 'lnk', type: 'button', id: 'to-chat', onclick: () => pickMember(lead()) }, 'Chat'), ' ', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'C')) : null)));
 }
@@ -4333,10 +4409,12 @@ function criteriaBox(key, cs, marks) {
 // In auto mode a card the Lead holds waits on the Lead (T-124); one the
 // Lead handed on says so.
 function decHead(dec, pending, nameOf) {
-  const onLead = pending && dec.to === 'lead';
-  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on ' + theLead() : '');
-  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'cap' ? 'Spending cap' + (pending ? ', for you to decide' : '') : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
-  if (onLead) return (what || 'Decision') + ', waiting on ' + theLead();
+  const onLead = pending && !!dec.to && !dec.relayed;
+  const lead = () => dec.to === 'parent' ? dec.up + "'s Lead" : theLead();
+  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on ' + lead() : '');
+  const what = dec.crew ? dec.crew.name + ' asks' : dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'cap' ? 'Spending cap' + (pending ? ', for you to decide' : '') : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
+  if (onLead) return (what || 'Decision') + ', waiting on ' + lead();
+  if (pending && dec.relayed) return (what || 'Decision for you') + ', handed on by ' + dec.up + "'s Lead";
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by ' + theLead();
   return what || 'Decision for you';
 }
@@ -4538,28 +4616,24 @@ function removeSeatText(m) {
     (m.nearOf ? 'Its notes are added to ' + m.nearOf + "'s notes. " : 'Its notes are kept in the retired folder. ') +
     'Its files move to .rig-roll/retired/' + m.name + '/ and are kept; the Lead can bring the seat back when you ask.';
 }
-// One copy's chip: "Builder-2 · T-31 build", or its state when it has no
-// task. A copy rig-roll started is ready even before its Pi runs (Pi starts
-// with its first task), so it never says "not started" beside the log's
-// "Started Builder-2".
-function copyChip(c) {
-  return c.displayName + ' · ' + (c.task ? c.task + (c.stage ? ' ' + c.stage : '') : (c.status === 'working' ? 'working' : c.running ? 'idle' : 'ready, no task yet'));
-}
-// The row under a member's own row, only when it has something to say: with
-// several copies each is a chip, and choosing one shows only what that copy
-// did; with none, that one starts when work comes; and while work is held
-// for the seat, one short line says why. How many copies run is in the More
-// menu (T-169).
-function copyChips(mem, pad) {
+// copyStrip is the copies as plain numbers under the row, when two or more
+// run: All and one for each, with a dot for at work; a click shows only that
+// copy's work. How many run is in the More menu (T-169).
+function copyStrip(mem) {
   const cs = mem.copies || [];
-  if (mem.lead || (cs.length === 1 && !mem.hold)) return null;
+  if (mem.lead || cs.length < 2) return null;
   const sel = (chatCopy(mem) || {}).name || '';
-  const chip = (name, text) => h('button', { class: 'hv', 'aria-pressed': String(sel === name), onclick: () => { S.copySel[mem.name] = name; render(); },
-    style: 'height: 28px; padding: 0 9px; border-radius: 6px; border: 1px solid ' + (sel === name ? 'var(--edge2)' : 'var(--line)') + '; background: ' + (sel === name ? 'var(--lit)' : 'transparent') + '; font-size: 12px; color: ' + (sel === name ? 'var(--ink)' : 'var(--soft)') + '; white-space: nowrap' }, text);
-  return h('div', { class: 'copies', 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; flex-direction: column; gap: 4px; padding: 7px ' + pad + '; border-bottom: 1px solid var(--line)' },
-    cs.length > 1 ? h('div', { class: 'copies-row', style: 'display: flex; gap: 6px; flex-wrap: wrap; align-items: center' }, chip('', 'All copies'), cs.map((c) => chip(c.name, copyChip(c)))) : null,
-    cs.length === 0 ? h('span', { class: 'no-copy', style: 'font-size: 12px; color: var(--mute)' }, isOff(mem) ? offText(mem) + '. No work goes to this seat.' : 'No copy runs now. One starts when work comes for ' + mem.displayName + '.') : null,
-    mem.hold ? h('div', { class: 'seat-hold', role: 'status', style: 'font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; color: ' + (mem.hold.kind === 'failing' ? 'var(--bad)' : 'var(--you)') }, mem.hold.wait) : null);
+  const pick = (name, says, kids) => h('button', { type: 'button', id: 'copy-' + (name || 'all'), 'aria-pressed': String(sel === name), title: says, 'aria-label': says,
+    onclick: () => { S.copySel[mem.name] = name; render(); } }, kids);
+  return h('div', { class: 'copies', role: 'group', 'aria-label': 'Copies of ' + mem.displayName },
+    pick('', 'All copies', 'All'),
+    cs.map((c) => pick(c.name, c.displayName + ': ' + (c.task ? copyTask(c) : c.status === 'working' ? 'working' : 'idle'),
+      [h('span', { class: 'chat-dot' + (c.status === 'working' ? ' on' : ''), 'aria-hidden': 'true' }), (/-(\d+)$/.exec(c.name) || [0, c.displayName])[1]])));
+}
+// holdLine is the one extra line of a member's chat: a copy cannot start.
+// Work that only waits shows in Settings and in the line, not here.
+function holdLine(mem) {
+  return mem.hold && mem.hold.kind === 'failing' ? h('div', { class: 'seat-hold', role: 'status' }, mem.hold.wait) : null;
 }
 // openSeatCopies opens Settings, Members with a seat's Copies window open,
 // its row in view and its first field focused (after the list has loaded).
@@ -4639,11 +4713,12 @@ function scaleStatus(mem, off) {
     if (cs.length > p.n) parts.push(cs.length + ' run, fixed at ' + p.n + ': an idle copy stops at once; a working one finishes its stage first, then stops.');
   } else if (off) {
     parts.push('Scaling is switched off for the team, so it stays at ' + (lo === 0 ? 'one copy' : 'Lowest (' + lo + ')') + '. The Scaling switch is at the top of Settings, Scaling.');
-  } else if (same) {
+  } else if (same && cs.length <= hi) {
     parts.push('rig-roll is deciding, but Lowest and Highest are both ' + lo + ', so it stays at ' + lo + '. Raise Highest to let it scale.');
   } else {
     parts.push('rig-roll is deciding.');
   }
+  if (!p && !off && cs.length > hi) parts.push(cs.length + ' run, Highest is ' + hi + ': an idle copy stops at once; a working one finishes its stage first, then stops.');
   if (mem.hold) parts.push(mem.hold.wait);
   return parts.join(' ');
 }
@@ -4790,10 +4865,10 @@ function ctxMeter(mem) {
   const figures = c.window ? k(c.tokens) + ' of ' + k(c.window) : 'No context figures yet';
   const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '') : figures;
   return h('span', { class: 'ctx-meter', style: 'display: inline-flex; align-items: center; gap: 8px; flex: none' },
-    h('span', { role: 'img', 'aria-label': label, title: label, class: 'bul', style: 'width: 64px; overflow: visible' },
+    h('span', { role: 'img', 'aria-label': label, title: label, class: 'bul', style: 'width: 56px; overflow: visible' },
       h('i', { style: 'width: ' + (c.window ? Math.min(100, c.percent || 0) : 0) + '%; background: ' + col }),
       c.window && at ? h('span', { style: 'position: absolute; top: -2px; bottom: -2px; width: 2px; left: ' + Math.min(100, at / c.window * 100) + '%; background: var(--thumb)' }) : null),
-    h('span', { class: 'mono panel-ctx', style: 'font-size: 12px; color: ' + (col === 'var(--soft)' ? 'var(--mute)' : col) }, figures));
+    h('span', { class: 'panel-ctx', style: 'font-size: 12px; color: ' + (col === 'var(--soft)' ? 'var(--mute)' : col) }, figures));
 }
 // memberAction runs compact or fresh for a member, or for one copy by its
 // own name (builder-2); a member's name alone means its first copy.
@@ -4805,7 +4880,7 @@ async function memberAction(name, what, busyText) {
 }
 // chatPane is a member's live chat, under one row that says who it is with
 // (panelWho): full is the Chat view, one centred column; board is the
-// Board's task panel, whose own two rows stand above it, so no row or chips
+// Board's task panel, whose own two rows stand above it, so no row or strip
 // here, and the feed shows only the copy on the task.
 function chatPane(mem, lk, full, board) {
   const pad = full ? 'max(16px, calc(50% - 360px))' : '16px';
@@ -4822,7 +4897,8 @@ function chatPane(mem, lk, full, board) {
     board ? null : panelWho(mem, lk, Date.now(), { pad: '16px', full }),
     board ? null : alsoLine(mem, pad),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid var(--line); background: var(--you-tint); font-size: 12px; color: var(--you)' }, mem.runsOn) : null,
-    board ? null : copyChips(mem, '24px'),
+    board ? null : holdLine(mem),
+    board ? null : copyStrip(mem),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 22px ' + pad + '; display: flex; flex-direction: column; gap: ' + (full ? 18 : 14) + 'px; min-height: 160px' },
       f.length > tail.length ? h('p', { style: 'margin: 0; font-size: 12px; color: var(--mute)' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
       tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: var(--mute)' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
@@ -6144,7 +6220,7 @@ function scaleHelp(f) {
   const idle = f.idleMinutes === undefined ? 10 : f.idleMinutes, slow = f.slowAtPercent || 80;
   return [
     'With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.',
-    'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + '. It never stops in the middle of a stage, and a seat never drops below Lowest.',
+    'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + ', or at once while more copies run than Highest. It never stops in the middle of a stage, and a seat never drops below Lowest.',
     'A fixed number switches rig-roll\'s choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.',
     'Money: past ' + slow + '% of the daily limit no extra copies start; at the limit the factory pauses and asks you.',
     'You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.'];

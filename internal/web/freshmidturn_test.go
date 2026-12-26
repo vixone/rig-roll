@@ -6,7 +6,7 @@ import "testing"
 // off; a fresh start stays on while only a compaction is asked (T-284).
 func TestAnAskedForButtonSaysSo(t *testing.T) {
 	js := chatBarJS(t) + `
-const say = (asked) => btns(draw(seat(1, { copies: [], asked }))).map((b) => text(b) + (b.props['aria-disabled'] ? ' off' : '')).join(', ');
+const say = (asked) => btns(draw(seat(1, { copies: [Object.assign({}, BUILDER.copies[0], { asked })] }))).map((b) => text(b) + (b.props['aria-disabled'] ? ' off' : '')).join(', ');
 console.log(say(''));
 console.log(say('compact'));
 console.log(say('fresh'));

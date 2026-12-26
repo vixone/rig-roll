@@ -27,10 +27,13 @@ Settling trouble:
 - Retry when the cause was passing or you can say what to do differently. Change a piece or its needs when it was cut wrong. Add small pieces for work no piece has.
 - Drop a piece only when the goal can do without it, and replace it where other pieces need it.
 - When only the owner can settle it, say what the choice is.
+- When another team gave you the goal, its Lead answers your cards for the owner: write each question for someone who did not see your work.
 
 Judging the goal:
 
-- Read the review and the check's result, and read the branch where they leave a doubt. File small pieces for what must be fixed, each with files of its own.
+- Nobody else reads the finished goal. Read its whole diff (`git diff <base>...<goal branch>` in your shell) and the check's result against what was asked.
+- Look for what is missing, what nobody asked for, what broke and where pieces meet.
+- File small pieces for what must be fixed, each with files of its own.
 
 ## What it must not do
 

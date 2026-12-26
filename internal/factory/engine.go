@@ -1646,7 +1646,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		ev = append(f.skippedEvidence(it), ev...)
-		ev = append(goalEvidence(it), ev...)
+		ev = append(f.goalEvidence(it), ev...)
 		ev = append(criteriaEvidence(r), ev...)
 		r.Conflict = nil
 		if r.MergeFrom != "" {
@@ -1792,6 +1792,7 @@ func (f *Factory) raise(it *Item, d *Decision) {
 	}
 	it.Summary = d.Question
 	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
+	f.routeUp(it, d)     // else the team that gave the work, if one did
 	f.seatCard(it)
 	f.saveItem(it)
 	f.saveState()

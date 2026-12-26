@@ -629,13 +629,15 @@ export default function (pi: any) {
 	group(
 		"team_card",
 		"Answer a card",
-		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner, with reason saying why only the owner can decide it. Cards asking the owner to approve something you asked for, your retro's proposals, and the card about unmerged branches are theirs alone; spend and link cards need the owner's leave in Settings.",
+		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner, with reason saying why only the owner can decide it. A card of a team you gave work to is yours to answer for the owner; with Yes on its plan or cap card, workers and cap change the numbers. Cards asking the owner to approve something you asked for, your retro's proposals, and the card about unmerged branches are theirs alone; spend and link cards need the owner's leave in Settings.",
 		["answer", "pass"],
 		{
 			card: str("The card, e.g. D-12"),
 			answer: { type: "string", enum: ["yes", "no", "other"], description: "answer: yes, no or other" },
 			text: opt("answer: your own words, with other"),
 			confirm: bool("answer: merge although the check failed"),
+			workers: { type: "integer", description: "answer: the number of workers on a plan card" },
+			cap: { type: "number", description: "answer: the cap in USD on a plan or cap card" },
 		},
 	);
 

@@ -222,9 +222,13 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 	if direct != nil {
 		dstName = direct.copyLabel()
 	}
+	given := func() {}
 	if ending && direct == nil && to != f.Lead() {
 		// The copy is picked here, so that its commands can be ended.
-		if direct = f.routeCopySkip(dstRole, idOf(conv), skip); direct != nil && conv != nil {
+		if direct = f.routeCopySkip(dstRole, idOf(conv), skip); direct != nil {
+			given = f.reserve(direct)
+		}
+		if direct != nil && conv != nil {
 			direct.mu.Lock()
 			direct.current = conv.ID
 			direct.mu.Unlock()
@@ -242,7 +246,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 	case direct != nil:
 		var err error
 		if ending {
-			ended, err = direct.sayEnding(msg)
+			ended, err = direct.sayEnding(msg, given)
 		} else {
 			err = direct.say(msg, "")
 		}
@@ -353,6 +357,13 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 		f.emit(Event{Kind: "msg", Member: f.def.Foreman, From: member, Text: "Question (" + d.ID + "): " + question, About: about})
 		f.queueLeadNote(about, "card", msg, "", false, nil)
 		return fmt.Sprintf("The Lead has been asked (%s on %s): auto mode is on, so it decides for the owner. The answer %s, and counts as the owner's. If your next step depends on it, end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID, comes), nil
+	}
+	if d.To == "parent" {
+		up := leadOf(d.Up)
+		f.saveItem(target)
+		f.mu.Unlock()
+		f.changed()
+		return fmt.Sprintf("%s has been asked (%s on %s): the team that gave this work answers for the owner. The answer %s, and counts as the owner's. If your next step depends on it, end your turn now and wait; do only work that is independent of the answer.", up, d.ID, target.ID, comes), nil
 	}
 	target.Blocks = append(target.Blocks, Block{Who: member, To: "you", Text: "Question for you (" + d.ID + "): " + question, At: now()})
 	f.saveItem(target)

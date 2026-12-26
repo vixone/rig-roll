@@ -11,7 +11,7 @@ func panelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := boardJS(t)
-	for _, name := range []string{"chatPane", "ctxMeter", "feedRows", "stepsBox", "attachButton", "copyChips", "copyChip", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
+	for _, name := range []string{"chatPane", "ctxMeter", "feedRows", "stepsBox", "attachButton", "chatHead", "chatDoes", "copyTask", "copyStrip", "holdLine", "showItem", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -143,8 +143,9 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 
 // The scale control lives in Settings, Members only: a seat's row opens
 // its window at its value, one at a time, and no chat pane has one. A seat's
-// chat keeps the chips of its several copies; How many copies in its More
-// menu opens Members with that seat's window open; a hold adds one line.
+// chat keeps the strip of its several copies; How many copies in its More
+// menu opens Members with that seat's window open; a copy that cannot start
+// adds one line.
 // The Lead has no such row and no editor.
 func TestTheScaleControlLivesOnlyInMembers(t *testing.T) {
 	src := pageScript(t)
@@ -166,29 +167,26 @@ for (const mem of [BUILDER, LEAD]) {
   const pane = chatPane(mem, LK, true);
   console.log(mem.name + ': ' + all(pane, (n) => n.props.class === 'scale-ctl').length + ' ' + labelled(pane, /^Copies of/).length);
 }
-const row = copyChips(BUILDER, '16px');
-console.log(text(find(row, (n) => n.props.class === 'copies-row')) + ' | ' + all(row, (n) => n.props.class === 'seat-hold').length);
+console.log(all(copyStrip(BUILDER), (n) => n.tag === 'button').map(text).join(','));
 moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').act();
 console.log(settings.join(',') + ' ' + S.settings + ' ' + S.cell + ' ' + S.seatNext);
 BUILDER.pin = { n: 3, by: 'owner' };
 console.log(moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').small);
 BUILDER.hold = { wait: 'Held: 3 is Builder\'s highest.', kind: 'highest' };
-let hold = find(copyChips(BUILDER, '16px'), (n) => n.props.class === 'seat-hold');
-console.log(text(hold) + ' ' + hold.props.style.includes('var(--you)'));
+console.log(String(holdLine(BUILDER)));
 BUILDER.hold.kind = 'failing';
-hold = find(copyChips(BUILDER, '16px'), (n) => n.props.class === 'seat-hold');
-console.log(hold.props.style.includes('var(--bad)') + ' ' + String(copyChips(LEAD, '16px')));
+console.log(text(holdLine(BUILDER)) + ' ' + String(copyStrip(LEAD)));
 `
 	want := "seat-lead:0 seat-builder:0 seat-reviewer:0\n" +
 		"seat-lead:0 seat-builder:1 seat-reviewer:0 | 4 copies now · 2 stages wait\n" +
 		"seat-lead:0 seat-builder:0 seat-reviewer:0\n" +
 		"builder: 0 1\n" +
 		"lead: 0 0\n" +
-		"All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 buildBuilder-3 · idleBuilder-4 · idle | 0\n" +
+		"All,1,2,3,4\n" +
 		"members members ms-builder builder\n" +
 		"Fixed at 3 by you\n" +
-		"Held: 3 is Builder's highest. true\n" +
-		"true null"
+		"null\n" +
+		"Held: 3 is Builder's highest. null"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

@@ -952,6 +952,14 @@ order).
 - With Scaling off (T-285) the places are the members' fixed numbers, else
   their lowest and at least one, in place of their highest; the owner's
   number can lower that and not raise it.
+- Lowering a number drains the member (T-315). One rule says how many copies
+  it may run now, its fixed number, else its lowest and at least one with
+  Scaling off, else its highest, for the scaling loop, the choice of a copy
+  and the start of new tasks. While it runs more, idle copies stop at once,
+  the highest-numbered first; a working one is never cut, gets no new stage
+  or message once that many others are at work, and stops when it is done. The
+  Lead's split rules (T-280) still count a member fixed below its highest at
+  its highest, so that fixing a number does not start the Lead's Pi again.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout.
@@ -1096,9 +1104,10 @@ mission-vuhq.40.
    loaded. As a second guard, members also get `PI_AUTO_HANDOVER_ENABLED=0`:
    the check in .40 showed auto-handover runs in RPC mode and replaces the
    session with a random id.
-4. **On the page.** The row above a member's chat shows the context in
-   figures ("12k of 1M") beside a bar with a mark where the fresh start
-   comes, in the warm colour from 80% of the limit and red at the limit (6.3).
+4. **On the page.** The row above a member's chat shows the context of the
+   copy it names, in figures ("12k of 1M") beside a bar with a mark where the
+   fresh start comes, in the warm colour from 80% of the limit and red at the
+   limit (6.3). With *All* copies picked, or none running, it shows none.
    Two buttons stand in that row: **Compact** (RPC `compact`) and **Fresh
    start** (handover note, then a new session as in point 2). On an idle
    member they act at once. On a working one the request is kept with the
@@ -1539,10 +1548,10 @@ cannot be handed over.
    has no result, phone news, send or merged count of its own: the goal
    has them once. How pieces merge and how the goal ends is in 8.7.
 5. When every piece is on the branch, rig-roll brings the owner's branch
-   into it and runs the full check, the Reviewer reads the goal's changes
-   once, the Lead judges once and writes the report, and one merge card
-   asks the owner; a goal that was handed over has no merge card here and
-   goes back instead (8.3). A goal is never moved by hand into a stage or into
+   into it and runs the full check, where the team has a review stage its
+   Reviewer reads the goal's changes once, the Lead judges once and writes
+   the report, and one merge card asks the owner; a goal that was handed
+   over has no merge card here and goes back instead (8.3). A goal is never moved by hand into a stage or into
    Merging. A team that is not a git project has no goal branch: its pieces
    go the road of other tasks, and the goal ends when all are done, with a
    report of rig-roll's own.
@@ -1634,17 +1643,29 @@ owner when a card of its own or of a piece does.
 The goal's page shows, in place of "Waits for", one sentence on why it
 waits, stands or runs fewer workers (else, once the pieces are all in or the
 goal is stopped, the goal's line) and every piece:
-waiting, working, done, in trouble or dropped, with its worker, what it
-needs and its cost over every try. The sentence is the question of the
+waiting, working, waiting for its check, being checked, waiting to be merged,
+done, in trouble or dropped, with its worker, what it
+needs and its cost over every try. "Working" means a copy is on the piece;
+while rig-roll checks or merges it the row names no worker. The sentence is the question of the
 goal's card, else of a piece's, else the line of its limit. Dropped pieces
 count in neither figure. A piece that is a task opens on a click and names
 its goal under "Part of". The goal's buttons are "Stop goal" while it is
 under way and "Continue" once it is stopped. A goal with no card to answer
 opens at its top, not at its latest block as other tasks do.
 
+**Why workers wait (T-326).** The code is `goalhold.go`. While a goal is
+under way, a piece waits and fewer Workers are at work on it than it may
+have, its page says so under "3 of 20 done", in the usual colour: "1 of 6
+workers at work. 51 pieces wait for T-13, The catalogue of junk types, which
+is being checked." "Of 6" is the smaller of the goal's own number and what
+the Worker seat may run. The piece named is the unfinished one that holds up
+the most others, through other pieces too; its id opens it. When none holds
+another up, only the numbers show. The sentence of a card or a limit takes
+the line's place.
+
 **The Swarm crew (step 8).** A swarm crew is a team for one big goal: its
 Lead cuts the goal into pieces that edit different files, up to ten Workers
-build the pieces side by side, and a Reviewer reads the whole result once.
+build the pieces side by side, and the Lead judges the finished goal.
 It has been tried only with a stand-in model.
 
 - **What you send:** one goal in words, on a git project.
@@ -1661,19 +1682,22 @@ It has been tried only with a stand-in model.
   *Continue* goes on.
 - **Linking it to your team:** press *Make a crew* on your team's card, pick
   *Swarm crew*, and tell your Lead "give this goal to the crew". It goes
-  without a card, and the plan card asks you in the crew. There is no
+  without a card; the crew's cards, its plan card first, go to your Lead
+  (8.3, "Cards of a team that was given work"). There is no
   merge card in the crew: the work comes back to your team as one branch,
   which your team reviews, checks and asks you to merge. Taking the task back
   stops it.
 
 As built: template `swarm` (`templates/swarm`), "Swarm
-crew": a Lead (tier strong) that splits, settles trouble and judges, a Worker
-that runs as 1 to 10 copies, and a Reviewer that reads the whole goal once,
-with `x-rig-roll.goals: true` and `auto: true`. It names no models, so Workers get the model
+crew": a Lead (tier strong) that splits, settles trouble and judges, and a
+Worker that runs as 1 to 10 copies, with one stage, `work`, and
+`x-rig-roll.goals: true` and `auto: true`. With no Reviewer, the Lead's prompt
+has it read the goal's whole diff and the check's result against what was
+asked. It names no models, so Workers get the model
 the Starter team's Builder gets. The Lead's prompt holds the rules of a
 split: groundwork first, one owner for each file, shared documents in one
 last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
-daily limit of $150 and a team cap of 12, so that all its copies fit: the
+daily limit of $150 and a team cap of 11, so that all its copies fit: the
 usual $10 would stop a swarm in about 15 minutes. The New factory window and
 the builder's card say so before the team is made. The limit is kept in
 rig-roll by the template's id (`internal/hub/templatelimit.go`) and not in
@@ -1757,6 +1781,11 @@ under an open task.
   stopped, the message continues it; a done task stays done.
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
+- A message about a task for a seat goes to the copy on that task; while
+  every copy is busy it waits for the first that is free. The copy picked is
+  held for it until its Pi has the words (`internal/factory/reserve.go`): no
+  other such message and no other task's stage takes it or moves it off the
+  session, and it is not stopped.
 - The owner's paired phone writes to a team's Lead in the same way (8.11).
 
 ## 6. The page and the server interface
@@ -1998,14 +2027,22 @@ with their diffs, then the answers. The buttons say what they do ("Merge into
 main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
 (5.2). No key answers a card.
 
-**Chat.** One member's session in the same column. The line over it names the
-member or copy with its task, stage and time, the short model, and how full its
-context is, with a mark where the member's fresh start comes. On its right are *Compact*
-and *Fresh start* and More: Change model, How many copies (Settings, Members,
-with that seat in view; T-112), and Settings for the member. The copies stand
-as chips when two or more run. Under it, only when there is something to say:
-that no copy runs and one starts when work comes, what holds the seat, or that
-the member runs on another model. Finished steps in a row fold into one line; a
+**Chat.** One member's session in the same column. The row over it has two
+lines beside the ring: the copy's name, and under it a dot (green at work) with
+the task it is on, by id and name, which opens on a click; then the short model
+and thinking, which give way first when room is short (T-319). Without a task
+the line says it in words; with no copy running, "None runs now. One starts when
+work comes." or that the seat is off. On its right are the copy's context, with
+a mark where the member's fresh start comes, *Compact*, *Fresh start* and More:
+Change model, How many copies (Settings, Members, with that seat in view;
+T-112), and Settings for the member. With two or more copies a strip under the
+row has *All* and a number with a dot for each; a number's tooltip and label
+name the copy and its task, and a click shows only that copy's work. With *All*
+picked there is no context, *Compact* or *Fresh start*. Under 560 px those two
+buttons are only in More. A line of its own comes when a copy cannot start, in
+red, or when the member runs on another model; work that only waits says
+nothing here (Settings and the line show it).
+Finished steps in a row fold into one line; a
 step that runs or failed stays in sight. The box holds Send, Steer and Stop,
 Attach, and `@` to reach a member. A message that waits for a free copy shows
 "Send to Builder-1 now".
@@ -2240,7 +2277,9 @@ on the mission.
   wins and the later one is refused ("This was already answered by …").
   The Lead's own questions, spend-limit cards and every card with auto
   mode off go to the owner. Switching auto mode off hands the Lead's open
-  cards to the owner.
+  cards to the owner. All of this is within one team: where another team
+  gave the work, what would reach the owner goes to that team's Lead first
+  (8.3, T-311).
 - Cards rig-roll makes itself, in auto mode: gates are skipped, route
   cards are answered by auto mode, visit-limit and talk cards too up to
   its limit, and a merge card only when its check passed and the owner's
@@ -2648,11 +2687,12 @@ the card where the owner starts to the card where he ends.
     ask to merge: what is left uncommitted is committed, and nothing is merged,
     no card raised and no link fired (`Ended: handed-back`).
   - **A goal there** (a team with goals, such as a Swarm crew) is split, built,
-    checked and reviewed as any goal (5.1), from the handed branch. Its plan
-    card, and a card about pieces or its cap, ask the owner in their team;
-    while one waits, the task here says "a card there waits for your answer".
-    At its end the goal's branch goes back with the Lead's report, the dropped
-    pieces in it, and the pieces' branches that are in it are deleted there. A
+    checked and, with a review stage, reviewed as any goal (5.1), from the
+    handed branch. Its plan card, and a card about pieces or its cap, go to
+    this team's Lead (below); while one waits, the task here says "a card
+    there waits on your Lead", and "waits for your answer" once the Lead
+    passed it on. At its end the goal's branch goes back with the Lead's
+    report, the dropped pieces in it, and the pieces' branches that are in it are deleted there. A
     stop or take back here stops the goal and its pieces
     (`internal/factory/goalhanded.go`).
   - **Back** their branch is fetched into this task's own branch, their report
@@ -2667,6 +2707,35 @@ the card where the owner starts to the card where he ends.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
   - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
     team on a clone of its folder, with *Ask me first* off.
+  - **Cards of a team that was given work (T-311).** The team that gave the
+    work (the parent) answers for the owner. A card that would wait on the
+    owner goes to the parent's Lead instead: for a linked team, the cards
+    about work handed to it, pieces of its goal included; for a crew, every
+    card. Where this design says only the owner answers a card, the parent's
+    Lead stands in the owner's place. The team's own Lead still has its turn
+    first in auto mode. A team with no parent is as before.
+    - There the card says "waiting on A's Lead" (`To: "parent"`); the owner
+      can still answer it, and the first answer wins.
+    - Here the hub keeps a copy (kind `crew`) on an item of the handed task,
+      or a team item, held for the Lead, who gets a turn of its own with the
+      question, the facts and, for money, what was spent and the limits. It
+      answers with `team_card` (yes, no, other; workers and cap on a plan or
+      cap card), and the answer takes effect there as the owner's; the card
+      says "Answered by A's Lead". A turn that ends without an answer comes
+      once more, then the card goes to the owner.
+    - These cards are not sent to the phone, not counted in "Waiting on you"
+      and make no notification. `team_card pass` with a reason makes the copy
+      a card of the parent that waits on the owner.
+    - Yes stays the owner's for what reaches past the asking team: links,
+      deleting unmerged branches, a merge that is also sent to a git address,
+      a refused send or new commits on both sides, and every approval but
+      money, auto mode, a definition update and criteria. The parent's Lead
+      may say No.
+    - The hub's loop (`internal/hub/cardsup.go`) acts on what both teams
+      saved (`internal/factory/parentcards.go`), so a restart asks nothing
+      twice. When the parent cannot take a card (removed, held, not open, no
+      Lead, or no link), it goes to the owner and stays theirs. One level
+      only: a passed card never goes on to a parent's parent.
 
 ### 8.4 Slice 5: schedules
 
@@ -3110,8 +3179,9 @@ the worktree is gone after the merge and the branch remains.
   (5.1; Continue allows one more round). A piece with no commits ends as nothing built. A fix piece
   and a team without a check command run no check.
 - The goal's end: the step `goalsync` merges the owner's branch into the
-  goal's and runs the full check. Then the review stage reads the goal's
-  changes, the Lead judges and reports, and the merge card is raised.
+  goal's and runs the full check. Then the review stage, where the team has
+  one, reads the goal's changes, the Lead judges and reports, and the merge
+  card is raised.
 - A clash or a failed check files a fix piece without a turn of the Lead,
   with the clashing files or the check's output. The one for a clash starts
   with the merge of the owner's branch under way for its Builder. A fix
@@ -3122,9 +3192,10 @@ the worktree is gone after the merge and the branch remains.
   keeps its branch, Other becomes one more piece. Only the owner answers it.
   Git cannot merge a clash, so then Yes is one more fix piece instead.
 - A failed end clears the earlier report and marks: a merge card after it
-  says that the review and the report were skipped.
-- What the review finds becomes new pieces, filed with `goal_split` in the
-  Lead's report turn, for two rounds at most; then the same card asks, after
+  says that the report, and the review where there is one, were skipped.
+- What the review finds, or the Lead where there is none, becomes new pieces,
+  filed with `goal_split` in the Lead's report turn, for two rounds at most;
+  then the same card asks, after
   the Lead's report.
 - Other on the merge card ("Send back") becomes one more piece with those
   words, and the goal ends again. The Lead reads them when it judges.

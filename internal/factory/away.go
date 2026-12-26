@@ -112,7 +112,7 @@ func (f *Factory) reportOf(it *Item, merged bool) string {
 		report = it.Summary
 	}
 	if it.Goal != nil {
-		report = goalHandedReport(it)
+		report = f.goalHandedReport(it)
 	}
 	if report = forOthers(report, len(it.Run.Criteria) > 0, merged); report == "" {
 		report = it.Summary
@@ -401,6 +401,7 @@ func (f *Factory) HandedTask(key string) string {
 type Theirs struct {
 	At, LaneName, Ended, Summary, Nothing, Branch, Report string
 	Asks                                                  bool // a card there waits on the owner
+	AsksUp                                                bool // one waits on this team's Lead (parentcards.go)
 }
 
 // TheirTask reads the task of a hand-over.
@@ -411,7 +412,7 @@ func (f *Factory) TheirTask(id, key string) (Theirs, bool) {
 	if it == nil || it.Run == nil || it.Origin == nil || it.Origin.Key != key {
 		return Theirs{}, false
 	}
-	t := Theirs{At: it.Lane, LaneName: f.laneName(it.Lane), Ended: it.Ended, Summary: firstLine(it.Summary), Nothing: it.Run.Nothing, Branch: it.Branch, Asks: f.asksOwner(it)}
+	t := Theirs{At: it.Lane, LaneName: f.laneName(it.Lane), Ended: it.Ended, Summary: firstLine(it.Summary), Nothing: it.Run.Nothing, Branch: it.Branch, Asks: f.asksOwner(it), AsksUp: f.asksUp(it)}
 	if it.Ended == EndHandedBack {
 		t.Report = f.reportOf(it, false)
 	}

@@ -62,8 +62,8 @@ func startsWith(t *testing.T, f *factory.Factory, swarm bool) {
 	if got != limit {
 		t.Errorf("%s: daily limit %v, want %v", f.Name, got, limit)
 	}
-	if swarm && (cfg.TeamCap == nil || *cfg.TeamCap != 12) {
-		t.Errorf("%s: team cap %v, want 12", f.Name, cfg.TeamCap)
+	if swarm && (cfg.TeamCap == nil || *cfg.TeamCap != 11) {
+		t.Errorf("%s: team cap %v, want 11", f.Name, cfg.TeamCap)
 	}
 }
 
@@ -90,7 +90,7 @@ func TestOnlyTheSwarmTemplateStartsWithAHigherLimit(t *testing.T) {
 		t.Errorf("notes %q", out.Notes)
 	}
 	def := h.Factory(out.ID).Def()
-	if w := def.Workers["worker"]; len(def.Workers) != 3 || w.Lowest != 1 || w.Highest != 10 || !def.Goals {
+	if w := def.Workers["worker"]; len(def.Workers) != 2 || w.Lowest != 1 || w.Highest != 10 || !def.Goals {
 		t.Errorf("members %d, worker %d to %d, goals %v", len(def.Workers), w.Lowest, w.Highest, def.Goals)
 	}
 
@@ -136,12 +136,37 @@ func TestOnlyTheSwarmTemplateStartsWithAHigherLimit(t *testing.T) {
 	startsWith(t, h.Factory(out.ID), false)
 }
 
+// promptsWith are the prompts in the stand-in's log that hold text.
+func promptsWith(log, text string) (out []string) {
+	b, _ := os.ReadFile(log)
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.Contains(line, `"type":"prompt"`) && strings.Contains(line, text) {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+// noReviewTurn fails unless the Lead judged the goal once, was told of no
+// review there, and no review stage ran.
+func noReviewTurn(t *testing.T, log string) {
+	t.Helper()
+	judged := promptsWith(log, "Then judge each criterion")
+	// A handed goal's request says what the giving team does with the branch
+	// (handed.go): that is the other team's review, not one of this goal.
+	if len(judged) != 1 || strings.Contains(strings.ToLower(strings.Replace(judged[0], "they review, check and merge it", "", 1)), "review") {
+		t.Errorf("%d report turns: %v", len(judged), judged)
+	}
+	if n := len(promptsWith(log, `Stage \"review\"`)); n != 0 {
+		t.Errorf("%d review turns", n)
+	}
+}
+
 // swarmRules are the stand-in's turns for a goal of four pieces, p4 needing
 // p1. The split turn waits for split, p1 to p3 for build.
 func swarmRules(split, build pitest.Gate) []pitest.Rule {
 	rules := []pitest.Rule{
 		{Match: "Split it into pieces", Reply: "Filed.", Until: split.File},
-		{Match: "Read the whole goal once, as someone", Reply: "Nothing is wrong."},
 		{Match: "Then judge each criterion", Reply: "Report: the four parts are built.\n1: met – seen.\n2: met – seen.\n3: met – seen.\n4: met – seen."},
 	}
 	for i := 4; i >= 1; i-- {
@@ -236,18 +261,52 @@ func hasParts(t *testing.T, dir, ref string) {
 
 func TestAGoalGivenToASwarmCrewGoesToOneMergeCardAndTheMerge(t *testing.T) {
 	split, build := pitest.NewGate(t), pitest.NewGate(t)
-	pitest.Use(t, swarmRules(split, build)...)
+	report := pitest.NewGate(t)
+	rules := swarmRules(split, build)
+	rules[1].Until = report.File // the Lead's report turn
+	log := pitest.Use(t, rules...)
 	h := swarmHub(t, swarmOptions(t.TempDir()))
 	out, err := h.Create(CreateRequest{Name: "Swarm", Project: repo(t), Template: "swarm"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := h.Factory(out.ID)
+	if s := f.Def().Blueprint.Root.Stages; len(s) != 1 || s[0].Name != "work" || len(s[0].To) != 1 || s[0].To[0].Stage != "end" {
+		t.Fatalf("stages %v", s)
+	}
+	// The check notes which of the goal's parts each of its runs saw.
+	ran := filepath.Join(t.TempDir(), "ran")
+	check := "echo $(ls p*.txt) >>'" + ran + "'"
+	if err := f.PatchConfig(factory.ConfigPatch{Check: &check}); err != nil {
+		t.Fatal(err)
+	}
 	f.Say("lead", "Build the whole thing", "")
 	yes(t, f, fileSplit(t, f, split))
 	atWorkSideBySide(t, f)
+	runsBefore, _ := os.ReadFile(ran)
 	build.Open()
+	waitFor(t, "the Lead's report turn", func() bool { return len(promptsWith(log, "Then judge each criterion")) == 1 })
+	after, _ := os.ReadFile(ran)
+	// p4's own check and the goal's saw all four parts; the goal's is last.
+	if n := strings.Count(string(after)[len(runsBefore):], "p1.txt p2.txt p3.txt p4.txt\n"); n < 2 {
+		t.Errorf("checks before the report: %q", after)
+	}
+	for _, d := range item(t, f, "T-1").Decisions {
+		if d.Kind == "merge" {
+			t.Error("a merge card before the Lead judged")
+		}
+	}
+	report.Open()
 	card := cardOf(t, f, "T-1", "merge")
+	for _, d := range item(t, f, "T-1").Decisions {
+		if d.ID == card && (d.Check == nil || !d.Check.OK || d.Check.Command != check) {
+			t.Errorf("the card's check %+v", d.Check)
+		}
+	}
+	if r := item(t, f, "T-1").Report; !strings.HasPrefix(r, "Report: the four parts are built.") {
+		t.Errorf("report %q", r)
+	}
+	noReviewTurn(t, log)
 	yes(t, f, card)
 	waitFor(t, "the merge", func() bool { return item(t, f, "T-1").Ended == factory.EndMerged })
 	hasParts(t, f.Project, "HEAD")
@@ -270,12 +329,15 @@ type givingTeam struct {
 	a, crew      *factory.Factory
 	id           string
 	split, build pitest.Gate
+	lead         pitest.Gate // holds A's Lead at its turn on a card of the crew
+	log          string
 }
 
 func handGoal(t *testing.T) *givingTeam {
 	t.Helper()
-	g := &givingTeam{t: t, split: pitest.NewGate(t), build: pitest.NewGate(t)}
-	pitest.Use(t, swarmRules(g.split, g.build)...)
+	g := &givingTeam{t: t, split: pitest.NewGate(t), build: pitest.NewGate(t), lead: pitest.NewGate(t)}
+	lead := pitest.Rule{Match: "a team you gave work to", Until: g.lead.File}
+	g.log = pitest.Use(t, append([]pitest.Rule{lead}, swarmRules(g.split, g.build)...)...)
 	g.h = swarmHub(t, swarmOptions(t.TempDir()))
 	if _, err := g.h.Create(CreateRequest{Name: "A", Project: repo(t), Template: "workers"}); err != nil {
 		t.Fatal(err)
@@ -309,11 +371,12 @@ func (g *givingTeam) says(words string) {
 func (g *givingTeam) planned() {
 	g.t.Helper()
 	card := fileSplit(g.t, g.crew, g.split)
-	g.says("waits for your answer")
+	g.says("waits on your Lead") // the plan goes to A's Lead; the owner answers it first
 	yes(g.t, g.crew, card)
+	g.lead.Open()
 	atWorkSideBySide(g.t, g.crew)
 	g.says("With Crew as T-1: ")
-	if s := item(g.t, g.a, g.id).Summary; strings.Contains(s, "waits for your answer") {
+	if s := item(g.t, g.a, g.id).Summary; strings.Contains(s, "waits on your Lead") {
 		g.t.Errorf("after the Yes A's task says %q", s)
 	}
 }
@@ -331,6 +394,10 @@ func (g *givingTeam) merged() {
 		g.t.Errorf("merged in the crew: %s", got)
 	}
 	hasParts(g.t, g.a.Project, item(g.t, g.a, g.id).Branch)
+	if !slices.ContainsFunc(item(g.t, g.a, g.id).Blocks, func(b factory.Block) bool { return strings.Contains(b.Text, "Report: the four parts are built.") }) {
+		g.t.Error("the goal came back without its report")
+	}
+	noReviewTurn(g.t, g.log)
 	yes(g.t, g.a, card)
 	waitFor(g.t, "A's merge", func() bool { return item(g.t, g.a, g.id).Ended == factory.EndMerged })
 	hasParts(g.t, g.a.Project, "HEAD")

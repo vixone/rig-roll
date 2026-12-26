@@ -158,7 +158,7 @@ type Block struct {
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID     string   `json:"id"`
-	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches | look | schedule
+	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches | look | schedule | crew
 	From   string   `json:"from,omitempty"`   // ask: the role whose copy asked; fold: the near-copy
 	Into   string   `json:"into,omitempty"`   // fold: the role it would become a copy of
 	Listed []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about; look: the Backlog's tasks
@@ -181,7 +181,8 @@ type Decision struct {
 	// Failed marks a merge card opened because git refused the merge
 	// (mergefail.go): Yes tries again, Other sends it back to the Builder.
 	Failed bool `json:"failed,omitempty"`
-	// To is "lead" while the Lead holds a card in auto mode: a member's
+	// To is "parent" while the Lead of the team that gave the work has it,
+	// and "lead" while the Lead holds a card in auto mode: a member's
 	// question, or a card rig-roll could not answer by itself that the Lead
 	// may (cardturn.go); empty when the card waits on the owner.
 	To string `json:"to,omitempty"`
@@ -219,6 +220,15 @@ type Decision struct {
 	Asked string `json:"asked,omitempty"`
 	// Plan are the numbers a plan card shows (goal.go).
 	Plan *PlanNumbers `json:"plan,omitempty"`
+	// Routed: the card went to a parent once; Up names that team while To
+	// is "parent"; ByName is another team's Lead that answered; Crew the
+	// card a card of kind crew stands for (parentcards.go).
+	Routed bool   `json:"routed,omitempty"`
+	Up     string `json:"up,omitempty"`
+	ByName string `json:"byName,omitempty"`
+	// Relayed: that Lead passed the card on, so the owner answers its copy.
+	Relayed bool      `json:"relayed,omitempty"`
+	Crew    *CrewCard `json:"crew,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.
@@ -231,8 +241,10 @@ type ItemSummary struct {
 	Summary string `json:"summary"`
 	Parent  string `json:"parent"`
 	Updated string `json:"updated"`
-	// Wait is "lead" when the item's open card waits on the Lead.
+	// Wait is "lead" when the item's open card waits on the Lead, "parent"
+	// when on another team's.
 	Wait string `json:"wait,omitempty"`
+	Up   string `json:"up,omitempty"` // that team's name
 	// Queue is the task's place in line, from 1; 0 when it is not waiting.
 	Queue int `json:"queue,omitempty"`
 	// Phase, Place and PlaceText say where an open task stands, in the
@@ -269,9 +281,9 @@ type ItemSummary struct {
 
 func (it *Item) summary() *ItemSummary {
 	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended, Schedule: it.Schedule}
-	if d := it.pending(); d != nil && d.To == "lead" && it.ownerPending() == nil {
+	if d := it.pending(); d != nil && d.To != "" && !d.Relayed && it.ownerPending() == nil {
 		// Only when no card waits on the owner: "Waiting on you" wins.
-		s.Wait = "lead"
+		s.Wait, s.Up = d.To, d.Up
 	}
 	return s
 }
@@ -339,6 +351,11 @@ func (f *Factory) saveItem(it *Item) {
 	}
 	it.Updated = now()
 	it.Format = FileFormat
+	for _, d := range it.Decisions {
+		if f.routeUp(it, d) && runKinds[d.Kind] { // parentcards.go
+			f.seatCard(it)
+		}
+	}
 	f.refresh(it)
 	if f.shut {
 		return // closed: the factory's files are no longer written
@@ -964,9 +981,12 @@ func (f *Factory) answeredBy(d *Decision, by string) error {
 	default:
 		if d.Auto {
 			who = "auto mode"
-		} else if by == "lead" {
+		} else if by == "lead" || strings.HasPrefix(by, "up:") {
 			who = "the owner"
 		}
+	}
+	if d.ByName != "" {
+		who = d.ByName
 	}
 	return errors.New("This was already answered by " + who + ".")
 }
@@ -1015,13 +1035,22 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		return "", errors.New("Say why the owner must decide this: hand a card on only with a reason.")
 	}
 	d.To, d.Passed, d.Reason = "", true, reason
-	said := f.named("The Lead passed this question on to you (") + d.ID + "): " + d.Question
+	// Work another team gave goes to its Lead first (parentcards.go).
+	up := f.upFor(it, d)
+	whom, handed := "you", f.named("The Lead handed this to you: ")
+	if up.ID != "" {
+		whom, handed = leadOf(up.Name), "The Lead of "+f.Name+" handed this on: "
+	}
+	said := f.named("The Lead passed this question on to ") + whom + " (" + d.ID + "): " + d.Question
 	if reason != "" {
-		d.Evidence = append([]string{f.named("The Lead handed this to you: ") + reason + "."}, d.Evidence...)
-		said = f.named("The Lead handed ") + d.ID + " to you: " + reason + "."
+		d.Evidence = append([]string{handed + reason + "."}, d.Evidence...)
+		said = f.named("The Lead handed ") + d.ID + " to " + whom + ": " + reason + "."
 	}
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: said, At: now()})
 	it.Summary = d.Question
+	if up.ID != "" {
+		f.sendUp(it, d, up)
+	}
 	if runKinds[d.Kind] {
 		d.Gen = 0 // the hand-on is the card's own move
 		f.seatCard(it)
@@ -1032,8 +1061,11 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	if d.Kind != "ask" {
 		about, id := it.ID, d.ID
 		f.mu.Unlock()
-		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: f.Named("The Lead handed ") + id + " on " + about + " to you: " + reason + "."})
+		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: f.Named("The Lead handed ") + id + " on " + about + " to " + whom + ": " + reason + "."})
 		f.changed()
+		if up.ID != "" {
+			return "Handed " + id + " on with your reason to " + whom + ", who answers it for the owner. It waits on them now.", nil
+		}
 		return "Handed " + id + " to the owner with your reason. It waits on them now.", nil
 	}
 	asker := f.roleOf(d.From)
@@ -1047,12 +1079,16 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	}
 	f.free.Broadcast() // the waiting stage says who must answer now
 	f.mu.Unlock()
-	if asker != "" {
-		go f.deliver(asker, task, "["+about+"] "+f.Named("The Lead passed your question ")+id+" on to the owner. Their answer comes to you as a message.", "", nil)
+	to := "the owner"
+	if up.ID != "" {
+		to = whom
 	}
-	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: f.Named("The Lead passed ") + id + " on " + about + " to you."})
+	if asker != "" {
+		go f.deliver(asker, task, "["+about+"] "+f.Named("The Lead passed your question ")+id+" on to "+to+". Their answer comes to you as a message.", "", nil)
+	}
+	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: f.Named("The Lead passed ") + id + " on " + about + " to " + whom + "."})
 	f.changed()
-	return "Passed " + id + " on to the owner.", nil
+	return "Passed " + id + " on to " + to + ".", nil
 }
 
 // answer records an answer on a card: by is "you" for the owner, "lead" for
@@ -1102,6 +1138,27 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	heldByLead := d.To == "lead"
+	if d.Kind == "crew" {
+		// The other team takes the answer first, then it is recorded here
+		// (parentcards.go).
+		if d.doing || f.opt.OnCrewAnswer == nil {
+			f.mu.Unlock()
+			return errors.New("The answer to this card is being carried out now.")
+		}
+		d.doing = true
+		c, lead := *d.Crew, ""
+		if by == "lead" {
+			lead = leadOf(f.Name)
+		}
+		f.mu.Unlock()
+		err := f.opt.OnCrewAnswer(c, answer, text, confirm, lead, plan...)
+		f.mu.Lock()
+		d.doing = false
+		if err != nil {
+			f.mu.Unlock()
+			return err
+		}
+	}
 	if d.Kind == "cap" {
 		var err error
 		if answer == "other" {
@@ -1227,6 +1284,11 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	d.Answer, d.Text, d.AnsweredAt, d.By, d.To = answer, text, now(), by, ""
+	// A parent's Lead answers as the owner would; only the words differ.
+	upName, up := strings.CutPrefix(by, "up:")
+	if up {
+		d.By, d.ByName = "you", upName
+	}
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
 	if d.Kind == "retro" && answer == "no" && text != "" {
 		said = "No. " + text
@@ -1235,14 +1297,17 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	if d.Kind == "ask" && d.From != "" {
 		to = d.From
 	}
-	who, whoName, summary := "you", "The owner", "You answered: "
+	who, whoName, summary, line := "you", "The owner", "You answered: ", "Decision: "
 	if by == "lead" {
 		who, whoName, summary = f.def.Foreman, f.named("The Lead"), f.named("The Lead answered: ")
+	}
+	if up {
+		who, whoName, summary, line = "rig-roll", upName, upName+" answered: ", upName+" answered: "
 	}
 	if d.Kind == "link" {
 		to = "you"
 	}
-	it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: "Decision: " + said, At: now()})
+	it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: line + said, At: now()})
 	if d.Kind != "link" {
 		// A link card waits on a task that may be done: it keeps its state.
 		f.setState(it, "open")
@@ -1256,7 +1321,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	case "approve":
 		f.setState(it, "done")
 		d.Used = true
-		deliver = f.approved(it.ID, d.ID, d.Action, d.Args, d.Question, answer, text)
+		deliver = f.approved(it.ID, d.ID, d.Action, d.Args, d.Question, answer, text, whoName)
 	case "fold":
 		f.setState(it, "done")
 		deliver = foldDo
@@ -1265,7 +1330,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		d.Used = true
 		it.Summary = d.Result
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Result, At: now()})
-	case "damaged", "schedule":
+	case "damaged", "schedule", "crew":
 		f.setState(it, "done") // any answer closes it (damaged.go)
 		d.Used = true
 	case "link":
@@ -1316,7 +1381,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		if answer == "other" {
 			if lead := f.member(f.def.Foreman); lead != nil {
 				about, msg := it.ID, text
-				deliver = func() { f.queueLeadNote(about, "owner", "["+about+"] The owner says: "+msg, about, true, nil) }
+				deliver = func() { f.queueLeadNote(about, "owner", "["+about+"] "+whoName+" says: "+msg, about, true, nil) }
 			}
 		}
 	case "pieces":
@@ -1337,7 +1402,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			case answer == "yes" && d.Resume == "start":
 				f.freshStart(it, "The owner started this task again after its folder or branch was lost.")
 			case answer == "other":
-				it.Run.Notes = append(it.Run.Notes, "The owner said: "+text)
+				it.Run.Notes = append(it.Run.Notes, whoName+" said: "+text)
 			}
 			if answer == "no" {
 				break
@@ -1383,6 +1448,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	note := "You answered "
 	if by == "lead" {
 		note = f.Named("The Lead answered ")
+	}
+	if up {
+		note = upName + " answered "
 	}
 	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: note + d.ID + " on " + it.ID + ": " + said})
 	f.wakeEngine()
@@ -1501,7 +1569,7 @@ type MemberInfo struct {
 // copyInfo describes one copy. Call with f.mu held.
 func (f *Factory) copyInfo(m *Member) CopyInfo {
 	m.mu.Lock()
-	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy]}
+	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy], Context: m.ctx}
 	asks := ""
 	if it := f.items[c.Task]; it != nil && it.Run != nil {
 		c.Stage = it.Run.Stage
@@ -1914,7 +1982,11 @@ func (f *Factory) Summary() Summary {
 				}
 			}
 			if last != nil {
-				s.Activity = fmt.Sprintf("Last: %s %q, %s", last.ID, last.Title, strings.ToLower(stateWord(last.State)))
+				word := strings.ToLower(stateWord(last.State))
+				if up := f.waitsUp(last); up != "" {
+					word = "waiting on " + up + "."
+				}
+				s.Activity = fmt.Sprintf("Last: %s %q, %s", last.ID, last.Title, word)
 			}
 		}
 	}
