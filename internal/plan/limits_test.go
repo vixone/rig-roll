@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -185,15 +186,16 @@ const codexBody = `{"plan_type":"pro","rate_limit":{
 
 func TestBothAddressesAreRead(t *testing.T) {
 	s, now := open(t, oauth(t0.Add(48*time.Hour)))
-	calls := map[string]int{}
+	// Both addresses are asked at once, so the counts are atomic.
+	var askedA, askedC atomic.Int32
 	s.AnthropicURL = serve(t, 200, anthropicBody, func(r *http.Request) {
-		calls["a"]++
+		askedA.Add(1)
 		if r.Header.Get("Authorization") != "Bearer "+token || r.Header.Get("anthropic-beta") != "oauth-2025-04-20" || r.Header.Get("User-Agent") != "rig-roll" {
 			t.Errorf("anthropic was asked with %v", r.Header)
 		}
 	})
 	s.CodexURL = serve(t, 200, codexBody, func(r *http.Request) {
-		calls["c"]++
+		askedC.Add(1)
 		if r.Header.Get("Authorization") != "Bearer "+token || r.Header.Get("chatgpt-account-id") != "acc-1" {
 			t.Errorf("chatgpt was asked with %v", r.Header)
 		}
@@ -212,13 +214,13 @@ func TestBothAddressesAreRead(t *testing.T) {
 	// Fresh figures are not asked for again, stale ones are.
 	*now = t0.Add(4 * time.Minute)
 	s.Refresh(context.Background())
-	if calls["a"] != 1 || calls["c"] != 1 {
-		t.Errorf("asked again while fresh: %v", calls)
+	if askedA.Load() != 1 || askedC.Load() != 1 {
+		t.Errorf("asked again while fresh: anthropic %d, chatgpt %d", askedA.Load(), askedC.Load())
 	}
 	*now = t0.Add(6 * time.Minute)
 	s.Refresh(context.Background())
-	if calls["a"] != 2 || calls["c"] != 2 {
-		t.Errorf("not asked when old: %v", calls)
+	if askedA.Load() != 2 || askedC.Load() != 2 {
+		t.Errorf("not asked when old: anthropic %d, chatgpt %d", askedA.Load(), askedC.Load())
 	}
 	// Only the numbers are kept.
 	b, err := os.ReadFile(s.file)
@@ -260,11 +262,11 @@ func TestAFailedRequestIsSaidAndTriedOnceInFiveMinutes(t *testing.T) {
 		},
 	} {
 		s, now := open(t, oauth(t0.Add(time.Hour)))
-		calls := 0
-		s.AnthropicURL = url(func(*http.Request) { calls++ })
+		var calls atomic.Int32 // no answer orders a timed-out handler before the test
+		s.AnthropicURL = url(func(*http.Request) { calls.Add(1) })
 		if name == "redirect" {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
+				calls.Add(1)
 				http.Redirect(w, r, elsewhere, http.StatusFound)
 			}))
 			t.Cleanup(srv.Close)
@@ -277,8 +279,8 @@ func TestAFailedRequestIsSaidAndTriedOnceInFiveMinutes(t *testing.T) {
 		}
 		*now = t0.Add(4 * time.Minute)
 		s.Refresh(context.Background())
-		if calls != 1 {
-			t.Errorf("%s: asked %d times in 4 minutes", name, calls)
+		if calls.Load() != 1 {
+			t.Errorf("%s: asked %d times in 4 minutes", name, calls.Load())
 		}
 	}
 }

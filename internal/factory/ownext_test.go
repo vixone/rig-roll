@@ -17,9 +17,7 @@ import (
 func ownerExts(t *testing.T, names ...string) []string {
 	t.Helper()
 	pi := t.TempDir()
-	old := testPiDir
-	testPiDir = pi
-	t.Cleanup(func() { testPiDir = old })
+	useOwnerPi(t, pi)
 	os.MkdirAll(filepath.Join(pi, "extensions"), 0o755)
 	var ids []string
 	for _, name := range names {

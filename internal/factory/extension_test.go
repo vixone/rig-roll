@@ -79,6 +79,8 @@ func TestTheExtensionRegistersOnlyTheExtrasAsked(t *testing.T) {
 // in the extension (a description that starts "Lead only.") and the list of
 // names for --tools agree.
 func TestOnlyTheLeadCarriesTheLeadsTools(t *testing.T) {
+	t.Setenv("RIGROLL_MAKES_TEAMS", "") // a Lead's shell has them
+	t.Setenv("RIGROLL_GOALS", "")
 	list := `console.log(Object.keys(tools).join(",") + "\n" + Object.values(tools).filter((t) => t.description.startsWith("Lead only.")).map((t) => t.name).join(","));`
 	if got := extRunAs(t, false, "", list); got != strings.Join(TeamToolNames, ",") {
 		t.Errorf("a member that is not the Lead got %s", got)

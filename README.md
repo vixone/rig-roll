@@ -616,6 +616,8 @@ When you write a test:
 
 Before a push to GitHub, run `scripts/linux-test.sh --ci`. It runs the suite as GitHub does, but harder, to bring out tests that fail by luck: each run in a new container with empty caches, on 2 processors, with other load beside the tests, and the vets first as in `.github/workflows/ci.yml`. It does 10 runs, or as many as you say (`--ci 3`), one container at a time, and ends with each test that failed and in how many runs; the logs stay in `/tmp/rigroll-linux-test/`. A run takes about 7 minutes. To repeat one test until it shows itself: `scripts/linux-test.sh --ci 1 -count=50 -run '^TestName$' ./internal/web`.
 
+`--ci` and GitHub do not look for data races: two parts of a program using the same data at the same time without a lock. When a change touches code or tests where things run side by side (goroutines, locks, stand-in servers), also run `RIGROLL_TEST_CAP=0 go test -race -timeout 90m ./...` before the push. It takes about 15 minutes on a Mac with 10 processors, most of it in `internal/factory`, so a change to words or looks does not need it. `RIGROLL_TEST_CAP=0` switches off the limit on a test's time, which these slower runs would pass.
+
 To see new work, build again, then run `rig-roll stop` and `rig-roll up`. The running server keeps using the old program until you restart it. Work done on a branch shows only after it is merged into the branch you build from.
 
 The design is `docs/design.md`, the look is `DESIGN.md`, and the mockups it was agreed on are in `docs/mockup/`.

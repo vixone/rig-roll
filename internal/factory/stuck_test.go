@@ -365,13 +365,13 @@ func TestTheTeamLineKeepsNames(t *testing.T) {
 func TestAScaleStopSparesACopyWithAnOpenQuestion(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	pitest.Use(t)
+	old := scalePass
+	t.Cleanup(func() { scalePass = old }) // before open: restored once its loops have ended
 	f := open(t, dir)
 	m := f.Member("builder-1")
 	if m == nil {
 		t.Fatal("no builder-1")
 	}
-	old := scalePass
-	t.Cleanup(func() { scalePass = old })
 	f.mu.Lock()
 	it := conv("T-9", "waiting", "?", &Run{Step: "work", Stage: "build"})
 	it.Decisions = []*Decision{{ID: "D-9", Kind: "ask", From: "builder", Question: "Which way?"}}
