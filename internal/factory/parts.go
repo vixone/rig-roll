@@ -3,7 +3,6 @@ package factory
 import (
 	"errors"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -347,7 +346,7 @@ func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
 	f.seatCard(it)
 	criteria := f.ownCriteria(it)
 	prompt := f.partsPrompt(it, parts, criteria)
-	gen := it.Gen
+	gen, changes := it.Gen, len(it.Run.Changes)
 	it.Summary = "The Lead is deciding whether to split the plan."
 	f.saveItem(it)
 	f.mu.Unlock()
@@ -378,6 +377,9 @@ func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
 		it.Summary = "Stopped while the Lead looked at the parts of the plan. Press Continue to go on."
 		f.saveItem(it)
 		return false, nil
+	}
+	if len(it.Run.Changes) != changes {
+		return true, nil // it split the old criteria: asked again
 	}
 	switch {
 	case why != "":
@@ -502,11 +504,12 @@ func (f *Factory) fileParts(it *Item) {
 	}
 	s.Filed = true
 	keep := s.part(s.Keep)
-	old, _ := os.ReadFile(f.briefPath(it.ID))
-	_, assumptions, _ := strings.Cut(string(old), "\n## Assumptions (auto mode: the owner was not asked)\n")
-	r.Criteria = nil
-	for _, text := range append(f.standingCriteria(), keep.Criteria...) {
-		r.Criteria = append(r.Criteria, Criterion{Text: text})
+	assumptions := f.assumptions(it.ID)
+	if len(r.Changes) == 0 { // else the Lead's newer list stays (criteria.go)
+		r.Criteria = nil
+		for _, text := range append(f.standingCriteria(), keep.Criteria...) {
+			r.Criteria = append(r.Criteria, Criterion{Text: text})
+		}
 	}
 	f.writeBrief(it, assumptions)
 	// What waited for the whole task waits for all its parts. Saved before

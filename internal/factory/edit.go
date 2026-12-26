@@ -24,6 +24,10 @@ type Edit struct {
 type TaskEdit struct {
 	Title, Text, Add string
 	Needs            *[]string
+	// Criteria replaces what counts as done for a started task, with Reason
+	// (criteria.go). It goes with no other field.
+	Criteria []string
+	Reason   string
 }
 
 // EditTask is the Lead's task_edit: it changes the title or the request of
@@ -37,6 +41,12 @@ func (f *Factory) EditTask(member, id, title, text, add string) (string, error) 
 func (f *Factory) EditTaskWith(member, id string, e TaskEdit) (string, error) {
 	if member != f.def.Foreman {
 		return "", errors.New("Only the Lead can edit tasks.")
+	}
+	if e.Criteria != nil {
+		if e.Title != "" || e.Text != "" || e.Add != "" || e.Needs != nil {
+			return "", errors.New("Change the criteria on their own: send id, criteria and reason only.")
+		}
+		return f.editCriteria(id, e.Criteria, e.Reason)
 	}
 	return f.editTask(f.Named("the Lead"), id, e)
 }
