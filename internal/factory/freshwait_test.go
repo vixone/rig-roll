@@ -132,7 +132,8 @@ func TestAWaitingMessageHoldsNothingUp(t *testing.T) {
 		f.Close() // while the turn still holds the member
 	})
 	t.Run("the next turn", func(t *testing.T) {
-		f, log, say, release := endingTurn(t, "fresh")
+		g := pitest.NewGate(t)
+		f, log, say, release := endingTurn(t, "fresh", pitest.Rule{Match: "The next turn.", Reply: "Next.", Until: g.File})
 		say()
 		next := make(chan error, 1)
 		go func() {
@@ -141,6 +142,11 @@ func TestAWaitingMessageHoldsNothingUp(t *testing.T) {
 		}()
 		time.Sleep(20 * time.Millisecond) // for it to queue; it passes either way
 		release()
+		// The next turn is held, so that a message it goes before joins it.
+		waitFor(t, "the message", func() bool {
+			return len(sentAs(log, "prompt", waitingWords))+len(sentAs(log, "steer", waitingWords)) > 0
+		})
+		g.Open()
 		select {
 		case err := <-next:
 			if err != nil {
@@ -149,13 +155,9 @@ func TestAWaitingMessageHoldsNothingUp(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatal("the next turn is locked up")
 		}
-		// Where the two meet at the turn's start, Pi refuses a send and it is
-		// sent again: so more lines than one, all on the fresh session.
 		for _, words := range []string{waitingWords, "The next turn."} {
-			for _, l := range given(t, f, log, words) {
-				if !strings.HasPrefix(l, "test-builder.1 ") {
-					t.Fatalf("%q went to the old session: %s", words, l)
-				}
+			if got := given(t, f, log, words); !on(got, "test-builder.1") {
+				t.Fatalf("%q, to come once on the fresh session: %v", words, got)
 			}
 		}
 		noErrors(t, f)
