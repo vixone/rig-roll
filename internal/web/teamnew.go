@@ -32,7 +32,7 @@ func (a *action) atOnce(f *factory.Factory) bool {
 }
 
 func teamRows() []*action {
-	const say, ask = "make new teams", "A new team reaches past this one."
+	const say, ask = "make new teams", "A new team reaches past this one. No card comes when your own message asks for one."
 	name := func(c *actCtx) string {
 		if c.a.Name == nil {
 			return ""
