@@ -20,8 +20,9 @@ import (
 //   - At the start of a stage, and again before the merge card, rig-roll
 //     merges the branch the task merges into into the task's branch when
 //     that branch changed the same files meanwhile. At a stage start it does
-//     so too when the task's branch is far behind (baseBehind, baseAge). A
-//     clean merge is only noted; a conflict goes back to the Builder,
+//     so too when the task's branch is far behind (baseBehind, baseAge), and
+//     before the check for a merge card whichever files changed (merged.go).
+//     A clean merge is only noted; a conflict goes back to the Builder,
 //     sharing the ConflictRounds limit with conflicts found at the merge.
 
 // branchFiles is the files a task's branch changes against its base, or
@@ -182,12 +183,12 @@ func hasBlockText(it *Item, text string) bool {
 // syncBase merges the branch the task merges into into the task's branch
 // when that branch changed files this task changes too since the task
 // branched or last merged it. when is "stage", "review" or "card": what
-// comes next, or "recheck": a second check at the merge, which brings the
-// branch in whichever files it changed, so the result is about its newest
-// commit. "asked" is a recheck the owner or the Lead asked for; "recheck"
+// comes next, "merge": the check for a merge card, or "recheck": a second
+// check at the merge. These two bring the branch in whichever files it
+// changed, so the result is about its newest commit. "asked" is a recheck the owner or the Lead asked for; "recheck"
 // is one rig-roll started itself (the watchdog, a restart). At the start of
 // a stage, the review among them, a branch far behind (far) takes it too.
-// With no fix rounds left (ConflictRounds) a recheck still takes a clean
+// With no fix rounds left (ConflictRounds) they still take a clean
 // merge. A clash then goes back to the Builder when asked for, as their
 // asking is the decision the limit waits for; rig-roll's own undoes it, and
 // the task says its check lacks the branch.
@@ -196,12 +197,14 @@ func hasBlockText(it *Item, text string) bool {
 func (f *Factory) syncBase(it *Item, when string) bool {
 	r := it.Run
 	asked := when == "asked"
-	always := asked || when == "recheck"
+	again := asked || when == "recheck"
+	latest := when == "merge"
+	always := again || latest
 	if always {
 		when = "card" // a clash is fixed as one found before a new card
 	}
 	impl := f.implementStage()
-	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || r.Conflict != nil || f.onGoalRoad(it) {
+	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || f.onGoalRoad(it) {
 		return false
 	}
 	spent := r.Fixes >= ConflictRounds && !asked
@@ -211,6 +214,10 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	n, moved, err := worktree.Ahead(f.Project, r.Base, it.Branch)
 	if err != nil || n == 0 {
 		return false
+	}
+	if r.Conflict != nil {
+		// Only past a solved clash: an open one would be met again and again.
+		return latest && r.Conflict.Solved && f.baseAfterFix(it, impl)
 	}
 	head, err := worktree.Head(f.Project, r.Base)
 	if err != nil || when != "card" && head == r.GaveUp {
@@ -242,7 +249,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	}
 	next := "the review"
 	switch {
-	case always:
+	case again:
 		next = "the check runs again"
 	case when == "card":
 		next = "the merge card"
@@ -275,6 +282,9 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	if len(files) == 0 {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s %s. rig-roll merged %s into the task's branch before %s, with no conflict. Nothing was changed in your checkout.", r.Base, did, r.Base, next), At: now()})
 		f.carryOwnFailure(it, before)
+		if when == "card" && !again {
+			f.tookBase(it, before)
+		}
 		return false
 	}
 	if spent {
