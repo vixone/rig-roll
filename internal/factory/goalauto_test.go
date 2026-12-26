@@ -43,7 +43,7 @@ func TestInAutoModeAGoalStartsByItselfAndCanBeStopped(t *testing.T) {
 	f := open(t, goalProject(t))
 	autoSwitch(t, f, true)
 	f.Say("lead", "Build the whole thing", "")
-	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	said, err := f.GoalSplit("lead", "", []Piece{pc(1), pc(2), pc(3, "p1")})
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestInAutoModeTheDailyLimitStillHoldsAGoal(t *testing.T) {
 	f := open(t, goalProject(t))
 	autoSwitch(t, f, true)
 	f.Say("lead", "Build the whole thing", "")
-	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	one := 1.0
 	f.mu.Lock()
 	f.st.Config.SpendLimit = &one
@@ -161,7 +161,7 @@ func TestThePlanProposesTheNumbersTheGoalNames(t *testing.T) {
 	dir := project(t, goalsBlueprint, "builder:implement:1:3")
 	f := open(t, dir)
 	f.Say("lead", "Build it with 20  Workers and\nno cap.", "")
-	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	split := func(said PlanSaid) error {
 		_, err := f.GoalSplit("lead", "", []Piece{pc(1)}, said)
 		return err
@@ -176,7 +176,7 @@ func TestThePlanProposesTheNumbersTheGoalNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Next()
-	d := planShown(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "plan")
 	if d.Plan.Workers != 3 || d.Plan.Cap != 0 {
 		t.Fatalf("plan numbers %+v", d.Plan)
 	}
@@ -196,12 +196,12 @@ func TestWordsOnAnEarlierPlanCountAsTheGoals(t *testing.T) {
 	if err := f.Answer(d.ID, "other", "Use 2 workers, cap $1,000."); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the second split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the second split turn", func() bool { return leadRunning(f, "split") })
 	if _, err := f.GoalSplit("lead", "", []Piece{pc(1)}, PlanSaid{Workers: &SaidNumber{2, "2 workers"}, Cap: &SaidNumber{1000, "cap $1,000"}}); err != nil {
 		t.Fatal(err)
 	}
 	g.Next()
-	if d := planShown(t, f, "T-1"); d.Plan.Workers != 2 || d.Plan.Cap != 1000 {
+	if d := cardShown(t, f, "T-1", "plan"); d.Plan.Workers != 2 || d.Plan.Cap != 1000 {
 		t.Fatalf("plan numbers %+v", d.Plan)
 	}
 }
@@ -271,7 +271,7 @@ func TestAMessageOnTheGoalCountsAsItsWords(t *testing.T) {
 	f := open(t, goalProject(t))
 	autoSwitch(t, f, true)
 	f.Say("lead", "Build the whole thing", "")
-	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	if _, err := f.Say("lead", "Cap it at $20.", "T-1"); err != nil {
 		t.Fatal(err)
 	}
