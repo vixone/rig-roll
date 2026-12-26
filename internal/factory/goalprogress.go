@@ -109,6 +109,9 @@ func (f *Factory) goalFar(it *Item) *GoalFar {
 			since := "stands still since "
 			if s.Block {
 				since = "held up since "
+				if v.Hold == nil || v.Hold.ID != s.Piece {
+					since = "held up by " + s.Piece + " since "
+				}
 			}
 			words = append(words, since+f.stillTime(s))
 		}
@@ -183,7 +186,7 @@ func (f *Factory) goalAtWork(goal *Item) bool {
 func (f *Factory) LookForStill(now time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.shut || f.isClosed() || f.st.Held {
+	if f.shut || f.isClosed() {
 		return
 	}
 	for _, it := range f.items {

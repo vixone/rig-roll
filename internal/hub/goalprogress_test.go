@@ -24,6 +24,23 @@ func linesOf(t *testing.T, f *factory.Factory, id, words string) (n int) {
 	return n
 }
 
+func TestAHandedTaskNamesWhyTheCrewWaits(t *testing.T) {
+	for _, c := range []struct {
+		goal       factory.GoalFar
+		card, want string
+	}{
+		{factory.GoalFar{}, "", "1 of 4"},
+		{factory.GoalFar{Why: "This team is held."}, "", "1 of 4. This team is held"},
+		{factory.GoalFar{Card: true}, "", "1 of 4, a card there waits for an answer"},
+		{factory.GoalFar{Card: true}, "a card there waits for your answer", "1 of 4, a card there waits for your answer"},
+	} {
+		c.goal.Words = "1 of 4"
+		if got := goalWords(factory.Theirs{LaneName: "Blocked", Goal: &c.goal}, c.card); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.goal, got, c.want)
+		}
+	}
+}
+
 func TestACrewsProgressAndStandstillShowOnTheHandedTask(t *testing.T) {
 	const still, answer = "This goal stands still", "I stopped them by hand, so nothing is wrong."
 	split, build := pitest.NewGate(t), pitest.NewGate(t)

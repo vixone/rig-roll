@@ -142,6 +142,11 @@ func TestOnePieceThatHoldsUpTenForHalfAnHourIsAStandstill(t *testing.T) {
 	if len(f.stillTurns()) != 1 || !got.Still || !strings.HasPrefix(got.StillWhy, "T-2 alone has held up 10 or more other pieces since ") || !strings.Contains(got.Words, "held up since ") {
 		t.Fatalf("%d turns, %+v", len(f.stillTurns()), got)
 	}
+	// With every worker busy the line names no holder: the standstill does.
+	goal.Goal.Workers = 1
+	if words := far(f, goal).Words; !strings.Contains(words, "held up by T-2 since ") {
+		t.Errorf("the piece is not named: %q", words)
+	}
 	pieceBuilt(pieces[0])
 	atPiece(f, "builder-1", "T-3")
 	f.lookAt(91)
@@ -157,13 +162,15 @@ func TestAReasonToStandIsNoStandstill(t *testing.T) {
 		why       string
 		card      bool
 	}{
-		"pause": {func(f *Factory, g, p *Item) { g.Decisions = ask() }, func(f *Factory, g, p *Item) { g.Decisions = nil }, "", true},
-		"hold":  {func(f *Factory, g, p *Item) { f.drain = true }, func(f *Factory, g, p *Item) { f.drain = false }, "restarts soon", false},
-		"limit": {func(f *Factory, g, p *Item) { g.Goal.Cap, g.GoalSpent = 1, 2 }, func(f *Factory, g, p *Item) { g.Goal.Cap = 0 }, "held at its spending cap", false},
-		"card":  {func(f *Factory, g, p *Item) { p.Decisions = ask() }, func(f *Factory, g, p *Item) { p.Decisions = nil }, "", true},
+		"pause":     {func(f *Factory, g, p *Item) { g.Decisions = ask() }, func(f *Factory, g, p *Item) { g.Decisions = nil }, "", true},
+		"hold":      {func(f *Factory, g, p *Item) { f.drain = true }, func(f *Factory, g, p *Item) { f.drain = false }, "restarts soon", false},
+		"held team": {func(f *Factory, g, p *Item) { f.st.Held = true }, func(f *Factory, g, p *Item) { f.st.Held = false }, "is held", false},
+		"limit":     {func(f *Factory, g, p *Item) { g.Goal.Cap, g.GoalSpent = 1, 2 }, func(f *Factory, g, p *Item) { g.Goal.Cap = 0 }, "held at its spending cap", false},
+		"card":      {func(f *Factory, g, p *Item) { p.Decisions = ask() }, func(f *Factory, g, p *Item) { p.Decisions = nil }, "", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, goal, pieces := farGoal(t, nil, nil)
+			f.lookAt(-5) // the minutes already run when the reason comes
 			c.set(f, goal, pieces[0])
 			f.lookAt(0, 60)
 			got := far(f, goal)
@@ -218,11 +225,13 @@ func TestEachStepOfAHandedGoalIsSaidOnce(t *testing.T) {
 	task.Lane, task.Away = LaneHanded, &Away{Key: "k", Name: "Crew", Task: "T-1", Status: AwayThere}
 	f := handMade(t, task)
 	said := func(far *GoalFar, end bool) []string {
-		before := len(task.Blocks)
+		before := len(f.items["T-1"].Blocks)
 		f.GoalMoved("T-1", "k", far, end)
+		f.Close() // no line comes again, also after a restart
+		f = heldOpen(t, f.Project)
 		f.GoalMoved("T-1", "k", far, end)
 		var out []string
-		for _, b := range task.Blocks[before:] {
+		for _, b := range f.items["T-1"].Blocks[before:] {
 			out = append(out, b.Text)
 		}
 		return out
@@ -235,6 +244,7 @@ func TestEachStepOfAHandedGoalIsSaidOnce(t *testing.T) {
 		{GoalFar{Total: 8}, false, []string{"Crew T-1 was split into 8 pieces."}},
 		{GoalFar{Done: 1, Total: 8}, false, nil},
 		{GoalFar{Done: 2, Total: 8}, false, []string{"A quarter of the pieces is done at Crew T-1: 2 of 8."}},
+		{GoalFar{Done: 4, Total: 8}, false, []string{"Half of the pieces are done at Crew T-1: 4 of 8."}},
 		{GoalFar{Done: 6, Total: 8, Stills: 1, Still: true, StillWhy: "why"}, false, []string{"Three quarters of the pieces are done at Crew T-1: 6 of 8.", "Crew T-1 stands still: why. 6 of 8 pieces done."}},
 		{GoalFar{Done: 6, Total: 8, Stills: 1, Still: true, Answered: 1, Answer: "It is fine."}, false, []string{"Crew's Lead about the standstill: It is fine."}},
 		{GoalFar{Done: 6, Total: 8, Stills: 1, Answered: 1, Answer: "It is fine."}, false, []string{"Crew T-1 goes on again."}},
