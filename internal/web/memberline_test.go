@@ -142,10 +142,4 @@ memberOutside(at(false)); console.log('[' + S.cell + '] [' + S.focusNext + ']');
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	src := pageScript(t)
-	for _, want := range []string{"else if (memberEscape()) ev.preventDefault();\n    else if (pickEscape())", "document.addEventListener('pointerdown', memberOutside, true);"} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
 }

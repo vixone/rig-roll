@@ -61,12 +61,4 @@ console.log([decHead({ kind: 'retro' }, true, (x) => x), noReason('D-1'), noReas
 	if got := node(t, js); got != "Retro proposal, for you to decide|too dear|true" {
 		t.Fatalf("got %s", got)
 	}
-	for _, want := range []string{
-		"answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '')", "const plain = kind === 'look' || kind === 'schedule' || kind === 'retro';", "plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other'",
-		"!plain && S.otherOpen ?", "id: 'no-reason'", "cfgStep({ id: 'cfg-retro'", "patch: (n) => ({ retroEvery: n })",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
 }

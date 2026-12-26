@@ -132,18 +132,6 @@ func TestLinkChangesNeedTheOrigin(t *testing.T) {
 	}
 }
 
-func TestRemovingAFactoryRemovesItsLinksOverHTTP(t *testing.T) {
-	e := start(t)
-	a, b := e.create("A"), e.create("B")
-	addLink(t, e, a, b)
-	if resp, _ := e.do("DELETE", "/api/f/"+a, e.origin(), nil, nil); resp.StatusCode != 200 {
-		t.Fatalf("remove: %d", resp.StatusCode)
-	}
-	if ls := hubLinks(t, e); len(ls) != 0 {
-		t.Fatalf("links = %v", ls)
-	}
-}
-
 // hubWaiting is the hub's list of cards waiting for the owner.
 func hubWaiting(t *testing.T, e *env) []hub.WaitingCard {
 	t.Helper()

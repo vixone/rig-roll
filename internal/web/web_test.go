@@ -20,19 +20,13 @@ import (
 	"rigroll/internal/gittest"
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun/pitest"
-	"rigroll/internal/worktree"
 )
 
 func TestMain(m *testing.M) { pitest.Main(m) }
 
-func git(t *testing.T, dir string, args ...string) {
-	t.Helper()
-	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
-	cmd.Dir, cmd.Env = dir, worktree.Env()
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-}
+var git = gittest.Run
+
+var wait = pitest.Wait
 
 type env struct {
 	t    *testing.T
@@ -42,6 +36,21 @@ type env struct {
 	srv  *Server
 	log  string // the fake Pi's log of what members were sent
 }
+
+// listen is a test server that has its address and does not answer yet.
+func listen() *httptest.Server { return httptest.NewUnstartedServer(nil) }
+
+// serveOn starts s on ts, which closes when the test ends. A test registers
+// what must close after the server before it calls this.
+func serveOn(t *testing.T, ts *httptest.Server, s *Server) *env {
+	s.Host = ts.Listener.Addr().String()
+	ts.Config.Handler = s.Handler()
+	ts.Start()
+	t.Cleanup(ts.Close)
+	return &env{t: t, ts: ts, host: s.Host, hub: s.Hub, srv: s}
+}
+
+func serve(t *testing.T, s *Server) *env { return serveOn(t, listen(), s) }
 
 // start runs a server with the starter template and one factory on a
 // fresh git project.
@@ -57,14 +66,8 @@ func start(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Hub: h, Token: "secret"}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	e := &env{t: t, ts: ts, host: s.Host, hub: h, srv: s}
-	t.Cleanup(func() { ts.Close(); h.Close() })
-	return e
+	t.Cleanup(h.Close)
+	return serve(t, &Server{Hub: h, Token: "secret"})
 }
 
 func (e *env) project() string {
@@ -111,16 +114,11 @@ func (e *env) create(name string) string {
 
 func TestAnotherHostIsRefused(t *testing.T) {
 	e := start(t)
-	for _, host := range []string{"evil.example", "localhost:" + strings.Split(e.host, ":")[1], "127.0.0.1"} {
-		req, _ := http.NewRequest("GET", e.ts.URL+"/", nil)
-		req.Host = host
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusForbidden {
-			t.Errorf("Host %q: status %d, want 403", host, resp.StatusCode)
+	// 127.0.0.1:4600 is served only when it is the allowed host.
+	for _, host := range []string{"evil.example", "localhost:" + strings.Split(e.host, ":")[1], "127.0.0.1", "127.0.0.1:4600"} {
+		resp, b := e.hostDo("GET", "/", host, "", nil)
+		if resp.StatusCode != http.StatusForbidden || !strings.Contains(string(b), "only answers at "+e.host+".") {
+			t.Errorf("Host %q: status %d %s, want 403 naming the server's own address", host, resp.StatusCode, b)
 		}
 	}
 }
@@ -128,7 +126,7 @@ func TestAnotherHostIsRefused(t *testing.T) {
 func TestChangeWithoutOwnOriginIsRefused(t *testing.T) {
 	e := start(t)
 	body := map[string]string{"name": "X", "project": e.project(), "template": "starter"}
-	for _, origin := range []string{"", "http://evil.example", "http://localhost:4600", "null"} {
+	for _, origin := range []string{"", "http://evil.example", "http://localhost:4600", "http://127.0.0.1:4600", "null"} {
 		resp, b := e.do("POST", "/api/factories", origin, body, nil)
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("Origin %q: status %d, want 403", origin, resp.StatusCode)

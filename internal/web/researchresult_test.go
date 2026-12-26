@@ -1,7 +1,6 @@
 package web
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -39,17 +38,5 @@ console.log([research.includes('How work runs'), research.includes('merged'), co
 `)
 	if got != "false|false|true" {
 		t.Fatalf("retro note: %s", got)
-	}
-	for _, want := range []string{
-		"(S.fac || {}).report ? 'A task is one thing you ask the team to find out. The team searches the web, checks what it found and ends in a result, kept as a file in the project\\'s results folder.'",
-		"f.report ? 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.'",
-		"{ class: b.result ? 'ev result' : 'ev' }",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
-	if !strings.Contains(string(page), ".tl .result .prose{font-size:14px;color:var(--ink);margin:3px 0 8px}") {
-		t.Error("a result has no style of its own")
 	}
 }

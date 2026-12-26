@@ -41,11 +41,7 @@ func latestHub(t *testing.T, opt Options, models ...string) (*Hub, string) {
 	for _, id := range opt.Order {
 		opt.Templates[id] = os.DirFS("../../templates/" + id)
 	}
-	h, err := New(opt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h := openHub(t, opt)
 	return h, file
 }
 

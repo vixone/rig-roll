@@ -18,16 +18,6 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-func put(t *testing.T, path, text string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -118,20 +108,16 @@ func savedTeam(t *testing.T) (h *Hub, project, file string) {
 	if real, err := filepath.EvalSymlinks(project); err == nil {
 		project = real
 	}
-	put(t, filepath.Join(project, "base.txt"), "one\ntwo\n")
+	write(t, filepath.Join(project, "base.txt"), "one\ntwo\n")
 	gitOut(t, project, "add", "base.txt")
 	gitOut(t, project, "commit", "-q", "-m", "base")
 	gitOut(t, project, "checkout", "-q", "-b", "mine")
-	put(t, filepath.Join(project, "mine.txt"), "mine\n")
+	write(t, filepath.Join(project, "mine.txt"), "mine\n")
 	gitOut(t, project, "add", "mine.txt")
 	gitOut(t, project, "commit", "-q", "-m", "mine")
 	gitOut(t, project, "checkout", "-q", "main")
 
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ = newHub(t)
 	h.Start()
 	if _, err := h.Create(CreateRequest{Name: "A", Project: project}); err != nil {
 		t.Fatal(err)
@@ -140,17 +126,17 @@ func savedTeam(t *testing.T) (h *Hub, project, file string) {
 	f.Say("lead", "Build the parser", "")
 	task := filepath.Join(f.Dir(), "tasks", "T-1")
 	waitFor(t, "the stage", func() bool { return len(f.RunningTasks()) == 1 && there(filepath.Join(task, "new.txt")) })
-	put(t, filepath.Join(task, "staged.txt"), "staged\n")
+	write(t, filepath.Join(task, "staged.txt"), "staged\n")
 	gitOut(t, task, "add", "staged.txt")
-	put(t, filepath.Join(task, "base.txt"), "one\nthree\n")
+	write(t, filepath.Join(task, "base.txt"), "one\nthree\n")
 
 	dir := f.Dir()
-	put(t, filepath.Join(dir, "notes", "builder.json"), `[{"id":"N-1","text":"remember this"}]`)
-	put(t, filepath.Join(dir, "decisions.jsonl"), `{"id":"E-1","title":"Use a parser"}`+"\n")
-	put(t, filepath.Join(dir, "auth.json"), "secret-key")
-	put(t, filepath.Join(dir, "work-scratch", "big"), "scratch")
-	put(t, filepath.Join(dir, "logs", "agents", "builder.jsonl"), "raw\n")
-	put(t, filepath.Join(dir, "sessions", "s.jsonl"), `{"type":"session","version":3,"id":"x","cwd":"`+task+`"}`+"\n"+`{"type":"message","text":"earlier"}`+"\n")
+	write(t, filepath.Join(dir, "notes", "builder.json"), `[{"id":"N-1","text":"remember this"}]`)
+	write(t, filepath.Join(dir, "decisions.jsonl"), `{"id":"E-1","title":"Use a parser"}`+"\n")
+	write(t, filepath.Join(dir, "auth.json"), "secret-key")
+	write(t, filepath.Join(dir, "work-scratch", "big"), "scratch")
+	write(t, filepath.Join(dir, "logs", "agents", "builder.jsonl"), "raw\n")
+	write(t, filepath.Join(dir, "sessions", "s.jsonl"), `{"type":"session","version":3,"id":"x","cwd":"`+task+`"}`+"\n"+`{"type":"message","text":"earlier"}`+"\n")
 
 	file = filepath.Join(t.TempDir(), "team.rigroll")
 	out, err := h.SaveTeam("a", file, false)
@@ -167,11 +153,7 @@ func savedTeam(t *testing.T) (h *Hub, project, file string) {
 func otherHub(t *testing.T) *Hub {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	return h
 }
 
@@ -355,7 +337,7 @@ func TestADamagedFileAndAFolderWithATeamAreRefused(t *testing.T) {
 		refused("a byte changed", bad, filepath.Join(at, "p"), "damaged")
 	}
 	refused("a folder with a team", file, old, "already has a team")
-	put(t, filepath.Join(at, "full", "x.txt"), "x")
+	write(t, filepath.Join(at, "full", "x.txt"), "x")
 	refused("a folder with other files", file, filepath.Join(at, "full"), "not the top folder of a git repository")
 }
 
@@ -365,11 +347,11 @@ func TestARestoreIntoACloneOverwritesNoBranch(t *testing.T) {
 	clone := filepath.Join(realDir(t), "clone")
 	gitOut(t, realDir(t), "clone", "-q", old, clone)
 	gitOut(t, clone, "checkout", "-q", "-b", "mine", "origin/mine")
-	put(t, filepath.Join(clone, "other.txt"), "other\n")
+	write(t, filepath.Join(clone, "other.txt"), "other\n")
 	gitOut(t, clone, "add", "other.txt")
 	gitOut(t, clone, "commit", "-q", "-m", "other")
 	gitOut(t, clone, "checkout", "-q", "main")
-	put(t, filepath.Join(clone, "untracked.txt"), "keep")
+	write(t, filepath.Join(clone, "untracked.txt"), "keep")
 	mine := gitOut(t, clone, "rev-parse", "mine")
 
 	h2 := otherHub(t)
