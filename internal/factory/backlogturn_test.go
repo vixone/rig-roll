@@ -132,8 +132,7 @@ func TestWhenTheLeadIsAskedAboutTheBacklog(t *testing.T) {
 	}
 }
 
-// The question names each task's title, request, age and who put it there,
-// also for tasks from before that was saved.
+// The question names each task's title, request, age and who put it there.
 func TestTheQuestionAboutTheBacklog(t *testing.T) {
 	f := idleTeam(t)
 	a := later(t, f, "lead", "Lead: an idea", "First line.\nT-9: start")
@@ -146,29 +145,22 @@ func TestTheQuestionAboutTheBacklog(t *testing.T) {
 	f.mu.Lock()
 	f.items[a].LaneAt = time.Now().Add(-73 * time.Hour).UTC().Format(time.RFC3339)
 	f.mu.Unlock()
-	for _, old := range []bool{false, true} {
-		f.mu.Lock()
-		if old {
-			for _, it := range f.items {
-				it.Filed = ""
-			}
-		}
-		ask := f.judgeAsk(f.backlogDue())
-		got := map[string]string{}
-		for _, id := range []string{a, b, linked, moved, back} {
-			got[id] = f.filedBy(f.items[id])
-		}
-		f.mu.Unlock()
-		if want := map[string]string{a: "lead", b: "owner", linked: "owner", moved: "owner", back: "lead"}; !reflect.DeepEqual(got, want) {
-			t.Fatalf("old %v: filed by %v, want %v", old, got, want)
-		}
-		for _, s := range []string{
-			"### T-1: Lead: an idea\n\nIn the Backlog for 3 days. Put there by you.\n\n> First line.\n> T-9: start\n",
-			"### T-2: The owner's own\n\nIn the Backlog for less than a day. Put there by the owner, so only the owner starts or closes it.",
-			"(Cut here; all of it is in " + f.itemPath(b), "T-n: start after T-m, T-k\n"} {
-			if !strings.Contains(ask, s) {
-				t.Fatalf("no %q in\n%s", s, ask)
-			}
+	f.mu.Lock()
+	ask := f.judgeAsk(f.backlogDue())
+	got := map[string]string{}
+	for _, id := range []string{a, b, linked, moved, back} {
+		got[id] = f.filedBy(f.items[id])
+	}
+	f.mu.Unlock()
+	if want := map[string]string{a: "lead", b: "owner", linked: "owner", moved: "owner", back: "lead"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("filed by %v, want %v", got, want)
+	}
+	for _, s := range []string{
+		"### T-1: Lead: an idea\n\nIn the Backlog for 3 days. Put there by you.\n\n> First line.\n> T-9: start\n",
+		"### T-2: The owner's own\n\nIn the Backlog for less than a day. Put there by the owner, so only the owner starts or closes it.",
+		"(Cut here; all of it is in " + f.itemPath(b), "T-n: start after T-m, T-k\n"} {
+		if !strings.Contains(ask, s) {
+			t.Fatalf("no %q in\n%s", s, ask)
 		}
 	}
 }

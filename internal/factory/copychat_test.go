@@ -105,13 +105,15 @@ func TestAMessageToTheMemberReachesItsOwnChat(t *testing.T) {
 func TestChatsOfAnOldStateStay(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement:2")
 	old := map[string]any{
+		"format": OldestFormat,
 		"members": map[string]any{
-			"builder": map[string]any{"worker": "builder", "sessionId": "test-builder.3", "fresh": 3, "handover": "Where we were."},
+			"builder": map[string]any{"worker": "builder"},
 		},
 		"sessions": map[string]any{
+			"test-builder":     map[string]any{"id": "test-builder.3", "fresh": 3, "handover": "Where we were."},
 			"test-builder-T-9": map[string]any{"id": "test-builder-T-9.2", "fresh": 2, "work": "tasks/T-9"},
 		},
-		"config": map[string]any{}, "counters": map[string]any{}, "queue": []string{}, "running": "", "spend": map[string]any{},
+		"config": map[string]any{}, "counters": map[string]any{}, "spend": map[string]any{},
 	}
 	if err := store.WriteJSON(filepath.Join(dir, ".rig-roll", "state.json"), old); err != nil {
 		t.Fatal(err)

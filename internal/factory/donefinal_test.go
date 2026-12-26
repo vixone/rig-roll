@@ -164,7 +164,9 @@ func TestAStoppedTaskKeepsItsDoors(t *testing.T) {
 func TestAFinishedRunSetOpenIsDone(t *testing.T) {
 	dir := builder2Team(t)
 	f := open(t, dir)
-	g := stage(t, dir, f, conv("T-1", "open", "Reopened by you.", &Run{Step: "done"}))
+	it := conv("T-1", "open", "Reopened by you.", &Run{Step: "done"})
+	it.Lane = LaneDone
+	g := stage(t, dir, f, it)
 	if it := item(t, g, "T-1"); it.Lane != LaneDone || it.State != "done" || it.Stuck {
 		t.Fatalf("lane %s, state %s", it.Lane, it.State)
 	}

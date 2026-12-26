@@ -115,6 +115,9 @@ func Read(file string) (*Saved, error) {
 	if m.Format > factory.FileFormat {
 		return nil, fmt.Errorf("%s was saved by a newer rig-roll (format %d; this one reads up to %d). Nothing was changed. Update rig-roll.", file, m.Format, factory.FileFormat)
 	}
+	if m.Format < factory.OldestFormat {
+		return nil, fmt.Errorf("%s holds a team whose files are from before the first release of rig-roll. Nothing was changed. Start that team once with rig-roll v0.1.0 where it came from, then save it again with this rig-roll.", file)
+	}
 	if m.Team.ID == "" || m.Team.ID != filepath.Base(m.Team.ID) {
 		return nil, damaged(file, errors.New("it names no team"))
 	}

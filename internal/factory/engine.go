@@ -1701,50 +1701,12 @@ const noCommits = "The run made no commits, so there is nothing to merge."
 // there is nothing to merge, has none.
 const (
 	EndMerged       = "merged"        // merged into the owner's checkout
-	EndRefused      = "refused"       // older tasks only: a merge git refused now stays in Merging with a card (mergefail.go)
 	EndNotMerged    = "not-merged"    // the owner said No to the merge
 	EndNothingBuilt = "nothing-built" // the run made no commits
 	EndStopped      = "stopped"       // stopped by the owner or the Lead
 	EndClosed       = "closed"        // closed by the owner or the Lead
 	EndHandedBack   = "handed-back"   // handed to this team: its branch went back (away.go)
 )
-
-// endedOf works out how an older task, saved before Item.Ended, ended. It
-// is empty for a task that is not done.
-func endedOf(it *Item) string {
-	if it.Kind != "conversation" || it.State != "done" {
-		return ""
-	}
-	switch {
-	case strings.HasPrefix(it.Summary, "Merged into"):
-		return EndMerged
-	case strings.HasPrefix(it.Summary, "Merge refused"):
-		return EndRefused
-	case it.Summary == notMerged:
-		return EndNotMerged
-	case strings.HasPrefix(it.Summary, "Stopped"):
-		return EndStopped
-	case strings.HasPrefix(it.Summary, "Closed"):
-		return EndClosed
-	}
-	if it.Run != nil {
-		switch it.Run.Paused {
-		case "stopped":
-			return EndStopped
-		case "closed":
-			return EndClosed
-		}
-	}
-	for i := len(it.Blocks) - 1; i >= 0; i-- {
-		if b := it.Blocks[i]; b.Who == "rig-roll" {
-			if b.Text == noCommits {
-				return EndNothingBuilt
-			}
-			break
-		}
-	}
-	return ""
-}
 
 func plural(n int) string {
 	if n == 1 {

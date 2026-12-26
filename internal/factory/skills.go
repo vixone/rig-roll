@@ -71,8 +71,6 @@ const (
 	taskWriting = "task-writing"
 	// slopCheck is the built-in skill for finding and removing junk code.
 	slopCheck = "slop-check"
-	// oldWriting is the owner's skill that extra brought until T-181.
-	oldWriting = "writing-for-agents"
 )
 
 // builtinFolder is where a built-in skill is written for Pi to load.
@@ -91,24 +89,6 @@ func (f *Factory) writeBuiltinSkills() error {
 		}
 	}
 	return nil
-}
-
-// dropOldWriting moves a seat with the extra "writing" from the owner's
-// writing-for-agents to task-writing: switched off stays off, and the copy its
-// Pi had found is forgotten. One the owner added himself stays as it is.
-func (f *Factory) dropOldWriting() {
-	for role, ms := range f.st.Members {
-		if !f.opt.TeamTools || !contains(extOf(f.def.Workers[role]).Extras, "writing") ||
-			slices.ContainsFunc(f.st.AddedSkills, func(a *AddedSkill) bool { return a.Name == oldWriting && contains(a.Roles, role) }) {
-			continue
-		}
-		delete(ms.Skills, oldWriting)
-		for i, t := range ms.ToolsOff {
-			if strings.TrimPrefix(t, "skill:") == oldWriting {
-				ms.ToolsOff[i] = "skill:" + taskWriting
-			}
-		}
-	}
 }
 
 // addSkill puts a skill that was not added from the internet in Settings' rows.
