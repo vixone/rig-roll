@@ -149,7 +149,7 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 // The Lead has no such row and no editor.
 func TestTheScaleControlLivesOnlyInMembers(t *testing.T) {
 	src := pageScript(t)
-	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "memberFresh") + fn(t, src, "memberCopies") + fn(t, src, "freshWords") + fn(t, src, "freshNever") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
+	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "memberFresh") + fn(t, src, "memberCopies") + fn(t, src, "freshWords") + fn(t, src, "freshNever") + fn(t, src, "draftChanged") + `
 const SET_HELP = '', THINK_ALL = ['low', 'high'];
 function fallbackRows() { return null; } function cfgStep() { return null; } function removeSeat() {} function patchMember() {} function modelPicker() { return h('div', { class: 'model-pick' }); } function pickKey() {}
 S.scale = { roles: [{ name: 'builder', waiting: 2 }], notes: [], tasks: [], holds: [], entries: [] };
@@ -158,7 +158,7 @@ const REVIEWER = { name: 'reviewer', displayName: 'Reviewer', lowest: 1, highest
 MEMBERS.push(REVIEWER);
 const editors = () => all(setMembers(), (n) => n.props.class === 'seat-card').map((c) => c.props.id + ':' + all(c, (n) => n.props.class === 'scale-ctl').length).join(' ');
 console.log(editors());
-S.cell = 'ms-builder'; console.log(editors() + ' | ' + text(find(setMembers(), (n) => n.props.class === 'seat-now')));
+S.cell = 'ms-builder'; console.log(editors());
 S.cell = 'ms-lead'; console.log(editors());
 S.cell = '';
 const LEAD = MEMBERS[0];
@@ -178,7 +178,7 @@ BUILDER.hold.kind = 'failing';
 console.log(text(holdLine(BUILDER)) + ' ' + String(copyStrip(LEAD)));
 `
 	want := "seat-lead:0 seat-builder:0 seat-reviewer:0\n" +
-		"seat-lead:0 seat-builder:1 seat-reviewer:0 | 4 copies now · 2 stages wait\n" +
+		"seat-lead:0 seat-builder:1 seat-reviewer:0\n" +
 		"seat-lead:0 seat-builder:0 seat-reviewer:0\n" +
 		"builder: 0 1\n" +
 		"lead: 0 0\n" +

@@ -15,7 +15,7 @@ func memberLineJS(t *testing.T) string {
 	src := pageScript(t)
 	js := panelJS(t)
 	for _, name := range []string{"setMembers", "memberCopies", "freshWords", "freshNever", "memberFresh", "memberClose", "memberEscape", "memberOutside",
-		"scaleHeadline", "draftChanged", "scaleBase", "scaleDraftOf", "scaleChecks", "scaleBody", "saveScale"} {
+		"draftChanged", "scaleBase", "scaleDraftOf", "scaleChecks", "scaleBody", "saveScale"} {
 		js += fn(t, src, name)
 	}
 	return js + `
@@ -74,7 +74,7 @@ click('mfb-builder'); console.log(S.cell + '.' + wins().length);
 		"true false false\n" +
 		"mt-builder 1 true off,high*\n" +
 		"ms-builder 1 sc-size-auto-builder\n" +
-		"4 copies now · 2 stages waitrig-roll decides, 2 to 4Remove this seat true\n" +
+		"Remove this seat true\n" +
 		"mfb-builder 1 mf-builder true\n" +
 		"Fresh start atWhen a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.How sessions workWorking members start a new Pi session for each task; the Lead keeps one.The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.Below that number, Pi summarises older messages on its own when the context is nearly full.\n" +
 		".0"
