@@ -3,8 +3,10 @@ package factory
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"rigroll/internal/pirun/pitest"
 )
@@ -217,5 +219,30 @@ func TestTheLeadLearnsOfTheScalingSwitch(t *testing.T) {
 		if got := f.Scale().Entries[0].Text; !strings.Contains(got, "switched "+word+", by the Lead") {
 			t.Errorf("log %q", got)
 		}
+	}
+}
+
+// With Scaling off, a task that leaves the Builder's line ends its run while
+// another holds the one Builder: the next in line still says why it waits.
+func TestATaskHeldByScalingOffSaysWhy(t *testing.T) {
+	realDefault(t)
+	dir := project(t, buildReview, "builder:implement:1:3", "reviewer:review")
+	build, review := pitest.NewGate(t), pitest.NewGate(t)
+	pitest.Use(t,
+		pitest.Rule{Match: `Stage "review"`, Reply: "Fine.", Until: review.File},
+		pitest.Rule{Match: "on the branch rig-roll/T-2-", Reply: "Built it.", Until: build.File},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+	)
+	f := open(t, dir)
+	f.Say("lead", "Make alpha", "")
+	f.Say("lead", "Make beta", "")
+	waitFor(t, "T-2 at the Builder", func() bool { return slices.Contains(active(f), "T-2") })
+	f.Say("lead", "Make gamma", "")
+	waitFor(t, "T-3 in line", func() bool { return strings.HasPrefix(item(t, f, "T-3").Summary, "Queued") })
+	review.Open()
+	waitFor(t, "T-1 at its merge card", func() bool { return !slices.Contains(active(f), "T-1") })
+	time.Sleep(time.Second) // the engine takes its next look
+	if got := item(t, f, "T-3").Summary; !strings.Contains(got, "while Scaling is off") {
+		t.Fatalf("T-3 says %q", got)
 	}
 }
