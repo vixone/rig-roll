@@ -235,8 +235,9 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 	}
 	label := f.memberName(r.Name)
 	atHighest := len(r.copies) >= r.Highest
+	next := min(len(r.copies), r.Highest) + 1 // the copy that is held
 	h := ScaleHold{Role: r.Name, Kind: "highest", Short: "at its highest",
-		Log: fmt.Sprintf("Held %s-%d: %d is %s's highest.", label, len(r.copies)+1, r.Highest, label)}
+		Log: fmt.Sprintf("Held %s-%d: %d is %s's highest.", label, next, r.Highest, label)}
 	if line := f.roleLine(r.Name); atHighest && len(line) > 0 {
 		all := true
 		for _, m := range r.copies {
@@ -266,14 +267,14 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 		h.Short = "new tasks wait for the " + f.memberName(later.Name)
 		h.Log = fmt.Sprintf("New tasks wait in line: %s.", why)
 		if atHighest {
-			h.Log = fmt.Sprintf("Held %s-%d: %d %s at the %s, so new tasks wait in line.", label, len(r.copies)+1, n, plural2(n, "task is", "tasks are"), f.memberName(later.Name))
+			h.Log = fmt.Sprintf("Held %s-%d: %d %s at the %s, so new tasks wait in line.", label, next, n, plural2(n, "task is", "tasks are"), f.memberName(later.Name))
 		}
 	case !atHighest, f.st.Config.TasksAtOnce != nil:
 		// The owner's own limit holds them, not this role's highest; the
 		// tasks in line say so.
 		return ScaleHold{}, false
 	default:
-		h.Log = fmt.Sprintf("Held %s-%d: %s, so new tasks wait in line.", label, len(r.copies)+1, f.slotsWhy())
+		h.Log = fmt.Sprintf("Held %s-%d: %s, so new tasks wait in line.", label, next, f.slotsWhy())
 	}
 	h.Wait = f.openLimitText()
 	return h, true
@@ -620,6 +621,9 @@ func (f *Factory) pinLocked(r *Role, n *int, by, why string) string {
 		}
 		delete(f.st.Pins, r.Name)
 		text = fmt.Sprintf("%s is back to %s, %s.", label, wordDecides, who)
+		if !f.st.Config.NoScale {
+			text += pastWords(len(r.copies)-r.Highest, fmt.Sprintf("%s's highest of %d", label, r.Highest))
+		}
 		result = fmt.Sprintf("%s is back to %s: rig-roll starts and stops its copies by the work waiting.", label, wordDecides)
 	} else {
 		if f.st.Pins == nil {
@@ -752,6 +756,7 @@ func (f *Factory) setBounds(role string, lowest, highest int, who string) error 
 	}
 	label, lead := f.memberName(r.Name), r.Name == f.def.Foreman
 	oldLo, oldHi := r.Lowest, r.Highest
+	running := len(r.copies) // before the reload wakes the loop
 	f.mu.Unlock()
 	if lead {
 		return fmt.Errorf("%s leads the team and always runs as exactly one, so it has no lowest or highest.", label)
@@ -769,7 +774,11 @@ func (f *Factory) setBounds(role string, lowest, highest int, who string) error 
 	}
 	f.mu.Lock()
 	if who != "" {
-		f.scaleNote(r.Name, fmt.Sprintf("%s's lowest is now %d and its highest %d, by %s.", label, lowest, highest, strings.TrimSuffix(who, ".")))
+		text := fmt.Sprintf("%s's lowest is now %d and its highest %d, by %s.", label, lowest, highest, strings.TrimSuffix(who, "."))
+		if f.st.Pins[r.Name] == nil && !f.st.Config.NoScale {
+			text += pastWords(running-highest, "it")
+		}
+		f.scaleNote(r.Name, text)
 	}
 	f.saveState()
 	f.mu.Unlock()
