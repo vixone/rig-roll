@@ -3630,16 +3630,8 @@ cards through its own bot.
 ## 9. The mission store (removed by T-110) and the decisions log
 
 **Removed by T-110.** The owner dropped mx on Dec 21 (decisions log E-81):
-the team's decisions and findings live in rig-roll's own log, below. T-59
-had linked a team to the mission store (`internal/mission`, the Lead's tool
-`mx` and the others' `mx_read`, a mission section in the prompt, the
-"mission in focus" in `Config.Mission` and Factory config, its title and
-sign, and a look for `mx` every 5 minutes while it was missing). T-104 took
-the sign off the top bar; T-110 removed all the rest, along with the Lead's
-one-off `log_import`. A team saved with a `mission` in its state.json still
-opens: the value is not read and goes at the next save. The full earlier
-design is kept for history in
-`2026-12-21-mission-stack-design.md`.
+the team's decisions and findings live in rig-roll's own log, below, and a
+team saved with a `mission` in its state.json still opens.
 
 ### The decisions log (T-96)
 
@@ -3654,8 +3646,8 @@ team of decisions and findings.
   UTC), `title` (one line, at most 160 characters), `why` (the reason or
   evidence, at most 4,000 characters), and optionally `task` (T-n), `by`
   (a member, `owner`, `rig-roll` or `import`), `replaces` (an earlier id) and `source`
-  (`mx:<id>` for an entry imported from the mission store before T-110; the
-page shows it as "from <id>"). A line is never edited: an entry is
+  (`mx:<id>` for an entry imported from the mission store before T-110;
+  `log_search` shows it as "from mx:<id>"). A line is never edited: an entry is
   *replaced* when a later one names it in `replaces`, worked out on read.
 - **The id.** `E-n` (D, T, N, C, L, W and F are taken). n is the highest n
   in the file plus 1.
@@ -3664,14 +3656,12 @@ page shows it as "from <id>"). A line is never edited: an entry is
   `limit` (20, at most 100), newest first; with `id` it gives that one
   entry in full. `log_add` for the Lead (kind, title, why, task, replaces);
   any other member is refused in plain words and told to put it under "For
-  the decisions log:" in the hand-over. (`log_import`, the Lead's one-off
-  copy of the mission's decisions into the log, was removed by T-110.)
-  Both are rows of the action table (actions.go); the
-  owner's add is `POST /api/f/{id}/log`, the read `GET /api/f/{id}/log`.
-- **Where the owner reads it.** Settings, a page of its own: "Decisions
-  log" under Factory. A search box, an "Add an entry" form, and the entries
-  newest first, 20 at a time with "Show 20 more"; a replaced entry says
-  "Replaced by E-n". Entry text goes in as text and wraps in the window.
+  the decisions log:" in the hand-over. Both are rows of the action table
+  (`internal/web/actions.go`). The page has no route for the log; a No to a
+  retro proposal goes in as the owner's.
+- **Where the owner reads it.** `rig-roll log [--team ID] [WORDS]`, or an
+  entry's id in place of the words for that one in full. It reads the file
+  itself, so it works with the server stopped.
 - **The prompt.** Every member's prompt has a section "The decisions log":
   look before planning or building anything an earlier decision touches,
   and before asking something that may be decided. The Lead writes each
@@ -3679,8 +3669,8 @@ page shows it as "from <id>"). A line is never edited: an entry is
   others mark them under "For the decisions log:" in their hand-overs.
   Work left and questions only the owner can answer go in a finding at the
   end of a task.
-- **An empty log.** No file is a log with no entries: the page says
-  "Nothing is in the log yet.", `log_search` "The log is empty."
+- **An empty log.** No file is a log with no entries: `log_search` says
+  "The log is empty."
 - **1,000 entries.** About 1 MB. Each read parses the whole file for that
   one call; search runs on the server and only `limit` entries go back,
   with the total.
@@ -3698,49 +3688,25 @@ page shows it as "from <id>"). A line is never edited: an entry is
   small program built for the tests that speaks the same line protocol and
   follows a script (answer, call a tool, stay busy, exit). The command used to
   start Pi comes from the environment variable `RIGROLL_PI`, default `pi`.
-- Tests to have by the end of slice 1: reading and importing spec folders
-  (own fixtures in each dialect); a linear run; a gate that pauses and resumes
-  across a server restart; a conditional edge; the visit limit; stop and
-  continue; the queue of tasks; Host and Origin refusals; the CSP
-  header; SSE resume with `Last-Event-ID`; the six prompt sections read and
-  written unchanged; worktree, branch and merge in a temporary repository,
-  including a refused merge; state files surviving a kill mid-write.
 - Each slice also has an acceptance run against real Pi with a cheap model
   (`anthropic/claude-haiku-4-5`), looked at in a browser, written up in
-  `docs/acceptance/slice-<n>.md` with what was done and what was seen.
+  `docs/acceptance/` with what was done and what was seen.
 
 ### Acceptance for slice 1
 
-1. `rig-roll up` opens the hub at `127.0.0.1:4600`. A factory made from the
-   Starter team on a scratch git project appears as a card.
-2. A message to the Lead opens a task; the three members work in
-   turn; their text and tool calls stream in the live session pane; items
-   appear in their lists.
-3. A gate shows as a card on the factory page and in the hub's waiting strip;
-   Yes continues the run.
-4. Steer changes what a working member does; Stop ends its turn.
-5. `rig-roll stop`, then `rig-roll up`: the page shows the same state, and a
-   member asked "what did you just do?" answers from its session.
-6. Changing a member's model on the page changes what `get_state` reports,
-   and survives a restart.
-7. Reloading `/f/<id>?m=builder&open=S-1` shows the same member and item.
-8. The run's changes are on a branch in the worktree, not in the checkout;
-   the merge card merges on Yes.
-9. The repository's own factory, pointed at this repository, makes one small
-   real change (for instance a sentence in the README) through to the merge
-   card.
-10. The three named example factories import and run.
+Slice 1's checklist is finished; the rule above holds for every slice.
 
 ## 11. Rules for whoever builds this
 
-- Work on a branch. One commit per coherent step. Never commit to `main`,
-  merge into it or push.
-- No code for a slice before reading its section here and the mission's
-  decisions. Where something here turns out wrong, record a `[finding]` on the
-  mission and change this document in the same commit.
+- Work on a branch. One commit per coherent step. Do not commit to `main`,
+  merge or push without the owner's Yes.
+- No code for a slice before reading its section here and searching the
+  decisions log. Where something here turns out wrong, mark it under "For the
+  decisions log:" in the hand-over (the Lead records it) and change this
+  document in the same commit.
 - A default marked here may be taken without asking. Anything else that only
-  the owner can decide becomes a `[question]` on the mission with a
-  recommendation; continue with the recommendation unless it cannot be undone.
+  the owner can decide is asked with `ask_owner`, with a recommendation;
+  continue with the recommendation unless it cannot be undone.
 - Plain words in everything the owner reads: page text, error messages, the
   README.
 - Real runs use the cheap model unless a test needs another.
