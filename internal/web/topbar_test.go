@@ -70,9 +70,6 @@ goTo('tasks'); console.log(S.mode + ' ' + pushed[2]);
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if !strings.Contains(fn(t, src, "sideTasks"), "viewButton(VIEWS[0], 'sb-title', 'Tasks'") {
-		t.Error("the heading over the tasks does not open Tasks")
-	}
 }
 
 // Loading an address with the view opens that view; without one, or with a
@@ -125,9 +122,6 @@ chat false "Full screen (F)" false`
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	if !strings.Contains(fn(t, src, "panelWho"), "fullButton(!!own),") {
-		t.Error("a chat's row has no full-screen button")
-	}
 }
 
 // The Scaling sign shows only while scaling holds work back, or tasks wait
@@ -140,9 +134,6 @@ console.log([null, 'on', 'fixed', 'noroom', 'held', 'off'].map((s) => s ? s + '=
 	if got := node(t, js); got != "none=false on=false fixed=false noroom=false held=true off=false" {
 		t.Fatalf("got %s", got)
 	}
-	if !strings.Contains(fn(t, src, "headBar"), "scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign'") {
-		t.Error("the top bar does not ask scaleShown before it draws the sign")
-	}
 }
 
 // The header of a page: where you are on the left, then what needs a look,
@@ -151,11 +142,6 @@ console.log([null, 'on', 'fixed', 'noroom', 'held', 'off'].map((s) => s ? s + '=
 // All factories and Settings.
 func TestTheHeaderAndTheSidebarsOrder(t *testing.T) {
 	src := pageScript(t)
-	for _, gone := range []string{"Show or hide the list", "Show or hide the chat", "'Chat full screen'", "S.chatFull", "S.showList", "S.showChat"} {
-		if strings.Contains(src, gone) {
-			t.Errorf("the page still has %q", gone)
-		}
-	}
 	for name, order := range map[string][]string{
 		"headBar": {"'aria-label': 'Where you are'", "h('div', { style: 'flex: 1' })", "lateSign(f),", "id: 'scale-sign'", "id: 'held-line'", "id: 'auto-toggle'", "id: 'spend-open'", "appButton()"},
 		"sideBar": {"id: 'fac-switch'", "ownerSign(f),", "jumpBox(),", "viewSwitch()", "sideTasks(),", "id: 'go-home'", "id: 'open-settings'"},

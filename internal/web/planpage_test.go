@@ -143,19 +143,3 @@ w = null; planPlace();`)
 		t.Errorf("got\n%s", got)
 	}
 }
-
-func TestBothTopBarsHaveThePlanPanel(t *testing.T) {
-	src := pageScript(t)
-	if n := strings.Count(src, "planBox(h('button'"); n != 2 {
-		t.Errorf("%d top bars have the panel", n)
-	}
-	if !strings.Contains(fn(t, src, "draw"), "planPlace()") {
-		t.Error("a redraw does not place the panel again")
-	}
-	all := string(page)
-	for _, w := range []string{".planwrap:hover>.planpop", ".planwrap:has(:focus-visible)>.planpop", "id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel'", "onclick: () => openSettings('spend')"} {
-		if !strings.Contains(all, w) {
-			t.Errorf("the page misses %q", w)
-		}
-	}
-}

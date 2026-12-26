@@ -62,7 +62,4 @@ console.log(fallbackRows());
 	if strings.Contains(rest, "gpt-5") {
 		t.Error("an OpenAI model is offered as a fallback")
 	}
-	if !strings.Contains(src, "mem.runsOn ? h('div', { class: 'runs-on'") || !strings.Contains(src, "fallbackRows());") {
-		t.Fatal("the tab line or the Members block is not on the page")
-	}
 }

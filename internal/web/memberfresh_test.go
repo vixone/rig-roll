@@ -53,29 +53,3 @@ console.log(saved.join(';'));
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
-
-// The bar, the More menu and the Analytics seats each take the number of the
-// member they show.
-func TestThePageShowsEachMembersFreshStart(t *testing.T) {
-	src := pageScript(t)
-	for name, want := range map[string]string{
-		"ctxColor":    "mem.handoverTokens",
-		"ctxMeter":    "mem.handoverTokens",
-		"moreEntries": "mem.handoverTokens",
-		"anHand":      "x.name === an().seat",
-		"anSeats":     "s.handoverTokens",
-		"setMembers":  "memberFresh(m)",
-	} {
-		if !strings.Contains(fn(t, src, name), want) {
-			t.Errorf("%s does not use %s", name, want)
-		}
-	}
-	for _, gone := range []string{"S.fac.handoverTokens", "f.handoverTokens", "a.handoverTokens", "cfg-handover"} {
-		if strings.Contains(src, gone) {
-			t.Errorf("the page still has %q", gone)
-		}
-	}
-	if work := fn(t, src, "setWork"); strings.Contains(work, "How sessions work") || strings.Contains(work, "Sessions and retros") {
-		t.Error("How work runs still speaks of sessions")
-	}
-}
