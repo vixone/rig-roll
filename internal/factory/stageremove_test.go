@@ -155,6 +155,14 @@ func TestAStageWithATaskAtItStays(t *testing.T) {
 			if definition(t, dir) != before {
 				t.Fatal("the refusal changed factory.yaml")
 			}
+			if name != "at work" {
+				return
+			}
+			// The refusal's way out: a task moved to another stage lets go.
+			hand(t, f, id, "understand", HandMove{})
+			if err := f.RemoveStage("build"); err != nil {
+				t.Fatalf("after the task moved to another stage: %v", err)
+			}
 		})
 	}
 }
