@@ -1096,9 +1096,10 @@ mission-vuhq.40.
    loaded. As a second guard, members also get `PI_AUTO_HANDOVER_ENABLED=0`:
    the check in .40 showed auto-handover runs in RPC mode and replaces the
    session with a random id.
-4. **On the page.** The row above a member's chat shows the context in
-   figures ("12k of 1M") beside a bar with a mark where the fresh start
-   comes, in the warm colour from 80% of the limit and red at the limit (6.3).
+4. **On the page.** The row above a member's chat shows the context of the
+   copy it names, in figures ("12k of 1M") beside a bar with a mark where the
+   fresh start comes, in the warm colour from 80% of the limit and red at the
+   limit (6.3). With *All* copies picked, or none running, it shows none.
    Two buttons stand in that row: **Compact** (RPC `compact`) and **Fresh
    start** (handover note, then a new session as in point 2). On an idle
    member they act at once. On a working one the request is kept with the
@@ -1539,10 +1540,10 @@ cannot be handed over.
    has no result, phone news, send or merged count of its own: the goal
    has them once. How pieces merge and how the goal ends is in 8.7.
 5. When every piece is on the branch, rig-roll brings the owner's branch
-   into it and runs the full check, the Reviewer reads the goal's changes
-   once, the Lead judges once and writes the report, and one merge card
-   asks the owner; a goal that was handed over has no merge card here and
-   goes back instead (8.3). A goal is never moved by hand into a stage or into
+   into it and runs the full check, where the team has a review stage its
+   Reviewer reads the goal's changes once, the Lead judges once and writes
+   the report, and one merge card asks the owner; a goal that was handed
+   over has no merge card here and goes back instead (8.3). A goal is never moved by hand into a stage or into
    Merging. A team that is not a git project has no goal branch: its pieces
    go the road of other tasks, and the goal ends when all are done, with a
    report of rig-roll's own.
@@ -1656,7 +1657,7 @@ the line's place.
 
 **The Swarm crew (step 8).** A swarm crew is a team for one big goal: its
 Lead cuts the goal into pieces that edit different files, up to ten Workers
-build the pieces side by side, and a Reviewer reads the whole result once.
+build the pieces side by side, and the Lead judges the finished goal.
 It has been tried only with a stand-in model.
 
 - **What you send:** one goal in words, on a git project.
@@ -1679,13 +1680,15 @@ It has been tried only with a stand-in model.
   stops it.
 
 As built: template `swarm` (`templates/swarm`), "Swarm
-crew": a Lead (tier strong) that splits, settles trouble and judges, a Worker
-that runs as 1 to 10 copies, and a Reviewer that reads the whole goal once,
-with `x-rig-roll.goals: true` and `auto: true`. It names no models, so Workers get the model
+crew": a Lead (tier strong) that splits, settles trouble and judges, and a
+Worker that runs as 1 to 10 copies, with one stage, `work`, and
+`x-rig-roll.goals: true` and `auto: true`. With no Reviewer, the Lead's prompt
+has it read the goal's whole diff and the check's result against what was
+asked. It names no models, so Workers get the model
 the Starter team's Builder gets. The Lead's prompt holds the rules of a
 split: groundwork first, one owner for each file, shared documents in one
 last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
-daily limit of $150 and a team cap of 12, so that all its copies fit: the
+daily limit of $150 and a team cap of 11, so that all its copies fit: the
 usual $10 would stop a swarm in about 15 minutes. The New factory window and
 the builder's card say so before the team is made. The limit is kept in
 rig-roll by the template's id (`internal/hub/templatelimit.go`) and not in
@@ -1769,6 +1772,11 @@ under an open task.
   stopped, the message continues it; a done task stays done.
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
+- A message about a task for a seat goes to the copy on that task; while
+  every copy is busy it waits for the first that is free. The copy picked is
+  held for it until its Pi has the words (`internal/factory/reserve.go`): no
+  other such message and no other task's stage takes it or moves it off the
+  session, and it is not stopped.
 - The owner's paired phone writes to a team's Lead in the same way (8.11).
 
 ## 6. The page and the server interface
@@ -2010,14 +2018,22 @@ with their diffs, then the answers. The buttons say what they do ("Merge into
 main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
 (5.2). No key answers a card.
 
-**Chat.** One member's session in the same column. The line over it names the
-member or copy with its task, stage and time, the short model, and how full its
-context is, with a mark where the member's fresh start comes. On its right are *Compact*
-and *Fresh start* and More: Change model, How many copies (Settings, Members,
-with that seat in view; T-112), and Settings for the member. The copies stand
-as chips when two or more run. Under it, only when there is something to say:
-that no copy runs and one starts when work comes, what holds the seat, or that
-the member runs on another model. Finished steps in a row fold into one line; a
+**Chat.** One member's session in the same column. The row over it has two
+lines beside the ring: the copy's name, and under it a dot (green at work) with
+the task it is on, by id and name, which opens on a click; then the short model
+and thinking, which give way first when room is short (T-319). Without a task
+the line says it in words; with no copy running, "None runs now. One starts when
+work comes." or that the seat is off. On its right are the copy's context, with
+a mark where the member's fresh start comes, *Compact*, *Fresh start* and More:
+Change model, How many copies (Settings, Members, with that seat in view;
+T-112), and Settings for the member. With two or more copies a strip under the
+row has *All* and a number with a dot for each; a number's tooltip and label
+name the copy and its task, and a click shows only that copy's work. With *All*
+picked there is no context, *Compact* or *Fresh start*. Under 560 px those two
+buttons are only in More. A line of its own comes when a copy cannot start, in
+red, or when the member runs on another model; work that only waits says
+nothing here (Settings and the line show it).
+Finished steps in a row fold into one line; a
 step that runs or failed stays in sight. The box holds Send, Steer and Stop,
 Attach, and `@` to reach a member. A message that waits for a free copy shows
 "Send to Builder-1 now".
@@ -2660,7 +2676,8 @@ the card where the owner starts to the card where he ends.
     ask to merge: what is left uncommitted is committed, and nothing is merged,
     no card raised and no link fired (`Ended: handed-back`).
   - **A goal there** (a team with goals, such as a Swarm crew) is split, built,
-    checked and reviewed as any goal (5.1), from the handed branch. Its plan
+    checked and, with a review stage, reviewed as any goal (5.1), from the
+    handed branch. Its plan
     card, and a card about pieces or its cap, ask the owner in their team;
     while one waits, the task here says "a card there waits for your answer".
     At its end the goal's branch goes back with the Lead's report, the dropped
@@ -3108,8 +3125,9 @@ the worktree is gone after the merge and the branch remains.
   (5.1; Continue allows one more round). A piece with no commits ends as nothing built. A fix piece
   and a team without a check command run no check.
 - The goal's end: the step `goalsync` merges the owner's branch into the
-  goal's and runs the full check. Then the review stage reads the goal's
-  changes, the Lead judges and reports, and the merge card is raised.
+  goal's and runs the full check. Then the review stage, where the team has
+  one, reads the goal's changes, the Lead judges and reports, and the merge
+  card is raised.
 - A clash or a failed check files a fix piece without a turn of the Lead,
   with the clashing files or the check's output. The one for a clash starts
   with the merge of the owner's branch under way for its Builder. A fix
@@ -3120,9 +3138,10 @@ the worktree is gone after the merge and the branch remains.
   keeps its branch, Other becomes one more piece. Only the owner answers it.
   Git cannot merge a clash, so then Yes is one more fix piece instead.
 - A failed end clears the earlier report and marks: a merge card after it
-  says that the review and the report were skipped.
-- What the review finds becomes new pieces, filed with `goal_split` in the
-  Lead's report turn, for two rounds at most; then the same card asks, after
+  says that the report, and the review where there is one, were skipped.
+- What the review finds, or the Lead where there is none, becomes new pieces,
+  filed with `goal_split` in the Lead's report turn, for two rounds at most;
+  then the same card asks, after
   the Lead's report.
 - Other on the merge card ("Send back") becomes one more piece with those
   words, and the goal ends again. The Lead reads them when it judges.
