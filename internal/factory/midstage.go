@@ -138,7 +138,7 @@ func (m *Member) midNoteBegins(content []byte) bool {
 		return false
 	}
 	m.midNote, m.side, m.sideLast, m.runText = true, false, false, ""
-	m.late, m.after = false, nil
+	m.late, m.after, m.teamLate = false, nil, false
 	m.userMsgs++
 	return true
 }
