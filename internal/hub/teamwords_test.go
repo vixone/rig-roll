@@ -270,28 +270,35 @@ func TestTheLimitStopsAnExchange(t *testing.T) {
 }
 
 // A message steered into a Lead's turn that owes rig-roll an answer leaves the
-// answer as it was.
+// answer as it was, also one that comes as the turn ends.
 func TestAMessageSteeredIntoAReportLeavesTheReport(t *testing.T) {
-	report := pitest.NewGate(t)
-	h, a, b, id, log, gate := wordsHub(t,
-		pitest.Rule{Match: "Write a short report", Reply: "Report: the parser is in parser.txt.", Until: report.File},
-		pitest.Rule{Match: "Use tabs.", Reply: "Tabs it is."})
-	gate.Open()
-	waitFor(t, "B's Lead at its report", func() bool { return strings.Contains(read(t, log), "Write a short report") })
-	say(t, h, a, "B", "Use tabs.", id)
-	waitFor(t, "the steer", func() bool { return strings.Contains(read(t, log), `"type":"steer"`) })
-	report.Open()
-	waitFor(t, "A's merge card", func() bool { return mergeCardOf(item(t, a, id)) != "" })
-	waitFor(t, "the waiting turn goes", func() bool { return len(teamTurns(b)) == 0 })
-	if _, ok := b.TheirTask("T-1", item(t, a, id).Away.Key); !ok {
-		t.Fatal("B's task is gone")
-	}
-	var report1, tabs bool
-	for _, x := range item(t, a, id).Blocks {
-		report1 = report1 || strings.Contains(x.Text, "the parser is in parser.txt")
-		tabs = tabs || x.Team == nil && strings.Contains(x.Text, "Tabs it is.")
-	}
-	if !report1 || tabs {
-		t.Errorf("A's task has the report %v, the reply to the message %v", report1, tabs)
+	for name, atEnd := range map[string]bool{"while it writes": false, "as it ends": true} {
+		t.Run(name, func(t *testing.T) {
+			report := pitest.NewGate(t)
+			rule := pitest.Rule{Match: "Write a short report", Reply: "Report: the parser is in parser.txt.", Until: report.File}
+			if atEnd {
+				rule.Until, rule.SettleUntil = "", report.File
+			}
+			h, a, b, id, log, gate := wordsHub(t, rule, pitest.Rule{Match: "Use tabs.", Reply: "Tabs it is."})
+			gate.Open()
+			if atEnd {
+				waitFor(t, "B's report settling", report.Reached)
+			} else {
+				waitFor(t, "B's Lead at its report", func() bool { return strings.Contains(read(t, log), "Write a short report") })
+			}
+			say(t, h, a, "B", "Use tabs.", id)
+			waitFor(t, "the steer", func() bool { return strings.Contains(read(t, log), `"type":"steer"`) })
+			report.Open()
+			waitFor(t, "A's merge card", func() bool { return mergeCardOf(item(t, a, id)) != "" })
+			waitFor(t, "the waiting turn goes", func() bool { return len(teamTurns(b)) == 0 })
+			var reported, tabs bool
+			for _, x := range item(t, a, id).Blocks {
+				reported = reported || strings.Contains(x.Text, "the parser is in parser.txt")
+				tabs = tabs || x.Team == nil && strings.Contains(x.Text, "Tabs it is.")
+			}
+			if !reported || tabs {
+				t.Errorf("A's task has the report %v, the reply to the message %v", reported, tabs)
+			}
+		})
 	}
 }

@@ -3,10 +3,13 @@ package factory
 // Words between the Leads of two linked teams (T-338, teamwords.go).
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"rigroll/internal/pirun/pitest"
 )
 
 func TestTheDayOfTeamWordsOpensAgain(t *testing.T) {
@@ -67,4 +70,33 @@ func TestALinkedAgentAloneKeepsMessageMember(t *testing.T) {
 			t.Errorf("to says: %s", said)
 		}
 	}
+}
+
+// A message steered in as the Lead's turn ends is one Pi takes and no run
+// reads: it goes again in the same turn, and never as a turn of its own too.
+func TestAMessageSteeredAsTheLeadsTurnEndsArrivesOnce(t *testing.T) {
+	gate := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: "Say when you are ready", Reply: "Ready.", SettleUntil: gate.File})
+	f := open(t, project(t, buildOnly, "builder:implement"))
+	f.mu.Lock()
+	f.items["T-9"] = &Item{ID: "T-9", Title: "A thing", Lane: LaneBacklog}
+	f.mu.Unlock()
+	f.TellLead("Say when you are ready")
+	waitFor(t, "the turn settling", gate.Reached)
+	for i, text := range []string{"Use tabs.", "Name the file."} {
+		if err := f.TakeTeamWord("T-9", "T-1", text, true, TeamWord{Key: fmt.Sprint("k", i), From: "A", To: "B"}); err != nil {
+			t.Fatal(err)
+		}
+		sentOnce(t, log, "steer", text)
+	}
+	gate.Open()
+	waitFor(t, "the Lead to have read them", func() bool {
+		return len(f.Summary().LeadQueue) == 0 && !f.Member("lead").Busy()
+	})
+	for _, text := range []string{"Use tabs.", "Name the file."} {
+		if got := sentAs(log, "prompt", text); len(got) != 1 || !strings.Contains(got[0], "Use tabs.") || !strings.Contains(got[0], "Name the file.") {
+			t.Fatalf("%q prompted %d times, want once, both in one: %v", text, len(got), got)
+		}
+	}
+	noErrors(t, f)
 }

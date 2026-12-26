@@ -314,7 +314,7 @@ func (f *Factory) SteerTeamWords() {
 			return
 		}
 		lead.mu.Lock()
-		p := lead.proc
+		p, stops := lead.proc, lead.stops
 		// Its prompt is with Pi, and the run is no handover note or
 		// compaction.
 		ready := p != nil && lead.busy && lead.sending == nil && !lead.noting && !lead.idleNote && !lead.compacting && lead.midAsked == ""
@@ -327,10 +327,13 @@ func (f *Factory) SteerTeamWords() {
 		words := turnHeader(t) + t.Prompt + "\n\nThis reached you while you work. Go on with this turn: your last message is still its answer.\n" + teamMark + t.TeamKey + ")"
 		f.mu.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		_, err := p.Call(ctx, map[string]any{"type": "steer", "message": words})
+		// send notes the steer: one Pi takes too late is read by a prompt in
+		// the same turn (unread.go).
+		_, err := lead.send(ctx, p, map[string]any{"type": "steer", "message": words}, stops)
 		cancel()
 		if err != nil {
-			// The turn ended first: the message is taken as a turn.
+			// The turn ended first, or was stopped: the message is taken as
+			// a turn.
 			f.mu.Lock()
 			t.into = ""
 			f.mu.Unlock()
@@ -339,8 +342,9 @@ func (f *Factory) SteerTeamWords() {
 	}
 }
 
-// teamSteered says whether a message the model was given is a steered one of
-// a linked team, and drops its waiting turn: the Lead has it.
+// teamSteered says whether a message the model was given holds steered ones of
+// a linked team, and drops their waiting turns: the Lead has them. Words read
+// late reach it in one prompt, so there may be several.
 func (m *Member) teamSteered(content []byte) bool {
 	if !bytes.Contains(content, []byte(teamMark)) {
 		return false
@@ -348,20 +352,26 @@ func (m *Member) teamSteered(content []byte) bool {
 	f := m.f
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	var read []*LeadTurn
 	for _, t := range f.st.LeadQueue {
 		if t.Kind == "team" && !t.Running && t.into != "" && bytes.Contains(content, []byte(teamMark+t.TeamKey+")")) {
-			f.removeTurn(t.ID)
-			f.saveState()
-			f.leadChanged(t.Task)
-			// After the run had given its answer, what it says now is a reply
-			// to this message; in the middle of its work it is not.
-			m.mu.Lock()
-			m.side = m.side || m.answered
-			m.mu.Unlock()
-			return true
+			read = append(read, t)
 		}
 	}
-	return false
+	if len(read) == 0 {
+		return false
+	}
+	for _, t := range read {
+		f.removeTurn(t.ID)
+		f.leadChanged(t.Task)
+	}
+	f.saveState()
+	// After the run had given its answer, what it says now is a reply to
+	// these; in the middle of its work it is not.
+	m.mu.Lock()
+	m.side = m.side || m.answered
+	m.mu.Unlock()
+	return true
 }
 
 // SetLinked says whether work can be handed between this team and another: an

@@ -124,6 +124,21 @@ func (s *Server) builderTool(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{"result": out})
 }
 
+// removeStage is the owner's Remove on a stage in Settings.
+func (s *Server) removeStage(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	name := r.PathValue("stage")
+	if err := f.RemoveStage(name); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	f.LeadDid("You removed the stage " + name + " from the blueprint.")
+	reply(w, 200, map[string]string{})
+}
+
 func (s *Server) addStage(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
 	if f == nil {
