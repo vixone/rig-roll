@@ -342,7 +342,7 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_split",
 		label: "Split a goal",
-		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. The owner then answers one plan card; no piece starts before their Yes.",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. workers and cap: only when the goal's words name a number of workers or a spending cap, with those words copied exactly; rig-roll refuses words the goal does not have. The plan then goes on one card: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -362,6 +362,18 @@ export default function (pi: any) {
 						required: ["key", "title", "what", "done", "files"],
 					},
 					description: "Every piece of the goal",
+				},
+				workers: {
+					type: "object",
+					properties: { number: { type: "integer", description: "Workers at once" }, words: str("The words of the goal that name it, copied exactly, e.g. 10 workers") },
+					required: ["number", "words"],
+					description: "Only when the goal names a number of workers (optional)",
+				},
+				cap: {
+					type: "object",
+					properties: { number: { type: "number", description: "Dollars; 0 for no cap" }, words: str("The words of the goal that name it, copied exactly, e.g. no cap") },
+					required: ["number", "words"],
+					description: "Only when the goal names a spending cap (optional)",
 				},
 			},
 			required: ["pieces"],

@@ -650,6 +650,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.offerFolds()
 	f.initRetro()
 	f.offerDamaged()
+	f.startPlans() // one left open before auto mode was switched on
 	if f.sched, _, err = readSchedules(f.dir); err != nil {
 		return nil, err
 	}
@@ -868,6 +869,8 @@ func (f *Factory) reload(all bool) error {
 	f.tellGoneStages()
 	f.saveState()
 	f.wakeScale()
+	f.startPlans()
+	f.wakeEngine()
 	f.mu.Unlock()
 	for _, m := range dropped {
 		m.shutdown()

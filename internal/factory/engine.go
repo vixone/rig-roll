@@ -1825,6 +1825,10 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 			return false
 		}
 	case "route":
+	case "plan": // one another team gave is that team's to answer
+		if handedIn(it) {
+			return false
+		}
 	case "merge":
 		if d.Failed || d.Check == nil || !d.Check.OK {
 			return false // a merge git refused waits on the Lead or the owner
