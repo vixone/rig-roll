@@ -1,7 +1,6 @@
 package factory
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,16 +63,21 @@ func copyNames(info MemberInfo) string {
 	return strings.Join(out, " ")
 }
 
-// An older team: workers with no scale and a state.json that kept each
-// member's session. It loads as roles of one copy each and runs as before.
+// An older team: workers with no scale. It loads as roles of one copy each
+// and runs on in its saved sessions.
 func TestAnOldTeamAndStateLoadAndRun(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	old := map[string]any{
+		"format": OldestFormat,
 		"members": map[string]any{
-			"lead":    map[string]any{"worker": "lead", "displayName": "", "sessionId": "test-lead.2", "fresh": 2, "handover": "Where the Lead was.", "cost": 0.5},
-			"builder": map[string]any{"worker": "builder", "displayName": "", "sessionId": "test-builder-T-9", "work": "tasks/T-9", "cost": 0.25},
+			"lead":    map[string]any{"worker": "lead", "displayName": "", "cost": 0.5},
+			"builder": map[string]any{"worker": "builder", "displayName": "", "cost": 0.25},
 		},
-		"config": map[string]any{}, "counters": map[string]any{}, "queue": []string{}, "running": "", "spend": map[string]any{},
+		"sessions": map[string]any{
+			"test-lead":        map[string]any{"id": "test-lead.2", "fresh": 2, "handover": "Where the Lead was."},
+			"test-builder-T-9": map[string]any{"id": "test-builder-T-9", "work": "tasks/T-9"},
+		},
+		"config": map[string]any{}, "counters": map[string]any{}, "spend": map[string]any{},
 	}
 	if err := store.WriteJSON(filepath.Join(dir, ".rig-roll", "state.json"), old); err != nil {
 		t.Fatal(err)
@@ -113,13 +117,6 @@ func TestAnOldTeamAndStateLoadAndRun(t *testing.T) {
 	}
 	if got := sentTo(t, log, `Stage \"build\"`); len(got) != 1 || got[0] != "test-builder-T-1" {
 		t.Fatalf("the build went to %v", got)
-	}
-	f.Close()
-	var st map[string]map[string]map[string]any
-	b, _ := os.ReadFile(filepath.Join(dir, ".rig-roll", "state.json"))
-	json.Unmarshal(b, &st)
-	if _, kept := st["members"]["lead"]["sessionId"]; kept {
-		t.Fatalf("the old session field was written again: %v", st["members"]["lead"])
 	}
 }
 

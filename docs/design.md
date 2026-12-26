@@ -289,14 +289,12 @@ adds it to `.git/info/exclude` when the project is a git repository):
   sentence per thing left out. Each import writes it, also with nothing left
   out; a team made on a `factory/` that was already there keeps the one it has.
 - `state.json`: the files' format number (below); per member `{worker,
-  displayName, model:{provider,id}, thinking, toolsOff, sessionId}`; factory
+  displayName, model:{provider,id}, thinking, toolsOff}`; factory
   config, without the small route and auto mode; counters for item ids;
   `addedSkills`, the skills added from the internet with their source, commit,
-  hash and members (6.5). A
-  state.json from before T-143 still holds those two: at the team's first open they are written into
-  `factory.yaml`, over what it says, because the team ran on them. The mark
-  `switchesInFolder` then keeps it from happening again. It says nothing of
-  where a task is: `queue`, `active` and `running` are gone since format 3.
+  hash and members (6.5). `switchesInFolder` is always true, for older builds:
+  without it they would write their own small route and auto mode into
+  `factory.yaml`. It says nothing of where a task is.
 - `items/<id>.json`: one task or work item (see 5.2), with the format
   number; a task's lane and its place in line (`rank`) are here and nowhere
   else. `items/damaged/`: item files that could not be read (below).
@@ -332,34 +330,35 @@ Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
 
 **The files' format (T-142, build F1; `internal/factory/format.go`).** Item
-files and state.json carry `"format": 6`; a file without a number is format
-1. When a team opens, before anything else is written:
+files and state.json carry `"format": 6`. When a team opens, before anything
+else is written:
 
 1. A file with a higher number than this rig-roll knows stops the open. The
    page says "This team's files are from a newer rig-roll (format 7; this one
    reads up to 6). Update rig-roll." Nothing is written, not even the lock.
-2. The lock is taken.
-3. With a lower number in any file, items/ (not its archive), state.json and
+2. A file below format 5 (`OldestFormat`, what v0.1.0 writes), or without a
+   number, stops it the same way: "This team's files are from before the first
+   release of rig-roll. Start the team once with rig-roll v0.1.0, which brings
+   them up to date, then start it here again. Nothing was changed."
+3. The lock is taken.
+4. With a lower number in any file, items/ (not its archive), state.json and
    the moves logs are copied to `backups/format-<n>-<UTC time>/`. A backup
-   that fails stops the open and leaves every file as it was. The agents'
-   logs are moved, not copied: they are hundreds of MB.
-4. Each step takes the files one number up, state.json last. After a crash
+   that fails stops the open and leaves every file as it was.
+5. Each step takes the files one number up, state.json last. After a crash
    the next start goes on: what is done is passed over, and the file
    `backups/upgrading` names the backup already made, so the one of the
    untouched files is kept.
 
-The steps are `upgradeSteps` in `format.go`; the reason of each is at its
-function, and for format 4 at the head of `laneupgrade.go`. A step that only
-writes the number keeps an older rig-roll from a team it would misread: 5,
-because it does not look into items/archive/ (files there keep the number they
-were moved with), and 6, because it would start a task handed to another team.
+The steps are `upgradeSteps` in `format.go`. Today there is one, from 5 to 6.
+It only writes the number, which keeps an older rig-roll from a team it would
+misread: it would start a task handed to another team. Files in items/archive/
+keep the number they were moved with.
 
-The Flow figures are the same before and after. serve.log has one line with
-the time it took and the backup's folder.
+serve.log has one line with the time it took and the backup's folder.
 
 *To go back* to the files as they were before an upgrade (everything since is
 lost): stop rig-roll, put what the backup holds (`items/` without its archive,
-`state.json`, `moves.log`, `logs/moves-*`) in place of what is there but leave
+`state.json`, `logs/moves-*`) in place of what is there but leave
 `items/archive/` where it is, remove the
 `logs/moves-*` it does not hold, and remove `backups/upgrading`, which an upgrade
 that stopped midway leaves: with it there, the next upgrade reuses that backup
@@ -444,9 +443,9 @@ and hand-overs and is routed again from the blueprint's start: to the first
 stage, or, when there are several ways, where the Lead chooses, or the owner
 on a card in a team with no Lead. A No the owner gave before still ends it.
 A task at its report or merge needs no stage and goes on as it is.
-Format 4 (`laneupgrade.go`) carried over the three names every team had
-before, planning, building and reviewing; the moves logs keep them, and the
-Analytics page and the retro count them for the first stage of that kind.
+Older moves logs still hold the three lane names every team had before,
+planning, building and reviewing; the Analytics page and the retro count them
+for the first stage of that kind.
 
 **Sent back (T-246, `sentback.go`).** The Analytics page, `team_read` and the retro
 count two kinds of moves back to an implement stage, read from the moves log, so
@@ -937,6 +936,24 @@ order).
   - Reason: on Dec 22 four finished tasks took a check of about 5.5 minutes
     each, one after another; now N tasks cost one check (measured with a
     10 s check: 44 s before, 13 s after).
+- **[default]** The check before a merge card holds the newest base
+  (T-377, `merged.go`). A task checked on its own there (no goal) first has
+  the base merged into its branch, whichever files the base changed, and the
+  check runs on that. With no check command set this merge is left out.
+  - A base with nothing the branch lacks: nothing is merged, and a check
+    already run on the branch is not run again.
+  - A clash: the task goes back to its Builder with the conflicting files
+    named. This holds past a clash already solved too.
+  - The check fails only because of the newer base: the task goes back to its
+    Builder, told that it failed with work merged meanwhile. rig-roll knows
+    this from the branch's pass before the merge, or else runs the check once
+    more on the branch without it. When it fails there too, the card shows
+    the failed check. Going back this way is no try to fix a clash. A base
+    broken by itself sends a task back once: with the base unmoved, the next
+    card shows the failed check.
+  - A base rig-roll could not merge in, with no one to send the task back to
+    (the tries are used up, say): the card warns that the check did not run
+    with it, so auto mode does not answer.
 - **[default]** A second check at the merge uses the newest base (T-135).
   It runs when the owner or the Lead asks for it on an open merge card,
   after a restart that cut the card's check short, and when the watchdog
@@ -954,9 +971,10 @@ order).
     or the watchdog's): rig-roll undoes the merge, the check runs on the
     branch as it is, and the task says that the result does not cover the
     newest base.
-  - A base that moves after a task's own check does not start another one:
-    a Yes merges, and the merged result is not checked. A shared check that
-    no longer fits the base is replaced before the merge, as above.
+  - A base that moves while the card waits for its Yes does not start
+    another check: a Yes merges, and the merged result is not checked. A
+    shared check that no longer fits the base is replaced before the merge,
+    as above.
 - A merge git refuses (T-130). A conflict goes back to the team (8.7), as
   before. Any other refusal (a git error, dirty files in the way, a lock,
   a checkout that is not a working tree) changes nothing and ends
@@ -976,18 +994,9 @@ order).
   list; a card turn with git's words), and the Lead answers it with
   `team_card` — its Yes only tries again a merge already approved — or
   passes it to the owner.
-- Old refused tasks (owner, Dec 22). When a team opens, a done task whose
-  end is `refused` and whose branch tip is in its base by now
-  (`git merge-base --is-ancestor`) becomes merged: its end is `merged`
-  and its summary "Merged into <base> (by T-n)." names the earliest merged
-  task whose branch holds that tip, or "Merged into <base>." when none
-  does. Lane, blocks, cards and cost stay. A branch that is gone or not in
-  the base keeps the old label; a second open changes nothing. Why:
-  on Dec 22 five reviewed tasks went to Done as "Merge refused" because
-  the checkout had `core.bare = true`, and nobody was told. rig-roll's own
-  `git init` calls (the mocks folder, the test hub, test helpers) run
-  without `GIT_DIR` and the like (`worktree.Env`): `git init` with
-  `GIT_DIR` set to a worktree's git folder sets `core.bare = true` in the
+- rig-roll's own `git init` calls (the mocks folder, the test hub, test
+  helpers) run without `GIT_DIR` and the like (`worktree.Env`): `git init`
+  with `GIT_DIR` set to a worktree's git folder sets `core.bare = true` in the
   shared `.git/config`.
 
 ### 4.7 Keeping context small (decision `.38`)
@@ -1294,9 +1303,9 @@ after every stop. The code is `internal/backup`, `internal/worktree/snapshot.go`
 and `internal/factory/{save,hold}.go`.
 
 **The file** is a gzipped tar, readable by its owner only (0600): the manifest
-(with the format number of 4.3; a newer one is refused), the team's files, the
-added skills, one git pack and an end mark. It is written beside its name and
-then renamed. A restore reads it to the end before it writes anything, and
+(with the format number of 4.3; a newer one is refused, and so is one below 5),
+the team's files, the added skills, one git pack and an end mark. It is written
+beside its name and then renamed. A restore reads it to the end before it writes anything, and
 gzip's checksum covers all of it, so a file cut short or changed is refused.
 
 **Saving while the team works.** A running server saves through a route that
@@ -2831,8 +2840,9 @@ Each point names its decision.
   - beside a stage whose worker has the role `review`: the review starts
     while the check waits or runs, and its brief says so (T-200,
     `internal/factory/reviewcheck.go`);
-  - when the run reaches its end, unless the branch has not moved since the
-    last check; tasks waiting to merge together share one check on the base
+  - when the run reaches its end: the base is merged into the branch first
+    (4.6, T-377), and the check runs unless the branch has not moved since the
+    last one; tasks waiting to merge together share one check on the base
     with all their branches merged in (4.6, T-126);
   - when the owner presses "Run the check again" on the card. This check
     and the next one bring the base into the branch first (4.6, T-135);
@@ -2842,8 +2852,12 @@ Each point names its decision.
     is handled as on a new merge card, so auto mode answers a pass.
 - *A review and its check (T-200).* The branch takes the base's latest
   changes and what the team left is committed, then the review starts. A
-  verdict given before the check of that commit has ended is held until it
-  has; the Reviewer is free meanwhile. A check that fails stops the
+  "ready" verdict given before the check of that commit has ended is held
+  until it has; the Reviewer is free meanwhile. On "changes needed", a check
+  that still waits for its turn (for the check worktree, or for a restart)
+  is dropped: it never runs, and the task goes back at once, since the new
+  commit needs a new check (T-375). A check that already runs is waited for,
+  so a failure it finds comes in the same round. A check that fails stops the
   Reviewer's turn, its verdict does not count, and the same visit of the stage
   starts again with the failed result in the brief. A restart runs the check
   and, when it was not over, the review again.
@@ -3007,7 +3021,7 @@ finish their stage first.
 **Team quality (`.56`, action `.57`).**
 1. *Independent review.*
    - The reviewer is read-only, and its stage prompt gives it rig-roll's
-     check result, or says that the check is not done yet and its verdict
+     check result, or says that the check is not done yet and when its verdict
      waits for it, and the path of the branch's full diff. It is told to
      judge those, not the builder's report.
    - In the Starter template it does not fix. It sends the work back to
@@ -3110,17 +3124,18 @@ A task's worktree and branch are told in 4.6. In code, `Item.Work` and
 or the project when it is not a git repository). Pi resumes a session by id only
 from the folder it was made in (with another it starts an empty session under
 the same id), so rig-roll records the folder of each member's session
-(`MemberState.Work`) and always restarts the member's Pi there.
+(`SessionState.Work`) and always restarts the member's Pi there.
 
 - The conflict fixer merges the target into the task's branch in the
   task's worktree, and the Builder resolves it there. The worktree is kept
   until the fix ends and the task is merged or closed.
 - Clashes are looked for early (T-71, `clash.go`): at the start of every
-  stage, and before the merge card, rig-roll merges the base into the task's
-  branch when both changed the same files, uncommitted work counted. At the
-  start of a stage, the review among them, it does so too when the base is
-  50 commits ahead or its oldest commit the branch lacks is over 3 days old
-  (T-160). What is not committed is committed first, and if that fails there
+  stage, and at the merge step before a shared check, rig-roll merges the
+  base into the task's branch when both changed the same files, uncommitted
+  work counted. At the start of a stage, the review among them, it does so
+  too when the base is 50 commits ahead or its oldest commit the branch lacks
+  is over 3 days old (T-160). Before a task's own check for a merge card it
+  takes the base in whichever files changed (4.6, T-377). What is not committed is committed first, and if that fails there
   is no merge. A branch with no commits of its own only moves up. A clash
   goes to the Builder once; then the stage goes on from the hand-over it was
   due, with the notes that waited for it, such as the owner's words
@@ -3659,6 +3674,39 @@ cards through its own bot.
   only on AC power, and `-i` only prevents idle sleep. Elsewhere than on a
   Mac (Linux, Docker) rig-roll does nothing about sleep: the window offers
   no switch and says to keep the computer awake yourself.
+
+### 8.12 Pause and resume (T-331)
+
+The owner stops all work for a while, mostly ahead of an account's limit, and
+takes it up later.
+
+- **Who.** *Pause* on the team's page (no end, the reset of the 5-hour limit,
+  or a time), or the Lead's `team_pause`, on the owner's word only. It takes
+  the crews made for the team along; a crew made during a pause starts paused.
+  *Resume* on the team wakes the crews its pause held. A crew that was paused
+  on its own stays paused, and Resume on a crew wakes only that crew.
+- **What holds.** Each member finishes the command it is in and waits before
+  its next command or model call (the hold of a restart, `restarthold.go`).
+  No step, merge or check starts; a check under way finishes and its result is
+  kept, and a merge waits for Resume, also when its check ends in the pause.
+  No turn starts by itself: no look at long tasks, Backlog turn, retro,
+  schedule, card turn or handover note, and the watchdog of Merging does
+  nothing. New tasks are taken and wait.
+- **The Lead still answers the owner.** A turn of the Lead that the owner's
+  message waits behind is set aside and given again after Resume. A message to
+  any other member waits for Resume.
+- **Resume** goes on in the same session and folder. The paused time counts in
+  no work time and no visit, and the time limits of Merging start again. A task
+  stopped by hand before stays stopped. A scheduled time missed runs once.
+- **Saved** in the team's state (`pause`), so it survives a restart, a
+  rebuild, a rebuild called off and midnight. It is separate from the held
+  state of a restored team and from the drain of a rebuild.
+- **A named end** (`until`) is a time in the owner's zone, or `5h`: the reset
+  of the fullest 5-hour limit the team runs on. When rig-roll does not know
+  that, it refuses and asks for a time. At the end work goes on by itself and
+  the owner is told in one line, on the page and the phone.
+- **Shown** with since when and by whom, and *Resume* beside it: the team's
+  header, its card on the wall, `/status` and the phone's notice.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

@@ -38,9 +38,6 @@ func (f *Factory) readArchived(id string) *Item {
 	if err != nil || it.ID != id {
 		return nil
 	}
-	if it.Ended == "" {
-		it.Ended = endedOf(it)
-	}
 	it.Archived = true
 	return it
 }

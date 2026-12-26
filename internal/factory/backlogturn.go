@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"strings"
@@ -42,7 +43,7 @@ const backlogRetry = 15 * time.Minute
 // backlogDue is the tasks the Lead is to judge now, or none. Call with f.mu
 // held.
 func (f *Factory) backlogDue() []*Item {
-	if f.shut || f.isClosed() || f.drain || !f.st.Config.Auto || f.overLimit() || f.sharedActive() || f.member(f.def.Foreman) == nil {
+	if f.shut || f.isClosed() || f.noStarts() || !f.st.Config.Auto || f.overLimit() || f.sharedActive() || f.member(f.def.Foreman) == nil {
 		return nil
 	}
 	for _, it := range f.items {
@@ -148,26 +149,10 @@ func noAnswer(res leadResult) string {
 
 // --- the question and its answer lines ---
 
-// filedBy is who put a task in the Backlog: "owner" or "lead". A task from
-// before Item.Filed says it in its messages; one that does not is the
-// owner's.
+// filedBy is who put a task in the Backlog: "owner" or "lead". One that does
+// not say is the owner's.
 func (f *Factory) filedBy(it *Item) string {
-	if it.Filed != "" {
-		return it.Filed
-	}
-	for i := len(it.Blocks) - 1; i >= 0; i-- {
-		b := it.Blocks[i]
-		if b.Who == "rig-roll" && strings.HasPrefix(b.Text, "Moved by ") && strings.Contains(b.Text, " to "+LaneName(LaneBacklog)+".") {
-			if strings.HasPrefix(b.Text, "Moved by the Lead ") {
-				return "lead"
-			}
-			return "owner"
-		}
-	}
-	if len(it.Blocks) > 0 && it.Blocks[0].Who == f.def.Foreman {
-		return "lead"
-	}
-	return "owner"
+	return cmp.Or(it.Filed, "owner")
 }
 
 // judgeAsk lists tasks of the Backlog and says how the Lead answers. Call

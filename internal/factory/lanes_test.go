@@ -225,70 +225,6 @@ func TestOnlyLanesGoSetsTheLane(t *testing.T) {
 	}
 }
 
-// A recorded copy of a team's items and state.json (made by
-// testdata/lanes/make.py, with every text and most finished work items left
-// out) loads with every task in exactly one lane, the one its run means, and
-// none lost (§7).
-func TestTodaysTeamLoadsIntoLanes(t *testing.T) {
-	dir := project(t, reviewed, "analyst:spec", "builder:implement:2:4", "reviewer:review")
-	pitest.Use(t)
-	src := filepath.Join("testdata", "lanes")
-	os.MkdirAll(filepath.Join(dir, ".rig-roll", "items"), 0o755)
-	names, _ := filepath.Glob(filepath.Join(src, "items", "*.json"))
-	tasks, open := 0, map[string]bool{}
-	for _, p := range names {
-		b, _ := os.ReadFile(p)
-		os.WriteFile(filepath.Join(dir, ".rig-roll", "items", filepath.Base(p)), b, 0o644)
-		var it Item
-		json.Unmarshal(b, &it)
-		if it.Kind == "conversation" && it.Run != nil {
-			tasks++
-			if it.State != "done" {
-				open[it.ID] = true
-			}
-		}
-	}
-	b, _ := os.ReadFile(filepath.Join(src, "state.json"))
-	os.WriteFile(filepath.Join(dir, ".rig-roll", "state.json"), b, 0o644)
-	if tasks < 50 || len(open) == 0 {
-		t.Fatalf("the test data has %d tasks, %d open", tasks, len(open))
-	}
-	f := heldOpen(t, dir)
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	seen := 0
-	for _, it := range f.items {
-		if it.Kind != "conversation" || it.Run == nil {
-			continue
-		}
-		seen++
-		if !f.hasLane(it.Lane) {
-			t.Errorf("%s has no lane: %q", it.ID, it.Lane)
-		}
-		if now := laneSays(f, it); now != it.Lane {
-			t.Errorf("%s is in %s, its run says %s", it.ID, it.Lane, now)
-		}
-		if open[it.ID] && (it.Lane == LaneDone || it.Lane == LaneStopped) {
-			t.Errorf("open task %s was put in %s", it.ID, it.Lane)
-		}
-		if ok, what := f.proofOf(it); !ok {
-			t.Errorf("%s in %s has no proof: %s", it.ID, it.Lane, what)
-		}
-	}
-	if seen != tasks {
-		t.Fatalf("%d tasks loaded, %d in the files", seen, tasks)
-	}
-	old := 0
-	for _, l := range moveLines(t, f) {
-		if l.From == "old" {
-			old++
-		}
-	}
-	if old != tasks {
-		t.Fatalf("%d tasks seated from old, want %d", old, tasks)
-	}
-}
-
 // t62 saves a task the way T-62 was left on Dec 21: at the report step, in
 // the Lead's lane, with no Lead turn and out of line.
 func t62(t *testing.T, dir string) {
@@ -298,11 +234,11 @@ func t62(t *testing.T, dir string) {
 	b, _ := json.Marshal(it)
 	var m map[string]any
 	json.Unmarshal(b, &m)
-	m["lane"], m["gen"] = "lead", 4 // saved by a build with lanes
+	m["lane"], m["gen"], m["format"] = "lead", 4, OldestFormat // saved by a build with lanes
 	b, _ = json.Marshal(m)
 	os.MkdirAll(filepath.Join(dir, ".rig-roll", "items"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".rig-roll", "items", "T-1.json"), b, 0o644)
-	os.WriteFile(filepath.Join(dir, ".rig-roll", "state.json"), []byte(`{"counters":{"T":1}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, ".rig-roll", "state.json"), []byte(`{"format":5,"counters":{"T":1}}`), 0o644)
 }
 
 // The T-62 replay, first half: on Dec 21 the task was open and out of line,

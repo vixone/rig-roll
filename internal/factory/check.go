@@ -66,28 +66,29 @@ func (f *Factory) convDir(id string) string { return filepath.Join(f.dir, "conve
 // the check did not end, so no result is kept and it runs again after the
 // restart. merge says the check is for a merge card: it goes before the
 // checks for reviews that wait for the check worktree too.
-func (f *Factory) runCheck(conv, command, commit string, merge bool) *CheckResult {
+func (f *Factory) runCheck(conv, command, commit string, merge bool, c ...*reviewCheck) *CheckResult {
 	return f.runCheckOn([]string{conv}, command, merge, func(dir string) (string, []string, error) {
 		if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
 			return commit, nil, fmt.Errorf("rig-roll could not check out the branch for the check: %w", err)
 		}
 		return commit, []string{conv}, nil
-	})
+	}, c...)
 }
 
 // runCheckOn takes the check worktree, lets prepare make it ready (it
 // returns the commit made ready and the conversations whose folders get the
 // output), and runs the check command there, a second time when it fails
 // (flaky.go). ids are the tasks it is
-// for, the first the one whose move by hand stops the check. Called without f.mu held; nil when a
-// restart or a move stopped it.
-func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare func(dir string) (string, []string, error)) *CheckResult {
+// for, the first the one whose move by hand stops the check. c is the
+// review's check, which can be dropped while it waits. Called without f.mu
+// held; nil when a restart or a move stopped it, or it was dropped.
+func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare func(dir string) (string, []string, error), c ...*reviewCheck) *CheckResult {
 	r := &CheckResult{Command: command, At: now()}
 	dir := filepath.Join(f.dir, "check")
 	conv := ids[0]
 	mark := f.markCheck(ids) // the page says so (atwork.go)
 	defer f.dropCheck(mark, nil)
-	if !f.lockCheck(conv, merge) {
+	if !f.lockCheck(conv, merge, c...) {
 		return nil
 	}
 	defer f.checkMu.Unlock()

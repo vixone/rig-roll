@@ -225,7 +225,7 @@ func (m *Member) idleWant() {
 	}
 	// As claimIdleNote: a rebuild waits for the note or stops it here.
 	f.mu.Lock()
-	ok := !f.shut && !f.drain && !f.st.Held && !f.isClosed()
+	ok := !f.shut && !f.noStarts() && !f.st.Held && !f.isClosed()
 	if ok {
 		m.mu.Lock()
 		m.idleNote = true

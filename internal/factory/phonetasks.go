@@ -79,15 +79,16 @@ type PhoneStanding struct {
 	Running, Waiting, Cards []string
 	Spent, Limit            float64 // today's, in USD; no limit is 0
 	Held                    bool
+	Paused                  string // PauseLine (pause.go)
 }
 
 // PhoneStanding says what runs and in which stage, what waits in line, the
 // cards that wait on the owner and today's spend.
 func (f *Factory) PhoneStanding() PhoneStanding {
-	cards := f.PhoneCards()
+	cards, paused := f.PhoneCards(), f.PauseLine()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s := PhoneStanding{Spent: f.st.Spend[today()], Limit: f.limitToday(), Held: f.st.Held}
+	s := PhoneStanding{Spent: f.st.Spend[today()], Limit: f.limitToday(), Held: f.st.Held, Paused: paused}
 	carded := map[string]bool{} // said under the cards, so not in line too
 	for _, c := range cards {
 		id, _, _ := strings.Cut(c.Task, " ")
@@ -194,7 +195,7 @@ func (f *Factory) PhoneNews() []PhoneNews {
 			n.How = "stopped"
 		case it.Ended == EndClosed:
 			n.How = "closed"
-		case it.Ended == EndRefused || it.Ended == EndNotMerged:
+		case it.Ended == EndNotMerged:
 			n.How = "done (not merged)"
 		}
 		n.Report = it.Summary
@@ -230,6 +231,7 @@ func (f *Factory) PhoneNews() []PhoneNews {
 		n.Report = f.cardKind(c.d) + ": " + c.d.Question
 		out = append(out, n)
 	}
+	out = append(out, f.pauseNews()...)
 	slices.SortFunc(out, func(a, b PhoneNews) int { return cmp.Compare(idNum(a.Item), idNum(b.Item)) })
 	return out
 }
@@ -238,6 +240,10 @@ func (f *Factory) PhoneNews() []PhoneNews {
 func (f *Factory) PhoneNewsSent(item, card string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if item == "pause" {
+		f.pauseNewsSent()
+		return
+	}
 	it := f.items[item]
 	if it == nil {
 		return

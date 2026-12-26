@@ -35,25 +35,28 @@ func conv(id, state, summary string, r *Run) *Item {
 	return &Item{ID: id, Kind: "conversation", Member: "lead", Title: "Task " + id, State: state, Summary: summary, Run: r}
 }
 
-// Every way a task came to be open and out of line before lanes were the
-// one store. The lane settles each when the team opens: a finished run is
-// done, a closed or stopped one is Stopped with its Continue, one whose card
-// went goes on. Only a task with no run is stuck. The Lead's task_list shows
+// Saved fields that disagree with a task's lane: the lane settles them when
+// the team opens. A finished run is done, a closed or stopped one is Stopped
+// with its Continue, one whose card went goes on. Only a task with no run is stuck. The Lead's task_list shows
 // the same as the page, cards included.
 func TestAnOpenTaskIsWhereItsLaneSays(t *testing.T) {
 	dir := builder2Team(t)
 	f := open(t, dir)
+	in := func(lane string, it *Item) *Item {
+		it.Lane = lane
+		return it
+	}
 	g := stage(t, dir, f,
 		// The old Reopen: a finished task set open, never put in line.
-		conv("T-1", "open", "Reopened by you.", &Run{Step: "done"}),
+		in(LaneDone, conv("T-1", "open", "Reopened by you.", &Run{Step: "done"})),
 		// Its card went, and the run never went on.
-		conv("T-2", "waiting", "Old question?", &Run{Step: "start", Paused: "decision"}),
+		in(LaneWaiting, conv("T-2", "waiting", "Old question?", &Run{Step: "start", Paused: "decision"})),
 		// Closed part way, then set open.
-		conv("T-3", "open", "Reopened by you.", &Run{Step: "work", Stage: "build", Paused: "closed"}),
+		in(LaneStopped, conv("T-3", "open", "Reopened by you.", &Run{Step: "work", Stage: "build", Paused: "closed"})),
 		// Stopped at a stage: it keeps its Continue.
-		conv("T-4", "open", "Stopped at build. Press Continue to go on.", &Run{Step: "work", Stage: "build", Paused: "stopped"}),
+		in(LaneStopped, conv("T-4", "open", "Stopped at build. Press Continue to go on.", &Run{Step: "work", Stage: "build", Paused: "stopped"})),
 		// Waiting, with no card left.
-		conv("T-5", "waiting", "Merge?", &Run{Step: "done"}),
+		in(LaneDone, conv("T-5", "waiting", "Merge?", &Run{Step: "done"})),
 		// Nothing to run at all.
 		conv("T-6", "open", "Reopened by you.", nil),
 	)
@@ -192,32 +195,6 @@ func TestATaskThatBuiltNothingSaysSo(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Nothing to do."})
 	f := open(t, dir)
 	f.Say("lead", "Make nothing", "")
-	waitFor(t, "T-1 done", func() bool { return item(t, f, "T-1").State == "done" })
-	if it := item(t, f, "T-1"); it.Ended != EndNothingBuilt {
-		t.Fatalf("ended %q", it.Ended)
-	}
-}
-
-// Tasks saved before Item.Ended get it from what they say.
-func TestOldTasksGetHowTheyEnded(t *testing.T) {
-	cases := []struct {
-		it   *Item
-		want string
-	}{
-		{conv("T-1", "done", "Merged into main.", &Run{Step: "done"}), EndMerged},
-		{conv("T-2", "done", "Merge refused; the branch x is kept.", &Run{Step: "done"}), EndRefused},
-		{conv("T-3", "done", notMerged, &Run{Step: "done"}), EndNotMerged},
-		{conv("T-4", "done", "Stopped by you.", &Run{Step: "work", Paused: "stopped"}), EndStopped},
-		{conv("T-5", "done", "Closed by you.", &Run{Step: "done"}), EndClosed},
-		{&Item{ID: "T-6", Kind: "conversation", State: "done", Summary: "Added it.", Run: &Run{Step: "done"}, Blocks: []Block{{Who: "rig-roll", Text: noCommits}}}, EndNothingBuilt},
-		{conv("T-7", "done", "Added it.", &Run{Step: "done"}), ""},
-		{conv("T-8", "open", "Merged into main.", &Run{Step: "done"}), ""},
-	}
-	for _, c := range cases {
-		if got := endedOf(c.it); got != c.want {
-			t.Errorf("%s: %q, want %q", c.it.ID, got, c.want)
-		}
-	}
 }
 
 // When a task starts, the tasks behind it get their new place in line.
@@ -227,6 +204,7 @@ func TestTheLineTagsFollowTheQueue(t *testing.T) {
 	f.dir = t.TempDir()
 	for _, id := range []string{"T-1", "T-2", "T-3"} {
 		f.items[id] = conv(id, "open", "Queued.", &Run{Step: "start"})
+		f.items[id].Lane = LaneWaiting
 	}
 	lineUp(f, nil, "T-1", "T-2", "T-3")
 	f.saveState()

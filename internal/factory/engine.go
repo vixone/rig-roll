@@ -81,7 +81,7 @@ type Run struct {
 	// ClashedAt is when the run first went back to its Builder for a
 	// clash, or did so again after HoldOver: a review ended that clash's
 	// hold. HeldAt is when the watchdog last saw it wait for another's
-	// merge (clashhold.go).
+	// merge (clashhold.go), or when a pause ended (pause.go).
 	ClashedAt string `json:"clashedAt,omitempty"`
 	HoldOver  bool   `json:"holdOver,omitempty"`
 	HeldAt    string `json:"heldAt,omitempty"`
@@ -137,6 +137,8 @@ type Run struct {
 	// See together.go.
 	Together []string `json:"together,omitempty"`
 	Solo     string   `json:"solo,omitempty"`
+	// Lacked is the base merged in at the merge step (merged.go).
+	Lacked *Lacked `json:"lacked,omitempty"`
 	// GoneTold is the stage the task has said is no longer in the team
 	// (gone.go).
 	GoneTold string `json:"goneTold,omitempty"`
@@ -293,7 +295,7 @@ func (f *Factory) loop() {
 func (f *Factory) nextRunnable() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.drain || f.sharedActive() {
+	if f.noStarts() || f.sharedActive() {
 		return ""
 	}
 	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
@@ -913,13 +915,13 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Notes = nil
 		fresh := r.Fresh
 		r.Fresh = true
-		began := time.Now()
+		began, pausedBefore := time.Now(), f.pausedAll()
 		m, reply, aborted, err := f.tryStage(it, stage, wi, prompt)
 		if err == errClosed {
 			return false, errClosed
 		}
 		defer f.mu.Unlock()
-		r.Worked += time.Since(began).Seconds()
+		r.Worked += max(time.Since(began)-(f.pausedAll()-pausedBefore), 0).Seconds()
 		if err == errRest {
 			// The session has what was sent: the next turn carries on.
 			toldAnswers(it)
@@ -1028,8 +1030,8 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		if r.BriefPending {
-			// No verdict counts before the check of its commit has ended.
-			if !f.holdVerdict(it) {
+			// The verdict waits for the check of its commit (reviewcheck.go).
+			if !f.holdVerdict(it, sendsBack(r, m.Kind, reply)) {
 				return false, nil
 			}
 			if it.reviewVoid() {
@@ -1586,9 +1588,22 @@ func (f *Factory) step(id string) (bool, error) {
 				f.changed()
 				return goOn, nil
 			}
+			// The check before the card runs on the newest base, whichever
+			// files it changed (merged.go).
+			if f.st.Config.Check != "" && f.syncBase(it, "merge") {
+				f.saveItem(it)
+				f.mu.Unlock()
+				return true, nil
+			}
 		}
 		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
+		var newest string // the base's commit the check is to hold
+		var lacked *Lacked
 		if shared == nil {
+			if f.st.Config.Check != "" && !f.onGoalRoad(it) {
+				newest, _ = worktree.Head(f.Project, base)
+				lacked = r.Lacked
+			}
 			f.checkWords(it, "merge card")
 		}
 		gen := it.Gen
@@ -1599,6 +1614,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if check == nil {
 			check, lost = f.checkBranch(conv, true)
 		}
+		withBaseOnly := f.failsWithBaseOnly(conv, lacked, check)
 		n, files, err := worktree.Ahead(f.Project, branch, base)
 		changes, _ := worktree.Numstat(f.Project, base, branch)
 		f.mu.Lock()
@@ -1624,6 +1640,11 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			return false, nil
 		}
+		if impl := f.implementStage(); withBaseOnly && impl != nil {
+			f.backWithMerged(it, impl, check)
+			f.saveItem(it)
+			return true, nil
+		}
 		ev := []string{fmt.Sprintf("%d commit%s on %s", n, plural(n), branch)}
 		shown := files
 		if len(shown) > 8 {
@@ -1639,6 +1660,10 @@ func (f *Factory) step(id string) (bool, error) {
 			ev = append(ev, fmt.Sprintf("Warning: the branch no longer contains %s as it was when %s started (%s). %s the branch's history; read the diff before you merge.", base, conv, baseCommit[:min(10, len(baseCommit))], f.named("A member rewrote")))
 		}
 		ev = append(ev, checkoutEvidence(r)...)
+		if newest != "" && !worktree.Contains(f.Project, branch, newest) {
+			// Auto mode leaves a card with a warning to the owner.
+			ev = append(ev, fmt.Sprintf("Warning: the check did not run with the newest %s in: rig-roll could not merge it into the task's branch. A Yes merges what was not checked.", base))
+		}
 		// The check's result is on the card itself (Decision.Check), where
 		// "Run the check again" keeps it current.
 		if check == nil && f.st.Config.Check == "" {
@@ -1654,7 +1679,7 @@ func (f *Factory) step(id string) (bool, error) {
 		ev = append(f.skippedEvidence(it), ev...)
 		ev = append(f.goalEvidence(it), ev...)
 		ev = append(criteriaEvidence(r), ev...)
-		r.Conflict = nil
+		r.Conflict, r.Lacked = nil, nil
 		if r.MergeFrom != "" {
 			r.MergeWaited += since(r.MergeFrom)
 			r.MergeFrom = ""
@@ -1676,50 +1701,12 @@ const noCommits = "The run made no commits, so there is nothing to merge."
 // there is nothing to merge, has none.
 const (
 	EndMerged       = "merged"        // merged into the owner's checkout
-	EndRefused      = "refused"       // older tasks only: a merge git refused now stays in Merging with a card (mergefail.go)
 	EndNotMerged    = "not-merged"    // the owner said No to the merge
 	EndNothingBuilt = "nothing-built" // the run made no commits
 	EndStopped      = "stopped"       // stopped by the owner or the Lead
 	EndClosed       = "closed"        // closed by the owner or the Lead
 	EndHandedBack   = "handed-back"   // handed to this team: its branch went back (away.go)
 )
-
-// endedOf works out how an older task, saved before Item.Ended, ended. It
-// is empty for a task that is not done.
-func endedOf(it *Item) string {
-	if it.Kind != "conversation" || it.State != "done" {
-		return ""
-	}
-	switch {
-	case strings.HasPrefix(it.Summary, "Merged into"):
-		return EndMerged
-	case strings.HasPrefix(it.Summary, "Merge refused"):
-		return EndRefused
-	case it.Summary == notMerged:
-		return EndNotMerged
-	case strings.HasPrefix(it.Summary, "Stopped"):
-		return EndStopped
-	case strings.HasPrefix(it.Summary, "Closed"):
-		return EndClosed
-	}
-	if it.Run != nil {
-		switch it.Run.Paused {
-		case "stopped":
-			return EndStopped
-		case "closed":
-			return EndClosed
-		}
-	}
-	for i := len(it.Blocks) - 1; i >= 0; i-- {
-		if b := it.Blocks[i]; b.Who == "rig-roll" {
-			if b.Text == noCommits {
-				return EndNothingBuilt
-			}
-			break
-		}
-	}
-	return ""
-}
 
 func plural(n int) string {
 	if n == 1 {

@@ -11,15 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"rigroll/internal/ofs"
 	"rigroll/internal/store"
 )
 
 // The saved files' format (task-architecture design §3.2). Every item file
-// and state.json carry a number; a file without one is format 1. A build that
-// changes what a saved field means raises FileFormat by one and adds a step to
-// upgradeSteps. A team with a lower number is backed up and upgraded once,
-// when it opens; a team with a higher one does not open, and nothing is
+// and state.json carry a number. A build that changes what a saved field
+// means raises FileFormat by one and adds a step to upgradeSteps. A team with
+// a lower number is backed up and upgraded once, when it opens; a team with a
+// higher one, or one below OldestFormat, does not open, and nothing is
 // written.
 //
 // The files in items/archive/ keep the number they had when they were moved
@@ -29,29 +28,24 @@ import (
 // FileFormat is the format this rig-roll writes, and the newest it reads.
 const FileFormat = 6
 
+// OldestFormat is the oldest it reads: what v0.1.0, the first public release,
+// writes.
+const OldestFormat = 5
+
 // upgradeSteps take a team's files from one format to the next, by the
 // format they start from. Every step can run again over its own half-done
 // work: what is at the new format already is passed over.
 var upgradeSteps = map[int]func(u *upgrade) error{
-	1: (*upgrade).toFormat2,
-	2: (*upgrade).toFormat3,
-	3: (*upgrade).toFormat4, // laneupgrade.go
-	4: (*upgrade).toFormat5,
 	5: (*upgrade).toFormat6,
 }
 
-// formatOf reads only the format number of a saved file.
+// formatOf reads only the format number of a saved file; 0 is none.
 func formatOf(b []byte) (int, error) {
 	var v struct {
-		Format *int `json:"format"`
+		Format int `json:"format"`
 	}
-	if err := json.Unmarshal(b, &v); err != nil {
-		return 0, err
-	}
-	if v.Format == nil {
-		return 1, nil
-	}
-	return *v.Format, nil
+	err := json.Unmarshal(b, &v)
+	return v.Format, err
 }
 
 // parseItem reads an item file, or says why it is damaged.
@@ -83,26 +77,25 @@ func itemFiles(dir string) ([]string, error) {
 
 // readFormat is the lowest format among a team's files; 0 for a team that
 // has none yet. It fails, and writes nothing, on a file from a newer
-// rig-roll, on a state.json that does not parse and on a file that cannot
-// be read. An item file that does not parse is left for loadItems.
+// rig-roll or from before OldestFormat, on a state.json that does not parse
+// and on a file that cannot be read. An item file that does not parse is left
+// for loadItems.
 func readFormat(dir string) (int, error) {
-	low := 0
+	low, old := 0, false
 	see := func(n int) error {
 		if n > FileFormat {
 			return fmt.Errorf("This team's files are from a newer rig-roll (format %d; this one reads up to %d). Update rig-roll.", n, FileFormat)
 		}
-		if low == 0 || n < low {
-			low = max(n, 1)
+		if n < OldestFormat {
+			old = true // said after every file: a newer one counts first
+		} else if low == 0 || n < low {
+			low = n
 		}
 		return nil
 	}
 	state := filepath.Join(dir, "state.json")
 	b, err := os.ReadFile(state)
-	noState := errors.Is(err, fs.ErrNotExist)
-	if err != nil && !noState {
-		return 0, err
-	}
-	if !noState {
+	if err == nil {
 		n, err := formatOf(b)
 		if err != nil {
 			return 0, fmt.Errorf("%s is damaged: %w", state, err)
@@ -110,6 +103,8 @@ func readFormat(dir string) (int, error) {
 		if err := see(n); err != nil {
 			return 0, err
 		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return 0, err
 	}
 	names, err := itemFiles(dir)
 	if err != nil {
@@ -131,13 +126,8 @@ func readFormat(dir string) (int, error) {
 			return 0, err
 		}
 	}
-	if noState {
-		// Logs of format 1 with no state beside them are still upgraded.
-		for _, old := range []string{"moves.log", "agents"} {
-			if _, err := os.Stat(filepath.Join(dir, old)); err == nil {
-				low = 1
-			}
-		}
+	if old {
+		return 0, errors.New("This team's files are from before the first release of rig-roll. Start the team once with rig-roll v0.1.0, which brings them up to date, then start it here again. Nothing was changed.")
 	}
 	return low, nil
 }
@@ -145,15 +135,8 @@ func readFormat(dir string) (int, error) {
 // upgrade is one team's files on their way to FileFormat.
 type upgrade struct {
 	dir string
-	// def is the team's definition, and git whether its project has git:
-	// they say which lanes the team has.
-	def *ofs.Factory
-	git bool
 	// at, set by a test, is called before every change to a file.
 	at func(what string)
-	// gone are the fields of state.json no step's format has any more;
-	// they go with its last write.
-	gone []string
 }
 
 func (u *upgrade) next(what string) {
@@ -191,7 +174,7 @@ func (u *upgrade) run() error {
 	state := filepath.Join(u.dir, "state.json")
 	if b, err := os.ReadFile(state); err == nil {
 		u.next("state.json")
-		if err := setFields(state, b, FileFormat, nil, u.gone); err != nil {
+		if err := setFormat(state, b, FileFormat); err != nil {
 			return u.failed(kept, err)
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -256,7 +239,7 @@ func (u *upgrade) backup(from int) (string, error) {
 }
 
 func (u *upgrade) copyTo(to string) error {
-	files := []string{"state.json", "moves.log"}
+	files := []string{"state.json"}
 	moves, _ := filepath.Glob(filepath.Join(u.dir, "logs", "moves-*.jsonl"))
 	for _, p := range moves {
 		files = append(files, filepath.Join("logs", filepath.Base(p)))
@@ -305,33 +288,14 @@ func (u *upgrade) copyTo(to string) error {
 	return nil
 }
 
-// toFormat2 splits the moves log by month, puts the agents' logs under
-// their month and gives every item its number.
-func (u *upgrade) toFormat2() error {
-	if err := u.splitMoves(); err != nil {
-		return err
-	}
-	if err := u.moveAgentLogs(); err != nil {
-		return err
-	}
-	return u.eachItem(2, func(*Item, []byte) (map[string]json.RawMessage, error) { return nil, nil })
-}
-
-// toFormat5 only gives the files the number: from here on done tasks move to
-// items/archive/, which an older rig-roll does not look into.
-func (u *upgrade) toFormat5() error {
-	return u.eachItem(5, func(*Item, []byte) (map[string]json.RawMessage, error) { return nil, nil })
-}
-
 // toFormat6 only gives the files the number: from here on a task may be
 // handed to another team (away.go), which an older rig-roll would start.
 func (u *upgrade) toFormat6() error {
-	return u.eachItem(6, func(*Item, []byte) (map[string]json.RawMessage, error) { return nil, nil })
+	return u.eachItem(6)
 }
 
-// eachItem gives every item file below format n that number, and the fields
-// set returns for it, given the task and its file.
-func (u *upgrade) eachItem(n int, set func(it *Item, b []byte) (map[string]json.RawMessage, error)) error {
+// eachItem gives every item file below format n that number.
+func (u *upgrade) eachItem(n int) error {
 	names, err := itemFiles(u.dir)
 	if err != nil {
 		return err
@@ -342,75 +306,29 @@ func (u *upgrade) eachItem(n int, set func(it *Item, b []byte) (map[string]json.
 		if err != nil {
 			return err
 		}
-		it, bad := parseItem(b)
-		if bad != nil {
+		if _, bad := parseItem(b); bad != nil {
 			continue // left as it is: loadItems puts it in items/damaged/
 		}
 		if has, err := formatOf(b); err != nil || has >= n {
 			continue
 		}
 		u.next("items/" + name)
-		fields, err := set(it, b)
-		if err != nil {
-			return err
-		}
-		if err := setFields(p, b, n, fields, nil); err != nil {
+		if err := setFormat(p, b, n); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// toFormat3 moves the order of the line from state.json into the tasks: a
-// task's rank (Item.Rank) is its place among the tasks that ran and those in
-// line, the running ones first, as the last start put them. The lists are
-// only read here and leave state.json with its last write, so a second run
-// gives the same ranks. A task whose lane is out of the line gets none, and
-// one the lists missed gets its rank when the team opens (seatLanes).
-func (u *upgrade) toFormat3() error {
-	var st struct {
-		Queue   []string `json:"queue"`
-		Active  []string `json:"active"`
-		Running string   `json:"running"`
-	}
-	b, err := os.ReadFile(filepath.Join(u.dir, "state.json"))
-	if err == nil {
-		err = json.Unmarshal(b, &st)
-	}
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	ranks := map[string]int{}
-	for _, id := range append(append([]string{st.Running}, st.Active...), st.Queue...) {
-		if id != "" && ranks[id] == 0 {
-			ranks[id] = len(ranks) + 1
-		}
-	}
-	u.gone = append(u.gone, "queue", "active", "running")
-	return u.eachItem(3, func(it *Item, _ []byte) (map[string]json.RawMessage, error) {
-		if ranks[it.ID] == 0 || !isTask(it) || parked(it.Lane) {
-			return nil, nil
-		}
-		return map[string]json.RawMessage{"rank": json.RawMessage(fmt.Sprint(ranks[it.ID]))}, nil
-	})
-}
-
-// setFields writes a saved file back with another number, some fields set
-// and some gone, and every other field as it was, also those this rig-roll
-// does not know.
-func setFields(path string, b []byte, n int, set map[string]json.RawMessage, gone []string) error {
+// setFormat writes a saved file back with another number, and every other
+// field as it was, also those this rig-roll does not know.
+func setFormat(path string, b []byte, n int) error {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(b, &m); err != nil {
 		return err
 	}
 	if m == nil {
 		m = map[string]json.RawMessage{}
-	}
-	for k, v := range set {
-		m[k] = v
-	}
-	for _, k := range gone {
-		delete(m, k)
 	}
 	m["format"] = json.RawMessage(fmt.Sprint(n))
 	return store.WriteJSON(path, m)

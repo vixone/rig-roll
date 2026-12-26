@@ -64,6 +64,13 @@ func (f *Factory) DrainStages() int {
 func (f *Factory) drainStages() int {
 	n := len(f.busy) + len(f.ending)
 	for _, m := range f.members {
+		if f.st.Pause != nil && m.isHeld() {
+			// It waits for Resume: a rebuild does not wait for it.
+			if _, stage := f.busy[m.Copy]; stage {
+				n--
+			}
+			continue
+		}
 		if m.idleNoting() {
 			n++ // a handover note in idle time (idle.go)
 		}
@@ -81,19 +88,27 @@ func stagesWord(n int) string {
 	return fmt.Sprintf("%d %s", n, plural2(n, "stage", "stages"))
 }
 
-// parkForDrain parks a task before a stage starts while the drain is on.
-// It reports whether it did. Call with f.mu held.
+// parkForDrain parks a task before a stage starts while the drain is on, and
+// before any step while the team is paused. It reports whether it did. Call
+// with f.mu held.
 func (f *Factory) parkForDrain(it *Item) bool {
-	if !f.drain {
+	if !f.noStarts() {
 		return false
 	}
 	switch it.Run.Step {
 	case "merge", "conflict", "goal", "goalsync", "done":
-		// rig-roll's own steps go on: they start no member.
-		return false
+		// rig-roll's own steps go on through a drain: they start no member.
+		if f.st.Pause == nil {
+			return false
+		}
+		if it.pending() != nil {
+			return true // its card says what it waits for
+		}
 	}
 	if s, _ := askWait(it); s != "" {
 		it.Summary = f.named(s) // it waits for an answer, with the drain or without
+	} else if f.st.Pause != nil {
+		it.Summary = pauseSummary
 	} else {
 		it.Summary = drainWait + " no new stage starts."
 	}
@@ -111,6 +126,8 @@ func drainWords(s string) bool {
 // Call with f.mu held.
 func (f *Factory) staleWait(it *Item) bool {
 	switch s := it.Summary; {
+	case strings.HasPrefix(s, pauseWait), strings.HasPrefix(s, "Queued: "+pauseWait):
+		return f.st.Pause == nil
 	case drainWords(s):
 		return !f.drain
 	case waitsForMerge(s), strings.HasPrefix(s, togetherPrefix):

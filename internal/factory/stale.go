@@ -189,7 +189,7 @@ func (f *Factory) lookDue() bool {
 
 // mayLook is false while nothing new is sent to a member. Call with f.mu
 // held.
-func (f *Factory) mayLook() bool { return !f.drain && !f.overLimit() }
+func (f *Factory) mayLook() bool { return !f.noStarts() && !f.overLimit() }
 
 func (f *Factory) hasOld() bool {
 	return len(f.stoodStill()) > 0 || len(f.oldBacklog()) > 0 || f.leadLike() && len(f.st.NotesTold) > 0 && stoodFor(f.st.NotesSince, staleNow()) > lookEvery

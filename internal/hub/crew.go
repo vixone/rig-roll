@@ -256,6 +256,9 @@ func (h *Hub) joinCrew(from *factory.Factory, crew, prompt string) error {
 	if to == nil {
 		return errors.New("The new team is not there any more.")
 	}
+	if err := pauseAsParent(from, to); err != nil { // pause.go
+		return err
+	}
 	auto := true
 	patch := factory.ConfigPatch{Auto: &auto}
 	if check := from.Config().Check; check != "" {
