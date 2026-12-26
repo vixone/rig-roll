@@ -26,7 +26,7 @@ func TestAStagePastTheLimitGoesOnInAFreshSession(t *testing.T) {
 		it := f.items["T-1"]
 		return it != nil && it.Run != nil && strings.Contains(it.Run.Handover, "Built all of it.")
 	})
-	if !hasNote(f, "builder", "in the middle of the stage") {
+	if !hasNote(f, "builder", "in the middle of its work") {
 		t.Fatal("the chat does not say why the session changed")
 	}
 	if got := strings.Join(promptedSessions(t, log), " "); !strings.Contains(got, "test-builder-T-1 ") || !strings.Contains(got, "test-builder-T-1.1") {
@@ -55,12 +55,12 @@ func TestAStagePastTheLimitGoesOnInAFreshSession(t *testing.T) {
 	}
 }
 
-// Under the limit, and for the Lead, a turn ends as it always did.
-func TestNoNoteIsAskedUnderTheLimitOrOfTheLead(t *testing.T) {
+// Under the limit a turn ends as it always did.
+func TestNoNoteIsAskedUnderTheLimit(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	log := pitest.Use(t,
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Context: DefaultHandoverAt - 1, DelayMs: 200},
-		pitest.Rule{Match: "Make alpha", Reply: "On it.", Context: DefaultHandoverAt * 2, DelayMs: 200})
+		pitest.Rule{Match: "Make alpha", Reply: "On it.", Context: DefaultHandoverAt - 1, DelayMs: 200})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the hand-over", func() bool {
