@@ -456,7 +456,7 @@ func (f *Factory) routeCopySkip(r *Role, task, skip string) *Member {
 		}
 	}
 	for _, m := range r.copies {
-		if m.Copy != skip && !f.copyBusy(m) {
+		if m.Copy != skip && !f.copyBusy(m) && !f.seatFull(r, m) {
 			f.putOnSession(m, sess, work)
 			m.usedAt = time.Now()
 			return m

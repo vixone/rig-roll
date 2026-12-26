@@ -53,7 +53,7 @@ A renamed label or a one-line fix is not a part. A request that is one change, o
 // at once, and "" for any other. The second session gets splitNotHere, and
 // splitPass where the Lead splits a task at its start. The caller holds f.mu.
 func (f *Factory) splitBlock(aside bool) string {
-	splits := len(f.roles) >= 2 && f.slots() >= 2
+	splits := len(f.roles) >= 2 && f.slotsBy(f.reachOf) >= 2
 	if aside {
 		if splits && !f.def.Goals { // a goal is split in a turn of its own
 			return splitNotHere + splitPass
