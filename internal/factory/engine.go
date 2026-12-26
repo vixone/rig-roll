@@ -1028,8 +1028,8 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		if r.BriefPending {
-			// No verdict counts before the check of its commit has ended.
-			if !f.holdVerdict(it) {
+			// The verdict waits for the check of its commit (reviewcheck.go).
+			if !f.holdVerdict(it, sendsBack(r, m.Kind, reply)) {
 				return false, nil
 			}
 			if it.reviewVoid() {

@@ -210,17 +210,28 @@ func (f *Factory) AtWork() (what []string, merging bool) {
 // running, once no restart holds the team. A check that is part of a merge
 // under way gets through: the restart waits for that merge. A held check
 // leaves the worktree free meanwhile. It reports false, with nothing taken,
-// when the team closes first: the check runs after the restart.
-func (f *Factory) lockCheck(id string, merge bool) bool {
+// when the team closes first: the check runs after the restart. It reports
+// false too for a review's check c that was dropped while it waited.
+func (f *Factory) lockCheck(id string, merge bool, c ...*reviewCheck) bool {
+	var drop chan struct{}
+	if len(c) > 0 {
+		drop = c[0].drop
+	}
 	for {
-		f.checkMu.Lock(merge)
+		if !f.checkMu.lockOr(merge, drop) {
+			return false
+		}
 		if f.isClosed() {
 			f.checkMu.Unlock()
 			return false
 		}
 		f.mu.Lock()
 		hold, it := f.hold, f.items[id]
-		if hold == nil || it != nil && it.Merging {
+		// Under f.mu, as the drop is: the check is dropped or it runs.
+		if !shut(drop) && (hold == nil || it != nil && it.Merging) {
+			if len(c) > 0 {
+				c[0].taken = true
+			}
 			f.checks.Add(1)
 			f.mu.Unlock()
 			return true
@@ -229,6 +240,8 @@ func (f *Factory) lockCheck(id string, merge bool) bool {
 		f.checkMu.Unlock()
 		select {
 		case <-hold:
+		case <-drop:
+			return false
 		case <-f.closed:
 			return false
 		}
