@@ -18,12 +18,13 @@ import (
 // passed by it: the clashed task waits for that one instead. The wait ends
 // when the task waited for is merged, stopped, closed, blocked, put in the
 // Backlog or waits on the owner; one for a clashed task also clashHold after
-// it first went back, and one for a ready task when that leaves its merge
-// step. A review after the clash that says changes needed also ends the
-// clashed task's hold; a clash after that is a new one, with its own time,
-// and any other keeps the first one's. Of several clashed tasks the one that
-// clashed first goes first. The order is the saved Run.ClashedAt, Run.HoldOver
-// and Run.ReadyAt, so a restart keeps it.
+// its clash, and one for a ready task when that leaves its merge step. A
+// review within clashHold that says changes needed also ends the clashed
+// task's hold; one that arrives later changes nothing. A later clash keeps
+// the first one's time, except after such a review: then it is a new one,
+// with its own time. Of several clashed tasks the one that clashed first goes
+// first. The order is the saved Run.ClashedAt, Run.HoldOver and Run.ReadyAt,
+// so a restart keeps it.
 
 // clashHold is how long a clashed task holds others back; clashNow is the
 // clock of that.

@@ -555,19 +555,20 @@ What else says where a task is follows from the lane:
   waits for it, or takes its work in while it is still being fixed, also
   after its own 60 minutes and although it stands higher in the line. So a
   clashed task may take the target in once more, but only for tasks already
-  ready at its first clash. Each wait is for an earlier time, the clash's or
+  ready at its clash: its first one, or the first after a review ended its
+  hold (below). Each wait is for an earlier time, the clash's or
   the ready one, so no two tasks wait for each other.
   The wait for a clashed task ends when that is merged, stopped, closed,
-  Blocked, in the Backlog or waiting on the owner, and 60 minutes after it
-  first went back at the latest; a later clash does not start the time again.
-  It also ends as soon as a review after the clash says changes needed
-  (T-294, `Run.HoldOver`): the task then holds none, and the tasks that
-  waited for it go on at once. A review that finds it ready or is still under
-  way changes nothing, nor does one dropped because rig-roll's check failed.
-  When the task clashes again after such a review, that is a new clash: it
-  holds others again, with 60 minutes of its own. A clash with no such review
-  before it keeps the first place and time. The task's old clash time still
-  keeps it from passing a task that was ready before it.
+  Blocked, in the Backlog or waiting on the owner, and 60 minutes after its
+  clash at the latest. It also ends as soon as a review in those 60 minutes
+  says changes needed (T-294, `Run.HoldOver`): the task then holds none, and
+  the tasks that waited for it go on at once. A review that finds it ready or
+  is still under way changes nothing, nor does one dropped because rig-roll's
+  check failed, or one that arrives after the 60 minutes. A later clash keeps
+  the first place and time, with one exception: after a review has ended the
+  hold it is a new clash, which holds others again, with 60 minutes of its
+  own. The task's old clash time still keeps it from passing a task that was
+  ready before it.
   The wait for a ready task has no time limit of its own: it ends when that
   leaves its merge step (merged, No, or sent back), or is stopped, closed,
   Blocked, in the Backlog or waiting on the owner; while its merge card waits
