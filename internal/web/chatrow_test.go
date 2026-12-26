@@ -113,7 +113,7 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
   console.log(actions.join(',') + ' ' + S.moreOpen);
   actions.length = 0; S.moreOpen = true;
   console.log(names(draw(LEAD)));
-  const pick = (i) => { S.settings = null; S.revealNext = ''; S.sizeFor = ''; S.moreOpen = true; const b = itemsOf(draw(idle))[i]; b.props.onclick(); return text(b.kids[0]) + ' ' + S.moreOpen + ' ' + [S.settings, S.revealNext, S.sizeFor].filter(Boolean).join(','); };
+  const pick = (i) => { S.settings = null; S.revealNext = ''; S.cell = ''; S.moreOpen = true; const b = itemsOf(draw(idle))[i]; b.props.onclick(); return text(b.kids[0]) + ' ' + S.moreOpen + ' ' + [S.settings, S.revealNext, S.cell].filter(Boolean).join(','); };
   console.log([0, 1, 2, 3, 4].map(pick).join(' | ') + ' ' + actions.join(','));
   // Escape under Settings is not the menu's.
   S.moreOpen = true; console.log(moreEscape());
@@ -131,7 +131,7 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 		"Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k | Fresh start | How many copiesrig-roll decides, 2 to 4 | Settings for Builder\n" +
 		"compact,fresh false\n" +
 		"Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k | Fresh start | Settings for Lead\n" +
-		"Change model false agent,model-q | Compact false  | Fresh start false  | How many copies false members,builder | Settings for Builder false agent compact,fresh\n" +
+		"Change model false agent,model-q | Compact false  | Fresh start false  | How many copies false members,ms-builder | Settings for Builder false agent compact,fresh\n" +
 		"false\n" +
 		"true false more-btn false chat\n" +
 		"true false\n" +
