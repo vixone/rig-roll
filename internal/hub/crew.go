@@ -34,6 +34,46 @@ type CrewRequest struct {
 	Prompt   string `json:"prompt"`
 }
 
+// Crew is the crew of the team parentID that team names, by id or else by
+// name. Only the team a crew was made for reaches it: a link gives nothing.
+func (h *Hub) Crew(parentID, team string) (*factory.Factory, error) {
+	team = strings.TrimSpace(team)
+	var mine []Entry
+	var names []string
+	for _, e := range h.Entries() {
+		if e.CrewOf == parentID {
+			mine, names = append(mine, e), append(names, e.Name)
+		}
+	}
+	i := slices.IndexFunc(mine, func(e Entry) bool { return e.ID == team })
+	if i < 0 {
+		i = slices.IndexFunc(mine, func(e Entry) bool { return strings.EqualFold(e.Name, team) })
+	}
+	if i < 0 {
+		yours := "Your team has no crew."
+		if len(names) > 0 {
+			yours = "Your crews: " + strings.Join(names, ", ") + "."
+		}
+		return nil, fmt.Errorf("%q is not a crew made for this team, so you cannot read or change it; a link does not count. %s Leave team out to act on your own team.", team, yours)
+	}
+	f, why := h.running(mine[i].ID)
+	if f == nil {
+		return nil, fmt.Errorf("The crew %s did not start, so nothing can be read or changed there. %s", mine[i].Name, why)
+	}
+	return f, nil
+}
+
+// orphanLocked ends the crews of a team that had this id before: ids are used
+// again, and a new team must not get them. crewOf stays set, so that a crew
+// is still known as a clone. The caller holds h.mu.
+func (h *Hub) orphanLocked(id string) {
+	for i := range h.reg {
+		if h.reg[i].CrewOf == id {
+			h.reg[i].CrewOf = "removed:" + id
+		}
+	}
+}
+
 // CrewPreview says what a crew of this name for the team would be. It writes
 // nothing.
 func (h *Hub) CrewPreview(id, name string) (*CrewPlan, error) {
