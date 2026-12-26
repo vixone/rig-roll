@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -112,6 +113,8 @@ func (m *Member) promptLeft(p *pirun.Proc) (bool, error) {
 	words = append(words, queued.FollowUp...)
 	m.steered = nil
 	m.resumed = len(words) > 0
+	// The turn stays failed, whatever becomes of the words.
+	m.leftErr = cmp.Or(m.leftErr, m.runErr)
 	m.mu.Unlock()
 	if len(words) == 0 {
 		return false, nil

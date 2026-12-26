@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -133,6 +134,7 @@ type Member struct {
 	// (unread.go). Guarded by mu.
 	steered         []*steeredWords
 	ending, resumed bool
+	leftErr         string // the failure of the turn whose unread words are read
 	stageTask       string
 	stageGen        int
 	// calls are the tool calls the turn is in; held is set while a restart
@@ -625,8 +627,9 @@ func (m *Member) onEvent(e pirun.Event) {
 		m.mu.Lock()
 		if !m.resumed { // else what it reads now came late in the turn
 			m.userMsgs, m.side, m.sideText, m.sideLast = 0, false, "", false
+			m.leftErr, m.moved = "", false
 		}
-		m.ending, m.moved = false, false
+		m.ending = false
 		m.mu.Unlock()
 		m.setBusy(true)
 	case "message_update":
@@ -773,7 +776,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			return
 		}
 		m.mu.Lock()
-		m.lastText, m.lastErr, m.aborted = m.runText, m.runErr, s.Aborted
+		m.lastText, m.lastErr, m.aborted = m.runText, cmp.Or(m.leftErr, m.runErr), s.Aborted
 		replyTo, text := m.replyTo, m.runText
 		if n := len(m.after); n > 0 {
 			// rig-roll does not judge which of the two is the hand-over.

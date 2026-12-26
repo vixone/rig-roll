@@ -14,10 +14,10 @@ const unreadTurn, unreadWords = "Count the geese.", "Count the ducks too."
 
 // settling starts a turn and holds it between its last model call and its
 // end, when Pi takes a steer that no run reads.
-func settling(t *testing.T) (f *Factory, log string, gate pitest.Gate, turn chan turnEnd) {
+func settling(t *testing.T, fail string) (f *Factory, log string, gate pitest.Gate, turn chan turnEnd) {
 	t.Helper()
 	gate = pitest.NewGate(t)
-	log = pitest.Use(t, pitest.Rule{Match: unreadTurn, Reply: "Seven geese.", SettleUntil: gate.File})
+	log = pitest.Use(t, pitest.Rule{Match: unreadTurn, Reply: "Seven geese.", Fail: fail, SettleUntil: gate.File})
 	f = open(t, project(t, buildOnly, "builder:implement"))
 	turn = make(chan turnEnd, 1)
 	go func() {
@@ -29,7 +29,7 @@ func settling(t *testing.T) (f *Factory, log string, gate pitest.Gate, turn chan
 }
 
 func TestWordsSentAsATurnEndsAreRead(t *testing.T) {
-	f, log, gate, turn := settling(t)
+	f, log, gate, turn := settling(t, "")
 	picture := []Image{{Type: "image", Data: "aGVyb24=", MimeType: "image/png"}}
 	if err := f.Member("builder").sayWith(unreadWords, "", picture); err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestWordsStoppedAsATurnEndsStayDropped(t *testing.T) {
 	// Stop reaches Pi, or is only counted when rig-roll looks for words left.
 	for _, at := range []string{"at Pi", "counted only", "with words after it"} {
 		t.Run(at, func(t *testing.T) {
-			f, log, gate, turn := settling(t)
+			f, log, gate, turn := settling(t, "")
 			m := f.Member("builder")
 			if err := m.say(unreadWords, ""); err != nil {
 				t.Fatal(err)
@@ -109,7 +109,7 @@ func TestStillSaid(t *testing.T) {
 // The Lead's word about a long stage, read after the hand-over was written,
 // must not take its place.
 func TestALeadsWordReadLateKeepsTheHandOver(t *testing.T) {
-	f, _, gate, turn := settling(t)
+	f, _, gate, turn := settling(t, "")
 	if err := f.Member("builder").say(lookSteerMark+"\n\n"+unreadWords, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -117,5 +117,36 @@ func TestALeadsWordReadLateKeepsTheHandOver(t *testing.T) {
 	got := meetWithin(t, "turn's end", turn)
 	if got.err != nil || !strings.HasPrefix(got.reply, "Seven geese.\n\n"+lateLine) {
 		t.Fatalf("the turn: %q: %v", got.reply, got.err)
+	}
+}
+
+// Words read after a turn settled are answered, and the turn still failed: its
+// stage does not pass, and a refused model is still tried on the one before.
+func TestWordsReadAfterAFailedTurnDoNotPassIt(t *testing.T) {
+	const fail = "the provider fell over"
+	for _, refused := range []bool{false, true} {
+		t.Run(map[bool]string{false: "failed", true: "model refused"}[refused], func(t *testing.T) {
+			f, log, gate, turn := settling(t, fail)
+			m := f.Member("builder")
+			if err := m.say(unreadWords, ""); err != nil {
+				t.Fatal(err)
+			}
+			if refused {
+				m.mu.Lock()
+				m.moved = true // as modelRefused leaves it (latest.go)
+				m.mu.Unlock()
+			}
+			gate.Open()
+			got := meetWithin(t, "turn's end", turn)
+			if len(sentAs(log, "prompt", unreadWords)) != 1 {
+				t.Fatal("the words were not read once")
+			}
+			if !refused && (got.err == nil || !strings.Contains(got.err.Error(), fail)) {
+				t.Fatalf("the turn: %q: %v", got.reply, got.err)
+			}
+			if refused && (got.err != nil || len(sentAs(log, "prompt", refusedGoOn[:20])) != 1) {
+				t.Fatalf("not tried again: %q: %v", got.reply, got.err)
+			}
+		})
 	}
 }
