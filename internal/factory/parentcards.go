@@ -487,7 +487,7 @@ func (f *Factory) crewPrompt(it *Item, d *Decision) string {
 		fmt.Fprintf(&b, "- answer it: %s, answer yes, no, or other with your own words in text.\n", answer)
 	}
 	if c.Kind == "plan" || c.Kind == "cap" {
-		b.WriteString("With Yes you may change the numbers: workers (plan only) and cap, in USD.\n")
+		b.WriteString("With Yes you may change the numbers: workers (plan only) and cap, in USD; a cap of 0 means no limit.\n")
 	}
 	if c.Kind == "merge" {
 		b.WriteString("Yes merges it in their folder; past a failed check add confirm true.\n")

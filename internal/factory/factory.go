@@ -898,7 +898,8 @@ type Event struct {
 	Raw    string       `json:"raw,omitempty"`
 	Bad    bool         `json:"bad,omitempty"`
 	About  string       `json:"about,omitempty"`
-	Via    string       `json:"via,omitempty"` // you: "phone" when it came from the owner's phone
+	Via    string       `json:"via,omitempty"`   // you: "phone" when it came from the owner's phone
+	Quote  string       `json:"quote,omitempty"` // you: the message on the phone that Text answers
 	Item   *ItemSummary `json:"item,omitempty"`
 	List   int64        `json:"list,omitempty"` // item: its list number, one higher per item event of the team
 	At     string       `json:"at"`

@@ -1,6 +1,6 @@
 schemaVersion: "0.2.0"
 name: Swarm crew
-description: You send one big goal, and workers build its pieces side by side. You approve the plan and one merge. Six workers cost about $40 an hour at list prices with Claude Sonnet.
+description: You send one big goal, and workers build its pieces side by side. It runs on auto mode, so you approve the plan and it asks again only when something needs you. Six workers cost about $40 an hour at list prices with Claude Sonnet.
 repositories: []
 workerDefaults: {}
 blueprint:
@@ -27,4 +27,4 @@ x-rig-roll:
   # A new team starts with Scaling on: it runs more Workers while tasks wait.
   scaling: true
   # Auto mode: the team goes on without asking, except when really blocked.
-  auto: false
+  auto: true

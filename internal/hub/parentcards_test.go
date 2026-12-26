@@ -104,12 +104,17 @@ func handedAsk(t *testing.T, ruleForLead ...pitest.Rule) (h *Hub, a, b *factory.
 	return h, a, b, task, ask(t, b, "lead", "T-1"), log
 }
 
-// crewAsks is team A with the crew it made.
+// crewAsks is team A with the crew it made, its auto mode off: with it on, as a
+// crew starts, the crew's own side settles the merge below itself.
 func crewAsks(t *testing.T) (h *Hub, a, crew *factory.Factory) {
 	t.Helper()
 	h, _ = crewOwner(t, defined(t, true), append([]pitest.Rule{{Match: crewTurn, Until: pitest.NewGate(t).File}}, crewRules(0)...)...)
 	out, err := h.MakeCrew("a", crewAsked)
 	if err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	if err := h.Factory(out.ID).PatchConfig(factory.ConfigPatch{Auto: &off}); err != nil {
 		t.Fatal(err)
 	}
 	return h, h.Factory("a"), h.Factory(out.ID)
