@@ -945,6 +945,12 @@ order).
 - With Scaling off (T-285) the places are the members' fixed numbers, else
   their lowest and at least one, in place of their highest; the owner's
   number can lower that and not raise it.
+- Lowering a number drains the member (T-315). One rule says how many copies
+  it may run now, its fixed number, else its lowest and at least one with
+  Scaling off, else its highest, for the scaling loop, the choice of a copy
+  and the start of new tasks. While it runs more, idle copies stop at once,
+  the highest-numbered first; a working one is never cut, gets no new stage
+  or message once that many others are at work, and stops when it is done.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout.

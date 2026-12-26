@@ -4338,6 +4338,7 @@ function scaleStatus(mem, off) {
   } else {
     parts.push('rig-roll is deciding.');
   }
+  if (!p && !off && cs.length > hi) parts.push(cs.length + ' run, Highest is ' + hi + ': an idle copy stops at once; a working one finishes its stage first, then stops.');
   if (mem.hold) parts.push(mem.hold.wait);
   return parts.join(' ');
 }
@@ -5836,7 +5837,7 @@ function scaleHelp(f) {
   const idle = f.idleMinutes === undefined ? 10 : f.idleMinutes, slow = f.slowAtPercent || 80;
   return [
     'With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.',
-    'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + '. It never stops in the middle of a stage, and a seat never drops below Lowest.',
+    'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + ', or at once while more copies run than Highest. It never stops in the middle of a stage, and a seat never drops below Lowest.',
     'A fixed number switches rig-roll\'s choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.',
     'Money: past ' + slow + '% of the daily limit no extra copies start; at the limit the factory pauses and asks you.',
     'You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.'];

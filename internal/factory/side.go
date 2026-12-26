@@ -10,8 +10,9 @@ import (
 
 // Tasks run side by side: as many at once as the team may run copies of
 // the roles with the implement role that the blueprint uses (their highest,
-// or a higher pin), or as many as the owner set in Settings ("Tasks started
-// at once"). Each task works in its own worktree. A stage goes to a free copy of the stage's own role;
+// or their fixed number), or as many as the owner set in Settings ("Tasks
+// started at once"). Each task works in its own worktree. A stage goes to a
+// free copy of the stage's own role;
 // while all of them are busy, the task waits in line for one, first come
 // first served. Merge cards come one at a time.
 
@@ -191,24 +192,15 @@ func (f *Factory) slotsWhy() string {
 // The caller holds f.mu.
 func (f *Factory) mostWhy(r *Role) string {
 	label := f.memberName(r.Name)
-	switch p := f.st.Pins[r.Name]; {
-	case f.st.Config.NoScale && p == nil && r.Highest > f.floorOf(r):
-		n := f.floorOf(r)
+	if p := f.st.Pins[r.Name]; p != nil {
+		by := "you"
+		if p.By == "lead" {
+			by = "the Lead"
+		}
+		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
+	}
+	if n := f.floorOf(r); f.st.Config.NoScale && r.Highest > n {
 		return fmt.Sprintf("%s runs as %d %s while Scaling is off", label, n, plural2(n, "copy", "copies"))
-	case f.st.Config.NoScale && p != nil:
-		by := "you"
-		if p.By == "lead" {
-			by = "the Lead"
-		}
-		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
-	case len(r.copies) > r.Highest && (p == nil || len(r.copies) > p.N):
-		return fmt.Sprintf("%s runs %d copies", label, len(r.copies))
-	case p != nil && p.N > r.Highest:
-		by := "you"
-		if p.By == "lead" {
-			by = "the Lead"
-		}
-		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
 	}
 	return fmt.Sprintf("%d is %s's highest", r.Highest, label)
 }
@@ -316,9 +308,10 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 
 // freeCopy is the copy of the role this task gets now, or nil: the one it
 // had before, then one already on the task's session, then the first one
-// not in a turn, then any not in a stage. Call with f.mu held.
+// not in a turn, then any not in a stage; never one a draining seat gives
+// nothing new (seatFull). Call with f.mu held.
 func (f *Factory) freeCopy(it *Item, r *Role) *Member {
-	free := func(m *Member) bool { return f.busy[m.Copy] == "" && f.ending[m.Copy] == "" }
+	free := func(m *Member) bool { return f.busy[m.Copy] == "" && f.ending[m.Copy] == "" && !f.seatFull(r, m) }
 	if held := f.copyNamed(it.Run.Members[r.Name]); held != nil && held.role == r && free(held) {
 		return held
 	}
@@ -355,6 +348,9 @@ func (f *Factory) waitText(id string, r *Role) string {
 	who := f.memberName(r.Name)
 	if line := f.roleLine(r.Name); !all && len(line) > 0 && line[0] != id {
 		return fmt.Sprintf("Waiting for %s: %s is first in line.", who, line[0])
+	}
+	if s := f.drainWaitText(r); s != "" {
+		return s
 	}
 	if h, ok := f.holds[r.Name]; ok && h.Kind != "highest" {
 		return h.Wait

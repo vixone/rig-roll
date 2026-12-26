@@ -837,7 +837,7 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 	js := fn(t, src, "scaleHelp") + `console.log(scaleHelp({ idleMinutes: 10, slowAtPercent: 80 }).join('\n'));`
 	want := strings.Join([]string{
 		"With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.",
-		"A copy with nothing to do stops after 10 minutes. It never stops in the middle of a stage, and a seat never drops below Lowest.",
+		"A copy with nothing to do stops after 10 minutes, or at once while more copies run than Highest. It never stops in the middle of a stage, and a seat never drops below Lowest.",
 		"A fixed number switches rig-roll's choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.",
 		"Money: past 80% of the daily limit no extra copies start; at the limit the factory pauses and asks you.",
 		"You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.",
