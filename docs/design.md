@@ -2096,6 +2096,10 @@ one at a time; Escape or a click outside closes it. Each explanation, with
 "How sessions work", is in the window where the value is changed. A reviewer on
 the builder's provider, and a fresh start the model will never reach, get an
 amber line under the member.
+The copies window has a box for each copy (its task, which the box opens,
+"idle", "busy", or dashed for room for one more), one status line, red only
+when a copy cannot start, and the two choices in a row each. The row not chosen
+is dimmed, and changing its number chooses it.
 Scaling has the switch, the team cap, how long an idle copy stays, the
 slow-down point, the tasks started at once, and every change with its time.
 
