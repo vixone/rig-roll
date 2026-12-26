@@ -16,11 +16,11 @@ var errStopped = errors.New("stopped before it was sent")
 
 // toPiStep is a test's hook into a turn on its way to Pi: "start" before its
 // Pi is made sure of, "send" before the last look at the stops, "checked"
-// after it.
+// after it, "left" before it looks for words a turn left unread.
 var toPiStep = func(m *Member, step, text string) {}
 
 // send gives Pi a turn's words, unless the member was stopped since stops was
-// read. stop waits for sendMu, so its abort comes after words sent here.
+// read, or a steer finds its turn over (unread.go). stop waits for sendMu, so its abort comes after words sent here.
 func (m *Member) send(ctx context.Context, p *pirun.Proc, cmd map[string]any, stops int) (pirun.Response, error) {
 	text, _ := cmd["message"].(string)
 	toPiStep(m, "send", text)
@@ -31,12 +31,24 @@ func (m *Member) send(ctx context.Context, p *pirun.Proc, cmd map[string]any, st
 	if !stopped && cmd["type"] == "prompt" {
 		m.sentStops = stops
 	}
+	var steer *steeredWords
+	var over error
+	if !stopped && cmd["type"] == "steer" {
+		steer, over = m.noteSteer(cmd)
+	}
 	m.mu.Unlock()
 	if stopped {
 		return pirun.Response{}, errStopped
 	}
+	if over != nil {
+		return pirun.Response{}, over
+	}
 	toPiStep(m, "checked", text)
-	return p.Call(ctx, cmd)
+	resp, err := p.Call(ctx, cmd)
+	if err != nil && steer != nil {
+		m.forgetSteer(steer)
+	}
+	return resp, err
 }
 
 // openTurn marks a turn as on its way until the returned func is called, so

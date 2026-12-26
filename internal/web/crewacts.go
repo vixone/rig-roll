@@ -15,18 +15,26 @@ import (
 // crewActions are what a Lead may do on its crew, each with what it says of
 // itself there when that is less than in the Lead's own team.
 var crewActions = map[string]string{
-	"team.read":        "",
-	"seat.set":         "change a member's settings: model, thinking, tools off, prompt sections",
-	"seat.scale":       "",
-	"seat.bounds":      "",
-	"settings.set":     "change the crew's settings: check, team cap, how many tasks are started at once, Scaling",
-	factory.ActMoney:   "",
-	"settings.auto":    "",
-	"settings.send_to": "",
-	"team.delete":      "remove the crew from rig-roll (its files stay)",
+	"team.read":         "",
+	"seat.set":          "change a member's settings: model, thinking, tools off, prompt sections",
+	"seat.scale":        "",
+	"seat.bounds":       "",
+	"seat.remove":       "remove a seat that no stage names",
+	"seat.remove_stage": "",
+	"settings.set":      "change the crew's settings: check, team cap, how many tasks are started at once, Scaling",
+	factory.ActMoney:    "",
+	"settings.auto":     "",
+	"settings.send_to":  "",
+	"team.delete":       "remove the crew from rig-roll (its files stay)",
 }
 
-var errCrewOnly = errors.New("For a crew you can use only team_read, team_seat (set: model, thinking, toolsOff, sections; scale; bounds) and team_settings (set: check, teamCap, tasksAtOnce, scaling; money; auto; send_to; delete_team). Links for a crew are team_links, its id in from or to. Everything else, a skill from the internet too, is the owner's on the crew's page, or its Lead's. Leave team out to act on your own team. Nothing was changed.")
+var errCrewOnly = errors.New("For a crew you can use only team_read, team_seat (set: model, thinking, toolsOff, sections; scale; bounds; remove_stage), seat_remove and team_settings (set: check, teamCap, tasksAtOnce, scaling; money; auto; send_to; delete_team). Links for a crew are team_links, its id in from or to. Everything else, a skill from the internet too, is the owner's on the crew's page, or its Lead's. Leave team out to act on your own team. Nothing was changed.")
+
+// ownSeatRemove is seat_remove with no crew named: the Lead's own team.
+func ownSeatRemove(tool string, raw []byte) bool {
+	var in struct{ Team string }
+	return tool == "seat_remove" && json.Unmarshal(raw, &in) == nil && strings.TrimSpace(in.Team) == ""
+}
 
 // onCrew turns a call that names a crew in team to that crew; c.parent is
 // then the caller's own team.
