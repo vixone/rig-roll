@@ -166,6 +166,8 @@ func (f *Factory) cardsList() []string {
 		switch {
 		case c.d.To == "lead" && c.d.Kind == "ask":
 			on = "waits on you: answer it with " + f.cardTool()
+		case c.d.To == "parent":
+			on = "waits on " + leadOf(c.d.Up) + ", who answers for the owner"
 		case c.d.To == "lead":
 			on = "waits on you: settle it with team_card, or pass it to the owner with a reason"
 		case c.d.Passed:

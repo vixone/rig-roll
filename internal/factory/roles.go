@@ -220,7 +220,7 @@ func (f *Factory) addCopy(r *Role) *Member {
 // copyBusy says whether a copy is at work: in a stage, or in a turn of its
 // Pi. Call with f.mu held.
 func (f *Factory) copyBusy(m *Member) bool {
-	if f.busy[m.Copy] != "" {
+	if f.busy[m.Copy] != "" || m.coming > 0 {
 		return true
 	}
 	m.mu.Lock()
@@ -456,7 +456,7 @@ func (f *Factory) routeCopySkip(r *Role, task, skip string) *Member {
 		}
 	}
 	for _, m := range r.copies {
-		if m.Copy != skip && !f.copyBusy(m) {
+		if m.Copy != skip && !f.copyBusy(m) && !f.seatFull(r, m) {
 			f.putOnSession(m, sess, work)
 			m.usedAt = time.Now()
 			return m
@@ -491,6 +491,10 @@ func (f *Factory) deliverFrom(role, task, text, replyTo string, images []Image, 
 		return "", fmt.Errorf("There is no member %q.", role)
 	}
 	m := f.routeCopySkip(r, task, skip)
+	var given func()
+	if m != nil {
+		given = f.reserve(m)
+	}
 	if m != nil && task != "" {
 		m.mu.Lock()
 		m.current = task
@@ -507,7 +511,7 @@ func (f *Factory) deliverFrom(role, task, text, replyTo string, images []Image, 
 	}
 	f.mu.Unlock()
 	if m != nil {
-		return "", m.sayWith(text, replyTo, images)
+		return "", m.sayThen(text, replyTo, images, given)
 	}
 	go f.deliverLater(w)
 	return w.id, nil
@@ -539,7 +543,9 @@ func (f *Factory) deliverLater(w *waitMsg) {
 			return
 		}
 		m := f.routeCopySkip(r, w.task, w.skip)
+		var given func()
 		if m != nil {
+			given = f.reserve(m)
 			w.taken = true
 			if w.task != "" {
 				m.mu.Lock()
@@ -549,7 +555,7 @@ func (f *Factory) deliverLater(w *waitMsg) {
 		}
 		f.mu.Unlock()
 		if m != nil {
-			if err := m.sayWith(w.text, w.replyTo, w.images); err != nil && !isSignIn(err) {
+			if err := m.sayThen(w.text, w.replyTo, w.images, given); err != nil && !isSignIn(err) {
 				f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "A message waiting for a free copy could not be given: " + err.Error()})
 			}
 			return

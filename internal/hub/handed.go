@@ -184,6 +184,7 @@ func (h *Hub) handRound() {
 		teams = append(teams, f)
 	}
 	h.mu.Unlock()
+	defer h.cardsUp(teams) // cardsup.go
 	for _, f := range teams {
 		if f.Held() {
 			continue // the old copy of a moved team
@@ -329,6 +330,7 @@ func (h *Hub) handSend(from *factory.Factory, id string, a factory.Away, trouble
 		text += "\n\nThe owner adds: " + a.Note
 	}
 	text += "\n\nWhat was asked:\n" + req
+	h.tellParents(to.ID) // its first card finds us
 	task, err := to.OpenHanded(text, fmt.Sprintf("From %s %s: %s", fromName, id, title),
 		factory.Origin{Factory: from.ID, FactoryName: fromName, Task: id, Chain: append(chain, from.ID), Project: from.Project, Key: a.Key, Handed: true, Base: base})
 	if err != nil {
@@ -376,6 +378,11 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 		where := t.LaneName
 		if t.Asks {
 			where = "a card there waits for your answer"
+		} else if t.AsksUp {
+			where = "a card there waits on your Lead"
+			if from.PassedOn(to.ID) {
+				where = "a card there waits for your answer"
+			}
 		}
 		from.SetAway(id, a.Key, func(x *factory.Away) { x.Where, x.Trouble, x.Told = where, "", "" })
 	}

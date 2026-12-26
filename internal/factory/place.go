@@ -186,20 +186,14 @@ func (f *Factory) limitCount() int {
 	return n
 }
 
-// mostOf is the most copies a role may run: its highest, a higher pin, or
-// more copies than both; with Scaling off, its floor. The caller holds f.mu.
+// mostOf is the most copies a role may run now (mayRun, scaledown.go);
+// copies still at work above it finish first. The caller holds f.mu.
 func (f *Factory) mostOf(r *Role) int {
-	if f.st.Config.NoScale {
-		return f.floorOf(r) // copies still at work above it finish first
+	var fixed *int
+	if p := f.st.Pins[r.Name]; p != nil {
+		fixed = &p.N
 	}
-	most := r.Highest
-	if p := f.st.Pins[r.Name]; p != nil && p.N > most {
-		most = p.N
-	}
-	if len(r.copies) > most {
-		most = len(r.copies)
-	}
-	return most
+	return mayRun(fixed, f.st.Config.NoScale, r.Lowest, r.Highest)
 }
 
 // laterFull is the first later seat (one whose stages all come after the
@@ -285,6 +279,8 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 	case runCard(it) != nil:
 		d := it.pending()
 		switch {
+		case d.To == "parent" && !d.Relayed && it.ownerPending() == nil:
+			p.Phase, p.Short, p.Text = PhaseWaitsLead, "Waits for "+leadOf(d.Up), "Waiting for "+leadOf(d.Up)+" to answer "+d.ID+"."
 		case d.To == "lead" && it.ownerPending() == nil:
 			p.Phase, p.Short, p.Text = PhaseWaitsLead, f.named("Waits for the Lead"), f.named("Waiting for the Lead to answer ")+d.ID+"."
 		case d.Kind == "merge":

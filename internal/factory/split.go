@@ -23,8 +23,9 @@ Split each goal so that as much of it as possible is built at the same time: one
 
 `
 
-// splitRules ends both; %s is what a part has to be worth.
-const splitRules = `- Use needs only when a part cannot be built or tested without another part's code. Shared groundwork goes first, and only the parts built on it need it.
+// splitRules ends both; the %s are what to do with what parts share, and what
+// a part has to be worth.
+const splitRules = `- Use needs only when a part cannot be built or tested without another part's code. %s
 - Keep together what is one clear change, parts that edit the same places in the same files, a part that could not be merged alone with the project still working, and parts too small to be worth %s.
 
 `
@@ -53,7 +54,7 @@ A renamed label or a one-line fix is not a part. A request that is one change, o
 // at once, and "" for any other. The second session gets splitNotHere, and
 // splitPass where the Lead splits a task at its start. The caller holds f.mu.
 func (f *Factory) splitBlock(aside bool) string {
-	splits := len(f.roles) >= 2 && f.slots() >= 2
+	splits := len(f.roles) >= 2 && f.slotsBy(f.reachOf) >= 2
 	if aside {
 		if splits && !f.def.Goals { // a goal is split in a turn of its own
 			return splitNotHere + splitPass
@@ -64,7 +65,7 @@ func (f *Factory) splitBlock(aside bool) string {
 		return ""
 	}
 	if f.def.Goals {
-		return splitGoals + fmt.Sprintf(splitRules, "a worker of their own")
+		return splitGoals + fmt.Sprintf(splitRules, "A thing that many parts share holds them all up while it is built: handle it as the split turn says, so that few parts wait for it.", "a worker of their own")
 	}
-	return splitTasks + fmt.Sprintf(splitRules, "their own plan, review and check. Something the request asks for that has files of its own is big enough, however quickly it is built; a renamed label or a one-line fix is not")
+	return splitTasks + fmt.Sprintf(splitRules, "Shared groundwork goes first, and only the parts built on it need it.", "their own plan, review and check. Something the request asks for that has files of its own is big enough, however quickly it is built; a renamed label or a one-line fix is not")
 }
