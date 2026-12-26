@@ -1645,8 +1645,8 @@ looks again after every change and on start, so a goal in trouble always has
 a piece going on, a Lead turn or a card.
 
 **A goal at its limits.** A limit starts no new turn and cuts none off:
-turns under way finish and all work is kept. The owner's messages and
-members' messages to each other still go.
+turns under way finish and all work is kept. The owner's messages,
+members' messages to each other and a linked team's (8.3) still go.
 
 - **Its spending cap.** Every turn of the goal counts: the pieces, retried
   and dropped ones too, the review and report, and the Lead's turns about
@@ -2828,7 +2828,8 @@ the card where the owner starts to the card where he ends.
     - Both tasks show each message, with who wrote to whom. It is saved on
       the sender's task before it goes, and the other team takes it once, so
       a restart between loses and repeats none. One steered into a running
-      turn stays queued until Pi says the model has it.
+      turn stays queued until Pi says the model has it. One the model reads
+      after its answer leaves that answer in place.
     - The sender is told why when the other team cannot take it: removed,
       held, the link removed, or the work ended (to the team that has the
       work, also once its task there is closed or stopped). One accepted and

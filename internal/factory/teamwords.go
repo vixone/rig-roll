@@ -366,10 +366,10 @@ func (m *Member) teamSteered(content []byte) bool {
 		f.leadChanged(t.Task)
 	}
 	f.saveState()
-	// After the run had given its answer, what it says now is a reply to
-	// these; in the middle of its work it is not.
+	// After the run had given its answer, nothing it says from now on is one,
+	// also after a tool call; in the middle of its work it still is.
 	m.mu.Lock()
-	m.side = m.side || m.answered
+	m.teamLate = m.teamLate || m.answered && m.runErr == ""
 	m.mu.Unlock()
 	return true
 }

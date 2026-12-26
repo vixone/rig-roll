@@ -100,3 +100,66 @@ func TestAMessageSteeredAsTheLeadsTurnEndsArrivesOnce(t *testing.T) {
 	}
 	noErrors(t, f)
 }
+
+func TestALateTeamMessageLeavesTheLeadsAnswer(t *testing.T) {
+	for name, tools := range map[string][]map[string]any{
+		"words only":  nil,
+		"a tool call": {{"name": "note_add", "args": map[string]any{"text": "tabs"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gate := pitest.NewGate(t)
+			log := pitest.Use(t, pitest.Rule{Match: "Say when you are ready", Reply: "Ready.", SettleUntil: gate.File},
+				pitest.Rule{Match: "Use tabs.", Reply: "Noted.", Tools: tools})
+			f := open(t, project(t, buildOnly, "builder:implement"))
+			f.mu.Lock()
+			f.items["T-9"] = &Item{ID: "T-9", Kind: "conversation", Title: "A thing", Lane: LaneBacklog}
+			f.mu.Unlock()
+			if _, err := f.Say("lead", "Say when you are ready", "T-9"); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the turn settling", gate.Reached)
+			if err := f.TakeTeamWord("T-9", "T-1", "Use tabs.", true, TeamWord{Key: "k", From: "A", To: "B"}); err != nil {
+				t.Fatal(err)
+			}
+			sentOnce(t, log, "steer", "Use tabs.")
+			gate.Open()
+			lead := f.Member("lead")
+			waitFor(t, "the Lead to have read it", func() bool {
+				return len(sentAs(log, "prompt", "Use tabs.")) == 1 && !lead.Busy()
+			})
+			var said []string
+			f.mu.Lock()
+			for _, b := range f.items["T-9"].Blocks {
+				if b.Who == "lead" {
+					said = append(said, b.Text)
+				}
+			}
+			f.mu.Unlock()
+			lead.mu.Lock()
+			answer := lead.lastText
+			lead.mu.Unlock()
+			if answer != "Ready." || !slices.Equal(said, []string{"Ready."}) {
+				t.Fatalf("the run's answer %q, on the task %q", answer, said)
+			}
+		})
+	}
+}
+
+func TestAGoalAtItsLimitStillTakesATeamsMessage(t *testing.T) {
+	log := pitest.Use(t)
+	f := open(t, project(t, buildOnly, "builder:implement"))
+	f.mu.Lock()
+	f.items["T-8"] = &Item{ID: "T-8", Title: "A goal", Lane: LaneBacklog, Goal: &Goal{}, RestUntil: time.Now().Add(time.Hour).UTC().Format(time.RFC3339)}
+	f.items["T-9"] = &Item{ID: "T-9", Title: "A piece", Lane: LaneBacklog, PartOf: "T-8"}
+	cut := f.heldTurn(&LeadTurn{Task: "T-9", Kind: "team", Limited: true})
+	f.mu.Unlock()
+	if !cut {
+		t.Fatal("a message the account's limit cut off is sent again during the rest")
+	}
+	if err := f.TakeTeamWord("T-9", "T-1", "Use tabs.", true, TeamWord{Key: "k", From: "A", To: "B"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the Lead to have read it", func() bool {
+		return len(sentAs(log, "prompt", "Use tabs.")) == 1 && len(f.Summary().LeadQueue) == 0
+	})
+}

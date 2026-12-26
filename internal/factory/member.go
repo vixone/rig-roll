@@ -68,6 +68,7 @@ type Member struct {
 	side        bool          // the run is answering a message that came in during it (a steer)
 	sideText    string        // the last thing said in reply to such a message
 	sideLast    bool          // the last thing said in the run was sideText
+	teamLate    bool          // a linked team's words were read after the answer (teamwords.go)
 	answered    bool          // the run's last message called no tool (teamwords.go)
 	lastText    string        // the last thing said in the last finished run
 	runErr      string        // the model error the current run's last message ended on
@@ -629,6 +630,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		m.mu.Lock()
 		if !m.resumed { // else what it reads now came late in the turn
 			m.userMsgs, m.side, m.sideText, m.sideLast, m.answered = 0, false, "", false, false
+			m.teamLate = false
 			m.leftErr, m.moved = "", false
 		}
 		m.ending = false
@@ -699,6 +701,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				m.sideText = text
 			}
 			switch {
+			case m.teamLate: // it answers them, and takes no answer's place
 			case m.late:
 				m.after = append(m.after, text)
 			case !m.side || m.Name != f.def.Foreman:
