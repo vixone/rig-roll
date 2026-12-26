@@ -2770,6 +2770,26 @@ decision.
   turn is made; the card waits on the owner as before. A card past 45
   minutes shows its age in the warm colour on the board, as in every lane with a limit
   (§4.3, Old tasks).
+- *A task that takes long (T-299).* The same pass adds up the **work time**
+  of each task whose member works its stage now
+  (`internal/factory/longwatch.go`, limits in `longLimits` in lanes.go). A
+  held team or restart, the spend limit, a goal's limit, a wait for an
+  answer and a turn that is not running do not count. The Lead gets one turn
+  of kind `long` when a stage has been worked on for **30 minutes**, one
+  command has run for **10 minutes**, or the task has been sent back for the
+  **third** time. The turn does not interrupt the member, waits behind the
+  owner's messages, is never open twice for one task, and is dropped if the
+  task has left that stage when the Lead comes to it. A task in Merging, in
+  line or blocked gets none, nor does a stage the Lead works itself. The
+  turn holds the request, the criteria, the time worked and this stage's
+  usual time in the team, the cost, the member's last steps and the running
+  command, the branch's commits and the last earlier looks. The Lead ends it
+  with `LOOK: go on [minutes]` (look again after that much more work, 5 to
+  240, 30 without a number), `LOOK: steer: <words>` (rig-roll gives the words
+  to the member, whose last message stays its hand-over; with no turn to
+  take them they go with the next brief) or `LOOK: stop: <reason>` (the task
+  stops, with that reason). No answer, or one in no such form, is go on.
+  Each look leaves one line in the task's chat.
 
 **Daily spend limit (`.53` point 2).**
 - Factory config has a limit in USD per day: 10 by default, 0 for none. A
