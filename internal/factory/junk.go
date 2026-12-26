@@ -216,7 +216,7 @@ func (f *Factory) junkSize(paths []string, since string) (string, error) {
 // folderOf is the folder a file counts under, two levels at most.
 func folderOf(name string) string {
 	parts := strings.Split(name, "/")
-	return cmp.Or(strings.Join(parts[:min(2, len(parts)-1)], "/"), ".")
+	return cmp.Or(strings.Join(parts[:min(2, len(parts)-1)], "/"), "the top folder")
 }
 
 func byCount(n map[string]int) []string {
@@ -480,7 +480,7 @@ func (x *junkFinding) place() string { return fmt.Sprintf("%s:%d-%d", x.File, x.
 
 // entry is a finding in full.
 func (x *junkFinding) entry() string {
-	s := fmt.Sprintf("- **%s** · %s · `%s` · %s · risk %s · %d lines\n  - %s\n  - Proof: %s", x.ID, x.Type, x.place(), x.Action, x.Risk, x.Lines, x.What, x.Proof)
+	s := fmt.Sprintf("- **%s** · %s · `%s` · %s · risk %s · %s\n  - %s\n  - Proof: %s", x.ID, x.Type, x.place(), x.Action, x.Risk, junkLinesOf(x.Lines), x.What, x.Proof)
 	if x.Win != "" {
 		s += "\n  - Gets better: " + x.Win
 	}
@@ -499,6 +499,10 @@ func (x *junkFinding) entry() string {
 	return s
 }
 
+func junkStays(n int) string { return plural2(n, "looks like junk and stays", "look like junk and stay") }
+
+func junkLinesOf(n int) string { return fmt.Sprintf("%d line%s", n, plural(n)) }
+
 // junkShort is the part of the list in plain words.
 func junkShort(l *junkList) string {
 	removable, owner, stays := l.sorted()
@@ -509,15 +513,15 @@ func junkShort(l *junkList) string {
 		folders[folderOf(x.File)] += x.Lines
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d finding%s can be removed, about %d line%s. %d need your word. %d wait for a second look. %d look like junk and stay.\n",
-		len(removable), plural(len(removable)), lines, plural(lines), len(owner), len(l.unchecked()), len(stays))
+	fmt.Fprintf(&b, "%d finding%s can be removed, about %s. %d %s your word. %d %s for a second look. %d %s.\n",
+		len(removable), plural(len(removable)), junkLinesOf(lines), len(owner), plural2(len(owner), "needs", "need"), len(l.unchecked()), plural2(len(l.unchecked()), "waits", "wait"), len(stays), junkStays(len(stays)))
 	counted := func(title string, n map[string]int) {
 		var parts []string
 		for i, k := range byCount(n) {
 			if i == 6 {
 				break
 			}
-			parts = append(parts, fmt.Sprintf("%s (%d lines)", k, n[k]))
+			parts = append(parts, fmt.Sprintf("%s (%s)", k, junkLinesOf(n[k])))
 		}
 		if len(parts) > 0 {
 			fmt.Fprintf(&b, "\n%s: %s.\n", title, strings.Join(parts, ", "))
@@ -528,7 +532,7 @@ func junkShort(l *junkList) string {
 	if len(removable) > 0 {
 		b.WriteString("\nBest first:\n\n")
 		for i, x := range removable[:min(5, len(removable))] {
-			fmt.Fprintf(&b, "%d. %s, %s: %s (%d lines)", i+1, x.ID, x.File, x.What, x.Lines)
+			fmt.Fprintf(&b, "%d. %s, %s: %s (%s)", i+1, x.ID, x.File, x.What, junkLinesOf(x.Lines))
 			if x.Win != "" {
 				b.WriteString(" Gets better: " + x.Win)
 			}
@@ -744,7 +748,7 @@ func (f *Factory) junkEnd(it *Item) bool {
 	removable, owner, stays := l.sorted()
 	short := junkShort(l)
 	f.finish(it, EndListed)
-	it.Summary = fmt.Sprintf("Listed: %d findings can be removed, %d need your word, %d not checked yet.", len(removable), len(owner), waiting)
+	it.Summary = fmt.Sprintf("Listed: %d finding%s can be removed, %d %s your word, %d not checked yet.", len(removable), plural(len(removable)), len(owner), plural2(len(owner), "needs", "need"), waiting)
 	it.Report = "# Clean-up " + l.Name + "\n\n" + short
 	it.Run.Work = it.Report // what the phone gets, not the finder's hand-over
 	text := it.Report
@@ -848,19 +852,29 @@ func (f *Factory) junkReport(l *junkList) string {
 			left = append(left, x.ID)
 		}
 	}
-	wrong := 0
+	// One only the owner may say, and that stays, is his No or close to it:
+	// it is not counted as proved wrong.
+	wrong, declined := 0, 0
 	for _, x := range stays {
-		if x.Holds != nil {
+		switch {
+		case x.Holds == nil:
+		case x.Owner != "":
+			declined++
+		default:
 			wrong++
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "The clean-up %s is done.\n\n- Found: %d findings; %d proved wrong, %d look like junk and stay.\n", l.Name, len(l.Findings), wrong, len(stays)-wrong)
-	fmt.Fprintf(&b, "- Removed: %d findings, merged in %s.\n", len(went), cmp.Or(strings.Join(merged, ", "), "no task"))
+	fmt.Fprintf(&b, "The clean-up %s is done.\n\n- Found: %d finding%s; %d proved wrong, %d %s", l.Name, len(l.Findings), plural(len(l.Findings)), wrong, len(stays)-wrong-declined, junkStays(len(stays)-wrong-declined))
+	if declined > 0 {
+		fmt.Fprintf(&b, ", %d that needed your word %s", declined, plural2(declined, "stays", "stay"))
+	}
+	b.WriteString(".\n")
+	fmt.Fprintf(&b, "- Removed: %d finding%s, merged in %s.\n", len(went), plural(len(went)), cmp.Or(strings.Join(merged, ", "), "no task"))
 	fmt.Fprintf(&b, "- Lines: %d gone, %d added: %d fewer.\n", gone, added, gone-added)
 	fmt.Fprintf(&b, "- Cost of its tasks: $%.2f at list prices.\n", f.junkCost(l))
 	if len(left) > 0 {
-		fmt.Fprintf(&b, "- Left: %d findings (%s).\n", len(left), strings.Join(left[:min(20, len(left))], ", "))
+		fmt.Fprintf(&b, "- Left: %d finding%s (%s).\n", len(left), plural(len(left)), strings.Join(left[:min(20, len(left))], ", "))
 	} else {
 		b.WriteString("- Left: nothing.\n")
 	}

@@ -123,7 +123,7 @@ func TestJunkFindingEndsListedAndFixesAreFiled(t *testing.T) {
 	review.Open()
 	waitFor(t, "T-1 listed", func() bool { return item(t, f, "T-1").Ended == EndListed })
 	it := item(t, f, "T-1")
-	if it.Branch != "" || it.State != "done" || !strings.HasPrefix(it.Summary, "Listed: 1 findings can be removed, 1 need your word") {
+	if it.Branch != "" || it.State != "done" || !strings.HasPrefix(it.Summary, "Listed: 1 finding can be removed, 1 needs your word") {
 		t.Fatalf("%+v", it)
 	}
 	if after := git(t, dir, "for-each-ref", "refs/heads"); after != before {
@@ -305,5 +305,30 @@ func TestJunkResearchTeamHasNoCode(t *testing.T) {
 	}
 	if _, err := f.JunkList("lead", []byte(`{"action":"size"}`)); err == nil || !strings.Contains(err.Error(), "no code to clean") {
 		t.Fatal(err)
+	}
+}
+
+// The words the owner reads count in plain English, and a finding he kept is
+// not one that proved wrong.
+func TestJunkWordsForTheOwner(t *testing.T) {
+	yes, no := true, false
+	l := &junkList{Name: "all", Findings: []*junkFinding{
+		{ID: "F1", Type: "dead-code", File: "a.go", From: 1, To: 1, Action: "delete", Lines: 1, Holds: &yes},
+		{ID: "F2", Type: "dead-code", File: "a.go", From: 2, To: 2, Action: "delete", Lines: 1, Holds: &yes, Owner: "a flag"},
+		{ID: "F3", Type: "dead-code", File: "a.go", From: 3, To: 3, Action: "delete", Lines: 1, Holds: &no, Owner: "a flag"},
+		{ID: "F4", Type: "dead-code", File: "a.go", From: 4, To: 4, Action: "keep"},
+	}}
+	short := junkShort(l)
+	for _, want := range []string{"1 finding can be removed, about 1 line. 1 needs your word. 0 wait for a second look. 2 look like junk and stay.", "Types: dead-code (1 line).", "Where most of it is: the top folder (1 line).", "(1 line)\n"} {
+		if !strings.Contains(short, want) {
+			t.Errorf("no %q in %s", want, short)
+		}
+	}
+	if e := l.Findings[0].entry(); !strings.Contains(e, "· 1 line\n") {
+		t.Error(e)
+	}
+	want := "Found: 4 findings; 0 proved wrong, 1 looks like junk and stays, 1 that needed your word stays."
+	if report := (&Factory{}).junkReport(l); !strings.Contains(report, want) {
+		t.Errorf("no %q in %s", want, report)
 	}
 }
