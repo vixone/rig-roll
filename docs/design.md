@@ -1748,6 +1748,11 @@ under an open task.
   stopped, the message continues it; a done task stays done.
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
+- A message about a task for a seat goes to the copy on that task; while
+  every copy is busy it waits for the first that is free. The copy picked is
+  held for it until its Pi has the words (`internal/factory/reserve.go`): no
+  other such message and no other task's stage takes it or moves it off the
+  session, and it is not stopped.
 - The owner's paired phone writes to a team's Lead in the same way (8.11).
 
 ## 6. The page and the server interface
