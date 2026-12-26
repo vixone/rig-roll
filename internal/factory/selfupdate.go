@@ -10,8 +10,7 @@ import (
 // whether the team is quiet.
 
 // SelfUpdateSentence tells the Lead of the team on rig-roll's own
-// checkout what hub_rebuild is still for; factory/workers/lead/worker.md
-// says the same.
+// checkout what hub_rebuild is still for.
 const SelfUpdateSentence = "In auto mode rig-roll updates itself after merged work, so use hub_rebuild only for an update you want sooner."
 
 // checksAndMerges lists the checks and merges under way, for Busy. The

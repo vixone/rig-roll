@@ -660,8 +660,8 @@ func TestDesignStartOnAPageInASubFolder(t *testing.T) {
 	}
 }
 
-// The design tool's description, the Lead's prompt and the Lead's spec say
-// once how to mark choices and that replies come as the owner's messages.
+// The Lead's prompt says once how to mark choices and that replies come as
+// the owner's messages; the design tool and the Lead's file do not say it again.
 func TestTheLeadIsToldAboutTheMockBar(t *testing.T) {
 	fakeImpeccable(t)
 	dir := designTeam(t)
@@ -678,14 +678,17 @@ func TestTheLeadIsToldAboutTheMockBar(t *testing.T) {
 		}
 		return string(b)
 	}
-	for _, c := range []struct{ name, text string }{
-		{"the Lead's prompt", prompt},
-		{"the design tool", read("internal/factory/rigroll-tools.ts")},
-		{"factory/workers/lead", read("factory/workers/lead/worker.md")},
+	for _, c := range []struct {
+		name, text string
+		want       int
+	}{
+		{"the Lead's prompt", prompt, 1},
+		{"the design tool", read("internal/factory/rigroll-tools.ts"), 0},
+		{"factory/workers/lead", read("factory/workers/lead/worker.md"), 0},
 	} {
 		text := strings.ReplaceAll(c.text, `\"`, `"`)
-		if n := strings.Count(text, mockBarWords); n != 1 {
-			t.Errorf("%s says it %d times", c.name, n)
+		if n := strings.Count(text, mockBarWords); n != c.want {
+			t.Errorf("%s says it %d times, not %d", c.name, n, c.want)
 		}
 	}
 }

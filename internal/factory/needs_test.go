@@ -356,14 +356,11 @@ func TestWhatATaskNeedsIsSaidWithItsLane(t *testing.T) {
 }
 
 func TestTheLeadIsToldToUseNeeds(t *testing.T) {
-	f, _ := needsTeam(t)
-	f.opt.TeamTools = true
-	f.mu.Lock()
-	p := f.composePrompt(f.member("lead"), "")
-	f.mu.Unlock()
-	for _, s := range []string{`name them in needs (needs ["T-9"]), never only in the text`, "an empty list drops them", "you are told once"} {
+	p := extRun(t, "", `const c = tools.task_create, e = tools.task_edit;
+console.log([c.description, c.parameters.properties.needs.description, e.description, e.parameters.properties.needs.description].join("|"));`)
+	for _, s := range []string{"name them in needs, never only in the text", `e.g. ["T-9"]`, "[] drops them", "you are told once"} {
 		if !strings.Contains(p, s) {
-			t.Errorf("the prompt has no %q", s)
+			t.Errorf("the tools' descriptions have no %q", s)
 		}
 	}
 }

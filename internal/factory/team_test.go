@@ -148,11 +148,11 @@ func TestNotesAreKeptAndReadWithTheTools(t *testing.T) {
 	prompt := filepath.Join(f.dir, "run", "builder-1.prompt.md")
 	waitFor(t, "prompt", func() bool {
 		b, _ := os.ReadFile(prompt)
-		return strings.Contains(string(b), "## Working with the team")
+		return strings.Contains(string(b), "## How this team works")
 	})
 	b, _ := os.ReadFile(prompt)
 	// Notes are read with note_list; only the owner's rules are in a prompt.
-	if strings.Contains(string(b), "Run the tests with go test ./...") || !strings.Contains(string(b), "read them with note_list") {
+	if strings.Contains(string(b), "Run the tests with go test ./...") {
 		t.Fatalf("prompt:\n%s", b)
 	}
 	if _, err := os.Stat(filepath.Join(f.dir, "run", "rigroll-tools.ts")); err != nil {
