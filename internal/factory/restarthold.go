@@ -11,8 +11,12 @@ import (
 // builds while the members work, then holds them (internal/web/restartwait.go):
 // the extension asks Hold before every tool call and every model call
 // (rigroll-tools.ts) and waits there, so each member finishes the command it
-// is in and starts no other. Running checks and merges end; no new one
-// starts. The hold includes the drain: no new stage starts either.
+// is in and starts no other. The hold has two steps: while running checks
+// and merges end, the members go on; no new check or merge starts, and no new
+// stage, as in a drain. Once none runs, HoldMembers holds the members.
+
+// restartWaits is what a held copy shows as its status.
+const restartWaits = "Waits for rig-roll's restart, goes on by itself"
 
 // openCall is one tool call a member is in. at is when it began, counted its
 // work time so far; told says a look showed it to the Lead (longwatch.go).
@@ -25,7 +29,7 @@ type openCall struct {
 	end chan bool
 }
 
-// SetHold holds the members for a restart, or lets them go on.
+// SetHold starts a restart's hold, or ends it and lets the members go on.
 func (f *Factory) SetHold(on bool) {
 	f.mu.Lock()
 	if (f.hold != nil) == on || f.shut {
@@ -40,16 +44,80 @@ func (f *Factory) SetHold(on bool) {
 			m.held = false
 			m.mu.Unlock()
 		}
-		f.scaleLogLine("", "rig-roll restarts soon: each member finishes the command it is in and waits. No new stage, check or merge starts.")
+		f.scaleLogLine("", "rig-roll restarts soon: no new stage, check or merge starts. Once those running have ended, each member finishes the command it is in and waits.")
 		f.saveState()
 		f.mu.Unlock()
 		f.changed()
 		return
 	}
 	close(f.hold)
-	f.hold = nil
+	f.hold, f.holdMembers = nil, false
+	var freed []*Member
+	for _, m := range f.members {
+		m.mu.Lock()
+		if m.held {
+			m.held = false
+			freed = append(freed, m)
+		}
+		m.mu.Unlock()
+	}
 	f.mu.Unlock()
+	for _, m := range freed {
+		f.emitMember(m)
+	}
 	f.SetDrain(false) // parked tasks and merges go on
+}
+
+// HoldMembers is the hold's second step: from now on each member waits
+// before its next command or model call.
+func (f *Factory) HoldMembers() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holdMembers = f.hold != nil
+}
+
+// HoldsMembers says whether that step was taken.
+func (f *Factory) HoldsMembers() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.holdMembers
+}
+
+// CheckOrMerge says whether a check or a merge runs now.
+func (f *Factory) CheckOrMerge() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.checks.Load() > 0 {
+		return true
+	}
+	for _, it := range f.items {
+		if it.Merging {
+			return true
+		}
+	}
+	return false
+}
+
+// heldInfo names the role's copies that wait for the restart, the Lead's
+// second session too. Call with f.mu held.
+func (f *Factory) heldInfo(info *MemberInfo, r *Role) {
+	working := 0
+	for _, m := range f.members {
+		if m.role != r {
+			continue
+		}
+		m.mu.Lock()
+		if m.status == "working" {
+			working++
+			if m.held {
+				info.Held = append(info.Held, m.Copy)
+			}
+		}
+		m.mu.Unlock()
+	}
+	if len(info.Held) > 0 && len(info.Held) == working {
+		info.StatusText = restartWaits
+	}
 }
 
 // Hold answers a member's question before a command or a model call: "wait"
@@ -61,12 +129,17 @@ func (f *Factory) Hold(copyName string) string {
 		return "go"
 	}
 	f.mu.Lock()
-	on := f.hold != nil
+	on := f.holdMembers
 	f.mu.Unlock()
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	was := m.held
 	m.held = on && !m.idleNote
-	if m.held {
+	held := m.held
+	m.mu.Unlock()
+	if held != was {
+		f.emitMember(m) // the page says so
+	}
+	if held {
 		return "wait"
 	}
 	return "go"
@@ -133,18 +206,27 @@ func (f *Factory) AtWork() (what []string, merging bool) {
 	return append(what, merges...), len(merges) > 0
 }
 
-// addCheck counts one more running check, once no restart holds the team. It
-// reports false when the team closes first: the check runs after the restart.
-func (f *Factory) addCheck() bool {
+// lockCheck takes the check worktree for id's check and counts it as
+// running, once no restart holds the team. A check that is part of a merge
+// under way gets through: the restart waits for that merge. A held check
+// leaves the worktree free meanwhile. It reports false, with nothing taken,
+// when the team closes first: the check runs after the restart.
+func (f *Factory) lockCheck(id string, merge bool) bool {
 	for {
+		f.checkMu.Lock(merge)
+		if f.isClosed() {
+			f.checkMu.Unlock()
+			return false
+		}
 		f.mu.Lock()
-		hold := f.hold
-		if hold == nil {
+		hold, it := f.hold, f.items[id]
+		if hold == nil || it != nil && it.Merging {
 			f.checks.Add(1)
 			f.mu.Unlock()
 			return true
 		}
 		f.mu.Unlock()
+		f.checkMu.Unlock()
 		select {
 		case <-hold:
 		case <-f.closed:

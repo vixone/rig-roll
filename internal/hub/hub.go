@@ -163,6 +163,8 @@ type Hub struct {
 	// hold is set while a built restart waits for the members. Guarded by
 	// mu.
 	hold bool
+	// holdMembers: the members wait too.
+	holdMembers bool
 
 	// offered are the packages installed on the owner's click (offered.go).
 	offered *offered.Store
@@ -367,7 +369,12 @@ func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 	delete(h.broken, e.ID)
 	h.factories[e.ID] = f
 	if h.hold {
-		go f.SetHold(true)
+		go func(members bool) {
+			f.SetHold(true)
+			if members {
+				f.HoldMembers()
+			}
+		}(h.holdMembers)
 	} else if h.drain {
 		go f.SetDrain(true)
 	}

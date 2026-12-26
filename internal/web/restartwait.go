@@ -11,9 +11,9 @@ import (
 
 // A restart of rig-roll cuts no running command (T-273). Every build
 // starts while the members work. Once it works, and before the binary is
-// swapped, the updater calls WaitForMembers: every member finishes the
-// command it is in and waits before the next one (factory/restarthold.go),
-// and running checks and merges end.
+// swapped, the updater calls WaitForMembers: running checks and merges end
+// while the members work, then every member finishes the command it is in and
+// waits before the next one (factory/restarthold.go).
 
 // RestartLimit is how long a restart waits for running work. Then the
 // page's button, or a Lead's rebuild, restarts anyway and names what it
@@ -126,7 +126,8 @@ func (s *Server) release() {
 	s.Hub.SetDrain(false)
 }
 
-// WaitForMembers holds every team and waits until a restart cuts nothing.
+// WaitForMembers holds every team in two steps and waits until a restart
+// cuts nothing.
 // It reports whether to go on with the restart.
 func (s *Server) WaitForMembers() bool {
 	s.rmu.Lock()
@@ -148,6 +149,10 @@ func (s *Server) WaitForMembers() bool {
 	hurry, hurried := r.now, false
 	var quiet time.Time
 	for {
+		// The members go on while a check or a merge runs.
+		if hurried || !r.auto && !time.Now().Before(end) || !s.Hub.CheckOrMerge() {
+			s.Hub.HoldMembers()
+		}
 		select {
 		case <-r.cancel:
 			s.release()
@@ -222,7 +227,7 @@ func (s *Server) waitingStatus(a *AppStatus) {
 	} else if f := s.Hub.Factory(r.factory); f != nil {
 		a.PendingBy = f.Named("the Lead") + " of " + f.Name
 	}
-	a.Waits = "The new build is ready. Each member finishes the command it is in and waits; a running check or merge ends. After " +
+	a.Waits = "The new build is ready. Members go on while a running check or merge ends; then each finishes the command it is in and waits. After " +
 		minutes(s.restartLimit()) + " " + then + "."
 	if merging {
 		a.Waits += " A merge is never cut."
