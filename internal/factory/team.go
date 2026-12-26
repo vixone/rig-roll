@@ -39,14 +39,23 @@ func (f *Factory) notesPath(member string) string {
 	return filepath.Join(f.dir, "notes", member+".json")
 }
 
-// Notes lists a member's notes.
+// Notes lists a member's notes, none when ReadNotes cannot.
 func (f *Factory) Notes(member string) []Note {
+	ns, _ := f.ReadNotes(member)
+	return ns
+}
+
+// ReadNotes lists a member's notes, or says that their file is damaged, so
+// that nothing writes over it.
+func (f *Factory) ReadNotes(member string) ([]Note, error) {
 	var ns []Note
-	store.ReadJSON(f.notesPath(member), &ns)
+	if _, err := store.ReadJSON(f.notesPath(member), &ns); err != nil {
+		return []Note{}, fmt.Errorf("The notes file %s is damaged and cannot be read (%w). rig-roll leaves it as it is until it is fixed or moved away.", f.notesPath(member), err)
+	}
 	if ns == nil {
 		ns = []Note{}
 	}
-	return ns
+	return ns, nil
 }
 
 // AddNote keeps a plain note someone else (the owner or the Lead) gives a
@@ -70,7 +79,10 @@ func (f *Factory) RemoveOwnNote(member, id string) error {
 func (f *Factory) removeNote(member, id string, others bool) error {
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
-	ns := f.Notes(member)
+	ns, err := f.ReadNotes(member)
+	if err != nil {
+		return err
+	}
 	out := ns[:0]
 	found := false
 	var gone Note

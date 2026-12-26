@@ -746,8 +746,7 @@ func Head(repo, branch string) (string, error) {
 
 // Diff returns the change of branch since it left base, as a patch.
 func Diff(repo, base, branch string) (string, error) {
-	out, _, err := gitRaw(repo, "diff", "--no-color", "--no-ext-diff", base+"..."+branch)
-	return out, err
+	return git(repo, "diff", "--no-color", "--no-ext-diff", base+"..."+branch)
 }
 
 // FileChange is one file of a diff with its line counts.

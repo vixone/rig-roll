@@ -182,7 +182,7 @@ func (s *Server) WaitForMembers() bool {
 			return false
 		case (late || hurried) && !merging:
 			fmt.Println(time.Now().Format(time.RFC3339), "restart: did not wait for:", strings.Join(what, "; "))
-			s.Hub.SaveCut(what)
+			logUnsaved("the record of what this restart cut off", s.Hub.SaveCut(what))
 			return true
 		}
 		quiet = time.Time{}
@@ -203,7 +203,7 @@ func (s *Server) giveUp(r *restartWait, what []string) {
 		f.ActivityNote("rig-roll put off its own update after waiting " + minutes(s.restartLimit()) + ": " + what[0] + more +
 			". It tries again in " + minutes(SelfUpdateGap) + ", or sooner once every team is quiet.")
 	}
-	s.Hub.SaveSelfUpdate(s.now())
+	logUnsaved("the time of the last self-update", s.Hub.SaveSelfUpdate(s.now()))
 	s.release()
 }
 

@@ -977,7 +977,9 @@ func (h *Hub) farSend(blame func(string, error)) {
 			if ok {
 				h.noteLocked(key, it, "Not sent to "+it.ToName+": the link was removed.")
 			}
-			h.saveFar()
+			if err := h.saveFar(); err != nil {
+				h.logFar(err)
+			}
 			h.far.mu.Unlock()
 			continue
 		}
@@ -994,7 +996,9 @@ func (h *Hub) farSend(blame func(string, error)) {
 		if err != nil && it.Op == "note" && !errors.As(err, &away) {
 			h.far.mu.Lock()
 			h.dropItem(key) // the server or its team is gone: nobody to tell
-			h.saveFar()
+			if err := h.saveFar(); err != nil {
+				h.logFar(err)
+			}
 			h.far.mu.Unlock()
 			continue
 		}
