@@ -412,10 +412,10 @@ func (f *Factory) scheduleCard(s *Schedule) {
 	d := &Decision{Kind: "schedule", Args: s.ID, Question: fmt.Sprintf("Schedule %s failed %d times in a row, so it is switched off. Switch it on again?", s.ID, len(s.Failed))}
 	for _, task := range s.Failed {
 		if t := f.find(task); t != nil {
-			d.Evidence = append(d.Evidence, clip(task+": "+t.Summary, 300))
+			d.Evidence = append(d.Evidence, ClipRunes(task+": "+t.Summary, 300))
 		}
 	}
-	d.Evidence = append(d.Evidence, "The task: "+clip(s.Text, 200), "Yes switches it on again. No leaves it off; you can switch it on in Settings, Schedules.")
+	d.Evidence = append(d.Evidence, "The task: "+ClipRunes(s.Text, 200), "Yes switches it on again. No leaves it off; you can switch it on in Settings, Schedules.")
 	it.Blocks = []Block{{Who: "rig-roll", To: "you", Text: d.Question, At: now()}}
 	f.items[id] = it
 	f.raiseCard(it, d)

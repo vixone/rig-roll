@@ -222,7 +222,7 @@ func stageDone(stage string) string {
 	if stage == "" {
 		return "The stage is done."
 	}
-	return strings.ToUpper(stage[:1]) + stage[1:] + " is done."
+	return capitalFirst(stage) + " is done."
 }
 
 func waitingToStart(s string) bool {
@@ -485,7 +485,7 @@ func (f *Factory) memberFor(it *Item, stage *ofs.Stage, try int) *Member {
 // start, and an empty answer all count as failed.
 func failedTry(reply string, err error) string {
 	if err != nil {
-		return clip(firstLine(strings.TrimSuffix(strings.TrimSpace(err.Error()), ".")), 300)
+		return ClipRunes(firstLine(strings.TrimSuffix(strings.TrimSpace(err.Error()), ".")), 300)
 	}
 	if strings.TrimSpace(reply) == "" {
 		return "the answer was empty"
@@ -2009,7 +2009,7 @@ func firstLine(s string) string {
 	for _, line := range strings.Split(s, "\n") {
 		t := strings.TrimSpace(strings.TrimLeft(line, "#*- "))
 		if t != "" {
-			return clip(t, 140)
+			return ClipRunes(t, 140)
 		}
 	}
 	return ""

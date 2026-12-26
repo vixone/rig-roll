@@ -35,7 +35,7 @@ func (f *Factory) AddRule(member, text string) error {
 	if err := f.reload(false); err != nil {
 		return err
 	}
-	f.emit(Event{Kind: "note", Member: member, Text: "A rule from you: " + clip(strings.TrimSpace(text), 300)})
+	f.emit(Event{Kind: "note", Member: member, Text: "A rule from you: " + ClipRunes(strings.TrimSpace(text), 300)})
 	return nil
 }
 

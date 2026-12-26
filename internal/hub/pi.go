@@ -249,7 +249,7 @@ func (h *Hub) InstallPi() error {
 		out, err := exec.CommandContext(ctx, "npm", "install", "-g", "--ignore-scripts", PiPackage).CombinedOutput()
 		text := strings.TrimSpace(string(out))
 		if len(text) > 3000 {
-			text = text[len(text)-3000:]
+			text = strings.ToValidUTF8(text[len(text)-3000:], "")
 		}
 		if err != nil {
 			text += "\n\nThe install failed: " + err.Error()

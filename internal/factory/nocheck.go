@@ -38,7 +38,7 @@ func (f *Factory) outsideOwn(owned []string, onto, tip string) string {
 	if len(out) == 0 {
 		return ""
 	}
-	return mark + "it changed files outside the ones it owns: " + clip(strings.Join(out, ", "), 500) + "." + so
+	return mark + "it changed files outside the ones it owns: " + ClipRunes(strings.Join(out, ", "), 500) + "." + so
 }
 
 // landUnchecked puts a marked piece onto its goal's branch without the check
