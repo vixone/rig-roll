@@ -1734,9 +1734,9 @@ Worker that runs as 1 to 10 copies, with one stage, `work`, and
 `x-rig-roll.goals: true` and `auto: true`. With no Reviewer, the Lead's prompt
 has it read the goal's whole diff and the check's result against what was
 asked. It names no models, so Workers get the model
-the Starter team's Builder gets. The Lead's prompt holds the rules of a
-split: no piece that holds up the rest, one owner for each file, shared
-documents in one last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
+the Starter team's Builder gets. The Lead's prompt and goal_split's
+description hold the rules of a split: no piece that holds up the rest, one
+owner for each file, shared documents in one last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
 daily limit of $150 and a team cap of 11, so that all its copies fit: the
 usual $10 would stop a swarm in about 15 minutes. The New factory window and
 the builder's card say so before the team is made. The limit is kept in
