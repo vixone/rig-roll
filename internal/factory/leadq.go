@@ -438,6 +438,9 @@ func (f *Factory) leadLoop() {
 		f.mu.Lock()
 		if f.keepPaused(turn.ID, res) || f.keepCut(turn.ID, lead, res.err) {
 			f.mu.Unlock()
+			if turn.Kind == "retro" {
+				f.notesMu.Unlock()
+			}
 			f.changed()
 			continue // sent again when the rest ends
 		}

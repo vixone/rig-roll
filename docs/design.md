@@ -3800,13 +3800,14 @@ takes it up later.
   No step, merge or check starts; a check under way finishes and its result is
   kept, and a merge under way ends, with the check it needs. No turn starts by
   itself: no look at long tasks, Backlog turn, retro, schedule, card turn or
-  handover note. New tasks are taken and wait.
+  handover note, and the watchdog of Merging does nothing. New tasks are taken
+  and wait.
 - **The Lead still answers the owner.** A turn of the Lead that the owner's
   message waits behind is set aside and given again after Resume. A message to
   any other member waits for Resume.
 - **Resume** goes on in the same session and folder. The paused time counts in
-  no work time and no visit. A task stopped by hand before stays stopped. A
-  scheduled time missed runs once.
+  no work time and no visit, and the time limits of Merging start again. A task
+  stopped by hand before stays stopped. A scheduled time missed runs once.
 - **Saved** in the team's state (`pause`), so it survives a restart, a
   rebuild, a rebuild called off and midnight. It is separate from the held
   state of a restored team and from the drain of a rebuild.

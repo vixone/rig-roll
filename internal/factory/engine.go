@@ -81,7 +81,7 @@ type Run struct {
 	// ClashedAt is when the run first went back to its Builder for a
 	// clash, or did so again after HoldOver: a review ended that clash's
 	// hold. HeldAt is when the watchdog last saw it wait for another's
-	// merge (clashhold.go).
+	// merge (clashhold.go), or when a pause ended (pause.go).
 	ClashedAt string `json:"clashedAt,omitempty"`
 	HoldOver  bool   `json:"holdOver,omitempty"`
 	HeldAt    string `json:"heldAt,omitempty"`

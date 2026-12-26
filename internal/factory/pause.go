@@ -257,9 +257,14 @@ func (f *Factory) endPause(timed bool) bool {
 	}
 	f.pausedSum = f.pausedAll()
 	f.st.Pause = nil
-	// The wait for a merge counts no paused time.
+	// The wait for a merge counts no paused time, and the limits of the
+	// Merging lane's watchdog (mergewatch.go) start again.
 	since, _ := time.Parse(time.RFC3339, p.At)
 	for _, it := range f.items {
+		if it.Run != nil && it.Lane == LaneMerging {
+			it.Run.HeldAt, it.MergeIdle, it.MergeRepaired = mergeNow().UTC().Format(time.RFC3339), "", ""
+			f.saveItem(it)
+		}
 		if r := it.Run; r != nil && r.MergeFrom != "" {
 			if from, err := time.Parse(time.RFC3339, r.MergeFrom); err == nil {
 				start := from
