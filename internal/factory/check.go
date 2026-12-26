@@ -46,6 +46,9 @@ type CheckResult struct {
 	// adds or changes, which make the check count as failed all the same.
 	Note string   `json:"note,omitempty"`
 	Own  []string `json:"own,omitempty"`
+	// Stands is the later head such a failed result holds at too, one
+	// rig-roll made by merging the base in (flaky.go).
+	Stands string `json:"stands,omitempty"`
 }
 
 // FirstEnv marks a test run as a check's. firstEnv in
@@ -254,16 +257,7 @@ func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
 	if command == "" || head == "" {
 		return nil
 	}
-	if last != nil && last.Commit == head && last.Command == command {
-		return last
-	}
-	f.mu.Lock()
-	stands := false
-	if it := f.items[id]; it != nil && it.Check == last {
-		stands = f.ownFailureStands(it, head)
-	}
-	f.mu.Unlock()
-	if stands {
+	if last != nil && (last.Commit == head || last.Stands == head) && last.Command == command {
 		return last
 	}
 	r := f.runCheck(id, command, head, merge)

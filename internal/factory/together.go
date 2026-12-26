@@ -214,7 +214,7 @@ func (f *Factory) solo(it *Item) bool {
 		return false
 	}
 	head, err := worktree.Head(f.Project, it.Branch)
-	return err == nil && (head == it.Run.Solo || f.ownFailureStands(it, head))
+	return err == nil && head == it.Run.Solo
 }
 
 // mergeGroup is the tasks behind it in the merge line that its shared

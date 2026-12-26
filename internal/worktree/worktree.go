@@ -904,13 +904,6 @@ func MergeBase(repo, a, b string) (string, error) {
 	return trim(out), err
 }
 
-// OnlyBaseSince says whether head is from with nothing added but merges and
-// what is on base.
-func OnlyBaseSince(repo, from, base, head string) bool {
-	out, err := git(repo, "rev-list", "--count", "--no-merges", from+".."+head, "^"+base, "--")
-	return err == nil && trim(out) == "0" && Contains(repo, head, from)
-}
-
 // FilesWith are the files of rev, among those spec names, with a line that
 // matches the extended regular expression pattern.
 func FilesWith(repo, rev, pattern, spec string) ([]string, error) {

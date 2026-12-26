@@ -221,37 +221,62 @@ func TestASharedPieceCheckWithATestOfItsOwnFails(t *testing.T) {
 	}
 }
 
-// A failed result of a test the branch adds or changes stays while only the
-// base is merged in, and goes with new work.
+// The failed result stays when rig-roll merges the base in before the task's
+// turn: a new check may pass by luck.
 func TestAnOwnFailureStandsThroughABaseMerge(t *testing.T) {
-	dir := project(t, linear, "analyst:spec", "builder:implement")
-	commit := func(name string) {
-		os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644)
-		git(t, dir, "add", name)
-		git(t, dir, "commit", "-q", "-m", name)
+	// Both branches add the same test file, so each keeps the failed result,
+	// and merging the first into the second is clean.
+	files := fourFiles()
+	files["alpha"], files["beta"] = [2]string{"mine_test.go", mineTest}, [2]string{"mine_test.go", mineTest}
+	f, _ := waitingMerges(t, []string{"alpha", "beta"}, files)
+	command, count := flakyCheck(t, "TestMine")
+	startChecks(t, f, command, true)
+	card := func(id string) *Decision {
+		waitFor(t, id+"'s merge card", func() bool { d := pending(item(t, f, id)); return d != nil && d.Kind == "merge" })
+		return pending(item(t, f, id))
 	}
-	git(t, dir, "checkout", "-q", "-b", "topic")
-	commit("work.txt")
-	checked := strings.TrimSpace(git(t, dir, "rev-parse", "HEAD"))
-	git(t, dir, "checkout", "-q", "main")
-	commit("other.txt")
-	git(t, dir, "checkout", "-q", "topic")
-	git(t, dir, "merge", "-q", "--no-ff", "--no-edit", "main")
-	pitest.Use(t)
+	if err := f.AnswerWith(card("T-2").ID, "yes", "", true); err != nil {
+		t.Fatal(err)
+	}
+	c := card("T-3").Check
+	if it := item(t, f, "T-3"); !hasBlock(it, "rig-roll merged work into the task's branch") {
+		t.Fatalf("the base was not merged in: %+v", it.Blocks)
+	}
+	if c == nil || c.OK || c.Stands == "" || runs(count) != 2 {
+		t.Fatalf("%+v, %d runs", c, runs(count))
+	}
+}
+
+// A conflict resolved in the merge commit is checked, also with no review.
+func TestAResolvedConflictIsCheckedDespiteAnOwnFailure(t *testing.T) {
+	dir := project(t, buildOnly, "builder:implement")
+	git(t, dir, "checkout", "-q", "-b", "work")
+	log := pitest.Use(t,
+		pitest.Rule{Match: "Fix the merge conflict", Reply: "Resolved.", Write: &pitest.Write{Path: "mine_test.go", Text: mineTest + "// both\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "mine_test.go", Text: mineTest}},
+	)
 	f := open(t, dir)
-	it := &Item{Run: &Run{Base: "main"}, Check: &CheckResult{Command: "x", Commit: checked, Own: []string{"TestMine"}}}
-	stands := func() bool {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		f.st.Config.Check = "x"
-		return f.ownFailureStands(it, strings.TrimSpace(git(t, dir, "rev-parse", "HEAD")))
+	command, count := flakyCheck(t, "TestMine")
+	if err := f.PatchConfig(ConfigPatch{Check: &command}); err != nil {
+		t.Fatal(err)
 	}
-	if !stands() {
-		t.Fatal("gone with only the base merged in")
+	f.Say("lead", "Make alpha", "")
+	d := cardAfterReview(t, f)
+	if d.Check == nil || d.Check.OK {
+		t.Fatalf("%+v", d.Check)
 	}
-	commit("fix.txt")
-	if stands() {
-		t.Fatal("stays over new work")
+	os.WriteFile(filepath.Join(dir, "mine_test.go"), []byte("package x\n"), 0o644)
+	git(t, dir, "add", "mine_test.go")
+	git(t, dir, "commit", "-q", "-m", "the same file")
+	if err := f.Answer(d.ID, "other", "Fix it."); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "a new card", func() bool { n := pending(item(t, f, "T-1")); return n != nil && n.Kind == "merge" && n.ID != d.ID })
+	if c := pending(item(t, f, "T-1")).Check; c == nil || !c.OK || runs(count) != 3 {
+		t.Fatalf("%+v, %d runs", c, runs(count))
+	}
+	if promptsWith(t, log, "Fix the merge conflict") == 0 {
+		t.Fatal("there was no conflict")
 	}
 }
 

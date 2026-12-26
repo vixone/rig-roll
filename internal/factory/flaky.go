@@ -307,15 +307,25 @@ func (f *Factory) ownersOf(r *CheckResult, c *worktree.Candidate, base string, b
 	return out
 }
 
-// ownFailureStands says whether it's failed result of a test its branch adds
-// or changes still holds at head: since then only the base was merged in, so
-// the team has done nothing about it. Without this, another task's merge
-// would bring a new check, which the test may pass by luck. Call with f.mu
-// held.
-func (f *Factory) ownFailureStands(it *Item, head string) bool {
+// carryOwnFailure keeps the failed result of a test its branch adds or changes
+// after rig-roll itself merged the base cleanly into the branch, whose head was
+// before: the team has done nothing about it, and a new check may pass by
+// luck. Any other new commit, a resolved conflict too, is checked. Call with
+// f.mu held.
+func (f *Factory) carryOwnFailure(it *Item, before string) {
 	c := it.Check
-	return c != nil && len(c.Own) > 0 && c.Command == f.st.Config.Check && it.Run != nil &&
-		(c.Commit == head || worktree.OnlyBaseSince(f.Project, c.Commit, it.Run.Base, head))
+	if c == nil || len(c.Own) == 0 || c.Commit != before && c.Stands != before {
+		return
+	}
+	head, err := worktree.Head(f.Project, it.Branch)
+	if err != nil {
+		return
+	}
+	if it.Run.Solo == before {
+		it.Run.Solo = head // still on its own, not in a shared check
+	}
+	kept := *c
+	kept.Stands, it.Check = head, &kept
 }
 
 // flakyBack tells the worker who gets a task back why the check counted as
