@@ -120,6 +120,18 @@ func (r *longRig) none(when string) {
 	}
 }
 
+// again waits until the Lead was given a second look, for words. Once lead()
+// was called the Lead takes a queued look at once, so the queue does not tell.
+func (r *longRig) again(words string) {
+	r.t.Helper()
+	const mark = "Why this look: "
+	waitFor(r.t, "a second look for "+words, func() bool {
+		p := r.prompts()
+		why, _, _ := strings.Cut(p[strings.LastIndex(p, mark)+1:], "Is the work")
+		return strings.Count(p, mark) == 2 && strings.Contains(why, words)
+	})
+}
+
 // lead has the Lead take what is queued and waits until no look is left.
 func (r *longRig) lead() {
 	r.t.Helper()
@@ -172,7 +184,7 @@ func TestALongStageGetsOneLookForEachStretch(t *testing.T) {
 	r.work(44 * time.Minute)
 	r.none("44 minutes after go on 45")
 	r.work(2 * time.Minute)
-	r.why("stage has been worked on")
+	r.again("stage has been worked on")
 	if !strings.Contains(r.prompts(), "· long]") {
 		t.Fatal("the Lead was not given its turn")
 	}
@@ -331,7 +343,7 @@ func TestNoAnswerOrAWrongFormGoesOn(t *testing.T) {
 				t.Fatal("the member was interrupted")
 			}
 			r.work(31 * time.Minute)
-			r.why("stage has been worked on")
+			r.again("stage has been worked on")
 		})
 	}
 }

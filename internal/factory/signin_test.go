@@ -75,7 +75,7 @@ func signIn(t *testing.T, auth string) {
 func stopped(t *testing.T, f *Factory) *Item {
 	t.Helper()
 	f.Say("lead", "First", "")
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(25 * time.Second)
 	for item(t, f, "T-1").Lane != LaneStopped {
 		if time.Now().After(deadline) {
 			it := item(t, f, "T-1")

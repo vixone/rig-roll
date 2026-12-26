@@ -186,8 +186,9 @@ func stageRules(tools []map[string]any) []pitest.Rule {
 }
 
 // startStage files a task in Other and answers its cards until the build
-// stage runs its first command.
-func (r *restartEnv) startStage() {
+// stage's first command runs, at gate. rig-roll lists a command before the
+// member asks whether a restart holds it, so the gate tells more.
+func (r *restartEnv) startStage(gate pitest.Gate) {
 	r.t.Helper()
 	r.post("/api/f/other/say", map[string]any{"member": "lead", "text": "Build the parser", "new": true})
 	f := r.hub.Factory("other")
@@ -199,7 +200,7 @@ func (r *restartEnv) startStage() {
 				}
 			}
 		}
-		return r.atWork("go test ./stage")
+		return r.atWork("go test ./stage") && gate.Reached()
 	})
 }
 
@@ -211,7 +212,7 @@ func TestARestartLetsACommandEndAndTheStageGoesOn(t *testing.T) {
 		t.Run(how, func(t *testing.T) {
 			c, tools := twoCommands(t, "stage")
 			r := startRestart(t, time.Minute, stageRules(tools)...)
-			r.startStage()
+			r.startStage(c.gate)
 			if how == "button" {
 				r.post("/api/app/rebuild", nil)
 			} else {
@@ -257,7 +258,9 @@ func startChats(t *testing.T, limit time.Duration) (r *restartEnv, stuck, free t
 		pitest.Rule{Match: "run free", Reply: "ok", Tools: b})
 	r.post("/api/f/other/say", map[string]any{"member": "builder", "text": "run stuck"})
 	r.post("/api/f/other/say", map[string]any{"member": "reviewer", "text": "run free"})
-	wait(t, "both commands", func() bool { return r.atWork("./stuck") && r.atWork("./free") })
+	wait(t, "both commands", func() bool {
+		return r.atWork("./stuck") && r.atWork("./free") && stuck.gate.Reached() && free.gate.Reached()
+	})
 	return r, stuck, free
 }
 
@@ -397,7 +400,7 @@ func TestNoCheckOrMergeStartsWhileARestartWaits(t *testing.T) {
 	f := mergeCard(t, r.env, "echo checked")
 	wait(t, "the card's check", func() bool { d := mergeCardOf(f); return d != nil && d.Check != nil && f.ChecksRunning() == 0 })
 	r.post("/api/f/self/say", map[string]any{"member": "builder", "text": "run stuck"})
-	wait(t, "the command", func() bool { return r.atWork("./stuck") })
+	wait(t, "the command", func() bool { return r.atWork("./stuck") && stuck.gate.Reached() })
 
 	r.post("/api/app/rebuild", nil)
 	wait(t, "the hold", f.Draining)

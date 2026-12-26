@@ -100,9 +100,9 @@ func TestAStaleLockIsTakenOverAndLogged(t *testing.T) {
 	}
 	live, _ := rigRoll(t, hubAnswer)
 	other, _ := rigRoll(t, "some other server")
-	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	closed := "http://" + ln.Addr().String()
-	ln.Close()
+	// A port that refuses: only root may listen below 1024, so no test beside
+	// this one can take it. 1 is this hub's own address below.
+	closed := "http://127.0.0.1:9"
 	for name, l := range map[string]hubLock{
 		"the process is gone":                    {PID: dead.Process.Pid, URL: live, ID: "a"},
 		"nothing at the port":                    {PID: os.Getpid(), URL: closed, ID: "b"},

@@ -276,10 +276,9 @@ func TestATestOfAServerNamesThePartThatFailedAndSavesNothing(t *testing.T) {
 	_, got = test(in)
 	in["accept"] = got.Fingerprint
 	none := far.input("", key)
-	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-	none["accept"], none["ssh"] = got.Fingerprint, map[string]any{"host": "lab", "serverPort": port}
+	// A port that refuses: only root may listen below 1024, so no test beside
+	// this one can take it.
+	none["accept"], none["ssh"] = got.Fingerprint, map[string]any{"host": "lab", "serverPort": 1}
 	if code, got := test(none); code != 400 || !strings.HasPrefix(got.Error, "No rig-roll answers on port ") || !strings.Contains(got.Error, "rig-roll up") {
 		t.Error(code, got)
 	}

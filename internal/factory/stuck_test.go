@@ -307,7 +307,7 @@ func TestABadSettingChangesNothing(t *testing.T) {
 // is the sender.
 func TestACopyCannotMessageItself(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:2")
-	slowBuild(t, 1500)
+	heldBuild(t)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "a builder on T-1", func() bool {

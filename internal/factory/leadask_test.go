@@ -114,9 +114,10 @@ func TestOwnerAnsweringFirstBeatsTheLead(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	// The task stays open, on its merge card, and the Lead's turn for the
 	// question is still running when the owner answers.
+	turn := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
-		pitest.Rule{Match: "asks (card", Reply: "One moment.", DelayMs: 1500},
+		pitest.Rule{Match: "asks (card", Reply: "One moment.", Until: turn.File},
 	)
 	f := open(t, dir)
 	conversation(t, f)
@@ -148,6 +149,7 @@ func TestOwnerAnsweringFirstBeatsTheLead(t *testing.T) {
 	if held != 1 || logHas(t, log, themselves) {
 		t.Fatalf("%d held lines", held)
 	}
+	turn.Open()
 	f.TellLead("Hello.")
 	waitFor(t, "the Lead told", func() bool { return logHas(t, log, themselves, "Hello.") })
 	if err := f.Answer(d.ID, "yes", ""); err == nil || err.Error() != "This was already answered by you." {

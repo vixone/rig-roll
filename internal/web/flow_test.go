@@ -49,10 +49,7 @@ func TestTheFlowRouteGivesEveryPeriod(t *testing.T) {
 // nothing else can be asked for, and the routes refuse another site.
 func TestTheConversationRoutes(t *testing.T) {
 	e := start(t)
-	id := e.create("Convs")
-	// After the sweep at start, which takes the session of a task that is
-	// not there.
-	e.hub.Factory(id).TidyNow()
+	id := e.createSwept(t, "Convs")
 	dir := filepath.Join(e.hub.Factory(id).Dir(), "sessions")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "2026-12-22T10-00-00-000Z_"+id+"-builder-T-7.jsonl"), []byte(`{"type":"message","id":"u","timestamp":"2026-12-22T10:00:00Z","message":{"role":"user","content":[{"type":"text","text":"# T-7: Blue\n\nThe <b>needle</b>."}]}}

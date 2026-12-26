@@ -151,7 +151,7 @@ func TestAtItsHighestAWaitingStageSaysSo(t *testing.T) {
 func TestAtBuildersHighestTheSecondTaskWaitsAndSaysWhy(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildOnly, "builder:implement:1:1")
-	slowBuild(t, 800)
+	build := heldBuild(t)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
@@ -161,6 +161,7 @@ func TestAtBuildersHighestTheSecondTaskWaitsAndSaysWhy(t *testing.T) {
 		t.Fatalf("T-2 summary %q", s)
 	}
 	waitLine(t, f, "Held Builder-2: 1 is Builder's highest, so new tasks wait in line.")
+	build.Next() // T-1's; T-2's build stays at the gate
 	mergeCard(t, f, "T-1")
 	waitFor(t, "the builder on T-2", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
 }
@@ -238,12 +239,13 @@ func TestWithoutGitTheTeamSizeListSaysWhy(t *testing.T) {
 func TestABuilder2SeatBesideBuilderCopies(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildOnly, "builder:implement:1:2", "builder2:implement")
-	slowBuild(t, 800)
+	build := heldBuild(t)
 	f := open(t, dir)
 	quickIdle(t, f)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
 	waitFor(t, "two builders at work", func() bool { return busyCount(f, "builder") == 2 })
+	build.Open()
 	mergeAll(t, f, "T-1", "T-2")
 	if line := f.QueueList(); !strings.Contains(line, "Builder2 ×1 (1 to 1)") {
 		t.Fatalf("task_list %q", line)

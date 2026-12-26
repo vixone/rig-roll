@@ -17,13 +17,14 @@ import (
 // on Dec 22).
 func TestATaskParkedForARebuildGoesOnAfterTheRestart(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
-	slowBuild(t, 400, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 400})
+	build := heldBuild(t, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 400})
 	f := open(t, dir)
 	gate, check := gateCheck(t)
 	f.PatchConfig(ConfigPatch{Check: &check})
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.SetDrain(true)
+	build.Open()
 	waitFor(t, "T-1 parked after its build", func() bool {
 		return strings.HasPrefix(item(t, f, "T-1").Summary, drainWait) && len(f.Busy()) == 0
 	})

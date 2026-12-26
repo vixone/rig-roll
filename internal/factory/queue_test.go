@@ -218,7 +218,7 @@ func TestAMoveWritesOneTaskAndNeverRunsOutOfRoom(t *testing.T) {
 
 func TestMovingAWaitingTaskToTheFrontMakesItStartNext(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
-	slowBuild(t, 1000)
+	build := heldBuild(t)
 	f := open(t, dir)
 	for _, s := range []string{"Make alpha", "Make beta", "Make gamma", "Make delta"} {
 		f.Say("lead", s, "")
@@ -233,6 +233,7 @@ func TestMovingAWaitingTaskToTheFrontMakesItStartNext(t *testing.T) {
 	if s := item(t, f, "T-2").Summary; s == "Starting." {
 		t.Fatalf("T-2 still says %q", s)
 	}
+	build.Next() // T-1's; the next one's build stays at the gate
 	waitFor(t, "the next task to start", func() bool {
 		a := active(f)
 		return len(a) == 1 && a[0] != "T-1"
@@ -250,7 +251,7 @@ func TestMovingAWaitingTaskToTheFrontMakesItStartNext(t *testing.T) {
 
 func TestWithTwoBuildersTheOrderPicksWhatStarts(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:2")
-	slowBuild(t, 1200)
+	build := heldBuild(t)
 	f := open(t, dir)
 	for _, s := range []string{"Make alpha", "Make beta", "Make gamma", "Make delta", "Make epsilon"} {
 		f.Say("lead", s, "")
@@ -259,6 +260,7 @@ func TestWithTwoBuildersTheOrderPicksWhatStarts(t *testing.T) {
 	if _, err := f.MoveTask("lead", "T-5", "first", ""); err != nil {
 		t.Fatal(err)
 	}
+	build.Next() // one of the two ends
 	var a []string
 	waitFor(t, "a waiting task to start", func() bool {
 		a = active(f)

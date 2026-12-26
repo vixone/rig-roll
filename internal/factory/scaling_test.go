@@ -79,7 +79,8 @@ func copiesOf(f *Factory, role string) string {
 // starts with the team line.
 func TestTwoQueuedTasksBringUpASecondBuilderThatStopsWhenIdle(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:2")
-	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 1500, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
+	build := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
 	f := open(t, dir)
 	quickIdle(t, f)
 	if got := copiesOf(f, "builder"); got != "builder-1" {
@@ -92,6 +93,7 @@ func TestTwoQueuedTasksBringUpASecondBuilderThatStopsWhenIdle(t *testing.T) {
 		return b["builder-1"] != "" && b["builder-2"] != ""
 	})
 	waitLine(t, f, "Started Builder-2: 1 stage waiting for Builder.")
+	build.Open()
 	first, _ := otherMerge(t, f, "T-1", "T-2")
 	// The copy that sat idle first stops; Builder runs at its lowest again.
 	waitFor(t, "one builder after the idle wait", func() bool {
@@ -118,7 +120,7 @@ func TestTwoQueuedTasksBringUpASecondBuilderThatStopsWhenIdle(t *testing.T) {
 // idle, and the role then has no copy until it is automatic again.
 func TestACopyInAStageIsNeverStopped(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
-	pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 1200, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
+	build := heldBuild(t)
 	f := open(t, dir)
 	quickIdle(t, f)
 	f.Say("lead", "Make alpha", "")
@@ -130,6 +132,7 @@ func TestACopyInAStageIsNeverStopped(t *testing.T) {
 	if got := copiesOf(f, "builder"); got != "builder-1" {
 		t.Fatalf("a copy in a stage was stopped: %q", got)
 	}
+	build.Open()
 	mergeCard(t, f, "T-1")
 	waitLine(t, f, "Stopped Builder-1: Builder is fixed at 0.")
 	if got := copiesOf(f, "builder"); got != "" {
@@ -236,7 +239,7 @@ func TestTheTeamCapHoldsAStage(t *testing.T) {
 // so; a higher limit lets it start.
 func TestTheSlowDownPointHoldsANewCopy(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:2")
-	pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 2500, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
+	heldBuild(t)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })

@@ -183,7 +183,8 @@ func TestAChangedSkillIsNotLoaded(t *testing.T) {
 // request starts a new one.
 func TestAddingASkillCutsNoTurn(t *testing.T) {
 	dir, home := project(t, linear, "analyst:spec", "builder:implement"), t.TempDir()
-	pitest.Use(t, pitest.Rule{Match: "take your time", Reply: "All done.", DelayMs: 1500})
+	turn := pitest.NewGate(t)
+	pitest.Use(t, pitest.Rule{Match: "take your time", Reply: "All done.", Until: turn.File})
 	f := openWithHome(t, dir, home)
 	r := look(t, f, skillText("tidy"), "builder")
 	if _, err := f.Say("builder", "take your time", ""); err != nil {
@@ -200,6 +201,7 @@ func TestAddingASkillCutsNoTurn(t *testing.T) {
 	if m.running() != p || !m.Busy() {
 		t.Fatal("the turn was cut")
 	}
+	turn.Open()
 	idle(t, f, "builder")
 	said := false
 	for _, e := range f.Since(0) {

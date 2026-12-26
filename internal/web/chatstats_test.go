@@ -21,7 +21,6 @@ import (
 func seedWeek(t *testing.T, e *phoneEnv, id string) {
 	t.Helper()
 	f := e.hub.Factory(id)
-	f.TidyNow() // before the sweep would take the sessions of tasks that are not there
 	write := func(path, text string) {
 		t.Helper()
 		os.MkdirAll(filepath.Dir(path), 0o755)
@@ -100,7 +99,7 @@ func pageDur(seconds float64) string {
 func TestStatsOnThePhoneAreTheAnalyticsPagesFigures(t *testing.T) {
 	e := withPhone(t)
 	prompts := pitest.Use(t)
-	alpha := e.create("Alpha")
+	alpha := e.createSwept(t, "Alpha") // seedWeek writes sessions of tasks that are not there
 	e.create("Beta")
 	seedWeek(t, e, alpha)
 	e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken})

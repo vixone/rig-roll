@@ -72,7 +72,7 @@ func otherMerge(t *testing.T, f *Factory, a, b string) (string, string) {
 // own folder.
 func TestTwoBuildersBuildTwoTasksAtOnce(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:2")
-	slowBuild(t, 1500)
+	build := heldBuild(t)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
@@ -87,6 +87,7 @@ func TestTwoBuildersBuildTwoTasksAtOnce(t *testing.T) {
 	if s := f.Summary(); s.Pill != "2 working: T-1 build, T-2 build" {
 		t.Fatalf("pill %q", s.Pill)
 	}
+	build.Open()
 	first, second := otherMerge(t, f, "T-1", "T-2")
 	// Each copy worked its task in the task's own folder, in the role's
 	// session for that task.
@@ -110,7 +111,7 @@ func TestTwoBuildersBuildTwoTasksAtOnce(t *testing.T) {
 
 func TestOneBuilderTakesTasksOneAfterAnother(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
-	slowBuild(t, 1000)
+	build := heldBuild(t)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
@@ -121,6 +122,7 @@ func TestOneBuilderTakesTasksOneAfterAnother(t *testing.T) {
 	if a := active(f); len(a) != 1 || a[0] != "T-1" {
 		t.Fatalf("active %v", a)
 	}
+	build.Next() // T-1's; T-2's build stays at the gate
 	mergeCard(t, f, "T-1")
 	// T-1 waits for the owner; T-2 has the place now.
 	waitFor(t, "the builder on T-2", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
@@ -171,7 +173,8 @@ func TestATaskWaitsForABusyReviewerAndSaysSo(t *testing.T) {
 
 func TestClosingAWaitingTaskLetsGoOfItsPlace(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review")
-	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
@@ -184,6 +187,7 @@ func TestClosingAWaitingTaskLetsGoOfItsPlace(t *testing.T) {
 		defer f.mu.Unlock()
 		return len(f.lineAt) == 0 && !f.isActive(waiting)
 	})
+	review.Open()
 	mergeCard(t, f, busy)
 	for who, task := range f.BusyWith() {
 		t.Fatalf("%s is still held by %s", who, task)
@@ -206,7 +210,7 @@ func plainProject(t *testing.T, blueprint string, workers ...string) string {
 
 func TestWithoutGitTasksRunOneAfterAnother(t *testing.T) {
 	dir := plainProject(t, buildOnly, "builder:implement:2")
-	slowBuild(t, 1000)
+	build := heldBuild(t)
 	f := open(t, dir)
 	if f.Git() {
 		t.Fatal("the project is a git repository")
@@ -220,6 +224,7 @@ func TestWithoutGitTasksRunOneAfterAnother(t *testing.T) {
 	if a := active(f); len(a) != 1 {
 		t.Fatalf("active %v", a)
 	}
+	build.Open()
 	waitFor(t, "T-1 done", func() bool { return item(t, f, "T-1").State == "done" })
 	waitFor(t, "T-2 done", func() bool { return item(t, f, "T-2").State == "done" })
 }
@@ -288,14 +293,17 @@ func TestAnOpenMergeCardKeepsItsTurnAfterARestart(t *testing.T) {
 // A try that failed is given again to the copy the task already has.
 func TestATryAgainStaysWithTheTasksBuilder(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:2")
+	build := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: "# T-2: Make beta\n\nStage \"build\"", Reply: "", Once: true},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 800, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.Say("lead", "Make beta", "")
+	waitFor(t, "a second builder on T-2", func() bool { return f.BusyWith()["builder-2"] == "T-2" })
+	build.Open()
 	otherMerge(t, f, "T-1", "T-2")
 	if n := prompts(t, log, `# T-2: Make beta\n\nStage \"build\"`); n != 2 {
 		t.Fatalf("T-2's brief was sent %d times, want 2", n)

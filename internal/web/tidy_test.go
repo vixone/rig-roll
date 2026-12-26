@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"rigroll/internal/factory"
 )
@@ -15,7 +14,17 @@ import (
 // The Tidy section reads the plan, which changes nothing, and Tidy now
 // carries it out; the Lead does both with team_settings.
 func TestTidyByRouteAndTool(t *testing.T) {
-	e := startLead(t)
+	// The sweep at start has begun when it took the leftover planted before
+	// the team opened; TidyNow then waits for it to be over.
+	e0 := start(t)
+	project := e0.project()
+	early := filepath.Join(project, ".rig-roll", "conversations", "T-89")
+	os.MkdirAll(early, 0o755)
+	resp, b := e0.do("POST", "/api/factories", e0.origin(), map[string]string{"name": "Parity", "project": project, "template": "starter"}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("create: %d %s", resp.StatusCode, b)
+	}
+	e := &leadEnv{env: e0, id: "parity"}
 	f := e.f()
 	left := func(id string) string {
 		p := filepath.Join(f.Dir(), "conversations", id)
@@ -24,10 +33,10 @@ func TestTidyByRouteAndTool(t *testing.T) {
 		return p
 	}
 	exists := func(p string) bool { _, err := os.Stat(p); return err == nil }
-	time.Sleep(300 * time.Millisecond) // the sweep at start has begun
-	f.TidyNow()                        // and is over
+	wait(t, "the sweep at start", func() bool { return !exists(early) })
+	f.TidyNow()
 	path, one := "/api/f/"+e.id+"/tidy", left("T-90")
-	resp, b := e.do("GET", path, "", nil, nil)
+	resp, b = e.do("GET", path, "", nil, nil)
 	var p factory.TidyPlan
 	if err := json.Unmarshal(b, &p); err != nil || resp.StatusCode != 200 {
 		t.Fatalf("%d %s", resp.StatusCode, b)

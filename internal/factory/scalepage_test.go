@@ -13,7 +13,7 @@ import (
 // three; Runs carries all of them for the short list it opens.
 func TestThePillNamesEachRunningTask(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:4")
-	slowBuild(t, 3000)
+	heldBuild(t)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "one builder at work", func() bool { return len(f.BusyWith()) == 1 })
@@ -37,7 +37,7 @@ func TestThePillNamesEachRunningTask(t *testing.T) {
 // words, with the task to open.
 func TestAHeldTaskAndTheTopBarSayTheSame(t *testing.T) {
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:2")
-	slowBuild(t, 1500)
+	build := heldBuild(t)
 	f := open(t, dir)
 	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(3)}); err != nil {
 		t.Fatal(err)
@@ -57,6 +57,7 @@ func TestAHeldTaskAndTheTopBarSayTheSame(t *testing.T) {
 	if b := roleInfo(t, f, "builder"); b.Hold == nil || b.Hold.Kind != "cap" || b.Hold.Wait != want {
 		t.Fatalf("the role's hold: %+v", b.Hold)
 	}
+	build.Open()
 	waitFor(t, "no longer held", func() bool { return f.Summary().HeldLine == "" })
 }
 

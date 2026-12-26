@@ -174,7 +174,7 @@ func TestWithoutGitTheLimitStaysOne(t *testing.T) {
 // restart and nothing else happening.
 func TestRaisingTheLimitStartsWaitingTasks(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:3")
-	slowBuild(t, 6000)
+	heldBuild(t)
 	f := open(t, dir)
 	setAtOnce(t, f, "1")
 	for _, s := range []string{"Make alpha", "Make beta", "Make gamma"} {

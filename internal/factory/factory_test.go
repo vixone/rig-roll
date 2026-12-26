@@ -65,7 +65,7 @@ func open(t *testing.T, dir string) *Factory {
 
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(25 * time.Second)
 	for time.Now().Before(deadline) {
 		if cond() {
 			return
@@ -392,7 +392,8 @@ func TestStopAndContinue(t *testing.T) {
 
 func TestConversationsQueue(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	pitest.Use(t, pitest.Rule{Match: "# T-1", Reply: "slow", DelayMs: 400})
+	first := pitest.NewGate(t)
+	pitest.Use(t, pitest.Rule{Match: `Stage "understand"`, Reply: "slow", Until: first.File})
 	f := open(t, dir)
 	f.Say("lead", "First", "")
 	waitFor(t, "first running", func() bool { return f.Member("analyst").Busy() })
@@ -400,6 +401,7 @@ func TestConversationsQueue(t *testing.T) {
 	if s := item(t, f, "T-2").Summary; !strings.HasPrefix(s, "Queued") {
 		t.Fatalf("T-2 summary %q", s)
 	}
+	first.Open()
 	waitFor(t, "both done", func() bool { return item(t, f, "T-1").State == "done" && item(t, f, "T-2").State == "done" })
 	f1, f2 := item(t, f, "F-1"), item(t, f, "F-2")
 	if f1.Parent != "T-1" || f2.Parent != "T-2" {

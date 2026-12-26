@@ -24,7 +24,7 @@ func TestOnlyAChangedRuleRestartsAPi(t *testing.T) {
 		if _, err := e.f().SayWith(member, text, "", nil, false); err != nil {
 			t.Fatal(err)
 		}
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(25 * time.Second)
 		for {
 			log, _ := os.ReadFile(os.Getenv("FAKEPI_LOG"))
 			if strings.Contains(string(log), text) && !e.f().Member(member).Busy() {

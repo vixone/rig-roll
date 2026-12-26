@@ -114,7 +114,7 @@ func TestTheSummaryCarriesTheScalingSign(t *testing.T) {
 // stage back.
 func TestTheSignSaysHeldByTheCap(t *testing.T) {
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:2")
-	slowBuild(t, 1500)
+	heldBuild(t)
 	f := open(t, dir)
 	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(3)}); err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func TestTheSignSaysHeldByTheCap(t *testing.T) {
 // Switched off, waiting work gets no new copy; switched on again, it does.
 func TestSwitchingScalingOffAndOn(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:2")
-	slowBuild(t, 1500)
+	heldBuild(t)
 	f := open(t, dir)
 	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(false)}); err != nil {
 		t.Fatal(err)

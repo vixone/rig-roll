@@ -123,6 +123,9 @@ func (g Gate) Next() { os.WriteFile(g.File, nil, 0o644) }
 // Open lets every turn go on from now.
 func (g Gate) Open() { os.WriteFile(g.File+".open", nil, 0o644) }
 
+// Reached says whether a turn has come to the gate.
+func (g Gate) Reached() bool { _, err := os.Stat(g.File + ".reached"); return err == nil }
+
 // Write makes the fake write a file during its turn.
 type Write struct {
 	Path string `json:"Path"`

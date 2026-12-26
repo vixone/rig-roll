@@ -62,7 +62,8 @@ func TestOnlyTheLeadOfRigRollGetsHubRebuild(t *testing.T) {
 
 func TestBusyNamesWhoIsWorking(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	pitest.Use(t, pitest.Rule{Match: "slow", Reply: "done", DelayMs: 1500})
+	slow := pitest.NewGate(t)
+	pitest.Use(t, pitest.Rule{Match: "slow", Reply: "done", Until: slow.File})
 	f := open(t, dir)
 	if b := f.Busy(); len(b) != 0 {
 		t.Fatalf("busy at start: %v", b)
@@ -72,6 +73,7 @@ func TestBusyNamesWhoIsWorking(t *testing.T) {
 		b := f.Busy()
 		return len(b) == 1 && strings.Contains(b[0], "is working")
 	})
+	slow.Open()
 	waitFor(t, "idle again", func() bool { return len(f.Busy()) == 0 })
 }
 

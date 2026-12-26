@@ -142,9 +142,9 @@ func runSplit() (code int, split bool) {
 		read.file = f.Value.String()
 	}
 	read.home, _ = os.Getwd()
-	// The guard's two figures are read here and not by a copy: named in
-	// the log, a change to one runs the tests again.
-	read.lines = append(read.lines, "getenv "+budgetEnv, "getenv "+capEnv)
+	// What the guard reads is read here and not by a copy: named in the
+	// log, a change to one runs the tests again.
+	read.lines = append(read.lines, "getenv "+budgetEnv, "getenv "+capEnv, "getenv "+summaryEnv)
 	// The copies always say how long each test took. Without -v or -json
 	// in the run, only what go test would show of it is passed on.
 	loud := false
@@ -226,7 +226,7 @@ func runSplit() (code int, split bool) {
 	wg.Wait()
 	saveTimes(file, ran)
 	read.save()
-	if !guard(os.Stdout, ran, seconds(budgetEnv, budgetSeconds), seconds(capEnv, capSeconds)) {
+	if !judge(os.Stdout, ran, seconds(budgetEnv, budgetSeconds), seconds(capEnv, capSeconds), os.Getenv(summaryEnv)) {
 		failed = true
 	}
 	if failed {

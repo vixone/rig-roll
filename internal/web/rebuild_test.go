@@ -101,7 +101,7 @@ func (e *env) tool(fid, member, tool string, body any) (int, string) {
 
 func wait(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(25 * time.Second)
 	for time.Now().Before(deadline) {
 		if cond() {
 			return
@@ -140,11 +140,12 @@ func TestHubRebuildIsOnlyForTheLeadOfRigRoll(t *testing.T) {
 
 func TestHubRebuildWaitsForEveryTeamToBeIdle(t *testing.T) {
 	u := &fakeUpdater{state: "restarting"}
-	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 1500})
+	turn := pitest.NewGate(t)
+	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	if _, err := e.hub.Factory("other").SayWith("builder", "slow", "", nil, false); err != nil {
 		t.Fatal(err)
 	}
-	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
+	waitWorking(t, e)
 	code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{})
 	if code != 200 || !strings.Contains(msg, "Other: Builder-1 is working") {
 		t.Fatalf("lead: %d %s", code, msg)
@@ -157,14 +158,16 @@ func TestHubRebuildWaitsForEveryTeamToBeIdle(t *testing.T) {
 	if u.count() != 0 {
 		t.Fatal("rebuilt while a member was working")
 	}
+	turn.Open()
 	wait(t, "the rebuild once idle", func() bool { return u.count() == 1 })
 }
 
 func TestHubRebuildCanBeCancelled(t *testing.T) {
 	u := &fakeUpdater{state: "restarting"}
-	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 1000})
+	turn := pitest.NewGate(t)
+	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
-	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
+	waitWorking(t, e)
 	e.tool("self", "lead", "hub_rebuild", map[string]any{})
 	if code, msg := e.tool("self", "lead", "hub_rebuild", map[string]bool{"cancel": true}); code != 200 || !strings.Contains(msg, "cancelled") {
 		t.Fatalf("cancel: %d %s", code, msg)
@@ -177,6 +180,7 @@ func TestHubRebuildCanBeCancelled(t *testing.T) {
 	if resp, b := e.do("POST", "/api/app/rebuild/cancel", e.origin(), nil, nil); resp.StatusCode != 200 {
 		t.Fatalf("page cancel: %d %s", resp.StatusCode, b)
 	}
+	turn.Open()
 	wait(t, "idle", func() bool { return len(e.hub.Busy()) == 0 })
 	time.Sleep(600 * time.Millisecond)
 	if u.count() != 0 {
@@ -224,10 +228,11 @@ func (e errorString) Error() string { return string(e) }
 // it waits. Cancelled, or not started, the line goes on at once.
 func TestARebuildDrainsTheTeamsAndACancelEndsIt(t *testing.T) {
 	u := &fakeUpdater{state: "restarting", err: errNoGo}
-	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 1000})
+	turn := pitest.NewGate(t)
+	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	other := e.hub.Factory("other")
 	other.SayWith("builder", "slow", "", nil, false)
-	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
+	waitWorking(t, e)
 	code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{})
 	if code != 200 || !strings.Contains(msg, "No new stage starts in any team") {
 		t.Fatalf("lead: %d %s", code, msg)
@@ -245,6 +250,7 @@ func TestARebuildDrainsTheTeamsAndACancelEndsIt(t *testing.T) {
 		t.Fatal("the drain outlived the cancel")
 	}
 	// A rebuild that cannot start ends the drain too.
+	turn.Open()
 	e.tool("self", "lead", "hub_rebuild", map[string]any{})
 	wait(t, "the Lead was told", func() bool {
 		b, _ := os.ReadFile(e.log)

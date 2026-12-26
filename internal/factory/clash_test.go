@@ -17,10 +17,11 @@ const clashBrief = "Before the review, rig-roll found that main changed files th
 // nothing of a clash (T-71, (f)).
 func TestAClashBeforeTheReviewGoesBackToTheBuilder(t *testing.T) {
 	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
+	build := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: clashBrief, Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}},
 		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: change the readme."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", DelayMs: 800, Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Until: build.File, Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
 		pitest.Rule{Match: `Stage "review"`, Reply: "Fine.\nVERDICT: ready"},
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
 	)
@@ -33,6 +34,7 @@ func TestAClashBeforeTheReviewGoesBackToTheBuilder(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "README.md"), []byte("from the owner\n"), 0o644)
 	git(t, dir, "commit", "-q", "-am", "owner")
 	head := git(t, dir, "rev-parse", "HEAD")
+	build.Open()
 	d := mergeCard(t, f, "T-1")
 	unchanged(t, dir, head)
 	c := item(t, f, "T-1")
@@ -60,9 +62,10 @@ func TestAClashBeforeTheReviewGoesBackToTheBuilder(t *testing.T) {
 // Work merged meanwhile that changes other files does nothing early.
 func TestNoClashWhenOtherFilesChanged(t *testing.T) {
 	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
+	build := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: change the readme."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", DelayMs: 800, Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Until: build.File, Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
 		pitest.Rule{Match: `Stage "review"`, Reply: "Fine.\nVERDICT: ready"},
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
 	)
@@ -74,6 +77,7 @@ func TestNoClashWhenOtherFilesChanged(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "other.txt"), []byte("other\n"), 0o644)
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "other")
+	build.Open()
 	mergeCard(t, f, "T-1")
 	c := item(t, f, "T-1")
 	if lastClash(c) != "" || c.Run.Fixes != 0 || count(t, log, "Fix the merge conflict") != 0 {

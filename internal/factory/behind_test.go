@@ -168,12 +168,14 @@ func TestS6NoMergeWhenTheWorkCannotBeSaved(t *testing.T) {
 // clashRun runs a task whose plan stage left README.md changed and not
 // committed, while main changed the same line; fix is what the Builder does
 // about it.
-func clashRun(t *testing.T, fix pitest.Rule) (*Factory, string) {
+func clashRun(t *testing.T, fix pitest.Rule) (*Factory, string, pitest.Gate) {
 	t.Helper()
+	// The plan is held until the caller opens the gate, after what it does first.
+	plan := pitest.NewGate(t)
 	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	fix.Match = "Before the stage build, rig-roll found that main changed files this task changes too"
 	log := pitest.Use(t, fix,
-		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: change the readme.", DelayMs: 800, Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
+		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: change the readme.", Until: plan.File, Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "built.txt", Text: "built\n"}},
 		pitest.Rule{Match: `Stage "review"`, Reply: "Fine.\nVERDICT: ready"},
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
@@ -183,14 +185,15 @@ func clashRun(t *testing.T, fix pitest.Rule) (*Factory, string) {
 	f.Say("lead", "Change the readme", "")
 	waitFor(t, "the plan", func() bool { return f.BusyWith()["analyst-1"] == "T-1" })
 	moveBase(t, dir, "README.md", "from the owner\n")
-	return f, log
+	return f, log, plan
 }
 
 // S6: a clash found at a stage start goes to the Builder once, with the work
 // that was not committed in it, and the stage then starts from the hand-over
 // it was due.
 func TestS6AClashAtAStageStartGoesToTheBuilderOnce(t *testing.T) {
-	f, log := clashRun(t, pitest.Rule{Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}})
+	f, log, plan := clashRun(t, pitest.Rule{Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}})
+	plan.Open()
 	mergeCard(t, f, "T-1")
 	c := item(t, f, "T-1")
 	if n := count(t, log, fixBrief); n != 1 || c.Run.Fixes != 1 {
@@ -254,10 +257,11 @@ func TestS6AMoveOutOfAClashFixKeepsTheOwnersWords(t *testing.T) {
 
 // S6: through the whole run, the words are in the fix and in the build.
 func TestS6TheBuildAfterAClashReadsTheOwnersWords(t *testing.T) {
-	f, log := clashRun(t, pitest.Rule{Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}})
+	f, log, plan := clashRun(t, pitest.Rule{Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}})
 	f.mu.Lock()
 	f.items["T-1"].Run.Notes = append(f.items["T-1"].Run.Notes, "The owner said: use blue.")
 	f.mu.Unlock()
+	plan.Open()
 	mergeCard(t, f, "T-1")
 	if n := promptsWith(t, log, `Stage "build" of the blueprint`, "Handed to you by Analyst", "The owner said: use blue."); n != 1 {
 		t.Fatalf("%d build briefs with the owner's words", n)
@@ -267,7 +271,8 @@ func TestS6TheBuildAfterAClashReadsTheOwnersWords(t *testing.T) {
 // S6: a clash the Builder could not fix holds nothing up, and the same one
 // is not tried again at the next stage.
 func TestS6AClashThatWasGivenUpIsNotTriedAgainAtTheNextStage(t *testing.T) {
-	f, log := clashRun(t, pitest.Rule{Reply: "I could not."})
+	f, log, plan := clashRun(t, pitest.Rule{Reply: "I could not."})
+	plan.Open()
 	waitFor(t, "the review", func() bool { return count(t, log, `Stage \"review\"`) == 1 })
 	c := item(t, f, "T-1")
 	if n := count(t, log, "Before the stage build, rig-roll found"); n != ConflictRounds+1 || c.Run.GaveUp == "" {

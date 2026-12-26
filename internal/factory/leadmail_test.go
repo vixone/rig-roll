@@ -251,12 +251,14 @@ func TestASmallTaskCostsOneLeadTurn(t *testing.T) {
 // carries one turn, and nothing is steered into a running turn.
 func TestTwoQueuedTurnsArriveOneByOne(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, slowNote(800)...)
+	rules, note := heldNote(t)
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	f.TellLead("first, slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
 	f.TellLead("second note")
 	f.TellLead("third note")
+	note.Open()
 	waitFor(t, "all three", func() bool { return len(leadQueue(f)) == 0 })
 	prompts, steered := leadPrompts(t, log)
 	if steered || len(prompts) != 3 {

@@ -52,15 +52,17 @@ func waitMark(t *testing.T, msgs <-chan string, want string) {
 // rebuild's state, and a change of it makes the page ask /api/app again.
 func TestTheHubStreamSaysWhenALeadsRebuildMovesOn(t *testing.T) {
 	u := &fakeUpdater{state: "building"}
-	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 800})
+	turn := pitest.NewGate(t) // busy until the page has seen the rebuild wait
+	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	msgs := e.hubStream()
 	waitMark(t, msgs, "idle")
 	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
-	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
+	waitWorking(t, e)
 	if code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{}); code != 200 {
 		t.Fatalf("lead: %d %s", code, msg)
 	}
 	waitMark(t, msgs, "pending")
+	turn.Open()
 	waitMark(t, msgs, "building")
 }
 

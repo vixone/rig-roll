@@ -166,8 +166,9 @@ func TestStageStopIsNotTriedAgain(t *testing.T) {
 
 func TestMessageReplyIsNotTheHandover(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	pitest.Use(t,
-		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: the real plan.", DelayMs: 600},
+	plan := pitest.NewGate(t)
+	log := pitest.Use(t,
+		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: the real plan.", Until: plan.File},
 		pitest.Rule{Match: "Which file?", Reply: "Answered the builder: README.md."},
 	)
 	f := open(t, dir)
@@ -176,6 +177,12 @@ func TestMessageReplyIsNotTheHandover(t *testing.T) {
 	if _, err := f.MessageMember("builder", "analyst", "Which file?", "T-1"); err != nil {
 		t.Fatal(err)
 	}
+	// The plan's turn is held until the message is in it.
+	waitFor(t, "the message at the analyst", func() bool {
+		b, _ := os.ReadFile(log)
+		return strings.Contains(string(b), "Which file?")
+	})
+	plan.Open()
 	waitFor(t, "the run to finish", func() bool { return item(t, f, "T-1").State == "done" })
 	ws := workItems(f, "T-1", "analyst")
 	if len(ws) != 1 || ws[0].Summary != "PLAN: the real plan." {

@@ -466,7 +466,8 @@ func TestSendNowRoute(t *testing.T) {
 // is Origin checked.
 func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 	e := start(t)
-	pitest.Use(t, pitest.Rule{Match: `Stage "understand"`, Reply: "Plan.", DelayMs: 8000})
+	plan := pitest.NewGate(t) // never opened: T-1 stays at work
+	pitest.Use(t, pitest.Rule{Match: `Stage "understand"`, Reply: "Plan.", Until: plan.File})
 	id := e.create("Edit")
 	call := func(tool, member string, body map[string]string) (int, string) {
 		resp, b := e.do("POST", "/api/agent/"+tool, "", body,

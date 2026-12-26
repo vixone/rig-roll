@@ -245,7 +245,8 @@ func TestATaskHeldByScalingOffSaysWhy(t *testing.T) {
 	waitFor(t, "T-3 in line", func() bool { return strings.HasPrefix(item(t, f, "T-3").Summary, "Queued") })
 	review.Open()
 	waitFor(t, "T-1 at its merge card", func() bool { return !slices.Contains(active(f), "T-1") })
-	time.Sleep(time.Second) // the engine takes its next look
+	waitFor(t, "T-3 says why it waits", func() bool { return strings.Contains(item(t, f, "T-3").Summary, "while Scaling is off") })
+	time.Sleep(time.Second) // and the engine's next looks do not start it
 	if got := item(t, f, "T-3").Summary; !strings.Contains(got, "while Scaling is off") {
 		t.Fatalf("T-3 says %q", got)
 	}

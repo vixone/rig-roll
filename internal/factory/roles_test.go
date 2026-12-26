@@ -64,7 +64,7 @@ func TestAnOldTeamAndStateLoadAndRun(t *testing.T) {
 		pitest.Rule{Match: `Stage "understand"`, Reply: "Plan: add a file."},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
-	f := open(t, dir)
+	f := openUnswept(t, dir) // T-9 is not there: a sweep would take its session
 	for _, name := range []string{"lead", "analyst", "builder"} {
 		info := roleInfo(t, f, name)
 		if info.Lowest != 1 || info.Highest != 1 || len(info.Copies) != 1 {

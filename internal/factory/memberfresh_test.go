@@ -128,7 +128,7 @@ func TestEachMemberStartsFreshAtItsOwnNumberAfterATurn(t *testing.T) {
 func TestEachMemberStartsFreshAtItsOwnNumberBeforeAStage(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t)
-	f := open(t, dir)
+	f := openUnswept(t, dir)
 	freshAt(t, f, "analyst", 100000)
 	freshAt(t, f, "builder", 200000)
 	f.mu.Lock()
@@ -138,7 +138,7 @@ func TestEachMemberStartsFreshAtItsOwnNumberBeforeAStage(t *testing.T) {
 	f.saveState()
 	f.mu.Unlock()
 	f.Close()
-	f = open(t, dir)
+	f = openUnswept(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the build stage", func() bool {
 		list, _ := promptsOn(t, log, taskLine)
@@ -154,15 +154,21 @@ func TestEachMemberStartsFreshAtItsOwnNumberBeforeAStage(t *testing.T) {
 
 func TestEachMemberStartsFreshAtItsOwnNumberInTheMiddleOfAStage(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
+	plan := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: "you are in a fresh session now", Reply: "Planned it."},
 		pitest.Rule{Match: midStageMark, Reply: "NOTE: half of it is planned."},
-		pitest.Rule{Match: `Stage "understand"`, Reply: "An answer from before the note.", Context: 100000, DelayMs: 400},
+		pitest.Rule{Match: `Stage "understand"`, Reply: "An answer from before the note.", Context: 100000, Until: plan.File},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Context: 100000, DelayMs: 400})
 	f := open(t, dir)
 	freshAt(t, f, "analyst", 50000)
 	freshAt(t, f, "builder", 150000)
 	f.Say("lead", "Make alpha", "")
+	waitFor(t, "the analyst asked for a note", func() bool {
+		_, steered := promptsOn(t, log, "test-analyst-T-1")
+		return steered
+	})
+	plan.Open()
 	waitFor(t, "the build's hand-over", func() bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()

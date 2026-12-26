@@ -381,7 +381,8 @@ func waitFor(t *testing.T, ok func() bool) {
 // short without saying so.
 func TestTheLeadStopsAWorkingCopyOnlyWithAnyway(t *testing.T) {
 	e0 := start(t)
-	pitest.Use(t, pitest.Rule{Match: "Take your time", Reply: "done", DelayMs: 4000})
+	turn := pitest.NewGate(t) // never opened: the stop ends the turn
+	pitest.Use(t, pitest.Rule{Match: "Take your time", Reply: "done", Until: turn.File})
 	e := &leadEnv{env: e0, id: e0.create("Busy")}
 	if resp, b := e.do("POST", "/api/f/"+e.id+"/say", e.origin(), map[string]string{"member": "builder", "text": "Take your time"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("say: %d %s", resp.StatusCode, b)

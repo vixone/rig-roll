@@ -109,7 +109,7 @@ func inTurn(t *testing.T, ranks, want []int) {
 			<-next
 			release()
 		}()
-		time.Sleep(150 * time.Millisecond) // each is in the line before the next asks
+		inLine(t, i+1) // before the next asks
 	}
 	held()
 	for _, w := range want {
@@ -127,6 +127,21 @@ func inTurn(t *testing.T, ranks, want []int) {
 		case <-time.After(150 * time.Millisecond):
 		}
 		next <- struct{}{}
+	}
+}
+
+// inLine waits until this many callers stand in the line.
+func inLine(t *testing.T, n int) {
+	t.Helper()
+	queue := filepath.Join(os.TempDir(), "rigroll-test-slots", "line")
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		e, _ := os.ReadDir(queue)
+		if len(e) == n {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatalf("%d callers in the line, want %d", len(e), n)
+		}
 	}
 }
 
