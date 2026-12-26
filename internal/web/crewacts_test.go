@@ -83,6 +83,11 @@ func TestTheLeadSetsUpItsCrew(t *testing.T) {
 	has("builder", `"thinking":"high"`)
 	do(crew, "team_seat", map[string]any{"action": "set", "member": "builder", "toolsOff": []string{"send_file"}, "sections": map[string]string{"facts": "Zebras live here."}})
 	has("builder", "Zebras live here.")
+	for _, m := range f.Members() {
+		if want := m.Name == "builder"; slices.Contains(m.ToolsOff, "send_file") != want {
+			t.Fatalf("tools off: %s %v", m.Name, m.ToolsOff)
+		}
+	}
 	// The crew's Lead too: the guard on one's own seat is not about a crew.
 	do("helpers", "team_seat", map[string]any{"action": "set", "member": "lead", "thinking": "low", "sections": map[string]string{"facts": "Okapis too."}})
 	has("lead", "Okapis too.")
@@ -225,7 +230,15 @@ func TestWhatReachesPastACrewWaitsForTheOwner(t *testing.T) {
 	off := card(map[string]any{"action": "auto", "auto": false})
 	send := card(map[string]any{"action": "send_to", "sendTo": ""})
 	gone := card(map[string]any{"action": "delete_team"})
-	if !f.Summary().Auto || e.hub.Factory(crew) == nil || noted(f, "switched auto mode off") || len(self.Summary().Waiting) != 3 {
+	// A link for the crew is team_links, as for any team, and asks the same.
+	links := len(e.hub.Links()) // MakeCrew made the one that hands work over
+	if c, b := e.lead(e.self, "team_links", map[string]any{"action": "add", "from": crew, "to": e.other, "prompt": "pass it on"}); c != 200 || !regexp.MustCompile(`card D-\d+`).MatchString(b) {
+		t.Fatalf("no card for a link: %d %s", c, b)
+	}
+	if len(e.hub.Links()) != links {
+		t.Fatal("linked before the owner's Yes")
+	}
+	if !f.Summary().Auto || e.hub.Factory(crew) == nil || noted(f, "switched auto mode off") || len(self.Summary().Waiting) != 4 {
 		t.Fatal("something was done before the owner's Yes")
 	}
 	if !noted(self, "in the crew Helpers, switch auto mode off") {

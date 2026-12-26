@@ -26,7 +26,7 @@ var crewActions = map[string]string{
 	"team.delete":      "remove the crew from rig-roll (its files stay)",
 }
 
-var errCrewOnly = errors.New("For a crew you can use only team_read, team_seat (set: model, thinking, toolsOff, sections; scale; bounds) and team_settings (set: check, teamCap, tasksAtOnce, scaling; money; auto; send_to; delete_team). Everything else, a skill from the internet and links too, is the owner's on the crew's page, or its Lead's. Leave team out to act on your own team. Nothing was changed.")
+var errCrewOnly = errors.New("For a crew you can use only team_read, team_seat (set: model, thinking, toolsOff, sections; scale; bounds) and team_settings (set: check, teamCap, tasksAtOnce, scaling; money; auto; send_to; delete_team). Links for a crew are team_links, its id in from or to. Everything else, a skill from the internet too, is the owner's on the crew's page, or its Lead's. Leave team out to act on your own team. Nothing was changed.")
 
 // onCrew turns a call that names a crew in team to that crew; c.parent is
 // then the caller's own team.

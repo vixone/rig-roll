@@ -3179,7 +3179,9 @@ check, team cap, tasks at once, Scaling; `money`; `auto`; `send_to`;
 crew's activity names the Lead's team, and the crew's Lead gets a note for
 what concerns its work: all but a model, thinking or removal. Turning auto
 mode off, `send_to` and `delete_team` always raise a card in the parent team,
-whatever the parent's "may do without asking" says. Every other action or
+whatever the parent's "may do without asking" says. Links to or from a crew
+are `team_links` as for any team (its id in `from` or `to`, no `team`), and ask
+as any link does, the parent's setting for links included. Every other action or
 field with `team` is refused (`task.hand` names a linked team), and so is any
 team that is not the caller's crew, a linked one included; a crew cannot reach
 its parent. The crew's own refusals hold, its members' Rules among them. Ids
