@@ -81,7 +81,7 @@ type Run struct {
 	// ClashedAt is when the run first went back to its Builder for a
 	// clash, or did so again after HoldOver: a review ended that clash's
 	// hold. HeldAt is when the watchdog last saw it wait for another's
-	// merge (clashhold.go).
+	// merge (clashhold.go), or when a pause ended (pause.go).
 	ClashedAt string `json:"clashedAt,omitempty"`
 	HoldOver  bool   `json:"holdOver,omitempty"`
 	HeldAt    string `json:"heldAt,omitempty"`
@@ -293,7 +293,7 @@ func (f *Factory) loop() {
 func (f *Factory) nextRunnable() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.drain || f.sharedActive() {
+	if f.noStarts() || f.sharedActive() {
 		return ""
 	}
 	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
@@ -913,13 +913,13 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Notes = nil
 		fresh := r.Fresh
 		r.Fresh = true
-		began := time.Now()
+		began, pausedBefore := time.Now(), f.pausedAll()
 		m, reply, aborted, err := f.tryStage(it, stage, wi, prompt)
 		if err == errClosed {
 			return false, errClosed
 		}
 		defer f.mu.Unlock()
-		r.Worked += time.Since(began).Seconds()
+		r.Worked += max(time.Since(began)-(f.pausedAll()-pausedBefore), 0).Seconds()
 		if err == errRest {
 			// The session has what was sent: the next turn carries on.
 			toldAnswers(it)

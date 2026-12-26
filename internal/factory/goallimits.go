@@ -130,8 +130,12 @@ func (f *Factory) heldStep(it *Item) string {
 // heldTurn says whether a turn of the Lead's queue waits for its goal's
 // limit. The owner's words, members' messages and a linked team's never do,
 // but one of a linked team that the account's limit cut off would only be cut
-// again. Call with f.mu held.
+// again. While the team is paused every turn waits but the owner's own
+// message. Call with f.mu held.
 func (f *Factory) heldTurn(t *LeadTurn) bool {
+	if f.st.Pause != nil && !(t.Owner && t.Kind == "owner") {
+		return true
+	}
 	return !t.Owner && t.Kind != "member" && (t.Kind != "team" || t.Limited) && f.goalStop(f.limitGoal(f.items[t.Task])) != "" || f.stillHeld(t)
 }
 

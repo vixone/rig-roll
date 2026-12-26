@@ -100,8 +100,11 @@ func (f *Factory) queuedText(it *Item) string {
 		ahead++
 	}
 	later, n, held := f.newTaskHold(ahead)
-	if !held && !f.sharedActive() && !f.drain {
+	if !held && !f.sharedActive() && !f.noStarts() {
 		return ""
+	}
+	if f.st.Pause != nil {
+		return pauseQueued
 	}
 	if f.drain {
 		return "Queued: " + drainWait + " no new task starts until rig-roll has restarted."
@@ -260,7 +263,7 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 			// Moved meanwhile (by hand): this wait is not its any more.
 			return nil, nil
 		}
-		if f.drain {
+		if f.noStarts() {
 			return nil, errDrain
 		}
 		r := f.role(key)
@@ -522,6 +525,9 @@ func (f *Factory) Busy() []string {
 	for _, m := range f.members {
 		m.mu.Lock()
 		working, noting := m.status == "working", m.idleNote
+		if f.st.Pause != nil && m.held {
+			working, noting = false, false // a restart may cut it: it goes on at Resume
+		}
 		m.mu.Unlock()
 		if working {
 			if line := f.workerLabel(m) + " is working"; !inList(out, line) { // the Lead's two sessions
@@ -544,7 +550,7 @@ func (f *Factory) Busy() []string {
 	}
 	for _, id := range f.active {
 		it := f.items[id]
-		if it == nil || it.Run == nil || it.Run.Paused != "" || it.State == "done" {
+		if f.st.Pause != nil || it == nil || it.Run == nil || it.Run.Paused != "" || it.State == "done" {
 			continue
 		}
 		if it.Merging {

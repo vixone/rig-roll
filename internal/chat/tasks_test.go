@@ -22,6 +22,7 @@ type taskStub struct {
 	news     []chat.News
 	figures  map[string]chat.Stats // by team (stats_test.go)
 	asked    []string              // "team period"
+	resumed  []string              // teams (pause_test.go)
 }
 
 func (s *hubStub) AddTask(team, text, ref string) (string, error) {

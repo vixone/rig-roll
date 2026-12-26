@@ -303,6 +303,8 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 			}
 		case strings.HasPrefix(lw, f.named("Waiting for the Lead")):
 			p.Phase, p.Short, p.Text = PhaseWaitsLead, f.named("Waits for the Lead"), lw
+		case strings.HasPrefix(it.Summary, pauseWait):
+			p.Phase, p.Short = PhaseGoesOn, "Paused"
 		case strings.HasPrefix(it.Summary, drainWait):
 			p.Phase, p.Short = PhaseGoesOn, "Waits for the rebuild"
 		default:
@@ -326,6 +328,8 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 	default:
 		p.Phase, p.Short = PhaseGoesOn, "Goes on next"
 		switch {
+		case f.st.Pause != nil:
+			p.Short, p.Text = "Paused", pauseSummary
 		case f.drain:
 			p.Short, p.Text = "Waits for the rebuild", drainWait+" no new stage starts."
 		case !strings.HasPrefix(p.Text, "Going back") && !strings.HasPrefix(p.Text, "Held"):

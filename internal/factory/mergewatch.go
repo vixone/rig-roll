@@ -81,7 +81,7 @@ func (f *Factory) watchMerging() {
 	var repairs []string
 	var turns []mergeTurn
 	f.mu.Lock()
-	if f.shut || f.isClosed() {
+	if f.shut || f.isClosed() || f.st.Pause != nil {
 		f.mu.Unlock()
 		return
 	}
@@ -123,6 +123,7 @@ func (f *Factory) watchMerging() {
 			if asked == "" {
 				asked = it.LaneAt
 			}
+			asked = max(asked, it.Run.HeldAt) // a pause ended since (pause.go)
 			if d := stoodFor(asked, t); auto && d >= mergeLimits.Tell {
 				why = fmt.Sprintf("Its merge card %s has waited %s unanswered.", card.ID, minutes(d))
 			}
