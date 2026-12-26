@@ -19,13 +19,17 @@ import (
 // slots is how many tasks may run at once. Without git every task works in
 // the project folder itself, so only one runs at a time. The caller holds
 // f.mu.
-func (f *Factory) slots() int {
+func (f *Factory) slots() int { return f.slotsBy(f.mostOf) }
+
+// slotsBy is slots with each seat counted as most says. The caller holds
+// f.mu.
+func (f *Factory) slotsBy(most func(*Role) int) int {
 	if !f.git {
 		return 1
 	}
 	n := 0
-	for _, r := range f.slotsRoles() {
-		n += f.mostOf(r)
+	for _, r := range f.slotsRolesBy(most) {
+		n += most(r)
 	}
 	n = max(n, 1)
 	// With Scaling off the owner's limit cannot add work the copies have no
@@ -43,15 +47,6 @@ func (f *Factory) floorOf(r *Role) int {
 		return p.N
 	}
 	return max(r.Lowest, 1)
-}
-
-// topOf is how far a role goes by itself: its highest, or with Scaling off
-// its floor. The caller holds f.mu.
-func (f *Factory) topOf(r *Role) int {
-	if f.st.Config.NoScale {
-		return f.floorOf(r)
-	}
-	return r.Highest
 }
 
 // shared says whether a task works in the shared worktree: one started
@@ -158,7 +153,9 @@ const noGitNote = "Tasks run one at a time: " + noGitWhy
 // those with the implement role that a blueprint stage names, or the one
 // other seat that may run more copies than they may (copiesSeat). The
 // caller holds f.mu.
-func (f *Factory) slotsRoles() []*Role {
+func (f *Factory) slotsRoles() []*Role { return f.slotsRolesBy(f.mostOf) }
+
+func (f *Factory) slotsRolesBy(most func(*Role) int) []*Role {
 	used := map[string]bool{}
 	if f.def.Blueprint != nil {
 		for _, s := range f.def.Blueprint.Root.Stages {
@@ -171,7 +168,7 @@ func (f *Factory) slotsRoles() []*Role {
 			out = append(out, r)
 		}
 	}
-	return f.copiesSeat(out)
+	return f.copiesSeat(out, most)
 }
 
 // slotsWhy says what sets the number of tasks that run at once, as slots

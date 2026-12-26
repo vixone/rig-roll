@@ -125,6 +125,15 @@ func TestLoweringHighestDrainsTheSeat(t *testing.T) {
 		t.Fatalf("a working copy was cut: %v", f.BusyWith())
 	}
 
+	// With the owner's own limit off again, the drain itself holds new tasks.
+	atOnce(t, f, `""`)
+	f.mu.Lock()
+	slots := f.slots()
+	f.mu.Unlock()
+	if slots != 6 || started(item(t, f, "T-11")) {
+		t.Fatalf("during the drain %d tasks may run at once", slots)
+	}
+
 	atOnce(t, f, "21") // the tasks in line start and wait for a copy
 	waitFor(t, "twelve stages in line", func() bool { return len(inLineFor(f, "builder")) == 12 })
 	first := inLineFor(f, "builder")[0]
@@ -158,19 +167,35 @@ func TestLoweringHighestDrainsTheSeat(t *testing.T) {
 	}
 }
 
+// A seat fixed below what the builders may run no longer sets how many
+// tasks run at once.
+func TestASeatFixedLowLeavesTheLimitToTheBuilders(t *testing.T) {
+	f := heldOpen(t, project(t, buildReview, "builder:implement:1:2", "reviewer:custom:1:5"))
+	defer f.Close()
+	if _, err := f.SetPin("reviewer", ptr(1), "owner", "", false); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	n, why := f.slots(), f.slotsWhy()
+	f.mu.Unlock()
+	if n != 2 || why != "2 is Builder's highest" {
+		t.Fatalf("%d tasks may run, %q", n, why)
+	}
+}
+
 // Fixing a lower number and switching Scaling off drain the seat the same
 // way, for the choice of a copy and for new tasks.
 func TestAFixedNumberAndScalingOffDrainTheSeat(t *testing.T) {
 	for name, c := range map[string]struct {
-		lower func(*Factory) error
-		why   string
+		lower       func(*Factory) error
+		why, drains string
 	}{
 		"fixed": {func(f *Factory) error {
 			_, err := f.SetPin("builder", ptr(1), "owner", "", false)
 			return err
-		}, "Builder is fixed at 1."},
+		}, "Builder is fixed at 1.", "Builder is fixed at 1 by you"},
 		"off": {func(f *Factory) error { return f.PatchConfig(ConfigPatch{Scaling: ptr(false)}) },
-			"scaling is switched off, so Builder stays at its lowest of 1."},
+			"scaling is switched off, so Builder stays at its lowest of 1.", "Builder runs as 1 copy while Scaling is off"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := project(t, buildOnly, "builder:implement:1:3")
@@ -182,6 +207,9 @@ func TestAFixedNumberAndScalingOffDrainTheSeat(t *testing.T) {
 			if err := c.lower(f); err != nil {
 				t.Fatal(err)
 			}
+			want := "Waiting for Builder: 3 copies are at work and " + c.drains + " now. It goes on when none is."
+			first := inLineFor(f, "builder")[0]
+			waitFor(t, "the drain said on the task", func() bool { return item(t, f, first).Summary == want })
 			finishBuild(t, f, gates, "builder-1")
 			waitLine(t, f, "Stopped Builder-1: "+c.why)
 			if n := len(inLineFor(f, "builder")); n != 1 || copyCount(f, "builder") != 2 {

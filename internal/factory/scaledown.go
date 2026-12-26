@@ -19,6 +19,16 @@ func mayRun(fixed *int, off bool, lowest, highest int) int {
 	return highest
 }
 
+// reachOf is a seat's count for the split rules: a number fixed below the
+// highest must not take them out of the Lead's prompt, which would start
+// its Pi again. Call with f.mu held.
+func (f *Factory) reachOf(r *Role) int {
+	if f.st.Config.NoScale {
+		return f.mostOf(r)
+	}
+	return max(f.mostOf(r), r.Highest)
+}
+
 // copiesAtWork counts a role's copies that are at work, but not but. Call
 // with f.mu held.
 func (f *Factory) copiesAtWork(r *Role, but *Member) int {
@@ -46,13 +56,17 @@ func (f *Factory) drainWaitText(r *Role) string {
 		return ""
 	}
 	n := f.copiesAtWork(r, nil)
+	until := fmt.Sprintf("fewer than %d are", most)
+	if most == 1 {
+		until = "none is"
+	}
 	switch {
 	case most == 0:
 		return fmt.Sprintf("Waiting for %s: %s.", f.memberName(r.Name), f.mostWhy(r))
 	case n < most:
 		return ""
 	}
-	return fmt.Sprintf("Waiting for %s: %d %s at work and %s now. It goes on when fewer than %d are.", f.memberName(r.Name), n, plural2(n, "copy is", "copies are"), f.mostWhy(r), most)
+	return fmt.Sprintf("Waiting for %s: %d %s at work and %s now. It goes on when %s.", f.memberName(r.Name), n, plural2(n, "copy is", "copies are"), f.mostWhy(r), until)
 }
 
 // pastWords ends a Scaling line when a seat runs past more copies than it

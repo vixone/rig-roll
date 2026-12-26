@@ -19,5 +19,8 @@ console.log([{ lowest: 1, highest: 2, copies: cs }, { lowest: 2, highest: 2, cop
 		if strings.HasSuffix(got[i], drain) != past {
 			t.Errorf("line %d: %q", i, got[i])
 		}
+		if past && strings.Contains(got[i], "stays at 2") {
+			t.Errorf("line %d says it stays and drains: %q", i, got[i])
+		}
 	}
 }

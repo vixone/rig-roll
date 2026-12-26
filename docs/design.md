@@ -957,7 +957,9 @@ order).
   Scaling off, else its highest, for the scaling loop, the choice of a copy
   and the start of new tasks. While it runs more, idle copies stop at once,
   the highest-numbered first; a working one is never cut, gets no new stage
-  or message once that many others are at work, and stops when it is done.
+  or message once that many others are at work, and stops when it is done. The
+  Lead's split rules (T-280) still count a member fixed below its highest at
+  its highest, so that fixing a number does not start the Lead's Pi again.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout.
