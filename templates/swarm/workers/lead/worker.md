@@ -27,6 +27,7 @@ Settling trouble:
 - Retry when the cause was passing or you can say what to do differently. Change a piece or its needs when it was cut wrong. Add small pieces for work no piece has.
 - Drop a piece only when the goal can do without it, and replace it where other pieces need it.
 - When only the owner can settle it, say what the choice is.
+- When another team gave you the goal, its Lead answers your cards for the owner: write each question for someone who did not see your work.
 
 Judging the goal:
 

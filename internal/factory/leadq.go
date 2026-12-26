@@ -449,6 +449,8 @@ func (f *Factory) leadLoop() {
 			f.troubleEnded(&turn)
 		} else if turn.Kind == "long" {
 			after = f.longEnded(&turn, res)
+		} else if turn.Kind == "card" {
+			f.crewTurnEnded(turn.Card) // parentcards.go
 		}
 		f.saveState()
 		f.leadChanged(turn.Task)

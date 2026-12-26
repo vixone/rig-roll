@@ -952,6 +952,14 @@ order).
 - With Scaling off (T-285) the places are the members' fixed numbers, else
   their lowest and at least one, in place of their highest; the owner's
   number can lower that and not raise it.
+- Lowering a number drains the member (T-315). One rule says how many copies
+  it may run now, its fixed number, else its lowest and at least one with
+  Scaling off, else its highest, for the scaling loop, the choice of a copy
+  and the start of new tasks. While it runs more, idle copies stop at once,
+  the highest-numbered first; a working one is never cut, gets no new stage
+  or message once that many others are at work, and stops when it is done. The
+  Lead's split rules (T-280) still count a member fixed below its highest at
+  its highest, so that fixing a number does not start the Lead's Pi again.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout.
@@ -1650,13 +1658,25 @@ owner when a card of its own or of a piece does.
 The goal's page shows, in place of "Waits for", one sentence on why it
 waits, stands or runs fewer workers (else, once the pieces are all in or the
 goal is stopped, the goal's line) and every piece:
-waiting, working, done, in trouble or dropped, with its worker, what it
-needs and its cost over every try. The sentence is the question of the
+waiting, working, waiting for its check, being checked, waiting to be merged,
+done, in trouble or dropped, with its worker, what it
+needs and its cost over every try. "Working" means a copy is on the piece;
+while rig-roll checks or merges it the row names no worker. The sentence is the question of the
 goal's card, else of a piece's, else the line of its limit. Dropped pieces
 count in neither figure. A piece that is a task opens on a click and names
 its goal under "Part of". The goal's buttons are "Stop goal" while it is
 under way and "Continue" once it is stopped. A goal with no card to answer
 opens at its top, not at its latest block as other tasks do.
+
+**Why workers wait (T-326).** The code is `goalhold.go`. While a goal is
+under way, a piece waits and fewer Workers are at work on it than it may
+have, its page says so under "3 of 20 done", in the usual colour: "1 of 6
+workers at work. 51 pieces wait for T-13, The catalogue of junk types, which
+is being checked." "Of 6" is the smaller of the goal's own number and what
+the Worker seat may run. The piece named is the unfinished one that holds up
+the most others, through other pieces too; its id opens it. When none holds
+another up, only the numbers show. The sentence of a card or a limit takes
+the line's place.
 
 **The Swarm crew (step 8).** A swarm crew is a team for one big goal: its
 Lead cuts the goal into pieces that edit different files, up to ten Workers
@@ -1677,7 +1697,8 @@ It has been tried only with a stand-in model.
   *Continue* goes on.
 - **Linking it to your team:** press *Make a crew* on your team's card, pick
   *Swarm crew*, and tell your Lead "give this goal to the crew". It goes
-  without a card, and the plan card asks you in the crew. There is no
+  without a card; the crew's cards, its plan card first, go to your Lead
+  (8.3, "Cards of a team that was given work"). There is no
   merge card in the crew: the work comes back to your team as one branch,
   which your team reviews, checks and asks you to merge. Taking the task back
   stops it.
@@ -2271,7 +2292,9 @@ on the mission.
   wins and the later one is refused ("This was already answered by …").
   The Lead's own questions, spend-limit cards and every card with auto
   mode off go to the owner. Switching auto mode off hands the Lead's open
-  cards to the owner.
+  cards to the owner. All of this is within one team: where another team
+  gave the work, what would reach the owner goes to that team's Lead first
+  (8.3, T-311).
 - Cards rig-roll makes itself, in auto mode: gates are skipped, route
   cards are answered by auto mode, visit-limit and talk cards too up to
   its limit, and a merge card only when its check passed and the owner's
@@ -2680,11 +2703,11 @@ the card where the owner starts to the card where he ends.
     no card raised and no link fired (`Ended: handed-back`).
   - **A goal there** (a team with goals, such as a Swarm crew) is split, built,
     checked and, with a review stage, reviewed as any goal (5.1), from the
-    handed branch. Its plan
-    card, and a card about pieces or its cap, ask the owner in their team;
-    while one waits, the task here says "a card there waits for your answer".
-    At its end the goal's branch goes back with the Lead's report, the dropped
-    pieces in it, and the pieces' branches that are in it are deleted there. A
+    handed branch. Its plan card, and a card about pieces or its cap, go to
+    this team's Lead (below); while one waits, the task here says "a card
+    there waits on your Lead", and "waits for your answer" once the Lead
+    passed it on. At its end the goal's branch goes back with the Lead's
+    report, the dropped pieces in it, and the pieces' branches that are in it are deleted there. A
     stop or take back here stops the goal and its pieces
     (`internal/factory/goalhanded.go`).
   - **Back** their branch is fetched into this task's own branch, their report
@@ -2699,6 +2722,35 @@ the card where the owner starts to the card where he ends.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
   - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
     team on a clone of its folder, with *Ask me first* off.
+  - **Cards of a team that was given work (T-311).** The team that gave the
+    work (the parent) answers for the owner. A card that would wait on the
+    owner goes to the parent's Lead instead: for a linked team, the cards
+    about work handed to it, pieces of its goal included; for a crew, every
+    card. Where this design says only the owner answers a card, the parent's
+    Lead stands in the owner's place. The team's own Lead still has its turn
+    first in auto mode. A team with no parent is as before.
+    - There the card says "waiting on A's Lead" (`To: "parent"`); the owner
+      can still answer it, and the first answer wins.
+    - Here the hub keeps a copy (kind `crew`) on an item of the handed task,
+      or a team item, held for the Lead, who gets a turn of its own with the
+      question, the facts and, for money, what was spent and the limits. It
+      answers with `team_card` (yes, no, other; workers and cap on a plan or
+      cap card), and the answer takes effect there as the owner's; the card
+      says "Answered by A's Lead". A turn that ends without an answer comes
+      once more, then the card goes to the owner.
+    - These cards are not sent to the phone, not counted in "Waiting on you"
+      and make no notification. `team_card pass` with a reason makes the copy
+      a card of the parent that waits on the owner.
+    - Yes stays the owner's for what reaches past the asking team: links,
+      deleting unmerged branches, a merge that is also sent to a git address,
+      a refused send or new commits on both sides, and every approval but
+      money, auto mode, a definition update and criteria. The parent's Lead
+      may say No.
+    - The hub's loop (`internal/hub/cardsup.go`) acts on what both teams
+      saved (`internal/factory/parentcards.go`), so a restart asks nothing
+      twice. When the parent cannot take a card (removed, held, not open, no
+      Lead, or no link), it goes to the owner and stays theirs. One level
+      only: a passed card never goes on to a parent's parent.
 
 ### 8.4 Slice 5: schedules
 
