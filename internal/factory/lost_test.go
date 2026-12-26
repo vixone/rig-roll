@@ -248,3 +248,31 @@ func TestADamagedNotesFileIsNotWrittenOver(t *testing.T) {
 		t.Fatalf("the file was written over: %s", b)
 	}
 }
+
+func TestASeatCanBeRemovedOnceItsNotesAreRepaired(t *testing.T) {
+	// The removed seat's notes, and those of the seat they join.
+	for _, bad := range []string{"builder2", "builder"} {
+		t.Run(bad, func(t *testing.T) {
+			dir := builder2Team(t)
+			pitest.Use(t)
+			f := open(t, dir)
+			path := filepath.Join(dir, ".rig-roll", "notes", bad+".json")
+			good, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, good[:len(good)/2], 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.RemoveSeat("owner", "builder2", ""); err == nil || !strings.Contains(err.Error(), bad+".json is damaged") {
+				t.Fatalf("removed over damaged notes: %v", err)
+			}
+			if err := os.WriteFile(path, good, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.RemoveSeat("owner", "builder2", ""); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

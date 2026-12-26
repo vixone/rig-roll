@@ -182,13 +182,14 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Join(retired, "agents"), 0o755); err != nil {
-		return "", err
-	}
+	// Before the folder is made: one left without its seat refuses the next try.
 	if into != "" {
 		if err := f.joinNotes(name, into); err != nil {
 			return "", err
 		}
+	}
+	if err := os.MkdirAll(filepath.Join(retired, "agents"), 0o755); err != nil {
+		return "", err
 	}
 	move := func(from, to string) error {
 		if _, err := os.Stat(from); err != nil {
