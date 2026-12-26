@@ -3120,7 +3120,8 @@ address that needs no key, or, with neither, on a new folder under the
 projects folder. Action `crew` does what "Make a crew" does for this team. In
 a turn the owner's own message started it is done at once; any other turn,
 an answer to a card included, raises an approve card (setting `hub.teams`),
-which keeps only the tool's fields. The tool takes no key or token: for an
+which keeps only the tool's fields. Words he types on the card that asks
+whether the members may go on talking count as his message. The tool takes no key or token: for an
 address that needs one the answer names the New factory window. Every other
 caller is refused, and these rows do not show in its settings or `team_read`.
 

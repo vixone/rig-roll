@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -201,6 +202,22 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 	e.ownerTurn()
 	before := e.state()
 	const window = "New factory window"
+	refused := func(body map[string]any, want ...string) {
+		t.Helper()
+		body["reason"] = "you asked"
+		code, out := e.tool(e.self, "lead", "team_new", body)
+		if code != http.StatusConflict || strings.Contains(out, "pa55") {
+			t.Fatalf("%v: %d %s", body, code, out)
+		}
+		for _, w := range want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%v: %s, want %q", body, out, w)
+			}
+		}
+		if e.state() != before {
+			t.Fatalf("%v left something: %s", body, e.state())
+		}
+	}
 	for _, c := range []struct {
 		body map[string]any
 		want []string
@@ -214,20 +231,13 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 		{map[string]any{"action": "team", "name": "Gone", "git": "git@host:o/none.git"}, []string{"There is no repository", window}},
 		{map[string]any{"action": "team"}, []string{"Give the factory a name."}},
 	} {
-		c.body["reason"] = "you asked"
-		code, out := e.tool(e.self, "lead", "team_new", c.body)
-		if code != http.StatusConflict || strings.Contains(out, "pa55") {
-			t.Fatalf("%v: %d %s", c.body, code, out)
-		}
-		for _, want := range c.want {
-			if !strings.Contains(out, want) {
-				t.Errorf("%v: %s, want %q", c.body, out, want)
-			}
-		}
-		if e.state() != before {
-			t.Fatalf("%v left something: %s", c.body, e.state())
-		}
+		refused(c.body, c.want...)
 	}
+	// The project itself cannot have a crew.
+	if out, err := exec.Command("git", "-C", e.selfDir, "checkout", "-q", "--detach").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	refused(map[string]any{"action": "crew", "name": "Helpers"}, "Self cannot have a crew: ", "is on no branch")
 }
 
 // An address with a password in it is refused before any card keeps it.
