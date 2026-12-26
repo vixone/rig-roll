@@ -30,6 +30,7 @@ type MemberPatch struct {
 	Thinking    *string           `json:"thinking"`
 	HandoverAt  *int              `json:"handoverTokens"` // 0 for never
 	ToolsOff    *[]string         `json:"toolsOff"`
+	Extensions  *[]string         `json:"extensions"` // the owner's own, on (ownext.go)
 	Sections    map[string]string `json:"sections"`
 }
 
@@ -75,7 +76,14 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	defer cancel()
 	f.mu.Lock()
 	copies := append([]*Member(nil), m.role.copies...)
+	var err error
+	if p.Extensions != nil {
+		err = checkOwn(m.state().Extensions, *p.Extensions)
+	}
 	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	// The model and thinking belong to the role: every running copy takes them.
 	for _, c := range copies {
 		proc := c.running()
@@ -128,8 +136,17 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		ms.DisplayName = strings.TrimSpace(*p.DisplayName)
 		restart = true
 	}
+	if p.Extensions != nil {
+		f.setOwn(m.Name, ms, *p.Extensions)
+	}
 	if p.ToolsOff != nil {
-		ms.ToolsOff = append([]string{}, (*p.ToolsOff)...)
+		rest, ids, only := splitOff(*p.ToolsOff)
+		for _, id := range ids {
+			ms.Extensions = without(ms.Extensions, id)
+		}
+		if !only {
+			ms.ToolsOff = rest
+		}
 		restart = true
 	}
 	f.saveState()
