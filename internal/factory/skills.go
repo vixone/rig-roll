@@ -126,7 +126,7 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 		if contains(extras, "design") {
 			extra["impeccable"], _ = f.findImpeccable()
 		}
-		if contains(extras, "writing") {
+		if contains(extras, "writing") && !f.alone() {
 			extra[taskWriting] = f.builtinFolder(taskWriting)
 		}
 	}

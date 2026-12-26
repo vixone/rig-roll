@@ -2,6 +2,7 @@ package factory
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -17,41 +18,52 @@ import (
 func TestAServersMockAndALocalOneShareDockersPlaces(t *testing.T) {
 	skill := fakeImpeccable(t)
 	os.WriteFile(filepath.Join(skill, "scripts", "impeccable"), []byte(portLauncher), 0o755)
-	_, first := dockerPorts(t)
 	pitest.Use(t)
-	f, _ := dockerTeam(t)
-	port := func(ln net.Listener) int { return ln.Addr().(*net.TCPAddr).Port }
-	start := func() string {
-		t.Helper()
-		out, err := f.Design("lead", "start", "index.html", "", nil)
+	onDockerPorts(t, func(_ string, first int) error {
+		f, _ := dockerTeam(t)
+		port := func(ln net.Listener) int { return ln.Addr().(*net.TCPAddr).Port }
+		start := func(at int) error {
+			out, err := f.Design("lead", "start", "index.html", "", nil)
+			if err != nil || !strings.Contains(out, "http://127.0.0.1:"+strconv.Itoa(at)+"/index.html") {
+				return fmt.Errorf("the local mock: %q %v", out, err)
+			}
+			return nil
+		}
+
+		if err := start(first); err != nil { // the local mock holds the first place
+			return err
+		}
+		site, helper, err := ListenMock(true)
 		if err != nil {
+			return err
+		}
+		defer site.Close()
+		defer helper.Close()
+		if port(site) != first+2 || port(helper) != first+3 {
+			return fmt.Errorf("a server's mock is at %d and %d", port(site), port(helper))
+		}
+		// The owner reads this one: no tool's command in it.
+		if _, _, err := ListenMock(true); err == nil || !strings.Contains(err.Error(), "by itself") || strings.Contains(err.Error(), "design stop") {
 			t.Fatal(err)
 		}
-		return out
-	}
 
-	start() // the local mock holds the first place
-	site, helper, err := ListenMock(true)
-	if err != nil || port(site) != first+2 || port(helper) != first+3 {
-		t.Fatal(err, port(site), port(helper))
-	}
-	// The owner reads this one: no tool's command in it.
-	if _, _, err := ListenMock(true); err == nil || !strings.Contains(err.Error(), "by itself") || strings.Contains(err.Error(), "design stop") {
-		t.Fatal(err)
-	}
-
-	f.Design("lead", "stop", "", "", nil)
-	site.Close()
-	helper.Close()
-	site, helper, err = ListenMock(true) // now a server's holds it
-	if err != nil || port(site) != first {
-		t.Fatal(err)
-	}
-	defer site.Close()
-	defer helper.Close()
-	if out := start(); !strings.Contains(out, "http://127.0.0.1:"+strconv.Itoa(first+2)+"/index.html") {
-		t.Fatal(out)
-	}
+		f.Design("lead", "stop", "", "", nil)
+		site.Close()
+		helper.Close()
+		site, helper, err = ListenMock(true) // now a server's holds it
+		if err != nil {
+			return err
+		}
+		defer site.Close()
+		defer helper.Close()
+		if port(site) != first {
+			return fmt.Errorf("after a stop a server's mock is at %d", port(site))
+		}
+		if err := start(first + 2); err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 func TestATeamsSummaryNamesItsMockButNotItsToken(t *testing.T) {

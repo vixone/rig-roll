@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -99,6 +100,10 @@ type Item struct {
 	// (goal.go).
 	Goal   *Goal  `json:"goal,omitempty"`
 	PartOf string `json:"partOf,omitempty"`
+	// Split is what a task keeps of the split of its plan, SplitFrom what
+	// the task of another part was filed with (parts.go).
+	Split     *Split     `json:"split,omitempty"`
+	SplitFrom *SplitFrom `json:"splitFrom,omitempty"`
 	// Of a piece: all that was spent on it, over every try. View is a goal
 	// view on a copy of an archived goal, never saved (goalview.go).
 	PieceSpent float64   `json:"pieceSpent,omitempty"`
@@ -374,6 +379,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		c.Goal = &g
 	}
 	c.NeedTold = append([]string(nil), it.NeedTold...)
+	c.Split = it.Split.clone()
 	c.Decisions = nil
 	for _, d := range it.Decisions {
 		dc := *d
@@ -833,6 +839,7 @@ func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures 
 func (f *Factory) openTask(lane, text, titleText, who string, pictures []string, origin *Origin, mark func(*Item), needs ...string) string {
 	title := titleOf(titleText)
 	id := f.nextID("T")
+	f.nextIDSaved() // a restart before the next save must not give it out twice
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin, Needs: needs}
@@ -1530,6 +1537,9 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.handoverAt(), Lead: r.Name == f.def.Foreman,
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
+	if f.alone() {
+		info.Tools = slices.DeleteFunc(slices.Clone(info.Tools), func(t ToolInfo) bool { return slices.Contains(aloneDrops, t.Name) })
+	}
 	if f.opt.TeamTools {
 		extras := extOf(f.def.Workers[r.Name]).Extras
 		info.Missing, info.Offered = f.extraMissing(extras), f.offeredRows(extras)

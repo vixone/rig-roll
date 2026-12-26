@@ -225,7 +225,7 @@ func (f *Factory) retroPrompt(r Retro, at, notes string) string {
 	b.WriteString(f.retroTeam())
 	b.WriteString("\n## The rules each member has now\n\nThe owner's. Propose no rule that is here already.\n\n")
 	b.WriteString(f.retroRules())
-	b.WriteString(cleanAsk + strings.TrimRight(notes, "\n") + "\n")
+	b.WriteString(f.cleanWords() + strings.TrimRight(notes, "\n") + "\n")
 
 	b.WriteString("\n## Your answer\n\n" +
 		"A few lines of your own if you like, then one block in exactly this form, which rig-roll reads:\n\n" +

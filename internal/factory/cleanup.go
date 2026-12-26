@@ -119,6 +119,18 @@ const cleanAsk = "\n## The notes to clean up\n\n" +
 	"Below are every member's notes, your own included. Which are still needed? Aim at about 10 per member. Worth keeping: how to run and test things, standing wishes of the owner, traps no code shows, and what an open task needs. Not worth keeping: what a finished task changed; git and the decisions log hold that. " +
 	"A long note is cut here and ends in …; team_notes lists it in full.\n\n"
 
+// cleanWords is cleanAsk, for an agent alone in words about its own notes.
+// The caller does not hold f.mu.
+func (f *Factory) cleanWords() string {
+	f.mu.Lock()
+	alone := f.alone()
+	f.mu.Unlock()
+	if !alone {
+		return cleanAsk
+	}
+	return strings.NewReplacer("every member's notes, your own included", "your notes", "about 10 per member", "about 10", "team_notes lists", "note_list lists").Replace(cleanAsk)
+}
+
 const cleanForm = "\n\nnotes is the clean-up, by the seat names above: the ids to remove, and new notes that sum up what is worth keeping from them (at most 4,000 characters each). rig-roll saves a copy of all notes, then removes and adds. A note you do not name stays, and a member you do not name keeps all of them. If nothing is to go, leave notes out."
 
 // salvageRetro reads an answer that does not parse because of its notes: the

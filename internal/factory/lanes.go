@@ -172,7 +172,11 @@ func (f *Factory) stepLane(it *Item, step, stage string, lanes []teamLane) strin
 		if r.Conflict != nil {
 			return keep(LaneMerging)
 		}
-		if s := f.stageOf(stage); s != nil && r.Gate < len(s.Gates) && !f.st.Config.Auto {
+		s := f.stageOf(stage)
+		if s != nil && r.Gate < len(s.Gates) && !f.st.Config.Auto {
+			return LaneLead
+		}
+		if parts, _ := f.partsDue(it, s); parts != nil {
 			return LaneLead
 		}
 		return keep(LaneLead)
