@@ -263,6 +263,14 @@ func (f *Factory) Mirrors() map[string]CrewCard {
 	return out
 }
 
+// PassedOn says whether a card of that team was passed on to this one's
+// owner.
+func (f *Factory) PassedOn(team string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.openCards(), func(c openCard) bool { return c.d.Crew != nil && c.d.Crew.Team == team && c.d.To == "" })
+}
+
 // mirrorOf is the copy of a card, open or not. Call with f.mu held.
 func (f *Factory) mirrorOf(c CrewCard) (*Item, *Decision) {
 	for _, it := range f.items {

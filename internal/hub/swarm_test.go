@@ -270,12 +270,14 @@ type givingTeam struct {
 	a, crew      *factory.Factory
 	id           string
 	split, build pitest.Gate
+	lead         pitest.Gate // holds A's Lead at its turn on a card of the crew
 }
 
 func handGoal(t *testing.T) *givingTeam {
 	t.Helper()
-	g := &givingTeam{t: t, split: pitest.NewGate(t), build: pitest.NewGate(t)}
-	pitest.Use(t, swarmRules(g.split, g.build)...)
+	g := &givingTeam{t: t, split: pitest.NewGate(t), build: pitest.NewGate(t), lead: pitest.NewGate(t)}
+	lead := pitest.Rule{Match: "a team you gave work to", Until: g.lead.File}
+	pitest.Use(t, append([]pitest.Rule{lead}, swarmRules(g.split, g.build)...)...)
 	g.h = swarmHub(t, swarmOptions(t.TempDir()))
 	if _, err := g.h.Create(CreateRequest{Name: "A", Project: repo(t), Template: "workers"}); err != nil {
 		t.Fatal(err)
@@ -310,11 +312,12 @@ func (g *givingTeam) says(words string) {
 func (g *givingTeam) planned() {
 	g.t.Helper()
 	card := fileSplit(g.t, g.crew, g.split)
-	g.says("waits for your answer")
+	g.says("waits on your Lead") // the plan goes to A's Lead; the owner answers it first
 	yes(g.t, g.crew, card)
+	g.lead.Open()
 	atWorkSideBySide(g.t, g.crew)
 	g.says("With Crew as T-1: ")
-	if s := item(g.t, g.a, g.id).Summary; strings.Contains(s, "waits for your answer") {
+	if s := item(g.t, g.a, g.id).Summary; strings.Contains(s, "waits on your Lead") {
 		g.t.Errorf("after the Yes A's task says %q", s)
 	}
 }

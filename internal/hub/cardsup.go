@@ -42,6 +42,14 @@ func (h *Hub) parentsOf(f *factory.Factory) factory.Parents {
 	return p
 }
 
+// tellParents gives a team the parents it has now, without waiting for the
+// next round.
+func (h *Hub) tellParents(id string) {
+	if f := h.Factory(id); f != nil && !f.Held() {
+		f.SetParents(h.parentsOf(f))
+	}
+}
+
 // cardsUp puts each card that waits on a parent in front of that parent's
 // Lead, or gives it to the owner when the parent cannot take it, and closes
 // the copies of cards that were settled where they were asked.
@@ -50,9 +58,7 @@ func (h *Hub) cardsUp(teams []*factory.Factory) {
 		if h.ctx.Err() != nil {
 			return // closing: a team that shuts is not one that is gone
 		}
-		if !f.Held() {
-			f.SetParents(h.parentsOf(f))
-		}
+		h.tellParents(f.ID)
 	}
 	for _, f := range teams {
 		if f.Held() {

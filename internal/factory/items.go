@@ -242,6 +242,7 @@ type ItemSummary struct {
 	// Wait is "lead" when the item's open card waits on the Lead, "parent"
 	// when on another team's.
 	Wait string `json:"wait,omitempty"`
+	Up   string `json:"up,omitempty"` // that team's name
 	// Queue is the task's place in line, from 1; 0 when it is not waiting.
 	Queue int `json:"queue,omitempty"`
 	// Phase, Place and PlaceText say where an open task stands, in the
@@ -280,7 +281,7 @@ func (it *Item) summary() *ItemSummary {
 	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended, Schedule: it.Schedule}
 	if d := it.pending(); d != nil && d.To != "" && it.ownerPending() == nil {
 		// Only when no card waits on the owner: "Waiting on you" wins.
-		s.Wait = d.To
+		s.Wait, s.Up = d.To, d.Up
 	}
 	return s
 }

@@ -186,6 +186,12 @@ The merge card shows the files the branch changed, with their diffs, and the res
 - **Handing work to a team.** Pick *What the Lead hands over* when you link two teams whose folders are clones of one repository. Such a link passes nothing by itself: say "pass T-5 and T-8 to the crew" or "give this goal to the crew", and the Lead hands them over. The task stays on your Board and says how far it is over there. When the other team is done, its work comes back to your team, which reviews, checks and asks you to merge it. You can take a task back at any time.
 - **A crew.** To have a second team on the same project, press *Make a crew* on a team's card, or in *New factory*, and pick a template and a name. rig-roll clones the project's last commit into `~/rig-roll-projects`, makes the team there with the same check command and links the two so that you can hand work over. Changes not committed and files git ignores are not in the clone. The crew has its own daily limit, and both teams share one model sign-in, so together they reach its usage limit sooner. The project must be a git repository on this computer. Removing a crew keeps its clone on disk.
 
+### Cards of a team that was given work
+
+A card about work your Lead handed to a linked team, and every card of a crew, goes to your Lead instead of you: it is not sent to your phone and not counted in *Waiting on you*. Your Lead answers it, also a plan, a higher spending cap or the daily limit, within what you said about the work, and the card there says so. You can still open that team and answer the card first.
+
+Some things your Lead can refuse or pass on to you, but not approve: links, a git address, deleting branches that were never merged, installing something or adding a skill from the internet, and removing a team. A card your Lead passes on reaches you once, as a card of your own team. If your team cannot take a card (it was removed, is held, or the link is gone), the card comes to you.
+
 ### A swarm crew
 
 A swarm crew takes one big goal. Its Lead cuts it into pieces that do not edit the same files, up to ten Workers build the pieces side by side, and a Reviewer reads the whole result once. It has been tried only with a stand-in model, not yet with a real one.
@@ -195,7 +201,7 @@ A swarm crew takes one big goal. Its Lead cuts it into pieces that do not edit t
 - **The cards you answer.** First the plan card: the pieces, how many Workers run at once (6) and a spending cap ($100), and you can change both numbers. Nothing is built before your Yes. At the end one merge card. In between a card asks only when something is stuck: many pieces in trouble, the cap reached, or a result that is still not clean.
 - **What it costs.** Six Workers cost about $40 an hour at list prices with Claude Sonnet. The crew's daily limit starts at $150, because the usual $10 would stop it in about 15 minutes. *Settings* changes it.
 - **Stopping.** *Stop goal* on the goal stops every unfinished piece and keeps the work; *Continue* goes on.
-- **Linked to your team.** On your team's card press *Make a crew* and pick *Swarm crew*. Then tell your Lead "give this goal to the crew". Your Lead's hand-over asks you first, and the plan card asks you in the crew; your task says when a card waits there. There is no merge card in the crew: the finished work comes back to your team as one branch, which your team reviews, checks and asks you to merge. To stop it, take the task back.
+- **Linked to your team.** On your team's card press *Make a crew* and pick *Swarm crew*. Then tell your Lead "give this goal to the crew". Your Lead's hand-over asks you first. The crew's cards, the plan card first, then go to your Lead, not to you ([more](#cards-of-a-team-that-was-given-work)). There is no merge card in the crew: the finished work comes back to your team as one branch, which your team reviews, checks and asks you to merge. To stop it, take the task back.
 
 ### Schedules
 
@@ -365,7 +371,7 @@ The bot's menu lists its commands, which rig-roll answers itself, without a turn
 
 When a task you added with `/task` ends, its short report comes to your phone. In the Phone window you can have the reports of all tasks, or of none. A schedule (Settings > Schedules) has a switch *Send me the result*: the whole result of each task it opens comes to your phone, in several messages when it is long, and it tells you when a run failed or waits for you.
 
-Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
+Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you, and a [card of a team that was given work](#cards-of-a-team-that-was-given-work) only once your Lead passes it on. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
 
 The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other, so also your tasks, the reports, the results and the Lead's files. Give each rig-roll a bot of its own: two on one bot get in each other's way.
 
