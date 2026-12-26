@@ -51,7 +51,7 @@ func TestACrewsProgressAndStandstillShowOnTheHandedTask(t *testing.T) {
 		{Match: "a team you gave work to", Until: lead.File},
 	}, swarmRules(split, build)...)...)
 	home := t.TempDir()
-	g := &givingTeam{t: t, split: split, build: build, lead: lead, log: log, h: swarmHub(t, swarmOptions(home))}
+	g := &givingTeam{t: t, split: split, build: build, lead: lead, log: log, h: startHub(t, swarmOptions(home))}
 	if _, err := g.h.Create(CreateRequest{Name: "A", Project: repo(t), Template: "workers"}); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestACrewsProgressAndStandstillShowOnTheHandedTask(t *testing.T) {
 
 	// A restart tells nothing twice.
 	g.h.Close()
-	g.h = swarmHub(t, swarmOptions(home))
+	g.h = startHub(t, swarmOptions(home))
 	g.a, g.crew = g.h.Factory("a"), g.h.Factory("crew")
 	g.crew.LookForStill(time.Now())
 	g.crew.LookForStill(time.Now().Add(2 * time.Hour))

@@ -24,12 +24,7 @@ func crewOwner(t *testing.T, project string, rules ...pitest.Rule) (*Hub, string
 	opt.Order = []string{"workers", "research"}
 	opt.Templates["research"] = fs.FS(os.DirFS("../../templates/research"))
 	opt.Projects = filepath.Join(t.TempDir(), "projects")
-	h, err := New(opt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	h.Start()
+	h := startHub(t, opt)
 	if _, err := h.Create(CreateRequest{Name: "A", Project: project}); err != nil {
 		t.Fatal(err)
 	}

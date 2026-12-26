@@ -44,6 +44,8 @@ type Standing struct {
 	Running, Waiting, Cards []string
 	Spent, Limit            float64 // today's, in USD; no limit is 0
 	Held                    bool
+	// Paused is the pause's line, "" for none (pause.go).
+	Paused string
 }
 
 // News is a task that ended, or a scheduled one that waits on the owner.
@@ -202,6 +204,9 @@ func (b *Bridge) standing(teams []Team, chosen teamKey) string {
 		}
 		lines = append(lines, fmt.Sprintf("%s: %s running, %s on you", name,
 			count(len(s.Running), "task", "tasks"), count(len(s.Cards), "card waits", "cards wait")))
+		if s.Paused != "" {
+			lines[len(lines)-1] += ". " + s.Paused
+		}
 		if !this {
 			continue
 		}
@@ -261,6 +266,9 @@ func (b *Bridge) collectNews() {
 					from = keyOf(t)
 				}
 				b.put(from, newsText(n))
+				if n.Item == "pause" && n.How == "paused" {
+					b.buttons([]Button{{"Resume", resumeData + n.Team}})
+				}
 			}
 			b.st.Took = append(b.st.Took, key)
 			if i := len(b.st.Took) - keptRefs; i > 0 {
@@ -290,6 +298,9 @@ var howWords = map[string]string{
 // newsText is the message of a piece of news: the whole result for a schedule
 // that sends it, else the short report.
 func newsText(n News) string {
+	if n.Item == "pause" {
+		return n.TeamName + ": " + n.Report
+	}
 	if !n.Send {
 		return strings.TrimSpace(n.TeamName + ": " + n.Task + "\n" + howWords[n.How] + "\n\n" + n.Report)
 	}

@@ -138,6 +138,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/items/{item}", s.item)
 	m.HandleFunc("GET /api/f/{id}/events", s.events)
 	m.HandleFunc("POST /api/f/{id}/say", s.say)
+	m.HandleFunc("POST /api/f/{id}/pause", s.pauseTeam) // pause.go
+	m.HandleFunc("POST /api/f/{id}/resume", s.resumeTeam)
 	m.HandleFunc("POST /api/f/{id}/stop", s.stop)
 	m.HandleFunc("POST /api/f/{id}/decisions/{d}", s.answer)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.itemState)

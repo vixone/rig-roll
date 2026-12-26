@@ -1,7 +1,6 @@
 package web
 
 import (
-	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,13 +16,8 @@ func TestARefusedFolderCanStillBeLookedInto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Hub: h, Token: "secret"}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	t.Cleanup(func() { ts.Close(); h.Close() })
-	e := &env{t: t, ts: ts, host: s.Host, hub: h, srv: s}
+	t.Cleanup(h.Close)
+	e := serve(t, &Server{Hub: h, Token: "secret"})
 
 	above := filepath.Dir(kept)
 	got := e.folders(above, true)

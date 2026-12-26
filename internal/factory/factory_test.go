@@ -2,31 +2,19 @@ package factory
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"rigroll/internal/gittest"
 	"rigroll/internal/pirun/pitest"
-	"rigroll/internal/worktree"
 )
 
 func TestMain(m *testing.M) { pitest.Main(m) }
 
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
-	cmd.Dir = dir
-	cmd.Env = append(worktree.Env(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+// git is the shared helper under the name the tests use.
+var git = gittest.Run
 
 // project makes a git project with a factory definition in .rig-roll/factory.
 func project(t *testing.T, blueprint string, workers ...string) string {
@@ -63,16 +51,10 @@ func open(t *testing.T, dir string) *Factory {
 	return f
 }
 
+// A wait that runs out of time also says where the run stood.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(25 * time.Second)
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("timed out waiting for %s\n%s", what, whereStood())
+	pitest.Wait(t, what, cond, whereStood)
 }
 
 func item(t *testing.T, f *Factory, id string) *Item {

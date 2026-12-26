@@ -1338,6 +1338,7 @@ func (f *Factory) watchLoop() {
 			f.tickSchedules()
 		}
 		f.mu.Unlock()
+		f.pauseDue()
 		f.watchMerging()
 		f.watchLong()
 		f.wakeEngine() // a wait for a clashed task may be over (clashhold.go)

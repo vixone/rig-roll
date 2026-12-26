@@ -174,12 +174,7 @@ func TestAMessageToAHeldTeamSaysWhy(t *testing.T) {
 	if _, err := factory.SetHeld(bDir, true); err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(crewOptions(home))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	h.Start()
+	h = startHub(t, crewOptions(home))
 	a = h.Factory("a")
 	wordsRefused(t, h, a, "lead", "B", id, "B is held.")
 }
@@ -208,12 +203,7 @@ func TestMessagesSurviveARestartAndComeOnceInOrder(t *testing.T) {
 	reopen := func() {
 		t.Helper()
 		h.Close()
-		var err error
-		if h, err = New(crewOptions(home)); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(h.Close)
-		h.Start()
+		h = startHub(t, crewOptions(home))
 		a, b = h.Factory("a"), h.Factory("b")
 	}
 	b.TellLead("Say when you are ready")

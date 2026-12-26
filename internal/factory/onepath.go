@@ -28,6 +28,7 @@ func (f *Factory) stopMember(name, note string) error {
 		if !m.runsOrOpens() {
 			continue
 		}
+		f.forgetPaused(m.Copy)
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: note})
 		if err := m.stop(); err != nil && first == nil {
 			first = err

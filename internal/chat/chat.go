@@ -138,6 +138,8 @@ type Teams interface {
 	// tells the page that something did.
 	Subscribe() (chan struct{}, func())
 	Changed()
+	// ResumeTeam ends a team's pause and says what goes on (pause.go).
+	ResumeTeam(team string) (string, error)
 	// AddTask puts a task with these words in line, once per ref, and
 	// gives its number (tasks.go).
 	AddTask(team, text, ref string) (string, error)
@@ -653,6 +655,10 @@ func (b *Bridge) handOver() {
 		}
 	}
 	said, took := b.deliver(p, pictures, left)
+	var buttons []Button // asked before b.mu: the teams are
+	if p.Kind == "status" {
+		buttons = b.resumeButtons()
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.st.Pending != p {
@@ -668,6 +674,7 @@ func (b *Bridge) handOver() {
 			said += "\n\n" + p.quoted()
 		}
 		b.put(p.teamKey, said)
+		b.buttons(buttons)
 		if p.Question != 0 {
 			b.st.Out[n].Edit = p.Question
 		}

@@ -361,7 +361,15 @@ func TestTeamsWithOneNameAreAskedByTheirID(t *testing.T) {
 func TestAPinnedOrRepliedTeamThatWasRemovedIsSaid(t *testing.T) {
 	r := newRig(t, "Shop", "Books", "Cafe")
 	r.pair()
-	r.say("/team shop")
+	if w := r.sent(1)[0]; !strings.Contains(w, "1. Shop") || !strings.Contains(w, "2. Books") {
+		t.Fatalf("welcome: %q", w)
+	}
+	if got := r.say("/team shop"); got != "Pinned Shop: what you write goes to its Lead. /unpin lets it go." {
+		t.Fatalf("got %q", got)
+	}
+	if st := r.b.Status(); st.Team != "Shop" || st.Teams != 3 {
+		t.Fatalf("status: %+v", st)
+	}
 	r.say("Shop: one")
 	confirmation := r.last().ID
 	r.said("shop: one")
@@ -372,6 +380,9 @@ func TestAPinnedOrRepliedTeamThatWasRemovedIsSaid(t *testing.T) {
 	has(t, got, "came from was removed", "Which team?")
 	got = r.say("three")
 	has(t, got, "pinned was removed", "Which team?")
+	if q := r.last(); !slices.Equal(q.Labels, []string{"Books", "Cafe"}) {
+		t.Fatalf("buttons: %q", q.Labels)
+	}
 	if st := r.b.Status(); st.Team != "" {
 		t.Fatalf("status: %+v", st)
 	}

@@ -29,19 +29,21 @@ type openCall struct {
 	end chan bool
 }
 
-// SetHold starts a restart's hold, or ends it and lets the members go on.
+// SetHold starts a restart's hold, or ends it and lets the members go on. A
+// pause (pause.go) keeps them waiting.
 func (f *Factory) SetHold(on bool) {
 	f.mu.Lock()
-	if (f.hold != nil) == on || f.shut {
+	if f.restarting == on || f.shut {
 		f.mu.Unlock()
 		return
 	}
+	f.restarting = on
 	if on {
-		f.hold = make(chan struct{})
+		f.openHold()
 		f.drain = true
 		for _, m := range f.members {
 			m.mu.Lock()
-			m.held = false
+			m.held = m.held && f.st.Pause != nil
 			m.mu.Unlock()
 		}
 		f.scaleLogLine("", "rig-roll restarts soon: no new stage, check or merge starts. Once those running have ended, each member finishes the command it is in and waits.")
@@ -50,16 +52,18 @@ func (f *Factory) SetHold(on bool) {
 		f.changed()
 		return
 	}
-	close(f.hold)
-	f.hold, f.holdMembers = nil, false
+	f.holdMembers = false
+	f.closeHold()
 	var freed []*Member
-	for _, m := range f.members {
-		m.mu.Lock()
-		if m.held {
-			m.held = false
-			freed = append(freed, m)
+	if f.st.Pause == nil {
+		for _, m := range f.members {
+			m.mu.Lock()
+			if m.held {
+				m.held = false
+				freed = append(freed, m)
+			}
+			m.mu.Unlock()
 		}
-		m.mu.Unlock()
 	}
 	f.mu.Unlock()
 	for _, m := range freed {
@@ -73,7 +77,7 @@ func (f *Factory) SetHold(on bool) {
 func (f *Factory) HoldMembers() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.holdMembers = f.hold != nil
+	f.holdMembers = f.restarting // a pause opens f.hold too
 }
 
 // HoldsMembers says whether that step was taken.
@@ -98,8 +102,16 @@ func (f *Factory) CheckOrMerge() bool {
 	return false
 }
 
-// heldInfo names the role's copies that wait for the restart, the Lead's
-// second session too. Call with f.mu held.
+// heldWords is what a held copy says it waits for. Call with f.mu held.
+func (f *Factory) heldWords() string {
+	if f.st.Pause != nil {
+		return heldPaused
+	}
+	return restartWaits
+}
+
+// heldInfo names the role's copies that wait for the restart or the pause,
+// the Lead's second session too. Call with f.mu held.
 func (f *Factory) heldInfo(info *MemberInfo, r *Role) {
 	working := 0
 	for _, m := range f.members {
@@ -116,26 +128,30 @@ func (f *Factory) heldInfo(info *MemberInfo, r *Role) {
 		m.mu.Unlock()
 	}
 	if len(info.Held) > 0 && len(info.Held) == working {
-		info.StatusText = restartWaits
+		info.StatusText = f.heldWords()
 	}
 }
 
 // Hold answers a member's question before a command or a model call: "wait"
-// while a restart holds it, else "go". A handover note written in idle time
-// is not held.
+// while a restart or a pause holds it, else "go". A restart does not hold a
+// handover note written in idle time.
 func (f *Factory) Hold(copyName string) string {
 	m := f.Member(copyName)
 	if m == nil {
 		return "go"
 	}
 	f.mu.Lock()
+	paused := f.st.Pause != nil && !f.leadAnswers(m)
 	on := f.holdMembers
-	f.mu.Unlock()
 	m.mu.Lock()
 	was := m.held
-	m.held = on && !m.idleNote
+	m.held = on && !m.idleNote || paused
 	held := m.held
 	m.mu.Unlock()
+	if paused {
+		f.pauseHeld(m)
+	}
+	f.mu.Unlock()
 	if held != was {
 		f.emitMember(m) // the page says so
 	}
@@ -207,8 +223,8 @@ func (f *Factory) AtWork() (what []string, merging bool) {
 }
 
 // lockCheck takes the check worktree for id's check and counts it as
-// running, once no restart holds the team. A check that is part of a merge
-// under way gets through: the restart waits for that merge. A held check
+// running, once no restart or pause holds the team. A check that is part of a
+// merge under way gets through: a restart waits for that merge. A held check
 // leaves the worktree free meanwhile. It reports false, with nothing taken,
 // when the team closes first: the check runs after the restart. It reports
 // false too for a review's check c that was dropped while it waited.
@@ -248,13 +264,16 @@ func (f *Factory) lockCheck(id string, merge bool, c ...*reviewCheck) bool {
 	}
 }
 
-// mergeHeld says whether a merge's Yes waits for the restart. Call with
-// f.mu held.
+// mergeHeld says whether a merge's Yes waits for the restart or the pause.
+// Call with f.mu held.
 func (f *Factory) mergeHeld(it *Item, d *Decision) bool {
 	if f.hold == nil || d.Answer != "yes" {
 		return false
 	}
 	it.Summary = drainWait + " the merge runs after it."
+	if f.st.Pause != nil {
+		it.Summary = pauseWait + " the merge runs after Resume."
+	}
 	f.saveItem(it)
 	return true
 }

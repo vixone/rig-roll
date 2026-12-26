@@ -5,7 +5,6 @@ package web
 import (
 	"encoding/json"
 	"io/fs"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,13 +22,8 @@ func TestMakingACrewOverHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Hub: h, Token: "secret"}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	e := &env{t: t, ts: ts, host: s.Host, hub: h, srv: s}
-	t.Cleanup(func() { ts.Close(); h.Close() })
+	t.Cleanup(h.Close)
+	e := serve(t, &Server{Hub: h, Token: "secret"})
 	if resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": "App", "project": e.project(), "template": "workers"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("create: %d %s", resp.StatusCode, b)
 	}

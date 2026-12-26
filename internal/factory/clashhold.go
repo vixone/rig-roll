@@ -285,6 +285,7 @@ func (f *Factory) newerBase(it *Item, impl *ofs.Stage) bool {
 	}
 	c.Earlier, c.Files = c.allFiles(), files
 	c.Before, c.Head, c.Phase, c.Problem = before, tip, "build", ""
+	c.Solved = false // or the merge step would meet this clash again (syncBase)
 	it.Run.clashed()
 	note("%s moved on while the clash was fixed, and merging the newer %s into the task's branch conflicts in %s. Sending it back to %s. This does not count as a try.", c.Target, c.Target, fileList(files), f.heldName(it, impl))
 	f.advance(it, "work", impl.Name)

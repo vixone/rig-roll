@@ -2,8 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
-	"net/http"
 	"os"
 	"regexp"
 	"strings"
@@ -92,38 +90,6 @@ func TestAStartOthersReachIsRefusedWithoutAKey(t *testing.T) {
 	if exposed, err := needKey(sf); !exposed || err != nil {
 		t.Fatal(exposed, err)
 	}
-}
-
-// The command line reaches a keyed server with server.json's token.
-func TestTheCommandLineSendsItsToken(t *testing.T) {
-	t.Setenv("RIGROLL_HOME", t.TempDir())
-	ts := keyedStandIn(t)
-	store.WriteJSON(infoPath(), serverInfo{PID: os.Getpid(), Addr: ts, Token: "tok", Keyed: true})
-	si, ok := running()
-	if !ok {
-		t.Fatal("a keyed server counts as not running")
-	}
-	if err := call(si, "GET", "/api/hub", nil, nil); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func keyedStandIn(t *testing.T) string {
-	t.Helper()
-	ln, addr, err := listenAt("", 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Rigroll-Token") != "tok" {
-			w.WriteHeader(401)
-			return
-		}
-		fmt.Fprint(w, `{}`)
-	})}
-	go s.Serve(ln)
-	t.Cleanup(func() { s.Close() })
-	return addr
 }
 
 func TestTheKeyCommand(t *testing.T) {

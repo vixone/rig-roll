@@ -89,11 +89,7 @@ func twoComputers(t *testing.T, rules ...pitest.Rule) *farPair {
 	)
 	laptop, la, lb := twoFactories(t, false, rules...)
 	pitest.Use(t, rules...)
-	server, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(server.Close)
+	server, _ := newHub(t)
 	for _, name := range []string{"A", "B"} {
 		dir := defined(t, false)
 		os.WriteFile(filepath.Join(dir, ".env"), []byte("SECRET=1"), 0o600)
@@ -211,12 +207,7 @@ func TestServerWorkWaitsThroughAServerRestart(t *testing.T) {
 	p.finish(p.sa, "T-1")
 
 	p.serve.Close()
-	h, err := New(Options{Home: p.serve.opt.Home})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	h.Start()
+	h := startHub(t, Options{Home: p.serve.opt.Home})
 	p.serve, p.sa, p.sb = h, h.Factory("a"), h.Factory("b")
 
 	p.w.set(func() { p.w.server, p.w.cut = h, false })
@@ -240,12 +231,7 @@ func TestLaptopWorkReachesTheServerOnce(t *testing.T) {
 
 	// A restart of the laptop's rig-roll, with the work waiting.
 	p.laptop.Close()
-	h, err := New(Options{Home: p.laptop.opt.Home})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	h.Start()
+	h := startHub(t, Options{Home: p.laptop.opt.Home})
 	p.laptop, p.la = h, h.Factory("a")
 	h.SetFar(p.w)
 
