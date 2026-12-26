@@ -93,6 +93,25 @@ At the end of a task each criterion is judged: rig-roll asks you to judge each f
 
 const aloneCanDo = "\n## What you can do\n\nThe owner sets the team up on the page: its settings, money and spending, seats, links to other teams, skills and extras; say so when asked for one of these. With your tools you do the rest of what the owner can do with tasks and cards. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\nMerges go through rig-roll's merge card, and Yes on a merge card is the owner's (you may say No or Other). Do not ask twice for something that waits on the owner's approval.\n"
 
+// alonePairs are the phrases of the Lead's text that an agent alone reads
+// otherwise, each before its new words (promptsonce_test.go finds them).
+var alonePairs = []string{
+	"the next member, or the Lead, gets exactly that message", "rig-roll keeps exactly that message",
+	"; another member of the team makes the changes", "",
+	": another member of the team makes the changes", "",
+	" the Lead can ask for it with extra_install (extra design).", " Say so when a mock is asked for.",
+	"; the Lead can ask for it with extra_install (extra design).", ".",
+	"a member's Tools and skills page", "the Tools and skills page",
+	"Tell the owner and the team which", "Tell the owner which",
+	"(card_answer)", "(team_card)",
+	"As the Lead, rig-roll", "rig-roll",
+	"and every member has them on PATH", "and they stay on PATH",
+	"so a copy in your home folder does not take", "so what is in your home folder does not take",
+	"## Working with the team", "## Your tasks",
+	"ask the Lead or the owner", "ask the owner",
+	"; take in what members marked under \"For the decisions log:\" in their hand-overs.", ".",
+}
+
 // aloneText turns what rig-roll writes after the worker's own prompt for a
 // Lead into the text for an agent alone. The worker's prompt and its
 // handover note are not passed in. Call with f.mu held.
@@ -119,22 +138,7 @@ func (f *Factory) aloneText(m *Member, text string) string {
 		pairs = append(pairs, ", "+strings.Join(WebToolNames, ", "), "")
 	}
 	text = strings.Join(out, "\n\n")
-	s := strings.NewReplacer(append(pairs,
-		"the next member, or the Lead, gets exactly that message", "rig-roll keeps exactly that message",
-		"; another member of the team makes the changes", "",
-		": another member of the team makes the changes", "",
-		" the Lead can ask for it with extra_install (extra design).", " Say so when a mock is asked for.",
-		"; the Lead can ask for it with extra_install (extra design).", ".",
-		"a member's Tools and skills page", "the Tools and skills page",
-		"Tell the owner and the team which", "Tell the owner which",
-		"(card_answer)", "(team_card)",
-		"As the Lead, rig-roll", "rig-roll",
-		"and every member has them on PATH", "and they stay on PATH",
-		"so a copy in your home folder does not take", "so what is in your home folder does not take",
-		"## Working with the team", "## Your tasks",
-		"ask the Lead or the owner", "ask the owner",
-		"; take in what members marked under \"For the decisions log:\" in their hand-overs.", ".",
-	)...).Replace(text)
+	s := strings.NewReplacer(append(pairs, alonePairs...)...).Replace(text)
 	if i := strings.Index(s, "\n## What you can do\n"); i >= 0 {
 		s = s[:i] + aloneCanDo
 	}
