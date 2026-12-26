@@ -220,7 +220,7 @@ func TestAddingASkillCutsNoTurn(t *testing.T) {
 // task's worktree is taken from the folder the member is in, and what Pi
 // finds by itself is not taken up.
 func TestTheSkillsOfTodayStay(t *testing.T) {
-	writing, _ := fakeOwnerPi(t, true, false)
+	fakeOwnerPi(t, true, false)
 	dir, home := webTeam(t), t.TempDir()
 	found := t.TempDir()
 	put := func(p string) string {
@@ -236,7 +236,7 @@ func TestTheSkillsOfTodayStay(t *testing.T) {
 		"house": filepath.Join(dir, ".rig-roll", "tasks", "T-7", "sk", "house", "SKILL.md")}
 	if err := store.WriteJSON(filepath.Join(dir, ".rig-roll", "state.json"), map[string]any{"format": FileFormat, "switchesInFolder": true, "members": map[string]any{
 		"builder": map[string]any{"worker": "builder", "toolsOff": []string{"rigs", "write"}, "skills": own, "tools": []ToolInfo{{Name: "write"}}},
-		"lead":    map[string]any{"worker": "lead", "skills": map[string]string{"writing-for-agents": writing + "/SKILL.md", "notes": notes}}}}); err != nil {
+		"lead":    map[string]any{"worker": "lead", "skills": map[string]string{"notes": notes}}}}); err != nil {
 		t.Fatal(err)
 	}
 	pitest.Use(t)

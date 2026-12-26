@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -49,7 +48,7 @@ func (f *Factory) resultOf(it *Item) *Result {
 			r.Check = "passed"
 		}
 	}
-	r.Merged = it.Ended == EndMerged || it.Ended == "" && strings.HasPrefix(it.Summary, "Merged into")
+	r.Merged = it.Ended == EndMerged
 	return r
 }
 

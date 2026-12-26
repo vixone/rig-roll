@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 
@@ -64,12 +63,8 @@ type memberSkill struct {
 	added             *AddedSkill
 }
 
-const (
-	// taskWriting is the built-in skill of the extra "writing".
-	taskWriting = "task-writing"
-	// oldWriting is the owner's skill that extra brought until T-181.
-	oldWriting = "writing-for-agents"
-)
+// taskWriting is the built-in skill of the extra "writing".
+const taskWriting = "task-writing"
 
 // builtinFolder is where a built-in skill is written for Pi to load.
 func (f *Factory) builtinFolder(name string) string {
@@ -84,24 +79,6 @@ func (f *Factory) writeBuiltinSkills() error {
 		return err
 	}
 	return store.WriteFile(filepath.Join(f.builtinFolder(taskWriting), "SKILL.md"), text)
-}
-
-// dropOldWriting moves a seat with the extra "writing" from the owner's
-// writing-for-agents to task-writing: switched off stays off, and the copy its
-// Pi had found is forgotten. One the owner added himself stays as it is.
-func (f *Factory) dropOldWriting() {
-	for role, ms := range f.st.Members {
-		if !f.opt.TeamTools || !contains(extOf(f.def.Workers[role]).Extras, "writing") ||
-			slices.ContainsFunc(f.st.AddedSkills, func(a *AddedSkill) bool { return a.Name == oldWriting && contains(a.Roles, role) }) {
-			continue
-		}
-		delete(ms.Skills, oldWriting)
-		for i, t := range ms.ToolsOff {
-			if strings.TrimPrefix(t, "skill:") == oldWriting {
-				ms.ToolsOff[i] = "skill:" + taskWriting
-			}
-		}
-	}
 }
 
 // addSkill puts a skill that was not added from the internet in Settings' rows.

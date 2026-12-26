@@ -389,7 +389,7 @@ func (f *Factory) settle(s *Schedule) bool {
 	it := f.find(s.Last)
 	switch {
 	case it == nil:
-	case it.Lane == LaneDone && it.Ended != EndClosed && it.Ended != EndRefused && it.Ended != EndNotMerged:
+	case it.Lane == LaneDone && it.Ended != EndClosed && it.Ended != EndNotMerged:
 		if len(s.Failed) > 0 {
 			s.Failed = nil
 			return true
@@ -516,7 +516,7 @@ func (f *Factory) viewSchedule(s *Schedule) ScheduleView {
 		switch {
 		case it.Lane == LaneDone && it.Ended == EndClosed:
 			r.How = "closed"
-		case it.Lane == LaneDone && (it.Ended == EndRefused || it.Ended == EndNotMerged):
+		case it.Lane == LaneDone && it.Ended == EndNotMerged:
 			r.How = "done, not merged"
 		case it.Lane == LaneDone:
 			r.How = "done"

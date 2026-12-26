@@ -329,9 +329,6 @@ func (f *Factory) loadItems() error {
 			}
 			continue // the owner gets a card (offerDamaged)
 		}
-		if it.Ended == "" {
-			it.Ended = endedOf(it)
-		}
 		if it.Checking {
 			// Nothing runs while the team opens: the hub stopped before the
 			// recheck could clear its flag. Mark the card and save it, so a
