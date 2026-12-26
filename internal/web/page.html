@@ -171,8 +171,6 @@ button.sb-grp:hover{color:var(--ink)}
 .tm-row{display:flex;align-items:center;gap:9px;box-sizing:border-box;width:100%;min-height:36px;padding:4px 8px;border:0;border-radius:7px;background:transparent;text-align:left;color:var(--ink)}
 .tm-row:hover{background:var(--hover)}.tm-row[aria-pressed=true]{background:var(--lit)}
 .tm-row .st{margin-left:auto;font-size:12px;color:var(--mute);text-align:right}
-.tm-box{border:1px solid var(--line2);border-radius:8px;background:var(--card)}
-.steps-live{list-style:none;margin:0;padding:9px 12px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--soft)}
 .tm-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:12px 8px 0;border-top:1px solid var(--line);color:var(--mute)}
 .tm-foot>div{display:flex;justify-content:space-between;gap:8px}
 .tm-parts{display:flex;flex-direction:column;gap:1px}.tm-parts h2{display:flex;justify-content:space-between;padding:0 8px 4px}
@@ -255,7 +253,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 @media (max-width: 1475px){
 .fgrid.withteam{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"head" "team" "body"}
 .tm{flex-direction:row;align-items:center;gap:6px;padding:6px 16px;border-left:0;border-bottom:1px solid var(--line);overflow-x:auto}
-.tm h2,.tm-box,.tm-foot,.tm-parts{display:none}
+.tm h2,.tm-foot,.tm-parts{display:none}
 .tm-who{display:flex;flex-direction:row-reverse;align-items:center;gap:6px}
 .tm-list{flex-direction:row;gap:4px}.tm-row{white-space:nowrap}.tm-row .st{margin-left:0}
 }
@@ -3176,28 +3174,6 @@ function seatRow(m, c, i) {
     h('span', { class: 'ellip', style: 'min-width: 0' + (quiet(m) ? '; color: var(--mute)' : '') }, c && several ? c.displayName : m.displayName, m.pin && i === 0 ? h('span', { style: 'color: var(--mute)' }, ' · fixed') : null),
     h('span', { class: 'st' + (mono ? ' mono' : ''), style: 'color: ' + colour }, word)));
 }
-// liveSeat is whose steps the Live box shows: the copy on the open task,
-// else one that works, but not the one whose chat is open.
-function liveSeat() {
-  const at = [];
-  members().forEach((m) => (m.copies || []).forEach((c) => { if (c.status === 'working') at.push({ mem: m, copy: c }); }));
-  const open = S.mode === 'tasks' ? curOpenId() : '';
-  return at.find((x) => x.copy.task && x.copy.task === open) || at.find((x) => S.mode !== 'chat' || x.mem.name !== S.m) || null;
-}
-function liveBox() {
-  const L = liveSeat();
-  if (!L) return null;
-  const several = (L.mem.copies || []).length > 1, c = L.mem.context || {};
-  const steps = (S.feeds[L.mem.name] || []).filter((e) => (e.k === 'tool' || e.k === 'said') && (!e.copy || e.copy === L.copy.name)).slice(-4);
-  const line = (e) => e.k === 'tool' ? e.tool + ' ' + (e.text || '') : (e.text || '').replace(/\s+/g, ' ');
-  return h('section', { class: 'tm-box', id: 'live-box', 'aria-label': 'Live: ' + L.copy.displayName },
-    h('div', { style: 'display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line)' },
-      h('h2', { class: 'ellip', style: 'color: var(--ink)' }, 'Live · ', h('span', { style: 'color: ' + memberLook(L.mem).color }, L.copy.displayName)),
-      c.window && !several ? h('span', { class: 'mono', style: 'margin-left: auto; flex: none; font-size: 11px; color: var(--mute)' }, tokensText(c.tokens) + ' / ' + tokensText(c.window)) : null),
-    steps.length ? h('ol', { class: 'steps-live mono' }, steps.map((e) => h('li', { class: 'ellip', title: line(e).slice(0, 400) }, e.k === 'tool' && !e.done ? h('span', { class: 'live', style: 'color: var(--ok)' }, '● ') : null, line(e).slice(0, 120))))
-      : h('p', { style: 'margin: 0; padding: 9px 12px; font-size: 12px; color: var(--mute)' }, L.copy.statusText || 'At work.'),
-    h('div', { style: 'padding: 0 12px 10px; font-size: 12px' }, h('button', { class: 'lnk', type: 'button', onclick: () => pickMember(L.mem.name, several ? L.copy.name : undefined) }, 'Open ' + L.copy.displayName + "'s chat")));
-}
 // seatParts lists what the open member made: a member's own parts of tasks,
 // which the Lead's list does not hold.
 const PARTS_SHOWN = 6;
@@ -3221,7 +3197,6 @@ function teamPane(mem) {
         h('button', { class: 'sb-icon', id: 'open-models', type: 'button', 'aria-label': 'Models and copies', title: 'Models and copies of the team', onclick: () => openSettings('members') }, icon(I.chip, 15, { sw: '1.8' }))),
       h('ul', { class: 'tm-list' }, ms.map((m) => (m.copies || []).length > 1 ? m.copies.map((c, i) => seatRow(m, c, i)) : seatRow(m, (m.copies || [])[0], 0)))),
     S.mode === 'chat' || (mem && !mem.lead) ? seatParts(mem) : null,
-    liveBox(),
     h('div', { class: 'tm-foot' }, h('div', null, h('span', null, git ? 'Merged today' : 'Done today'), h('span', { class: 'mono', style: 'color: var(--ink)' }, String(doneToday(ended))))));
 }
 function viewFactory() {
