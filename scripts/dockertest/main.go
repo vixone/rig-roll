@@ -188,7 +188,7 @@ func run() error {
 	work, _ = filepath.EvalSymlinks(work)
 	branch, _ := sh(repo, "git", "rev-parse", "--abbrev-ref", "HEAD")
 	clone := filepath.Join(work, "rig-roll")
-	if _, err := sh("", "git", "clone", "-q", "--branch", branch, repo, clone); err != nil {
+	if err := cloneAt(repo, branch, clone); err != nil {
 		return err
 	}
 	head, _ := sh(clone, "git", "log", "-1", "--format=%h %s")
@@ -252,6 +252,24 @@ func run() error {
 		t.finish()
 	}
 	return nil
+}
+
+// cloneAt makes a fresh clone of repo on branch. A checkout without a branch
+// ("HEAD") has none to name, so its commit is checked out in the clone.
+func cloneAt(repo, branch, clone string) error {
+	if branch != "HEAD" {
+		_, err := sh("", "git", "clone", "-q", "--branch", branch, repo, clone)
+		return err
+	}
+	commit, err := sh(repo, "git", "rev-parse", "HEAD")
+	if err != nil {
+		return err
+	}
+	if _, err := sh("", "git", "clone", "-q", repo, clone); err != nil {
+		return err
+	}
+	_, err = sh(clone, "git", "checkout", "-q", "--detach", commit)
+	return err
 }
 
 // --- the user's way ---

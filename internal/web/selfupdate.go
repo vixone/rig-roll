@@ -94,7 +94,7 @@ func (s *Server) selfUpdateOnce() bool {
 			return false
 		}
 	}
-	s.Hub.SaveSelfUpdate(now)
+	logUnsaved("the time of the last self-update", s.Hub.SaveSelfUpdate(now))
 	s.start(&pendingRebuild{factory: f.ID, by: selfBy, auto: true, newer: st.Newer})
 	return true
 }

@@ -134,7 +134,9 @@ func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 		return "", err
 	}
 	if err := f.Reload(); err != nil {
-		ofs.RestoreBackup(backup, live)
+		if rerr := ofs.RestoreBackup(backup, live); rerr != nil { // the backup is the only copy: keep it
+			return "", fmt.Errorf("The team could not load the updated definition: %v\nThe old files could not all be put back: %v. They are kept in %s.", err, rerr, relTo(f.Project, backup))
+		}
 		os.RemoveAll(backup)
 		f.Reload()
 		return "", fmt.Errorf("The team could not load the updated definition, so the old files were put back: %v\n%s", err, ofs.NothingChanged)
@@ -231,8 +233,8 @@ func (f *Factory) toolChanges(p *ofs.UpdatePlan) string {
 			lines = append(lines, f.MemberName(fu.Worker)+" "+strings.Join(parts, " and ")+".")
 		}
 	}
-	if w := def.Workers[def.Foreman]; w != nil && len(def.Workers) > 1 && !slices.Contains(extOf(w).Extras, "browser") {
-		lines = append(lines, "The Lead gets no browser: it has no test hub of its own, so it sees pages in the screenshots the Builder and the Reviewer send.")
+	if w := def.Workers[def.Foreman]; len(lines) > 0 && w != nil && len(def.Workers) > 1 && !slices.Contains(extOf(w).Extras, "browser") {
+		lines = append(lines, "The Lead gets no browser: it has no test hub of its own, so it sees pages in the screenshots the other members send.")
 	}
 	if len(lines) == 0 {
 		return ""

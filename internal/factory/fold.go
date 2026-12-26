@@ -182,13 +182,14 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Join(retired, "agents"), 0o755); err != nil {
-		return "", err
-	}
+	// Before the folder is made: one left without its seat refuses the next try.
 	if into != "" {
 		if err := f.joinNotes(name, into); err != nil {
 			return "", err
 		}
+	}
+	if err := os.MkdirAll(filepath.Join(retired, "agents"), 0o755); err != nil {
+		return "", err
 	}
 	move := func(from, to string) error {
 		if _, err := os.Stat(from); err != nil {
@@ -295,11 +296,14 @@ func removeName(list []string, name string) []string {
 func (f *Factory) joinNotes(near, into string) error {
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
-	from := f.Notes(near)
-	if len(from) == 0 {
-		return nil
+	from, err := f.ReadNotes(near)
+	if err != nil || len(from) == 0 {
+		return err
 	}
-	ns := f.Notes(into)
+	ns, err := f.ReadNotes(into)
+	if err != nil {
+		return err
+	}
 	n := 1
 	type note struct{ text, at string }
 	have := map[note]bool{}

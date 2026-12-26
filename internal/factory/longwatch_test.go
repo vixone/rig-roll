@@ -397,6 +397,8 @@ func TestAStopEndsTheTaskWithItsReason(t *testing.T) {
 	if l := laneOfTask(r.f, r.id); l != LaneStopped {
 		t.Fatalf("lane %s", l)
 	}
+	// The look is kept after the stop has written its line.
+	waitFor(t, "the look to be kept", func() bool { return len(r.watch().Looks) > 0 })
 	if w := r.watch(); len(w.Looks) != 1 {
 		t.Fatalf("looks kept: %q", w.Looks)
 	}
