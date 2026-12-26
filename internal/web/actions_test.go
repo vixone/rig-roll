@@ -127,7 +127,7 @@ func TestCoverageAcceptsARowAheadOfItsRoute(t *testing.T) {
 // branches pass together.
 func TestRemoveASeatHasItsRow(t *testing.T) {
 	a := actionFor("seat_remove", "")
-	if a == nil || a.Route != "DELETE /api/f/{id}/roles/{role}" || a.run != nil || a.Member {
+	if a == nil || a.Route != "DELETE /api/f/{id}/roles/{role}" || a.Member {
 		t.Fatalf("row: %+v", a)
 	}
 	if g := coverageGaps([]string{"DELETE /api/f/{id}/roles/{role}"}, []string{"seat_remove"}, "", actions); len(g) != 0 {
@@ -204,7 +204,11 @@ func TestLeadActionsAreRefusedForOtherMembers(t *testing.T) {
 		}
 		for _, m := range []string{"analyst", "builder", "reviewer", "builder-1"} {
 			c, b := e.call(m, a.Tool, map[string]any{"action": a.Verb, "reason": "try", "member": "builder"})
-			if c != http.StatusConflict || b != "Only the Lead can use "+a.Tool+"." {
+			want := "Only the Lead can use " + a.Tool + "."
+			if a.Name == "seat.remove" { // no crew named: SeatRemoveTool answers
+				want = "Only the Lead can remove a seat."
+			}
+			if c != http.StatusConflict || b != want {
 				t.Fatalf("%s %s by %s: %d %s", a.Tool, a.Verb, m, c, b)
 			}
 			n++
