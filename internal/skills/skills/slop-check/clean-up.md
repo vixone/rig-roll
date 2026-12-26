@@ -11,13 +11,11 @@ Start at once, with no question back. Keep the part he named: paths (`tests` bec
 1. `junk_list size` with those `paths` and `since`. On a large run it shows the owner the cost in one line; say that line in your answer too.
 2. Pick the list's name from the scope and the date, as `all-2026-12` or `tests-2026-12`.
 3. File the work. Every task's text says: the list's name, the scope, "read clean-up.md in the slop-check skill", and whether it finds or checks. "Change nothing" and "no commit is right: the task ends as Listed" belong in it, and in its criteria.
-   - **Small** (up to 10,000 lines), a team with a reviewer: one task. The build stage finds, the review stage checks.
-   - **Small**, no reviewer (a team of one too): a find task, then a check task that needs it (`needs`), so that a fresh session looks a second time.
-   - **Large**: cut it into parts of about 10,000 lines by folder, one list for all. File each part as above; they run side by side.
+   - **Small** (up to 10,000 lines): a find task, then a check task that needs it (`needs`), so that someone with a fresh session looks a second time. Call each `SIZE: small` when rig-roll asks: it then goes to one member, with no plan to approve.
+   - **Large**: cut it into parts of about 10,000 lines by folder, one list for all. A find task and a check task for each part; the parts run side by side.
    - **A team with goals**: one goal. In its split, a find piece and a check piece that needs it for each part, both `noCheck: true`; `files` must differ, so name `cleanup/find-1`, `cleanup/check-1` and so on, which no one writes.
-   - Call a small one `SIZE: small` when rig-roll asks for its size.
 
-A task a schedule made with these words is itself the find task (with a reviewer, the whole run): do not file a second one.
+A task a schedule made with these words is itself the find task: add only its check task, unless a reviewer stage of that task will check.
 
 ## Finding
 

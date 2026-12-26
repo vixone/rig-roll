@@ -183,6 +183,32 @@ func TestJunkFindingEndsListedAndFixesAreFiled(t *testing.T) {
 	}
 }
 
+// A small run is a find task and a check task that needs it: the second starts
+// once the first is listed, in a fresh session, which may check.
+func TestJunkCheckTaskStartsOnceTheFindTaskIsListed(t *testing.T) {
+	dir := junkProject(t, "  start:\n    to: build\n  stages:\n    build:\n      worker: builder\n      prompt: Build it.\n      to: end\n", "builder:implement")
+	find, check := pitest.NewGate(t), pitest.NewGate(t)
+	pitest.Use(t,
+		pitest.Rule{Match: `on the branch rig-roll/T-2-`, Reply: "Checked.", Until: check.File},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Listed.", Until: find.File},
+	)
+	f := open(t, dir)
+	f.Say("lead", "find the slop", "")
+	c := copyAt(t, f, "T-1", "builder")
+	if _, err := f.CreateTaskIn("lead", "Check the list", "Check the list all.", "", "waiting", "T-1"); err != nil {
+		t.Fatal(err)
+	}
+	junkCall(t, f, c, junkAddCall("all", junkFound(t, 5, 8, nil)))
+	find.Open()
+	waitFor(t, "T-1 listed", func() bool { return item(t, f, "T-1").Ended == EndListed })
+	out := junkCall(t, f, copyAt(t, f, "T-2", "builder"), `{"action":"check","list":"all","verdicts":[{"id":"F1","holds":true,"why":"no caller"}]}`)
+	if !strings.Contains(out, "Checked 1.") {
+		t.Fatal(out)
+	}
+	check.Open()
+	waitFor(t, "T-2 listed", func() bool { return item(t, f, "T-2").Ended == EndListed })
+}
+
 func TestJunkStaysUntilThePlaceChanges(t *testing.T) {
 	dir := junkProject(t, buildReview, "builder:implement", "reviewer:review")
 	build := pitest.NewGate(t) // never opened
