@@ -2851,11 +2851,23 @@ decision.
 **Notifications (`.53` point 4).**
 - When any factory waits on the owner, the tab title starts with the count:
   `(2) rig-roll`.
-- The browser's desktop notification is asked for once, on the owner's
-  first click in the page. A new waiting card then gives a notification
-  naming the factory and the card. Clicking it opens that factory.
-- Both can be turned off in Hotkeys and app settings. The choice is kept in
-  the browser.
+- Every card that waits on the owner also shows as a notice in the open page
+  (T-309), whatever the browser allows and also when the card was there before
+  the page loaded. It names the team, the task and the question; a click opens
+  the card. It stays until he opens the card, has it on screen, closes the
+  notice, or the card is answered anywhere; it never goes on a timer. Which
+  were closed or seen is kept in the browser.
+- Three notices show, top right, newest first, and "N more waiting" opens the
+  rest in a scrolling list. At 1125 px and less one shows, at the bottom.
+  They lie below open windows. There is no sound.
+- The browser's desktop notification is asked for on the owner's first click
+  in the page. A new waiting card then gives a notification naming the factory
+  and the card. Clicking it opens that factory.
+- Settings > Notifications and hotkeys says what the browser allows: on,
+  blocked, or not asked or not answered yet, with "Ask again". While they are
+  on, a button sends a test notification.
+- The tab title's count and the desktop notification can be turned off there;
+  the notice in the page cannot. The choice is kept in the browser.
 
 **Lead and workers template (T-230).** Template `workers`, offered right
 after Starter team: a Lead and one Worker that runs as one to two copies
