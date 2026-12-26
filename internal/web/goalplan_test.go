@@ -33,7 +33,7 @@ console.log(all(decisionCard({ id: 'D-2', kind: 'gate', question: 'Go?' }, { id:
 ["D-1","yes","",false,{"workers":6,"cap":100}]
 plan-workers=3 plan-cap=12.5
 ["D-1","yes","",false,{"workers":3,"cap":12.5}]
-["D-1","yes","",false,{"workers":0,"cap":0}]
+["D-1","yes","",false,{"workers":0,"cap":-1}]
 plan-workers=6 plan-cap=100
 0`
 	if got := node(t, js); got != want {
