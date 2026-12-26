@@ -2862,8 +2862,12 @@ Each point names its decision.
     is handled as on a new merge card, so auto mode answers a pass.
 - *A review and its check (T-200).* The branch takes the base's latest
   changes and what the team left is committed, then the review starts. A
-  verdict given before the check of that commit has ended is held until it
-  has; the Reviewer is free meanwhile. A check that fails stops the
+  "ready" verdict given before the check of that commit has ended is held
+  until it has; the Reviewer is free meanwhile. On "changes needed", a check
+  that still waits for its turn (for the check worktree, or for a restart)
+  is dropped: it never runs, and the task goes back at once, since the new
+  commit needs a new check (T-375). A check that already runs is waited for,
+  so a failure it finds comes in the same round. A check that fails stops the
   Reviewer's turn, its verdict does not count, and the same visit of the stage
   starts again with the failed result in the brief. A restart runs the check
   and, when it was not over, the review again.
@@ -3027,7 +3031,7 @@ finish their stage first.
 **Team quality (`.56`, action `.57`).**
 1. *Independent review.*
    - The reviewer is read-only, and its stage prompt gives it rig-roll's
-     check result, or says that the check is not done yet and its verdict
+     check result, or says that the check is not done yet and when its verdict
      waits for it, and the path of the branch's full diff. It is told to
      judge those, not the builder's report.
    - In the Starter template it does not fix. It sends the work back to
