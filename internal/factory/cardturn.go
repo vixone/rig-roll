@@ -85,6 +85,9 @@ func (f *Factory) queueCardTurn(it *Item, d *Decision) {
 // cardPrompt is the Lead's turn on a held card: the card, its question,
 // its evidence, the check, and what the Lead can do. Call with f.mu held.
 func (f *Factory) cardPrompt(it *Item, d *Decision) string {
+	if d.Crew != nil {
+		return f.crewPrompt(it, d) // another team's card (parentcards.go)
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "[%s] Card %s waits on you: %s\n", it.ID, d.ID, d.Question)
 	if it.Title != "" {

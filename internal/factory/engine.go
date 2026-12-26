@@ -1792,6 +1792,7 @@ func (f *Factory) raise(it *Item, d *Decision) {
 	}
 	it.Summary = d.Question
 	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
+	f.routeUp(it, d)     // else the team that gave the work, if one did
 	f.seatCard(it)
 	f.saveItem(it)
 	f.saveState()

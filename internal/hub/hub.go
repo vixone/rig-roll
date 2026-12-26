@@ -332,6 +332,7 @@ func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
 		OnApprove:    h.onApprove,
+		OnCrewAnswer: h.onCrewAnswer,
 		Offered:      h.offered,
 		Plan:         h.plan,
 		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,

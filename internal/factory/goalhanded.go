@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"slices"
 	"strings"
 
 	"rigroll/internal/worktree"
@@ -17,6 +18,12 @@ func (f *Factory) asksOwner(it *Item) bool {
 	}
 	v := f.goalView(it)
 	return it.ownerPending() != nil || v != nil && v.Ask
+}
+
+// asksUp says whether a card on a task, or on a piece of it, waits on the
+// parent's Lead. Call with f.mu held.
+func (f *Factory) asksUp(it *Item) bool {
+	return slices.ContainsFunc(f.openCards(), func(c openCard) bool { return c.d.To == "parent" && f.rootOf(c.item) == it })
 }
 
 // goalHandedReport is what goes back with a goal: the Lead's report, which

@@ -354,6 +354,13 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 		f.queueLeadNote(about, "card", msg, "", false, nil)
 		return fmt.Sprintf("The Lead has been asked (%s on %s): auto mode is on, so it decides for the owner. The answer %s, and counts as the owner's. If your next step depends on it, end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID, comes), nil
 	}
+	if d.To == "parent" {
+		up := leadOf(d.Up)
+		f.saveItem(target)
+		f.mu.Unlock()
+		f.changed()
+		return fmt.Sprintf("%s has been asked (%s on %s): the team that gave this work answers for the owner. The answer %s, and counts as the owner's. If your next step depends on it, end your turn now and wait; do only work that is independent of the answer.", up, d.ID, target.ID, comes), nil
+	}
 	target.Blocks = append(target.Blocks, Block{Who: member, To: "you", Text: "Question for you (" + d.ID + "): " + question, At: now()})
 	f.saveItem(target)
 	f.mu.Unlock()

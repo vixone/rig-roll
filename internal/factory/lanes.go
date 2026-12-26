@@ -130,8 +130,8 @@ func laneOfCard(c *Decision) string {
 	switch {
 	case c.Failed:
 		return LaneMerging // git refused the merge: it stays in Merging, whoever holds the card (mergefail.go)
-	case c.To == "lead":
-		return LaneLead // held for the Lead in auto mode (cardturn.go)
+	case c.To != "":
+		return LaneLead // held for the Lead in auto mode (cardturn.go), or a parent's
 	case c.Kind == "merge":
 		return LaneMerging
 	}
@@ -634,6 +634,8 @@ func (f *Factory) oldPlace(it *Item) (string, string) {
 			who := "waits on you"
 			if c.To == "lead" {
 				who = f.named("waits on the Lead")
+			} else if c.To == "parent" {
+				who = "waits on " + leadOf(c.Up)
 			}
 			return f.cardLane(c), "its card " + c.ID + " " + who
 		}
@@ -1133,8 +1135,9 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		r.Step = "merge"
 		it.Summary = "Moved to the merge by " + by + "."
 	case LaneOwner:
-		f.handCard(it, "hand", fmt.Sprintf("%s moved %s to you. Go on at %s?", capital(by), it.ID, where(r)),
+		card := f.handCard(it, "hand", fmt.Sprintf("%s moved %s to you. Go on at %s?", capital(by), it.ID, where(r)),
 			[]string{"Yes goes on at " + where(r) + ".", "No stops it; its branch is kept.", "Other: your words go to the team with the run."}, "")
+		card.Routed = by == "you" // the owner's own move stays his
 	case LaneStopped:
 		it.Ended = EndStopped
 		it.Summary = "Stopped by " + by + "."
