@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/store"
 )
 
 // Fresh start and Compact while a member works, and at the limit for a Lead
@@ -416,11 +418,16 @@ func TestASessionOverTheLimitStartsFreshBeforeItsNextTurnAfterARestart(t *testin
 			saidIn(t, f, log, member, "hello")
 			settled(t, f, member)
 			m := f.Member(member)
+			f.Close()
+			// Set in the file, after the close: a usage reading still on its
+			// way would write over it.
 			f.mu.Lock()
 			m.sess().Tokens = 200000
-			f.saveState()
+			err := store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st)
 			f.mu.Unlock()
-			f.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
 			log = pitest.Use(t, pitest.Rule{Match: noteWords, Reply: "NOTE: so far."})
 			f = open(t, dir)
 			if _, err := f.Say(member, "again", ""); err != nil {

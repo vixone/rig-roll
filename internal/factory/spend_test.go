@@ -1,6 +1,8 @@
 package factory
 
 import (
+	"bytes"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -124,6 +126,7 @@ func TestALateCostReportStaysWithItsSession(t *testing.T) {
 	if seat <= 0 || day <= 0 {
 		t.Fatalf("nothing counted: seat %v, day %v", seat, day)
 	}
+	statsRead(t) // or the turn's own reading could write after the change below
 	// What a fresh start does while Pi still runs the old session.
 	f.mu.Lock()
 	old := m.sess().ID
@@ -147,4 +150,14 @@ func TestALateCostReportStaysWithItsSession(t *testing.T) {
 	if tokens != 0 {
 		t.Errorf("the new session was given the old one's context size %d", tokens)
 	}
+}
+
+// statsRead waits until no usage reading is under way. A turn's end starts
+// one that nothing else waits for.
+func statsRead(t *testing.T) {
+	t.Helper()
+	waitFor(t, "the usage readings to end", func() bool {
+		buf := make([]byte, 1<<22)
+		return !bytes.Contains(buf[:runtime.Stack(buf, true)], []byte("(*Member).refreshStats"))
+	})
 }
