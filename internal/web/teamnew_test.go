@@ -3,7 +3,6 @@ package web
 import (
 	"io/fs"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,13 +41,9 @@ func startTeams(t *testing.T) *teamsEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Hub: h, Token: "secret"}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	e.ts, e.host, e.hub, e.srv = ts, s.Host, h, s
-	t.Cleanup(func() { ts.Close(); h.Close() })
+	t.Cleanup(h.Close)
+	served := serve(t, &Server{Hub: h, Token: "secret"})
+	served.log, e.env = e.log, served
 	for _, c := range []struct {
 		id        *string
 		name, dir string

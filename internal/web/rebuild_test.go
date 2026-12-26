@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"io/fs"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,6 +25,8 @@ type fakeUpdater struct {
 	state  string // the state Rebuild moves to
 	now    string
 	output string
+	// wait, when set, is waited for after the build, as update.Updater waits.
+	wait func() bool
 	// newer, head and errStr are the checkout's status (T-125).
 	newer  int
 	head   string
@@ -35,7 +36,7 @@ type fakeUpdater struct {
 func (u *fakeUpdater) Rebuild() error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if u.now == "building" || u.now == "restarting" {
+	if u.now == "building" || u.now == "waiting" || u.now == "restarting" {
 		return update.ErrBusy
 	}
 	if u.err != nil {
@@ -43,6 +44,18 @@ func (u *fakeUpdater) Rebuild() error {
 	}
 	u.calls++
 	u.now = u.state
+	if wait := u.wait; wait != nil {
+		u.now = "waiting"
+		go func() {
+			next := "idle"
+			if wait() {
+				next = "restarting"
+			}
+			u.mu.Lock()
+			u.now = next
+			u.mu.Unlock()
+		}()
+	}
 	return nil
 }
 
@@ -66,22 +79,19 @@ func startSelf(t *testing.T, u *fakeUpdater, rules ...pitest.Rule) *env {
 	t.Helper()
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	log := pitest.Use(t, rules...)
-	e := &env{t: t}
-	self := e.project()
+	self := (&env{t: t}).project()
 	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"},
 		URL: "http://127.0.0.1:1", AgentKey: []byte("test key"), SelfSource: self})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := &Server{Hub: h, Token: "secret", Update: u, RebuildSettle: 200 * time.Millisecond, RebuildPoll: 50 * time.Millisecond}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	e.ts, e.host, e.hub, e.srv, e.log = ts, s.Host, h, s, log
+	t.Cleanup(h.Close)
+	e := serve(t, s)
+	e.log = log
 	// A rebuild still set would start once the hub closes and write its note
 	// into the home the test has removed by then.
-	t.Cleanup(func() { s.takePending(); ts.Close(); h.Close() })
+	t.Cleanup(func() { s.takePending() })
 	for name, dir := range map[string]string{"Self": self, "Other": e.project()} {
 		if resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": name, "project": dir, "template": "starter"}, nil); resp.StatusCode != 200 {
 			t.Fatalf("create: %d %s", resp.StatusCode, b)
@@ -97,18 +107,6 @@ func (e *env) tool(fid, member, tool string, body any) (int, string) {
 	var out struct{ Result, Error string }
 	json.Unmarshal(b, &out)
 	return resp.StatusCode, out.Result + out.Error
-}
-
-func wait(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(25 * time.Second)
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("timed out waiting for %s", what)
 }
 
 func TestHubRebuildIsOnlyForTheLeadOfRigRoll(t *testing.T) {
@@ -205,19 +203,6 @@ func TestFailedRebuildTellsTheLeadAndRestartsNothing(t *testing.T) {
 	}
 }
 
-func TestRebuildThatCannotStartIsReported(t *testing.T) {
-	u := &fakeUpdater{state: "restarting", err: errNoGo}
-	e := startSelf(t, u)
-	e.tool("self", "lead", "hub_rebuild", map[string]any{})
-	wait(t, "the Lead was told", func() bool {
-		b, _ := os.ReadFile(e.log)
-		return strings.Contains(string(b), "Go is not installed")
-	})
-	if _, err := os.Stat(filepath.Join(e.hub.Home(), "rebuild-note.json")); !os.IsNotExist(err) {
-		t.Fatal("note left")
-	}
-}
-
 var errNoGo = errorString("Go is not installed, or not on the server's PATH, so rig-roll cannot be built.")
 
 type errorString string
@@ -258,5 +243,8 @@ func TestARebuildDrainsTheTeamsAndACancelEndsIt(t *testing.T) {
 	})
 	if other.Draining() || e.hub.Draining() {
 		t.Fatal("the drain outlived a rebuild that did not start")
+	}
+	if _, err := os.Stat(filepath.Join(e.hub.Home(), "rebuild-note.json")); !os.IsNotExist(err) {
+		t.Fatal("note left")
 	}
 }

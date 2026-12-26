@@ -115,6 +115,20 @@ func TestABadCodeIsAnsweredAndARightOneAlwaysPairs(t *testing.T) {
 	r.answers(n+4, badCode...)
 }
 
+func TestFourWrongTriesAndNineMinutesStillPair(t *testing.T) {
+	r := newRig(t, "Alpha")
+	code := r.code()
+	for i := range 4 {
+		r.tg.Say(standin.From{Text: wrongCode(code), User: int64(i + 2)})
+		r.answers(i+1, badCode...) // read before the clock moves
+	}
+	r.forward(9 * time.Minute)
+	r.tg.Say(standin.From{Text: code})
+	if got := r.sent(5); !strings.Contains(got[4], "is paired") {
+		t.Fatalf("sent: %q", got)
+	}
+}
+
 func TestAChatIsAnsweredOnceAMinute(t *testing.T) {
 	r := newRig(t, "Alpha")
 	code := r.code()

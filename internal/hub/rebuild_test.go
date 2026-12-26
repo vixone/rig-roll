@@ -14,11 +14,7 @@ func TestOnlyTheFactoryOnRigRollsCheckoutCanRebuild(t *testing.T) {
 	turn := pitest.NewGate(t) // never opened: the Builder is at work all through
 	log := pitest.Use(t, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	self, other := defined(t, true), defined(t, true)
-	h, err := New(Options{Home: t.TempDir(), SelfSource: self + string(filepath.Separator)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h := openHub(t, Options{Home: t.TempDir(), SelfSource: self + string(filepath.Separator)})
 	for name, dir := range map[string]string{"Self": self, "Other": other} {
 		if _, err := h.Create(CreateRequest{Name: name, Project: dir}); err != nil {
 			t.Fatal(err)

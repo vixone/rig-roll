@@ -2,7 +2,6 @@ package web
 
 import (
 	"io/fs"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -22,13 +21,8 @@ func TestBrowserStepsReachTheFactory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Hub: h, Token: "secret"}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	e := &env{t: t, ts: ts, host: s.Host, hub: h, srv: s}
-	t.Cleanup(func() { ts.Close(); h.Close() })
+	t.Cleanup(h.Close)
+	e := serve(t, &Server{Hub: h, Token: "secret"})
 	resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": "Steps", "project": e.project(), "template": "rig-roll"}, nil)
 	if resp.StatusCode != 200 {
 		t.Fatalf("create: %d %s", resp.StatusCode, b)

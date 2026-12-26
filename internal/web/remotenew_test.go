@@ -33,18 +33,14 @@ func rig(t *testing.T, projects string) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Hub: h, Token: "secret"}
-	ts := httptest.NewUnstartedServer(nil)
-	s.Host = ts.Listener.Addr().String()
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	b, err := builder.New(builder.Options{Hub: h, URL: ts.URL, Token: "bt"})
+	t.Cleanup(h.Close)
+	ts := listen()
+	b, err := builder.New(builder.Options{Hub: h, URL: "http://" + ts.Listener.Addr().String(), Token: "bt"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.Builder, s.BuilderToken = b, "bt"
-	t.Cleanup(func() { ts.Close(); b.Close(); h.Close() })
-	return &env{t: t, ts: ts, host: s.Host, hub: h, srv: s}
+	t.Cleanup(b.Close)
+	return serveOn(t, ts, &Server{Hub: h, Token: "secret", Builder: b, BuilderToken: "bt"})
 }
 
 // syncBuffer collects the log of both rig-rolls.
