@@ -22,20 +22,24 @@ func (f *Factory) asksOwner(it *Item) bool {
 // goalHandedReport is what goes back with a goal: the Lead's report, which
 // may not be the Lead's last words, or why there is none. Call with f.mu
 // held.
-func goalHandedReport(it *Item) string {
+func (f *Factory) goalHandedReport(it *Item) string {
 	if it.Report != "" {
 		return it.Report
 	}
-	return strings.Join(goalEvidence(it), "\n")
+	return strings.Join(f.goalEvidence(it), "\n")
 }
 
 // goalAfter is what follows a goal's end, in the words of its cards and the
-// Lead's turn about it.
-func goalAfter(it *Item) (goOn, yes, then string) {
+// Lead's turn about it. Call with f.mu held.
+func (f *Factory) goalAfter(it *Item) (goOn, yes, then string) {
 	if handedIn(it) {
 		to := it.Origin.FactoryName
+		does := "checks and merges"
+		if f.reviewStage() != nil {
+			does = "reviews, checks and merges"
+		}
 		return "Hand it back to " + to + " as it is?", "Yes hands it back as it is.",
-			"rig-roll then hands the goal's branch back to " + to + ", which reviews, checks and merges it; nothing is merged here."
+			"rig-roll then hands the goal's branch back to " + to + ", which " + does + " it; nothing is merged here."
 	}
 	return "Go on to the merge card as it is?", "Yes asks you to merge it as it is.",
 		"rig-roll then asks the owner whether to merge the goal; the merge is theirs."
