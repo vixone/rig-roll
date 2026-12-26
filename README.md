@@ -264,6 +264,8 @@ A role gets extra tools only where its spec asks for them: a worker's `x-rig-rol
 
 In rig-roll's own team the Builder and the Reviewer have `browser`, `checks`, `git` and `web`, the Analyst has `git` and `web`, and the Lead has `git`, `design`, `writing`, `web` and `shell`. In the Starter team the Lead has `writing`, `web` and `shell`, the Analyst `git` and `web`, the Builder `web`, and the Reviewer `git`, `web` and `shell`.
 
+**Junk code.** Every member of a team that works on code also has rig-roll's skill `slop-check`: ask one to find or clean up junk code. You can switch it off on the member's *Tools and skills* page.
+
 **The test hub and the browser.** `testhub` builds rig-roll from the task's worktree and starts it on a free port, with its own data folder (`.testhub/` in the worktree) and a fake Pi, never your hub or your data. `browser` clicks through that copy's page with your Playwright command line (`playwright-cli`) and saves screenshots in the task's folder, which the member can show you. The browser opens only the test hub. Its own settings block every other address too.
 
 **Web.** pi-web-access is not part of rig-roll. Press *Install* on its row, on a member's *Tools and skills* page, and rig-roll installs it from npm into its own folder, for every team on this computer. A copy you installed in your own Pi is used as it is.

@@ -162,7 +162,7 @@ func TestAtBuildersHighestTheSecondTaskWaitsAndSaysWhy(t *testing.T) {
 	}
 	waitLine(t, f, "Held Builder-2: 1 is Builder's highest, so new tasks wait in line.")
 	build.Next() // T-1's; T-2's build stays at the gate
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	waitFor(t, "the builder on T-2", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
 }
 

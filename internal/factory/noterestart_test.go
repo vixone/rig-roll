@@ -178,7 +178,7 @@ func TestACopyStartingOrStoppingLeavesThePromptsAsTheyAre(t *testing.T) {
 	first := n.composePrompt(n.member("reviewer"), n.work)
 	second := n.addCopy(n.role("reviewer"))
 	if p := n.composePrompt(second, n.work); !strings.Contains(p, "You are Reviewer-2, a copy of Reviewer,") {
-		t.Fatalf("the second copy's prompt:\n%s", clip(p, 400))
+		t.Fatalf("the second copy's prompt:\n%s", ClipRunes(p, 400))
 	}
 	if n.composePrompt(n.member("reviewer"), n.work) != first {
 		t.Fatal("a second copy changed the first one's prompt")

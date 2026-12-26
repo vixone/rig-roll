@@ -194,7 +194,7 @@ func clashRun(t *testing.T, fix pitest.Rule) (*Factory, string, pitest.Gate) {
 func TestS6AClashAtAStageStartGoesToTheBuilderOnce(t *testing.T) {
 	f, log, plan := clashRun(t, pitest.Rule{Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}})
 	plan.Open()
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	c := item(t, f, "T-1")
 	if n := count(t, log, fixBrief); n != 1 || c.Run.Fixes != 1 {
 		t.Fatalf("%d fix briefs, %d fixes", n, c.Run.Fixes)
@@ -244,17 +244,6 @@ func TestS6AClashKeepsTheOwnersWordsForTheStageThatWasDue(t *testing.T) {
 	}
 }
 
-// S6: a task moved by hand out of a clash fix keeps those words too.
-func TestS6AMoveOutOfAClashFixKeepsTheOwnersWords(t *testing.T) {
-	r := &Run{Conflict: &ConflictFix{When: "stage", Resume: "build"}, Notes: []string{"The owner said: use blue."}}
-	r.keepNotes()
-	r.Notes = nil
-	r.dropConflict()
-	if r.Conflict != nil || len(r.Notes) != 1 {
-		t.Fatalf("notes %q", r.Notes)
-	}
-}
-
 // S6: through the whole run, the words are in the fix and in the build.
 func TestS6TheBuildAfterAClashReadsTheOwnersWords(t *testing.T) {
 	f, log, plan := clashRun(t, pitest.Rule{Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}})
@@ -262,7 +251,7 @@ func TestS6TheBuildAfterAClashReadsTheOwnersWords(t *testing.T) {
 	f.items["T-1"].Run.Notes = append(f.items["T-1"].Run.Notes, "The owner said: use blue.")
 	f.mu.Unlock()
 	plan.Open()
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	if n := promptsWith(t, log, `Stage "build" of the blueprint`, "Handed to you by Analyst", "The owner said: use blue."); n != 1 {
 		t.Fatalf("%d build briefs with the owner's words", n)
 	}

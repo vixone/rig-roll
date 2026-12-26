@@ -50,12 +50,13 @@ func addMerged(f *Factory, from, to int) {
 	}
 }
 
-func retroPrompts(t *testing.T, log string) []string {
+// promptsMarked are the Lead's prompts whose header line holds mark.
+func promptsMarked(t *testing.T, log, mark string) []string {
 	t.Helper()
 	all, _ := leadPrompts(t, log)
 	var out []string
 	for _, p := range all {
-		if strings.Contains(firstLine(p), "· retro]") {
+		if strings.Contains(firstLine(p), mark) {
 			out = append(out, p)
 		}
 	}
@@ -138,7 +139,7 @@ func TestTheTwentiethMergeStartsOneRetro(t *testing.T) {
 	if es[0].Title != "Retro 1: no proposal" || es[0].By != "rig-roll" {
 		t.Fatalf("entry %+v", es[0])
 	}
-	if p := retroPrompts(t, log); len(p) != 1 || !strings.Contains(p[0], "Tasks merged: 20 (of 20 that ended)") {
+	if p := promptsMarked(t, log, "· retro]"); len(p) != 1 || !strings.Contains(p[0], "Tasks merged: 20 (of 20 that ended)") {
 		t.Fatalf("prompts %q", p)
 	}
 	addMerged(f, 30, 30)
@@ -149,7 +150,7 @@ func TestTheTwentiethMergeStartsOneRetro(t *testing.T) {
 	if r := retroState(g); r.Mark != 20 || r.N != 1 || len(leadQueue(g)) != 0 {
 		t.Fatalf("after the restart: %+v, queue %+v", r, leadQueue(g))
 	}
-	if p := retroPrompts(t, log); len(p) != 1 {
+	if p := promptsMarked(t, log, "· retro]"); len(p) != 1 {
 		t.Fatalf("%d retros, want 1", len(p))
 	}
 }
@@ -168,7 +169,7 @@ func TestARestartKeepsTheRetroThatRan(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: retroMatch, Reply: retroReply("")})
 	g := open(t, dir)
 	retroEntries(t, g, 1)
-	p := retroPrompts(t, log)
+	p := promptsMarked(t, log, "· retro]")
 	if len(p) != 1 || !strings.Contains(p[0], "· "+id+" · retro]") || len(leadQueue(g)) != 0 {
 		t.Fatalf("prompts %q", p)
 	}
@@ -244,7 +245,7 @@ func TestRetroNowAndTheSetting(t *testing.T) {
 	f.retroDue()
 	note.Open()
 	retroEntries(t, f, 1)
-	if p := retroPrompts(t, log); len(p) != 1 {
+	if p := promptsMarked(t, log, "· retro]"); len(p) != 1 {
 		t.Fatalf("%d retros", len(p))
 	}
 	// The count starts again at Retro now.
@@ -424,7 +425,7 @@ func TestTheOwnersYesCarriesEachKindOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	retroEntries(t, f, 2)
-	if p := retroPrompts(t, log); len(p) != 2 || !strings.Contains(p[1], "Let Builder run 1 to 3 copies. The figures showed: Merging holds tasks 16 min. Should move: median time in Merging, under 8 min. Answer: the owner said Yes") {
+	if p := promptsMarked(t, log, "· retro]"); len(p) != 2 || !strings.Contains(p[1], "Let Builder run 1 to 3 copies. The figures showed: Merging holds tasks 16 min. Should move: median time in Merging, under 8 min. Answer: the owner said Yes") {
 		t.Fatalf("the second prompt: %q", p)
 	}
 }
@@ -494,7 +495,7 @@ func TestTheOwnersNoIsRememberedWithItsReason(t *testing.T) {
 	if !strings.Contains(es[0].Why, "The Lead did not say whether their figures moved.") {
 		t.Fatalf("entry %q", es[0].Why)
 	}
-	pr := retroPrompts(t, log)[1]
+	pr := promptsMarked(t, log, "· retro]")[1]
 	for _, want := range []string{"Answer: the owner said No: One Builder is enough.", "- let Builder run 1 to 3 copies (" + p.Entries[0].ID + "): The owner's reason: One Builder is enough."} {
 		if !strings.Contains(pr, want) {
 			t.Errorf("the prompt lacks %q:\n%s", want, pr)
@@ -579,7 +580,7 @@ func TestOneBadProposalLeavesTheOthers(t *testing.T) {
 // Lead, who can neither answer it, pass it, nor close its item.
 func TestTheLeadCannotAnswerARetroCardInAutoMode(t *testing.T) {
 	f, _, _ := retroRig(t, retroReply("", proposal(taskChange)))
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.PatchConfig(ConfigPatch{LeadFree: map[string]bool{ActMoney: true, ActLinks: true, ActMerge: true}})
 	f.RetroNow()
 	retroEntries(t, f, 1)

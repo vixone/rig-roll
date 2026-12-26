@@ -286,7 +286,7 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		case d.Kind == "merge":
 			p.Phase, p.Short, p.Text = PhaseWaitsOwner, "Waits for your merge", "Waiting for you: the merge card "+d.ID+"."
 		default:
-			p.Phase, p.Short, p.Text = PhaseWaitsOwner, "Waits for you", "Waiting for you: "+d.ID+", "+clip(firstLine(d.Question), 160)
+			p.Phase, p.Short, p.Text = PhaseWaitsOwner, "Waits for you", "Waiting for you: "+d.ID+", "+ClipRunes(firstLine(d.Question), 160)
 		}
 	case f.isActive(it.ID):
 		role := ""

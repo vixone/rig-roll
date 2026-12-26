@@ -281,7 +281,7 @@ func (f *Factory) longText(id string, l *LongLook) string {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s takes long. Why this look: %s.\nIs the work still worth its time?\n\n## The request\n", id, l.Why)
-	b.WriteString("> " + strings.ReplaceAll(clipRunes(strings.TrimSpace(r.Request), 2000), "\n", "\n> ") + "\n")
+	b.WriteString("> " + strings.ReplaceAll(ClipRunes(strings.TrimSpace(r.Request), 2000), "\n", "\n> ") + "\n")
 	fmt.Fprintf(&b, "\n## What counts as done (%s)\n", f.briefPath(id))
 	for i, c := range r.Criteria {
 		fmt.Fprintf(&b, "%d. %s\n", i+1, c.Text)
@@ -515,5 +515,5 @@ func (f *Factory) steerLook(id string, l *LongLook, start, words string) {
 	default:
 		line = start + " and said steer, but it had moved on by then, so nothing was done: "
 	}
-	f.noteLook(it, line+clipRunes(oneLine(words), 500))
+	f.noteLook(it, line+ClipRunes(oneLine(words), 500))
 }

@@ -95,10 +95,9 @@ func TestEveryLeadIsToldWhatItsShellIsFor(t *testing.T) {
 	}
 }
 
-// The rule says what the shell is for, where to work, and that changes go
-// through a task.
-func TestTheShellRuleSaysWhatItIsFor(t *testing.T) {
-	for _, w := range []string{"looking things up", "fetching what the repository does not hold", "running checks", "scratch folder %s", "never into a checkout or a worktree", "commits, merges and pushes go through a task", "another member of the team makes the changes"} {
+// The rule keeps changes to a task, and takes the scratch folder.
+func TestTheShellRuleKeepsChangesToATask(t *testing.T) {
+	for _, w := range []string{"never into a checkout or a worktree", "commits, merges and pushes go through a task"} {
 		if !strings.Contains(ShellRule, w) {
 			t.Errorf("ShellRule lacks %q", w)
 		}

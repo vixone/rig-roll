@@ -306,7 +306,7 @@ func criteriaEvidence(r *Run) []string {
 	}
 	var missed, open []string
 	for i, c := range r.Criteria {
-		name := fmt.Sprintf("%d (%s)", i+1, clip(c.Text, 140))
+		name := fmt.Sprintf("%d (%s)", i+1, ClipRunes(c.Text, 140))
 		switch c.Mark {
 		case MarkMet:
 		case MarkNotMet:

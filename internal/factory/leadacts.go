@@ -268,28 +268,7 @@ func (f *Factory) stageFor(role string) string {
 // StopBy ends the current turn of a member, as Stop does, with who in the
 // note ("the Lead").
 func (f *Factory) StopBy(name, who string) error {
-	f.mu.Lock()
-	var ms []*Member
-	if r := f.role(name); r != nil {
-		ms = append(ms, r.copies...)
-	} else if m := f.copyNamed(name); m != nil {
-		ms = append(ms, m)
-	}
-	f.mu.Unlock()
-	if len(ms) == 0 {
-		return fmt.Errorf("This factory has no member called %q.", name)
-	}
-	var first error
-	for _, m := range ms {
-		if !m.runsOrOpens() {
-			continue
-		}
-		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: Title(who) + " stopped this member."})
-		if err := m.stop(); err != nil && first == nil {
-			first = err
-		}
-	}
-	return first
+	return f.stopMember(name, Title(who)+" stopped this member.")
 }
 
 // FreshStartBy starts a fresh session for a member the Lead names, after
@@ -348,27 +327,15 @@ func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
 	}
 	if state == "open" && it.Kind == "conversation" {
 		defer f.mu.Unlock()
-		if it.Lane == LaneDone {
-			return errDone(id)
-		}
-		if inBacklog(it) {
-			return errBacklog(id)
-		}
-		if it.State != "done" && !f.stuckOf(it) {
-			return fmt.Errorf("%s is open already.", id)
-		}
-		how := "Reopened by " + who
-		if r := strings.TrimRight(strings.TrimSpace(reason), "."); r != "" {
-			how += ": " + r
-		}
-		if err := f.backInLine(it, how+"."); err != nil {
+		if err := f.reopenTask(it, who, reason); err != nil {
 			return err
 		}
 		defer f.wakeEngine()
 		return nil
 	}
+	stop := state == "done" && stoppable(it)
 	f.mu.Unlock()
-	if state == "done" && stoppable(it) {
+	if stop {
 		return f.stopTask(id, who, reason)
 	}
 	return f.SetItemState(id, state)

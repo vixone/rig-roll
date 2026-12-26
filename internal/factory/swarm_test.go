@@ -30,12 +30,12 @@ func handedGoal(t *testing.T, check string, rules ...pitest.Rule) *Factory {
 	if _, err := f.OpenHanded("Build the whole thing", "From A T-7: the whole", fromA); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	if _, err := f.GoalSplit("lead", "", []Piece{pc(1), pc(2, "p1")}); err != nil {
 		t.Fatal(err)
 	}
 	sg.Next()
-	d := planShown(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "plan")
 	if got, _ := f.TheirTask("T-1", "k"); !got.Asks {
 		t.Errorf("with the plan card open, the giving team reads %+v", got)
 	}

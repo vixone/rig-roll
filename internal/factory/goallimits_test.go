@@ -56,7 +56,7 @@ func cappedGoal(t *testing.T, workers int, cap float64, rules []pitest.Rule, spl
 	return r
 }
 
-func (r *goalRig) asked(sub string) int { return prompts(r.t, r.log, sub) }
+func (r *goalRig) asked(sub string) int { return sentWith(r.t, r.log, sub) }
 
 func (r *goalRig) waitSaid(sub string, n int) {
 	r.t.Helper()

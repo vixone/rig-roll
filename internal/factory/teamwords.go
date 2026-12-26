@@ -171,7 +171,7 @@ func (f *Factory) AddTeamWord(task, text string, w TeamWord) {
 	it.Blocks = append(it.Blocks, Block{Who: "link", Text: text, At: now(), Team: &w})
 	f.saveItem(it)
 	f.mu.Unlock()
-	f.emit(Event{Kind: "note", Member: f.Lead(), Text: "Written to " + w.To + "'s Lead: " + clip(text, 300)})
+	f.emit(Event{Kind: "note", Member: f.Lead(), Text: "Written to " + w.To + "'s Lead: " + ClipRunes(text, 300)})
 	f.changed()
 }
 

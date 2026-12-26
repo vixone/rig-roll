@@ -243,7 +243,7 @@ func TestRemovingALaterStageCutsNoTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate.Open()
-	d := mergeCard(t, f, id)
+	d := cardShown(t, f, id, "merge")
 	it := item(t, f, id)
 	builds := 0
 	for _, s := range it.Run.Log {

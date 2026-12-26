@@ -407,7 +407,7 @@ func TestI6AFolderInUseIsKeptAndGoesWhenTheTurnEnds(t *testing.T) {
 		pitest.Rule{Match: "a last question", Reply: "never", DelayMs: 60000, Once: true})
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	d := mergeCard(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "merge")
 	task := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
 	branch := item(t, f, "T-1").Branch
 	if _, err := f.Say("builder", "a last question", "T-1"); err != nil {

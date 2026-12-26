@@ -536,7 +536,7 @@ func (f *Factory) designText(launcher, dir, s string) string {
 	}
 	const most = 30000
 	if len(s) > most {
-		s = s[:most] + "\n… cut here."
+		s = strings.ToValidUTF8(s[:most], "") + "\n… cut here."
 	}
 	return strings.TrimRight(s, "\n")
 }

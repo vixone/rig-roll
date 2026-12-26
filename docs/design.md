@@ -1,16 +1,14 @@
 # rig-roll hub: design for the whole build
 
-Date: 2026-12-20. Mission: `mission-vuhq`. Status: written for the owner's
-review; defaults marked **[default]** are my proposals and stand unless the
-owner changes them.
+Defaults marked **[default]** were proposals and stand unless the owner
+changes them.
 
-This document is the technical plan for turning rig-roll from "three agents in
-a row in one folder" into a hub of software factories. It is written so a new
-session can build from it without the task that produced it.
+This document is the design of rig-roll, a hub of software factories. It is
+written so a new session can build from it without the task that produced it.
 
 Other designs and notes named here or in code comments (lanes, flow,
-autoscaling, task architecture and so on), and the acceptance notes, are no
-longer in the tree. They are in git at the tag `v0.1.0`, under
+autoscaling, task architecture and so on), and the acceptance notes of those
+builds, are no longer in the tree. They are in git at the tag `v0.1.0`, under
 `docs/superpowers/specs/` and `docs/acceptance/`.
 
 ## 1. What is being built
@@ -31,37 +29,25 @@ mockups the owner approved for it (`task.html`, `chat.html`, `board.html` and
 first look (decision E-2) and its clickable mockup are in git before
 2026-12-25.
 
-The owner's decisions are children `.1` to `.10`, `.25` and `.27` of the
-mission. Where this document and a later decision in the mission disagree, the
-mission wins.
+Numbers such as `.27` are old mission numbers, of `mission-vuhq`; the owner's
+decisions among them are `.1` to `.10`, `.25` and `.27`. Where this document
+and a later decision in the decisions log (section 9) disagree, the log wins.
 
 ## 2. Build order
 
-| # | Slice | Mission action | Built by |
-|---|---|---|---|
-| 1 | Hub and standing teams | `mission-vuhq.14` | goal session, done |
-| 2 | Teamwork | `mission-vuhq.15` | goal session, done |
-| 3 | Builder agent | `mission-vuhq.16` | goal session, done |
-| T | Trust and team quality (8.6) | `mission-vuhq.54`, `.57` | goal session |
-| 4 | Links between factories | `mission-vuhq.17` | rig-roll's own factory |
-| 5 | Schedules | `mission-vuhq.18` | rig-roll's own factory |
-| P | Several tasks at once | `mission-vuhq.58` | rig-roll's own factory |
-| 6 | Linux, Windows, Docker; members in a container | `mission-vuhq.26` | rig-roll's own factory |
-
-The owner asked on 2026-12-20 for one end-to-end goal, which set aside the
-rule "the owner uses every slice before the next is built". Decision `.60`
-then moved the line: the goal session builds slices 1 to 3 and the
-additions of 8.6, which make the factory trustworthy enough to work
-unattended; from there rig-roll's own factory builds the rest, one
-task per feature. Each slice lands
-as its own commits so it can be tried and reverted on its own. Slice 4 was
-half built when `.60` arrived; that code is parked on the branch
-`slice-4-links-wip` (finding `.61`).
+Every slice is built, each as its own commits so it can be tried and reverted on
+its own, except one part of slice 6: members sealed in a container are not built
+yet. The owner asked on 2026-12-20 for one end-to-end goal, which set aside
+"the owner uses every slice before the next is built", and decision `.60` gave
+slices 1 to 3 and 8.6, which make the factory trustworthy enough to work
+unattended, to the goal session and the rest to rig-roll's own factory, one task
+per feature.
 
 ## 3. Facts checked on 2026-12-20
 
-Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
-`~/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs/`
+Checked with Pi 1.10.0; the version rig-roll is tested with today is `TestedPi`
+in `internal/hub/pi.go`. The documentation of the installed Pi is at
+`~/.pi/agent/install/releases/<version>/node_modules/@earendil-works/pi-coding-agent/docs/`
 (`rpc.md`, `rpc-commands.md`, `json.md`, `extensions.md`, `mcp.md`,
 `sessions.md`, `containerization.md`, `windows.md`). Read those, not memory.
 
@@ -69,7 +55,7 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
 |---|---|---|
 | Does a named session survive a restart? | Yes. `pi --mode rpc --session-id <id> --session-dir <dir>` creates the session the first time and continues it the next. | Real run: first process was told a word, second process with the same flags recalled it. Session file: `<dir>/<timestamp>_<id>.jsonl`. |
 | Does the model choice survive a restart? | No. A restarted process uses its `--model` flag again. rig-roll must store the model and pass it on every start. | Same run: `set_model` in one process, the flag's model in the next. |
-| How are available models listed? | RPC command `get_available_models` returns full model objects (id, name, provider, `input`, `contextWindow`, `cost`, `reasoning`). This machine: 27 models from `anthropic` and `openai-codex`. `pi --list-models` prints the same as a table. | Real run. |
+| How are available models listed? | RPC command `get_available_models` returns full model objects (id, name, provider, `input`, `contextWindow`, `cost`, `reasoning`). `pi --list-models` prints the same as a table. | Real run. |
 | Changing model and thinking while running | `set_model {provider, modelId}`, `set_thinking_level {level}`, `get_available_thinking_levels`. | Real run and `rpc-commands.md`. |
 | Context meter and spend | `get_session_stats` returns `contextUsage {tokens, contextWindow, percent}` and `cost` in dollars. | Real run. |
 | Images on a message | `prompt`, `steer` and `follow_up` take `images: [{type:"image", data:<base64>, mimeType}]`. A model accepts them when its `input` includes `"image"`. | `rpc-commands.md`; not run. |
@@ -77,8 +63,7 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
 | Sending while a run is active | `prompt` is refused during a run unless `streamingBehavior` is set; `steer` queues until the current turn's tool calls finish. | `rpc-commands.md`. |
 | When is a member finished? | `agent_settled`, not `agent_end`. A `prompt` response only means accepted; `data.disposition` is `started`, `queued` or `handled`. | `rpc.md`. |
 | Orderly shutdown | Close stdin, give it time, then SIGTERM. | `rpc.md`. |
-| Giving agents tools that call back into rig-roll | Two ways: an extension file loaded with `-e <path>` that calls `pi.registerTool()`, or an MCP server (stdio or streamable HTTP) from `mcp.json`. Project `mcp.json` is read only in a trusted project. | `extensions.md`, `mcp.md`; not run. Verify in slice 2 before building on it, including with the owner's setting `codemode: {mode: "only"}`. |
-| Do the published example factories load? | **No.** 0 of 22. See 3.1. | Temporary test over a fresh clone of `warpdotdev/warp-factory-examples`. |
+| Giving agents tools that call back into rig-roll | Two ways: an extension file loaded with `-e <path>` that calls `pi.registerTool()`, or an MCP server (stdio or streamable HTTP) from `mcp.json`. Project `mcp.json` is read only in a trusted project. | `extensions.md`, `mcp.md`. rig-roll loads an extension file (4.5). |
 
 ### 3.1 Three dialects of the spec
 
@@ -90,15 +75,12 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
   Their README says it is not interchangeable with `0.1`: for instance
   `workerRole: FOREMAN` instead of `foreman`, plus `alias` on workers, which
   the 0.1 schema refuses.
-- *Corrected while building slice 1 (finding on the mission):* the 0.1 schema
-  does accept `description` on the factory and on stages, and `inputs`,
-  `outputs` and `displayName` on stages; only `alias` is refused. For the
-  three examples named below, only `schemaVersion` and `FOREMAN` stand in the
-  way. The spec repository is `github.com/warpdotdev/open-factory-spec`
+- The 0.1 schema does accept `description` on the factory and on stages, and
+  `inputs`, `outputs` and `displayName` on stages; only `alias` is refused. For
+  the three examples named below, only `schemaVersion` and `FOREMAN` stand in
+  the way. The spec repository is `github.com/warpdotdev/open-factory-spec`
   (checked at commit `131a6e0`, version `0.2.0`). `0.2.0` adds `extends`,
-  `imports`, `staffing`, `params`, `hooks` and `agentDefaults`. All 22
-  Warp examples imported and loaded then. Since T-139 the ones that extend
-  shared parts stop instead: 15 of today's 26 import and load.
+  `imports`, `staffing`, `params`, `hooks` and `agentDefaults`.
 
 **Versions (T-145).** rig-roll writes `"0.2.0"`: the templates, `factory/`,
 the new-factory dialog and import, with `repositories: []` and
@@ -144,7 +126,7 @@ and the message names each one with its file.
 - A hook in the worker defaults that no worker takes, because each has hooks
   of its own, stops nothing.
 
-**What the folder asks for in vain (T-148).** Settings > Factory config ends
+**What the folder asks for in vain (T-148).** Settings > Definition ends
 its first card with an **Ignored** row, only when there is something to list:
 
 - settings that were ignored, such as a scale on the Lead;
@@ -184,40 +166,14 @@ browser ──HTTP + SSE──▶ rig-roll serve (one process, 127.0.0.1:4600)
   until the server stops. An idle factory therefore costs no processes.
 - **[default]** Fixed address `127.0.0.1:4600` so links and bookmarks keep
   working; `--port` changes it; if the port is taken the server says so and
-  stops. (Today's random port goes away.)
+  stops.
 
 ### 4.2 Command line
 
-```
-rig-roll up                 start the server in the background if it is not running, open the hub
-rig-roll serve              run the server in the foreground
-rig-roll open [id]          open the hub or one factory
-rig-roll stop               stop the server and every member, in order
-rig-roll key                make or replace the key of a rig-roll on a server; shown once (6.1)
-rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
-rig-roll new --git ADDR [--branch B] [--token-file F | --key-file F] [--from ...] [--name NAME] [--without-hooks]
-                            clone ADDR (8.2) and make a factory on the clone;
-                            F is - for stdin, a secret is never an argument
-rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
-                            make a factory from a spec folder; hooks stop it
-                            unless --without-hooks is given
-rig-roll export ID DIR      write the factory's definition as a spec folder
-rig-roll save ID FILE [--move]
-                            save a whole team to one file (4.11); with --move
-                            it is then held here
-rig-roll restore FILE --project DIR [--go]
-                            restore it into a folder that has no team; it is
-                            held unless --go is given
-rig-roll release ID         let a held team work again
-rig-roll list               factories and their state
-rig-roll remove ID [--delete-files]
-                            stop and forget a factory; its files stay, or with
-                            --delete-files its .rig-roll folder goes too
-rig-roll server setup [user@]host [--port N] [--key-file FILE] [--name NAME]
-rig-roll server update NAME | server remove NAME
-                            rig-roll on a server of the owner's (4.12)
-rig-roll version            what this program was built from
-```
+The commands and their options are listed in one place, `const usage` in
+`main.go`. What they stand for is in 6.1 (the server's key), 8.2 (`new --git`),
+4.11 (`save`, `restore`, `release`) and 4.12 (`server`); a secret is never an
+argument.
 
 **Version (T-186).** `version`, Settings > Notifications and hotkeys and the
 Rebuild panel say the same words, from Go's build information: the commit's
@@ -229,7 +185,8 @@ update.
 
 `up` and `serve` take `--port N` and `--model provider/id`, the model for
 members that have none set (default: Pi's own). `new --from` takes a
-template id (`starter`, `debug`, `rig-roll`) or a spec folder. When the
+built-in template's id (the list is `templates()` in `main.go`) or a spec
+folder. When the
 server is running, `new`, `import`, `list` and `remove` go through it, so
 the registry has one writer. `stop` stops at once; unlike a rebuild (8.1) it
 does not wait for running work.
@@ -240,11 +197,9 @@ runs that member, also when it does not answer: its `RIGROLL_URL` is the address
 in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
 stops mistakes, not a member that wants to get round it.
 
-The old `rig-roll up "task"` form is removed. The README is rewritten.
-
 **Removing a factory (T-150).** On the page: the bin (Remove) on its card on the hub
 (one that shows "Cannot start" has it too), or Remove factory at the bottom
-of Settings > Factory config. Both open one confirm window. It names the
+of Settings > Definition. Both open one confirm window. It names the
 factory, its folder, the tasks running now, the links that go and the
 worktrees with uncommitted changes; Cancel has the focus.
 
@@ -304,7 +259,7 @@ Server-wide, in `~/.rig-roll/`:
   (4.6). A new key given in Settings takes the old one's place (4.6).
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
-- `links.json` (slice 4), `builder/` (slice 3).
+- `links.json`, `builder/`.
 - `plan.json`: how much of the owner's subscription limits is used, one record
   for all teams: percents, reset and seen times and labels, no token and no
   header (T-229).
@@ -367,9 +322,9 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `run/<member>.prompt.md`: the composed text passed to Pi (see 4.5).
 - `tasks/<item-id>/`: the git worktree of one task, removed when the task is
   merged, closed or stopped (see 4.6 and 4.9).
-- `work/`: the one shared worktree used before T-18; only old tasks still
-  use it (see 4.6).
-- `uploads/`, `notes/` (slice 2).
+- `work/`: the shared worktree of a git project. A member on no task works
+  there, and so does a task from before T-18 (see 4.6).
+- `uploads/`, `notes/`.
 - `decisions.jsonl`: the team's decisions log, entries `E-n`, appended only
   (see 9, "The decisions log").
 
@@ -377,12 +332,12 @@ Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
 
 **The files' format (T-142, build F1; `internal/factory/format.go`).** Item
-files and state.json carry `"format": 5`; a file without a number is format
+files and state.json carry `"format": 6`; a file without a number is format
 1. When a team opens, before anything else is written:
 
 1. A file with a higher number than this rig-roll knows stops the open. The
-   page says "This team's files are from a newer rig-roll (format 6; this one
-   reads up to 5). Update rig-roll." Nothing is written, not even the lock.
+   page says "This team's files are from a newer rig-roll (format 7; this one
+   reads up to 6). Update rig-roll." Nothing is written, not even the lock.
 2. The lock is taken.
 3. With a lower number in any file, items/ (not its archive), state.json and
    the moves logs are copied to `backups/format-<n>-<UTC time>/`. A backup
@@ -391,38 +346,25 @@ files and state.json carry `"format": 5`; a file without a number is format
 4. Each step takes the files one number up, state.json last. After a crash
    the next start goes on: what is done is passed over, and the file
    `backups/upgrading` names the backup already made, so the one of the
-   untouched files is kept. Step 1 to 2 splits `moves.log` by month, moves
-   each file of `agents/` whole into the month it was last written in, and
-   writes the number into each item, with every field kept. Step 2 to 3
-   (T-138, build L2) gives each task in line its `rank` from the order in
-   state.json (the running tasks, then the queue), and the last write takes
-   `queue`, `active` and `running` out of state.json. The lists are read,
-   not changed, until then, so a second run after a crash gives the same
-   ranks. A task no list named gets a rank at the end when the team opens.
-   Step 3 to 4 (build L6) puts each task in its team's own lane
-   (`laneupgrade.go`). Step 4 to 5 (T-158, build A1) only writes the number:
-   an older rig-roll does not look into items/archive/, so it must not open
-   the team. Files in the archive keep the number they were moved with.
+   untouched files is kept.
+
+The steps are `upgradeSteps` in `format.go`; the reason of each is at its
+function, and for format 4 at the head of `laneupgrade.go`. A step that only
+writes the number keeps an older rig-roll from a team it would misread: 5,
+because it does not look into items/archive/ (files there keep the number they
+were moved with), and 6, because it would start a task handed to another team.
 
 The Flow figures are the same before and after. serve.log has one line with
 the time it took and the backup's folder.
 
-*To go back* to a rig-roll of format 2, which refuses files of format 3: put
-the backup back as below. To go back to one from before formats: stop rig-roll and start the
-old one. It reads items/ and state.json as they are; only the moves and the
-chats' history are not found until the logs are put back: join
-`logs/moves-*.jsonl` into `moves.log` and move `logs/agents/*` to `agents/`
-without the month or day in their names, joining a copy's day files oldest
-first. Remove `backups/upgrading` too, which an
-upgrade that stopped midway leaves: with it there, the next upgrade reuses that
-backup and makes no fresh one. A rig-roll from before T-143 also keeps the
-small route and auto mode in state.json, where they are not any more: set both
-again in its Settings. To go back to the files as they were (everything since
-the upgrade is lost): stop rig-roll, put `items/`, `state.json` and `moves.log`
-of the backup in place of the ones there, remove `logs/moves-*` and
-`backups/upgrading`, and move `logs/agents/*` back in the same way. The next
-start of a newer rig-roll upgrades again; it adds to the months that are there
-and writes over none.
+*To go back* to the files as they were before an upgrade (everything since is
+lost): stop rig-roll, put what the backup holds (`items/` without its archive,
+`state.json`, `moves.log`, `logs/moves-*`) in place of what is there but leave
+`items/archive/` where it is, remove the
+`logs/moves-*` it does not hold, and remove `backups/upgrading`, which an upgrade
+that stopped midway leaves: with it there, the next upgrade reuses that backup
+and makes no fresh one. The next start of a newer rig-roll upgrades again; it
+adds to the months that are there and writes over none.
 
 **Damaged item files** (`damaged.go`). An item file that does not parse is
 moved to `items/damaged/` and never written over. The other tasks open, and
@@ -504,9 +446,9 @@ on a card in a team with no Lead. A No the owner gave before still ends it.
 A task at its report or merge needs no stage and goes on as it is.
 Format 4 (`laneupgrade.go`) carried over the three names every team had
 before, planning, building and reviewing; the moves logs keep them, and the
-Flow page and the retro count them for the first stage of that kind.
+Analytics page and the retro count them for the first stage of that kind.
 
-**Sent back (T-246, `sentback.go`).** The Flow page, `team_read` and the retro
+**Sent back (T-246, `sentback.go`).** The Analytics page, `team_read` and the retro
 count two kinds of moves back to an implement stage, read from the moves log, so
 past periods come out too. *Sent back by the review's verdict*: the task left a
 review or verify stage for it, straight, after waiting on the Lead or the owner,
@@ -728,30 +670,38 @@ Blocked; the Lead is told once per task and need, at the head of its next turn
 
 ### 4.4 Code layout
 
-Today everything is `package main` (`main.go`, `rig.go`, `page.html`). Split it
-so each part can be tested alone:
+Each part is a package, so that it can be tested alone:
 
-| Package | Does | Depends on |
-|---|---|---|
-| `main` | Command line only | everything below |
-| `internal/ofs` | Reads, checks and writes spec folders; new `Import` for other dialects | nothing |
-| `internal/pirun` | One Pi child: start, send commands with ids, match responses, deliver events, stop | nothing |
-| `internal/store` | Reads and writes the files in 4.3 | nothing |
-| `internal/factory` | A factory in memory: members, items, events, settings, and the blueprint engine of section 5 (`engine.go`) | `pirun`, `store`, `ofs`, `worktree`, `skills` |
-| `internal/worktree` | Git worktree, branch, merge | nothing |
-| `internal/skills` | Reads a skill from GitHub or pasted text, keeps it with its hash (T-165) | `platform` |
-| `internal/hub` | Registry, templates, starting and stopping factories | `factory` |
-| `internal/plan` | The subscription limits of Anthropic and ChatGPT: keeps what members' answers say (`factory/planlimits.go`), and asks the provider's own address, at most once in five minutes, for what is missing or old. Reads Pi's `auth.json`, never writes it (T-229) | `store` |
-| `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts | `hub` |
-| `internal/platform` | Process groups, background start, opening a browser or file manager; one file per operating system behind build tags | nothing |
+| Package | Does |
+|---|---|
+| `main` | Command line only |
+| `internal/ofs` | Reads, checks and writes spec folders; new `Import` for other dialects |
+| `internal/pirun` | One Pi child: start, send commands with ids, match responses, deliver events, stop. `fakepi` and `pitest` under it are the fake Pi (section 10) |
+| `internal/store` | Reads and writes the files in 4.3 |
+| `internal/factory` | A factory in memory: members, items, events, settings, and the blueprint engine of section 5 (`engine.go`) |
+| `internal/worktree` | Git worktree, branch, merge |
+| `internal/gittest` | A git repository for a test, made without starting git |
+| `internal/skills` | Reads a skill from GitHub or pasted text, keeps it with its hash (T-165) |
+| `internal/offered` | The packages of others that rig-roll offers but does not ship, and their install on the owner's click |
+| `internal/builder` | The builder agent (8.2) |
+| `internal/usage` | What each request in Pi's session files cost and carried |
+| `internal/backup` | Saves a whole team to one file and restores it (4.11) |
+| `internal/hub` | Registry, templates, starting and stopping factories |
+| `internal/plan` | The subscription limits of Anthropic and ChatGPT: keeps what members' answers say (`factory/planlimits.go`), and asks the provider's own address, at most once in five minutes, for what is missing or old. Reads Pi's `auth.json`, never writes it (T-229) |
+| `internal/chat` | The owner's phone (8.11); `chat/telegram` is its Telegram service |
+| `internal/sshlink` | A port to a server's rig-roll, and commands there, with the computer's own `ssh` (6.1) |
+| `internal/serversetup` | Puts rig-roll on a server over SSH, updates and removes it (4.12) |
+| `internal/update` | Builds rig-roll from its own checkout and swaps the new program in |
+| `internal/testhub` | The test hub and its browser (8.9) |
+| `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts |
+| `internal/platform` | Process groups, background start, opening a browser or file manager |
 
-*Corrected while building slice 1:* the engine lives in `internal/factory`,
-not in a package of its own. It reads and changes the factory's members and
+The engine lives in `internal/factory`, not in a package of its own. It reads and changes the factory's members and
 items at every step, and the factory starts and resumes runs, so two packages
 would import each other.
 
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
-script and style, no build step), `web/fonts/` (Geist 400/500/600 and
+script and style, no build step), `internal/web/fonts/` (Geist 400/500/600 and
 Geist Mono 400/500 as woff2, with their OFL licence texts),
 `templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, `templates/swarm`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
@@ -763,12 +713,16 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
    --session-id <factory-id>-<member> --session-dir <project>/.rig-roll/sessions
    --append-system-prompt <project>/.rig-roll/run/<member>.prompt.md
    --model <provider>/<id> --thinking <level>
-   [--exclude-tools a,b,c]
+   [--tools a,b,c] [--exclude-tools a,b,c]
    --no-skills [--skill <SKILL.md>]...
+   [-e <extension>]...
 ```
 
-- Working folder: `<project>/.rig-roll/work` for a git project, else the
-  project folder.
+- `--tools` is for a member with a list of its own and for the Lead's second
+  session (4.7); `-e` loads rig-roll's tools and the extensions switched on for
+  the member. `startWith` in `member.go` builds the flags.
+- Working folder: the worktree of the task it is on (4.6); on no task,
+  `<project>/.rig-roll/work` for a git project, else the project folder.
 - `run/<member>.prompt.md` is composed by rig-roll: for the Lead its fixed
   role and, when the team can run two tasks or more at once (T-280), how to
   split work so that parts are built side by side (with `goal_split` in a
@@ -776,7 +730,7 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
   `worker.md`, then a fixed section "How this team works" (who the other
   members are, that work arrives as stage briefs, that the final message of a
   turn is the hand-over, where to work, never to merge or push), then the
-  team tools and the member's notes (slice 2).
+  team tools. No note is in it (8.1).
 - After start: `get_state` to confirm model and session, then
   `get_session_stats` after every `agent_settled` for the context meter and
   the factory's spend.
@@ -784,18 +738,16 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
   idle; the session continues. Model and thinking change at once through RPC
   and are saved.
 - Such a restart puts the whole prompt into the running session once more, so
-  what the member knows already causes none (T-166): a note it adds or removes
-  itself, and a note that ends with its task, are in its prompt from the next
-  fresh session, or the next restart for another reason. A rule, and a note
-  the owner or the Lead adds to or removes from another member, restart it as
-  above. Switching auto mode restarts no one either.
+  what the member knows already causes none (T-166): no note is in a prompt, so
+  keeping, changing or ending one restarts no one. A rule restarts it as above.
+  Switching auto mode restarts no one either.
 - For the same reason the prompt names each member with its lowest and highest
   number of copies, never the copies running now. The Lead gets those in the
   Team line at the start of a turn. Another member needs only the member's
   name (`message_member` finds the copy on the task); to answer one copy, its
   name is in the message, "From Builder-2 (builder-2)".
 - A request from an extension for input (`extension_ui_request` of kind
-  select, confirm, input, editor) is cancelled at once, as today.
+  select, confirm, input, editor) is cancelled at once.
 - If a member's Pi exits unexpectedly: the member shows "Ended", the last
   lines of its stderr log are shown, and the next message starts it again
   with the same session.
@@ -849,7 +801,7 @@ order).
   again. A folder a member is still working in is kept until that turn ends.
 - If the owner's checkout is not on a branch (a detached HEAD), the task
   starts from the commit the checkout is on, and the merge card says it
-  cannot merge into a checkout that is not on a branch, as today. A task's
+  cannot merge into a checkout that is not on a branch. A task's
   branch is named after the task. If that branch is already checked out in
   another folder, rig-roll makes no second worktree: the task stops and
   says in plain words where the branch is checked out.
@@ -858,8 +810,8 @@ order).
 - Old tasks, which have no `work` of their own, still load and continue in
   `.rig-roll/work` as before. That folder is never removed. When a team opens
   it is taken off a task's branch, unless such a task is open (4.9).
-- Not a git project: members work in the folder itself, and Factory config
-  says so plainly.
+- Not a git project: members work in the folder itself, and Settings >
+  Definition says so plainly.
 - **The fence (T-190).** Pi's `tool_call` hook (`rigroll-tools.ts`) asks
   rig-roll (`guard`) before every `edit`, `write` and shell command of a
   member; when it cannot ask, the call does not run. In a git project the
@@ -914,9 +866,6 @@ order).
   `linkedFolders`, also after the link is removed) is read only for the whole
   receiving team in the same way, with or without git. A project without git
   is not fenced otherwise.
-- **[default]** One task runs at a time per factory; others wait in
-  order and show as "Queued". The worktree per task is the groundwork for
-  running several at once (mission-vuhq.58), which is a later change.
 - **[default]** The limit on new tasks (T-111, git projects). The seat
   whose copies set how many tasks run side by side (the implement role
   the blueprint names; or one other stage's seat whose highest is above 1
@@ -940,7 +889,7 @@ order).
   counted, kept Builders idle (Dec 22: three of four idle, five tasks in
   line). Without git every open task counts, as tasks share one folder.
 - **[default]** The owner may set that number (T-154): "Tasks started at
-  once" in Settings, Factory config (`Config.TasksAtOnce`), or the Lead with
+  once" in Settings > Scaling (`Config.TasksAtOnce`), or the Lead with
   `team_settings`. Empty, the default, is the limit seat's highest as above.
   A number replaces it, lower or higher; the members' highest numbers, the
   rule for later seats and what counts as started stay the same, and
@@ -1074,7 +1023,7 @@ mission-vuhq.40.
    a direct message with no item goes to the session it is on. The Lead keeps
    one session for the factory (`<factory>-lead`); only the size checks of a
    busy Lead go to a second one (below, T-272). What a member knows across
-   tasks comes from its notes (slice 2) and the project's own files,
+   tasks comes from the notes it reads (8.1) and the project's own files,
    not from a transcript.
 2. **Handover at a token limit.** Each member has its own limit, *Fresh start
    at*, default 175,000 tokens (the owner's `auto-handover.json`), set in
@@ -1142,11 +1091,10 @@ mission-vuhq.40.
    Agent settings keep the larger meter.
 5. **Short hand-overs.** Stage briefs end by asking for a hand-over under
    about 400 words that names files and commits instead of pasting them.
-6. **Slice 2: notes feed fresh sessions.** A member's notes
-   (`.rig-roll/notes/<member>.json`) are part of its composed prompt, so every
-   new session, per task or after a handover, starts with them. The
-   handover prompt also asks the member to save as notes anything that should
-   outlive the task, through `note_add`.
+6. **Notes carry over to fresh sessions.** No note is in a prompt
+   (`memory.go`, 8.1): a new session, per task or after a handover, reads them
+   with `note_list` or `note_search`. The handover prompt also asks the member
+   to save as notes anything that should outlive the task, through `note_add`.
 
 Session cost is counted per session id, so the factory's spend stays right
 when a member moves between sessions or returns to an old one.
@@ -1164,7 +1112,7 @@ now takes those turns (`internal/factory/aside.go`).
   waited a minute (a second try for the task just sized does not wait). Not
   while the team is held or a rebuild waits. It takes one turn at a time; the
   long turn is not touched.
-- **What it has:** the Lead's prompt, notes and log. It gets the turn's own
+- **What it has:** the Lead's prompt and log. It gets the turn's own
   words only: news the Lead is told once (team changes, cards handed on, held
   notes, turns cut by a restart) stays for the Lead's own session.
 - **What it may do:** read files, keep notes and add to the decisions log. It
@@ -1203,7 +1151,7 @@ settings, extensions or packages.
   grep, find, ls; no packages) and leaves it alone afterwards. Sessions stay
   in the project (`--session-dir`, 4.5).
 - **Pi is not bundled.** It needs Node.js 22.19 or newer and the Go binary
-  stays small. The Docker image of slice 6 bakes Pi and Node in at a pinned
+  stays small. The Docker image bakes Pi and Node in at a pinned
   version.
 - **First run** (`GET /api/setup`, a "Set up" panel at the top of the hub
   and of an open factory while anything is missing; the page looks again every
@@ -1347,8 +1295,8 @@ ones; those are reached through their task or by id.
 Reopen, a move and a message are refused in plain words. Ids come from the
 counters in state.json and are never used again.
 
-**The figures stay the same.** Results, the Flow page and the spend read the
-archive too. The retro's count of merged tasks comes from `mergedOld` in
+**The figures stay the same.** The Flow figures, the task records and the spend
+read the archive too. The retro's count of merged tasks comes from `mergedOld` in
 state.json, saved before the move, so the archive is not read for it.
 `workOld` names old work items with a T- id, which are not tasks.
 
@@ -1482,8 +1430,7 @@ Rules:
 
 - A stage visited more than five times in one run pauses the run and asks the
   owner (loops in examples such as `blueprint-revision-loop`).
-- Nested stages are refused when a factory is created, with a plain message,
-  as today.
+- Nested stages are refused when a factory is created, with a plain message.
 - The run's position (stage, hand-over, pending card, visit counts) is saved
   after every step, so a server restart continues from the same point: a
   stage that was mid-flight is sent again with "you were interrupted, continue".
@@ -1494,10 +1441,8 @@ Rules:
   So a turn that was steered ends only after `clear_queue`, and words still
   queued go to Pi again as one prompt in the same turn (T-330, `unread.go`).
   What a Stop dropped stays dropped.
-- *Added while building slice 1:* a run that is paused (a card waiting, or
-  stopped) does not hold the line; the next queued task may run
-  meanwhile. Because all tasks share the one worktree, a run
-  checks its own branch out again each time it resumes.
+- A run that is paused (a card waiting, or stopped) does not hold the line;
+  the next queued task may run meanwhile.
 - Gate answers: Yes goes on to the next gate or stage. No ends the run with
   the Lead's report when the stage's edges are unconditional; with
   conditional edges the Lead routes with the answer in hand. Other is the
@@ -1685,7 +1630,7 @@ members' messages to each other and a linked team's (8.3) still go.
 - **Memory and the window.** A piece gets no new worker while the computer
   has less than 0.5 GB free for each, or while the 5-hour or weekly window
   its worker's model uses is at 90% or more. A figure that cannot be read
-  (memory on Windows, a model or account rig-roll knows nothing of) holds
+  (memory, or a model or account rig-roll knows nothing of) holds
   nothing back. The goal's line and the top bar say why fewer are at work.
 
 Tasks that are no goals do not rest or wait. The one template that asks for
@@ -1723,29 +1668,9 @@ the line's place.
 
 **The Swarm crew (step 8).** A swarm crew is a team for one big goal: its
 Lead cuts the goal into pieces that edit different files, up to ten Workers
-build the pieces side by side, and the Lead judges the finished goal.
-It has been tried only with a stand-in model.
-
-- **What you send:** one goal in words, on a git project.
-- **The cards you answer:** the team runs on auto mode, so your goal's plan
-  starts by itself, with 6 Workers at once and a $100 spending cap, or the
-  numbers your words name; with auto mode off the plan card asks first. A
-  merge card comes at the end only when auto mode does not answer it: the
-  check failed or there is none, or the merge goes into `main`. Other cards
-  come only when something is stuck: pieces in trouble, the cap reached, or a
-  result that is still not clean.
-- **What it costs:** six Workers cost about $40 an hour at list prices with
-  Claude Sonnet. The crew's daily limit starts at $150; *Settings* changes
-  it.
-- **Stopping:** *Stop goal* stops every unfinished piece and keeps the work;
-  *Continue* goes on.
-- **Linking it to your team:** press *Make a crew* on your team's card, pick
-  *Swarm crew*, and tell your Lead "give this goal to the crew". It goes
-  without a card; the crew's cards, its plan card first, go to your Lead
-  (8.3, "Cards of a team that was given work"). There is no
-  merge card in the crew: the work comes back to your team as one branch,
-  which your team reviews, checks and asks you to merge. Taking the task back
-  stops it.
+build the pieces side by side, and the Lead judges the finished goal. What the
+owner sends, answers, pays and stops is told in `README.md`, "A swarm crew";
+linking it to another team is "A crew (T-267)" in 4.2, and 8.3.
 
 As built: template `swarm` (`templates/swarm`), "Swarm
 crew": a Lead (tier strong) that splits, settles trouble and judges, and a
@@ -1767,7 +1692,7 @@ model: `internal/hub/swarm_test.go`.
 
 ### 5.2 Items
 
-Every member has a list in the left pane. In slice 1:
+Every member has a list in the left pane:
 
 - Lead: tasks, ids `T-1`, `T-2`, ... A task is one thing the owner asks
   the team to do. Until 2026-12-20 the page called it a conversation; the
@@ -1782,13 +1707,6 @@ Every member has a list in the left pane. In slice 1:
 
 `items/<id>.json`:
 
-A goal (5.1) is a task that also has `goal`: its pieces (`key`, `title`,
-`what`, `done`, `files`, `needs`, and `task` once the plan has its Yes),
-`workers` and `cap`. Each piece's task has `partOf`, the goal's id, and the
-goal `needs` all of them. The plan card (`kind` `plan`) carries the two
-numbers as `plan`. `goal.firstCap` keeps the plan card's cap, `goalSpent`
-all that was spent on the goal and `restUntil` the end of a rest.
-
 ```json
 {"id":"T-3","kind":"conversation","member":"lead","title":"Add tags to notes",
  "state":"waiting","summary":"Plan ready. Needs your go-ahead.","parent":"",
@@ -1797,8 +1715,15 @@ all that was spent on the goal and `restUntil` the end of a rest.
            {"who":"Lead","to":"you","text":"...","at":"..."}],
  "decisions":[{"id":"D-1","gate":"plan-approval","question":"Start building tags?",
                "evidence":["..."],"answer":"","answeredAt":""}],
- "run":{"stage":"understand","handover":"...","visits":{"understand":1},"paused":"gate"}}
+ "run":{"stage":"understand","handover":"...","visits":{"understand":1},"paused":"decision"}}
 ```
+
+A goal (5.1) is a task that also has `goal`: its pieces (`key`, `title`,
+`what`, `done`, `files`, `needs`, and `task` once the plan has its Yes),
+`workers` and `cap`. Each piece's task has `partOf`, the goal's id, and the
+goal `needs` all of them. The plan card (`kind` `plan`) carries the two
+numbers as `plan`. `goal.firstCap` keeps the plan card's cap, `goalSpent`
+all that was spent on the goal and `restUntil` the end of a rest.
 
 States: `open`, `waiting` (a card needs an answer), `done`. A task's state and
 `run.paused` are worked out from its lane; its place is the lane (`lane`,
@@ -2107,7 +2032,7 @@ red, or when the member runs on another model; work that only waits says
 nothing here (Settings and the line show it).
 Finished steps in a row fold into one line; a
 step that runs or failed stays in sight. The box holds Send, Steer and Stop,
-Attach, and `@` to reach a member. A message that waits for a free copy shows
+and Attach. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
 `F`, or the button at the end of the line, shows the chat alone: the sidebar
@@ -2167,30 +2092,14 @@ is dimmed, and changing its number chooses it.
 Scaling has the switch, the team cap, how long an idle copy stays, the
 slow-down point, the tasks started at once, and every change with its time.
 
-**Keys.** `?` shows them on the page (`keyRows`).
-
-| Key | Does |
-|---|---|
-| `1` to `9` | opens that member's chat; on All factories that factory; on Analytics that seat, and `0` the team |
-| `` ` `` | opens or closes the switcher; in it the arrows and `1` to `9` choose |
-| `[` and `]` | the previous or next team, in the same view |
-| `W` | opens what waits on you, and with each press the next |
-| `J`, `K` | the next or previous task of the list; on the Board, the card below or above |
-| arrows | on the Board, choose a card; `Enter` opens it, or a folded lane |
-| `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
-| `F` | on Chat, the chat alone, and back |
-| `←`, `→` | on the bars of a member's Analytics, the request before or after; with Shift the turn |
-| `/` | finds a task; on the Board only the cards it finds stay, `Enter` goes to the first and `Esc` clears; on All factories a factory |
-| `,` | Settings |
-| `G` then `H` | All factories |
-| `N` | a new factory, on All factories |
-| `M` | on All factories, moves the chosen card: the arrows pick the card to swap with, `Enter` places it |
-| `Esc` | closes whatever is open |
+**Keys.** `?` shows them on the page; the list is `keyRows` in `page.html`. On
+the Board, after `/`, `Enter` goes to the first card found and `Esc` clears.
 
 ### 6.4 The prompt editor and `worker.md`
 
-The six sections are stored as second-level headings in the body of
-`worker.md`, under the front matter, which is kept as it is:
+The seven sections (`Sections` in `internal/factory/prompts.go`) are stored as
+second-level headings in the body of `worker.md`, under the front matter, which
+is kept as it is:
 
 ```
 ## Role
@@ -2199,6 +2108,7 @@ The six sections are stored as second-level headings in the body of
 ## How it reports
 ## When the work counts as done
 ## Project facts
+## Rules
 ```
 
 Reading a `worker.md` without these headings puts the whole body in "What it
@@ -2207,13 +2117,12 @@ from the first mockup's text.
 
 ### 6.5 Tools and skills page
 
-The switches map to Pi's `--exclude-tools` for that member. Slice 1 lists
-Pi's built-in tools and the skills Pi reports through `get_commands`. There
-is no RPC command that lists a session's tools, but an extension can (finding
-.46): from slice 2, rig-roll's own extension reports `pi.getAllTools()` and
-`pi.getActiveTools()` when a session starts, and the page lists the active
-ones (plus those the owner switched off) in three groups: Coding, Team and
-From Pi extensions. `--exclude-tools` switches extension tools off too.
+The switches map to Pi's `--exclude-tools` for that member. There is no RPC
+command that lists a session's tools, but an extension can (finding `.46`):
+rig-roll's own extension reports `pi.getAllTools()` and `pi.getActiveTools()`
+when a session starts, and the page lists the active ones (plus those the owner
+switched off) in the groups Coding, Team, Extras and From Pi extensions.
+`--exclude-tools` switches extension tools off too.
 
 **Packages (T-203).** Under Extras, each package an extra needs (Mock pages,
 Web search) is one row: its title, where it comes from and its version, and,
@@ -2244,26 +2153,29 @@ skills a member had until then stay as they were. A switch is stored as
 `skill:<name>` in toolsOff; one of a member's skills stored there without
 `skill:` is read as that skill.
 
+**Built-in skills (T-322).** rig-roll carries task-writing, for the extra
+`writing`, and slop-check, for finding and removing junk code, and writes
+their files to `.rig-roll/run/skills/` at each member start. Every member of a
+team that does not end in a report has slop-check, a team of one too, with no
+line in the team's files. Its switch is `skill:slop-check`. An added skill of
+that name is loaded in its place.
+
 ## 7. The repository's own factory (slice 1)
 
 - `factory/` in the repository: `factory.yaml` and four workers (lead,
   analyst, builder, reviewer), blueprint understand, build, review, with a
   gate `plan-approval` after understand.
 - The prompts carry this project's facts: Go, `go test ./...` and
-  `go vet ./...`, the mockup, this document, `AGENTS.md`, mission
-  `mission-vuhq`, and the rules: work only in the worktree, one change per
+  `go vet ./...`, the mockup, this document, `AGENTS.md`, and the rules: work only in the worktree, one change per
   task, never merge or push.
 - It is also offered as a template on the hub, next to Starter team and Debug
   and fix.
 - The server that runs it is the installed binary (`go build -o
-  ~/.local/bin/rig-roll .`), never `go run` in the checkout. A new build takes
-  effect when the owner reinstalls and restarts; members resume.
+  ~/.local/bin/rig-roll .`), never `go run` in the checkout. rig-roll builds
+  and restarts itself (the Rebuild button, `hub_rebuild`, or by itself in auto
+  mode, 8.1); members resume.
 
 ## 8. Later slices
-
-Each is outlined here in enough detail to build. Where a point depends on
-something not yet checked, it says so; check it first and record the finding
-on the mission.
 
 ### 8.1 Slice 2: teamwork
 
@@ -2276,21 +2188,16 @@ on the mission.
   cannot act as another. These routes skip the Origin check, require the
   token and still require the Host. The extension route works (finding .47),
   so there is no MCP fallback.
-- Tools: `message_member(to, text, about)`, `ask_owner(question, evidence,
-  about)` which makes a decision card ("Question from <member>") whose
-  answer goes back to that member as a message and does not touch the run
-  (a question asked inside a stage is different, see the next point),
-  `note_add`, `note_list`, `note_remove`, `send_file(path, caption, about)`
-  (the Lead's files also go to the paired phone, 8.11),
-  `item_update(id, state, summary)`, and for the Lead only
-  `task_create(text, title, about, lane, needs)`, which starts a new task, or
+- The tools, their parameters and who gets each are defined in
+  `internal/factory/rigroll-tools.ts`. `ask_owner` makes a decision card
+  ("Question from <member>") whose answer goes back to that member as a message
+  and does not touch the run (a question asked inside a stage is different, see
+  the next point). The files the Lead sends with `send_file` also go to the
+  paired phone (8.11). `task_create`, the Lead's only, starts a new task, or
   keeps an undecided idea with `lane: backlog` (default waiting), or holds it in
-  Blocked until the tasks in `needs` are merged,
-  `card_answer(card, answer, text)`, `task_move(id, where, ref)`, which
-  changes the order of waiting tasks, `task_list(backlog, archived,
-  words)`, `task_stop(id,
-  reason)`, `scale_role(role, count, why)` and `hub_rebuild()`. The Lead
-  cannot merge.
+  Blocked until the tasks in `needs` are merged. `task_move` changes the order
+  of waiting tasks. The Lead merges only where the owner lets it say Yes on
+  merge cards (8.8).
 - A stage waits for its question's answer (T-136). When the copy that
   works a stage asks a question on that task and its turn ends, the words
   it ended with are not the hand-over: the task stays in its stage and its
@@ -2439,12 +2346,11 @@ on the mission.
   Lead's message ended it. Another tool is left to finish, a shell tool of
   an owner's extension cannot be ended, and the Lead is told which command
   ended and how long it had run.
-- Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
-  with Remove, and added to the member's composed prompt at start (which
-  changes restart a running member: 4.5).
-  Because working members start a new session for every task (4.7),
-  the notes are what carries over; the handover prompt asks the member to
-  save lasting facts with `note_add` first.
+- Notes: `.rig-roll/notes/<member>.json`, read with `note_list` or found with
+  `note_search`. No note is in a prompt (`memory.go`), so keeping, changing or
+  removing one restarts no one (4.5). Because working members start a new
+  session for every task (4.7), the notes are what carries over; the handover
+  prompt asks the member to save lasting facts with `note_add` first.
 - Attachments: paste, drop and Attach upload to
   `POST /api/f/{id}/uploads` (20 MB each, stored under `.rig-roll/uploads/`).
   Every file is named in the message by its saved path; pictures also go in
@@ -2473,8 +2379,7 @@ on the mission.
   skill ships in the binary and loads with `--skill`. There is no link
   skill and no `propose_link`: a link is drawn between two cards'
   connectors and holds the owner's own prompt, so links need no chat
-  (T-65, T-72). (An Add member dialog with
-  `propose_member` was here until T-34 removed it.)
+  (T-65, T-72).
 - It cannot write files. Its tools call `POST /api/builder/tool/<tool>`
   with a token of its own (no Origin, still the Host check). A proposal is
   written to `~/.rig-roll/builder/proposals/` and checked with `ofs.Load`
@@ -2515,7 +2420,7 @@ on the mission.
   refused. No submodules or LFS. The window's **Send merged work to** is
   empty, which is off (4.6).
 - New factory dialog: the chat from the mockup, with "Pick a template
-  myself" keeping the plain form; the template cards on the hub open the
+  or import a folder" keeping the plain form; the template cards on the hub open the
   form directly. One **Project folder** line stands above both, empty at the
   start, typed or picked with **Browse** (folders only, from the folder in
   the line, else home, in Docker `/projects`). It says before Launch when the
@@ -2574,7 +2479,7 @@ on the mission.
 - A new role gets into a team only through a template, or by adding a
   folder under `.rig-roll/factory/workers/` to the team's spec file; the
   team reads it when it starts. Putting a member into the blueprint is
-  "Add a stage" in Factory config: a new stage after a chosen one, worked by any member
+  "Add a stage" on Settings > How work runs: a new stage after a chosen one, worked by any member
   (only after a stage with a plain `to`; a conditional one is edited in
   `factory.yaml`). A failed check puts the old file back.
 - **Removing a stage (T-317).** Each stage on *How work runs* has *Remove*,
@@ -2650,13 +2555,14 @@ the card where the owner starts to the card where he ends.
 - **The linked look.** Factories joined by links, either way, form a group;
   every card in a group has the group's outline colour (one of five from
   the page's palette, in the order the groups first show on the page). The
-  connector of a factory with any link is yellow (`#FBBF24`). The "Sends to
+  connector of a factory with any link is in the accent colour (`CONN_ON` in
+  `page.html`). The "Sends to
   / Receives from" marks stay at the foot of the cards. No line is drawn
   between linked cards: the cards wrap, and the outline says it tidily.
-- **The connector's popover.** A click on a yellow connector opens a small
+- **The connector's popover.** A click on such a connector opens a small
   popover with that factory's links, each as "A → B" with its prompt in a
   text box (Save), Into: Waiting / Backlog, Ask me first / Automatic, and Remove; "Link to another
-  factory" starts a new line from it (a drag from a yellow connector
+  factory" starts a new line from it (a drag from such a connector
   always works too). Escape or a click outside closes it. There is no
   Links panel and no link form.
 - Routes: `POST /api/links {from, to, prompt, ask, into, when}` (ask defaults
@@ -2742,11 +2648,7 @@ the card where the owner starts to the card where he ends.
   removed link passes nothing: an "Ask me first" card still open when its
   link is removed stays open, and Yes on it says "Not sent to <factory>: the
   link was removed." Switching a link to Automatic leaves an open card
-  waiting for its answer. Tested with two and three fake-Pi teams (A to B
-  to C to A stops at C) in `internal/hub/handover_test.go`, and through the
-  page's routes in `internal/web/links_test.go`; the prompt in the Lead's
-  turn and a changed prompt in `TestTheLinkedLeadsTurnCarriesTheOwnersPrompt`
-  and `TestAChangedPromptGoesWithTheNextHandover`.
+  waiting for its answer.
 - **Handed work (T-266).** A link with `when: hand` passes nothing by itself.
   When the owner asks, the Lead hands over with `team_task hand`: tasks that
   have not started (Waiting or Backlog, what they need merged), or a new goal
@@ -2904,34 +2806,30 @@ the card where the owner starts to the card where he ends.
 
 ### 8.5 Slice 6: Linux, Windows, Docker
 
-- Until this slice, nothing that only works on macOS goes in without a
-  fallback. Everything operating-system specific lives in
-  `internal/platform` from slice 1 on: starting in the background, stopping a
-  process tree, opening a browser, revealing a file.
-- Done when: `GOOS=linux go build ./...` and `GOOS=windows go build ./...`
-  succeed, `go test ./...` passes on Linux, and a `Dockerfile` builds an image
-  with Pi and rig-roll that serves the hub with a project folder and the
-  owner's Pi sign-in mounted in.
+- rig-roll is built for macOS and Linux. Windows runs it inside Docker; there
+  is no native Windows build (E-79).
+- Nothing that only works on macOS goes in without a fallback. Everything
+  operating-system specific lives in `internal/platform`: starting in the
+  background, stopping a process tree, opening a browser, revealing a file.
+- The `Dockerfile` and `compose.yaml` build and run an image with Pi and
+  rig-roll that serves the hub (`README.md`, "With Docker").
 - In a container the server must listen beyond loopback, so `serve` gains
   `--listen <addr>` and `--allow-host <host:port>`; the Host and Origin checks
   then compare against the allowed host. The documented way to run it
   publishes the port on the host's `127.0.0.1` only, and then needs no key;
   any other start that another computer could reach does (6.1).
-- Read Pi's `containerization.md` and `windows.md` first.
 
 ### 8.6 Trust and team quality (decisions `.53`, `.56`, `.60`)
 
-Built after slice 3, before the factory takes over. Each point names its
-decision.
+Each point names its decision.
 
 **Check and diff on the merge card (`.53` point 1).**
-- Factory config has a *check command* (empty means none). rig-roll's own
+- Settings > How work runs has a *check command* (empty means none). rig-roll's own
   factory uses `go test ./... && go vet ./...`.
 - rig-roll runs it itself, never a member, in a second worktree of its own
   (`.rig-roll/check`), checked out detached at the task's branch.
   The members' worktree may be on another task's branch by then.
-- It runs through the system shell: `sh -c` on Linux and macOS,
-  `cmd /C` on Windows. It has a 15-minute limit and keeps the last 64 KB of
+- It runs through the system shell, `sh -c`. It has a 15-minute limit and keeps the last 64 KB of
   output.
 - A check that runs and fails is run once more on the same commit before
   its result counts (T-293, `internal/factory/flaky.go`). A check that could
@@ -3021,7 +2919,7 @@ decision.
   Each look leaves one line in the task's chat.
 
 **Daily spend limit (`.53` point 2).**
-- Factory config has a limit in USD per day: 10 by default, 0 for none. A
+- Settings > Spend has a limit in USD per day: 10 by default, 0 for none. A
   new Swarm crew team starts at 150 (5.1).
 - Spend is what Pi reports per session, counted on the day it was reported.
   It is already kept for the meter.
@@ -3033,7 +2931,7 @@ decision.
     day;
   - members finish the turn they are in; nothing new starts. Queued
     tasks say they are held, and only one card asks at a time;
-  - raising the limit in Factory config answers the open spend cards, and
+  - raising the limit in Settings > Spend answers the open spend cards, and
     the runs go on.
 - The owner's own messages to a member are not blocked: the owner is the
   one deciding to spend.
@@ -3050,15 +2948,15 @@ decision.
   run what settles a doubt, and to make a reported fault happen (T-232).
 - The extra `shell` (`x-rig-roll.extras`) adds Pi's `bash` for looking
   things up, fetching and running checks, started from the scratch folder
-  `.rig-roll/lead-scratch` (made at start). Every Lead file has it (rig-roll's
-  own and both templates'); its one rule sentence (`ShellRule`, limits.go)
+  `.rig-roll/lead-scratch` (made at start). Every Lead file has it, rig-roll's
+  own and the templates', except the Research team's; its one rule sentence (`ShellRule`, limits.go)
   keeps changes to the project's files in a task.
 - Every prompt states the worktree boundary: work only inside the worktree,
   read the project elsewhere if needed, and change nothing outside it.
   Members without write tools are told they read and report, and that
   another member makes the changes.
-- This is a limit, not a sandbox. Running members in a container is the
-  last slice.
+- This is a limit, not a sandbox. Members sealed in a container are not built
+  yet; running all of rig-roll in Docker is 8.5.
 
 **Notifications (`.53` point 4).**
 - When any factory waits on the owner, the tab title starts with the count:
@@ -3085,7 +2983,7 @@ decision.
 
 **Lead and workers template (T-230).** Template `workers`, offered right
 after Starter team: a Lead and one Worker that runs as one to two copies
-(T-285; two to four before),
+(T-285),
 and one stage worked by the Worker, who checks its own diff. The Lead splits
 big work, as every Lead does that can run several tasks (4.5), and with no Reviewer judges
 each from the diff and the check; its shell runs commands, it has no tool
@@ -3104,7 +3002,7 @@ its next turn, so its prompt says what now holds. Off, every member stays
 at its fixed number, else its lowest and at least one; copies at work
 finish their stage first.
 
-**Solo template and Results (`.53` point 5).**
+**Solo template and the task record (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools and web
   search, and one stage. It goes through the same check and merge card.
 - **An agent alone (T-283).** A team with one seat (its Lead; not a Report
@@ -3117,24 +3015,14 @@ finish their stage first.
   on the page. The rule follows the number of seats, not the template: a
   second seat brings all of it back at the Lead's next session, and it goes
   again with the last other seat.
-- When a task ends, rig-roll keeps a record of it:
+- When a task ends, rig-roll keeps a record of it, so a team and Solo can be
+  compared on real work:
   - wall time from start to end;
   - cost (spend reported while it was the running task);
   - visits per stage, and the member and model of each stage;
   - the check result, and whether it was merged;
   - how many criteria were met, and how often it was sent back (T-140);
   - whether the Lead sent it the small route.
-- A *Results* settings page per factory lists these records with totals and
-  averages, so a team and Solo can be compared on real work. The six tiles
-  count every task. The table shows one line per task, newest first (task,
-  route, time, cost, check, criteria met, sent back, merged), 20 at a time with a "Show 20 more"
-  button, and its header row stays in view while scrolling. A click on a task
-  opens its stages (stage, member, model, time) under it. A window under
-  1040 px hides *Criteria met* and *Sent back*; the opened task repeats
-  them. The page asks
-  `GET /api/f/{id}/results?limit=N`, which answers
-  `{rows, total, totals{tasks, merged, checked, passed, seconds, cost}}`;
-  without a limit it gives every row.
 
 **Team quality (`.56`, action `.57`).**
 1. *Independent review.*
@@ -3142,14 +3030,14 @@ finish their stage first.
      check result, or says that the check is not done yet and its verdict
      waits for it, and the path of the branch's full diff. It is told to
      judge those, not the builder's report.
-   - In the Starter template it no longer fixes. It sends the work back to
+   - In the Starter template it does not fix. It sends the work back to
      build (a conditional edge; the five-visit limit still holds) or lets it
      end.
-   - The Team models page warns when the reviewer is on the same provider
+   - Settings > Members warns when the reviewer is on the same provider
      as the member who builds, unless both follow the default line (T-231).
 2. *Routing by size.*
    - The small route is on unless `x-rig-roll.smallRoute` in the team's
-     `factory.yaml` is false (the Small route switch in Factory config). After
+     `factory.yaml` is false (the Small route switch on How work runs). After
      the review stage rig-roll follows the Reviewer's verdict itself;
      `x-rig-roll.leadRoutes: ask` gives that choice to the Lead. A definition
      update leaves `factory.yaml` alone, so a team keeps its own values.
@@ -3159,25 +3047,18 @@ finish their stage first.
      `SIZE: normal`.
    - The same turn titles the task. rig-roll shows the Lead the title
      convention and the task's present title, and reads a `TITLE:` line
-     from the reply, beside `CRITERIA:` and `SIZE:`. The convention: the
-     form is `Area: what is different when it is done`; Area is the part
-     of rig-roll the owner would look at (Board, Lanes, Tasks, Cards, Chat,
-     Top bar, Settings, Scaling, Lead, Links, Mocks, Mission, Install, Hub,
-     Docs, or a new one when none fits); at most 50 characters, in plain
-     words, with task ids and build codes left to the text; a task that
-     only writes a design ends with "(design)". The task, its open work
-     items and brief.md take the new title. A reply without `TITLE:` keeps
-     the title. A title over 50 characters or without the `Area: ` start is
-     refused in plain words and asked for once more; then the present title
-     stays. The rule's text lives once in the code, in
-     `internal/factory/title.go`. When there is no size turn, the brief
-     turn asks for the title the same way.
+     from the reply, beside `CRITERIA:` and `SIZE:`. The convention (the
+     form, the areas, the length) lives once in the code, in
+     `internal/factory/title.go`. The task, its open work items and brief.md
+     take the new title. A reply without `TITLE:` keeps the title. A title
+     over 50 characters or without the `Area: ` start is refused in plain
+     words and asked for once more; then the present title stays. When there
+     is no size turn, the brief turn asks for the title the same way.
    - A started task's text is locked, but its title can still be changed
      by the owner (Rename on the page) and by the Lead (`task_edit`,
      `team_task` edit, with the title only).
    - Small work goes straight to the implement stage, then the check and
      the merge card. The task says so in a rig-roll line.
-   - A switch in Factory config turns this off.
 3. *Hand-overs as files.*
    - Each stage's hand-over is written to
      `.rig-roll/conversations/<item>/<n>-<stage>.md`, alongside `diff.patch`
@@ -3214,9 +3095,9 @@ finish their stage first.
      in to the maker's subscription, is said there too (T-241). The server has
      Pi fetch its list once a day (`pi update --models`).
    - A member of a team made before this gets its tier's model when one is
-     set, and otherwise the default `--model`. Its seats can take a line on
-     the Team models page.
-   - Results shows the model of each stage, so the mix can be judged.
+     set, and otherwise the default `--model`. Its seats can take a line in
+     Settings > Members.
+   - The task record keeps the model of each stage, so the mix can be judged.
 5. *Each criterion judged (T-141).*
    - The Reviewer ends its hand-over with one line per criterion of the
      brief (met, not met, could not verify) and its verdict. All met, ready
@@ -3244,19 +3125,13 @@ finish their stage first.
 
 ### 8.7 Task worktrees and the conflict fixer (T-17, T-18)
 
-What changes, in code:
+A task's worktree and branch are told in 4.6. In code, `Item.Work` and
+`workOf(item)` give a task's folder (the shared `.rig-roll/work` for old tasks,
+or the project when it is not a git repository). Pi resumes a session by id only
+from the folder it was made in (with another it starts an empty session under
+the same id), so rig-roll records the folder of each member's session
+(`MemberState.Work`) and always restarts the member's Pi there.
 
-- `internal/worktree`: `AddTask(project, dir, branch, base)` prunes stale
-  worktree records, then adds the worktree with a new branch from `base`,
-  or on the existing branch when it is already there (a reopened task).
-  `RemoveTask(project, dir)` commits leftovers and runs `git worktree remove
-  --force`; it never deletes the branch. A folder deleted by hand is
-  handled by the prune. `Ensure` and `Start` stay for old tasks.
-- `factory`: `Item.Work` (`json:"work,omitempty"`) and `workOf(item)`,
-  which gives the task's folder, the shared `.rig-roll/work` for old tasks,
-  or the project when it is not a git repository. Every use of the shared
-  folder in prompts, the check, the conflict fixer and the page's Work field
-  goes through it. A member remembers the folder its Pi runs in.
 - The conflict fixer merges the target into the task's branch in the
   task's worktree, and the Builder resolves it there. The worktree is kept
   until the fix ends and the task is merged or closed.
@@ -3276,20 +3151,6 @@ What changes, in code:
   (`ConflictFix.Head`). When the base moved on meanwhile, rig-roll then
   merges the newer base into the branch itself. Only a new conflict goes back
   to the Builder, and it counts as no try (T-175).
-
-Risk: Pi resumes a session by id only from the folder the session was
-made in (with another folder it starts an empty session under the same
-id). So rig-roll records the folder of each member's session
-(`MemberState.Work`) and always restarts the member's Pi there, making a
-removed task worktree again from its branch first. The fake Pi behaves
-the same way, and a test checks that a member keeps its session and its
-waiting messages across such a restart.
-
-Tests: add, remove and keep the branch; an existing branch; a folder
-deleted by hand; two tasks in turn get their own folders; the check and
-`diff.patch` work from the task's worktree; a conflict fix runs in the
-task's folder; a task without `work` loads and continues in `.rig-roll/work`;
-the worktree is gone after the merge and the branch remains.
 
 **A goal's branch and its end (T-261).** The code is `goalbranch.go` and
 `goalend.go`.
@@ -3352,22 +3213,14 @@ the command line's stop). A test walks every non-GET route in the
 web package and every tool in `rigroll-tools.ts` and fails on one that is
 not in the table, so a new page action needs its Lead tool.
 
-The Lead's tools are grouped, each with an `action` field: `team_seat`
-(set, order, stop, fresh, compact, scale, bounds, send_now, add_stage,
-remove_stage, put_back),
-`team_task` (create, edit, close, reopen, stop, continue, move, recheck),
-`team_card` (answer, pass: any open card, whoever raised it, fold and
-conflict cards included), `team_settings` (set, retro, money, auto, lead_free,
-tidy_preview, tidy, export, delete_team), `team_links` (add with a prompt, ask, prompt,
-remove), `team_notes` (list,
-add, remove) and `team_read`, which gives the page's picture: seats and
-copies with what each does, tasks and the line, open cards with who they
-wait on, holds, Team size, today's spend and the limits, settings, results
-and which actions ask first. `skill_propose` proposes a skill from the
-internet for a member. The older tools (`task_*`, `scale_role`,
+The Lead's tools are grouped (`team_seat`, `team_task`, `team_card`,
+`team_settings`, `team_schedule`, `team_links`, `team_notes`), each with an
+`action` field; `team_read` gives the page's picture. Their actions and parts
+are listed in `internal/factory/rigroll-tools.ts`. `skill_propose` proposes a
+skill from the internet for a member. The older tools (`task_*`, `scale_role`,
 `card_answer`, `hub_rebuild`) keep working. Every change needs a reason; it
-goes into the team's activity as "The Lead …: reason.", with how to undo
-it where it can be undone.
+goes into the team's activity as "The Lead …: reason.", with how to undo it
+where it can be undone.
 
 **Needs the owner's approval.** These do not run when the Lead calls them.
 rig-roll raises an approve card (kind `approve`, with the action and the
@@ -3393,7 +3246,7 @@ Merges keep going through the merge card;
 rig-roll sends merged work itself (4.6), and pushing and merging by hand have
 no action. Rebuilds stay as `hub_rebuild`.
 The owner can let the Lead do each approval item without asking, one
-setting each, under "The Lead may do without asking" in Factory config
+setting each, under "The Lead may do without asking" on Settings > How work runs
 (`Config.LeadFree`, `GET /api/f/{id}/actions`).
 
 **New teams (T-296).** Only the Lead of the team that works on rig-roll's own
@@ -3527,8 +3380,8 @@ After a batch of merges the Lead looks back and proposes at most three
 changes; the owner answers each. The code is `internal/factory/retro.go`.
 
 - **When.** After every 20 merged tasks (`Config.RetroEvery`, "Retro after"
-  in Factory config; 0 is never by itself), and on "Retro now" on the Flow
-  page (`POST /api/f/{id}/retro`; the Lead's `team_settings` action `retro`
+  on Settings > How work runs; 0 is never by itself), and on "Retro now" on the
+  Analytics page (`POST /api/f/{id}/retro`; the Lead's `team_settings` action `retro`
   when the owner asks for one), which works at 0 too. One retro at a time.
   `state.json` keeps, under `retro`, how many tasks were merged when the
   last one was asked for. That is saved together with the Lead's turn, so a
@@ -3557,8 +3410,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   that should move. They wait on the owner in auto mode too, and hold up no
   task: neither auto mode nor the Lead answers them, and the Lead cannot
   close their item. Yes carries the change out first (a task in the Backlog,
-  the setting, or a rule in the member's notes) and is recorded only when
-  that worked; otherwise the card stays open and says why. No changes
+  the setting, or a rule in the Rules section of the member's `worker.md`,
+  `rules.go`) and is recorded only when that worked; otherwise the card stays open and says why. No changes
   nothing; it becomes a decision in the log, "No to a retro proposal: …",
   with the owner's reason. There is no Other.
 - **The log.** rig-roll writes one entry of kind `retro` per retro that
@@ -3567,15 +3420,14 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   rig-roll does not work it out.
 - **The notes clean-up (T-167; `internal/factory/cleanup.go`).**
   - The turn lists every member's notes, the Lead's own included: id, date
-    and text, with rules, proposed rules and notes with an end marked. It
+    and text, with notes that have an end marked. It
     asks which are still needed and aims at about 10 per member; that is a
     goal, not a limit. A note is cut at 600 characters and the whole list at
-    80,000. Members take turns with one note each, rules first and then the
-    oldest, so what does not fit is each member's newest notes; the turn says
+    80,000. Members take turns with one note each, the oldest first,
+    so what does not fit is each member's newest notes; the turn says
     how many, and they stay.
   - The answer's `notes` is `{"<seat>": {"remove": [ids], "add": [texts]}}`.
-    A note it does not name stays. So do rules and proposed rules, whatever
-    it says, and a note added after the turn was asked for, also one that
+    A note it does not name stays. So does a note added after the turn was asked for, also one that
     took the id of a listed note since removed. A member's part that cannot
     be read, names an id the turn did not list, adds an empty note or one
     over 4,000 characters, or would leave more than 100 notes changes nothing
@@ -3598,7 +3450,7 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   - The copies fall under the backups rule of the tidy-up (task architecture
     design, §4.2): removed after 90 days, the newest copy of notes
     always kept, whatever backups of an upgrade are newer.
-  - A member keeps at most 100 notes, rules not counted, so a full list never
+  - A member keeps at most 100 notes. Rules are not notes, so a full list never
     refuses the owner's Yes on a rule.
 
 ### 8.11 The owner's phone (T-206)
@@ -3832,16 +3684,8 @@ cards through its own bot.
 ## 9. The mission store (removed by T-110) and the decisions log
 
 **Removed by T-110.** The owner dropped mx on Dec 21 (decisions log E-81):
-the team's decisions and findings live in rig-roll's own log, below. T-59
-had linked a team to the mission store (`internal/mission`, the Lead's tool
-`mx` and the others' `mx_read`, a mission section in the prompt, the
-"mission in focus" in `Config.Mission` and Factory config, its title and
-sign, and a look for `mx` every 5 minutes while it was missing). T-104 took
-the sign off the top bar; T-110 removed all the rest, along with the Lead's
-one-off `log_import`. A team saved with a `mission` in its state.json still
-opens: the value is not read and goes at the next save. The full earlier
-design is kept for history in
-`2026-12-21-mission-stack-design.md`.
+the team's decisions and findings live in rig-roll's own log, below, and a
+team saved with a `mission` in its state.json still opens.
 
 ### The decisions log (T-96)
 
@@ -3856,8 +3700,8 @@ team of decisions and findings.
   UTC), `title` (one line, at most 160 characters), `why` (the reason or
   evidence, at most 4,000 characters), and optionally `task` (T-n), `by`
   (a member, `owner`, `rig-roll` or `import`), `replaces` (an earlier id) and `source`
-  (`mx:<id>` for an entry imported from the mission store before T-110; the
-page shows it as "from <id>"). A line is never edited: an entry is
+  (`mx:<id>` for an entry imported from the mission store before T-110;
+  `log_search` shows it as "from mx:<id>"). A line is never edited: an entry is
   *replaced* when a later one names it in `replaces`, worked out on read.
 - **The id.** `E-n` (D, T, N, C, L, W and F are taken). n is the highest n
   in the file plus 1.
@@ -3866,14 +3710,12 @@ page shows it as "from <id>"). A line is never edited: an entry is
   `limit` (20, at most 100), newest first; with `id` it gives that one
   entry in full. `log_add` for the Lead (kind, title, why, task, replaces);
   any other member is refused in plain words and told to put it under "For
-  the decisions log:" in the hand-over. (`log_import`, the Lead's one-off
-  copy of the mission's decisions into the log, was removed by T-110.)
-  Both are rows of the action table (actions.go); the
-  owner's add is `POST /api/f/{id}/log`, the read `GET /api/f/{id}/log`.
-- **Where the owner reads it.** Settings, a page of its own: "Decisions
-  log" under Factory. A search box, an "Add an entry" form, and the entries
-  newest first, 20 at a time with "Show 20 more"; a replaced entry says
-  "Replaced by E-n". Entry text goes in as text and wraps in the window.
+  the decisions log:" in the hand-over. Both are rows of the action table
+  (`internal/web/actions.go`). The page has no route for the log; a No to a
+  retro proposal goes in as the owner's.
+- **Where the owner reads it.** `rig-roll log [--team ID] [WORDS]`, or an
+  entry's id in place of the words for that one in full. It reads the file
+  itself, so it works with the server stopped.
 - **The prompt.** Every member's prompt has a section "The decisions log":
   look before planning or building anything an earlier decision touches,
   and before asking something that may be decided. The Lead writes each
@@ -3881,8 +3723,8 @@ page shows it as "from <id>"). A line is never edited: an entry is
   others mark them under "For the decisions log:" in their hand-overs.
   Work left and questions only the owner can answer go in a finding at the
   end of a task.
-- **An empty log.** No file is a log with no entries: the page says
-  "Nothing is in the log yet.", `log_search` "The log is empty."
+- **An empty log.** No file is a log with no entries: `log_search` says
+  "The log is empty."
 - **1,000 entries.** About 1 MB. Each read parses the whole file for that
   one call; search runs on the server and only `limit` entries go back,
   with the total.
@@ -3900,49 +3742,25 @@ page shows it as "from <id>"). A line is never edited: an entry is
   small program built for the tests that speaks the same line protocol and
   follows a script (answer, call a tool, stay busy, exit). The command used to
   start Pi comes from the environment variable `RIGROLL_PI`, default `pi`.
-- Tests to have by the end of slice 1: reading and importing spec folders
-  (own fixtures in each dialect); a linear run; a gate that pauses and resumes
-  across a server restart; a conditional edge; the visit limit; stop and
-  continue; the queue of tasks; Host and Origin refusals; the CSP
-  header; SSE resume with `Last-Event-ID`; the six prompt sections read and
-  written unchanged; worktree, branch and merge in a temporary repository,
-  including a refused merge; state files surviving a kill mid-write.
 - Each slice also has an acceptance run against real Pi with a cheap model
   (`anthropic/claude-haiku-4-5`), looked at in a browser, written up in
-  `docs/acceptance/slice-<n>.md` with what was done and what was seen.
+  `docs/acceptance/` with what was done and what was seen.
 
 ### Acceptance for slice 1
 
-1. `rig-roll up` opens the hub at `127.0.0.1:4600`. A factory made from the
-   Starter team on a scratch git project appears as a card.
-2. A message to the Lead opens a task; the three members work in
-   turn; their text and tool calls stream in the live session pane; items
-   appear in their lists.
-3. A gate shows as a card on the factory page and in the hub's waiting strip;
-   Yes continues the run.
-4. Steer changes what a working member does; Stop ends its turn.
-5. `rig-roll stop`, then `rig-roll up`: the page shows the same state, and a
-   member asked "what did you just do?" answers from its session.
-6. Changing a member's model on the page changes what `get_state` reports,
-   and survives a restart.
-7. Reloading `/f/<id>?m=builder&open=S-1` shows the same member and item.
-8. The run's changes are on a branch in the worktree, not in the checkout;
-   the merge card merges on Yes.
-9. The repository's own factory, pointed at this repository, makes one small
-   real change (for instance a sentence in the README) through to the merge
-   card.
-10. The three named example factories import and run.
+Slice 1's checklist is finished; the rule above holds for every slice.
 
 ## 11. Rules for whoever builds this
 
-- Work on a branch. One commit per coherent step. Never commit to `main`,
-  merge into it or push.
-- No code for a slice before reading its section here and the mission's
-  decisions. Where something here turns out wrong, record a `[finding]` on the
-  mission and change this document in the same commit.
+- Work on a branch. One commit per coherent step. Do not commit to `main`,
+  merge or push without the owner's Yes.
+- No code for a slice before reading its section here and searching the
+  decisions log. Where something here turns out wrong, mark it under "For the
+  decisions log:" in the hand-over (the Lead records it) and change this
+  document in the same commit.
 - A default marked here may be taken without asking. Anything else that only
-  the owner can decide becomes a `[question]` on the mission with a
-  recommendation; continue with the recommendation unless it cannot be undone.
+  the owner can decide is asked with `ask_owner`, with a recommendation;
+  continue with the recommendation unless it cannot be undone.
 - Plain words in everything the owner reads: page text, error messages, the
   README.
 - Real runs use the cheap model unless a test needs another.

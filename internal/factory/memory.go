@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"rigroll/internal/store"
 )
@@ -112,7 +113,7 @@ func (f *Factory) notesEnded(task string) {
 				continue
 			}
 			if merged {
-				told = append(told, fmt.Sprintf("Your note %s ended, because %s is merged: %s", n.ID, task, clip(n.Text, 200)))
+				told = append(told, fmt.Sprintf("Your note %s ended, because %s is merged: %s", n.ID, task, ClipRunes(n.Text, 200)))
 				continue
 			}
 			n.Until = ""
@@ -175,7 +176,7 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 	if note.Text == "" {
 		return Note{}, errors.New("The note is empty.")
 	}
-	if len(note.Text) > noteLen {
+	if utf8.RuneCountInString(note.Text) > noteLen {
 		return Note{}, errors.New("A note is at most 4,000 characters. Keep notes short; name files instead of pasting them.")
 	}
 	// Before notesMu: Named takes f.mu.
@@ -207,9 +208,9 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 	if note.Until != "" {
 		said = "Kept a note until " + note.Until + " is merged (" + note.ID + "): "
 	}
-	f.emit(Event{Kind: "note", Member: member, Text: said + clip(note.Text, 300)})
+	f.emit(Event{Kind: "note", Member: member, Text: said + ClipRunes(note.Text, 300)})
 	if others {
-		f.noteFromOthers(member, "A note was kept for you ("+note.ID+"): "+clip(note.Text, 300))
+		f.noteFromOthers(member, "A note was kept for you ("+note.ID+"): "+ClipRunes(note.Text, 300))
 	}
 	return note, nil
 }

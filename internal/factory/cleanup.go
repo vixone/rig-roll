@@ -97,7 +97,7 @@ func (f *Factory) notesList() (string, map[string]map[string]string) {
 			}
 			n := notes[i][len(lines[i])]
 			day, _, _ := strings.Cut(n.At, "T")
-			line := fmt.Sprintf("- %s, %s%s: %s\n", n.ID, day, noteMark(n), clipRunes(oneLine(n.Text), cleanNoteMax))
+			line := fmt.Sprintf("- %s, %s%s: %s\n", n.ID, day, noteMark(n), ClipRunes(oneLine(n.Text), cleanNoteMax))
 			size := utf8.RuneCountInString(line)
 			if size > left {
 				full[i] = true
@@ -231,13 +231,13 @@ func (f *Factory) planClean(n int, t *LeadTurn, ans retroAnswer) *noteClean {
 	}
 	sort.Strings(unknown)
 	for _, name := range unknown {
-		c.leave("%q, because the team has no such member", clipRunes(name, 80))
+		c.leave("%q, because the team has no such member", ClipRunes(name, 80))
 	}
 	return c
 }
 
 func (c *noteClean) leave(form string, args ...any) {
-	c.Left = append(c.Left, clipRunes(oneLine(fmt.Sprintf(form, args...)), 500))
+	c.Left = append(c.Left, ClipRunes(oneLine(fmt.Sprintf(form, args...)), 500))
 }
 
 // cleanNotes is a member's list after its part of the answer; nil when
@@ -258,7 +258,7 @@ func cleanNotes(ns []Note, part json.RawMessage, listed map[string]string, at st
 	for _, id := range in.Remove {
 		id = strings.ToUpper(strings.TrimSpace(id))
 		if listed[id] == "" {
-			return nil, nil, fmt.Errorf("the turn listed no note %q", clipRunes(id, 40))
+			return nil, nil, fmt.Errorf("the turn listed no note %q", ClipRunes(id, 40))
 		}
 		drop[id] = true
 	}
@@ -284,7 +284,7 @@ func cleanNotes(ns []Note, part json.RawMessage, listed map[string]string, at st
 	}
 	for _, text := range in.Add {
 		text = strings.TrimSpace(text)
-		if text == "" || len(text) > noteLen {
+		if text == "" || utf8.RuneCountInString(text) > noteLen {
 			return nil, nil, errors.New("a new note is empty or longer than 4,000 characters")
 		}
 		top++
@@ -438,12 +438,12 @@ func (f *Factory) cleanFigures(c *noteClean) string {
 func (f *Factory) cleanLog(c *noteClean, figures string) {
 	tail := figures
 	if len(c.Left) > 0 {
-		tail = strings.TrimSpace(tail + "\nLeft out of the notes clean-up: " + clipRunes(strings.Join(c.Left, "; "), 600))
+		tail = strings.TrimSpace(tail + "\nLeft out of the notes clean-up: " + ClipRunes(strings.Join(c.Left, "; "), 600))
 	}
 	why := c.Why
 	if tail != "" {
-		tail = clipRunes(tail, LogWhyMax/2)
-		why = clipRunes(why, LogWhyMax-utf8.RuneCountInString(tail)-1) + "\n" + tail
+		tail = ClipRunes(tail, LogWhyMax/2)
+		why = ClipRunes(why, LogWhyMax-utf8.RuneCountInString(tail)-1) + "\n" + tail
 	}
 	if p, err := f.LogSearch(LogQuery{Kind: "retro"}); err == nil {
 		for _, e := range p.Entries {

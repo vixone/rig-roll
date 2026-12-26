@@ -1,23 +1,10 @@
 package factory
 
 import (
-	"os"
-	"strings"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
 )
-
-func leadGot(log, words string) int {
-	b, _ := os.ReadFile(log)
-	n := 0
-	for _, l := range strings.Split(string(b), "\n") {
-		if strings.Contains(l, `"prompt"`) && strings.Contains(l, words) {
-			n++
-		}
-	}
-	return n
-}
 
 func replies(t *testing.T, f *Factory, n int) []OutsideReply {
 	t.Helper()
@@ -55,7 +42,7 @@ func TestSayOutsideReachesTheLeadOnceAndKeepsItsAnswer(t *testing.T) {
 	if _, err := f.SayOutside("how is it going", "7:1:1"); err != nil {
 		t.Fatal(err)
 	}
-	if n := leadGot(log, "how is it going"); n != 1 {
+	if n := sentWith(t, log, "how is it going"); n != 1 {
 		t.Fatalf("the Lead was given it %d times", n)
 	}
 	if got := f.OutsideReplies(); len(got) != 1 {

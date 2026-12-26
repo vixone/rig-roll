@@ -60,7 +60,7 @@ func TestANarrowSplitIsFiledOnlyWithAReason(t *testing.T) {
 	log := pitest.Use(t, rule)
 	f := open(t, dir)
 	f.Say("lead", "Build the whole thing", "")
-	waitFor(t, "the split turn", func() bool { return splitRunning(f) })
+	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 
 	narrow := shaped(1, 6)
 	const spread = "Side by side: 1, then 6. Narrow place in step 1: only p1 (Add p1 part) can run while 6 pieces wait."
@@ -101,7 +101,7 @@ func TestANarrowSplitIsFiledOnlyWithAReason(t *testing.T) {
 		t.Errorf("the chat says it %d times: %+v", said(line), it.Blocks)
 	}
 	g.Next()
-	if d := planShown(t, f, "T-1"); d.Evidence[0] != line {
+	if d := cardShown(t, f, "T-1", "plan"); d.Evidence[0] != line {
 		t.Errorf("the card: %v", d.Evidence)
 	}
 	if b, _ := os.ReadFile(log); !strings.Contains(string(b), "A narrow place is") || !strings.Contains(string(b), "first draft") {

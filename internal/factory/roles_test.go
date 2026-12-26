@@ -106,7 +106,7 @@ func TestAnOldTeamAndStateLoadAndRun(t *testing.T) {
 		t.Fatalf("the builder's session %+v, cost %v", task, cost)
 	}
 	f.Say("lead", "Add a file", "")
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	// The Lead goes on in its own session, fresh start and all.
 	if got := sentTo(t, log, "Write a short report"); len(got) != 1 || got[0] != "test-lead.2" {
 		t.Fatalf("the report went to %v", got)

@@ -56,7 +56,7 @@ func cardOf(f *Factory, id string) *Decision {
 // leaves it out. Answered before the turn runs, the turn goes.
 func TestAFailedMergeCardGetsALeadTurnInAutoMode(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	id, card := cardTask(t, f, "Add a file")
 	turns := cardTurns(f)
 	if len(turns) != 1 {
@@ -117,7 +117,7 @@ func TestNoCardTurnWithAutoModeOff(t *testing.T) {
 // An approve card is the owner's own Yes: no Lead turn, in auto mode too.
 func TestNoCardTurnForAnApproveCard(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	if _, err := f.AskApproval("settings.money", "Raise the daily limit to 20 USD", "the work needs it", `{"spendLimit":20}`, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestNoCardTurnForAnApproveCard(t *testing.T) {
 // is gone. The owner's sign counts it, and not the card still held.
 func TestTheLeadHandsACardOnWithAReason(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	id, card := cardTask(t, f, "Add a file")
 	_, other := cardTask(t, f, "Add another file")
 	if _, err := f.LeadPass(card, " "); err == nil {
@@ -178,7 +178,7 @@ func TestTheLeadHandsACardOnWithAReason(t *testing.T) {
 // A hub restart keeps a card's turn, and the turn still names its card.
 func TestACardTurnSurvivesARestart(t *testing.T) {
 	f, dir := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	_, card := cardTask(t, f, "Add a file")
 	f.Close()
 	g := heldOpen(t, dir)
@@ -195,7 +195,7 @@ func TestACardTurnSurvivesARestart(t *testing.T) {
 // turn.
 func TestAutoOffHandsAHeldCardToTheOwner(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	id, card := cardTask(t, f, "Add a file")
 	off := false
 	if err := f.PatchConfig(ConfigPatch{Auto: &off}); err != nil {
@@ -214,7 +214,7 @@ func TestAutoOffHandsAHeldCardToTheOwner(t *testing.T) {
 // the recheck ends in finishRecheck; an answered card gets none.
 func TestARecheckOnAHeldCardGivesTheLeadATurn(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
-	autoOn(t, f)
+	setAuto(t, f, true)
 	id, card := cardTask(t, f, "Add a file")
 	f.mu.Lock()
 	f.st.LeadQueue = nil

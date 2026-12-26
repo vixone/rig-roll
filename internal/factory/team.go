@@ -100,7 +100,7 @@ func (f *Factory) removeNote(member, id string, others bool) error {
 		return err
 	}
 	if others {
-		f.noteFromOthers(member, "Your note "+id+" was removed: "+clip(gone.Text, 200))
+		f.noteFromOthers(member, "Your note "+id+" was removed: "+ClipRunes(gone.Text, 200))
 	}
 	f.changed()
 	return nil
@@ -248,7 +248,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 	}
 	f.mu.Unlock()
 	f.emit(Event{Kind: "msg", Member: to, Text: text, From: from, About: idOf(conv)})
-	f.emit(Event{Kind: "note", Member: from, Copy: src.Copy, Text: "Sent to " + dstName + ": " + clip(text, 300)})
+	f.emit(Event{Kind: "note", Member: from, Copy: src.Copy, Text: "Sent to " + dstName + ": " + ClipRunes(text, 300)})
 	msg := fmt.Sprintf("From %s (%s)%s:\n\n%s\n\nIf %s needs an answer, reply with the message_member tool.", srcName, srcAddr, prefix, text, srcName)
 	ended := ""
 	switch {
@@ -496,7 +496,7 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 		return "", errors.New("The state is open or done.")
 	}
 	if s := strings.TrimSpace(summary); s != "" {
-		it.Summary = clip(s, 300)
+		it.Summary = ClipRunes(s, 300)
 	}
 	it.Updated = now()
 	f.saveItem(it)

@@ -32,11 +32,22 @@ func noFalseGit(t *testing.T, said ...string) {
 // told that the folder has no git.
 func TestAResearchTeamInAGitFolderIsNotToldItHasNoGit(t *testing.T) {
 	pitest.Use(t, research(t)...)
-	f := openTeam(t, researchRepo(t))
+	dir := researchRepo(t)
+	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
+	if f.Git() || f.WorkDir() != dir {
+		t.Fatalf("git %v, work %s", f.Git(), f.WorkDir())
+	}
 	f.Say("lead", "Find a vacuum cleaner", "")
+	it := finished(t, f, "T-1")
+	if it.Branch != "" || len(it.Decisions) != 0 {
+		t.Fatalf("branch %q, cards %d", it.Branch, len(it.Decisions))
+	}
+	if got := git(t, dir, "status", "--porcelain"); strings.Contains(got, ".rig-roll") {
+		t.Fatalf("the team's files show in git: %s", got)
+	}
 	said := []string{}
-	for _, b := range finished(t, f, "T-1").Blocks {
+	for _, b := range it.Blocks {
 		said = append(said, b.Text)
 	}
 	if all := strings.Join(said, "\n"); !strings.Contains(all, "The task ends in a result file in the team's folder, with no branch and no merge.") {

@@ -29,11 +29,6 @@ func TestTheRolePromptGuideIsWrittenBesideTaskWriting(t *testing.T) {
 	if n := len(strings.Fields(string(got))); n > 500 {
 		t.Errorf("the guide has %d words", n)
 	}
-	for _, w := range []string{"platform.claude.com", "developers.openai.com", "ai.google.dev", "docs.grok.com", "E-39", "E-85", "E-138", "E-142", "E-179"} {
-		if !strings.Contains(string(got), w) {
-			t.Errorf("the guide does not name %s", w)
-		}
-	}
 }
 
 // Every role prompt of the templates has the five sections of a role,

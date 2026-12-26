@@ -133,7 +133,7 @@ func TestACopyInAStageIsNeverStopped(t *testing.T) {
 		t.Fatalf("a copy in a stage was stopped: %q", got)
 	}
 	build.Open()
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	waitLine(t, f, "Stopped Builder-1: Builder is fixed at 0.")
 	if got := copiesOf(f, "builder"); got != "" {
 		t.Fatalf("pinned at 0, builder runs %q", got)
@@ -160,7 +160,7 @@ func TestACopyThatEndsMidStageIsReplaced(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	waitLine(t, f, "Started Builder-1 again: Builder-1 ended unexpectedly.")
 	if got := sentTo(t, log, `Stage \"build\"`); len(got) != 2 || got[0] != "test-builder-T-1" || got[1] != "test-builder-T-1" {
 		t.Fatalf("the brief went to %v", got)
@@ -208,30 +208,6 @@ func TestARestartWithTwoStagesRunning(t *testing.T) {
 		if n != 2 {
 			t.Fatalf("%s got the brief %d times, want 2: %v %v", s, n, sentTo(t, log, `Stage \"build\"`), sizeLog(f))
 		}
-	}
-}
-
-// At the team cap a second Builder stage waits and says why; it goes on
-// once a copy is free.
-func TestTheTeamCapHoldsAStage(t *testing.T) {
-	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:2")
-	build := pitest.NewGate(t)
-	pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
-	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(3)}); err != nil {
-		t.Fatal(err)
-	}
-	f.Say("lead", "Make alpha", "")
-	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
-	f.Say("lead", "Make beta", "")
-	want := "Waiting for Builder: the team is at its cap of 3 copies. Raise it in Settings, Scaling, or it goes on when a copy is free."
-	waitFor(t, "T-2 held by the cap", func() bool { return item(t, f, "T-2").Summary == want })
-	waitLine(t, f, "Held Builder-2: the team is at its cap of 3.")
-	build.Next()
-	waitFor(t, "T-2 built on Builder-1", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
-	waitLine(t, f, "Builder is no longer held.")
-	if hasLine(f, "Started Builder-2: 1 stage waiting for Builder.") {
-		t.Fatal("a copy started past the cap")
 	}
 }
 

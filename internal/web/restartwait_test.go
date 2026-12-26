@@ -429,7 +429,7 @@ func TestThePageNamesWhatARestartWaitsFor(t *testing.T) {
 	js := treeJS + fn(t, src, "appButton") + fn(t, src, "appPanel") + fn(t, src, "rebuildWaits") + `
 function render() {} function loadApp() {} function rebuild() {} function cancelRebuild() {} function restartNow() {}
 function imageButton() {} function howtoButton() {} function rebuildStep() { return 'Waiting…'; } function stepSecs() { return 0; }
-function rebuildSteps() { return null; } function workingCount() { return 0; } function short(x) { return x || ''; }
+function rebuildSteps() { return null; } function short(x) { return x || ''; }
 const S = { appOpen: true };
 S.app = { state: 'waiting', newer: 0, running: {}, waits: 'The new build is ready.', waitingOn: ['Other: Builder-1 runs go test ./...', 'Other: the check of T-1'] };
 const n = appButton();
