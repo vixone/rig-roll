@@ -37,6 +37,17 @@ var (
 	unsafeRE = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 )
 
+// keyError is a refusal that a key, a token or a server ssh trusts would end.
+type keyError struct{ error }
+
+// NeedsKey says whether err is one: the owner gives those on the page only.
+func NeedsKey(err error) bool {
+	var k keyError
+	return errors.As(err, &k)
+}
+
+func needsKey(format string, a ...any) error { return keyError{fmt.Errorf(format, a...)} }
+
 // ParseAddress takes an https or ssh git address and no other. Its errors
 // never repeat the address: it may hold a password.
 func ParseAddress(s string) (Address, error) {
@@ -59,12 +70,12 @@ func ParseAddress(s string) (Address, error) {
 		}
 		if u.Scheme == "https" {
 			if u.User != nil {
-				return Address{}, errors.New("Leave the user name and password out of the address. Give an access token in its own field.")
+				return Address{}, needsKey("Leave the user name and password out of the address. Give an access token in its own field.")
 			}
 			a.Host = u.Host
 		} else {
 			if password {
-				return Address{}, errors.New("Leave the password out of the address. For ssh, give a deploy key.")
+				return Address{}, needsKey("Leave the password out of the address. For ssh, give a deploy key.")
 			}
 			if strings.HasPrefix(u.User.Username(), "-") {
 				return Address{}, bad
@@ -170,19 +181,19 @@ func cloneWords(a Address, branch, dir, said string, acc Access) error {
 	case branch != "" && has("remote branch "+strings.ToLower(branch)+" not found"):
 		return fmt.Errorf("The repository has no branch %q.", branch)
 	case has("host key verification failed", "remote host identification has changed"):
-		return fmt.Errorf("ssh does not trust the server of %s: it is not known on this computer, or its key has changed. Connect to it once with ssh, or give a deploy key.", a.URL)
+		return needsKey("ssh does not trust the server of %s: it is not known on this computer, or its key has changed. Connect to it once with ssh, or give a deploy key.", a.URL)
 	case has("authentication failed", "could not read username", "could not read password", "permission denied (", "access denied", "returned error: 401", "returned error: 403"):
 		switch {
 		case acc.TokenFile != "":
-			return fmt.Errorf("No access to %s. The access token was refused.", a.URL)
+			return needsKey("No access to %s. The access token was refused.", a.URL)
 		case acc.KeyFile != "":
-			return fmt.Errorf("No access to %s. The deploy key was refused.", a.URL)
+			return needsKey("No access to %s. The deploy key was refused.", a.URL)
 		case a.SSH:
-			return fmt.Errorf("No access to %s. For a private repository, give a deploy key.", a.URL)
+			return needsKey("No access to %s. For a private repository, give a deploy key.", a.URL)
 		}
-		return fmt.Errorf("No access to %s. For a private repository, give an access token.", a.URL)
+		return needsKey("No access to %s. For a private repository, give an access token.", a.URL)
 	case has("repository not found", "does not appear to be a git repository") || regexp.MustCompile(`repository '.*' not found`).MatchString(low):
-		return fmt.Errorf("There is no repository at %s, or the token or key has no access to it.", a.URL)
+		return needsKey("There is no repository at %s, or the token or key has no access to it.", a.URL)
 	}
 	// git's last word of its own, without the token.
 	last := ""

@@ -773,6 +773,34 @@ export default function (pi: any) {
 		});
 	}
 
+	// Only the Lead of the team that works on rig-roll itself gets this one too.
+	if (process.env.RIGROLL_MAKES_TEAMS === "1") {
+		registerTool({
+			name: "team_new",
+			label: "New team",
+			description:
+				"Lead only. Make a new team (action team) or a crew for this team (action crew), when the owner asks for one. A team takes a name, a template and one of: folder (a full path, or one that starts with ~), git (an https or ssh address that needs no key, with branch if not its default one), or neither, for a new folder under rig-roll's projects folder. A crew takes a name, a template and, if you like, prompt (what this team hands it): it works on its own clone of this team's project and is linked to this team. Templates: starter (a Lead, Analyst, Builder and Reviewer; taken when you name none), workers, swarm, debug, solo, research (finds things out; needs no code; never a crew), rig-roll. Never ask for or take a key, token or password in the chat: the owner makes a team that needs one in the New factory window. In a turn the owner's own message started it is done at once; in any other turn it goes to him on an approve card.",
+			promptSnippet: "Make a new team, or a crew for this one",
+			parameters: {
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["team", "crew"] },
+					name: str("the new team's name"),
+					template: opt("the template's id, e.g. research (optional; starter)"),
+					folder: opt("team: the project folder (optional)"),
+					git: opt("team: a git address that needs no key (optional)"),
+					branch: opt("team, with git: the branch (optional)"),
+					prompt: opt("crew: the words on the link, what this team hands the crew (optional)"),
+					reason: str("why, in a few plain words; the owner reads it"),
+				},
+				required: ["action", "name", "reason"],
+			},
+			async execute(_id: string, p: any) {
+				return text(await call("team_new", p));
+			},
+		});
+	}
+
 	// The extra tools: only those the role's spec asks for (x-rig-roll extras).
 	const EXTRAS = new Set((process.env.RIGROLL_EXTRAS ?? "").split(",").filter(Boolean));
 	const int = (description: string) => ({ type: "integer", description });
