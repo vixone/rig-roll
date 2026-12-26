@@ -3676,7 +3676,8 @@ code to clean.
 - **Size.** Up to 10,000 tracked text lines in scope is one part: one member
   finds in one go. More is cut into parts of up to 10,000 lines that run side
   by side, and the owner is told in the Lead's chat what finding will cost, at
-  $10 per 10,000 lines (T-305), fixing extra.
+  $5 per 10,000 lines, fixing extra. A trial of T-323 cost $0.74 for 1,650
+  lines; T-305, with web research, about $10 per 10,000.
 - **A second look.** A finding is removable only after someone who did not
   write it checked it: another member, or the same one in a later task, which
   starts fresh. rig-roll refuses a check by the copy that wrote it, in the

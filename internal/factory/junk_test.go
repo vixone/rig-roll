@@ -256,7 +256,7 @@ func TestJunkSizeSaysTheCostOfALargeRun(t *testing.T) {
 	git(t, dir, "add", "lib")
 	git(t, dir, "commit", "-qm", "big")
 	out := junkCall(t, f, "lead", `{"action":"size","paths":["lib"],"since":"1 year ago"}`)
-	line := "A clean-up of about 25000 lines: finding costs about $25 at list prices, and fixing comes on top."
+	line := "A clean-up of about 25000 lines: finding costs about $13 at list prices, and fixing comes on top."
 	if !strings.Contains(out, "about 3 parts") || !strings.Contains(out, line) || !strings.Contains(out, "- lib/big: 25000") {
 		t.Fatal(out)
 	}

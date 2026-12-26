@@ -32,7 +32,7 @@ const EndListed = "listed"
 
 const (
 	junkPart    = 10000 // lines one member goes through in one task
-	junkDollars = 10.0  // finding and second look per junkPart lines, from T-305
+	junkDollars = 5.0   // finding and second look per junkPart lines: $0.74 for 1,650 in T-323's trial; T-305, with web research, about $10
 )
 
 type junkFinding struct {
