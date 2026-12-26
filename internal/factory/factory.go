@@ -654,6 +654,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.offerFolds()
 	f.initRetro()
 	f.offerDamaged()
+	f.startPlans() // one left open before auto mode was switched on
 	if f.sched, _, err = readSchedules(f.dir); err != nil {
 		return nil, err
 	}
@@ -847,13 +848,27 @@ func (f *Factory) reload(all bool) error {
 	// Read under the lock, so a switch flipped meanwhile is not undone by
 	// an older reading of factory.yaml.
 	f.mu.Lock()
+	dropped, err := f.reloadLocked(all)
+	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	for _, m := range dropped {
+		m.shutdown()
+	}
+	f.changed()
+	return nil
+}
+
+// reloadLocked reads the definition in. Call with f.mu held; after letting
+// go of it, shut the members it returns down and call changed.
+func (f *Factory) reloadLocked(all bool) ([]*Member, error) {
 	def, err := ofs.Load(DefDir(f.Project))
 	if err == nil {
 		err = checkRunnable(def)
 	}
 	if err != nil {
-		f.mu.Unlock()
-		return err
+		return nil, err
 	}
 	old := f.def
 	f.def = def
@@ -873,12 +888,9 @@ func (f *Factory) reload(all bool) error {
 	f.tellGoneStages()
 	f.saveState()
 	f.wakeScale()
-	f.mu.Unlock()
-	for _, m := range dropped {
-		m.shutdown()
-	}
-	f.changed()
-	return nil
+	f.startPlans()
+	f.wakeEngine()
+	return dropped, nil
 }
 
 // Def is the factory's definition.

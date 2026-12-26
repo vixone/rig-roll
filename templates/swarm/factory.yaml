@@ -1,6 +1,6 @@
 schemaVersion: "0.2.0"
 name: Swarm crew
-description: You send one big goal, and workers build its pieces side by side. It runs on auto mode, so you approve the plan and it asks again only when something needs you. Six workers cost about $40 an hour at list prices with Claude Sonnet.
+description: You send one big goal, and workers build its pieces side by side. It runs on auto mode, so the plan starts by itself and it asks only when something needs you. Six workers cost about $40 an hour at list prices with Claude Sonnet.
 repositories: []
 workerDefaults: {}
 blueprint:
@@ -14,7 +14,8 @@ blueprint:
       to: end
 x-rig-roll:
   # A task is a goal: the Lead splits it into pieces and one plan card is
-  # answered, by the owner or by the Lead of the team that gave the goal.
+  # answered: by auto mode, by the owner with auto mode off, or by the Lead of
+  # the team that gave the goal.
   goals: true
   # rig-roll takes the blueprint's next stage; ask has the Lead choose it.
   leadRoutes: rig-roll

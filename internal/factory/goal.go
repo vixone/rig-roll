@@ -11,9 +11,10 @@ import (
 
 // Goals: in a team whose blueprint asks for them (x-rig-roll.goals), a task
 // the owner sends is a goal. In place of the size turn the Lead splits it
-// into pieces with one goal_split call. The owner answers one plan card (the
-// pieces, the workers, the spending cap) and no piece starts before their
-// Yes. Then each piece is a task of its own that goes straight to the
+// into pieces with one goal_split call. One plan card shows the pieces, the
+// workers and the spending cap (goalnumbers.go), and no piece starts before
+// its Yes: the owner's, the giving Lead's for a handed goal, or auto mode's
+// own for any other goal. Then each piece is a task of its own that goes straight to the
 // implement stage, never more of them at work than the card says, while the
 // goal waits in Blocked until all are merged.
 
@@ -30,6 +31,8 @@ var GoalToolNames = []string{"goal_split", "goal_change"}
 type Goal struct {
 	Pieces []Piece `json:"pieces"`
 	PlanNumbers
+	// Numbers are the card's lines on where the numbers come from.
+	Numbers []string `json:"numbers,omitempty"`
 	// Reason is why the Lead filed a split with a narrow place (narrow.go).
 	Reason string `json:"reason,omitempty"`
 	// FirstCap is the cap of the plan card; a cap card proposes it once more.
@@ -45,9 +48,13 @@ type Goal struct {
 	// answered about them; Words what they said for the Lead (trouble.go).
 	Asked int    `json:"asked,omitempty"`
 	Words string `json:"words,omitempty"`
+	// Still is the last standstill of a handed goal, and clock counts
+	// towards the next (goalprogress.go).
+	Still *Standstill `json:"still,omitempty"`
+	clock stillClock
 }
 
-// Piece is one part of a goal. Task is its task, once the owner said Yes.
+// Piece is one part of a goal. Task is its task, once the plan has its Yes.
 type Piece struct {
 	Key   string   `json:"key"`
 	Title string   `json:"title"`
@@ -56,6 +63,9 @@ type Piece struct {
 	Files []string `json:"files"`
 	Needs []string `json:"needs,omitempty"`
 	Task  string   `json:"task,omitempty"`
+	// NoCheck marks a piece that changes nothing the check could test
+	// (nocheck.go).
+	NoCheck bool `json:"noCheck,omitempty"`
 	// Fix is a piece rig-roll filed to mend the goal's end; Clash one that
 	// takes in the owner's branch (goalend.go).
 	Fix   bool `json:"fix,omitempty"`
@@ -98,7 +108,7 @@ func (f *Factory) goalSection() string {
 	if !f.def.Goals {
 		return ""
 	}
-	return "- goal_split: in this team every task is a goal, one handed over from another team too: that one goes back to them as its branch, with no merge card here. rig-roll asks you to split it: file all its pieces in one call (pieces, each with key, title, what, done, files and needs). It refuses two pieces that could run together and own the same file, and needs that go in a circle; correct the split and call it again. The owner answers one plan card, which you cannot answer. After their Yes the pieces go to free workers without a turn of yours. Stopping the goal stops its pieces. At a goal's end goal_split adds small pieces for what must still be fixed. When a piece is in trouble, rig-roll gives you a turn that says what happened: settle it in that turn with one goal_change call (retry, drop, change or add pieces).\n"
+	return "- goal_split: in this team every task is a goal, one handed over from another team too: that one goes back to them as its branch, with no merge card here. rig-roll asks you to split it: file all its pieces in one call (pieces, each with key, title, what, done, files and needs, and noCheck for one that changes nothing the check could test). It refuses two pieces that could run together and own the same file, and needs that go in a circle; correct the split and call it again. When the goal's words name a number of workers or a spending cap, give it as workers or cap with those words. rig-roll puts the plan on one card, which you cannot answer: in auto mode the pieces then start by themselves, unless another team gave the goal; else after a Yes. They go to free workers without a turn of yours. Stopping the goal stops its pieces. At a goal's end goal_split adds small pieces for what must still be fixed. When a piece is in trouble, rig-roll gives you a turn that says what happened: settle it in that turn with one goal_change call (retry, drop, change or add pieces).\n"
 }
 
 // goalMove is why a goal cannot be moved by hand to a lane, or "". Its
@@ -123,16 +133,16 @@ func (f *Factory) isGoal(it *Item) bool {
 	return it.Goal != nil || it.Branch == "" && f.def.Goals && f.leadLike() && f.implementStage() != nil
 }
 
-// released says whether the owner said Yes and the pieces are tasks.
+// released says whether the plan has its Yes and the pieces are tasks.
 func released(it *Item) bool {
 	return it.Goal != nil && len(it.Goal.Pieces) > 0 && it.Goal.Pieces[0].Task != ""
 }
 
 // GoalSplit is the Lead's goal_split: it files all the pieces of a goal at
 // once, in place of any filed before. task may be empty: the goal of the
-// split turn the Lead is on. A first split with a narrow place is filed only
-// with a reason.
-func (f *Factory) GoalSplit(member, task string, pieces []Piece, reason ...string) (string, error) {
+// split turn the Lead is on. said are the numbers the goal's words name, and
+// why a split with a narrow place is filed: a first one only with a reason.
+func (f *Factory) GoalSplit(member, task string, pieces []Piece, said ...PlanSaid) (string, error) {
 	if member != f.def.Foreman {
 		return "", errors.New("Only the Lead can split a goal.")
 	}
@@ -177,8 +187,16 @@ func (f *Factory) GoalSplit(member, task string, pieces []Piece, reason ...strin
 		f.saveItem(it)
 		return fmt.Sprintf("Filed %d new pieces of %s. rig-roll starts them when you end your turn.", len(clean), task), nil
 	}
-	why := clip(strings.Join(strings.Fields(strings.Join(reason, " ")), " "), 500)
-	g := &Goal{Pieces: clean, PlanNumbers: PlanNumbers{Workers: goalWorkers, Cap: goalCap}}
+	var from PlanSaid
+	if len(said) > 0 {
+		from = said[0]
+	}
+	n, lines, err := f.planNumbers(it, from)
+	if err != nil {
+		return "", err
+	}
+	why := clip(flatWords(from.Reason), 500)
+	g := &Goal{Pieces: clean, PlanNumbers: n, Numbers: lines}
 	line, narrow := spreadLine(clean, g.Workers, why)
 	if narrow && why == "" {
 		return "", fmt.Errorf("Nothing was filed: this split has a narrow place, so most workers would stand still. %s Split %s again so that less waits: %s. If one thing really has to come first, call goal_split with the same pieces and a reason.", line, task, wider)
@@ -190,7 +208,16 @@ func (f *Factory) GoalSplit(member, task string, pieces []Piece, reason ...strin
 	// In the chat too: a plan can start without a card.
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
 	f.saveItem(it)
-	return fmt.Sprintf("Filed %d pieces of %s. rig-roll asks the owner about the plan when you end your turn. %s", len(clean), task, line), nil
+	next := "rig-roll asks about the plan when you end your turn."
+	if f.st.Config.Auto && !handedIn(it) {
+		next = "Auto mode is on, so rig-roll starts them when you end your turn."
+	}
+	reply := append([]string{fmt.Sprintf("Filed %d pieces of %s. %s", len(clean), task, next)}, lines...)
+	reply = append(reply, line)
+	if words := f.unreadWords(task); len(words) > 0 {
+		reply = append(reply, "The owner wrote while you split it. Unless your split takes this in already, call goal_split again before you end your turn:\n"+strings.Join(words, "\n"))
+	}
+	return strings.Join(reply, " "), nil
 }
 
 // checkSplit reads the Lead's pieces: each complete, the needs known and
@@ -219,7 +246,7 @@ func checkSplit(in []Piece) ([]Piece, error) {
 // checkPiece reads one new piece, the i-th of its call: only what the Lead
 // files of it is kept.
 func checkPiece(i int, p Piece) (Piece, error) {
-	p = Piece{Key: strings.TrimSpace(p.Key), Title: strings.TrimSpace(p.Title), What: strings.TrimSpace(p.What), Done: strings.TrimSpace(p.Done), Files: p.Files, Needs: p.Needs}
+	p = Piece{Key: strings.TrimSpace(p.Key), Title: strings.TrimSpace(p.Title), What: strings.TrimSpace(p.What), Done: strings.TrimSpace(p.Done), Files: p.Files, Needs: p.Needs, NoCheck: p.NoCheck}
 	if p.Key == "" {
 		return p, fmt.Errorf("Piece %d has no key. Give each a short one, such as p1.", i+1)
 	}
@@ -340,8 +367,8 @@ A new goal starts. The owner asked:
 
 %s%s
 
-Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. A narrow place is a step in which fewer than half of the workers (%d) have a piece while as many pieces as workers, or more, wait behind it; one piece that gathers everything at the end is none. Keep clear of one: %s. goal_split files a split that has one only with a reason. rig-roll then asks the owner about the plan; no piece starts before their Yes. After the call, answer in a line or two.`,
-		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, wider)
+Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Set noCheck on a piece that changes nothing the check could test, such as notes, findings or a report: it goes onto the goal's branch without the check, so the pieces that need it start at once. Never set it on code, or on docs, prompts or templates that tests read. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. A narrow place is a step in which fewer than half of the workers (%d, or the number the goal names) have a piece while as many pieces as workers, or more, wait behind it; one piece that gathers everything at the end is none. Keep clear of one: %s. goal_split files a split that has one only with a reason. Where the goal's words name a number of workers or a spending cap ("10 workers", "no cap"), give it as workers or cap: the number (0 for no cap) and the words copied exactly from the goal. rig-roll refuses words the goal does not have. Leave them out otherwise: the plan then proposes %d workers and %s. rig-roll puts the plan on a card: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes. After the call, answer in a line or two.`,
+		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, wider, goalWorkers, dollars(goalCap))
 }
 
 // startGoal begins a goal: no branch, straight to the split turn. Call with
@@ -352,8 +379,8 @@ func (f *Factory) startGoal(it *Item) {
 	f.saveItem(it)
 }
 
-// splitStep is the size step of a goal: the Lead splits it, the owner
-// answers the plan card, and on Yes the pieces become tasks. Call with f.mu
+// splitStep is the size step of a goal: the Lead splits it, the plan card is
+// answered, and on Yes the pieces become tasks. Call with f.mu
 // held; it lets go of it.
 func (f *Factory) splitStep(it *Item) (bool, error) {
 	r := it.Run
@@ -389,9 +416,11 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 		it.Goal = nil
 	}
 	if it.Goal != nil {
-		f.raise(it, planCard(it))
+		d := planCard(it)
+		f.raise(it, d)
+		answered := d.Answer != "" // by auto mode: go on with it at once
 		f.mu.Unlock()
-		return false, nil
+		return answered, nil
 	}
 	id, gen, images, prompt := it.ID, it.Gen, r.Images, f.splitPrompt(it)
 	f.mu.Unlock()
@@ -423,11 +452,14 @@ func planCard(it *Item) *Decision {
 	d := &Decision{Kind: "plan", Plan: &PlanNumbers{Workers: g.Workers, Cap: g.Cap}}
 	d.Question = planQuestion(it)
 	spread, _ := spreadLine(g.Pieces, g.Workers, g.Reason)
-	d.Evidence = []string{spread}
+	d.Evidence = append([]string{spread}, g.Numbers...)
 	for _, p := range g.Pieces {
 		line := fmt.Sprintf("%s · %s. %s Done when: %s Owns: %s.", p.Key, p.Title, sentence(p.What), sentence(p.Done), strings.Join(p.Files, ", "))
 		if len(p.Needs) > 0 {
 			line += " Needs: " + strings.Join(p.Needs, ", ") + "."
+		}
+		if p.NoCheck {
+			line += " Not checked by itself."
 		}
 		d.Evidence = append(d.Evidence, line)
 	}

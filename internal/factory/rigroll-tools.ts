@@ -3,6 +3,7 @@
 // tool calls back into the rig-roll server on 127.0.0.1 with the member's
 // own token; nothing else is reached.
 
+import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 
 const URL = process.env.RIGROLL_URL ?? "";
@@ -57,6 +58,7 @@ function shot(answer: string) {
 const str = (description: string) => ({ type: "string", description });
 const opt = (description: string) => ({ type: "string", description });
 const needs = (description: string) => ({ type: "array", items: { type: "string" }, description });
+const flag = (description: string) => ({ type: "boolean", description });
 
 // What a description says of the Lead and other members, and what an agent
 // alone in its team reads instead (alone.go; named_test.go reads them all).
@@ -342,7 +344,7 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_split",
 		label: "Split a goal",
-		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. A split with a narrow place is filed only with a reason: a step in which fewer than half of the workers have a piece while as many pieces as workers, or more, wait behind it (one piece that gathers everything at the end is none). Keep clear of one: write what every piece needs into the pieces themselves when it is short; cut the shared thing so that each part holds up only the pieces that use it; or let the others start on a first draft and bring their results in line at the end. The owner then answers one plan card; no piece starts before their Yes.",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). noCheck: true marks a piece that changes nothing the check could test, such as notes, findings or a report: it goes onto the goal's branch without the check, so the pieces that need it start at once (the goal's end still checks everything). Never mark code, or docs, prompts or templates that tests read. Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. A split with a narrow place is filed only with a reason: a step in which fewer than half of the workers have a piece while as many pieces as workers, or more, wait behind it (one piece that gathers everything at the end is none). Keep clear of one: write what every piece needs into the pieces themselves when it is short; cut the shared thing so that each part holds up only the pieces that use it; or let the others start on a first draft and bring their results in line at the end. workers and cap: only when the goal's words name a number of workers or a spending cap, with those words copied exactly; rig-roll refuses words the goal does not have. The plan then goes on one card: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -358,10 +360,23 @@ export default function (pi: any) {
 							done: str("How to tell it is done"),
 							files: needs("The files or folders it owns"),
 							needs: needs("The keys of the pieces it needs first (optional)"),
+							noCheck: flag("Changes nothing the check could test (optional)"),
 						},
 						required: ["key", "title", "what", "done", "files"],
 					},
 					description: "Every piece of the goal",
+				},
+				workers: {
+					type: "object",
+					properties: { number: { type: "integer", description: "Workers at once" }, words: str("The words of the goal that name it, copied exactly, e.g. 10 workers") },
+					required: ["number", "words"],
+					description: "Only when the goal names a number of workers (optional)",
+				},
+				cap: {
+					type: "object",
+					properties: { number: { type: "number", description: "Dollars; 0 for no cap" }, words: str("The words of the goal that name it, copied exactly, e.g. no cap") },
+					required: ["number", "words"],
+					description: "Only when the goal names a spending cap (optional)",
 				},
 				reason: opt("Why one thing really has to come first; only for a split with a narrow place that cannot be cut wider"),
 			},
@@ -375,7 +390,7 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_change",
 		label: "Settle a piece in trouble",
-		description: "Lead only. Settle a goal's pieces in trouble in one call; all of it happens or nothing. retry: keys of pieces in trouble to try again as they are, keeping their branch and work. drop: keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs. change: unfinished pieces to change (a changed piece in trouble is tried again). add: new pieces, to split a piece again. Finished pieces cannot change, needs must not go in a circle, and two unfinished pieces that could run together must not own the same file or folder.",
+		description: "Lead only. Settle a goal's pieces in trouble in one call; all of it happens or nothing. retry: keys of pieces in trouble to try again as they are, keeping their branch and work. drop: keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs. change: unfinished pieces to change (a changed piece in trouble is tried again). add: new pieces, to split a piece again. noCheck in change or add sets or clears the mark of a piece that changes nothing the check could test (notes, findings, a report; never code, or docs, prompts or templates that tests read), which goes onto the goal's branch without the check. Finished pieces cannot change, needs must not go in a circle, and two unfinished pieces that could run together must not own the same file or folder.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -393,6 +408,7 @@ export default function (pi: any) {
 							done: opt("How to tell it is done now (optional)"),
 							files: needs("The files or folders it owns now (optional)"),
 							needs: needs("The keys of the pieces it needs now; an empty list for none (optional)"),
+							noCheck: flag("Sets or clears: changes nothing the check could test (optional)"),
 						},
 						required: ["key"],
 					},
@@ -410,6 +426,7 @@ export default function (pi: any) {
 							files: needs("The files or folders it owns"),
 							needs: needs("The keys of the pieces it needs first (optional)"),
 							replaces: opt("The piece this one stands in for; pieces that needed it need this one (optional)"),
+							noCheck: flag("Changes nothing the check could test (optional)"),
 						},
 						required: ["key", "title", "what", "done", "files"],
 					},
@@ -484,13 +501,14 @@ export default function (pi: any) {
 		name: "seat_remove",
 		label: "Remove a seat",
 		description:
-			"Lead only. Take a seat (a member such as builder2) out of the team, only when the owner asks. Its copies stop, its tab goes away, and its files move to .rig-roll/retired/<name>/; when it is a near-copy of another seat, its notes join that seat's. rig-roll refuses the Lead, a seat a stage of the blueprint names, and a seat with a copy at work. team_seat put_back brings it back. Say why: the owner reads it.",
+			"Lead only. Take a seat (a member such as builder2) out of the team, only when the owner asks. Its copies stop, its tab goes away, and its files move to .rig-roll/retired/<name>/; when it is a near-copy of another seat, its notes join that seat's. rig-roll refuses the Lead, a seat a stage of the blueprint names (team_seat remove_stage takes the stage out first), and a seat with a copy at work. team_seat put_back brings it back. Say why: the owner reads it. team: do it to a crew made for your team instead.",
 		promptSnippet: "Remove a seat from the team",
 		parameters: {
 			type: "object",
 			properties: {
 				role: str("The seat, e.g. builder2"),
 				why: str("Why, in a few plain words; the owner reads it"),
+				team: opt("A crew made for your team (name or id), to remove its seat; leave out for your own team"),
 			},
 			required: ["role", "why"],
 		},
@@ -581,8 +599,8 @@ export default function (pi: any) {
 	group(
 		"team_seat",
 		"Change a seat",
-		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff (the whole list of what is off; ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on), sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0. team: do it to a crew made for your team instead, its Lead's seat included: only set (model, thinking, toolsOff, sections), scale and bounds.",
-		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "put_back"],
+		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff (the whole list of what is off; ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on), sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). remove_stage: take a stage out (stage), only when the owner asks; what led to it goes where it went. It is refused while a task stands at the stage, for the only stage, and where a stage chooses by condition. put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0. team: do it to a crew made for your team instead, its Lead's seat included: only set (model, thinking, toolsOff, sections), scale, bounds and remove_stage.",
+		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "remove_stage", "put_back"],
 		{
 			team: opt("A crew made for your team (name or id), to change its seat; leave out for your own team"),
 			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder"),
@@ -600,7 +618,7 @@ export default function (pi: any) {
 			instructions: opt("compact: what to keep"),
 			wait: opt("send_now: the waiting message, e.g. W-2"),
 			copy: opt("send_now: the copy, e.g. builder-1"),
-			stage: opt("add_stage: the new stage's name"),
+			stage: opt("add_stage: the new stage's name; remove_stage: the stage to remove"),
 			after: opt("add_stage: the stage it comes after"),
 			worker: opt("add_stage: the member who works it"),
 			prompt: opt("add_stage: what the stage does"),
@@ -767,7 +785,7 @@ export default function (pi: any) {
 		name: "team_read",
 		label: "See the team as the owner does",
 		description:
-			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the Analytics page's flow figures, and which of your actions ask the owner first. Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. what: all (the default), team, tasks, cards, scale, money, settings, flow, usage or actions; all leaves out flow and usage. usage: what was spent by seat, day, task and tool, and how much was read from the cache. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. team: a crew made for your team (name or id), shown the same way; no other team, a linked one neither. limit: with what scale, how many Scaling lines (10 by default). period: with what flow or usage, today, 7d or all (the default).",
+			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the Analytics page's flow figures, and your actions (one with no how is done at once; the others say how they ask the owner). Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. what: all (the default), team, tasks, cards, scale, money, settings, flow, usage or actions; all leaves out flow and usage. usage: what was spent by seat, day, task and tool, and how much was read from the cache. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. team: a crew made for your team (name or id), shown the same way; no other team, a linked one neither. limit: with what scale, how many Scaling lines (10 by default). period: with what flow or usage, today, 7d or all (the default).",
 		promptSnippet: "See the team as the owner does",
 		parameters: {
 			type: "object",
@@ -949,6 +967,61 @@ export default function (pi: any) {
 	}
 	if (EXTRAS.has("checks")) {
 		// It runs here, in this Pi's own folder, as the tests may take minutes.
+		// pi.exec signals only go, which leaves the test program behind and loses
+		// what it says when stopped. So go gets a process group of its own. The
+		// group first gets SIGUSR1, which ends a test program that waits or runs
+		// (waited.go in pitest) and which go ignores, so go shows what each said.
+		// What still runs after 3 seconds is interrupted, then killed.
+		const running = new Set<() => void>();
+		pi.on("session_shutdown", async () => running.forEach((stop) => stop()));
+		const go = (args: string[], signal: any, ms: number) =>
+			new Promise<{ code: number | null; said: string; stopped: boolean }>((done) => {
+				const child = spawn("go", args, { cwd: process.cwd(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
+				let said = "";
+				let stopped = false;
+				let again: any;
+				let interrupt: any;
+				let hard: any;
+				const kill = (sig: string) => {
+					try {
+						process.kill(-child.pid!, sig);
+					} catch {} // it has ended
+				};
+				const stop = () => {
+					if (stopped) return;
+					stopped = true;
+					kill("SIGUSR1");
+					// go may start the next package's test program meanwhile.
+					again = setInterval(() => kill("SIGUSR1"), 200);
+					interrupt = setTimeout(() => {
+						clearInterval(again);
+						kill("SIGINT");
+					}, 3000);
+					hard = setTimeout(() => kill("SIGKILL"), 8000);
+				};
+				const limit = setTimeout(stop, ms);
+				const end = (code: number | null) => {
+					clearTimeout(limit);
+					clearInterval(again);
+					clearTimeout(interrupt);
+					clearTimeout(hard);
+					if (stopped) kill("SIGKILL"); // what a test program left behind
+					signal?.removeEventListener("abort", stop);
+					running.delete(stop);
+					done({ code, said, stopped });
+				};
+				for (const out of [child.stdout, child.stderr]) out.setEncoding("utf8").on("data", (d: string) => (said = (said + d).slice(-20000)));
+				child.on("error", (e: Error) => {
+					said += e.message;
+					end(1);
+				});
+				child.on("close", end);
+				// A process that left the group may still hold go's output open.
+				child.on("exit", () => setTimeout(() => (child.stdout.destroy(), child.stderr.destroy()), 2000).unref());
+				running.add(stop);
+				if (signal?.aborted) stop();
+				else signal?.addEventListener("abort", stop, { once: true });
+			});
 		registerTool({
 			name: "run_checks",
 			label: "Run the checks",
@@ -971,12 +1044,16 @@ export default function (pi: any) {
 				if (which === "test" || which === "all") steps.push(run ? ["test", pkg, "-run", run] : ["test", pkg]);
 				if (!steps.length) throw new Error("which is all, vet or test.");
 				const out: string[] = [];
+				// With the long -timeout rig-roll gives a member (testtime.go), a run
+				// may wait an hour for a test place.
+				const minutes = process.env.GOFLAGS?.includes("-timeout=1h0m0s") ? 70 : 15;
 				for (const args of steps) {
-					const r = await pi.exec("go", args, { signal, timeout: 15 * 60 * 1000, cwd: process.cwd() });
-					const said = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+					const r = await go(args, signal, minutes * 60 * 1000);
+					const said = r.said.trim();
 					const cut = said.length > 12000 ? "…" + said.slice(-12000) : said;
-					const how = r.killed ? "was stopped (too long)" : r.code === 0 ? "passed" : "failed";
+					const how = r.stopped ? (signal?.aborted ? "was stopped" : "was stopped (too long)") : r.code === 0 ? "passed" : "failed";
 					out.push(`go ${args.join(" ")} ${how}.${cut ? "\n" + cut : ""}`);
+					if (signal?.aborted) break;
 				}
 				return text(out.join("\n\n"));
 			},
