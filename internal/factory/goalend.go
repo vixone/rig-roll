@@ -371,13 +371,13 @@ func (f *Factory) freshBase(it *Item, d *Decision) bool {
 	if err == nil && worktree.Contains(f.Project, it.Branch, head) {
 		return true
 	}
-	it.Merging = true
+	f.setMerging(it, true)
 	f.tellItem(it)
 	id := it.ID
 	f.mu.Unlock()
 	p, stopped, err := f.checkGoal(id)
 	f.mu.Lock()
-	it.Merging = false
+	f.setMerging(it, false)
 	switch {
 	case stopped || f.isClosed():
 		d.Used = false // it is done again

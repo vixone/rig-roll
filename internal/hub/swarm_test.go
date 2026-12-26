@@ -180,9 +180,17 @@ func swarmRules(split, build pitest.Gate) []pitest.Rule {
 	return rules
 }
 
-// fileSplit waits for the Lead's split turn on the goal T-1, files the four
-// pieces and returns the plan card.
+// fileSplit files the pieces and returns the plan card that asks about them.
 func fileSplit(t *testing.T, f *factory.Factory, split pitest.Gate) string {
+	t.Helper()
+	filePieces(t, f, split)
+	return cardOf(t, f, "T-1", "plan")
+}
+
+// filePieces waits for the Lead's split turn on the goal T-1 and files the
+// four pieces. A goal no team handed over then starts by itself: a swarm
+// crew is on auto mode.
+func filePieces(t *testing.T, f *factory.Factory, split pitest.Gate) {
 	t.Helper()
 	var pieces []factory.Piece
 	for i := 1; i <= 4; i++ {
@@ -198,7 +206,6 @@ func fileSplit(t *testing.T, f *factory.Factory, split pitest.Gate) string {
 		return err == nil
 	})
 	split.Next()
-	return cardOf(t, f, "T-1", "plan")
 }
 
 func cardOf(t *testing.T, f *factory.Factory, id, kind string) string {
@@ -281,7 +288,7 @@ func TestAGoalGivenToASwarmCrewGoesToOneMergeCardAndTheMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Build the whole thing", "")
-	yes(t, f, fileSplit(t, f, split))
+	filePieces(t, f, split)
 	atWorkSideBySide(t, f)
 	runsBefore, _ := os.ReadFile(ran)
 	build.Open()
@@ -375,10 +382,10 @@ func (g *givingTeam) planned() {
 	yes(g.t, g.crew, card)
 	g.lead.Open()
 	atWorkSideBySide(g.t, g.crew)
-	g.says("With Crew as T-1: ")
-	if s := item(g.t, g.a, g.id).Summary; strings.Contains(s, "waits on your Lead") {
-		g.t.Errorf("after the Yes A's task says %q", s)
-	}
+	// The line before the Yes starts like the one after it, so wait for the card's words to go.
+	waitFor(g.t, "A's task to stop saying a card waits on its Lead", func() bool {
+		return !strings.Contains(item(g.t, g.a, g.id).Summary, "waits on your Lead")
+	})
 }
 
 // merged waits for the work to come back and merges it in A.
