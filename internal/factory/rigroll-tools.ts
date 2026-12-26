@@ -119,6 +119,8 @@ async function endableShells(pi: any, ctx: any, ends: ReturnType<typeof ender>) 
 
 const ALONE: [string, string][] = [
 	["Lead only. ", ""],
+	["another member of your rig-roll team", "the Lead of a team linked to yours"],
+	["ask a member something", "ask them something"],
 	["the Lead's files also go", "your files also go"],
 	["the first member gets the new words", "the new words are what gets built"],
 	["(message the member working on it, or stop it)", "(stop it if the change cannot wait)"],
@@ -149,8 +151,8 @@ export default function (pi: any) {
 	const registerTool = (tool: any) => {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		if (skip.includes(tool.name)) return;
-		// message_member goes only when the agent is alone.
-		pi.registerTool(skip.includes("message_member") ? plain(tool) : tool);
+		// item_update goes only when the agent is alone.
+		pi.registerTool(skip.includes("item_update") ? plain(tool) : tool);
 	};
 	// A restart of rig-roll cuts no running command (restarthold.go): while
 	// one waits, a member stops here before its next tool call and its next
@@ -188,12 +190,13 @@ export default function (pi: any) {
 		name: "message_member",
 		label: "Message a team member",
 		description:
-			"Send a message to another member of your rig-roll team. It reaches them at once: as a steer while they work, as a new request when they are idle. Use it to ask a member something or hand them information; they answer with message_member too.",
+			"Send a message to another member of your rig-roll team. It reaches them at once: as a steer while they work, as a new request when they are idle. Use it to ask a member something or hand them information; they answer with message_member too." +
+			(LEAD ? " To write to the Lead of a team you share handed work with, give that team's name as to and your task as about." : ""),
 		promptSnippet: "Send a message to another member of the team",
 		parameters: {
 			type: "object",
 			properties: {
-				to: str("The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2"),
+				to: str("The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2" + (LEAD ? ", or a linked team's name" : "")),
 				text: str("The message"),
 				about: opt("The task or item it is about, e.g. T-3 (optional; defaults to the one you work on)"),
 				...(LEAD

@@ -142,6 +142,8 @@ type State struct {
 	OwnerZone string `json:"ownerZone,omitempty"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
+	// Linked: work can be handed between this team and another (teamwords.go).
+	Linked bool `json:"linked,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
 	LeadQueue []*LeadTurn `json:"leadQueue,omitempty"`
 	// LeadCut are the turns the Lead was given and had not answered when
@@ -412,6 +414,8 @@ type Factory struct {
 	retroMu sync.Mutex
 	// passMu takes passed work once (passed.go); it is taken before mu.
 	passMu sync.Mutex
+	// steerMu keeps steered messages in order (teamwords.go); before mu.
+	steerMu sync.Mutex
 	// tidyMu keeps one sweep at a time; it is taken before mu.
 	tidyMu sync.Mutex
 	// tidyFailed is what the last try to remove a thing said, by its name;

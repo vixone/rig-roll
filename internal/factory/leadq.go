@@ -66,6 +66,10 @@ type LeadTurn struct {
 	// Piece is the task of the piece a turn of kind trouble is about
 	// (trouble.go).
 	Piece string `json:"piece,omitempty"`
+	// TeamKey is the message a turn of kind team gives (teamwords.go), into
+	// the running turn it was steered into.
+	TeamKey string `json:"teamKey,omitempty"`
+	into    string
 	// Long is what a turn of kind long is about; its prompt is written as
 	// the Lead takes it (longwatch.go).
 	Long *LongLook `json:"long,omitempty"`
@@ -115,13 +119,13 @@ var turnStep = map[string]string{"size": "size", "split": "size", "brief": "size
 var kindWords = map[string]string{
 	"size": "size check", "split": "split of a goal", "brief": "brief", "gate": "gate question", "parts": "split of a plan", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
-	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble", "long": "look at a long task",
+	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble", "long": "look at a long task", "team": "message from a linked team",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
 	"size": "size", "split": "split", "brief": "brief", "gate": "gate", "parts": "plan split", "route": "route", "report": "report", "stage": "stage",
-	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble", "long": "long task",
+	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble", "long": "long task", "team": "linked team",
 }
 
 func turnWords(kind string) string {
@@ -223,6 +227,9 @@ func (f *Factory) pruneLeadQueue() {
 // for. Call with f.mu held.
 func (f *Factory) orphan(t *LeadTurn) bool {
 	it := f.items[t.Task]
+	if t.Kind == "team" {
+		return false // it must arrive, also in a task closed since
+	}
 	if !driven(t.Kind) {
 		if t.Card != "" && !f.cardHeld(t.Card) {
 			return true
@@ -624,7 +631,7 @@ func (f *Factory) dropLeadTurns(task string, idleOnly bool) {
 	kept := f.st.LeadQueue[:0]
 	var gone []string
 	for _, t := range f.st.LeadQueue {
-		if t.Task == task && !t.Running && !(idleOnly && f.leadWait[t.ID] != nil) {
+		if t.Task == task && !t.Running && t.Kind != "team" && !(idleOnly && f.leadWait[t.ID] != nil) {
 			gone = append(gone, t.ID)
 			continue
 		}

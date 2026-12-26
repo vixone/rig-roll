@@ -153,6 +153,8 @@ type Block struct {
 	// Result marks a research team's result (report.go): the page shows it
 	// as text of its own, not as a note of rig-roll's.
 	Result bool `json:"result,omitempty"`
+	// Team marks a message between two linked Leads (teamwords.go).
+	Team *TeamWord `json:"team,omitempty"`
 }
 
 // Decision is a card waiting for the owner's Yes, No or Other.
@@ -1612,8 +1614,8 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.handoverAt(), Lead: r.Name == f.def.Foreman,
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
-	if f.alone() {
-		info.Tools = slices.DeleteFunc(slices.Clone(info.Tools), func(t ToolInfo) bool { return slices.Contains(aloneDrops, t.Name) })
+	if drops := f.droppedAlone(); drops != nil {
+		info.Tools = slices.DeleteFunc(slices.Clone(info.Tools), func(t ToolInfo) bool { return slices.Contains(drops, t.Name) })
 	}
 	if f.opt.TeamTools {
 		extras := extOf(f.def.Workers[r.Name]).Extras

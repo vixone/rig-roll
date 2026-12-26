@@ -184,7 +184,8 @@ func (h *Hub) handRound() {
 		teams = append(teams, f)
 	}
 	h.mu.Unlock()
-	defer h.cardsUp(teams) // cardsup.go
+	defer h.teamWords(teams) // teamwords.go
+	defer h.cardsUp(teams)   // cardsup.go
 	for _, f := range teams {
 		if f.Held() {
 			continue // the old copy of a moved team
@@ -263,6 +264,8 @@ const handedFrame = `The team %s handed you its task %s. Do all that it asks.
 
 The owner linked these two teams with this instruction:
 %s
+
+If %[1]s should know something, write to its Lead with message_member (to "%[1]s"); only a Lead can.
 
 Your branch starts from their newest work. When you are done your branch goes back to them, and they review, check and merge it: nothing is merged here. If there is nothing to change, say why in your report.`
 

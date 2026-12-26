@@ -45,6 +45,11 @@ type Away struct {
 	// the Lead heard of.
 	Trouble string `json:"trouble,omitempty"`
 	Told    string `json:"told,omitempty"`
+	// Words are the messages between the two Leads on WordsDay, WordsFull
+	// that one was refused since (teamwords.go).
+	WordsDay  string `json:"wordsDay,omitempty"`
+	Words     int    `json:"words,omitempty"`
+	WordsFull bool   `json:"wordsFull,omitempty"`
 }
 
 // anyHanded says whether a task is with another team: only then has the
