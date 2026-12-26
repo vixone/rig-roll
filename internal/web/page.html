@@ -644,7 +644,9 @@ function morph(old, nu) {
   if (old.nodeType !== 1) return;
   const na = nu.attributes, oa = old.attributes;
   for (let i = 0; i < na.length; i++) { const a = na[i]; if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value); }
-  for (let i = oa.length - 1; i >= 0; i--) { const n = oa[i].name; if (!nu.hasAttribute(n) && !(n === 'open' && old.nodeName === 'DETAILS')) old.removeAttribute(n); }
+  // A details keeps what the owner opened, unless S says what is open (data-held).
+  const keeps = old.nodeName === 'DETAILS' && !old.hasAttribute('data-held');
+  for (let i = oa.length - 1; i >= 0; i--) { const n = oa[i].name; if (!nu.hasAttribute(n) && !(n === 'open' && keeps)) old.removeAttribute(n); }
   old.__on = nu.__on;
   if (nu.__value !== undefined) { old.__value = nu.__value; if (old.value !== nu.__value && document.activeElement !== old) old.value = nu.__value; if (old.value !== nu.__value && document.activeElement === old && old.__forced) { old.value = nu.__value; } }
   old.__forced = false;
@@ -4558,7 +4560,7 @@ function filesBox(dec, it) {
   const open = S.openFiles || (S.openFiles = {});
   return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
     h('span', { style: 'font-size: 12px; font-weight: 600; color: var(--mute)' }, 'Changed files'),
-    dec.files.map((f) => { const key = dec.id + ':' + f.path; return h('details', { open: !!open[key], ontoggle: (ev) => { if (!!open[key] === ev.target.open) return; open[key] = ev.target.open; if (ev.target.open) { load(); render(); } }, style: 'border: 1px solid var(--line); border-radius: 8px; background: var(--bg)' },
+    dec.files.map((f) => { const key = dec.id + ':' + f.path; return h('details', { 'data-held': true, open: !!open[key], ontoggle: (ev) => { if (!!open[key] === ev.target.open) return; open[key] = ev.target.open; if (ev.target.open) { load(); render(); } }, style: 'border: 1px solid var(--line); border-radius: 8px; background: var(--bg)' },
       h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px' },
         icon(I.chev, 12, { sw: '2.4' }), h('span', { style: 'flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink)' }, f.path),
         f.binary ? h('span', { style: 'color: var(--mute)' }, 'binary') : [h('span', { style: 'color: var(--ok)' }, '+' + f.added), h('span', { style: 'color: var(--bad)' }, '−' + f.removed)]),

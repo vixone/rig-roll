@@ -119,6 +119,54 @@ const openRow = async (dec, i) => {
 	}
 }
 
+// A new card drawn over the old one has its rows closed: none is left open
+// and empty, so the first click on a row shows its changes.
+func TestANewMergeCardDrawnOverTheOldHasNoOpenEmptyRow(t *testing.T) {
+	src := pageScript(t)
+	js := `
+class Node {}
+class El extends Node {
+  constructor(tag) { super(); this.nodeType = 1; this.nodeName = tag.toUpperCase(); this.at = {}; this.childNodes = []; }
+  get attributes() { return Object.entries(this.at).map(([name, value]) => ({ name, value })); }
+  getAttribute(n) { return n in this.at ? this.at[n] : null; } hasAttribute(n) { return n in this.at; }
+  setAttribute(n, v) { this.at[n] = v; } removeAttribute(n) { delete this.at[n]; }
+  get lastChild() { return this.childNodes[this.childNodes.length - 1]; }
+  appendChild(c) { c.parentNode = this; this.childNodes.push(c); } removeChild(c) { this.childNodes.splice(this.childNodes.indexOf(c), 1); }
+  replaceChild(nu, old) { nu.parentNode = this; this.childNodes[this.childNodes.indexOf(old)] = nu; }
+}
+const textNode = (s) => Object.assign(new Node(), { nodeType: 3, nodeName: '#text', data: s });
+const document = { createElement: (t) => new El(t), createTextNode: textNode };
+const icon = () => null, I = {}, applyValue = () => {};
+` + fn(t, src, "h") + fn(t, src, "add") + fn(t, src, "morph") + fn(t, src, "filesBox") + `
+const S = { fid: 'a' }, diffLine = (l) => l;
+const api = async () => ({ files: ['a.go', 'b.go'].map((path) => ({ path, patch: 'patch ' + path })) });
+const card = (id) => ({ id, files: [{ path: 'a.go', added: 1, removed: 0 }, { path: 'b.go', added: 1, removed: 0 }] });
+let dec = card('D-1');
+const draw = () => filesBox(dec, { id: 'T-1' });
+const page = draw(), render = () => morph(page, draw());
+const rows = () => page.childNodes.filter((n) => n.nodeName === 'DETAILS');
+const words = (n) => n.nodeType === 3 ? n.data : n.childNodes.map(words).join('');
+const look = () => rows().map((r) => (r.hasAttribute('open') ? 'open:' : 'closed:') + r.childNodes.filter((n) => n.nodeName === 'PRE').map(words).join('')).join(' ');
+// As the browser does it: the row opens or closes itself, then says so.
+const click = async (i) => {
+  const r = rows()[i], open = !r.hasAttribute('open');
+  if (open) r.setAttribute('open', ''); else r.removeAttribute('open');
+  r.__on.toggle({ target: { open } });
+  await new Promise((done) => setImmediate(done));
+};
+(async () => {
+  await click(0); await click(1); render(); console.log(look());
+  await click(0); console.log(look());
+  dec = card('D-2'); render(); console.log(look());
+  await click(1); console.log(look());
+})();
+`
+	want := "open:patch a.go open:patch b.go\nclosed:patch a.go open:patch b.go\nclosed: closed:\nclosed: open:patch b.go"
+	if got := node(t, js); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 // The Rebuild window counts the members at work in every team, on the home
 // page and in a team alike: a restart stops them all.
 func TestTheRebuildWindowCountsEveryTeam(t *testing.T) {
