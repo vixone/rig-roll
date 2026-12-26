@@ -175,7 +175,9 @@ func (f *Factory) approved(item, card, action, args, question, answer, text stri
 		case "yes":
 			var out string
 			err := errors.New("rig-roll cannot run this action here.")
-			if f.opt.OnApprove != nil {
+			if action == criteriaAction {
+				out, err = f.approvedCriteria(args) // criteria.go
+			} else if f.opt.OnApprove != nil {
 				out, err = f.opt.OnApprove(f, action, args)
 			}
 			if err != nil {

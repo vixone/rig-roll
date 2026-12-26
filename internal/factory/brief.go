@@ -150,11 +150,13 @@ func (f *Factory) setBrief(it *Item, reply string) {
 	if own := partCriteria(it); own != nil {
 		parsed = own // the task builds one part of its plan (parts.go)
 	}
-	var cs []Criterion
-	for _, t := range append(f.standingCriteria(), parsed...) {
-		cs = append(cs, Criterion{Text: t})
+	if len(it.Run.Changes) == 0 { // else the Lead's newer list stays (criteria.go)
+		var cs []Criterion
+		for _, t := range append(f.standingCriteria(), parsed...) {
+			cs = append(cs, Criterion{Text: t})
+		}
+		it.Run.Criteria = cs
 	}
-	it.Run.Criteria = cs
 	assumptions := ""
 	if f.st.Config.Auto {
 		assumptions = before
@@ -180,8 +182,9 @@ func (f *Factory) writeBrief(it *Item, assumptions string) {
 		fmt.Fprintf(&b, "%d. %s\n", i+1, c.Text)
 	}
 	if a := strings.TrimSpace(assumptions); a != "" {
-		fmt.Fprintf(&b, "\n## Assumptions (auto mode: the owner was not asked)\n\n%s\n", a)
+		fmt.Fprintf(&b, "\n%s\n\n%s\n", assumptionsHead, a)
 	}
+	b.WriteString(f.earlierCriteria(it))
 	os.MkdirAll(f.convDir(it.ID), 0o755)
 	store.WriteFile(f.briefPath(it.ID), []byte(b.String()))
 }
@@ -193,7 +196,7 @@ func (f *Factory) briefLine(it *Item) string {
 	if _, err := os.Stat(p); err != nil && len(it.Run.Criteria) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("## What counts as done: %s\n\nWork to these criteria and say in your hand-over, by number, which you met.\n\n", p)
+	return fmt.Sprintf("## What counts as done: %s\n\n%sWork to these criteria and say in your hand-over, by number, which you met.\n\n", p, f.changedLine(it))
 }
 
 // leadBlock is the fixed text rig-roll puts before the Lead's own prompt.

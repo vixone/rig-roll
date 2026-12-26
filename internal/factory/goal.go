@@ -538,9 +538,11 @@ func (f *Factory) startPiece(it *Item) bool {
 
 // pieceBrief writes a piece's criteria and brief. Call with f.mu held.
 func (f *Factory) pieceBrief(it *Item, p Piece) {
-	it.Run.Criteria = nil
-	for _, text := range append(f.standingCriteria(), strings.Join(strings.Fields(p.Done), " ")) {
-		it.Run.Criteria = append(it.Run.Criteria, Criterion{Text: text})
+	if len(it.Run.Changes) == 0 { // else the Lead's newer list stays (criteria.go)
+		it.Run.Criteria = nil
+		for _, text := range append(f.standingCriteria(), strings.Join(strings.Fields(p.Done), " ")) {
+			it.Run.Criteria = append(it.Run.Criteria, Criterion{Text: text})
+		}
 	}
 	f.writeBrief(it, "")
 }

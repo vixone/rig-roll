@@ -103,12 +103,19 @@ func (f *Factory) judged(it *Item) bool {
 	return len(it.Run.Criteria) > 0 && !it.Run.Declined && f.leadLike()
 }
 
+// judgeAgain says whether the criteria changed since they were last judged,
+// so a task at its merge goes back to the report (criteria.go). A research
+// team's checker does not judge twice. The caller holds f.mu.
+func (f *Factory) judgeAgain(it *Item) bool {
+	return it.Run.Judged != len(it.Run.Changes) && !f.def.Report && f.judged(it)
+}
+
 // reviewMet gives the marks of the Reviewer's hand-over when the run ended
 // at the review with "ready", every criterion met and no failed check: then
 // there is nothing left for the Lead to judge. The caller holds f.mu.
 func (f *Factory) reviewMet(it *Item) ([]Criterion, bool) {
 	r, rs := it.Run, f.reviewStage()
-	if rs == nil || r.Stage != rs.Name || verdict(r.Handover) != "ready" || it.Check != nil && !it.Check.OK {
+	if rs == nil || r.Stage != rs.Name || r.Reviewed != len(r.Changes) || verdict(r.Handover) != "ready" || it.Check != nil && !it.Check.OK {
 		return nil, false
 	}
 	return parseMarks(r.Handover, r.Criteria)
@@ -216,7 +223,7 @@ func (f *Factory) acceptPrompt(it *Item) string {
 // to the merge. Call with f.mu held.
 func (f *Factory) accept(it *Item, reply string) bool {
 	r := it.Run
-	r.Refused = ""
+	r.Refused, r.Judged = "", len(r.Changes)
 	marks, _ := parseMarks(reply, r.Criteria)
 	back, n, ok := parseAcceptance(reply)
 	if !ok || back != "" && (n < 1 || n > len(marks)) {

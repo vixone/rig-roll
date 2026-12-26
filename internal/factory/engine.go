@@ -106,6 +106,14 @@ type Run struct {
 	// Criteria are the Lead's acceptance criteria, set when the task
 	// starts (brief.go).
 	Criteria []Criterion `json:"criteria,omitempty"`
+	// Changes are the Lead's replacements of Criteria. BriefCriteria,
+	// Reviewed and Judged say how many there were when the stage's brief was
+	// made, the review was handed over and the marks were recorded
+	// (criteria.go).
+	Changes       []CriteriaChange `json:"changes,omitempty"`
+	BriefCriteria int              `json:"briefCriteria,omitempty"`
+	Reviewed      int              `json:"reviewed,omitempty"`
+	Judged        int              `json:"judged,omitempty"`
 	// SentBack counts how often the Lead sent the task back at its end;
 	// Refused is the merge card's warning when it asked to and rig-roll did
 	// not (accept.go).
@@ -887,15 +895,16 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		var prompt string
 		if r.CutOff {
-			prompt = f.carryOnPrompt(it, append(r.Notes, answers...))
+			prompt = f.carryOnPrompt(it, append(r.Notes, answers...)) + sinceBrief(it, m)
 		} else if asking && !it.reviewVoid() {
-			prompt = f.answersPrompt(it, stage, wi, answers)
+			prompt = f.answersPrompt(it, stage, wi, answers) + sinceBrief(it, m)
 		} else {
 			// Answers that came after the stage was cut go in its brief.
 			r.Notes = append(r.Notes, answers...)
 			r.BriefPending = reviews && f.unchecked(it)
 			prompt = f.stagePrompt(it, stage, wi)
 			r.Brief, r.BriefIn = prompt, ""
+			r.BriefCriteria = len(r.Changes)
 			if !asking {
 				r.Started, r.Worked, r.Waited = now(), 0, 0
 			}
@@ -1029,6 +1038,13 @@ func (f *Factory) step(id string) (bool, error) {
 				f.voidReview(it, stage, who, notes)
 				return true, nil
 			}
+		}
+		if m.Kind == "review" && r.Conflict == nil {
+			if staleVerdict(r, reply) {
+				f.voidStale(it, stage.Name, who, notes)
+				return true, nil
+			}
+			r.Reviewed = len(r.Changes)
 		}
 		r.Fresh = false
 		toldAnswers(it)
@@ -1369,7 +1385,7 @@ func (f *Factory) step(id string) (bool, error) {
 		text, sum := f.ownReport(it)
 		if judge && text != "" {
 			if marks, all := f.reviewMet(it); all {
-				r.Criteria = marks
+				r.Criteria, r.Judged = marks, len(r.Changes)
 				text += fmt.Sprintf("\n\nCriteria met, by the Reviewer's judgement: %d of %d.", len(marks), len(marks))
 			} else {
 				text = "" // the Lead judges
@@ -1386,7 +1402,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		prompt := f.reportPrompt(it)
-		gen := it.Gen
+		gen, changes := it.Gen, len(r.Changes)
 		if judge {
 			it.Summary = f.named("The Lead is checking the criteria.")
 			f.saveItem(it)
@@ -1406,6 +1422,12 @@ func (f *Factory) step(id string) (bool, error) {
 			it.Summary = f.named("Stopped while the Lead wrote the report. Press Continue to go on.")
 			f.saveItem(it)
 			return false, nil
+		}
+		if len(r.Changes) != changes {
+			// It judged criteria that no longer count: the step runs again.
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: f.named("What counts as done changed while the Lead judged, so it judges again."), At: now()})
+			f.saveItem(it)
+			return true, nil
 		}
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
 		it.Report, it.Summary = reply, firstLine(reply)
@@ -1428,6 +1450,12 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if g := f.goalOf(it); g != nil {
 			return f.mergePiece(it, g)
+		}
+		if f.judgeAgain(it) {
+			f.advance(it, "report", r.Stage)
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
 		}
 		if r.MergeFrom == "" {
 			r.MergeFrom = now()
@@ -1579,6 +1607,9 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if err != nil {
 			return false, err
+		}
+		if f.judgeAgain(it) {
+			return true, nil // changed during the check: no card on old marks
 		}
 		if n == 0 {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})

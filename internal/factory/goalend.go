@@ -94,15 +94,22 @@ func (f *Factory) goalSync(it *Item) (bool, error) {
 	}
 	g, r := it.Goal, it.Run
 	g.Tries, g.LeadTried, g.Clashed = 0, false, nil
-	r.Criteria = nil
-	lines := f.standingCriteria()
-	for _, piece := range g.Pieces {
-		if !piece.Fix && !piece.Dropped {
-			lines = append(lines, strings.Join(strings.Fields(piece.Done), " "))
+	if len(r.Changes) == 0 { // else the Lead's own list for the goal stays
+		r.Criteria = nil
+		lines := f.standingCriteria()
+		for _, piece := range g.Pieces {
+			if piece.Fix || piece.Dropped {
+				continue
+			}
+			if x := f.find(piece.Task); x != nil && x.Run != nil && len(x.Run.Changes) > 0 {
+				lines = append(lines, f.ownCriteria(x)...) // criteria.go
+			} else {
+				lines = append(lines, strings.Join(strings.Fields(piece.Done), " "))
+			}
 		}
-	}
-	for _, text := range lines {
-		r.Criteria = append(r.Criteria, Criterion{Text: text})
+		for _, text := range lines {
+			r.Criteria = append(r.Criteria, Criterion{Text: text})
+		}
 	}
 	f.writeBrief(it, "")
 	if rs := f.reviewStage(); rs != nil {
@@ -122,7 +129,12 @@ func (f *Factory) goalFailed(it *Item, p goalProblem) (bool, error) {
 	what := p.words(it.Run.Base)
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: what, At: now()})
 	g.Clashed = p.clash
-	it.Run.Criteria, it.Report = nil, "" // an earlier report is not of this branch
+	it.Report = "" // an earlier report is not of this branch
+	if len(it.Run.Changes) == 0 {
+		it.Run.Criteria = nil
+	} else {
+		it.Run.clearMarks()
+	}
 	if g.Tries < goalFixes {
 		g.Tries++
 		f.addFix(it, what, p.clash, false)
@@ -203,6 +215,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	if d := droppedLine(it); d != "" {
 		fmt.Fprintf(&b, "\n\n%s rig-roll adds that line to your report.", d)
 	}
+	changes := len(r.Changes)
 	reply, ok, err := f.goalLeadTurn(it, b.String())
 	if !ok {
 		return false, err
@@ -214,8 +227,13 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 		f.release(it)
 		return false, nil
 	}
-	if f.judged(it) {
+	if len(r.Changes) != changes && len(found) == 0 {
+		f.saveItem(it)
+		return true, nil // it judged the old criteria: the step runs again
+	}
+	if f.judged(it) && len(r.Changes) == changes {
 		r.Criteria, _ = parseMarks(reply, r.Criteria)
+		r.Judged = changes
 	}
 	it.Report, it.Summary = reply, firstLine(reply)
 	if d := droppedLine(it); d != "" {

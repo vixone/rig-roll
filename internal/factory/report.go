@@ -196,7 +196,7 @@ func (f *Factory) reportBrief(it *Item) string {
 func (f *Factory) writeResult(it *Item) {
 	r := it.Run
 	text := forOthers(r.Handover, true, false)
-	if rs := f.reviewStage(); rs != nil && r.Stage == rs.Name && text != "" {
+	if rs := f.reviewStage(); rs != nil && r.Stage == rs.Name && text != "" && r.Reviewed == len(r.Changes) {
 		r.Criteria, _ = parseMarks(r.Handover, r.Criteria)
 		for _, c := range r.Criteria {
 			if c.Mark == MarkNotMet {
@@ -204,7 +204,11 @@ func (f *Factory) writeResult(it *Item) {
 			}
 		}
 	} else {
-		text = strings.TrimSpace("Not checked: the checker never ran, so treat every link and figure as unconfirmed.\n\n" + text)
+		why := "the checker never ran"
+		if rs != nil && r.Stage == rs.Name && r.Reviewed != len(r.Changes) {
+			why = "what counts as done changed after the check"
+		}
+		text = strings.TrimSpace("Not checked: " + why + ", so treat every link and figure as unconfirmed.\n\n" + text)
 	}
 	it.Summary = firstLine(text)
 	text += fmt.Sprintf("\n\nPages that refused to be read: %d.", len(r.RefusedPages))

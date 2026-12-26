@@ -814,6 +814,9 @@ func (f *Factory) applyPieces(goal *Item, next []Piece, retry map[string]bool) {
 			did = append(did, "changed "+p.Key)
 			x.Needs, x.NeedTold = needs, nil
 			x.Title, x.Run.Request = p.Title, pieceText(goal, *p)
+			if was.Done != p.Done {
+				x.Run.Changes = nil // goal_change's words are newer than task_edit's
+			}
 			x.Blocks = append(x.Blocks, Block{Who: f.def.Foreman, To: "you", At: now(), Text: "The Lead changed this piece:\n\n" + x.Run.Request})
 		} else {
 			did = append(did, "tried "+p.Key+" again")

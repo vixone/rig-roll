@@ -342,30 +342,41 @@ func (f *Factory) flakyBack(it *Item, s *ofs.Stage) string {
 // turn that the check passed on its second run.
 const checkNoteMark = "rig-roll: a note on its check, nothing to answer."
 
+// criteriaNoteMark begins the new criteria given in the middle of a turn
+// (criteria.go).
+const criteriaNoteMark = "rig-roll: what counts as done changed, nothing to answer."
+
 // isCheckNote says whether a message the model was given is that note: it is
 // no side message and takes nothing from the hand-over.
-func isCheckNote(content []byte) bool { return bytes.Contains(content, []byte(checkNoteMark)) }
+func isCheckNote(content []byte) bool {
+	return bytes.Contains(content, []byte(checkNoteMark)) || bytes.Contains(content, []byte(criteriaNoteMark))
+}
 
 // tellNote steers the note into m's turn while it is in a tool call, so that
 // it is read before the verdict is written and cannot take its place. It
 // waits for such a call until the turn is over.
 func (m *Member) tellNote(note string, over <-chan struct{}) {
-	for {
-		m.mu.Lock()
-		p := m.proc
-		ready := p != nil && len(m.calls) > 0 && m.midAsked == "" && !m.noting && !m.aside
-		m.mu.Unlock()
-		if ready {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			// A refusal means the turn ended first.
-			p.Call(ctx, map[string]any{"type": "steer", "message": checkNoteMark + " " + note + " Go on with your review."})
-			return
-		}
+	for !m.steerInCall(checkNoteMark + " " + note + " Go on with your review.") {
 		select {
 		case <-over:
 			return
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+}
+
+// steerInCall steers msg into m's turn if it is in a tool call now, and says
+// whether it was sent.
+func (m *Member) steerInCall(msg string) bool {
+	m.mu.Lock()
+	p := m.proc
+	ready := p != nil && len(m.calls) > 0 && m.midAsked == "" && !m.noting && !m.aside
+	m.mu.Unlock()
+	if ready {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		// A refusal means the turn ended first.
+		p.Call(ctx, map[string]any{"type": "steer", "message": msg})
+	}
+	return ready
 }
