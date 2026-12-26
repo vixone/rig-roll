@@ -65,7 +65,8 @@ type rule struct {
 // held waits out the rule's delay, or waits at its gate, and reports
 // whether the turn was aborted meanwhile. At a gate the turn goes on when
 // the file Until+".open" is there, or when it can take the file Until
-// away: one turn for each time that file is put there.
+// away: one turn for each time that file is put there. It writes
+// Until+".reached" once it waits there.
 func held(r *rule, abort <-chan struct{}) (aborted bool) {
 	if r.Until == "" {
 		select {
@@ -75,6 +76,7 @@ func held(r *rule, abort <-chan struct{}) (aborted bool) {
 			return true
 		}
 	}
+	os.WriteFile(r.Until+".reached", nil, 0o644)
 	for {
 		if _, err := os.Stat(r.Until + ".open"); err == nil || os.Remove(r.Until) == nil {
 			return false
