@@ -2300,6 +2300,18 @@ on the mission.
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses
   and the owner gets a card.
+  A steer waits for the running tool calls, so for the Lead only,
+  `message_member` takes `end_command` (T-301, `endcmd.go`): the message
+  is sent, then the commands the member was running are ended and it reads
+  the message in the same turn. It is off by default, since it can leave
+  work half done. Pi can end only a whole turn, so the extension puts
+  Pi's own `bash` and `powershell` in place of the built-in ones, each
+  call with an abort signal of its own, which the extension command
+  `/rigroll-end <call ids>` sets off; Pi then kills that command's
+  processes, not one that left its process group. The result says that the
+  Lead's message ended it. Another tool is left to finish, a shell tool of
+  an owner's extension cannot be ended, and the Lead is told which command
+  ended and how long it had run.
 - Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
   with Remove, and added to the member's composed prompt at start (which
   changes restart a running member: 4.5).
