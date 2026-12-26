@@ -415,6 +415,7 @@ func (s *Server) changeServer(w http.ResponseWriter, r *http.Request) {
 	case i == len(s.remotes.list):
 		err = errors.New("The server was changed or forgotten in another window.")
 	case rm != nil:
+		rm.entry.Order = was.conf().Order
 		list := append([]*remote{}, s.remotes.list...)
 		list[i] = rm
 		if err = s.saveServers(list); err == nil {
