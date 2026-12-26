@@ -84,7 +84,7 @@ The page is made for a computer's screen. A team has four views:
 - **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand.
 - **Analytics.** What the team spent, where the time goes, and what fills each member's context.
 
-At the right of Tasks and Chat stands the team: who works on what, and the last steps as they happen. At the top are *Auto* (the team goes on without asking unless it is really blocked), today's spend, and *Rebuild*, which builds rig-roll from its source and restarts it.
+At the right of Tasks and Chat stands the team: who works on what. A click on a member opens its chat, with every step. At the top are *Auto* (the team goes on without asking unless it is really blocked), today's spend, and *Rebuild*, which builds rig-roll from its source and restarts it.
 
 **A restart and running work.** *Rebuild* (also by the Lead, and auto mode's own update) builds while the team works. Then, before it restarts, each member finishes the command it is in and waits before the next one, a running check or merge ends, and no new one starts. After the restart each member goes on where it was. rig-roll waits at most 5 minutes. After that *Rebuild* restarts anyway and names what it cut; auto mode's update lets the members go on and tries again later. A merge is never cut. While it waits, the page names what it waits for, and you can press *Restart now* or *Cancel*. Commands a member started in the background are not waited for.
 

@@ -29,7 +29,7 @@ Success is a team that works unattended while the user only answers cards.
 - rig-roll is one Go binary. It runs on macOS and Linux, and in Docker on Windows, macOS and Linux. `rig-roll up` starts the server and the hub opens at http://127.0.0.1:4600. Each factory has its own address, `/f/<id>`.
 - Agents run on Pi (`pi --mode rpc`) with the user's Pi sign-in.
 - In a git project each task gets its own branch in a worktree. rig-roll runs the factory's check command itself and shows the result on the merge card.
-- All factories lists what waits on the user in every team and has a card for each factory. A factory's page has a sidebar with its tasks in groups, a header, one centred column for the open task or a chat, and the team at the right with the last steps of who works. Its views are Tasks, Chat, Board and Analytics. Settings open in a window over the page.
+- All factories lists what waits on the user in every team and has a card for each factory. A factory's page has a sidebar with its tasks in groups, a header, one centred column for the open task or a chat, and the team at the right with who works on what. Its views are Tasks, Chat, Board and Analytics. Settings open in a window over the page.
 - The page is made for a computer's screen. From a phone the user talks to the team through Telegram.
 - The tab title counts the cards that wait on the user, and the browser can notify of each new one.
 - The first factory is the team that develops rig-roll itself, so the owner uses rig-roll to build rig-roll.
