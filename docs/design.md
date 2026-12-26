@@ -1471,6 +1471,10 @@ Rules:
 - Stop on a member sends `clear_queue` then `abort`. If that member was
   working a stage, the run pauses and the task says "Stopped at
   <stage>". A message about that task continues it.
+- Pi takes a steer while it settles a turn, when no run is left to read it.
+  So a turn that was steered ends only after `clear_queue`, and words still
+  queued go to Pi again as one prompt in the same turn (T-330, `unread.go`).
+  What a Stop dropped stays dropped.
 - *Added while building slice 1:* a run that is paused (a card waiting, or
   stopped) does not hold the line; the next queued task may run
   meanwhile. Because all tasks share the one worktree, a run
@@ -2112,6 +2116,10 @@ one at a time; Escape or a click outside closes it. Each explanation, with
 "How sessions work", is in the window where the value is changed. A reviewer on
 the builder's provider, and a fresh start the model will never reach, get an
 amber line under the member.
+The copies window has a box for each copy (its task, which the box opens,
+"idle", "busy", or dashed for room for one more), one status line, red only
+when a copy cannot start, and the two choices in a row each. The row not chosen
+is dimmed, and changing its number chooses it.
 Scaling has the switch, the team cap, how long an idle copy stays, the
 slow-down point, the tasks started at once, and every change with its time.
 
@@ -2962,11 +2970,25 @@ decision.
 **Notifications (`.53` point 4).**
 - When any factory waits on the owner, the tab title starts with the count:
   `(2) rig-roll`.
-- The browser's desktop notification is asked for once, on the owner's
-  first click in the page. A new waiting card then gives a notification
-  naming the factory and the card. Clicking it opens that factory.
-- Both can be turned off in Hotkeys and app settings. The choice is kept in
-  the browser.
+- Every card that waits on the owner also shows as a notice in the open page
+  (T-309), whatever the browser allows and also when the card was there before
+  the page loaded. It names the team, the task and the question; a click opens
+  the card. It stays until he opens the card, has it on screen, closes the
+  notice, or the card is answered anywhere; it never goes on a timer. Which
+  were closed or seen is kept in the browser.
+- The notices are a strip along the bottom that the view above makes room
+  for, so they lie over nothing. Three show side by side, newest first, and
+  "N more waiting" opens the rest in a scrolling list. At 1125 px and less one
+  shows, and the strip stays at the bottom of the window. They lie below open
+  windows. There is no sound.
+- The browser's desktop notification is asked for on the owner's first click
+  in the page. A new waiting card then gives a notification naming the factory
+  and the card. Clicking it opens that factory.
+- Settings > Notifications and hotkeys says what the browser allows: on,
+  blocked, or not asked or not answered yet, with "Ask again". While they are
+  on, a button sends a test notification.
+- The tab title's count and the desktop notification can be turned off there;
+  the notice in the page cannot. The choice is kept in the browser.
 
 **Lead and workers template (T-230).** Template `workers`, offered right
 after Starter team: a Lead and one Worker that runs as one to two copies

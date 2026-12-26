@@ -705,7 +705,7 @@ console.log([roleTab(fixed), roleStatus(fixed), scaleChoice(fixed),
 // who decides, in plain words, in step with the top bar's sign.
 func TestTheScaleStatusLine(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "copyNow") + fn(t, src, "scaleStatus") + `
+	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "scaleMost") + fn(t, src, "scaleStatus") + `
 const cs = [
   { displayName: 'Builder-1', task: 'T-45', stage: 'build', running: true },
   { displayName: 'Builder-2', running: true },
@@ -722,21 +722,22 @@ const cases = [
   { lowest: 1, highest: 3, hold: { kind: 'cap', wait: 'Held by the team cap: 6 of 6 copies run.' }, copies: [] },
   { lowest: 1, highest: 1, copies: [] },
   { lead: true, copies: [] }];
+cases.forEach((m) => { m.displayName = 'Builder'; });
 console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)]).join('\n'));
 `
 	want := strings.Join([]string{
-		"2 copies: Builder-1 on T-45 build, Builder-2 has no task yet. rig-roll is deciding.",
-		"No copy is running. One starts when work comes. rig-roll is deciding.",
-		"3 copies: Builder-1 on T-45 build, Builder-2 has no task yet, Builder-3 is ready, no task yet. rig-roll is deciding.",
-		"1 copy: Builder-1 on T-45 build. Fixed at 2 by you.",
-		"3 copies: Builder-1 on T-45 build, Builder-2 has no task yet, Builder-3 is ready, no task yet. Fixed at 1 by you. 3 run, fixed at 1: an idle copy stops at once; a working one finishes its stage first, then stops.",
-		"No copy is running. One starts when work comes. Fixed at 2 by the Lead: two tasks need building.",
-		"No copy is running. One starts when work comes. Fixed at 2 by you, which is above Highest (1). A number you fix can go past the range; the Lead's cannot.",
+		"1 busy, 1 idle. No task waits.",
+		"None runs now. One starts when work comes.",
+		"1 busy, 2 idle. No task waits.",
+		"The one Builder is busy. No task waits.",
+		"3 run, fixed at 1: an idle copy stops at once; a working one finishes its stage first, then stops.",
+		"Fixed by the Lead: two tasks need building.",
+		"Fixed at 2 by you, which is above Highest (1). A number you fix can go past the range; the Lead's cannot.",
 		"Off: fixed at 0 copies by you. No work goes to this seat.",
-		"No copy is running. One starts when work comes. rig-roll is deciding. Held by the team cap: 6 of 6 copies run.",
-		"No copy is running. One starts when work comes. rig-roll is deciding, but Lowest and Highest are both 1, so it stays at 1. Raise Highest to let it scale.",
+		"Held by the team cap: 6 of 6 copies run.",
+		"None runs now. One starts when work comes.",
 		"The Lead always runs as one.",
-		"No copy is running. One starts when work comes. Scaling is switched off for the team, so it stays at one copy. The Scaling switch is at the top of Settings, Scaling.",
+		"Scaling is switched off for the team, so it stays at one copy. The Scaling switch is at the top of Settings, Scaling.",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -805,14 +806,10 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 	for _, want := range []string{
 		"const SCALE_DECIDES = 'rig-roll decides', SCALE_FIXED = 'Fixed number';",
 		"role: 'radiogroup'", "role: 'radio', 'aria-checked': String(on)",
-		"'Runs between'),", "field('lo', 'Lowest', '0', auto), h('span', { style: 'line-height: 28px' }, 'and')),",
-		"field('hi', 'Highest', '1', auto), h('span', { style: 'line-height: 28px' }, 'copies,'))),",
-		"h('span', null, 'depending on how much work waits.')",
-		"'Lowest copies stay up even when idle. Highest is the most rig-roll will start.'",
-		"'Always run',", "'copies until you switch back to ' + SCALE_DECIDES + '.'",
+		"h('b', null, 'Copies of ' + mem.displayName)", "' running'", "'Room for one more'", "'to', num('hi',",
 		"soon('scale-' + mem.name, () => {", "&& !scaleBad(now, scaleChecks(now, (S.fac || {}).teamCap || 0))) saveScale(mem); }, 600);",
 		"'Not saved: it is sent once the field above is right.'", "btn('Take it back', 'Take the change back', () => undoScale(mem))",
-		"btn('No', 'No, keep it as it is', () => undoScale(mem))", "'Last change: ' + mem.scaleWhy",
+		"btn('No', 'No, keep it as it is', () => undoScale(mem))",
 		"if (e.data && e.data.confirm) S.scaleAsk", "btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true))",
 		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
 		"board ? null : copyStrip(mem),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
@@ -824,7 +821,7 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 			t.Errorf("the page lacks %q", want)
 		}
 	}
-	for _, gone := range []string{"btn('Save', 'Save how many copies", "'Undo changes'", "'Not saved yet.'"} {
+	for _, gone := range []string{"btn('Save', 'Save how many copies", "'Undo changes'", "'Not saved yet.'", "'Last change: '", "'Runs between'", "' now · '", "copyNow", "scaleHeadline"} {
 		if strings.Contains(src, gone) {
 			t.Errorf("the scale control still has %q", gone)
 		}
@@ -939,7 +936,7 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 	}
 	for _, want := range []string{
 		"isOff(mem) ? offText(mem) + '. No work goes to this seat.'",
-		"m.removable ? h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
+		"m.removable ? h('div', { class: 'cpart' }, h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
 		"api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name))",
 	} {
 		if !strings.Contains(src, want) {
@@ -1074,47 +1071,35 @@ console.log(out.join('\n'));
 }
 
 // Save counts only the chosen side's errors: a bad range typed before
-// switching to Fixed number does not keep Save off, and is not sent. The
-// line at the top says what is saved and what is not saved yet.
-func TestTheScaleSaveRuleAndHeadline(t *testing.T) {
+// switching to Fixed number does not keep Save off, and is not sent.
+func TestTheScaleSaveRule(t *testing.T) {
 	src := pageScript(t)
-	js := "const SCALE_DECIDES = 'rig-roll decides';\n" + fn(t, src, "scaleBase") + fn(t, src, "draftChanged") + fn(t, src, "scaleDraftOf") + fn(t, src, "scaleChecks") + fn(t, src, "scaleBody") + fn(t, src, "scaleBad") + fn(t, src, "scaleChoice") + fn(t, src, "scaleHeadline") + `
+	js := fn(t, src, "scaleBase") + fn(t, src, "draftChanged") + fn(t, src, "scaleDraftOf") + fn(t, src, "scaleChecks") + fn(t, src, "scaleBody") + fn(t, src, "scaleBad") + `
 const S = { scaleDraft: {} };
 const out = [];
 const mem = { name: 'builder', displayName: 'Builder', lowest: 1, highest: 3, pin: { n: 2, by: 'owner' }, copies: [{}, {}] };
 const d = scaleDraftOf(mem);
-out.push(scaleHeadline(mem, d), scaleHeadline(mem, undefined));
 d.mode = 'auto';
-out.push(scaleHeadline(mem, d));
 d.lo = '4';                                                        // a bad range while rig-roll decides
 out.push(String(scaleBad(d, scaleChecks(d, 6))));
 d.mode = 'fixed'; d.n = '3';                                       // then Fixed number
-out.push(String(scaleBad(d, scaleChecks(d, 6))), JSON.stringify(scaleBody(d)), scaleHeadline(mem, d));
+out.push(String(scaleBad(d, scaleChecks(d, 6))), JSON.stringify(scaleBody(d)));
 d.n = 'x'; out.push(String(scaleBad(d, scaleChecks(d, 6))));
 d.mode = 'auto'; d.lo = '0'; out.push(String(scaleBad(d, scaleChecks(d, 6))), JSON.stringify(scaleBody(d)));
-const free = { name: 'reviewer', lowest: 1, highest: 3, copies: [] };
-const e = scaleDraftOf(free); e.mode = 'fixed'; e.n = '2';
-out.push(scaleHeadline(free, e), scaleHeadline({ lead: true }, e));
 console.log(out.join('\n'));
 `
 	want := strings.Join([]string{
-		"Fixed at 2 by you",
-		"Fixed at 2 by you",
-		"Now: fixed at 2 by you. Not saved yet: rig-roll decides, 1 to 3.",
 		"true",
 		"false",
 		`{"lowest":1,"highest":3,"pin":3}`,
-		"Now: fixed at 2 by you. Not saved yet: fixed at 3.",
 		"true",
 		"false",
 		`{"lowest":0,"highest":3,"pin":null}`,
-		"Now: rig-roll decides, 1 to 3. Not saved yet: fixed at 2.",
-		"Always one",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	for _, want := range []string{"const bad = scaleBad(d, chk)", "scaleHeadline(m, S.scaleDraft[m.name])", "auto ? errs('lo', 'hi') : null"} {
+	for _, want := range []string{"const bad = scaleBad(d, chk)", "auto ? errs('lo', 'hi') : null"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
