@@ -188,6 +188,34 @@ func TestATaskAtTheMergeLeavesTheRemovedStage(t *testing.T) {
 	}
 }
 
+// A finished task is not saved again: its day in "Done today" stays.
+func TestRemovingAStageLeavesFinishedTasksAlone(t *testing.T) {
+	f, _ := held(t, goneBefore, stageSeats...)
+	merged, closed := newTask(f, "Merged"), newTask(f, "Closed")
+	const then = "2020-01-02T03:04:05Z"
+	f.mu.Lock()
+	for _, id := range []string{merged, closed} {
+		it := f.items[id]
+		it.Run.Stage = "review"
+		if id == merged {
+			it.Run.Step = "done"
+			f.park(it, LaneDone, "")
+		} else {
+			f.park(it, LaneDone, EndClosed)
+		}
+		it.Updated = then
+	}
+	f.mu.Unlock()
+	if err := f.RemoveStage("review"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{merged, closed} {
+		if it := item(t, f, id); it.Run.Stage != "review" || it.Updated != then {
+			t.Errorf("%s: stage %q, updated %q", id, it.Run.Stage, it.Updated)
+		}
+	}
+}
+
 func TestRemovingALaterStageCutsNoTurn(t *testing.T) {
 	const twoStages = `  start:
     to: build
