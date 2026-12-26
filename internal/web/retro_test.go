@@ -62,7 +62,7 @@ console.log([decHead({ kind: 'retro' }, true, (x) => x), noReason('D-1'), noReas
 		t.Fatalf("got %s", got)
 	}
 	for _, want := range []string{
-		"answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : '')", "const plain = dec.kind === 'look' || dec.kind === 'schedule' || dec.kind === 'retro';", "plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other'",
+		"answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '')", "const plain = kind === 'look' || kind === 'schedule' || kind === 'retro';", "plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other'",
 		"!plain && S.otherOpen ?", "id: 'no-reason'", "cfgStep({ id: 'cfg-retro'", "patch: (n) => ({ retroEvery: n })",
 	} {
 		if !strings.Contains(src, want) {
