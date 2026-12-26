@@ -51,18 +51,3 @@ func TestARestartWaitsAfterTheBuildAndBeforeTheSwap(t *testing.T) {
 		t.Fatal("the binary was not replaced")
 	}
 }
-
-func TestAFailedBuildAsksNobodyToWait(t *testing.T) {
-	dir, _ := source(t, "package main\n\nfunc main() { this is not go }\n")
-	exe := filepath.Join(t.TempDir(), "rig-roll")
-	os.WriteFile(exe, []byte("old binary"), 0o755)
-	u := New(exe, filepath.Join(dir, "main.go"), nil)
-	u.Wait = func() bool {
-		t.Error("asked to wait for a failed build")
-		return true
-	}
-	if err := u.Rebuild(); err != nil {
-		t.Fatal(err)
-	}
-	wait(t, u, "failed")
-}

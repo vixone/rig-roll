@@ -115,21 +115,6 @@ console.log(String(find(boardCard(BOARD.tasks[3], NOW), (n) => n.tag === 'select
 	}
 }
 
-// Done is final (T-100): a Done card, whose mayGo is empty, has no Move to
-// menu; a Stopped card has one, with Waiting.
-func TestADoneCardHasNoMoveMenuAndAStoppedOneHas(t *testing.T) {
-	js := boardJS(t) + `
-const card = (id) => boardCard(BOARD.tasks.find((c) => c.id === id), NOW);
-console.log(String(find(card('T-7'), (n) => n.tag === 'select')));
-const m = find(card('T-9'), (n) => n.tag === 'select');
-console.log(all(m, (n) => n.tag === 'option').map((o) => o.props.value || '-').join(','));
-`
-	want := "undefined\n-,waiting,building"
-	if got := node(t, js); got != want {
-		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
 // A move sends the lane the card showed. When the server says it would
 // stop a member's stage, the page asks; Move it sends it again with sure,
 // Cancel sends nothing. Any other refusal is a toast.

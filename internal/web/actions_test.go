@@ -142,11 +142,7 @@ type leadEnv struct {
 
 func (e *leadEnv) call(member, tool string, body map[string]any) (int, string) {
 	e.t.Helper()
-	resp, b := e.do("POST", "/api/agent/"+tool, "", body,
-		map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(e.id, member), "X-Rigroll-Factory": e.id, "X-Rigroll-Member": member})
-	var out struct{ Result, Error string }
-	json.Unmarshal(b, &out)
-	return resp.StatusCode, out.Result + out.Error
+	return e.tool(e.id, member, tool, body)
 }
 
 func (e *leadEnv) lead(tool string, body map[string]any) string {

@@ -32,11 +32,7 @@ func TestTwoFactoriesSwapPlacesAndKeepThem(t *testing.T) {
 	if got := ids(h); got != "c b a d" || h.Seq() == seq {
 		t.Fatal(got, h.Seq() == seq)
 	}
-	again, err := New(Options{Home: h.opt.Home})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer again.Close()
+	again := reopen(t, h.opt.Home)
 	var kept []string
 	for _, e := range again.Entries() {
 		kept = append(kept, e.ID)
