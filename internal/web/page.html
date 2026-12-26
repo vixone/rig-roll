@@ -6389,7 +6389,7 @@ async function removeStage(name) {
   try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/stages/' + encodeURIComponent(name)); }
   catch (e) { toast(e.message); return; }
   if (S.sf && S.sf.after === name) S.sf.after = '';
-  S.saved = 'Stage removed.'; soon('saved', () => { S.saved = ''; render(); }, 2500); loadFactory();
+  S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 2500); loadFactory();
 }
 // stageForm is Add a stage, under the list of stages. Closed, it is one
 // button. Open, it asks which stage the new one follows, which member
