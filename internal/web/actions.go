@@ -124,6 +124,8 @@ type actArgs struct {
 	Team                                    string
 	IDs                                     []string
 	Ask                                     *bool
+	Workers                                 *int     // team_card answer, on a plan card
+	Cap                                     *float64 // and on a plan or cap card
 	Limit                                   int
 	Period                                  string
 	Address, Path, Commit, Hash             string
@@ -502,7 +504,9 @@ func init() {
 
 		// --- cards ---
 		{Name: "card.answer", Tool: "team_card", Verb: "answer", Route: "POST /api/f/{id}/decisions/{d}", Say: "answer any open card, whoever raised it",
-			run: func(c *actCtx) (string, error) { return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm) },
+			run: func(c *actCtx) (string, error) {
+				return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm, factory.PlanAnswer{Workers: c.a.Workers, Cap: c.a.Cap})
+			},
 			did: func(c *actCtx) string { return "answered " + c.a.Card + ": " + firstOf(c.a.Text, c.a.Answer) }},
 		{Name: "card.pass", Tool: "team_card", Verb: "pass", Say: "pass a card on to the owner",
 			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card, c.reason()) },

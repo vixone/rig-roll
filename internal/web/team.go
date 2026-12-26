@@ -88,7 +88,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Sure                    bool
 		// task_create and task_edit: the tasks it waits for; nil leaves them.
 		Needs   *[]string
-		Pieces  []factory.Piece // goal_split
+		Pieces  []factory.Piece // goal_split, with Reason
 		Backlog bool            // task_list: name the tasks in the Backlog too
 		// task_list: the tasks in the archive that hold Words.
 		Archived bool
@@ -159,7 +159,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "task_create":
 		out, err = f.CreateTaskIn(member, in.Title, in.Text, in.About, in.Lane, deref(in.Needs)...)
 	case "goal_split":
-		out, err = f.GoalSplit(member, in.Task, in.Pieces)
+		out, err = f.GoalSplit(member, in.Task, in.Pieces, in.Reason)
 	case "task_stop":
 		out, err = f.StopTask(member, in.ID, in.Reason)
 	case "task_edit":
