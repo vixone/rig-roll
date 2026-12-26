@@ -375,9 +375,6 @@ func writeCustom(dir string, p Proposal) error {
 		return err
 	}
 	for i, m := range p.Members {
-		if m.Name == foreman && manyCopies(p.Copies) {
-			m.Does = strings.TrimSpace(m.Does) + "\n" + sideBySide
-		}
 		if err := writeWorker(dir, m, tiers[i]); err != nil {
 			return err
 		}

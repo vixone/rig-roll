@@ -117,7 +117,7 @@ In a team member's shell, `stop`, `new`, `import`, `remove`, `restore`, `release
 
 ## A factory
 
-A factory is one team on one project folder. You tell its Lead what you want, the team builds each task on a branch of its own, and nothing reaches your checkout until you say Yes on the merge card.
+A factory is one team on one project folder. You tell its Lead what you want, the team builds each task on a branch of its own, and nothing reaches your checkout until you say Yes on the merge card. A Lead whose team can work on several tasks at once splits what you ask: parts that can be built side by side become tasks of their own and are filed at once, a part waits for another only when it needs its code, and small or tangled work stays one task.
 
 ![A task that waits for its merge: the request, the criteria, who worked on it, and the card with the changed file and the three answers](docs/screenshots/merge-card.png)
 
@@ -126,7 +126,7 @@ A factory is one team on one project folder. You tell its Lead what you want, th
 Press *New factory* and describe the work. A builder agent proposes a team, or you pick a template yourself:
 
 - *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.
-- *Lead and workers*: a Lead and one Worker, two when tasks wait. The Lead splits big work, each Worker checks its own, and the Lead judges it.
+- *Lead and workers*: a Lead and one Worker, two when tasks wait. Each Worker checks its own, and the Lead judges it.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
 - *Swarm crew*: a Lead, one to ten Workers and a Reviewer, for one big goal. See [A swarm crew](#a-swarm-crew).

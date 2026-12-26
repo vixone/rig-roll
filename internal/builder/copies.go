@@ -16,9 +16,6 @@ type CopySpec struct {
 	Highest *int   `json:"highest,omitempty"`
 }
 
-// sideBySide is added to the Lead of a custom team with copies.
-const sideBySide = "- When parts of the work can run side by side, file each as a separate task with task_create, with its full context. rig-roll starts and stops copies by itself as tasks wait."
-
 // manyCopies says whether the proposal lets some member run as more than one.
 func manyCopies(copies []CopySpec) bool {
 	for _, c := range copies {

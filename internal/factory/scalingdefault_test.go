@@ -192,7 +192,7 @@ func TestTheLeadLearnsOfTheScalingSwitch(t *testing.T) {
 		defer f.mu.Unlock()
 		return f.leadTeamLine()
 	}
-	if p := prompt(); !strings.Contains(p, "- Scaling is off:") {
+	if p := prompt(); !strings.Contains(p, "- Scaling is off:") || strings.Contains(p, splitTitle) {
 		t.Fatalf("prompt:\n%s", p)
 	}
 	for _, on := range []bool{true, false} {
@@ -212,6 +212,10 @@ func TestTheLeadLearnsOfTheScalingSwitch(t *testing.T) {
 		}
 		if p := prompt(); !strings.Contains(p, "- Scaling is "+word+":") {
 			t.Errorf("switched %s, prompt:\n%s", word, p)
+		}
+		// The principle to split work comes and goes with the switch.
+		if got := strings.Contains(prompt(), splitTitle); got != on {
+			t.Errorf("switched %s: told to split: %v", word, got)
 		}
 		if l := line(); !strings.Contains(l, "Scaling is "+word+".") {
 			t.Errorf("team line %q", l)
