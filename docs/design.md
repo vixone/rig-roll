@@ -2705,6 +2705,21 @@ decision.
 - It runs through the system shell: `sh -c` on Linux and macOS,
   `cmd /C` on Windows. It has a 15-minute limit and keeps the last 64 KB of
   output.
+- A check that runs and fails is run once more on the same commit before
+  its result counts (T-293, `internal/factory/flaky.go`). A check that could
+  not start or ran over its limit is not. Both runs have the limit each, and a
+  restart, a stop or a move treats the second as the first. When the second
+  passes, the check has passed: the result, the task's lines and the
+  Reviewer (by a steer while a tool call runs, when the review is on) name
+  the tests whose "--- FAIL:" lines the first run printed, its output is
+  kept as `check-first-<commit>.txt` in the task's folder, and the Lead is
+  told of each test once, again only when its source changed. A named test
+  whose function the branches under check add or change since they left the
+  base makes the check count as failed, with the first run's output. In a
+  shared check, the task or piece whose test it is keeps that failed result,
+  also when rig-roll merges the base cleanly into its branch before its turn;
+  any other new commit, a resolved conflict too, is checked (a piece goes
+  back to its worker). The others are checked on their own.
 - When it runs:
   - beside a stage whose worker has the role `review`: the review starts
     while the check waits or runs, and its brief says so (T-200,

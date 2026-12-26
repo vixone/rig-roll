@@ -118,7 +118,14 @@ func (f *Factory) stopOnFailedCheck(id string, m *Member) (end func()) {
 		}
 		f.mu.Lock()
 		failed := it.reviewVoid()
+		note := ""
+		if r := it.Check; r != nil && r.OK && r.Commit == c.commit {
+			note = r.Note
+		}
 		f.mu.Unlock()
+		if note != "" {
+			m.tellNote(note, over)
+		}
 		for failed {
 			// Again until the turn ends: a stop sent before the brief
 			// reaches Pi does nothing.

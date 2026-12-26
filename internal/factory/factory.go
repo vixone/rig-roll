@@ -183,6 +183,8 @@ type State struct {
 	// Damaged are the files in items/damaged/ the owner was told of on a
 	// card (damaged.go).
 	Damaged []string `json:"damaged,omitempty"`
+	// FlakyTold are the tests the Lead was told fail by luck (flaky.go).
+	FlakyTold map[string]bool `json:"flakyTold,omitempty"`
 	// Send is "Send merged work to" while it is on (send.go).
 	Send *Send `json:"send,omitempty"`
 	// SwitchesInFolder: the small route and auto mode are read from the
