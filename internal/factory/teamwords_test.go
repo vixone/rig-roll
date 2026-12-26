@@ -4,6 +4,8 @@ package factory
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -161,5 +163,39 @@ func TestAGoalAtItsLimitStillTakesATeamsMessage(t *testing.T) {
 	}
 	waitFor(t, "the Lead to have read it", func() bool {
 		return len(sentAs(log, "prompt", "Use tabs.")) == 1 && len(f.Summary().LeadQueue) == 0
+	})
+}
+
+// The turn that reads a late message goes past its context limit: the
+// handover note asked for then is the note, not one more answer to the team.
+func TestALateTeamMessageLeavesTheHandoverNote(t *testing.T) {
+	settle, more := pitest.NewGate(t), pitest.NewGate(t)
+	log := pitest.Use(t,
+		pitest.Rule{Match: "you are in a fresh session now", Reply: "Still ready."},
+		pitest.Rule{Match: midStageMark, Reply: "NOTE: use tabs."},
+		pitest.Rule{Match: "Say when you are ready", Reply: "Ready.", SettleUntil: settle.File},
+		pitest.Rule{Match: "Use tabs.", Reply: "Noted.", Context: DefaultHandoverAt + 1, Until: more.File})
+	dir := project(t, buildOnly, "builder:implement")
+	f := open(t, dir)
+	f.mu.Lock()
+	f.items["T-9"] = &Item{ID: "T-9", Title: "A thing", Lane: LaneBacklog}
+	f.mu.Unlock()
+	f.TellLead("Say when you are ready")
+	waitFor(t, "the turn settling", settle.Reached)
+	if err := f.TakeTeamWord("T-9", "T-1", "Use tabs.", true, TeamWord{Key: "k", From: "A", To: "B"}); err != nil {
+		t.Fatal(err)
+	}
+	sentOnce(t, log, "steer", "Use tabs.")
+	settle.Open()
+	waitFor(t, "the note asked for", func() bool { return len(sentAs(log, "steer", midStageMark)) == 1 })
+	more.Open()
+	waitFor(t, "the note in the fresh session's prompt", func() bool {
+		files, _ := filepath.Glob(filepath.Join(dir, ".rig-roll", "run", "lead*.prompt.md"))
+		for _, file := range files {
+			if b, _ := os.ReadFile(file); strings.Contains(string(b), "NOTE: use tabs.") {
+				return true
+			}
+		}
+		return false
 	})
 }
