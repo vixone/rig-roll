@@ -299,7 +299,7 @@ func (f *Factory) freeStale() {
 		f.releaseMember(name, id)
 		if m != nil {
 			m.mu.Lock()
-			turn := m.busy && m.current == id
+			turn := (m.busy || m.opening > 0) && m.current == id
 			m.mu.Unlock()
 			if turn && f.isActive(id) {
 				// Its turn on the task still runs: it is given out again
