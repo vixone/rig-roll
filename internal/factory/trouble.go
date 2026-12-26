@@ -591,6 +591,8 @@ type PieceChange struct {
 	Done  string    `json:"done,omitempty"`
 	Files []string  `json:"files,omitempty"`
 	Needs *[]string `json:"needs,omitempty"`
+	// NoCheck is nil to keep the mark.
+	NoCheck *bool `json:"noCheck,omitempty"`
 }
 
 // PieceAdd is a new piece, which may stand in for an old one.
@@ -703,6 +705,9 @@ func (f *Factory) changedPieces(g *Goal, c GoalChange) ([]Piece, map[string]bool
 		if ch.Needs != nil {
 			p.Needs = slices.Clone(*ch.Needs)
 		}
+		if ch.NoCheck != nil {
+			p.NoCheck = *ch.NoCheck
+		}
 	}
 	for _, key := range c.Drop {
 		key = strings.TrimSpace(key)
@@ -808,7 +813,11 @@ func (f *Factory) applyPieces(goal *Item, next []Piece, retry map[string]bool) {
 		}
 		text := was.Title != p.Title || was.What != p.What || was.Done != p.Done || !slices.Equal(was.Files, p.Files)
 		moved := !slices.Equal(was.Needs, p.Needs)
-		again := retry[p.Key] || troubled[p.Key] && (text || moved)
+		marked := was.NoCheck != p.NoCheck
+		again := retry[p.Key] || troubled[p.Key] && (text || moved || marked)
+		if marked && !text && !moved {
+			did = append(did, "changed "+p.Key) // the mark alone rewrites and restarts nothing
+		}
 		if !text && !moved && !again {
 			continue
 		}
@@ -820,7 +829,7 @@ func (f *Factory) applyPieces(goal *Item, next []Piece, retry map[string]bool) {
 				x.Run.Changes = nil // goal_change's words are newer than task_edit's
 			}
 			x.Blocks = append(x.Blocks, Block{Who: f.def.Foreman, To: "you", At: now(), Text: "The Lead changed this piece:\n\n" + x.Run.Request})
-		} else {
+		} else if !marked {
 			did = append(did, "tried "+p.Key+" again")
 		}
 		switch {

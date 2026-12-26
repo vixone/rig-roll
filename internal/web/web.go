@@ -164,6 +164,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("DELETE /api/f/{id}/roles/{role}", s.removeSeat)
 	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.sendNow)
 	m.HandleFunc("POST /api/f/{id}/stages", s.addStage)
+	m.HandleFunc("DELETE /api/f/{id}/stages/{stage}", s.removeStage)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
 	m.HandleFunc("POST /api/f/{id}/export", s.export)

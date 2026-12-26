@@ -22,6 +22,7 @@ type waitingPiece struct {
 	done     chan struct{}
 	goOn     bool
 	err      error
+	told     bool // its page says why its mark did not spare it the check
 }
 
 // changed says whether a waiting piece was stopped or moved. Call with f.mu
@@ -95,9 +96,10 @@ func (f *Factory) requeue(group []*waitingPiece) {
 }
 
 // readyPieces commits what each piece left and ends those that need no
-// check: stopped, nothing built, already on the branch, or a fix piece (the
-// goal's end checks it). With no check command that is every piece. It
-// returns the others. Called without f.mu.
+// check: stopped, nothing built, already on the branch, a fix piece or a
+// marked one that changed only its own files (the goal's end checks them).
+// With no check command that is every piece. It returns the others. Called
+// without f.mu.
 func (f *Factory) readyPieces(command string, group []*waitingPiece) (need []*waitingPiece) {
 	for _, w := range group {
 		it := w.it
@@ -109,13 +111,17 @@ func (f *Factory) readyPieces(command string, group []*waitingPiece) (need []*wa
 		}
 		work, branch, onto := f.workOf(it), w.branch, w.goal.Branch
 		loose := fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title)
-		fix, baseCommit := pieceOf(w.goal, it.ID).Fix, it.Run.BaseCommit
+		p, baseCommit := pieceOf(w.goal, it.ID), it.Run.BaseCommit
 		f.mu.Unlock()
 
 		worktree.CommitAll(work, loose)
 		tip, err := worktree.Head(f.Project, branch)
-		nothing := err == nil && tip == baseCommit && !fix
+		nothing := err == nil && tip == baseCommit && !p.Fix
 		in := err == nil && worktree.Contains(f.Project, onto, tip) // merged before a restart
+		why := ""                                                   // why a marked piece takes the check after all
+		if p.NoCheck && err == nil {
+			why = f.outsideOwn(p.Files, onto, tip)
+		}
 
 		f.mu.Lock()
 		switch {
@@ -129,9 +135,16 @@ func (f *Factory) readyPieces(command string, group []*waitingPiece) (need []*wa
 			f.dropWork(it)
 			f.saveItem(it)
 			w.release(false, nil)
-		case in || fix || command == "":
+		case in || p.Fix || command == "":
 			w.release(f.landPiece(it, w.goal, in))
+		case p.NoCheck && why == "":
+			w.release(f.landUnchecked(it, w.goal))
 		default:
+			if why != "" && !w.told {
+				w.told = true
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: why, At: now()})
+				f.saveItem(it)
+			}
 			need = append(need, w)
 		}
 		f.mu.Unlock()
@@ -255,9 +268,14 @@ func (f *Factory) piecesChecked(goal *Item, r *CheckResult, c *worktree.Candidat
 		}
 		err := f.prepareWork(goal)
 		if err == nil {
-			dir := f.workOf(goal)
-			worktree.AbortMerge(dir)
-			err = worktree.FastForward(dir, c.Commit)
+			err = f.moveOn(goal, c, in)
+		}
+		// A marked piece landed during the check and clashes with what
+		// passed: the next trial copy finds which.
+		var ce *worktree.ConflictError
+		if errors.As(err, &ce) {
+			f.requeue(need)
+			return nil, nil
 		}
 		for _, w := range in {
 			switch {

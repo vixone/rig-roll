@@ -116,16 +116,17 @@ func sameNames(list string, names []string) bool {
 
 // run_checks runs only go vet and go test, with a package inside the folder.
 func TestRunChecksRunsOnlyFixedCommands(t *testing.T) {
+	log := fakeGo(t, `echo "go $*" >> "$0.log"`)
 	got := extRun(t, "checks", `
 const rc = tools.run_checks;
 await rc.execute("1", { which: "all" });
 await rc.execute("2", { which: "test", package: "./internal/web/...", run: "TestThePage" });
 for (const bad of [{ which: "test", package: "../other" }, { which: "test", package: "-exec=rm" }, { which: "test", run: "-exec" }, { which: "rm" }]) {
-  try { await rc.execute("3", bad); calls.push("let through " + JSON.stringify(bad)); } catch {}
-}
-console.log(calls.join("|"));`)
-	if got != "go vet ./...|go test ./...|go test ./internal/web/... -run TestThePage" {
-		t.Fatalf("calls: %s", got)
+  try { await rc.execute("3", bad); console.log("let through " + JSON.stringify(bad)); } catch {}
+}`)
+	calls, _ := os.ReadFile(log)
+	if got != "" || string(calls) != "go vet ./...\ngo test ./...\ngo test ./internal/web/... -run TestThePage\n" {
+		t.Fatalf("%s\ncalls:\n%s", got, calls)
 	}
 }
 

@@ -1548,6 +1548,10 @@ cannot be handed over.
    spreads, such as "Side by side: 11, then 1, then 51, 19, 1, 1", with any
    narrow place and the reason: in the answer, in the goal's chat and first
    on the plan card. Later changes and fix pieces are not checked.
+   The Lead may mark a piece `noCheck`: it changes nothing the check could
+   test, such as notes, findings or a report. Never code, or docs, prompts
+   or templates that tests read. The plan card says which pieces are marked
+   (T-327).
 2. One plan card shows the pieces, the number of workers (6 at first, 1 to
    10) and the spending cap ($100 at first; 0 means no cap). The owner can change
    both on the page; a Yes on the phone takes the numbers shown. Only the
@@ -1562,7 +1566,8 @@ cannot be handed over.
    goal's pieces have a member at once; the team's own limits can make it
    fewer.
 4. A finished piece goes onto the goal's branch after a check that passed,
-   and ends "On the goal's branch". A piece that needs it starts then; a
+   a marked one without a check of its own (8.7), and ends "On the goal's
+   branch". A piece that needs it starts then; a
    task outside the goal that needs it waits for the goal's merge. A piece
    has no result, phone news, send or merged count of its own: the goal
    has them once. How pieces merge and how the goal ends is in 8.7.
@@ -1601,7 +1606,7 @@ it goes on.
 The Lead gets one turn for each piece in trouble, which says what happened
 and lists the pieces, and settles it with one `goal_change` call: `retry`
 (try again, with time and cost counted anew), `drop`, `change` (title, what,
-done, files, needs) and `add` (new pieces, each may say which piece it
+done, files, needs, noCheck) and `add` (new pieces, each may say which piece it
 `replaces`; pieces that needed the old one then need its replacements). One
 call splits again. The call is all or nothing and refused in plain words
 when it touches a finished piece, reuses a key, leaves no piece, makes the
@@ -2527,6 +2532,18 @@ on the mission.
   "Add a stage" in Factory config: a new stage after a chosen one, worked by any member
   (only after a stage with a plain `to`; a conditional one is edited in
   `factory.yaml`). A failed check puts the old file back.
+- **Removing a stage (T-317).** Each stage on *How work runs* has *Remove*,
+  when there is more than one; one question says what will be different. The
+  Lead does it with `team_seat` `remove_stage`, and a reason. The start and
+  every stage that led to the removed one go where it went; the activity says
+  who removed it, and the Lead's why. It is refused, with nothing changed, for
+  the only stage, where the removed stage or one that leads to it chooses by
+  condition (the Starter team's `build` and `review`), and while an unfinished
+  task, a stopped one too, has its next step there (the refusal names it; one
+  in the Backlog does not count). No running turn is cut off. An unfinished
+  task past its stages is given a neighbouring one; a finished one is left as
+  it was. A goal whose review stage goes goes from
+  its check to the report. A seat no stage names any more can then be removed.
 - The pages behind an open dialog are inert, and the dialog's text box gets
   the focus once it is drawn (finding .50).
 - With a server connected (T-217), the dialog asks **Where**: this computer,
@@ -3201,6 +3218,14 @@ the worktree is gone after the merge and the branch remains.
   the output; the second time it goes to the Lead as a piece in trouble
   (5.1; Continue allows one more round). A piece with no commits ends as nothing built. A fix piece
   and a team without a check command run no check.
+- A marked piece (5.1) that changed only files it owns runs no check either,
+  and does not stand in that line: it is merged as soon as it is finished,
+  also while a check runs, and its page says that the goal's end checks
+  everything. What it took in from the goal's branch is not its change. With
+  a file outside its own it takes the check like any other piece, and its
+  page names the files. A check that was running meanwhile still counts: its
+  pieces are merged onto the branch as it is by then, and only a clash sends
+  them into a new candidate (`nocheck.go`, T-327).
 - The goal's end: the step `goalsync` merges the owner's branch into the
   goal's and runs the full check. Then the review stage, where the team has
   one, reads the goal's changes, the Lead judges and reports, and the merge
@@ -3240,7 +3265,7 @@ not in the table, so a new page action needs its Lead tool.
 
 The Lead's tools are grouped, each with an `action` field: `team_seat`
 (set, order, stop, fresh, compact, scale, bounds, send_now, add_stage,
-put_back),
+remove_stage, put_back),
 `team_task` (create, edit, close, reopen, stop, continue, move, recheck),
 `team_card` (answer, pass: any open card, whoever raised it, fold and
 conflict cards included), `team_settings` (set, retro, money, auto, lead_free,
@@ -3297,7 +3322,8 @@ caller is refused, and these rows do not show in its settings or `team_read`.
 **A Lead sets up its crew (T-308).** The Lead of the team a crew was made for
 (`crewOf` in the registry), and no one else, passes the crew's name or id as
 `team` to `team_read`, `team_seat` (`set`: model, thinking, tools off, prompt
-sections, the crew Lead's too; `scale`; `bounds`) and `team_settings` (`set`:
+sections, the crew Lead's too; `scale`; `bounds`; `remove_stage`), to
+`seat_remove` (a seat no stage names, T-317) and `team_settings` (`set`:
 check, team cap, tasks at once, Scaling; `money`; `auto`; `send_to`;
 `delete_team`). It is done at once, the daily limit too, with the reason. The
 crew's activity names the Lead's team, and the crew's Lead gets a note for

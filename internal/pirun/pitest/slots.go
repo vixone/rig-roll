@@ -20,22 +20,27 @@ import (
 // process, so a run that is killed leaves nothing behind.
 //
 // Who waits stands in a line (ticket), and a place that comes free goes to
-// the front of it. The line has three parts:
+// the front of it. The line has these parts:
 //
+//   - a member's short run that holds a short lane (shortrun.go);
 //   - a run that rig-roll started as a check (firstEnv is set): a task
 //     waits in Merging for it;
 //   - a run from outside a team: the owner's own;
 //   - a team member's own run (memberEnv is set), which can wait a minute
-//     longer.
+//     longer: first its copies that have had no turn yet, then the others.
 //
 // Within a part, who has waited longest goes first. A copy gives its place
 // back after every batch and joins the end, so the runs take turns.
 func takeSlot() (release func()) { return takeSlotAs(rank()) }
 
+// The numbers are the start of a ticket's name, so they are part of what
+// runs built from different code agree on.
 const (
-	rankCheck = iota
+	rankShort = iota - 1
+	rankCheck
 	rankOwner
 	rankMember
+	rankTurned // a member's copy that has had a turn
 )
 
 func rank() int {
@@ -48,7 +53,10 @@ func rank() int {
 	return rankMember
 }
 
-func takeSlotAs(rank int) (release func()) {
+func takeSlotAs(rank int) (release func()) { return lineUp(rank, false) }
+
+// lineUp is takeSlotAs for a run that may be short.
+func lineUp(rank int, short bool) (release func()) {
 	n := slots()
 	dir := filepath.Join(os.TempDir(), "rigroll-test-slots")
 	queue := filepath.Join(dir, "line")
@@ -65,9 +73,21 @@ func takeSlotAs(rank int) (release func()) {
 		}
 	}
 	mine, leave := ticket(dir, queue, rank)
-	defer leave()
+	defer func() { leave() }()
+	var lane *os.File
+	start, yield := time.Now(), time.Duration(0)
+	if rank == rankTurned {
+		yield = laneYield
+	}
 	for {
-		if (rank != rankCheck && checkWaits(gate)) || !atFront(queue, mine) {
+		if short && lane == nil && time.Since(start) >= yield {
+			if lane = takeLane(dir, n); lane != nil {
+				leave()
+				rank = rankShort
+				mine, leave = ticket(dir, queue, rank)
+			}
+		}
+		if (rank > rankCheck && checkWaits(gate)) || !atFront(queue, mine) {
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
@@ -78,7 +98,7 @@ func takeSlotAs(rank int) (release func()) {
 				return func() {}
 			}
 			if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
-				return func() { f.Close() }
+				return func() { f.Close(); lane.Close() }
 			}
 			f.Close()
 		}
