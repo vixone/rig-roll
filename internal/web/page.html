@@ -3594,7 +3594,7 @@ function viewPause() {
       h('button', { class: 'gbtn ink', type: 'button', id: 'pause-open', style: 'justify-content: center', onclick: () => pause('') }, 'Until I press Resume'),
       h('button', { class: 'gbtn', type: 'button', id: 'pause-5h', style: 'justify-content: center', onclick: () => pause('5h') }, 'Until the 5-hour limit resets'),
       h('div', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 8px' },
-        h('input', { class: 'field', type: 'time', id: 'pause-time', 'aria-label': 'The time the pause ends', value: S.pauseAt || '', oninput: (ev) => { S.pauseAt = ev.target.value; }, style: 'width: auto; flex: 1 1 120px; height: 36px' }),
+        h('input', { class: 'field', type: 'time', id: 'pause-time', 'aria-label': 'The time the pause ends', value: S.pauseAt || '', oninput: (ev) => { S.pauseAt = ev.target.value; }, style: 'width: auto; flex: 1 1 120px; height: 36px; color-scheme: dark' }),
         h('button', { class: 'gbtn', type: 'button', id: 'pause-until', style: 'flex: 1 1 auto; justify-content: center', onclick: () => { if (S.pauseAt) pause(S.pauseAt); else toast('Name the time the pause ends.'); } }, 'Pause until then'))));
 }
 // ---------- the team, at the right of Tasks and Chat ----------
