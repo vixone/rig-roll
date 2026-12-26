@@ -2,6 +2,7 @@ package factory
 
 import (
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +29,7 @@ const (
       gates:
         look:
           prompt: Look at it.
+          outputs: approved or rejected
       to: end
 `
 )
@@ -56,7 +58,7 @@ func briefFile(f *Factory, id string) string {
 
 func textsOf(it *Item) string { return strings.Join(criteriaTexts(it.Run.Criteria), "|") }
 
-func said(it *Item, words string) bool {
+func chatSays(it *Item, words string) bool {
 	return slices.ContainsFunc(it.Blocks, func(b Block) bool { return strings.Contains(b.Text, words) })
 }
 
@@ -133,7 +135,7 @@ func TestCriteriaChangedDuringTheBuild(t *testing.T) {
 	if !stageHas(string(all), "review", "2. "+newTwo[1]) || !stageHas(string(all), "review", "changed these criteria on") || stageHas(string(all), "review", "the tests pass") {
 		t.Fatal("the review brief does not have the new criteria")
 	}
-	if !said(it, "changed what counts as done (criteria 1, 2 and 3): The owner cut it short.") {
+	if !chatSays(it, "changed what counts as done (criteria 1, 2 and 3): The owner cut it short.") {
 		t.Fatalf("chat %+v", it.Blocks)
 	}
 	if it.Run.Visits["build"] != 1 || stagesOf(it) != "build review" {
@@ -166,7 +168,7 @@ func TestCriteriaChangedDuringTheReview(t *testing.T) {
 			turn.Open()
 			it := mergeCardOf(t, f, "T-1")
 			wantJudgedNew(t, it)
-			if n := len(sentAs(log, "prompt", `Stage \"review\"`)); n != c.reviews || it.Run.Visits["review"] != 1 || said(it, "does not count") != (c.reviews == 2) {
+			if n := len(sentAs(log, "prompt", `Stage \"review\"`)); n != c.reviews || it.Run.Visits["review"] != 1 || chatSays(it, "does not count") != (c.reviews == 2) {
 				t.Fatalf("%d reviews, visits %v", n, it.Run.Visits)
 			}
 		})
@@ -206,39 +208,35 @@ func TestCriteriaChangeAsksTheOwner(t *testing.T) {
 	waitFor(t, "the gate", gateUp)
 	before := textsOf(item(t, f, "T-1"))
 
-	ask := func(card, answer string) {
+	ask := func(answer string) {
 		t.Helper()
 		out, err := f.EditTaskWith("lead", "T-1", TaskEdit{Criteria: newTwo, Reason: "The owner cut it short."})
-		if err != nil || !strings.Contains(out, "card "+card) {
+		m := regexp.MustCompile(`card (D-\d+) \((C-\d+)\)`).FindStringSubmatch(out)
+		if err != nil || m == nil {
 			t.Fatalf("%q %v", out, err)
 		}
 		if textsOf(item(t, f, "T-1")) != before {
 			t.Fatal("changed before the Yes")
 		}
-		var on *Item
-		for _, x := range f.Items() {
-			if d := pending(x); d != nil && d.ID == card {
-				on = x
-			}
-		}
-		ev := strings.Join(pending(on).Evidence, "\n")
+		card, on := m[1], m[2]
+		ev := strings.Join(pending(item(t, f, on)).Evidence, "\n")
 		if !strings.Contains(ev, "Now 3: the tests pass") || !strings.Contains(ev, "New 2: "+newTwo[1]) {
 			t.Fatalf("evidence %s", ev)
 		}
 		if err := f.Answer(card, answer, ""); err != nil {
 			t.Fatal(err)
 		}
-		waitFor(t, answer, func() bool { return item(t, f, on.ID).Decisions[0].Result != "" })
+		waitFor(t, answer, func() bool { return item(t, f, on).Decisions[0].Result != "" })
 	}
-	ask("D-2", "no")
+	ask("no")
 	if textsOf(item(t, f, "T-1")) != before {
 		t.Fatal("changed on No")
 	}
-	ask("D-3", "yes")
+	ask("yes")
 	if it := item(t, f, "T-1"); textsOf(it) != strings.Join(newTwo, "|") {
 		t.Fatalf("criteria %q", textsOf(it))
 	}
-	if err := f.Answer("D-1", "yes", ""); err != nil {
+	if err := f.Answer(pending(item(t, f, "T-1")).ID, "yes", ""); err != nil { // the gate
 		t.Fatal(err)
 	}
 	wantJudgedNew(t, mergeCardOf(t, f, "T-1"))
