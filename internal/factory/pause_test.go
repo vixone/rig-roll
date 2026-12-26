@@ -1,6 +1,8 @@
 package factory
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -173,6 +175,31 @@ func TestNoMergeWhilePaused(t *testing.T) {
 	}
 	f.Resume()
 	waitFor(t, "merged", func() bool { return item(t, f, "T-1").MergeCommit != "" })
+}
+
+// A goal's Yes whose fresh check ends during a pause merges at Resume.
+func TestNoGoalMergeWhenItsFreshCheckEndsInAPause(t *testing.T) {
+	ran, gate := filepath.Join(t.TempDir(), "ran"), pitest.NewGate(t)
+	check := "if test -f owner.txt; then echo x >>" + ran + "; while test ! -f " + gate.File + "; do sleep 0.05; done; fi"
+	now := pitest.NewGate(t)
+	now.Open()
+	r := startGoal(t, goalsBlueprint, check, append([]pitest.Rule{reportRule}, parts(1, now.File)...), pc(1))
+	d := r.card("merge")
+	r.onMain("owner.txt", "x\n") // the owner's branch moves after the check
+	r.answer(d, "yes", "")
+	waitFor(t, "the fresh check", func() bool { _, err := os.Stat(ran); return err == nil })
+	r.f.Pause("you", "", "")
+	gate.Open()
+	defer func() { it := r.goal(); t.Log(it.Merging, it.Checking, it.Summary, it.Run.Step, it.Lane, r.has("main", "p1.txt"), r.f.checks.Load()) }()
+	waitFor(t, "the check over", func() bool { it := r.goal(); return !it.Merging })
+	if it := r.goal(); r.has("main", "p1.txt") || !strings.HasPrefix(it.Summary, pauseWait) {
+		t.Fatalf("merged while paused: %q", it.Summary)
+	}
+	r.f.Resume()
+	r.merged()
+	if b, _ := os.ReadFile(ran); string(b) != "x\n" {
+		t.Errorf("the check's result was not kept: ran %q", b)
+	}
 }
 
 func TestAPauseEndsAtTheTimeNamedAndNotAtMidnight(t *testing.T) {
