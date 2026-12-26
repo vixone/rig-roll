@@ -139,7 +139,7 @@ func dockerJS(t *testing.T) string {
 	if len(consts) != 3 {
 		t.Fatalf("the page has %d DOCKER_ texts, want 3", len(consts))
 	}
-	return treeJS + strings.Join(consts, "\n") + "\n" + fn(t, src, "imageButton") + fn(t, src, "appButton") + fn(t, src, "appPanel") + fn(t, src, "fileRow") + `
+	return treeJS + strings.Join(consts, "\n") + "\n" + fn(t, src, "appPop") + fn(t, src, "imageButton") + fn(t, src, "appButton") + fn(t, src, "appPanel") + fn(t, src, "fileRow") + `
 function render() {} function toast() {} function loadApp() {} function rebuild() {} function cancelRebuild() {}
 function rebuildStep() { return 'Building…'; } function stepSecs() { return 0; } function rebuildWaits() { return ''; }
 function rebuildSteps() { return null; } function short(x) { return x || ''; }
