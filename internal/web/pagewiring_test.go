@@ -1,6 +1,9 @@
 package web
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The page's wiring: what a key, a press, a click, the server's stream or a
 // draw leads to. Each test runs the page's whole script in node against a
@@ -123,6 +126,8 @@ const pressOutside = () => fire('pointerdown', document.body);
 const click = (el) => { if (!el) throw new Error('nothing to click'); return fire('click', el); };
 const button = (label, within) => (within || app).querySelectorAll('button').find((b) => b.textContent === label || b.getAttribute('aria-label') === label);
 const settle = () => new Promise((r) => setImmediate(r));
+// due runs what waits on a timeout.
+const due = async () => { const all = timers; timers = []; all.forEach((fn) => fn()); await settle(); };
 const paint = () => { frames = []; draw(); };
 // A team with its Lead and a builder, on screen.
 const member = (name, more) => Object.assign({ name, displayName: name[0].toUpperCase() + name.slice(1), role: name === 'lead' ? 'foreman' : 'implement', lead: name === 'lead', key: name === 'lead' ? 1 : 2, status: 'idle', statusText: 'Idle', copies: [], context: {}, tools: [], offered: [], skills: [], toolsOff: [], lowest: 1, highest: name === 'lead' ? 1 : 3, model: '' }, more);
@@ -132,6 +137,12 @@ function team(more) {
 function show(more, fac) {
   Object.assign(S, { view: 'factory', fid: 'team', m: 'lead', mode: 'tasks', app: { state: 'idle', newer: 0 }, hub: { factories: [], waiting: [], links: [] }, models: [], fac: team(fac) }, more);
   paint();
+}
+// open puts a conversation task on screen, in the Tasks view and the list.
+function open(more, fac) {
+  const it = Object.assign({ id: 'T-1', kind: 'conversation', title: 'Fix the door', state: 'open', member: 'lead', decisions: [], blocks: [] }, more);
+  show({ items: { 'T-1': it }, open: { lead: 'T-1' } }, Object.assign({ items: [Object.assign({ lane: 'running', phase: 'running' }, it)] }, fac));
+  return it;
 }
 const report = [];
 const say = (...xs) => report.push(xs.join(' '));
@@ -146,5 +157,345 @@ func wired(t *testing.T, steps string) string {
 func TestThePageRunsInTheFakeBrowser(t *testing.T) {
 	if got := wired(t, "show(); say(!!$('task-list'), S.view);"); got != "true factory" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestThePageEscapeAndAPressOutsideCloseOnlyWhatIsOpen(t *testing.T) {
+	got := wired(t, `
+show({ mode: 'board', boardOpen: 'T-1', moreOpen: true });
+press('Escape'); say('more', S.moreOpen, S.boardOpen);
+press('Escape'); say('panel', S.boardOpen === '');
+show({ moreOpen: true }); pressOutside(); say('more outside', S.moreOpen);
+
+show({ settings: 'members', cell: 'mfb-builder' });
+press('Escape'); say('line', S.cell === '', S.settings);
+show({ settings: 'members', cell: 'mfb-builder' }); pressOutside(); say('line outside', S.cell === '', S.settings);
+
+show({ settings: 'agent', pick: 'set-member' });
+press('Escape'); say('picker', S.pick === '', S.settings);
+show({ settings: 'agent', pick: 'set-member' }); pressOutside(); say('picker outside', S.pick === '', S.settings);
+
+const skill = { member: 'builder', from: 'skill-add', text: '', repo: '', filter: '', picked: '', ticks: {}, busy: '', error: '', choices: null, skill: null, source: '' };
+show({ settings: 'tools', modal: 'skill', sk: skill });
+press('Escape'); say('skill', S.sk, S.modal, S.settings, S.focusNext);
+`)
+	want := `more false T-1
+panel true
+more outside false
+line true members
+line outside true members
+picker true agent
+picker outside true agent
+skill   tools skill-add`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePageAsksBeforeItDropsUnsavedPromptText(t *testing.T) {
+	got := wired(t, `
+const unsaved = () => show({ settings: 'prompt', promptLeave: false, promptFor: 'lead', prompt: { fid: 'team', sections: {}, was: {}, dirty: true } });
+const after = (what) => say(what, S.settings, S.m, !!S.promptLeave);
+unsaved(); press('Escape'); after('escape');
+paint(); say('note', !!$('prompt-leave'));
+press('Escape'); say('again', S.settings);
+unsaved(); click(button('Close')); after('close');
+unsaved(); openSettings('agent'); after('page');
+unsaved(); pickMember('builder'); after('member');
+`)
+	want := `escape prompt lead true
+note true
+again 
+close prompt lead true
+page prompt lead true
+member prompt lead true`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePageClosesTheMoreMenuWhenTheViewChanges(t *testing.T) {
+	got := wired(t, `
+const steps = { pickMember: () => pickMember('builder'), openSettings: () => openSettings('agent'), goHome, openFactory: () => openFactory('team'),
+  readAddress: () => { location.pathname = '/f/team'; location.search = '?view=chat'; fire('popstate', window); } };
+for (const [name, step] of Object.entries(steps)) { show({ moreOpen: true }); step(); say(name, S.moreOpen); }
+`)
+	want := `pickMember false
+openSettings false
+goHome false
+openFactory false
+readAddress false`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePageAsksForTheAppOnReconnectAndTicksRunningChecks(t *testing.T) {
+	got := wired(t, `
+show(); connectHub(); connectFactory();
+const asked = (url) => { const s = streams.find((s) => s.url === url); calls.length = 0; s.onopen(); return calls.includes('GET /api/app'); };
+say('hub', asked('/api/events'));
+say('team', asked('/api/f/team/events'));
+const tick = () => { frames = []; queued = false; intervals.filter((i) => i.ms <= 60000).forEach((i) => i.fn()); return frames.length > 0; };
+say('idle', tick());
+S.fac.busy = true; say('running', tick());
+`)
+	want := `hub true
+team true
+idle false
+running true`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePageKeepsFocusAndChoiceAndScrollsToWhatWasAskedFor(t *testing.T) {
+	got := wired(t, `
+show({ mode: 'chat' });
+// A box of another tag under the same id: the draw swaps it for a new one.
+const old = $('say'); old.nodeName = 'OLD'; old.focus(); old.setSelectionRange(2, 3); paint();
+say('field', $('say') !== old, document.activeElement === $('say'), $('say').selectionStart, $('say').selectionEnd);
+
+const card = (id) => ({ id, title: id, lane: 'waiting' });
+show({ mode: 'board', board: { fid: 'team', lanes: [{ id: 'waiting', name: 'Waiting' }], tasks: [card('T-1'), card('T-2')] } });
+const stop = (id) => q('[data-stop="' + id + '"]');
+stop('T-1').focus(); S.boardSel = 'T-2'; paint();
+say('card', document.activeElement === stop('T-2'));
+
+open(); S.reveal = 'T-1'; paint();
+say('reveal', q('[data-item="T-1"]').scrolled, S.reveal === '');
+
+show({ settings: 'members', seatNext: 'builder' });
+say('seat', $('seat-builder').scrolled, S.seatNext === '');
+`);
+	want := `field true true 2 3
+card true
+reveal 1 true
+seat 1 true`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePageDrawsItsWindowsPlanPanelAndTopBar(t *testing.T) {
+	got := wired(t, `
+show({ modal: 'keys' }); say('keys', !!$('keys-title'));
+show({ settings: 'tools', modal: 'skill', sk: { member: 'builder', from: 'skill-add', text: '', repo: '', filter: '', picked: '', ticks: {}, busy: '', error: '', choices: null, skill: null, source: '' } });
+say('skill', !!$('sk-text'));
+open({ decisions: [{ id: 'd1', action: 'skill.propose', question: 'Add the skill?', asked: '' }] });
+say('skill card', !!$('sk-read'));
+
+const app = { state: 'idle', newer: 0 };
+const plan = () => !!$('plan-panel') && $('plan-panel').style.left;
+show({ view: 'home', app }); say('home', plan(), !!$('app-button'));
+show({ app }, { heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '', enabled: true } });
+say('team', plan(), ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
+say('spend', $('spend-open').textContent);
+click($('spend-open')); say('opens', S.settings);
+show({}, { scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true } }); say('no sign', !$('scale-sign'));
+show({}, { status: 'waiting', pill: 'Waiting on you', pillItem: 'T-1' });
+say('sign', !!$('owner-sign'));
+`);
+	want := `keys true
+skill true
+skill card true
+home 16px true
+team 16px all
+spend $0.00today
+opens spend
+no sign true
+sign true`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePagesEntriesOpenTheirViews(t *testing.T) {
+	got := wired(t, `
+analyticsView = () => h('p', { id: 'marker-analytics' });
+setTidy = () => h('p', { id: 'marker-tidy' });
+const nav = (name) => app.querySelectorAll('button').find((b) => b.textContent.startsWith(name));
+show(); click(nav('Analytics')); paint(); say('analytics', S.mode, !!$('marker-analytics'));
+show({ settings: 'agent' }); click(button('Tidy')); paint(); say('tidy', S.settings, !!$('marker-tidy'));
+show({ mode: 'board' }); click(q('.sb-title')); say('heading', S.mode);
+show({ mode: 'board', boardOpen: 'T-1' }); click($('chat-full')); say('full', S.mode);
+`);
+	want := `analytics analytics true
+tidy tidy true
+heading tasks
+full chat`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePagesMessageBoxesTakeImagesAndGrow(t *testing.T) {
+	got := wired(t, `
+for (const [id, key, more] of [['say', 'lead', { mode: 'chat' }], ['reply', 'c:lead', { open: {} }]]) {
+  show(Object.assign({ drafts: {}, atts: {} }, more));
+  const box = () => $(id);
+  fire('paste', box(), { clipboardData: { files: [{ name: 'a.png', type: 'image/png' }] } }); paint();
+  say(id, 'pasted', JSON.stringify(S.drafts[key]), !!q('.att-row .att-chip'));
+  click(button('Remove attachment')); paint();
+  say(id, 'removed', JSON.stringify(S.drafts[key]), !q('.att-chip'));
+  box().scrollHeight = 100; box().value = 'longer'; fire('input', box()); say(id, 'typed', box().style.height);
+  box().scrollHeight = 60; box().value = 'short'; S.drafts[key] = 'short'; paint(); say(id, 'drawn', box().style.height);
+  S.atts[key] = [{ name: 'a.png', isImage: true, n: 1, path: '/p/up/1-a.png' }]; S.drafts[key] = 'see [image-1]'; paint();
+  calls.length = 0; S.sending = false; fire('keydown', box(), { key: 'Enter' }); await settle();
+  say(id, 'sent', calls.some((c) => c.includes('"marks":[1]')));
+}
+show({ mode: 'chat', feeds: { lead: [{ k: 'you', text: 'See [image-1].\n\nThe owner attached:\n- [image-1] /p/up/1-a.png (shown to you as an image)' }] } });
+const mark = q('a.img-mark'); say(mark.textContent, mark.getAttribute('href'), mark.getAttribute('target'));
+`)
+	want := `say pasted "[image-1]" true
+say removed "" true
+say typed 102px
+say drawn 62px
+say sent true
+reply pasted "[image-1]" true
+reply removed "" true
+reply typed 102px
+reply drawn 62px
+reply sent true
+[image-1] /api/f/team/uploads/1-a.png _blank`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePagesTaskActsAndCardsAreWired(t *testing.T) {
+	got := wired(t, `
+const posted = () => calls.filter((c) => !c.startsWith('GET')).join(' ; ');
+const act = (label) => { S.moreOpen = true; paint(); click(app.querySelectorAll('[role="menuitem"]').find((b) => b.querySelector('span').textContent === label)); paint(); };
+open({ stuck: true }); calls.length = 0; click(button('Run it')); say('run', posted());
+
+open({ lane: 'waiting', queue: 1, run: { step: 'start', request: 'Do it' } });
+act('Edit'); say('edit', !!$('edit-title'), !!$('edit-text'));
+calls.length = 0; click(button('Save')); say('saved', posted().includes('/items/T-1/edit'), posted().includes('"text"'));
+
+S.edit = null; open({ run: { step: 'build' } });
+act('Rename'); say('rename', !!$('edit-title'), !!$('edit-text'));
+$('edit-title').value = 'Fix the gate'; fire('input', $('edit-title'));
+calls.length = 0; click(button('Save')); say('renamed', posted());
+
+S.edit = null; S.otherOpen = false;
+open({ origin: { factory: 'notes', task: 'T-4' }, decisions: [{ id: 'd1', kind: 'link', question: 'Pass it on?', asked: '' }] });
+const card = () => $('decision-card');
+say('link', card().getAttribute('aria-label'), app.textContent.includes('notes T-4'));
+
+open({ decisions: [{ id: 'd2', kind: 'retro', question: 'Change it?', asked: '' }] });
+S.noText = null; say('retro', !!$('no-reason'), !card().querySelector('[data-answer="other"]'));
+$('no-reason').value = 'too dear'; fire('input', $('no-reason'));
+calls.length = 0; click(card().querySelector('[data-answer="no"]')); say('no', posted());
+
+show({ settings: 'work' }, { retroEvery: 20 });
+calls.length = 0; click($('cfg-retro').parentNode.querySelectorAll('button').pop()); await due(); say('retro every', posted());
+`)
+	want := `run POST /api/f/team/items/T-1/continue
+edit true true
+saved true true
+rename true false
+renamed POST /api/f/team/items/T-1/edit {"title":"Fix the gate"}
+link Pass work on true
+retro true true
+no POST /api/f/team/decisions/d2 {"answer":"no","text":"too dear","confirm":false}
+retro every PATCH /api/f/team/config {"retroEvery":21}`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePagesSettingsScalingAndRebuildAreWired(t *testing.T) {
+	got := wired(t, `
+const sent = () => calls.filter((c) => !c.startsWith('GET')).join(' ; ');
+const members = [member('lead'), member('builder', { removable: true, copies: [{ name: 'builder-1', displayName: 'Builder 1' }, { name: 'builder-2', displayName: 'Builder 2' }] })];
+const seat = (more) => show(Object.assign({ settings: 'members', cell: 'ms-builder', scale: { roles: [], tasks: [], holds: [] }, scaleDraft: {}, scaleAsk: null }, more), { members });
+seat(); calls.length = 0; $('sc-size-hi-builder').value = '4'; fire('input', $('sc-size-hi-builder')); await due(); say('scale', sent());
+seat(); calls.length = 0; click(button('Remove Builder from the team')); await settle(); say('remove', sent(), confirms.length);
+seat({ scaleAsk: { role: 'builder', text: 'Past Highest?' } });
+calls.length = 0; click(button('Yes, fix it past Highest')); say('yes', sent().includes('"anyway":true'));
+seat({ scaleAsk: { role: 'builder', text: 'Past Highest?' } }); click(button('No, keep it as it is')); say('no', S.scaleAsk);
+seat(); S.moreOpen = true; S.settings = null; S.mode = 'chat'; S.m = 'builder'; paint();
+say('strip', !!$('copy-all'));
+click(app.querySelectorAll('[role="menuitem"]').find((b) => b.textContent.startsWith('How many copies'))); say('copies', S.settings, S.cell);
+
+show({ settings: 'scale', scale: { roles: [], holds: [], tasks: [{ id: 'T-9', short: 'Door', text: 'waits' }] } });
+say('team', ['cfg-cap', 'cfg-idle', 'cfg-atonce', 'scale-help', 'scale-switch'].filter((id) => !$(id)).join() || 'all', q('.scale-task').textContent);
+calls.length = 0; click($('scale-switch')); say('switch', sent());
+show({ settings: 'spend' }); say('limits', !!$('cfg-slow'), !!$('cfg-limit'));
+
+modelDetails = () => h('small', { id: 'marker-model' });
+show({ settings: 'agent', models: [{ provider: 'anthropic', id: 'claude-opus', name: 'Opus' }] }); say('model details', !!$('marker-model'));
+
+const build = (more) => show({ appOpen: true, app: Object.assign({ state: 'idle', newer: 0 }, more) });
+build({ state: 'building', step: 'Building' }); say('steps', !!$('app-steps'), $('app-button').textContent.startsWith('Building…'));
+build({ pending: true, pendingBy: 'lead', waitingOn: [] }); say('waits', $('app-waits').textContent.includes('No new stage starts'));
+show({ stale: true }); say('stale', !!$('stale-page'));
+`)
+	want := `scale PUT /api/f/team/roles/builder/scale {"lowest":1,"highest":4,"pin":null,"anyway":false}
+remove DELETE /api/f/team/roles/builder 1
+yes true
+no 
+strip true
+copies members ms-builder
+team all T-9Doorwaits
+switch PATCH /api/f/team/config {"scaling":false}
+limits true true
+model details true
+steps true true
+waits true
+stale true`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestThePagesModelsAndResearchTeamsAreWired(t *testing.T) {
+	got := wired(t, `
+const posted = () => calls.filter((c) => c.startsWith('POST')).join(' ; ');
+const web = { title: 'Web search', ready: false, state: 'none', text: 'Free search.', from: 'not installed' };
+const form = (ready) => { openNewFactory('research'); Object.assign(S.nf, { name: 'Notes', folder: '/p/notes', provider: 'chatgpt', seats: { makers: [], seats: [], web: Object.assign({}, web, { ready }) } }); paint(); return button('Launch factory'); };
+S.view = 'home'; S.hub = { factories: [], waiting: [], links: [], templates: [{ id: 'research', name: 'Research', roles: [], members: [] }] };
+say('launch', form(false).hasAttribute('disabled'), form(true).hasAttribute('disabled'));
+calls.length = 0; click(form(true)); await settle(); say('provider', posted().includes('"provider":"chatgpt"'));
+form(false); calls.length = 0; click($('nf-web-install')); say('install', posted());
+
+seatPreview = (req) => h('i', { id: 'marker-seats' }, JSON.stringify(req));
+const proposal = (more) => { S.bd = { chat: { id: 'c1' }, name: 'Notes', where: '' }; return proposalCard(Object.assign({ template: 'research', scaling: true, members: [{ name: 'lead', role: 'foreman', highest: 2 }] }, more)); };
+const card = () => proposal({ schedule: { words: 'daily', text: 'Look again' } });
+const off = () => button('Launch this factory', card()).hasAttribute('disabled');
+S.nf.seats = { web }; S.nf.check = { noGit: true };
+say('proposal', card().querySelector('#marker-seats').textContent.includes('"chat":"c1"'), off(), card().querySelector('#np-schedule').textContent.includes('daily'), card().textContent.includes('More copies won'));
+S.nf.seats = null; say('code proposal', off(), card().textContent.includes('More copies won'));
+calls.length = 0; click(button('Launch this factory', card())); await settle(); say('confirm', posted().includes('"provider":"chatgpt"'));
+S.modal = null;
+
+const scale = (more) => { show({ settings: 'scale', scale: { roles: [], holds: [], tasks: [] } }, Object.assign({ git: false }, more)); return $('cfg-atonce').closest('.sgrp').textContent; };
+say('no git', scale({ report: true }).includes('A research team runs one task'), scale().includes('This folder has no git'));
+for (const report of [true, false]) {
+  show({ open: {} }, { report }); const task = app.textContent.includes('find out');
+  show({ settings: 'work' }, { report }); say('words', report, task, app.textContent.includes('where merged work is sent'));
+}
+open({ blocks: [{ who: 'rig-roll', result: true, text: 'Found' }] }); say('result', !!q('.ev.result'));
+
+const members = [member('lead'), member('builder', { latest: 'Latest Opus', runsOn: 'Now on the fallback' })];
+show({ settings: 'members', scale: { roles: [], holds: [], tasks: [] } }, { members, fallbacks: [{ model: 'a/b', fallback: 'a/c', percent: 95, on: true }] });
+say('members', $('mm-builder').textContent.includes('Latest Opus'), !!$('fb-pct-0'));
+show({ mode: 'chat', m: 'builder' }, { members }); say('tab', q('.runs-on').textContent);
+`)
+	want := `launch true false
+provider true
+install POST /api/offered/web/install
+proposal true true true false
+code proposal false true
+confirm true
+no git true true
+words true true false
+words false false true
+result true
+members true true
+tab Now on the fallback`
+	if strings.TrimSpace(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
