@@ -19,7 +19,7 @@ func viewKeysJS(t *testing.T) string {
 	}
 	return treeJS + viewsJS(t, src) + fn(t, src, "keyRows") + fn(t, src, "pref") + fn(t, src, "setPref") + `
 const store = {}, localStorage = { getItem: (k) => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; } };
-const planEscape = () => false, moreEscape = () => false, pickEscape = () => false, promptKeep = () => false;
+const planEscape = () => false, moreEscape = () => false, pickEscape = () => false, memberEscape = () => false, promptKeep = () => false;
 let keydown; const document = { addEventListener: (_, f) => { keydown = f; } };
 ` + keys + `
 let made = 0, pushed = 0, hit = false;

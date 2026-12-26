@@ -43,7 +43,7 @@ const render = () => {}, focusAfterDraw = () => {}, syncAddress = () => {}, prom
 const connectHub = () => {}, connectFactory = () => {}, loadHub = () => {}, loadItem = () => {}, loadBoard = () => { boards++; }, anEnter = () => {};
 const homeShown = () => [], sideRows = () => (S.fac && S.fac.items) || [];
 const answer = () => { answered++; }, loadFlow = () => { flows.push(S.fid); };
-const boardKey = () => false, planEscape = () => false, moreEscape = () => false, pickEscape = () => false, newConversation = () => {}, setMember = () => {};
+const boardKey = () => false, planEscape = () => false, moreEscape = () => false, pickEscape = () => false, memberEscape = () => false, newConversation = () => {}, setMember = () => {};
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const press = (key, more) => {
   let hit = false;

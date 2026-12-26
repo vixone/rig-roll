@@ -142,13 +142,13 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 }
 
 // The scale control lives in Settings, Members only: a seat's row opens
-// its editor under it, one at a time, and no chat pane has one. A seat's
+// its window at its value, one at a time, and no chat pane has one. A seat's
 // chat keeps the chips of its several copies; How many copies in its More
-// menu opens Members with that seat's editor open; a hold adds one line.
+// menu opens Members with that seat's window open; a hold adds one line.
 // The Lead has no such row and no editor.
 func TestTheScaleControlLivesOnlyInMembers(t *testing.T) {
 	src := pageScript(t)
-	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "memberFresh") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
+	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "memberFresh") + fn(t, src, "memberCopies") + fn(t, src, "freshWords") + fn(t, src, "freshNever") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
 const SET_HELP = '', THINK_ALL = ['low', 'high'];
 function fallbackRows() { return null; } function cfgStep() { return null; } function removeSeat() {} function patchMember() {} function modelPicker() { return h('div', { class: 'model-pick' }); } function pickKey() {}
 S.scale = { roles: [{ name: 'builder', waiting: 2 }], notes: [], tasks: [], holds: [], entries: [] };
@@ -157,9 +157,9 @@ const REVIEWER = { name: 'reviewer', displayName: 'Reviewer', lowest: 1, highest
 MEMBERS.push(REVIEWER);
 const editors = () => all(setMembers(), (n) => n.props.class === 'seat-card').map((c) => c.props.id + ':' + all(c, (n) => n.props.class === 'scale-ctl').length).join(' ');
 console.log(editors());
-S.sizeFor = 'builder'; console.log(editors() + ' | ' + text(find(setMembers(), (n) => n.props.class === 'seat-now')));
-S.sizeFor = 'lead'; console.log(editors());
-S.sizeFor = '';
+S.cell = 'ms-builder'; console.log(editors() + ' | ' + text(find(setMembers(), (n) => n.props.class === 'seat-now')));
+S.cell = 'ms-lead'; console.log(editors());
+S.cell = '';
 const LEAD = MEMBERS[0];
 S.m = 'builder'; S.mode = 'chat';
 for (const mem of [BUILDER, LEAD]) {
@@ -169,7 +169,7 @@ for (const mem of [BUILDER, LEAD]) {
 const row = copyChips(BUILDER, '16px');
 console.log(text(find(row, (n) => n.props.class === 'copies-row')) + ' | ' + all(row, (n) => n.props.class === 'seat-hold').length);
 moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').act();
-console.log(settings.join(',') + ' ' + S.settings + ' ' + S.sizeFor + ' ' + S.seatNext);
+console.log(settings.join(',') + ' ' + S.settings + ' ' + S.cell + ' ' + S.seatNext);
 BUILDER.pin = { n: 3, by: 'owner' };
 console.log(moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').small);
 BUILDER.hold = { wait: 'Held: 3 is Builder\'s highest.', kind: 'highest' };
@@ -185,7 +185,7 @@ console.log(hold.props.style.includes('var(--bad)') + ' ' + String(copyChips(LEA
 		"builder: 0 1\n" +
 		"lead: 0 0\n" +
 		"All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 buildBuilder-3 · idleBuilder-4 · idle | 0\n" +
-		"members members builder builder\n" +
+		"members members ms-builder builder\n" +
 		"Fixed at 3 by you\n" +
 		"Held: 3 is Builder's highest. true\n" +
 		"true null"
@@ -197,7 +197,7 @@ console.log(hold.props.style.includes('var(--bad)') + ' ' + String(copyChips(LEA
 			t.Errorf("the page still has %q", gone)
 		}
 	}
-	if strings.Count(src, "scaleEditor(") != 2 { // the definition and the editor under a seat's row
+	if strings.Count(src, "scaleEditor(") != 2 { // the definition and the Copies window
 		t.Errorf("scaleEditor is used %d times", strings.Count(src, "scaleEditor("))
 	}
 	if !strings.Contains(src, "if (S.seatNext && S.settings === 'members') { const el = document.getElementById('seat-' + S.seatNext); if (el) { el.scrollIntoView(") {

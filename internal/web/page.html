@@ -341,10 +341,41 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .dfact{display:grid;grid-template-columns:140px minmax(0,1fr);align-items:baseline;gap:2px 16px;padding:10px 16px}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 24px;padding:12px 16px}
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
-.mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
-.mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:var(--mute)}
-/* The fresh start of a member stands under its row, from the Model column on. */
-.mfresh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:0 16px 12px 152px}
+/* Members: one line per member; a value has no box until it is pointed at,
+   focused or open, and its window hangs under it. */
+.mrow{display:grid;grid-template-columns:116px minmax(0,1fr) 84px 100px 80px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
+.mhead{min-height:0;font-size:12px;color:var(--mute)}
+.mwho{display:flex;align-items:center;gap:10px;min-width:0;font-weight:600}
+.mcell{position:relative;min-width:0}.mcap{display:none;font-size:12px;color:var(--mute)}
+.mval{display:inline-flex;align-items:center;gap:7px;max-width:calc(100% + 9px);height:32px;margin-left:-9px;padding:0 8px;border:1px solid transparent;border-radius:7px;background:transparent;font-size:13px;text-align:left;white-space:nowrap}
+.mval>svg{flex:none;color:var(--dim)}
+.mval:hover{background:var(--hover);border-color:var(--edge)}
+.mval:focus-visible{border-color:var(--edge2)}
+.mval[aria-expanded=true]{border-color:var(--edge2);background:var(--bg)}
+.mfix{display:block;line-height:32px;font-size:13px;color:var(--mute)}
+.mhint{grid-column:2/-1;margin:-2px 0 4px;font-size:12px;color:var(--you);overflow-wrap:anywhere}
+.mwin{position:absolute;z-index:var(--z-ask);top:calc(100% + 5px);left:-9px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--edge2);border-radius:9px;background:var(--raised);box-shadow:0 10px 28px var(--shade);font-size:13px;text-align:left}
+.mwin.right{left:auto;right:-9px}
+.mwin p,.mwin ul{margin:0;font-size:12px;color:var(--mute)}
+.mwin ul{padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.mwin.set-pick-list{min-width:140px;gap:2px;padding:4px}
+.mwin [aria-pressed]{flex-wrap:wrap;row-gap:2px}.mwin [aria-pressed]>span:nth-child(2){flex:1 1 auto !important;min-width:0;max-width:calc(100% - 26px)}
+.mfresh>span{min-width:0;max-width:100%}.mfresh input{min-width:0}.mfresh input+span{flex-basis:auto !important}
+.mopt{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--soft);text-align:left}
+.mopt[aria-selected=true]{background:var(--lit);color:var(--ink)}
+/* Too narrow for one line: each member's values in two named columns, and a
+   window as wide as the row. The second range is where the side list still
+   takes its room. */
+@media (max-width: 920px), (min-width: 951px) and (max-width: 1200px){
+.mrow{position:relative;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
+.mhead{display:none}.mhead+.seat-card{border-top:0}.mcap{display:block}.mwho{grid-column:1/-1}
+.mcell{position:static}
+.mhint{grid-column:1/-1;margin:0}
+.mwin,.mwin.right{top:auto;left:14px;right:14px;width:auto !important;margin-top:4px}
+}
+@media (max-width: 450px){
+.mwin,.mwin.right{left:4px;right:4px}.mwin:not(.set-pick-list){padding-left:10px;padding-right:10px}
+}
 /* The box that adds a skill: its body scrolls, its parts keep their height; and the facts of a skill. */
 #sk-body>*{flex:none}
 .sk-about{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -370,9 +401,6 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 #scale-state>.sctl{justify-content:space-between}
 #scale-state>.sctl>span{text-align:left !important}
 .srow:not(.sw)>.sctl{justify-content:flex-start;flex-wrap:wrap}
-.mrow{grid-template-columns:minmax(0,1fr)}
-.mhead{display:none}.mcap{display:block}
-.mfresh{padding-left:16px}
 .rs-opt{display:none}
 }
 /* The Analytics page (analytics design), as in docs/mockup/analytics.html:
@@ -801,7 +829,7 @@ const S = {
   wire: null, tag: null, linkPop: null, rm: null, cw: null, sk: null,
   exportDir: '', def: null, cfgName: null, saved: '',
   lastFid: '', boxes: {}, dropping: '', sv: null,
-  atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
+  atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
   unfold: {}, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
@@ -1752,7 +1780,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.sideOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.sideOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
 // file button and a drop, which have no cursor, put it at the end. Marker
@@ -2015,6 +2043,7 @@ document.addEventListener('keydown', (ev) => {
     else if (planEscape()) ev.preventDefault();
     else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
     else if (moreEscape()) ev.preventDefault();
+    else if (memberEscape()) ev.preventDefault();
     else if (pickEscape()) ev.preventDefault();
     else if (S.mode === 'board' && S.boardAsk && !S.settings) { ev.preventDefault(); S.boardAsk = null; render(); }
     else if (S.mode === 'board' && S.boardOpen && !typing && !S.settings && !S.switcher && !S.modal) { ev.preventDefault(); closeBoardChat(); }
@@ -4224,12 +4253,12 @@ function copyChips(mem, pad) {
     cs.length === 0 ? h('span', { class: 'no-copy', style: 'font-size: 12px; color: var(--mute)' }, isOff(mem) ? offText(mem) + '. No work goes to this seat.' : 'No copy runs now. One starts when work comes for ' + mem.displayName + '.') : null,
     mem.hold ? h('div', { class: 'seat-hold', role: 'status', style: 'font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; color: ' + (mem.hold.kind === 'failing' ? 'var(--bad)' : 'var(--you)') }, mem.hold.wait) : null);
 }
-// openSeatCopies opens Settings, Members with a seat's scale control open,
+// openSeatCopies opens Settings, Members with a seat's Copies window open,
 // its row in view and its first field focused (after the list has loaded).
 function openSeatCopies(name) {
   openSettings('members');
   if (S.settings !== 'members') return; // unsaved prompt text kept it closed
-  S.sizeFor = name; S.seatNext = name; render();
+  S.cell = 'ms-' + name; S.seatNext = name; render();
 }
 // sendNowLabel is the button on a waiting message: "Send to Builder-1 now".
 function sendNowLabel(mem, copy) {
@@ -4364,6 +4393,8 @@ async function saveScale(mem, anyway) {
   } catch (e) {
     if (e.data && e.data.confirm) S.scaleAsk = { role: mem.name, text: e.data.confirm };
     else d.err = e.message;
+    // Its window is where it is answered.
+    if (!S.cell && S.settings === 'members') S.cell = 'ms-' + mem.name;
     render();
   }
 }
@@ -4390,15 +4421,14 @@ function scaleEditor(mem, where) {
   const errs = (...ks) => ks.filter((k) => chk[k]).map((k) => h('span', { class: 'scale-err', role: 'alert', style: 'font-size: 12px; color: var(--bad)' }, chk[k]));
   const choice = (mode, title, ...body) => {
     const on = d.mode === mode;
-    // The range gets the wider box, so its sentence stays on one line.
-    return h('div', { style: 'flex: ' + (mode === 'auto' ? '3 1 300px' : '2 1 180px') + '; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? 'var(--accent)' : 'var(--line2)') + '; background: ' + (on ? 'var(--accent-tint)' : 'var(--bg)') + '; opacity: ' + (on ? '1' : '0.6') },
-      h('button', { class: 'hv', role: 'radio', 'aria-checked': String(on), onclick: () => set('mode', mode), style: 'align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0; border: 0; background: transparent; font-size: 13px; font-weight: 600; color: ' + (on ? 'var(--ink)' : 'var(--soft)') },
-        h('span', { style: 'width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; border: ' + (on ? '4px solid var(--accent)' : '2px solid var(--off)') + '; background: var(--bg)' }), title),
-      body);
+    return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+      h('button', { class: 'hv', id: id(mode), role: 'radio', 'aria-checked': String(on), onclick: () => set('mode', mode), style: 'align-self: flex-start; display: inline-flex; align-items: center; gap: 9px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; font-size: 13px; font-weight: 500; color: ' + (on ? 'var(--ink)' : 'var(--soft)') },
+        h('span', { style: 'width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: ' + (on ? '4.5px solid var(--accent)' : '1.5px solid var(--dim)') }), title),
+      on ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding-left: 23px' }, body) : null);
   };
   const auto = d.mode === 'auto', fixed = d.mode === 'fixed';
   return h('div', { class: 'scale-ctl', style: 'display: flex; flex-direction: column; gap: 8px' },
-    h('div', { role: 'radiogroup', 'aria-label': 'Who decides how many copies of ' + mem.displayName + ' run. Saved: ' + scaleChoice(mem), style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+    h('div', { role: 'radiogroup', 'aria-label': 'Who decides how many copies of ' + mem.displayName + ' run. Saved: ' + scaleChoice(mem), style: 'display: flex; flex-direction: column; gap: 4px' },
       choice('auto', SCALE_DECIDES,
         h('div', { class: 'scale-range', style: 'display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--soft)' },
           h('div', { style: 'display: flex; align-items: flex-start; flex-wrap: wrap; column-gap: 8px; row-gap: 4px' },
@@ -5260,7 +5290,6 @@ function modelPicker(o) {
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); S.modelSel = !lit ? 0 : Math.max(0, Math.min(rows.length - 1, sel + (ev.key === 'ArrowDown' ? 1 : -1))); S.modelArrow = true; S.modelScroll = true; render(); }
     else if (ev.key === 'Enter') { ev.preventDefault(); if (lit && rows[sel]) pick(rows[sel]); }
     else if (ev.key === 'Escape' && ev.target.value) { ev.preventDefault(); ev.stopImmediatePropagation(); ev.target.value = ''; S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; render(); }
-    else if (ev.key === 'Escape' && o.onClose) { ev.preventDefault(); ev.stopImmediatePropagation(); o.onClose(); }
   };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
     h('div', { style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg)' },
@@ -5607,79 +5636,121 @@ function viewSkill() {
           btn('sk-cancel', sk.card ? 'Close' : 'Cancel', closeSkill, sk.busy === 'add'),
           sk.card || several ? null : s ? main('sk-add', 'Add to ' + (give.length > 2 ? give.length + ' members' : give.join(', ')), addSkill, sk.busy) : main('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim())))));
 }
-// setMembers is Settings → Members: one row per member with its model, its
-// thinking level and how many copies it runs. A row opens one editor under
-// it: the list of models, or the seat's scale control (the only one: a
-// seat's chat has Change, which opens it here).
+// setMembers is Settings → Members: one line per member with its model,
+// thinking level, copies and fresh start. A value opens a small window where
+// it is changed; one is open at a time (S.cell is its value's button id).
+// The seat's scale control is the only one: a seat's chat opens it here.
 const THINK_ALL = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-// memberFresh is the line under a member's row: how full its context may get
-// before a fresh start, for all its copies.
-function memberFresh(m) {
-  const id = 'mf-' + m.name, at = m.handoverTokens || 0, mo = (S.models || []).find((x) => x.provider + '/' + x.id === m.model);
+// memberCopies and freshWords are the short words of a line; the window has
+// the whole choice.
+function memberCopies(m) {
+  if (m.lead) return 'Always one';
+  if (m.pin) return 'Fixed at ' + m.pin.n;
+  if (m.lowest !== m.highest) return m.lowest + ' to ' + m.highest;
+  return m.lowest === 1 ? 'Always one' : 'Always ' + m.lowest;
+}
+function freshWords(n) { return !n ? 'Never' : n >= 1000 ? Math.round(n / 100) / 10 + 'k' : String(n); }
+// freshNever says that a member's model holds too few tokens for its fresh
+// start to come.
+function freshNever(m) {
+  const mo = (S.models || []).find((x) => x.provider + '/' + x.id === m.model);
   const win = (mo && mo.contextWindow) || (m.context && m.context.window) || 0;
-  return h('div', { class: 'mfresh' },
-    h('label', { for: id, style: 'font-size: 13px; color: var(--soft)' }, 'Fresh start at'),
-    cfgStep({ id, key: 'mf:' + S.fid + ':' + m.name, saved: at, label: 'Fresh start of ' + m.displayName, unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more',
-      save: (n) => patchMember(m.name, { handoverTokens: n }, 'Saved.') }),
-    win && at >= win ? h('span', { class: 'mfresh-never', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; color: var(--you)' }, 'This model holds ' + tokensText(win) + ' tokens, so the fresh start will not come. Pi\'s own compaction applies.') : null);
+  return win && (m.handoverTokens || 0) >= win ? 'This model holds ' + tokensText(win) + ' tokens, so the fresh start will not come. Pi\'s own compaction applies.' : '';
+}
+// memberFresh is the window of Fresh start: how full a member's context may
+// get before a fresh start, for all its copies.
+function memberFresh(m) {
+  const id = 'mf-' + m.name;
+  return h('div', { class: 'mwin right', style: 'width: 340px', role: 'dialog', 'aria-label': 'Fresh start of ' + m.displayName, onkeydown: (ev) => { if (ev.key === 'Enter') memberClose(true); } },
+    h('div', { class: 'mfresh', style: 'display: flex; align-items: center; flex-wrap: wrap; gap: 8px' },
+      h('label', { for: id, style: 'color: var(--soft); white-space: nowrap' }, 'Fresh start at'),
+      cfgStep({ id, key: 'mf:' + S.fid + ':' + m.name, saved: m.handoverTokens || 0, label: 'Fresh start of ' + m.displayName, unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more',
+        save: (n) => patchMember(m.name, { handoverTokens: n }, 'Saved.') })),
+    h('p', null, 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.'),
+    h('p', { style: 'font-weight: 600; color: var(--soft)' }, 'How sessions work'),
+    h('ul', null, [
+      'Working members start a new Pi session for each task; the Lead keeps one.',
+      'The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.',
+      'Below that number, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))));
 }
 function setMembers() {
-  const ms = members(), models = S.models, can = !!(models && models.length);
+  const ms = members(), models = S.models;
   const prov = (m) => (m.model || '').split('/')[0];
   // Two seats on the latest models share a provider by rig-roll's own
   // choice, which is not warned about.
   const builders = ms.filter((m) => m.role === 'implement'), same = ms.filter((m) => m.role === 'review' && builders.some((b) => prov(b) && prov(b) === prov(m) && !(b.line && m.line)));
   const waiting = {}; ((S.scale && S.scale.roles) || []).forEach((r) => { waiting[r.name] = r.waiting; });
-  const cap = (txt) => h('span', { class: 'mcap' }, txt);
-  const under = (last, ...kids) => h('div', { class: 'seat-under', style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; border-top: 1px solid var(--line); background: var(--side)' + (last ? '; border-radius: 0 0 9px 9px' : '') }, kids);
-  const row = (m, i) => {
-    const l = memberLook(m), last = i === ms.length - 1;
-    const pickOpen = S.pickFor === m.name && can, sizeOpen = S.sizeFor === m.name && !m.lead;
-    const levels = (m.thinkingLevels || []).length ? m.thinkingLevels : THINK_ALL;
-    const up = (m.copies || []).length, w = waiting[m.name] || 0;
+  const row = (m) => {
+    const l = memberLook(m), up = (m.copies || []).length, w = waiting[m.name] || 0, warned = same.indexOf(m) >= 0, never = freshNever(m);
+    // cell is one value of the line: a button, and its window while open.
+    // at puts the focus into the window that opens.
+    const cell = (id, what, face, win, at, extra, font) => {
+      const open = S.cell === id;
+      return h('div', { class: 'mcell' }, h('span', { class: 'mcap' }, what),
+        h('button', Object.assign({ class: 'mval', type: 'button', id, 'aria-haspopup': 'true', 'aria-expanded': String(open), 'aria-label': what + ' of ' + m.displayName + ': ' + face + '. Change it',
+          onclick: () => { if (open) S.cell = ''; else { S.cell = id; S.cellShow = true; at(); } render(); } }, extra),
+          h('span', { class: 'ellip' + (font || '') }, face), icon(I.down, 11, { sw: '2.4' })),
+        open ? win() : null);
+    };
+    const think = m.thinking || 'medium', levels = (m.thinkingLevels || []).length ? m.thinkingLevels : THINK_ALL;
+    const model = () => h('div', { class: 'mwin', style: 'width: 500px', role: 'dialog', 'aria-label': 'Model of ' + m.displayName },
+      models === null ? null : modelPicker({ key: 'team:' + m.name, current: m.model, line: m.line, latest: m.latest, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName,
+        onPick: (id, mo) => { memberClose(true); patchMember(m.name, { model: id }, m.displayName + ' is now on ' + (mo && mo.now ? mo.name : shortModel(id)) + '.'); } }),
+      h('p', null, models === null ? 'Asking Pi which models it can reach…' : 'The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'),
+      warned ? h('p', null, 'For new factories, rig-roll can be started with --review-model to set the reviewer\'s model.') : null);
+    const thinking = () => h('div', { class: 'mwin set-pick-list', role: 'listbox', 'aria-label': 'Thinking of ' + m.displayName, onkeydown: (ev, box) => { if (ev.key === 'Tab') memberClose(); else pickKey(ev, box); } },
+      levels.map((t) => h('button', { type: 'button', class: 'hv mopt', role: 'option', tabindex: '-1', 'aria-selected': String(t === think),
+        onclick: () => { memberClose(true); if (t !== think) patchMember(m.name, { thinking: t }, m.displayName + ' thinks at ' + t + '.'); } }, h('span', null, t), t === think ? icon(I.check, 13, { sw: '2.4' }) : null)));
+    const copies = () => h('div', { class: 'mwin right', style: 'width: 320px', role: 'dialog', 'aria-label': 'Copies of ' + m.displayName },
+      h('span', { class: 'seat-now', style: 'color: var(--soft)' }, up + (up === 1 ? ' copy' : ' copies') + ' now' + (w ? ' · ' + w + (w === 1 ? ' stage waits' : ' stages wait') : '')),
+      h('span', { class: 'scale-head', style: 'color: ' + (S.scaleDraft[m.name] && draftChanged(S.scaleDraft[m.name]) ? 'var(--you)' : 'var(--mute)') }, scaleHeadline(m, S.scaleDraft[m.name])),
+      scaleEditor(m, 'size'),
+      m.removable ? h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team', style: 'align-self: flex-start' }, 'Remove this seat') : null);
     return h('div', { id: 'seat-' + m.name, class: 'seat-card', style: 'scroll-margin-top: 12px' },
       h('div', { class: 'mrow' },
-        h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600' }, h('span', { style: 'flex: none; width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }), h('span', { class: 'ellip' }, m.displayName)),
-        h('div', { class: 'mcell' }, cap('Model'),
-          h('button', { class: 'hv', type: 'button', id: 'mm-' + m.name, disabled: !can, title: m.model || 'Pi default', 'aria-expanded': String(pickOpen), 'aria-label': 'Model of ' + m.displayName + ': ' + (m.latest || shortModel(m.model)) + '. Change it',
-            onclick: () => { S.pickFor = pickOpen ? '' : m.name; S.sizeFor = ''; render(); },
-            style: 'display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (pickOpen ? 'var(--edge2)' : 'var(--edge)') + '; background: var(--bg); text-align: left' },
-            h('span', { class: 'mono ellip', style: 'flex: 1; min-width: 0; font-size: 13px' }, m.latest || shortModel(m.model)), icon(I.down, 12, { sw: '2.2' }))),
-        h('div', { class: 'mcell' }, cap('Thinking'),
-          setPicker({ id: 'mt-' + m.name, value: m.thinking || 'medium', options: levels.map((t) => [t, t]), label: 'Thinking of ' + m.displayName, width: '100%',
-            onPick: (t) => patchMember(m.name, { thinking: t }, m.displayName + ' thinks at ' + t + '.') })),
-        h('div', { class: 'mcell' }, cap('Copies'),
-          h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px' },
-            h('span', { class: 'scale-choice', style: 'min-width: 0; font-size: 13px; color: var(--soft)' }, m.lead ? scaleChoice(m) : up + ' now · ' + scaleChoice(m)),
-            m.lead ? null : h('button', { class: 'gbtn small', type: 'button', id: 'ms-' + m.name, 'aria-expanded': String(sizeOpen), 'aria-label': (sizeOpen ? 'Close' : 'Change') + ' how many copies of ' + m.displayName + ' run',
-              onclick: () => { S.sizeFor = sizeOpen ? '' : m.name; S.pickFor = ''; render(); },
-              style: 'flex: none; width: 72px; justify-content: center' }, sizeOpen ? 'Close' : 'Change')))),
-      memberFresh(m),
-      pickOpen ? under(last, modelPicker({ key: 'team:' + m.name, current: m.model, line: m.line, latest: m.latest, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName, onClose: () => { S.pickFor = ''; focusAfterDraw('mm-' + m.name); }, onPick: (id, mo) => { S.pickFor = ''; S.focusNext = 'mm-' + m.name; patchMember(m.name, { model: id }, m.displayName + ' is now on ' + (mo && mo.now ? mo.name : shortModel(id)) + '.'); render(); } })) : null,
-      sizeOpen ? under(last,
-        h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
-          h('span', { class: 'seat-now', style: 'font-size: 13px; color: var(--soft)' }, up + (up === 1 ? ' copy' : ' copies') + ' now' + (w ? ' · ' + w + (w === 1 ? ' stage waits' : ' stages wait') : '')),
-          h('span', { class: 'scale-head', style: 'font-size: 13px; color: ' + (S.scaleDraft[m.name] && draftChanged(S.scaleDraft[m.name]) ? 'var(--you)' : 'var(--mute)') }, scaleHeadline(m, S.scaleDraft[m.name])),
-          m.removable ? h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team', style: 'margin-left: auto' }, 'Remove this seat') : null),
-        scaleEditor(m, 'size')) : null);
+        h('span', { class: 'mwho' }, seatRing(m, null, 22), h('span', { class: 'ellip', title: m.displayName }, m.displayName)),
+        cell('mm-' + m.name, 'Model', m.latest || shortModel(m.model), model, () => { S.focusNext = 'model-q'; }, { title: m.model || 'Pi default' }, m.latest ? '' : ' mono'),
+        cell('mt-' + m.name, 'Thinking', think, thinking, () => { S.pickFocus = true; }),
+        m.lead ? h('div', { class: 'mcell' }, h('span', { class: 'mcap' }, 'Copies'), h('span', { class: 'mfix' }, memberCopies(m)))
+          : cell('ms-' + m.name, 'Copies', memberCopies(m), copies, () => { S.focusNext = 'sc-size-' + scaleDraftOf(m).mode + '-' + m.name; }),
+        cell('mfb-' + m.name, 'Fresh start', freshWords(m.handoverTokens), () => memberFresh(m), () => { S.focusNext = 'mf-' + m.name; }),
+        warned ? h('p', { class: 'mhint', role: 'status' }, m.displayName + ' reviews on the same provider (' + prov(m) + ') as ' + builders.map((b) => b.displayName).join(', ') + '. A review is more independent on another one.') : null,
+        never ? h('p', { class: 'mhint mhint-never', role: 'status' }, never) : null));
   };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
-    same.length ? h('div', { role: 'status', style: 'padding: 10px 12px; border-radius: 8px; border: 1px solid var(--you-edge); background: var(--you-tint); color: var(--you); font-size: 13px' },
-      same.map((m) => m.displayName).join(', ') + ' reviews on the same provider (' + prov(same[0]) + ') as ' + builders.map((b) => b.displayName).join(', ') + ', who builds. A review is more independent on another model family: pick one below, or start rig-roll with --review-model for new factories.') : null,
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      h('div', { class: 'sgrp' },
-        h('div', { class: 'mrow mhead', style: 'padding-top: 8px; padding-bottom: 8px; font-size: 12px; color: var(--mute)' }, ['Member', 'Model', 'Thinking', 'Copies'].map((x) => h('span', null, x))),
-        ms.map(row)),
-      h('span', { style: SET_HELP }, models === null ? 'Asking Pi which models it can reach…' : 'The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'),
-      h('span', { style: SET_HELP }, 'Fresh start at: when a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.'),
-      h('details', { id: 'members-help', style: 'padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; color: var(--soft)' },
-        h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How sessions work'),
-        h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, [
-          'Working members start a new Pi session for each task; the Lead keeps one.',
-          'The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.',
-          'Below that number, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))))),
+    h('div', { class: 'sgrp' },
+      h('div', { class: 'mrow mhead' }, ['Member', 'Model', 'Thinking', 'Copies', 'Fresh start'].map((x) => h('span', null, x))),
+      ms.map(row)),
     fallbackRows());
 }
+// memberClose closes the open window of Members; focus puts the focus back
+// on its value.
+function memberClose(focus) {
+  if (focus) S.focusNext = S.cell;
+  S.cell = ''; render();
+}
+// memberEscape closes the open window of Members and says whether it did,
+// so Escape closes only that, not the settings window too.
+function memberEscape() {
+  if (!S.cell || S.settings !== 'members') return false;
+  // A fresh start typed and not entered goes with its window. The field
+  // gets its saved number back: the browser would send a changed one as the
+  // field goes.
+  const el = document.activeElement, name = S.cell.slice(4);
+  if (S.cell.startsWith('mfb-') && el && el.id === 'mf-' + name) {
+    el.value = String((members().find((m) => m.name === name) || {}).handoverTokens || 0);
+    S['mf:' + S.fid + ':' + name] = null;
+  }
+  memberClose(true);
+  return true;
+}
+// memberOutside closes it on a press outside. A press on another value is
+// that value's: its click opens it instead.
+function memberOutside(ev) {
+  if (!S.cell || (ev.target && ev.target.closest && ev.target.closest('.mwin, .mval'))) return;
+  memberClose();
+}
+document.addEventListener('pointerdown', memberOutside, true);
 // fallbackUse is what rig-roll last learned of a model's own usage limit,
 // in words.
 function fallbackUse(r) {
@@ -7293,6 +7364,8 @@ function draw() {
   // A picker that just opened puts the focus on its chosen line.
   if (S.pickFocus) { const el = document.querySelector('.set-pick-list [aria-selected="true"]') || document.querySelector('.set-pick-list [role="option"]'); if (el) { el.focus(); el.scrollIntoView({ block: 'nearest' }); } S.pickFocus = false; }
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
+  // A window just opened on a member's line is brought into view.
+  if (S.cellShow) { const el = document.querySelector('.mwin'); if (el) el.scrollIntoView({ block: 'nearest' }); S.cellShow = false; }
   // The settings window scrolls inside; the page behind it stays still, and
   // a newly picked settings page starts at its top.
   const setOpen = !!(S.settings && S.view === 'factory');

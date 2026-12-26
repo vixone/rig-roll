@@ -2040,7 +2040,12 @@ put; the page scrolls, and starts at the top. A field saves on its own. A page
 with one Save for all of it (Prompt) keeps that in a footer that is always in
 view. Members holds each seat's model, thinking, copies ("rig-roll decides"
 with a lowest and a highest, or "Fixed number"; a role at 0 copies stays) and
-*Fresh start at*, with "How sessions work" under them.
+*Fresh start at*, one line per member (two named columns when narrow). A value
+has a box only when pointed at, focused or open, and a click opens its window,
+one at a time; Escape or a click outside closes it. Each explanation, with
+"How sessions work", is in the window where the value is changed. A reviewer on
+the builder's provider, and a fresh start the model will never reach, get an
+amber line under the member.
 Scaling has the switch, the team cap, how long an idle copy stays, the
 slow-down point, the tasks started at once, and every change with its time.
 
@@ -2295,6 +2300,18 @@ on the mission.
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses
   and the owner gets a card.
+  A steer waits for the running tool calls, so for the Lead only,
+  `message_member` takes `end_command` (T-301, `endcmd.go`): the message
+  is sent, then the commands the member was running are ended and it reads
+  the message in the same turn. It is off by default, since it can leave
+  work half done. Pi can end only a whole turn, so the extension puts
+  Pi's own `bash` and `powershell` in place of the built-in ones, each
+  call with an abort signal of its own, which the extension command
+  `/rigroll-end <call ids>` sets off; Pi then kills that command's
+  processes, not one that left its process group. The result says that the
+  Lead's message ended it. Another tool is left to finish, a shell tool of
+  an owner's extension cannot be ended, and the Lead is told which command
+  ended and how long it had run.
 - Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
   with Remove, and added to the member's composed prompt at start (which
   changes restart a running member: 4.5).
@@ -2770,6 +2787,26 @@ decision.
   turn is made; the card waits on the owner as before. A card past 45
   minutes shows its age in the warm colour on the board, as in every lane with a limit
   (§4.3, Old tasks).
+- *A task that takes long (T-299).* The same pass adds up the **work time**
+  of each task whose member works its stage now
+  (`internal/factory/longwatch.go`, limits in `longLimits` in lanes.go). A
+  held team or restart, the spend limit, a goal's limit, a wait for an
+  answer and a turn that is not running do not count. The Lead gets one turn
+  of kind `long` when a stage has been worked on for **30 minutes**, one
+  command has run for **10 minutes**, or the task has been sent back for the
+  **third** time. The turn does not interrupt the member, waits behind the
+  owner's messages, is never open twice for one task, and is dropped if the
+  task has left that stage when the Lead comes to it. A task in Merging, in
+  line or blocked gets none, nor does a stage the Lead works itself. The
+  turn holds the request, the criteria, the time worked and this stage's
+  usual time in the team, the cost, the member's last steps and the running
+  command, the branch's commits and the last earlier looks. The Lead ends it
+  with `LOOK: go on [minutes]` (look again after that much more work, 5 to
+  240, 30 without a number), `LOOK: steer: <words>` (rig-roll gives the words
+  to the member, whose last message stays its hand-over; with no turn to
+  take them they go with the next brief) or `LOOK: stop: <reason>` (the task
+  stops, with that reason). No answer, or one in no such form, is go on.
+  Each look leaves one line in the task's chat.
 
 **Daily spend limit (`.53` point 2).**
 - Factory config has a limit in USD per day: 10 by default, 0 for none. A
