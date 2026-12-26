@@ -314,10 +314,16 @@ func report(l *ledger) string {
 		s.jobs[e.Job] = j
 		s.cost, s.secs = s.cost+e.Cost, s.secs+e.Secs
 	}
-	// The splitting trial's ledger (split.go) has jobs of its own, four too.
-	columns := slices.DeleteFunc(append(append(slices.Clone(jobs), splitJobs...), faults), func(j job) bool {
-		return !slices.ContainsFunc(l.Entries, func(e *entry) bool { return e.Job == j.Name })
-	})
+	// A ledger holds judged jobs, the splitting trial's (split.go) or both:
+	// the table has the columns of each set it holds.
+	var columns []job
+	for _, set := range [][]job{jobs, append(slices.Clone(splitJobs), faults)} {
+		if slices.ContainsFunc(l.Entries, func(e *entry) bool {
+			return slices.ContainsFunc(set, func(j job) bool { return j.Name == e.Job })
+		}) {
+			columns = append(columns, set...)
+		}
+	}
 	var b strings.Builder
 	b.WriteString("| Template | Prompts | Jobs right | Cost | A run | Time a run |")
 	for _, j := range columns {
