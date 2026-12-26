@@ -102,6 +102,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Limit                       int
 		// note_add: the task whose merge ends the note.
 		Until string
+
+		EndCommand bool `json:"end_command"` // message_member (endcmd.go)
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
@@ -116,7 +118,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "hold":
 		out = f.Hold(copyName)
 	case "message_member":
-		out, err = f.MessageMember(copyName, in.To, in.Text, in.About)
+		out, err = f.MessageMember(copyName, in.To, in.Text, in.About, in.EndCommand)
 	case "ask_owner":
 		out, err = f.AskOwner(copyName, in.Question, in.Evidence, in.About)
 	case "note_add":

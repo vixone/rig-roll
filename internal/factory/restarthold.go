@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // A restart of rig-roll cuts no running command (T-273). The web server
@@ -14,7 +15,12 @@ import (
 // starts. The hold includes the drain: no new stage starts either.
 
 // openCall is one tool call a member is in.
-type openCall struct{ id, words string }
+type openCall struct {
+	id, tool, words string
+	since           time.Time
+	// end gets, once, whether the Lead's message ended the call (endcmd.go).
+	end chan bool
+}
 
 // SetHold holds the members for a restart, or lets them go on.
 func (f *Factory) SetHold(on bool) {
@@ -71,14 +77,15 @@ func (m *Member) openCall(id, tool string, args map[string]any) {
 	words, _, _ = strings.Cut(strings.TrimSpace(words), "\n")
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.calls = append(m.calls, openCall{id, clip(words, 100)})
+	m.calls = append(m.calls, openCall{id, tool, clip(words, 100), time.Now(), make(chan bool, 1)})
 }
 
-func (m *Member) endCall(id string) {
+func (m *Member) endCall(id string, byLead bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, c := range m.calls {
 		if c.id == id {
+			c.end <- byLead
 			m.calls = append(m.calls[:i:i], m.calls[i+1:]...)
 			return
 		}

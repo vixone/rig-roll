@@ -737,7 +737,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				out = append(out, c.Text)
 			}
 		}
-		m.endCall(t.ID)
+		m.endCall(t.ID, strings.Contains(strings.Join(out, "\n"), endedMark))
 		f.emit(Event{Kind: "tool_end", Member: m.Name, Copy: m.Copy, ID: t.ID, Bad: t.IsError, Raw: clip(strings.Join(out, "\n"), 4000)})
 	case "agent_settled":
 		var s struct{ Aborted bool }
