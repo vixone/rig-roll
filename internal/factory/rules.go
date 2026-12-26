@@ -77,7 +77,7 @@ func (f *Factory) moveRules(member string) (moved bool, err error) {
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
 	if _, err := store.ReadJSON(f.notesPath(member), &ns); err != nil {
-		return false, nil // Notes reads a damaged file as empty, too
+		return false, nil // left as it is: ReadNotes tells of it
 	}
 	var rules []string
 	kept := []Note{}

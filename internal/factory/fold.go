@@ -295,11 +295,14 @@ func removeName(list []string, name string) []string {
 func (f *Factory) joinNotes(near, into string) error {
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
-	from := f.Notes(near)
-	if len(from) == 0 {
-		return nil
+	from, err := f.ReadNotes(near)
+	if err != nil || len(from) == 0 {
+		return err
 	}
-	ns := f.Notes(into)
+	ns, err := f.ReadNotes(into)
+	if err != nil {
+		return err
+	}
 	n := 1
 	type note struct{ text, at string }
 	have := map[note]bool{}

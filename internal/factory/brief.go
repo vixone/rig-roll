@@ -185,8 +185,9 @@ func (f *Factory) writeBrief(it *Item, assumptions string) {
 		fmt.Fprintf(&b, "\n%s\n\n%s\n", assumptionsHead, a)
 	}
 	b.WriteString(f.earlierCriteria(it))
-	os.MkdirAll(f.convDir(it.ID), 0o755)
-	store.WriteFile(f.briefPath(it.ID), []byte(b.String()))
+	if err := store.WriteFile(f.briefPath(it.ID), []byte(b.String())); err != nil {
+		f.notWritten(it, f.briefPath(it.ID), err)
+	}
 }
 
 // briefLine is the first part of every stage brief once the task has a

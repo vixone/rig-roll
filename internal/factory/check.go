@@ -149,8 +149,15 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 		together = "# checked together: " + strings.Join(convs, ", ") + "\n"
 	}
 	for _, c := range convs {
-		os.MkdirAll(f.convDir(c), 0o755)
-		store.WriteFile(filepath.Join(f.convDir(c), "check.txt"), []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s%s\n%s", command, commit, status, r.Seconds, together, cmp.Or(r.Error, r.Note), r.Output)))
+		path := filepath.Join(f.convDir(c), "check.txt")
+		if err := store.WriteFile(path, []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s%s\n%s", command, commit, status, r.Seconds, together, cmp.Or(r.Error, r.Note), r.Output))); err != nil {
+			f.mu.Lock()
+			if it := f.items[c]; it != nil {
+				f.notWritten(it, path, err)
+				f.saveItem(it)
+			}
+			f.mu.Unlock()
+		}
 	}
 	if len(r.Output) > 4000 {
 		r.Output = "…" + r.Output[len(r.Output)-4000:]
@@ -226,43 +233,46 @@ func (f *Factory) checkWords(it *Item, before string) {
 }
 
 // readyBranch commits what the team left and writes the diff. It returns
-// the branch's head, "" when there is none to check. Called without f.mu.
-func (f *Factory) readyBranch(id string) (head, command string, last *CheckResult) {
+// the branch's head, "" when there is none to check, and an error when the
+// commit failed: nothing goes on then. Called without f.mu.
+func (f *Factory) readyBranch(id string) (head, command string, last *CheckResult, err error) {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil || it.Run == nil || !f.git || it.Branch == "" {
 		f.mu.Unlock()
-		return "", "", nil
+		return "", "", nil, nil
 	}
 	branch, base, title := it.Branch, it.Run.Base, it.Title
 	command, last = f.st.Config.Check, it.Check
 	work := f.workOf(it)
 	f.mu.Unlock()
-	worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", id, title))
+	if err := commitLoose(work, id, title); err != nil {
+		return "", command, last, err
+	}
 	f.writeDiff(id, base, branch)
-	head, err := worktree.Head(f.Project, branch)
-	if err != nil {
+	if head, err = worktree.Head(f.Project, branch); err != nil {
 		head = ""
 	}
-	return head, command, last
+	return head, command, last, nil
 }
 
 // checkBranch brings a conversation's check up to date with its branch: it
 // commits what the team left, writes the diff, and runs the check when one
-// is set and the branch moved since the last run. Called without f.mu.
-func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
+// is set and the branch moved since the last run. The error is readyBranch's.
+// Called without f.mu.
+func (f *Factory) checkBranch(id string, merge bool) (*CheckResult, error) {
 	f.checkJobs.Add(1)
 	defer f.checkJobs.Add(-1)
-	head, command, last := f.readyBranch(id)
-	if command == "" || head == "" {
-		return nil
+	head, command, last, err := f.readyBranch(id)
+	if command == "" || head == "" || err != nil {
+		return nil, err
 	}
 	if last != nil && (last.Commit == head || last.Stands == head) && last.Command == command {
-		return last
+		return last, nil
 	}
 	r := f.runCheck(id, command, head, merge)
 	if r == nil {
-		return nil // stopped by a restart: it runs again after it
+		return nil, nil // stopped by a restart: it runs again after it
 	}
 	f.mu.Lock()
 	if it := f.items[id]; it != nil {
@@ -270,7 +280,7 @@ func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
 		f.saveItem(it)
 	}
 	f.mu.Unlock()
-	return r
+	return r, nil
 }
 
 // Recheck runs the check again on a conversation's branch and puts the
@@ -320,7 +330,7 @@ func (f *Factory) recheck(id, when string) (back bool, err error) {
 		d.Check = nil
 	}
 	f.saveItem(it)
-	f.job(func() { f.finishRecheck(id, f.checkBranch(id, true), false) })
+	f.job(func() { f.finishRecheck(id, f.recheckBranch(id), false) })
 	f.mu.Unlock()
 	f.changed()
 	return false, nil
@@ -407,7 +417,7 @@ func (f *Factory) recheckAfterRestart() {
 				f.wakeEngine()
 				continue // back to its Builder: no check now
 			}
-			f.finishRecheck(id, f.checkBranch(id, true), true)
+			f.finishRecheck(id, f.recheckBranch(id), true)
 		}
 	}()
 }
@@ -480,7 +490,10 @@ func (f *Factory) ItemDiff(id string) ([]FileDiff, error) {
 	if err != nil {
 		return nil, err
 	}
-	patch, _ := worktree.Diff(f.Project, base, branch)
+	patch, err := worktree.Diff(f.Project, base, branch)
+	if err != nil {
+		return nil, err
+	}
 	parts := splitPatch(patch)
 	out := make([]FileDiff, 0, len(files))
 	total := 0

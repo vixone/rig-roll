@@ -131,9 +131,14 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case "note_list":
-		out = notesText(f.Notes(member), "You keep no notes yet.")
+		var ns []factory.Note
+		if ns, err = f.ReadNotes(member); err == nil {
+			out = notesText(ns, "You keep no notes yet.")
+		}
 	case "note_search":
-		out = notesText(f.SearchNotes(member, in.Words), "None of your notes holds all of these words.")
+		if _, err = f.ReadNotes(member); err == nil {
+			out = notesText(f.SearchNotes(member, in.Words), "None of your notes holds all of these words.")
+		}
 	case "note_remove":
 		if err = f.RemoveOwnNote(member, in.ID); err == nil {
 			out = "Removed " + in.ID + "."

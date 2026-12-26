@@ -304,13 +304,26 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 	base := it.Run.Base
 	f.mu.Unlock()
 	f.changed()
+	// The members still waiting for this result: a move by hand meanwhile
+	// took a task out.
+	still := func(x *Item) bool {
+		return x.Gen == gens[x.ID] && openTask(x) && x.Run.Step == "merge" && sameList(x.Run.Together, ids)
+	}
 	byBranch := map[string]string{}
 	var branches []string
+	lost := map[string]error{}
 	for _, s := range sides {
-		worktree.CommitAll(s.work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", s.id, s.title))
+		if err := commitLoose(s.work, s.id, s.title); err != nil {
+			lost[s.id] = err
+			continue
+		}
 		f.writeDiff(s.id, base, s.branch)
 		byBranch[s.branch] = s.id
 		branches = append(branches, s.branch)
+	}
+	if len(lost) > 0 {
+		f.mu.Lock()
+		return true, f.lostTogether(it, all, lost, still)
 	}
 	var c *worktree.Candidate
 	f.checkJobs.Add(1) // a rebuild waits for the shared check too
@@ -328,11 +341,6 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 	})
 	owned := f.ownersOf(r, c, base, byBranch)
 	f.mu.Lock()
-	// The members still waiting for this result: a move by hand meanwhile
-	// took a task out.
-	still := func(x *Item) bool {
-		return x.Gen == gens[x.ID] && openTask(x) && x.Run.Step == "merge" && sameList(x.Run.Together, ids)
-	}
 	if stoppedByHand(it) || f.isClosed() || f.moved(it, gens[it.ID], "shared check before the merge card") {
 		if !f.isClosed() {
 			for _, x := range kept {
