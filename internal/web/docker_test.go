@@ -142,7 +142,7 @@ func dockerJS(t *testing.T) string {
 	return treeJS + strings.Join(consts, "\n") + "\n" + fn(t, src, "imageButton") + fn(t, src, "appButton") + fn(t, src, "appPanel") + fn(t, src, "fileRow") + `
 function render() {} function toast() {} function loadApp() {} function rebuild() {} function cancelRebuild() {}
 function rebuildStep() { return 'Building…'; } function stepSecs() { return 0; } function rebuildWaits() { return ''; }
-function rebuildSteps() { return null; } function workingCount() { return 0; } function short(x) { return x || ''; }
+function rebuildSteps() { return null; } function short(x) { return x || ''; }
 const ids = (n) => all(n, (x) => x.props && x.props.id).map((x) => x.props.id).join(',');
 const S = { revealed: {}, fid: 'f', fac: { revealLabel: '' } };
 `

@@ -264,21 +264,34 @@ func (h *Hub) DrainStages() int {
 	return n
 }
 
-// StopWords names, for the page, what a restart stops: "Stopping 3
-// members and 1 check", or "Stopping" when nothing is at work.
-func (h *Hub) StopWords() string {
+// WorkingMembers is how many members are in a turn now, in every team here.
+func (h *Hub) WorkingMembers() int {
+	n := 0
+	for _, f := range h.all() {
+		n += f.WorkingMembers()
+	}
+	return n
+}
+
+// all is every team running here.
+func (h *Hub) all() []*factory.Factory {
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	fs := make([]*factory.Factory, 0, len(h.factories))
 	for _, f := range h.factories {
 		fs = append(fs, f)
 	}
-	h.mu.Unlock()
-	members, checks := 0, 0
-	for _, f := range fs {
-		members += f.WorkingMembers()
+	return fs
+}
+
+// StopWords names, for the page, what a restart stops: "Stopping 3
+// members and 1 check", or "Stopping" when nothing is at work.
+func (h *Hub) StopWords() string {
+	checks := 0
+	for _, f := range h.all() {
 		checks += f.ChecksRunning()
 	}
-	return stopWords(members, checks)
+	return stopWords(h.WorkingMembers(), checks)
 }
 
 func stopWords(members, checks int) string {

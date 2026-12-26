@@ -42,7 +42,7 @@ func openListJS(t *testing.T) string {
 		t.Fatal("the page lacks the keys or the Part of link")
 	}
 	js := sideJS(t, src)
-	for _, f := range []string{"pickMember", "showColumns", "openItem", "showItem", "openFactory", "readAddress", "address", "syncAddress", "viewOf",
+	for _, f := range []string{"pickMember", "showColumns", "openItem", "showItem", "openFactory", "forgetTeam", "readAddress", "address", "syncAddress", "viewOf",
 		"loadFactory", "openBoardChat", "closeBoardChat", "showOlder", "openOlder", "send"} {
 		js += fn(t, src, f)
 	}
