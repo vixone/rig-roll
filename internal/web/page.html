@@ -986,7 +986,7 @@ function checkBeside(check, since) {
 function teamLine(f) {
   if (!f.busy) return f.activity;
   const min = checkMin(f.busy.since);
-  return f.activity + (min ? ' ' + { checking: 'Running', merging: 'Merging', waiting: 'Waiting' }[f.busy.kind] + ' for ' + min + '.' : ' Just started.');
+  return f.activity + (min ? ' ' + { checking: 'Running', merging: 'Merging', waiting: 'Waiting' }[f.busy.kind] + ' for ' + min + '.' : f.busy.kind === 'waiting' ? ' Waiting for less than a minute.' : ' Just started.');
 }
 // A check's minutes go up on the open page: on a listed task, and on a team
 // that says its check.

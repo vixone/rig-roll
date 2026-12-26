@@ -31,7 +31,7 @@ function show() {
 }
 show(); tickChecks();
 console.log('drawn', drawn);
-for (const [kind, sec] of [['checking', 250], ['merging', 61], ['waiting', 120], ['checking', 30]]) {
+for (const [kind, sec] of [['checking', 250], ['merging', 61], ['waiting', 120], ['checking', 30], ['waiting', 30]]) {
   TEAM.busy = { kind, since: ago(sec) };
   console.log(teamLine(TEAM).slice(TEAM.activity.length + 1));
 }
@@ -43,7 +43,7 @@ console.log('drawn', drawn);
 `
 	line := "rig-roll is checking T-84. 1 task waits for it."
 	want := "Working / " + line + "\nWorking / -\nno sign\ndrawn 0\n" +
-		"Running for 4 min.\nMerging for 1 min.\nWaiting for 2 min.\nJust started.\n" +
+		"Running for 4 min.\nMerging for 1 min.\nWaiting for 2 min.\nJust started.\nWaiting for less than a minute.\n" +
 		"Checking T-84 / " + line + " Running for 4 min.\n" +
 		"Checking T-84 / " + line + " Running for 4 min.\n" +
 		"Checking T-84 / " + line + " Running for 4 min.\n" +
