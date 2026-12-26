@@ -177,8 +177,12 @@ func otherHub(t *testing.T) *Hub {
 
 func TestASavedTeamIsRestoredInAnotherFolderAndGoesOn(t *testing.T) {
 	h, old, file := savedTeam(t)
-	if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("the file's mode: %v %v", info.Mode(), err)
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatalf("the saved file: %v", err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("the file's mode: %v", info.Mode())
 	}
 	for _, name := range entries(t, file) {
 		if strings.Contains(name, "auth.json") || strings.Contains(name, "scratch") || strings.Contains(name, "agents/builder.jsonl") || strings.Contains(name, "hub.lock") {

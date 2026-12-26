@@ -183,16 +183,15 @@ var scheduleActions = []*action{
 			return scheduleDone(c.f.ChangeSchedule(c.a.ID, factory.ScheduleChange{Enabled: c.a.Enabled, Send: c.a.Send}))
 		},
 		did: func(c *actCtx) string {
-			if c.a.Enabled == nil {
-				if *c.a.Send {
-					return "switched on sending the result of " + c.a.ID
-				}
-				return "switched off sending the result of " + c.a.ID
+			word := map[bool]string{true: "on", false: "off"}
+			var said []string
+			if c.a.Enabled != nil {
+				said = append(said, "switched "+word[*c.a.Enabled]+" the schedule "+c.a.ID)
 			}
-			if *c.a.Enabled {
-				return "switched on the schedule " + c.a.ID
+			if c.a.Send != nil {
+				said = append(said, "switched "+word[*c.a.Send]+" sending the result of "+c.a.ID)
 			}
-			return "switched off the schedule " + c.a.ID
+			return strings.Join(said, " and ")
 		}},
 	{Name: "schedule.remove", Tool: "team_schedule", Verb: "remove", Route: "DELETE /api/f/{id}/schedules/{sid}", Say: "remove a schedule",
 		run: func(c *actCtx) (string, error) {
