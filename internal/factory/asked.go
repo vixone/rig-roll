@@ -203,6 +203,7 @@ func (m *Member) askedFirst() error {
 // releaseAsk lets go of askMu; what was asked for too late for the turn that
 // held it is carried out now.
 func (m *Member) releaseAsk() {
+	beforeAskRelease(m)
 	m.askMu.Unlock()
 	if m.wanted() != nil && !m.Busy() {
 		go m.idleWant()
@@ -317,18 +318,34 @@ func (m *Member) dueBeforeSay() bool {
 	return !m.Busy() && (m.wanted() != nil || m.running() == nil && m.overThreshold())
 }
 
-// doBeforeSay does it. Call with idleMu held.
+// doBeforeSay does it. Call with idleMu held; it is held on return too, but
+// let go of while another holds askMu with a request still to come.
 func (m *Member) doBeforeSay() {
-	if !m.dueBeforeSay() || !m.askMu.TryLock() {
-		return
-	}
-	defer m.askMu.Unlock()
-	if m.wanted() != nil {
-		m.runAsked()
-		return
-	}
-	w := Want{Kind: "fresh", Why: "its context passed its limit"}
-	if err := m.carry(w); err != nil {
-		m.failed(w, err)
+	for m.dueBeforeSay() {
+		if m.askMu.TryLock() {
+			defer m.askMu.Unlock()
+			if m.wanted() != nil {
+				m.runAsked()
+				return
+			}
+			w := Want{Kind: "fresh", Why: "its context passed its limit"}
+			if err := m.carry(w); err != nil {
+				m.failed(w, err)
+			}
+			return
+		}
+		if m.wanted() == nil || m.f.isClosed() {
+			return
+		}
+		// A turn that is ending, or one about to start, holds askMu and may
+		// want idleMu: blocking on askMu here would lock both up.
+		askTaken(m)
+		m.idleMu.Unlock()
+		time.Sleep(10 * time.Millisecond)
+		m.idleMu.Lock()
 	}
 }
+
+// For tests: the moment a turn has ended and not yet let go of its member,
+// and a message that finds it so.
+var beforeAskRelease, askTaken = func(*Member) {}, func(*Member) {}

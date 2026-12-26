@@ -137,9 +137,3 @@ Each had a fixed delay. Now a gate holds the turn until the test lets it go.
 - `F/mockidle_test.go` tests an idle time with real time: a use has to come 0.5
   to 1 s before the mock's time is up, so a stall that long would fail it. It
   has not failed; a cure needs a clock in rig-roll that the test drives.
-
-## Known and not fixed
-
-rig-roll: a member's turn asks for a fresh start; the turn ends but has not yet
-let go of its member; a message for that member arrives now; it can be sent
-before the fresh start, so it runs on the old session.
