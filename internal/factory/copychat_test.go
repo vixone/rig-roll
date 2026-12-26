@@ -176,6 +176,9 @@ func TestTheMembersNameStandsForTheCopyOnItsChat(t *testing.T) {
 		t.Fatalf("the meter shows %d tokens", got)
 	}
 	saidIn(t, f, log, "builder-2", "hello")
+	// A turn lets go of its member a moment after it ends: a compaction
+	// asked for before that is only noted for later.
+	settled(t, f, "builder-2")
 	_ = f.Compact("builder", "keep it short") // the fake Pi refuses it; who was asked counts
 	if b, _ := os.ReadFile(log); !regexp.MustCompile(`(?m)^test-builder \{.*keep it short`).Match(b) {
 		t.Fatalf("the member's chat was not compacted:\n%s", b)
