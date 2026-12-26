@@ -74,7 +74,7 @@ func TestANarrowSplitIsFiledOnlyWithAReason(t *testing.T) {
 		return n
 	}
 	for _, reason := range []string{"", "  \n "} {
-		_, err := f.GoalSplit("lead", "", narrow, reason)
+		_, err := f.GoalSplit("lead", "", narrow, PlanSaid{Reason: reason})
 		if err == nil {
 			t.Fatal("a narrow split with no reason was filed")
 		}
@@ -87,7 +87,7 @@ func TestANarrowSplitIsFiledOnlyWithAReason(t *testing.T) {
 			t.Fatalf("a refused split filed %+v", it.Goal)
 		}
 	}
-	out, err := f.GoalSplit("lead", "", narrow, "  Each piece\n reads p1's names ")
+	out, err := f.GoalSplit("lead", "", narrow, PlanSaid{Reason: "  Each piece\n reads p1's names "})
 	if err != nil {
 		t.Fatal(err)
 	}

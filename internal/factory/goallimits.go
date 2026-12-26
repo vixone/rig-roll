@@ -131,7 +131,7 @@ func (f *Factory) heldStep(it *Item) string {
 // limit. The owner's words and members' messages never do. Call with f.mu
 // held.
 func (f *Factory) heldTurn(t *LeadTurn) bool {
-	return !t.Owner && t.Kind != "member" && f.goalStop(f.limitGoal(f.items[t.Task])) != ""
+	return !t.Owner && t.Kind != "member" && f.goalStop(f.limitGoal(f.items[t.Task])) != "" || f.stillHeld(t)
 }
 
 // billGoal counts new cost against its goal: a member's by the task of its

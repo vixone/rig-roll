@@ -33,6 +33,38 @@ func (f *Factory) checkState(x *Item) string {
 	return pieceCheckWait
 }
 
+// openPiece says whether a piece still has to be built.
+func openPiece(p PieceView) bool { return p.Stands != pieceDone && p.Stands != pieceDropped }
+
+// piecesBehind counts, for each open piece of a goal, the open pieces that
+// wait for it, through others too, each once. v is the goal's view.
+func piecesBehind(g *Goal, v *GoalView) []int {
+	needed := map[string][]string{} // by key: the open pieces that need it
+	for i, p := range g.Pieces {
+		if openPiece(v.Pieces[i]) {
+			for _, n := range p.Needs {
+				needed[n] = append(needed[n], p.Key)
+			}
+		}
+	}
+	out := make([]int, len(g.Pieces))
+	for i, p := range g.Pieces {
+		if !openPiece(v.Pieces[i]) {
+			continue
+		}
+		seen, todo := map[string]bool{p.Key: true}, []string{p.Key}
+		for j := 0; j < len(todo); j++ {
+			for _, k := range needed[todo[j]] {
+				if !seen[k] {
+					seen[k], todo = true, append(todo, k)
+				}
+			}
+		}
+		out[i] = len(todo) - 1
+	}
+	return out
+}
+
 // goalHold is the goal's line, or nil when there is nothing to say. v holds
 // the goal's pieces, in the goal's order, and why it stands. Call with f.mu
 // held.
@@ -43,11 +75,9 @@ func (f *Factory) goalHold(it *Item, v *GoalView) *GoalHold {
 		return nil
 	}
 	h := &GoalHold{Of: min(it.Goal.Workers, f.mostOf(f.role(st.Worker)))}
-	open := func(p PieceView) bool { return p.Stands != pieceDone && p.Stands != pieceDropped }
-	needed := map[string][]string{} // by key: the open pieces that need it
 	waits := false
 	for i, p := range it.Goal.Pieces {
-		if !open(v.Pieces[i]) {
+		if !openPiece(v.Pieces[i]) {
 			continue
 		}
 		waits = waits || v.Pieces[i].Stands == pieceWaiting
@@ -56,27 +86,12 @@ func (f *Factory) goalHold(it *Item, v *GoalView) *GoalHold {
 				h.At++
 			}
 		}
-		for _, n := range p.Needs {
-			needed[n] = append(needed[n], p.Key)
-		}
 	}
 	if !waits || h.At >= h.Of {
 		return nil
 	}
-	for i, p := range it.Goal.Pieces {
-		if !open(v.Pieces[i]) {
-			continue
-		}
-		// Every piece behind this one, through others too, each once.
-		seen, todo := map[string]bool{p.Key: true}, []string{p.Key}
-		for j := 0; j < len(todo); j++ {
-			for _, k := range needed[todo[j]] {
-				if !seen[k] {
-					seen[k], todo = true, append(todo, k)
-				}
-			}
-		}
-		if n := len(todo) - 1; n > h.Waiting {
+	for i, n := range piecesBehind(it.Goal, v) {
+		if n > h.Waiting {
 			pv := v.Pieces[i]
 			h.Waiting, h.ID, h.Title, h.Stands = n, pv.ID, pv.Title, pv.Stands
 		}

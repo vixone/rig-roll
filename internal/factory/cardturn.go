@@ -41,7 +41,8 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 // ownerKeeps says whether cards of a kind stay with the owner in auto mode
 // whatever the Lead may answer: the owner's own Yes on something the Lead
 // asked (approve), a member's question (AskOwner holds it for the Lead
-// itself), the plan of a goal (plan: it is about money) and its pause (pieces), its spending cap (cap), a task moved to
+// itself), the plan of a goal (plan: it is about money, and the Lead never
+// answers it; in auto mode rig-roll itself does, autoAnswer) and its pause (pieces), its spending cap (cap), a task moved to
 // the owner by hand or by the watchdog (hand,
 // lane), a change to the team (fold), the list of damaged files (damaged),
 // a retro's proposal (retro), the branches that were never merged
