@@ -606,6 +606,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 			}
 		}()
 	}
+	h.orphanLocked(id)
 	h.reg = append(h.reg, e)
 	err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
 	h.mu.Unlock()

@@ -139,6 +139,8 @@ type actCtx struct {
 	s *Server
 	f *factory.Factory
 	a *actArgs
+	// parent is the caller's own team when f is its crew (crewacts.go).
+	parent *factory.Factory
 	// approved: the owner said Yes on its approve card.
 	approved bool
 	// back: the check asked for did not run; the task went back to its Builder.
@@ -265,7 +267,7 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
-				if c.f.RoleOf(c.target()) == c.f.Lead() && (c.a.ToolsOff != nil || len(c.a.Sections) > 0) {
+				if c.parent == nil && c.f.RoleOf(c.target()) == c.f.Lead() && (c.a.ToolsOff != nil || len(c.a.Sections) > 0) {
 					return "", errors.New("You are the Lead: you cannot change your own tools or prompt; the owner can, on your tab.")
 				}
 				if c.a.Extensions != nil {
@@ -758,7 +760,9 @@ func init() {
 
 		// --- what the owner sees ---
 		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, flow, settings",
-			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.target(), c.a.Limit, c.a.Period) }},
+			run: func(c *actCtx) (string, error) {
+				return c.s.teamRead(c.f, c.parent != nil, c.a.What, c.target(), c.a.Limit, c.a.Period)
+			}},
 
 		// --- page routes with no Lead tool ---
 		{Name: "page.skill_look", Route: "POST /api/f/{id}/skills/preview", Why: "It shows the owner a skill before he adds it, and changes nothing. skill_propose reads the skill the same way and puts it to him on a card."},
@@ -873,16 +877,23 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 		return "", err
 	}
 	c := &actCtx{s: s, f: f, a: &in}
+	if err := c.onCrew(a); err != nil {
+		return "", err
+	}
 	if a.Read {
 		return a.run(c)
 	}
 	if c.reason() == "" {
 		return "", errors.New("Say why, in a few plain words (reason); the owner reads it in the team's activity.")
 	}
-	if a.self != "" && c.target() != "" && f.RoleOf(c.target()) == f.Lead() {
+	if a.self != "" && c.parent == nil && c.target() != "" && f.RoleOf(c.target()) == f.Lead() {
 		return "", fmt.Errorf("You are the Lead: you cannot %s.", a.self)
 	}
-	if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) && !a.atOnce(f) {
+	ask := a.Ask != "" && (a.Always || !f.LeadMay(a.key())) && !a.atOnce(f)
+	if c.parent != nil {
+		ask = crewAsks(a, &in)
+	}
+	if ask {
 		args, facts := string(raw), []string(nil)
 		if a.before != nil {
 			var err error
@@ -898,7 +909,12 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 		if a.Name == "settings.def_update" {
 			ev = append(ev, defEvidence(c)...)
 		}
-		if !a.Always {
+		if c.parent != nil {
+			var err error
+			if q, args, err = c.crewCard(q, args); err != nil {
+				return "", err
+			}
+		} else if !a.Always {
 			ev = append(ev, f.Named("To let the Lead do this without asking, turn on \""+capital(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings."))
 		}
 		return f.AskApproval(a.Name, q, c.reason(), args, ev)
@@ -945,6 +961,10 @@ func (s *Server) runAction(c *actCtx, a *action) (string, error) {
 	if a.did != nil {
 		did = a.did(c)
 	}
+	if c.parent != nil {
+		c.crewDid(a, did)
+		return "In the crew " + c.f.Summary().Name + ": " + out, nil
+	}
 	line := c.f.Named("The Lead ") + did
 	if c.approved {
 		line = c.f.Named("On your Yes, the Lead ") + did
@@ -967,7 +987,11 @@ func (s *Server) runApproved(f *factory.Factory, name, args string) (string, err
 	if err := json.Unmarshal([]byte(args), &in); err != nil {
 		return "", errors.New(f.Named("The Lead's call could not be read again: ") + err.Error())
 	}
-	return s.runAction(&actCtx{s: s, f: f, a: &in, approved: true}, a)
+	c := &actCtx{s: s, f: f, a: &in, approved: true}
+	if err := c.onCrew(a); err != nil {
+		return "", err
+	}
+	return s.runAction(c, a)
 }
 
 // ActionInfo is one action that asks the owner first, for the Settings
@@ -1343,8 +1367,9 @@ func shortTasks(f *factory.Factory) map[string]any {
 // teamRead is the team as the owner's page shows it at a glance, for the
 // Lead: every part short. member with what team gives one seat in full,
 // limit more Scaling lines; period the Analytics
-// page's period (today, 7d or all) with what flow or usage.
-func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, period string) (string, error) {
+// page's period (today, 7d or all) with what flow or usage; crew: f is the
+// caller's crew, so only what it may do there is listed.
+func (s *Server) teamRead(f *factory.Factory, crew bool, what, member string, limit int, period string) (string, error) {
 	what = strings.ToLower(strings.TrimSpace(what))
 	if what == "" && member != "" {
 		what = "team"
@@ -1418,14 +1443,21 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 			if a.run == nil || a.Member || a.refused(f) != nil {
 				continue
 			}
-			how := "do now"
+			how, does := "do now", a.Say
 			if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) {
 				how = "asks the owner"
 				if a.makesTeams {
 					how = "at once when the owner's own message asks, else asks the owner"
 				}
 			}
-			rows = append(rows, map[string]string{"tool": a.Tool, "action": a.Verb, "does": a.Say, "how": how})
+			if crew {
+				said, ok := crewActions[a.Name]
+				if !ok {
+					continue
+				}
+				how, does = crewHow(a), firstOf(said, does)
+			}
+			rows = append(rows, map[string]string{"tool": a.Tool, "action": a.Verb, "does": does, "how": how})
 		}
 		out["actions"] = rows
 	}
