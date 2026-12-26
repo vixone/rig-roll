@@ -136,6 +136,7 @@ var (
 	abortCh   chan struct{}
 	lastText  string
 	cost      float64
+	onLog     = func() {} // a test looks at the fake as a line is logged
 )
 
 func emit(v any) {
@@ -344,29 +345,37 @@ func command(line []byte) {
 	id, _ := c["id"].(string)
 	typ, _ := c["type"].(string)
 	msg, _ := c["message"].(string)
-	if log := os.Getenv("FAKEPI_LOG"); log != "" {
-		f, _ := os.OpenFile(log, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-		if f != nil {
-			fmt.Fprintf(f, "%s %s\n", sessID, strings.TrimSpace(string(line)))
-			f.Close()
-		}
-	}
-	// A refused prompt or steer is also listed in $FAKEPI_LOG.refused, so a
-	// test can tell it from words that were taken.
-	refuse := func(why string) {
+	// write adds the command to $FAKEPI_LOG+suffix.
+	write := func(suffix string) {
 		if log := os.Getenv("FAKEPI_LOG"); log != "" {
-			f, _ := os.OpenFile(log+".refused", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+			f, _ := os.OpenFile(log+suffix, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 			if f != nil {
 				fmt.Fprintf(f, "%s %s\n", sessID, strings.TrimSpace(string(line)))
 				f.Close()
 			}
 		}
+	}
+	// A test that sees a line in the log goes on at once, so a steer, a
+	// follow-up and a prompt are logged only once they are taken or refused.
+	logged := func() {
+		write("")
+		onLog()
+	}
+	// A refused prompt or steer is also listed in $FAKEPI_LOG.refused, so a
+	// test can tell it from words that were taken.
+	refuse := func(why string) {
+		write(".refused")
+		logged()
 		respond(id, typ, false, nil, why)
+	}
+	if typ != "prompt" && typ != "steer" && typ != "follow_up" {
+		logged()
 	}
 	switch typ {
 	case "prompt":
 		// rig-roll's extension command runs at once, also during a turn.
 		if ids, ok := strings.CutPrefix(msg, "/rigroll-end "); ok {
+			logged()
 			endCalls(strings.Fields(ids))
 			respond(id, typ, true, map[string]any{"disposition": "handled"}, "")
 			return
@@ -385,6 +394,7 @@ func command(line []byte) {
 			}
 			mu.Lock()
 			steering = append(steering, msg)
+			logged() // before the turn can read it
 			mu.Unlock()
 			respond(id, typ, true, map[string]any{"disposition": "queued"}, "")
 			return
@@ -393,12 +403,14 @@ func command(line []byte) {
 		streaming = true
 		abortCh = make(chan struct{})
 		mu.Unlock()
+		logged()
 		respond(id, typ, true, map[string]any{"disposition": "started"}, "")
 		go run(msg)
 	case "steer", "follow_up":
 		mu.Lock()
 		if streaming && !ending || settling {
 			steering = append(steering, msg)
+			logged()
 			mu.Unlock()
 			respond(id, typ, true, map[string]any{"disposition": "queued"}, "")
 			return
