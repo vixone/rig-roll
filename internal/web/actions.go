@@ -243,7 +243,7 @@ func init() {
 
 		// --- the Lead's older tools, kept as they are ---
 		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},
-		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started (its words and what it needs), or the title of a started one"},
+		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit an unstarted task (words, needs) or a started one's title"},
 		{Name: "task.stop_old", Tool: "task_stop", Say: "stop a task"},
 		{Name: "task.move_old", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line"},
 		// The owner's board moves a task to another lane by hand; the Lead's
@@ -267,13 +267,13 @@ func init() {
 		{Name: "team.pause", Tool: "team_pause", Verb: "pause", Route: "POST /api/f/{id}/pause", Say: "pause all work, only on the owner's word",
 			run: func(c *actCtx) (string, error) { return c.s.Hub.PauseTeam(c.f.ID, "the Lead", c.a.Until) },
 			did: func(c *actCtx) string { return "paused the work" }, Undo: "Resume goes on"},
-		{Name: "team.resume", Tool: "team_pause", Verb: "resume", Route: "POST /api/f/{id}/resume", Say: "resume paused work, only on the owner's word",
+		{Name: "team.resume", Tool: "team_pause", Verb: "resume", Route: "POST /api/f/{id}/resume", Say: "resume, only on the owner's word",
 			run: func(c *actCtx) (string, error) { return c.s.Hub.ResumeTeam(c.f.ID) },
 			did: func(c *actCtx) string { return "resumed the work" }},
 
 		// --- seats ---
 		{Name: "seat.set", Tool: "team_seat", Verb: "set", Route: "PATCH /api/f/{id}/members/{m}",
-			Say: "change a member's settings: model, thinking, fresh start, name, tools off, prompt sections",
+			Say: "set a member's model, thinking, fresh start, name, tools off, prompt sections",
 			run: func(c *actCtx) (string, error) {
 				if err := c.needTarget(); err != nil {
 					return "", err
@@ -306,7 +306,7 @@ func init() {
 			did: func(c *actCtx) string {
 				return "changed " + c.name() + "'s settings (" + strings.Join(patched(c), ", ") + ")"
 			}},
-		{Name: "seat.order", Tool: "team_seat", Verb: "order", Route: "PUT /api/f/{id}/members-order", Say: "change the order of the members' tabs",
+		{Name: "seat.order", Tool: "team_seat", Verb: "order", Route: "PUT /api/f/{id}/members-order", Say: "reorder the members' tabs",
 			run: func(c *actCtx) (string, error) {
 				if err := c.f.SetOrder(c.a.Order); err != nil {
 					return "", err
@@ -354,7 +354,7 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "compacted " + c.name() + "'s context" }},
 		{Name: "seat.scale", Tool: "team_seat", Verb: "scale", Route: "PUT /api/f/{id}/roles/{role}/scale", self: "scale yourself: the Lead always runs as exactly one",
-			Say: "fix how many copies a member runs, past its lowest and highest with anyway, or give it back to automatic",
+			Say: "fix a member's copies (anyway goes past lowest and highest), or back to automatic",
 			run: func(c *actCtx) (string, error) {
 				if err := c.needTarget(); err != nil {
 					return "", err
@@ -372,7 +372,7 @@ func init() {
 				return "gave " + c.name() + " back to automatic"
 			}, Undo: "Automatic on its tab gives it back"},
 		{Name: "seat.bounds", Tool: "team_seat", Verb: "bounds", Route: "PUT /api/f/{id}/roles/{role}/scale", self: "scale yourself: the Lead always runs as exactly one",
-			Say: "set a member's lowest and highest number of copies",
+			Say: "set a member's lowest and highest copies",
 			run: func(c *actCtx) (string, error) {
 				if err := c.needTarget(); err != nil {
 					return "", err
@@ -391,7 +391,7 @@ func init() {
 				}
 				return fmt.Sprintf("set %s's lowest to %d and highest to %d", c.name(), *c.a.Lowest, *c.a.Highest)
 			}, Undo: "Settings, Members sets them back"},
-		{Name: "seat.put_back", Tool: "team_seat", Verb: "put_back", Say: "put a removed seat back in the team, only when the owner asks",
+		{Name: "seat.put_back", Tool: "team_seat", Verb: "put_back", Say: "put a removed seat back, only when the owner asks",
 			run: func(c *actCtx) (string, error) {
 				if c.target() == "" {
 					return "", errors.New("Name the removed seat (member): its folder, as team_read lists it under removed.")
@@ -400,7 +400,7 @@ func init() {
 			},
 			did:  func(c *actCtx) string { return "put " + c.f.MemberName(factory.RetiredName(c.target())) + " back" },
 			Undo: "Remove this seat in Settings, Members"},
-		{Name: "seat.send_now", Tool: "team_seat", Verb: "send_now", Route: "POST /api/f/{id}/waiting/{wait}/now", Say: "give a waiting message to a copy now",
+		{Name: "seat.send_now", Tool: "team_seat", Verb: "send_now", Route: "POST /api/f/{id}/waiting/{wait}/now", Say: "give a waiting message out now",
 			run: func(c *actCtx) (string, error) {
 				if err := c.f.SendNow(c.a.Wait, c.a.Copy); err != nil {
 					return "", err
@@ -430,7 +430,7 @@ func init() {
 				}
 				return "started a new task: " + firstOf(c.a.Title, c.a.Text)
 			}},
-		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started (its words and what it needs), or the title of a started one",
+		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit an unstarted task (words, needs) or a started one's title",
 			run: func(c *actCtx) (string, error) {
 				return c.f.EditTaskWith(c.lead(), c.a.ID, factory.TaskEdit{Title: c.a.Title, Text: c.a.Text, Add: c.a.Add, Needs: c.a.Needs})
 			},
@@ -443,7 +443,7 @@ func init() {
 				return "Closed " + c.a.ID + ". Nothing was merged; its branch is kept.", nil
 			},
 			did: func(c *actCtx) string { return "closed " + c.a.ID }, Undo: "A stopped task goes back with Reopen; a closed one stays done"},
-		{Name: "task.reopen", Tool: "team_task", Verb: "reopen", Route: "POST /api/f/{id}/items/{item}/state", Say: "reopen a task and put it back in line",
+		{Name: "task.reopen", Tool: "team_task", Verb: "reopen", Route: "POST /api/f/{id}/items/{item}/state", Say: "reopen a task, back in line",
 			run: func(c *actCtx) (string, error) {
 				if err := c.f.SetItemStateBy(strings.TrimSpace(c.a.ID), "open", c.f.Named("the Lead"), c.reason()); err != nil {
 					return "", err
@@ -467,7 +467,7 @@ func init() {
 			did: func(c *actCtx) string {
 				return "moved " + c.a.ID + " " + strings.TrimSpace(c.a.Where+" "+c.a.Ref) + " in line"
 			}},
-		{Name: "task.recheck", Tool: "team_task", Verb: "recheck", Route: "POST /api/f/{id}/items/{item}/check", Say: "run the check on a task's branch again",
+		{Name: "task.recheck", Tool: "team_task", Verb: "recheck", Route: "POST /api/f/{id}/items/{item}/check", Say: "run a task branch's check again",
 			run: func(c *actCtx) (string, error) {
 				var err error
 				if c.back, err = c.f.Recheck(strings.TrimSpace(c.a.ID)); err != nil {
@@ -485,7 +485,7 @@ func init() {
 				return "ran the check again on " + c.a.ID
 			}},
 
-		{Name: "task.hand", Tool: "team_task", Verb: "hand", Say: "hand tasks or a goal to a linked team, when the owner asked for it",
+		{Name: "task.hand", Tool: "team_task", Verb: "hand", Say: "hand tasks or a goal to a linked team the owner asked for",
 			run: func(c *actCtx) (string, error) {
 				return c.s.Hub.Hand(c.f.ID, c.a.Team, c.handed(), c.a.Title, c.a.Text)
 			},
@@ -499,7 +499,7 @@ func init() {
 			did: func(c *actCtx) string { return "took back " + c.a.ID }},
 
 		// --- cards ---
-		{Name: "card.answer", Tool: "team_card", Verb: "answer", Route: "POST /api/f/{id}/decisions/{d}", Say: "answer any open card, whoever raised it",
+		{Name: "card.answer", Tool: "team_card", Verb: "answer", Route: "POST /api/f/{id}/decisions/{d}", Say: "answer any member's open card",
 			run: func(c *actCtx) (string, error) {
 				return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm, factory.PlanAnswer{Workers: c.a.Workers, Cap: c.a.Cap})
 			},
@@ -510,7 +510,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, check, small route, how often a retro comes, how many tasks are started at once, Scaling if asked",
+			Say: "change settings: name, team cap, idle wait, check, small route, retro rhythm, tasks at once, Scaling if asked",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -572,7 +572,7 @@ func init() {
 			}},
 		sendToAction,
 		{Name: "settings.lead_free", Tool: "team_settings", Verb: "lead_free", Route: "PATCH /api/f/{id}/config", Always: true,
-			Say: "change what the Lead may do without asking", Ask: "It is your choice what the Lead does without you.",
+			Say: "change what the Lead may do unasked", Ask: "It is your choice what the Lead does without you.",
 			run: func(c *actCtx) (string, error) {
 				for k := range c.a.LeadFree {
 					if a := askByKey(k); a == nil || a.Always {
@@ -582,9 +582,9 @@ func init() {
 				return c.s.patchConfigFor(c.f, factory.ConfigPatch{LeadFree: c.a.LeadFree})
 			},
 			did:  func(c *actCtx) string { return "changed what it may do without asking" },
-			want: func(c *actCtx) string { return "change what the Lead may do without asking" }},
+			want: func(c *actCtx) string { return "change what the Lead may do unasked" }},
 		{Name: "settings.model_fallback", Tool: "team_settings", Verb: "model_fallback", Route: "PATCH /api/f/{id}/config",
-			Say: "set the fallback of an Anthropic model with a usage limit of its own (Fable): model, fallback, percent of its limit to switch at, on",
+			Say: "set a limited Anthropic model's (Fable) fallback: model, fallback, percent to switch at, on",
 			run: func(c *actCtx) (string, error) {
 				if c.a.ModelFallback == nil || strings.TrimSpace(c.a.ModelFallback.Model) == "" {
 					return "", errors.New("Give modelFallback with model (provider/id), and fallback, percent or on.")
@@ -594,7 +594,7 @@ func init() {
 			did: func(c *actCtx) string {
 				return "changed the model fallback (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
 			}},
-		{Name: "settings.export", Tool: "team_settings", Verb: "export", Route: "POST /api/f/{id}/export", Say: "export the team's definition to a folder",
+		{Name: "settings.export", Tool: "team_settings", Verb: "export", Route: "POST /api/f/{id}/export", Say: "export the team to a folder",
 			run: func(c *actCtx) (string, error) {
 				if err := exportTo(c.f, c.a.Dir); err != nil {
 					return "", err
@@ -603,10 +603,10 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "exported the team to " + c.a.Dir }},
 		{Name: "settings.def_preview", Tool: "team_settings", Verb: "definition_preview", Route: "POST /api/f/{id}/definition/preview", Read: true,
-			Say: "show what updating the team's definition from its source folder would change",
+			Say: "show what an update from the team's source folder would change",
 			run: func(c *actCtx) (string, error) { return c.f.DefinitionPreview(c.a.Dir, c.a.Prompts) }},
 		{Name: "settings.def_update", Tool: "team_settings", Verb: "definition_update", Route: "POST /api/f/{id}/definition/update",
-			Say: "update the team's definition from its source folder", Ask: "It changes what each member can do.",
+			Say: "update the team from its source folder", Ask: "It changes what each member can do.",
 			Undo: "team_settings action definition_undo, or Undo the last update in Settings, Definition",
 			run:  func(c *actCtx) (string, error) { return c.f.DefinitionUpdate(c.a.Dir, c.a.Prompts) },
 			did: func(c *actCtx) string {
@@ -622,7 +622,7 @@ func init() {
 				return "update the team's definition from " + firstOf(c.a.Dir, "factory/")
 			}},
 		{Name: "settings.def_undo", Tool: "team_settings", Verb: "definition_undo", Route: "POST /api/f/{id}/definition/undo",
-			Say: "undo the last update of the team's definition", Undo: "update the team's definition again",
+			Say: "undo the last definition update", Undo: "update the team's definition again",
 			run: func(c *actCtx) (string, error) { return c.f.DefinitionUndo() },
 			did: func(c *actCtx) string { return "undid the last update of the team's definition" }},
 		{Name: "team.tidy_preview", Tool: "team_settings", Verb: "tidy_preview", Read: true, Say: "show what the next tidy-up removes and keeps",
@@ -633,7 +633,7 @@ func init() {
 				}
 				return tidyPreviewText(p), nil
 			}},
-		{Name: "team.tidy", Tool: "team_settings", Verb: "tidy", Route: "POST /api/f/{id}/tidy", Say: "tidy up now: remove what ended tasks left behind",
+		{Name: "team.tidy", Tool: "team_settings", Verb: "tidy", Route: "POST /api/f/{id}/tidy", Say: "remove what ended tasks left behind, now",
 			run: func(c *actCtx) (string, error) {
 				lines, err := c.f.TidyNow()
 				if err != nil {
@@ -643,18 +643,18 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "tidied up what ended tasks left behind" }},
 		{Name: "team.delete", Tool: "team_settings", Verb: "delete_team", Route: "DELETE /api/f/{id}",
-			Say: "remove the whole team from rig-roll (its files stay)", Ask: "It ends the team, the Lead included.",
+			Say: "remove the team from rig-roll (its files stay)", Ask: "It ends the team, the Lead included.",
 			run: func(c *actCtx) (string, error) {
 				id := c.f.ID
 				go c.s.Hub.Remove(id)
 				return "The team is being removed from rig-roll. Its files stay in the project.", nil
 			},
 			did:  func(c *actCtx) string { return "removed the team from rig-roll" },
-			want: func(c *actCtx) string { return "remove the whole team from rig-roll (its files stay)" }},
+			want: func(c *actCtx) string { return "remove the team from rig-roll (its files stay)" }},
 
 		// --- links to other teams ---
 		{Name: "hub.links.add", Key: factory.ActLinks, Tool: "team_links", Verb: "add", Route: "POST /api/links",
-			Say: "links to other teams: add, change and remove them, and answer their cards", Ask: "It reaches past this team.",
+			Say: "add, change and remove links to other teams, and answer their cards", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
 				from := firstOf(c.a.From, c.f.ID)
 				ask := c.a.Ask == nil || *c.a.Ask
@@ -690,7 +690,7 @@ func init() {
 				return "make the link " + c.a.Link + " ask first"
 			}},
 		{Name: "hub.links.prompt", Key: factory.ActLinks, Tool: "team_links", Verb: "prompt", Route: "PATCH /api/links/{link}",
-			Say: "change what a link tells the other team's Lead", Ask: "It reaches past this team.",
+			Say: "change what a link tells the other Lead", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
 				if err := c.s.Hub.SetLinkPrompt(c.a.Link, c.a.Prompt); err != nil {
 					return "", err
@@ -772,7 +772,7 @@ func init() {
 		skillPropose,
 
 		// --- what the owner sees ---
-		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, flow, settings",
+		{Name: "team.read", Tool: "team_read", Read: true, Say: "see as the owner does: seats, tasks, cards, holds, spend, flow, settings",
 			run: func(c *actCtx) (string, error) {
 				return c.s.teamRead(c.f, c.parent != nil, c.a.What, c.target(), c.a.Limit, c.a.Period)
 			}},

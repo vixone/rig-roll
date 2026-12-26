@@ -96,3 +96,20 @@ func TestPauseAndResumeATeamWithItsCrews(t *testing.T) {
 		t.Fatal(resp.StatusCode, string(b))
 	}
 }
+
+// Nothing starts during a pause, so the Copies window promises no new copy.
+func TestAPausedTeamPromisesNoNewCopy(t *testing.T) {
+	js := copiesJS(t) + `
+console.log(scaleStatus(seat({}), false, 1, true));
+console.log(scaleStatus(seat({ copies: [copy(1, 'T-2')] }), false, 2, true));
+S.fac.pause = { at: 'x', by: 'you' };
+S.scale.roles = [{ name: 'worker', waiting: 1 }];
+console.log(cls(draw(seat({})), 'scale-status')[0].kids.join(''));
+`
+	want := "None runs now. 1 task waits. Work is paused, so no copy starts.\n" +
+		"The one Worker is busy. 2 tasks wait. Work is paused, so no copy starts.\n" +
+		"None runs now. 1 task waits. Work is paused, so no copy starts."
+	if got := node(t, js); got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

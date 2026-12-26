@@ -17,12 +17,15 @@ func TestAQueuedMessageAtATurnsEndIsTakenOnce(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: first, Reply: "Done.", Until: gate.File})
 	old := toPiStep
 	t.Cleanup(func() { toPiStep = old })
-	ended := false
+	ended, settled := false, make(chan struct{})
 	toPiStep = func(m *Member, step, text string) {
+		if step == "left" {
+			close(settled) // Pi's turn is over; rig-roll waits for the send
+		}
 		if step == "checked" && text == words && !ended {
 			ended = true
 			gate.Open()
-			waitFor(t, "the turn over", func() bool { return !m.Busy() })
+			meetWithin(t, "the turn settled", settled)
 		}
 	}
 	f := open(t, project(t, buildOnly, "builder:implement"))
