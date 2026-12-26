@@ -227,7 +227,7 @@ func TestAMissingImpeccableIsSaidPlainly(t *testing.T) {
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
 	hello(t, f, "lead")
-	if a := piArgs(t, dir, "lead"); strings.Contains(a, "--skill") || !strings.Contains(a, "design") {
+	if a := piArgs(t, dir, "lead"); strings.Contains(a, "impeccable") || !strings.Contains(a, "design") {
 		t.Fatalf("the Lead's args: %s", a)
 	}
 	f.mu.Lock()
