@@ -177,16 +177,6 @@ func (f *Factory) applyCriteria(it *Item, next []string, reason string) string {
 		}
 	}
 
-	if r.Step == "work" {
-		// For the stage's next turn: after a question or a cut.
-		r.Notes = slices.DeleteFunc(slices.Clone(r.Notes), func(n string) bool { return strings.HasPrefix(n, criteriaNoteHead) })
-		s := f.stageOf(r.Stage)
-		m := (*Member)(nil)
-		if s != nil {
-			m = f.member(s.Worker)
-		}
-		r.Notes = append(r.Notes, criteriaNote(it, m != nil && m.Kind == "review"))
-	}
 	f.tellCriteria(it)
 
 	f.derive(it)
@@ -197,17 +187,23 @@ func (f *Factory) applyCriteria(it *Item, next []string, reason string) string {
 	return out
 }
 
-// criteriaNoteHead begins the words that give a member the new criteria.
-const criteriaNoteHead = "The criteria of this task were changed"
-
 func criteriaNote(it *Item, reviews bool) string {
 	n := len(it.Run.Changes)
-	s := fmt.Sprintf("%s (criteria version %d): %s. What counts as done is now:\n%s\nWork to these, not to the earlier ones.",
-		criteriaNoteHead, n, strings.TrimRight(it.Run.Changes[n-1].Reason, "."), criteriaList(it.Run.Criteria))
+	s := fmt.Sprintf("The criteria of this task were changed (criteria version %d): %s. What counts as done is now:\n%s\nWork to these, not to the earlier ones.",
+		n, strings.TrimRight(it.Run.Changes[n-1].Reason, "."), criteriaList(it.Run.Criteria))
 	if reviews {
 		s += fmt.Sprintf(" You are reviewing: judge each of these by its number, one line each (\"1: met – <why>\", \"not met\" or \"could not verify\"), and add the line \"JUDGED: criteria version %d\" before your VERDICT line. A verdict without that line does not count.", n)
 	}
 	return s
+}
+
+// sinceBrief ends a turn that carries on in the session of an older brief. It
+// is kept nowhere, so it never reaches a later stage.
+func sinceBrief(it *Item, m *Member) string {
+	if it.Run.BriefCriteria == len(it.Run.Changes) {
+		return ""
+	}
+	return "\n\n" + criteriaNote(it, m.Kind == "review")
 }
 
 // tellCriteria gives the new criteria to every member that holds the task, at
@@ -261,8 +257,6 @@ func (f *Factory) voidStale(it *Item, stage string, who string, notes []string) 
 	r.Visits[stage]--
 	r.Fresh = false
 	r.noAsk()
-	// The new brief has the criteria; a note on older ones would mislead.
-	notes = slices.DeleteFunc(slices.Clone(notes), func(n string) bool { return strings.HasPrefix(n, criteriaNoteHead) })
 	r.Notes = append(notes, r.Notes...)
 	it.Summary = "What counts as done changed. The review starts again."
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("What counts as done changed while %s reviewed, and its verdict does not say it judged the new criteria, so that review does not count. It starts again.", f.memberName(who)), At: now()})

@@ -895,9 +895,9 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		var prompt string
 		if r.CutOff {
-			prompt = f.carryOnPrompt(it, append(r.Notes, answers...))
+			prompt = f.carryOnPrompt(it, append(r.Notes, answers...)) + sinceBrief(it, m)
 		} else if asking && !it.reviewVoid() {
-			prompt = f.answersPrompt(it, stage, wi, answers)
+			prompt = f.answersPrompt(it, stage, wi, answers) + sinceBrief(it, m)
 		} else {
 			// Answers that came after the stage was cut go in its brief.
 			r.Notes = append(r.Notes, answers...)

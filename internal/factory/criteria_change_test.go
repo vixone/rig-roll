@@ -40,8 +40,13 @@ var newTwo = []string{"a.txt is there", "one full test run is enough"}
 // team to it, so that no card is answered on the way.
 func changeAuto(t *testing.T, f *Factory, id string) {
 	t.Helper()
+	changeTo(t, f, id, newTwo)
+}
+
+func changeTo(t *testing.T, f *Factory, id string, list []string) {
+	t.Helper()
 	f.mu.Lock()
-	it, next, err := f.checkCriteria(criteriaArgs{ID: id, Criteria: newTwo, Reason: "The owner cut it short."})
+	it, next, err := f.checkCriteria(criteriaArgs{ID: id, Criteria: list, Reason: "The owner cut it short."})
 	if err == nil {
 		f.applyCriteria(it, next, "The owner cut it short.")
 	}
@@ -190,6 +195,88 @@ func TestCriteriaChangedWhileTheLeadJudges(t *testing.T) {
 	wantJudgedNew(t, it)
 	if k := leadKinds(t, log); k["report"] != 2 || it.Run.SentBack != 0 {
 		t.Fatalf("Lead turns %v, sent back %d", k, it.Run.SentBack)
+	}
+}
+
+// wordsOfTheNote are only in the note to a member, not in a brief.
+const wordsOfTheNote = "criteria of this task were changed"
+
+// builtAgain waits for the send-back to the Builder and checks that its brief
+// carries no note from the stages before.
+func builtAgain(t *testing.T, log string) {
+	t.Helper()
+	builds := func() []string { return sentAs(log, "prompt", `Stage \"build\"`) }
+	waitFor(t, "the second build", func() bool { return len(builds()) == 2 })
+	if b := builds()[1]; strings.Contains(b, wordsOfTheNote) || strings.Contains(b, "You are reviewing") {
+		t.Fatalf("an old note reached the Builder: %s", b)
+	}
+}
+
+// The note to a Reviewer is not for the Builder it sends the work back to.
+func TestCriteriaNoteOfAReviewStaysThere(t *testing.T) {
+	turn := pitest.NewGate(t)
+	f, log := acceptRig(t,
+		pitest.Rule{Match: criteriaNoteMark, Reply: "1: not met – x\n2: met – y\nJUDGED: criteria version 1\nVERDICT: changes needed"},
+		pitest.Rule{Match: `Stage "review"`, Once: true, Reply: allMet,
+			Tools: []map[string]any{{"name": "bash", "args": map[string]any{}, "until": turn.File}}},
+		pitest.Rule{Match: `Stage "review"`, Reply: newMet},
+	)
+	f.Say("lead", "Make it", "")
+	waitFor(t, "the review", func() bool { return len(sentAs(log, "prompt", `Stage \"review\"`)) == 1 })
+	changeAuto(t, f, "T-1")
+	waitFor(t, "the reviewer to be told", func() bool { return len(sentAs(log, "steer", criteriaNoteMark)) == 1 })
+	turn.Open()
+	builtAgain(t, log)
+}
+
+// A note given in the last stage is gone once the stage is handed over, so a
+// later send-back does not call a replaced list the one that counts.
+func TestCriteriaNoteDoesNotWaitForALaterSendBack(t *testing.T) {
+	turn := pitest.NewGate(t)
+	f, log := acceptRig(t,
+		pitest.Rule{Match: criteriaNoteMark, Reply: newSeen},
+		pitest.Rule{Match: `Stage "review"`, Once: true, Reply: allMet,
+			Tools: []map[string]any{{"name": "bash", "args": map[string]any{}, "until": turn.File}}},
+		pitest.Rule{Match: `Stage "review"`, Reply: newMet},
+		pitest.Rule{Match: "Then judge each criterion", Once: true, Reply: "Report.\n1: met – a\n2: not met – b\nVERDICT: back build – 2"},
+		pitest.Rule{Match: "Then judge each criterion", Reply: "Report.\n1: met – a\n2: met – b\nVERDICT: accept"},
+	)
+	f.Say("lead", "Make it", "")
+	waitFor(t, "the review", func() bool { return len(sentAs(log, "prompt", `Stage \"review\"`)) == 1 })
+	changeAuto(t, f, "T-1")
+	waitFor(t, "the reviewer to be told", func() bool { return len(sentAs(log, "steer", criteriaNoteMark)) == 1 })
+	turn.Open()
+	mergeCardOf(t, f, "T-1")
+	changeTo(t, f, "T-1", []string{"a.txt is there", "no full test run is needed"})
+	builtAgain(t, log)
+}
+
+// A member that waits for an answer goes on in the same session, on a brief
+// with the old list, so the turn says the new one.
+func TestCriteriaChangedWhileTheStageWaitsForAnAnswer(t *testing.T) {
+	turn := pitest.NewGate(t)
+	f, log := acceptRig(t,
+		pitest.Rule{Match: "waited for your question", Reply: "Built it.", Write: &pitest.Write{Path: "a.txt", Text: "a\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Waiting.", Until: turn.File},
+		pitest.Rule{Match: `Stage "review"`, Reply: newMet},
+	)
+	autoOn(t, f)
+	f.Say("lead", "Make it", "")
+	waitFor(t, "the build", func() bool { return len(sentAs(log, "prompt", `Stage \"build\"`)) == 1 })
+	d := ask(t, f, "Which name?")
+	changeAuto(t, f, "T-1")
+	turn.Open()
+	waitFor(t, "the question to wait", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.items["T-1"].Run.Asking
+	})
+	if _, err := f.CardAnswer("lead", d, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the answer's turn", func() bool { return len(sentAs(log, "prompt", "waited for your question")) == 1 })
+	if p := sentAs(log, "prompt", "waited for your question")[0]; !strings.Contains(p, wordsOfTheNote) || !strings.Contains(p, newTwo[1]) {
+		t.Fatalf("the turn does not give the new criteria: %s", p)
 	}
 }
 
