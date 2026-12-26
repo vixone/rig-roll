@@ -24,8 +24,9 @@ import (
 // and works out the figure; the Lead gets the findings, never the code.
 
 var (
-	// lookMostLines is how many lines one look reads at most.
-	lookMostLines = 3000
+	// lookMostLines is how many lines one look reads at most: 2,000 cost $1.71
+	// on Opus 5.6 (rig-roll's own last 20 merged tasks).
+	lookMostLines = 2000
 	// lookLongest is how long one look may take.
 	lookLongest = 30 * time.Minute
 	lookTick    = time.Second
@@ -47,10 +48,10 @@ type junkLook struct {
 	Started     bool                `json:"started,omitempty"` // the session was asked
 	Done        bool                `json:"done,omitempty"`
 	Failed      string              `json:"failed,omitempty"`
-	Findings    []junkFinding       `json:"findings,omitempty"`
+	Findings    []lookFinding       `json:"findings,omitempty"`
 }
 
-type junkFinding struct {
+type lookFinding struct {
 	Type   string `json:"type"`
 	File   string `json:"file"`
 	Lines  string `json:"lines"`
@@ -252,7 +253,7 @@ func firstLines(file worktree.Standing, n int) worktree.Standing {
 // endLook keeps what a look came to: the findings of its reply, or why it
 // failed. The retro's turn then goes to the Lead.
 func (f *Factory) endLook(l *junkLook, reply, failed string) {
-	var found []junkFinding
+	var found []lookFinding
 	var notRead []string
 	if failed == "" && reply != "" {
 		var err error
@@ -290,12 +291,12 @@ func cleanName(s string) string {
 }
 
 // parseJunk reads the last json block of the look's reply that has findings.
-func parseJunk(reply string) (found []junkFinding, notRead []string, err error) {
+func parseJunk(reply string) (found []lookFinding, notRead []string, err error) {
 	parts := strings.Split(reply, "```json")
 	for i := len(parts) - 1; i > 0; i-- {
 		var a struct {
 			Findings []struct {
-				junkFinding
+				lookFinding
 				Lines json.RawMessage `json:"lines"` // "10-14", or one number
 			} `json:"findings"`
 			NotRead json.RawMessage `json:"notRead"`
@@ -304,8 +305,8 @@ func parseJunk(reply string) (found []junkFinding, notRead []string, err error) 
 			continue
 		}
 		for _, x := range a.Findings {
-			x.junkFinding.Lines = strings.Trim(string(x.Lines), `"`)
-			found = append(found, x.junkFinding)
+			x.lookFinding.Lines = strings.Trim(string(x.Lines), `"`)
+			found = append(found, x.lookFinding)
 		}
 		json.Unmarshal(a.NotRead, &notRead)
 		return found, notRead, nil
@@ -318,8 +319,8 @@ var rangeRE = regexp.MustCompile(`(\d+)(?:\s*[-–]\s*(\d+))?`)
 // keepFindings drops what has no proof, lies outside the lines the look was
 // given (less than half of it inside), or was judged "stays" before, and
 // notes the task that wrote each.
-func keepFindings(found []junkFinding, files []worktree.Standing, stays []stay) []junkFinding {
-	var out []junkFinding
+func keepFindings(found []lookFinding, files []worktree.Standing, stays []stay) []lookFinding {
+	var out []lookFinding
 	for _, x := range found {
 		x.File, x.Type = cleanName(x.File), strings.ToLower(oneLine(x.Type))
 		i := slices.IndexFunc(files, func(s worktree.Standing) bool { return s.File == x.File })
@@ -384,7 +385,7 @@ func (f *Factory) stays(dir string, files []worktree.Standing) []stay {
 		want := strings.Split(s.Text, "\n")
 		at := 0 // the line the text starts on now: the one nearest From
 		for i := 0; i+len(want) <= len(have); i++ {
-			if slices.Equal(have[i:i+len(want)], want) && (at == 0 || abs(i+1-s.From) < abs(at-s.From)) {
+			if slices.Equal(have[i:i+len(want)], want) && (at == 0 || max(i+1-s.From, s.From-i-1) < max(at-s.From, s.From-at)) {
 				at = i + 1
 			}
 		}
@@ -396,8 +397,6 @@ func (f *Factory) stays(dir string, files []worktree.Standing) []stay {
 	}
 	return out
 }
-
-func abs(n int) int { return max(n, -n) }
 
 // --- words ---
 
