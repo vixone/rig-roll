@@ -22,21 +22,31 @@ func newHub(t *testing.T, ids ...string) (*Hub, string) {
 			t.Fatal(err)
 		}
 	}
-	h, err := New(Options{Home: home})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	return h, home
+	return openHub(t, Options{Home: home}), home
 }
 
+// reopen opens the hub of home again, its teams not started.
 func reopen(t *testing.T, home string) *Hub {
 	t.Helper()
-	h, err := New(Options{Home: home})
+	return openHub(t, Options{Home: home})
+}
+
+// openHub opens a hub and closes it when the test ends.
+func openHub(t *testing.T, opt Options) *Hub {
+	t.Helper()
+	h, err := New(opt)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(h.Close)
+	return h
+}
+
+// startHub is openHub with the teams started.
+func startHub(t *testing.T, opt Options) *Hub {
+	t.Helper()
+	h := openHub(t, opt)
+	h.Start()
 	return h
 }
 

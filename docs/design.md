@@ -937,6 +937,24 @@ order).
   - Reason: on Dec 22 four finished tasks took a check of about 5.5 minutes
     each, one after another; now N tasks cost one check (measured with a
     10 s check: 44 s before, 13 s after).
+- **[default]** The check before a merge card holds the newest base
+  (T-377, `merged.go`). A task checked on its own there (no goal) first has
+  the base merged into its branch, whichever files the base changed, and the
+  check runs on that. With no check command set this merge is left out.
+  - A base with nothing the branch lacks: nothing is merged, and a check
+    already run on the branch is not run again.
+  - A clash: the task goes back to its Builder with the conflicting files
+    named. This holds past a clash already solved too.
+  - The check fails only because of the newer base: the task goes back to its
+    Builder, told that it failed with work merged meanwhile. rig-roll knows
+    this from the branch's pass before the merge, or else runs the check once
+    more on the branch without it. When it fails there too, the card shows
+    the failed check. Going back this way is no try to fix a clash. A base
+    broken by itself sends a task back once: with the base unmoved, the next
+    card shows the failed check.
+  - A base rig-roll could not merge in, with no one to send the task back to
+    (the tries are used up, say): the card warns that the check did not run
+    with it, so auto mode does not answer.
 - **[default]** A second check at the merge uses the newest base (T-135).
   It runs when the owner or the Lead asks for it on an open merge card,
   after a restart that cut the card's check short, and when the watchdog
@@ -954,9 +972,10 @@ order).
     or the watchdog's): rig-roll undoes the merge, the check runs on the
     branch as it is, and the task says that the result does not cover the
     newest base.
-  - A base that moves after a task's own check does not start another one:
-    a Yes merges, and the merged result is not checked. A shared check that
-    no longer fits the base is replaced before the merge, as above.
+  - A base that moves while the card waits for its Yes does not start
+    another check: a Yes merges, and the merged result is not checked. A
+    shared check that no longer fits the base is replaced before the merge,
+    as above.
 - A merge git refuses (T-130). A conflict goes back to the team (8.7), as
   before. Any other refusal (a git error, dirty files in the way, a lock,
   a checkout that is not a working tree) changes nothing and ends
@@ -2216,7 +2235,7 @@ that name is loaded in its place.
   merged. Reopen and a message on a stopped task do the same. On a task that
   a hand or the watchdog moved to the owner, Continue is the Yes of its card.
 - A finished task records how it ended (`Item.ended`: merged,
-  not-merged, nothing-built, listed (8.12), stopped, closed; `refused` only on tasks
+  not-merged, nothing-built, listed (8.13), stopped, closed; `refused` only on tasks
   from before T-130, when a merge git refused ended the task). The page says
   Merged in grey, and Not merged, Nothing built, Stopped or Closed in the warm
   colour.
@@ -2831,8 +2850,9 @@ Each point names its decision.
   - beside a stage whose worker has the role `review`: the review starts
     while the check waits or runs, and its brief says so (T-200,
     `internal/factory/reviewcheck.go`);
-  - when the run reaches its end, unless the branch has not moved since the
-    last check; tasks waiting to merge together share one check on the base
+  - when the run reaches its end: the base is merged into the branch first
+    (4.6, T-377), and the check runs unless the branch has not moved since the
+    last one; tasks waiting to merge together share one check on the base
     with all their branches merged in (4.6, T-126);
   - when the owner presses "Run the check again" on the card. This check
     and the next one bring the base into the branch first (4.6, T-135);
@@ -3116,11 +3136,12 @@ the same id), so rig-roll records the folder of each member's session
   task's worktree, and the Builder resolves it there. The worktree is kept
   until the fix ends and the task is merged or closed.
 - Clashes are looked for early (T-71, `clash.go`): at the start of every
-  stage, and before the merge card, rig-roll merges the base into the task's
-  branch when both changed the same files, uncommitted work counted. At the
-  start of a stage, the review among them, it does so too when the base is
-  50 commits ahead or its oldest commit the branch lacks is over 3 days old
-  (T-160). What is not committed is committed first, and if that fails there
+  stage, and at the merge step before a shared check, rig-roll merges the
+  base into the task's branch when both changed the same files, uncommitted
+  work counted. At the start of a stage, the review among them, it does so
+  too when the base is 50 commits ahead or its oldest commit the branch lacks
+  is over 3 days old (T-160). Before a task's own check for a merge card it
+  takes the base in whichever files changed (4.6, T-377). What is not committed is committed first, and if that fails there
   is no merge. A branch with no commits of its own only moves up. A clash
   goes to the Builder once; then the stage goes on from the hand-over it was
   due, with the notes that waited for it, such as the owner's words
@@ -3145,7 +3166,7 @@ the same id), so rig-roll records the folder of each member's session
   others, and goes back to its worker to take in the goal's branch only if it
   clashes with that. A failed check of a piece alone sends it back once with
   the output; the second time it goes to the Lead as a piece in trouble
-  (5.1; Continue allows one more round). A piece with no commits ends as nothing built (one that only listed junk code lands on its goal, 8.12). A fix piece
+  (5.1; Continue allows one more round). A piece with no commits ends as nothing built (one that only listed junk code lands on its goal, 8.13). A fix piece
   and a team without a check command run no check.
 - A marked piece (5.1) that changed only files it owns runs no check either,
   and does not stand in that line: it is merged as soon as it is finished,
@@ -3660,7 +3681,40 @@ cards through its own bot.
   Mac (Linux, Docker) rig-roll does nothing about sleep: the window offers
   no switch and says to keep the computer awake yourself.
 
-### 8.12 Cleaning up junk code (T-323)
+### 8.12 Pause and resume (T-331)
+
+The owner stops all work for a while, mostly ahead of an account's limit, and
+takes it up later.
+
+- **Who.** *Pause* on the team's page (no end, the reset of the 5-hour limit,
+  or a time), or the Lead's `team_pause`, on the owner's word only. It takes
+  the crews made for the team along; a crew made during a pause starts paused.
+  *Resume* on the team wakes the crews its pause held. A crew that was paused
+  on its own stays paused, and Resume on a crew wakes only that crew.
+- **What holds.** Each member finishes the command it is in and waits before
+  its next command or model call (the hold of a restart, `restarthold.go`).
+  No step, merge or check starts; a check under way finishes and its result is
+  kept, and a merge waits for Resume, also when its check ends in the pause.
+  No turn starts by itself: no look at long tasks, Backlog turn, retro,
+  schedule, card turn or handover note, and the watchdog of Merging does
+  nothing. New tasks are taken and wait.
+- **The Lead still answers the owner.** A turn of the Lead that the owner's
+  message waits behind is set aside and given again after Resume. A message to
+  any other member waits for Resume.
+- **Resume** goes on in the same session and folder. The paused time counts in
+  no work time and no visit, and the time limits of Merging start again. A task
+  stopped by hand before stays stopped. A scheduled time missed runs once.
+- **Saved** in the team's state (`pause`), so it survives a restart, a
+  rebuild, a rebuild called off and midnight. It is separate from the held
+  state of a restored team and from the drain of a rebuild.
+- **A named end** (`until`) is a time in the owner's zone, or `5h`: the reset
+  of the fullest 5-hour limit the team runs on. When rig-roll does not know
+  that, it refuses and asks for a time. At the end work goes on by itself and
+  the owner is told in one line, on the page and the phone.
+- **Shown** with since when and by whom, and *Resume* beside it: the team's
+  header, its card on the wall, `/status` and the phone's notice.
+
+### 8.13 Cleaning up junk code (T-323)
 
 One sentence to the Lead ("find the slop", "only the tests", "only what
 changed this month"), or the same words in a schedule, starts a clean-up as

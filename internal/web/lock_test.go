@@ -20,18 +20,15 @@ import (
 // server answers from before the teams are opened until after they closed.
 func hubOn(t *testing.T, home string) (*hub.Hub, *httptest.Server, func(path string) string) {
 	t.Helper()
-	ts := httptest.NewUnstartedServer(nil)
+	ts := listen()
 	host := ts.Listener.Addr().String()
 	h, err := hub.New(hub.Options{Home: home, Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"},
 		URL: "http://" + host, AgentKey: []byte("test key")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Hub: h, Token: "secret", Host: host}
-	ts.Config.Handler = s.Handler()
-	ts.Start()
-	t.Cleanup(func() { ts.Close(); h.Close() })
-	e := &env{t: t, ts: ts, host: host, hub: h, srv: s}
+	t.Cleanup(h.Close)
+	e := serveOn(t, ts, &Server{Hub: h, Token: "secret"})
 	return h, ts, func(path string) string {
 		_, b := e.do("GET", path, "", nil, nil)
 		return string(b)

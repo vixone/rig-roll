@@ -54,11 +54,7 @@ func twoFactories(t *testing.T, withGit bool, rules ...pitest.Rule) (*Hub, *fact
 		}
 	}
 	pitest.Use(t, rules...)
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	for _, name := range []string{"A", "B"} {
 		if _, err := h.Create(CreateRequest{Name: name, Project: defined(t, withGit)}); err != nil {
 			t.Fatal(err)
@@ -67,17 +63,7 @@ func twoFactories(t *testing.T, withGit bool, rules ...pitest.Rule) (*Hub, *fact
 	return h, h.Factory("a"), h.Factory("b")
 }
 
-func waitFor(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(25 * time.Second)
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("timed out waiting for %s", what)
-}
+var waitFor = pitest.Wait
 
 func item(t *testing.T, f *factory.Factory, id string) *factory.Item {
 	t.Helper()

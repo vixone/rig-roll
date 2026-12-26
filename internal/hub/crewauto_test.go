@@ -76,7 +76,7 @@ func TestACrewStartsOnAutoModeAndTakesWorkWithoutACard(t *testing.T) {
 func TestASwarmStartsOnAutoMode(t *testing.T) {
 	pitest.Use(t)
 	opt := swarmOptions(t.TempDir())
-	h := swarmHub(t, opt)
+	h := startHub(t, opt)
 	for tpl, auto := range map[string]bool{"swarm": true, "workers": false} {
 		p, err := h.Preview(CreateRequest{Template: tpl})
 		if err != nil || p.Auto != auto {
@@ -126,11 +126,7 @@ func TestAnOldCrewGetsTheAutoStartOnce(t *testing.T) {
 	restart := func() {
 		t.Helper()
 		h.Close()
-		if h, err = New(opt); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(h.Close)
-		h.Start()
+		h = startHub(t, opt)
 	}
 	check := func(what string, auto, ask bool) {
 		t.Helper()

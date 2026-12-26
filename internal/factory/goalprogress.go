@@ -148,6 +148,8 @@ func (f *Factory) standReason(goal *Item) (why string, card bool) {
 	switch {
 	case f.st.Held:
 		why = HeldSaid(f.ID)
+	case f.st.Pause != nil: // before the hold, which a pause opens too
+		why = strings.TrimSuffix(f.pauseLine(), ".")
 	case f.hold != nil || f.drain:
 		why = "rig-roll restarts soon, so nothing new starts there"
 	case f.goalStop(goal) != "":

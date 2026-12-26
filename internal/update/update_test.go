@@ -113,6 +113,10 @@ func TestFailedBuildReplacesNothing(t *testing.T) {
 	os.WriteFile(exe, []byte("old binary"), 0o755)
 	restarted := false
 	u := New(exe, filepath.Join(dir, "main.go"), func() { restarted = true })
+	u.Wait = func() bool {
+		t.Error("asked to wait for a failed build")
+		return true
+	}
 	if err := u.Rebuild(); err != nil {
 		t.Fatal(err)
 	}

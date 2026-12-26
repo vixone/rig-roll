@@ -8,66 +8,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun/pitest"
-	"rigroll/internal/update"
 )
 
 // T-273: a restart cuts no running command.
-
-// waitingUpdater builds at once and then waits as update.Updater does.
-type waitingUpdater struct {
-	mu    sync.Mutex
-	state string
-	calls int
-	newer int
-	wait  func() bool
-}
-
-func (u *waitingUpdater) Rebuild() error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.state == "waiting" || u.state == "restarting" {
-		return update.ErrBusy
-	}
-	u.calls++
-	u.state = "waiting"
-	wait := u.wait
-	go func() {
-		next := "idle"
-		if wait() {
-			next = "restarting"
-		}
-		u.mu.Lock()
-		u.state = next
-		u.mu.Unlock()
-	}()
-	return nil
-}
-
-func (u *waitingUpdater) Status() update.Status {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	st := u.state
-	if st == "" {
-		st = "idle"
-	}
-	return update.Status{State: st, Newer: u.newer, Head: "abc"}
-}
-
-func (u *waitingUpdater) State() string { return u.Status().State }
-func (u *waitingUpdater) count() int    { u.mu.Lock(); defer u.mu.Unlock(); return u.calls }
 
 // restartEnv is a server whose members can call it, and which can be
 // restarted on the same address and home.
 type restartEnv struct {
 	*env
-	u            *waitingUpdater
+	u            *fakeUpdater
 	cur          atomic.Pointer[http.Handler]
 	opt          hub.Options
 	clock        *clock
@@ -82,9 +37,10 @@ func startRestart(t *testing.T, limit time.Duration, rules ...pitest.Rule) *rest
 	log := pitest.Use(t, rules...)
 	r := &restartEnv{env: &env{t: t, log: log}, limit: limit, clock: &clock{t: time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)}}
 	r.selfDir, r.dir = r.project(), r.project()
-	ts := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+	ts := listen()
+	ts.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		(*r.cur.Load()).ServeHTTP(w, q)
-	}))
+	})
 	r.ts, r.host = ts, ts.Listener.Addr().String()
 	r.opt = hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"},
 		URL: "http://" + r.host, AgentKey: []byte("test key"), SelfSource: r.selfDir}
@@ -105,7 +61,7 @@ func (r *restartEnv) open() {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	r.u = &waitingUpdater{}
+	r.u = &fakeUpdater{head: "abc"}
 	s := &Server{Hub: h, Host: r.host, Token: "secret", Update: r.u, RebuildSettle: 200 * time.Millisecond, RebuildPoll: 20 * time.Millisecond,
 		RestartLimit: r.limit, SelfPoll: 50 * time.Millisecond, Now: r.clock.now}
 	r.u.wait = s.WaitForMembers

@@ -1,6 +1,6 @@
 package factory
 
-// A clean-up of junk code (design 8.12). The team finds, checks and fixes
+// A clean-up of junk code (design 8.13). The team finds, checks and fixes
 // with ordinary tasks, as the slop-check skill's clean-up.md says; rig-roll
 // keeps the list in .rig-roll/cleanup/ and holds its rules: a finding goes
 // only after someone who did not write it tried to prove it wrong, what stays
