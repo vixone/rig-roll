@@ -27,6 +27,13 @@ The one run on the fixed code failed `F/TestTheMembersNameStandsForTheCopyOnItsC
 it asked for a compaction before the turn had let go of its member (test;
 `006d4b3`).
 
+## Failed in a later run (after the review, on `afe08ff`)
+
+| Test | Cause | At fault | Done |
+|---|---|---|---|
+| `F/TestALongStageGetsOneLookForEachStretch`, `F/TestNoAnswerOrAWrongFormGoesOn` | They read a second look from the Lead's queue, but the running Lead loop can take it first. | Test | `d1e0e98`: they read the Lead's prompt. |
+| `W/TestFlowUsesTheSameCosts` | The sweep at start could take sessions written for tasks that are not there. | Test | `d1e0e98`: the test's team runs no sweep. |
+
 ## Found by searching
 
 ### A turn had to still run while the test looked or acted (test)
