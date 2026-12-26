@@ -129,7 +129,7 @@ Press *New factory* and describe the work. A builder agent proposes a team, or y
 - *Lead and workers*: a Lead and one Worker, two when tasks wait. Each Worker checks its own, and the Lead judges it.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
-- *Swarm crew*: a Lead, one to ten Workers and a Reviewer, for one big goal. See [A swarm crew](#a-swarm-crew).
+- *Swarm crew*: a Lead and one to ten Workers, for one big goal. See [A swarm crew](#a-swarm-crew).
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
 
@@ -188,7 +188,7 @@ The merge card shows the files the branch changed, with their diffs, and the res
 
 ### A swarm crew
 
-A swarm crew takes one big goal. Its Lead cuts it into pieces that do not edit the same files, up to ten Workers build the pieces side by side, and a Reviewer reads the whole result once. It has been tried only with a stand-in model, not yet with a real one.
+A swarm crew takes one big goal. Its Lead cuts it into pieces that do not edit the same files, up to ten Workers build the pieces side by side, and the Lead judges the finished goal. It has been tried only with a stand-in model, not yet with a real one.
 
 - **Make one.** *New factory*, the *Swarm crew* template, on a git project.
 - **What you send.** One goal in words, such as "add user accounts with sign up, sign in and password reset".

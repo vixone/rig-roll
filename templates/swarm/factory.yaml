@@ -11,10 +11,6 @@ blueprint:
     work:
       worker: worker
       prompt: Build your piece in the files it owns, run the tests of your part, and commit on the branch you are on.
-      to: review
-    review:
-      worker: reviewer
-      prompt: Read the whole goal once, as someone who did not build it, and say what is wrong or missing.
       to: end
 x-rig-roll:
   # A task is a goal: the Lead splits it into pieces and the owner answers one

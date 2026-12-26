@@ -472,7 +472,7 @@ func TestAMergeCardAfterAFailedEndShowsNoEarlierMarks(t *testing.T) {
 	r.answer(d, "other", "Add bad.txt.")
 	r.answer(r.card("goal"), "yes", "")
 	d = r.card("merge")
-	if len(d.Criteria) != 0 || r.goal().Report != "" || !strings.Contains(strings.Join(d.Evidence, "\n"), "Not reviewed") {
+	if len(d.Criteria) != 0 || r.goal().Report != "" || !strings.Contains(strings.Join(d.Evidence, "\n"), "No report") {
 		t.Errorf("criteria %+v, report %q, evidence %v", d.Criteria, r.goal().Report, d.Evidence)
 	}
 }
