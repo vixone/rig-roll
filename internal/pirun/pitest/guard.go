@@ -1,11 +1,13 @@
 package pitest
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // The guard keeps the run short as tests are added. After a run by copies
@@ -18,9 +20,12 @@ import (
 //
 // go test shows a package's output with -v or when the package fails, so
 // the names over the budget are seen then, and the limit is seen always.
+//
+// On GitHub the limit does not fail the run (judge).
 const (
 	budgetEnv     = "RIGROLL_TEST_BUDGET"
 	capEnv        = "RIGROLL_TEST_CAP"
+	summaryEnv    = "GITHUB_STEP_SUMMARY" // the file GitHub shows on a run's page
 	budgetSeconds = 3.0
 	capSeconds    = 20.0
 )
@@ -65,4 +70,30 @@ func guard(w io.Writer, ran map[string]float64, budget, limit float64) (ok bool)
 		fmt.Fprintf(w, "%s took %.1fs: no test may take longer than %gs (%s)\n", name, ran[name], limit, capEnv)
 	}
 	return len(over) == 0
+}
+
+// judge is guard for one run. With a summary file, which GitHub sets, a test
+// over the limit is added to it and does not fail the run: its computers are
+// shared, and a limit in seconds there fails by luck.
+func judge(w io.Writer, ran map[string]float64, budget, limit float64, summary string) (ok bool) {
+	if guard(w, ran, budget, limit) {
+		return true
+	}
+	if summary == "" {
+		return false
+	}
+	var over bytes.Buffer
+	guard(&over, ran, 0, limit)
+	f, err := os.OpenFile(summary, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		fmt.Fprintf(w, "%s: %v\n", summaryEnv, err)
+		return true
+	}
+	defer f.Close()
+	for _, line := range strings.SplitAfter(over.String(), "\n") {
+		if line != "" {
+			fmt.Fprint(f, "- "+line)
+		}
+	}
+	return true
 }

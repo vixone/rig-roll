@@ -109,7 +109,8 @@ func TestPromptStreamsAndSettles(t *testing.T) {
 }
 
 func TestSteerAndAbort(t *testing.T) {
-	pitest.Use(t, pitest.Rule{Match: "slow", Reply: "slow done", DelayMs: 300, Once: true}, pitest.Rule{Match: "forever", Reply: "never", DelayMs: 60000})
+	slow := pitest.NewGate(t) // held until the steer is in
+	pitest.Use(t, pitest.Rule{Match: "slow", Reply: "slow done", Until: slow.File, Once: true}, pitest.Rule{Match: "forever", Reply: "never", DelayMs: 60000})
 	c := newCollector()
 	p, err := Start(Config{Dir: t.TempDir()}, c.on)
 	if err != nil {
@@ -121,6 +122,7 @@ func TestSteerAndAbort(t *testing.T) {
 	if _, err := p.Call(ctx, map[string]any{"type": "steer", "message": "change course"}); err != nil {
 		t.Fatal(err)
 	}
+	slow.Open()
 	waitSettled(t, c)
 	got := c.texts()
 	if len(got) != 2 || got[1] != "Done: change course" {

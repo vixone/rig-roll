@@ -214,7 +214,8 @@ func TestADamagedTaskFileDoesNotDelayTheRetro(t *testing.T) {
 // while one is with the Lead.
 func TestRetroNowAndTheSetting(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, slowNote(1500, pitest.Rule{Match: retroMatch, Reply: retroReply("")})...)
+	rules, note := heldNote(t, pitest.Rule{Match: retroMatch, Reply: retroReply("")})
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	if n := f.Summary().RetroEvery; n != 20 {
 		t.Fatalf("the default is %d", n)
@@ -241,6 +242,7 @@ func TestRetroNowAndTheSetting(t *testing.T) {
 	}
 	f.PatchConfig(ConfigPatch{RetroEvery: ptr(5)})
 	f.retroDue()
+	note.Open()
 	retroEntries(t, f, 1)
 	if p := retroPrompts(t, log); len(p) != 1 {
 		t.Fatalf("%d retros", len(p))
@@ -260,7 +262,8 @@ func TestRetroNowAndTheSetting(t *testing.T) {
 // after it, also when a restart cut it.
 func TestTheRetroWaitsBehindEverythingElse(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, slowNote(1500, pitest.Rule{Match: retroMatch, Reply: retroReply("")}, pitest.Rule{Match: "a word from me", Reply: "Yes."})...)
+	rules, note := heldNote(t, pitest.Rule{Match: retroMatch, Reply: retroReply("")}, pitest.Rule{Match: "a word from me", Reply: "Yes."})
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	f.TellLead("slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
@@ -277,6 +280,7 @@ func TestTheRetroWaitsBehindEverythingElse(t *testing.T) {
 	if strings.Join(kinds, " ") != "note owner size retro" {
 		t.Fatalf("order %v", kinds)
 	}
+	note.Open()
 	retroEntries(t, f, 1)
 	prompts, _ := leadPrompts(t, log)
 	if at := indexOf(prompts, "· retro]"); at < indexOf(prompts, "· size]") || at < indexOf(prompts, "· owner]") {

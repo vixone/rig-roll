@@ -103,7 +103,8 @@ func TestNoSelfUpdateWithAutoModeOffOrNothingNew(t *testing.T) {
 
 func TestARebuildTheLeadSetIsLeftAlone(t *testing.T) {
 	u := &fakeUpdater{state: "restarting", head: "abc"}
-	e, _ := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 1200})
+	turn := pitest.NewGate(t)
+	e, _ := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
 	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
 	if code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{}); code != 200 {
@@ -116,6 +117,7 @@ func TestARebuildTheLeadSetIsLeftAlone(t *testing.T) {
 	if q := e.srv.pendingRebuild(); q != p || q.auto {
 		t.Fatalf("the Lead's rebuild was replaced: %+v", q)
 	}
+	turn.Open()
 	wait(t, "the Lead's rebuild", func() bool { return u.count() == 1 })
 	never(t, "a second build", 400*time.Millisecond, func() bool { return u.count() > 1 })
 	if b, _ := os.ReadFile(filepath.Join(e.hub.Home(), "rebuild-note.json")); strings.Contains(string(b), `"auto"`) {

@@ -11,7 +11,8 @@ import (
 )
 
 func TestOnlyTheFactoryOnRigRollsCheckoutCanRebuild(t *testing.T) {
-	log := pitest.Use(t, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 1500})
+	turn := pitest.NewGate(t) // never opened: the Builder is at work all through
+	log := pitest.Use(t, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	self, other := defined(t, true), defined(t, true)
 	h, err := New(Options{Home: t.TempDir(), SelfSource: self + string(filepath.Separator)})
 	if err != nil {

@@ -418,7 +418,8 @@ func TestAutoModeOnAndTheStartAskAboutTheBacklog(t *testing.T) {
 // dropped, counts as no stage, and comes after the rebuild was called off.
 func TestTheBacklogTurnAndARebuild(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
-	log := pitest.Use(t, slowNote(1200, pitest.Rule{Match: backlogMatch, Reply: "T-1: keep: not decided"})...)
+	rules, note := heldNote(t, pitest.Rule{Match: backlogMatch, Reply: "T-1: keep: not decided"})
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	autoOn(t, f)
 	f.TellLead("slow note")
@@ -429,6 +430,7 @@ func TestTheBacklogTurnAndARebuild(t *testing.T) {
 	if n := f.DrainStages(); n != 0 {
 		t.Fatalf("the rebuild waits for %d stages", n)
 	}
+	note.Open()
 	waitFor(t, "an empty queue", func() bool { return len(leadQueue(f)) == 0 && len(f.Busy()) == 0 })
 	if len(backlogPrompts(t, log)) != 0 || item(t, f, "T-1").Kept != nil {
 		t.Fatal("the Lead was asked during the drain")

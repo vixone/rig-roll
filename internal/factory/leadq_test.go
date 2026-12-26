@@ -114,20 +114,17 @@ func TestTwoTasksEachGetTheirOwnRouteChoice(t *testing.T) {
 	}
 }
 
-// slowNote keeps the Lead busy with one turn while the test lines up more.
-// heldNote is slowNote with a gate in place of the delay.
+// heldNote keeps the Lead busy with one turn, at a gate, while the test
+// lines up more.
 func heldNote(t *testing.T, more ...pitest.Rule) ([]pitest.Rule, pitest.Gate) {
 	note := pitest.NewGate(t)
 	return append([]pitest.Rule{{Match: "slow note", Reply: "Noted.", Until: note.File}}, more...), note
 }
 
-func slowNote(ms int, more ...pitest.Rule) []pitest.Rule {
-	return append([]pitest.Rule{{Match: "slow note", Reply: "Noted.", DelayMs: ms}}, more...)
-}
-
 func TestOwnerMessageGoesAheadOfTaskTurns(t *testing.T) {
 	dir := project(t, twoWays, "builder:implement", "builder2:implement")
-	log := pitest.Use(t, slowNote(1500)...)
+	rules, note := heldNote(t)
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	f.TellLead("slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
@@ -157,6 +154,7 @@ func TestOwnerMessageGoesAheadOfTaskTurns(t *testing.T) {
 	if s := f.Summary().LeadLine; s != "3 waiting on Lead: your message, "+a+" size, "+z+" size" {
 		t.Fatalf("lead line %q", s)
 	}
+	note.Open()
 	waitFor(t, "the size turns done", func() bool {
 		p, _ := leadPrompts(t, log)
 		return indexOf(p, "· size]\n\n# T-1") >= 0 && indexOf(p, "· size]\n\n# T-2") >= 0
@@ -254,7 +252,8 @@ func TestOldStateWithoutLeadQueueLoads(t *testing.T) {
 
 func TestStoppingATaskDropsItsLeadTurns(t *testing.T) {
 	dir := project(t, twoWays, "builder:implement", "builder2:implement")
-	log := pitest.Use(t, slowNote(1200)...)
+	rules, note := heldNote(t)
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	f.TellLead("slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
@@ -269,6 +268,7 @@ func TestStoppingATaskDropsItsLeadTurns(t *testing.T) {
 			t.Fatalf("T-1's turn stayed: %+v", leadQueue(f))
 		}
 	}
+	note.Open()
 	waitFor(t, "T-2's size turn", func() bool { p, _ := leadPrompts(t, log); return indexOf(p, "· size]\n\n# T-2") >= 0 })
 	if p, _ := leadPrompts(t, log); indexOf(p, "# T-1") >= 0 {
 		t.Fatalf("T-1 reached the Lead after its stop: %q", p)
@@ -282,12 +282,14 @@ func TestStoppingATaskDropsItsLeadTurns(t *testing.T) {
 // turn still arrives.
 func TestFreshStartBetweenLeadTurns(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, slowNote(600, pitest.Rule{Match: "fresh session", Reply: "Handover: nothing open."})...)
+	rules, note := heldNote(t, pitest.Rule{Match: "fresh session", Reply: "Handover: nothing open."})
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	setHandover(t, f, 1500)
 	f.TellLead("first note, slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
 	f.TellLead("second note")
+	note.Open()
 	waitFor(t, "the second note", func() bool { p, _ := leadPrompts(t, log); return indexOf(p, "second note") >= 0 })
 	prompts, _ := leadPrompts(t, log)
 	first, fresh, second := indexOf(prompts, "first note"), indexOf(prompts, "fresh session"), indexOf(prompts, "second note")

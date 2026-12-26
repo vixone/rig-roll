@@ -9,15 +9,22 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
+// asking is where the asking turns of askRig wait: ask lets one end once it
+// has asked, however slow the computer is.
+var asking pitest.Gate
+
 // askRig opens a build and review team in auto mode whose Builder ends its
-// first turn, after ms, on words that are no hand-over; the turn that
-// brings the answer builds. more rules go first.
-func askRig(t *testing.T, ms int, more ...pitest.Rule) (*Factory, string, string) {
+// first turn, once it has asked, on words that are no hand-over; the turn
+// that brings the answer builds, unless the answer is "One.", which it waits
+// on again. more rules go first.
+func askRig(t *testing.T, more ...pitest.Rule) (*Factory, string, string) {
 	t.Helper()
+	asking = pitest.NewGate(t)
 	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
 	log := pitest.Use(t, append(more,
+		pitest.Rule{Match: "One.", Reply: "Waiting again.", Until: asking.File},
 		pitest.Rule{Match: "waited for your question", Reply: "Built it after the answer.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Waiting for the answer.", DelayMs: ms},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Waiting for the answer.", Until: asking.File},
 		pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})...)
 	f := open(t, dir)
 	autoOn(t, f)
@@ -49,6 +56,7 @@ func ask(t *testing.T, f *Factory, q string) string {
 	if !strings.Contains(out, "starts your next turn in this stage") {
 		t.Fatalf("the member is told %q", out)
 	}
+	asking.Next()
 	return askCard(t, f, "T-1").ID
 }
 
@@ -134,7 +142,7 @@ func notHeld(t *testing.T, f *Factory) {
 // Criterion 1 and 4: ask, end the turn, wait, answer, second turn. The
 // waiting is named on the task's line and is no working time.
 func TestAStageWaitsForItsQuestionsAnswer(t *testing.T) {
-	f, log, _ := askRig(t, 300)
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	if s := placeOf(f, "T-1"); s.Phase != PhaseWaitsLead || s.Place != "Waits for the Lead" {
@@ -173,7 +181,7 @@ func TestAStageWaitsForItsQuestionsAnswer(t *testing.T) {
 
 // A question in the second turn waits the same way.
 func TestASecondQuestionWaitsToo(t *testing.T) {
-	f, log, _ := askRig(t, 300, pitest.Rule{Match: "One.", Reply: "Waiting again.", DelayMs: 500})
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	f.CardAnswer("lead", d, "other", "One.")
@@ -194,7 +202,7 @@ func TestAnAnswerBeforeTheTurnEndsStartsTheNextTurn(t *testing.T) {
 	for name, reply := range map[string]string{"with words": "Waiting for the answer.", "without a word": ""} {
 		t.Run(name, func(t *testing.T) {
 			turn := pitest.NewGate(t)
-			f, log, _ := askRig(t, 0, pitest.Rule{Match: `Stage "build"`, Reply: reply, Until: turn.File})
+			f, log, _ := askRig(t, pitest.Rule{Match: `Stage "build"`, Reply: reply, Until: turn.File})
 			d := buildAsks(t, f, log)
 			if _, err := f.CardAnswer("lead", d, "yes", ""); err != nil {
 				t.Fatal(err)
@@ -208,7 +216,7 @@ func TestAnAnswerBeforeTheTurnEndsStartsTheNextTurn(t *testing.T) {
 
 // Criterion 3, the card is withdrawn: the stage goes on and says so.
 func TestAWithdrawnQuestionLetsTheStageGoOn(t *testing.T) {
-	f, log, _ := askRig(t, 200)
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	f.mu.Lock()
@@ -227,7 +235,7 @@ func TestAWithdrawnQuestionLetsTheStageGoOn(t *testing.T) {
 // The task is stopped while it waits: the copy is free, and Reopen starts
 // the stage again, once.
 func TestStoppingATaskThatWaitsForAnAnswer(t *testing.T) {
-	f, log, _ := askRig(t, 200)
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	if err := f.stopTask("T-1", "you", ""); err != nil {
@@ -238,6 +246,7 @@ func TestStoppingATaskThatWaitsForAnAnswer(t *testing.T) {
 	if it.Lane != LaneStopped || it.Run.Asking || pending(it) != nil || briefs(t, log, "review") != 0 {
 		t.Fatalf("lane %s, asking %v, card %v", it.Lane, it.Run.Asking, pending(it))
 	}
+	asking.Open() // the stage that starts again asks nothing
 	if err := f.SetItemState("T-1", "open"); err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +259,8 @@ func TestStoppingATaskThatWaitsForAnAnswer(t *testing.T) {
 // The task is moved by hand while it waits: the copy is free, the review
 // starts once, and the late answer starts no build.
 func TestMovingATaskThatWaitsForAnAnswer(t *testing.T) {
-	f, log, _ := askRig(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	f, log, _ := askRig(t, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	hand(t, f, "T-1", LaneReviewing, HandMove{})
@@ -266,6 +276,7 @@ func TestMovingATaskThatWaitsForAnAnswer(t *testing.T) {
 	if _, err := f.CardAnswer("lead", d, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
+	review.Open()
 	waitFor(t, "the merge", func() bool { return item(t, f, "T-1").Run.Step == "merge" || item(t, f, "T-1").State == "done" })
 	if b, r, a := briefs(t, log, "build"), briefs(t, log, "review"), promptsWith(t, log, "waited for your question"); b != 1 || r != 1 || a != 0 {
 		t.Fatalf("%d build briefs, %d review briefs, %d answer turns", b, r, a)
@@ -301,7 +312,7 @@ func TestAnAnswerAfterACutStageIsInTheNextBrief(t *testing.T) {
 // The Lead passes the card to the owner: the task still waits, in the
 // owner's words, and his answer starts the turn.
 func TestTheOwnerTakesOverAStagesQuestion(t *testing.T) {
-	f, log, _ := askRig(t, 200)
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	if _, err := f.CardAnswer("lead", d, "owner", "It is your name."); err != nil {
@@ -329,7 +340,7 @@ func TestTheOwnerTakesOverAStagesQuestion(t *testing.T) {
 
 // The owner answers a card the Lead holds.
 func TestTheOwnerAnswersAQuestionTheLeadHolds(t *testing.T) {
-	f, log, _ := askRig(t, 200)
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	if err := f.Answer(d, "yes", ""); err != nil {
@@ -342,7 +353,7 @@ func TestTheOwnerAnswersAQuestionTheLeadHolds(t *testing.T) {
 // A restart while the question is open: the task waits again with its card
 // and no copy, and the answer starts the turn; no second brief is sent.
 func TestARestartWhileAStageWaitsForAnAnswer(t *testing.T) {
-	f, log, dir := askRig(t, 200)
+	f, log, dir := askRig(t)
 	d := buildAsks(t, f, log)
 	words := "Waiting for the Lead's answer on " + d + "."
 	waitsOn(t, f, words)
@@ -367,7 +378,8 @@ func TestARestartWhileAStageWaitsForAnAnswer(t *testing.T) {
 // A restart that cuts the asking turn itself: the stage waits for the
 // answer, and is not briefed a second time.
 func TestARestartInTheAskingTurn(t *testing.T) {
-	f, log, dir := askRig(t, 15000)
+	cut := pitest.NewGate(t) // never opened: the restart cuts the turn
+	f, log, dir := askRig(t, pitest.Rule{Match: `Stage "build"`, Reply: "Waiting for the answer.", Until: cut.File})
 	d := buildAsks(t, f, log)
 	f.Close()
 	f = open(t, dir)
@@ -382,7 +394,7 @@ func TestARestartInTheAskingTurn(t *testing.T) {
 // A rebuild does not wait for the answer: the task parks without its copy,
 // says what it waits for, and goes on after the drain.
 func TestADrainWhileAStageWaitsForAnAnswer(t *testing.T) {
-	f, log, _ := askRig(t, 200)
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	words := "Waiting for the Lead's answer on " + d + "."
 	waitsOn(t, f, words)
@@ -403,9 +415,10 @@ func TestADrainWhileAStageWaitsForAnAnswer(t *testing.T) {
 // A question the Lead asks in a stage of its own waits for the owner.
 func TestALeadsStageWaitsForItsQuestion(t *testing.T) {
 	dir := project(t, "  start:\n    to: decide\n  stages:\n    decide:\n      worker: lead\n      prompt: Decide it.\n      to: end\n")
+	turn := pitest.NewGate(t)
 	pitest.Use(t,
 		pitest.Rule{Match: "waited for your question", Reply: "Decided after the answer."},
-		pitest.Rule{Match: `Stage "decide"`, Reply: "Asked.", DelayMs: 500})
+		pitest.Rule{Match: `Stage "decide"`, Reply: "Asked.", Until: turn.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the stage's turn", func() bool {
@@ -416,6 +429,7 @@ func TestALeadsStageWaitsForItsQuestion(t *testing.T) {
 	if _, err := f.AskOwner("lead", "Which?", nil, "T-1"); err != nil {
 		t.Fatal(err)
 	}
+	turn.Open()
 	d := askCard(t, f, "T-1").ID
 	waitsOn(t, f, "Waiting for your answer on "+d+".")
 	if err := f.Answer(d, "yes", ""); err != nil {
@@ -455,7 +469,7 @@ func freshAnswer(t *testing.T, log, line, brief string) {
 // fresh session, which gets the stage's brief along. A second answer in the
 // same session does not bring it again.
 func TestAnAnswerInAFreshSessionBringsTheBrief(t *testing.T) {
-	f, log, _ := askRig(t, 200, pitest.Rule{Match: "One.", Reply: "Waiting again.", DelayMs: 500})
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	m := f.Member(item(t, f, "T-1").Run.Members["builder"])
@@ -478,7 +492,7 @@ func TestAnAnswerInAFreshSessionBringsTheBrief(t *testing.T) {
 
 // The owner starts the waiting member fresh by hand.
 func TestAMemberStartedFreshWhileItWaitsGetsTheBrief(t *testing.T) {
-	f, log, _ := askRig(t, 200)
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	if err := f.Member(item(t, f, "T-1").Run.Members["builder"]).Fresh("you asked for it"); err != nil {
@@ -492,9 +506,10 @@ func TestAMemberStartedFreshWhileItWaitsGetsTheBrief(t *testing.T) {
 // The Lead's session starts fresh in idle time while its stage waits.
 func TestTheLeadStartedFreshWhileItsStageWaitsGetsTheBrief(t *testing.T) {
 	dir := project(t, "  start:\n    to: decide\n  stages:\n    decide:\n      worker: lead\n      prompt: Decide it.\n      to: end\n")
+	turn := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: "waited for your question", Reply: "Decided after the answer."},
-		pitest.Rule{Match: `Stage "decide"`, Reply: "Asked.", DelayMs: 500})
+		pitest.Rule{Match: `Stage "decide"`, Reply: "Asked.", Until: turn.File})
 	f := open(t, dir)
 	setHandover(t, f, 1500)
 	f.Say("lead", "Make alpha", "")
@@ -506,6 +521,7 @@ func TestTheLeadStartedFreshWhileItsStageWaitsGetsTheBrief(t *testing.T) {
 	if _, err := f.AskOwner("lead", "Which?", nil, "T-1"); err != nil {
 		t.Fatal(err)
 	}
+	turn.Open()
 	d := askCard(t, f, "T-1").ID
 	waitsOn(t, f, "Waiting for your answer on "+d+".")
 	before := item(t, f, "T-1").Run.BriefIn
@@ -529,7 +545,7 @@ func TestTheLeadStartedFreshWhileItsStageWaitsGetsTheBrief(t *testing.T) {
 // Auto mode is switched off while a stage waits: the line names the card
 // and the owner at once.
 func TestAutoModeOffWhileAStageWaitsForTheLead(t *testing.T) {
-	f, log, _ := askRig(t, 200)
+	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
 	off := false
