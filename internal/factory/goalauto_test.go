@@ -18,13 +18,6 @@ func everyBuildHeld(t *testing.T) pitest.Rule {
 	return pitest.Rule{Match: "of goal T-1", Reply: "Built.", Until: pitest.NewGate(t).File}
 }
 
-func autoSwitch(t *testing.T, f *Factory, on bool) {
-	t.Helper()
-	if err := f.PatchConfig(ConfigPatch{Auto: &on}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // startedByItself waits until auto mode answered the goal's plan card and the
 // pieces are tasks, and returns the card.
 func startedByItself(t *testing.T, f *Factory) *Decision {
@@ -41,7 +34,7 @@ func TestInAutoModeAGoalStartsByItselfAndCanBeStopped(t *testing.T) {
 	g, rule := splitGate(t)
 	pitest.Use(t, rule, everyBuildHeld(t))
 	f := open(t, goalProject(t))
-	autoSwitch(t, f, true)
+	setAuto(t, f, true)
 	f.Say("lead", "Build the whole thing", "")
 	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	said, err := f.GoalSplit("lead", "", []Piece{pc(1), pc(2), pc(3, "p1")})
@@ -91,7 +84,7 @@ func TestAutoModeSwitchedOnStartsAnOpenPlanCard(t *testing.T) {
 			on := true
 			switch way {
 			case "settings":
-				autoSwitch(t, f, true)
+				setAuto(t, f, true)
 			case "reload":
 				if err := ofs.SetSwitches(DefDir(dir), nil, &on); err != nil {
 					t.Fatal(err)
@@ -119,7 +112,7 @@ func TestAHandedGoalDoesNotStartByItself(t *testing.T) {
 	f.mu.Lock()
 	f.items["T-1"].Origin = &Origin{Factory: "a", Task: "T-9", Handed: true}
 	f.mu.Unlock()
-	autoSwitch(t, f, true)
+	setAuto(t, f, true)
 	if d := pending(item(t, f, "T-1")); d == nil || d.Kind != "plan" {
 		t.Fatalf("the plan card of a handed goal was answered: %+v", lastKind(item(t, f, "T-1"), "plan"))
 	}
@@ -129,7 +122,7 @@ func TestInAutoModeTheDailyLimitStillHoldsAGoal(t *testing.T) {
 	g, rule := splitGate(t)
 	pitest.Use(t, rule)
 	f := open(t, goalProject(t))
-	autoSwitch(t, f, true)
+	setAuto(t, f, true)
 	f.Say("lead", "Build the whole thing", "")
 	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	one := 1.0
@@ -269,7 +262,7 @@ func TestAMessageOnTheGoalCountsAsItsWords(t *testing.T) {
 	g, rule := splitGate(t)
 	pitest.Use(t, rule, everyBuildHeld(t))
 	f := open(t, goalProject(t))
-	autoSwitch(t, f, true)
+	setAuto(t, f, true)
 	f.Say("lead", "Build the whole thing", "")
 	waitFor(t, "the split turn", func() bool { return leadRunning(f, "split") })
 	if _, err := f.Say("lead", "Cap it at $20.", "T-1"); err != nil {
@@ -298,7 +291,7 @@ func TestInAutoModeASpentOrStuckGoalStillAsks(t *testing.T) {
 	t.Run("cap", func(t *testing.T) {
 		g, rules := costly(t, 1.5, 0)
 		r := cappedGoal(t, 1, 2, rules, 1, pc(1), pc(2))
-		autoSwitch(t, r.f, true)
+		setAuto(t, r.f, true)
 		r.waitSaid("Add p1 part", 1)
 		g[0].Open()
 		stillAsks(t, r, "cap")
@@ -307,7 +300,7 @@ func TestInAutoModeASpentOrStuckGoalStillAsks(t *testing.T) {
 		gate := filepath.Join(t.TempDir(), "gate")
 		rules, pieces := eight(3, gate)
 		r, _ := troubled(t, "true", rules, pieces...)
-		autoSwitch(t, r.f, true)
+		setAuto(t, r.f, true)
 		for _, n := range []string{"1", "2", "3"} {
 			openGate(t, gate+n)
 		}
@@ -320,7 +313,7 @@ func TestInAutoModeASpentOrStuckGoalStillAsks(t *testing.T) {
 			{Match: "Fix the end of", Reply: "No idea."},
 		}, parts(1, g.File)...)
 		r := startGoal(t, goalsBlueprint, "test ! -f bad.txt", rules, pc(1))
-		autoSwitch(t, r.f, true)
+		setAuto(t, r.f, true)
 		r.onMain("bad.txt", "bad\n")
 		g.Open()
 		stillAsks(t, r, "goal")
