@@ -183,6 +183,7 @@ const S = { view: 'factory', m: 'lead', open: {}, centreShown: '', fac: { items:
 function h() { return {}; } function behind() {} function viewFactory() {} function viewHome() {} function viewLinking() {}
 function keepChosen(f) { f(); } function keepFocus(f) { f(); } function morph() {} function fitBoxes() {} function planPlace() {} function anAfter() {}
 function promptKeep() { return false; } function showColumns() {} function loadItem() {} function syncAddress() {} function pref() {}
+function viewNotices() { return null; } function sawCard() {}
 function curOpenId() { return S.open[S.m]; } function render() { draw(); }
 let queued;
 for (const id of ['T-1', 'T-2', 'T-1', 'T-3']) { openItem('lead', id); console.log(id + ' ' + ce.scrollTop); ce.scrollTop = 700; }
