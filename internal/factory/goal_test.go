@@ -96,8 +96,6 @@ func TestOneLeadTurnFilesTwentyPiecesAndNothingStartsBeforeYes(t *testing.T) {
 	g, rule := splitGate(t)
 	log := pitest.Use(t, rule)
 	f := open(t, dir)
-	auto := true
-	f.PatchConfig(ConfigPatch{Auto: &auto})
 	var pieces []Piece
 	for i := 1; i <= 20; i++ {
 		pieces = append(pieces, pc(i))
@@ -108,7 +106,7 @@ func TestOneLeadTurnFilesTwentyPiecesAndNothingStartsBeforeYes(t *testing.T) {
 		t.Fatalf("plan numbers %+v", d.Plan)
 	}
 	if d.To != "" {
-		t.Errorf("the card is held for %q in auto mode", d.To)
+		t.Errorf("the card is held for %q", d.To)
 	}
 	all := d.Question + "\n" + strings.Join(d.Evidence, "\n")
 	for _, want := range []string{"20 pieces", "6 workers", "$100", "p20", "Add p20 part", "p20.txt holds a line", "Write p7.txt"} {

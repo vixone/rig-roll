@@ -364,6 +364,7 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 		case err != nil:
 			trouble("Could not read the work of " + theirs + ": " + err.Error())
 		default:
+			from.GoalMoved(id, a.Key, t.Goal, true)
 			from.SetAway(id, a.Key, func(x *factory.Away) { x.Status, x.Trouble, x.Told = factory.AwayReturning, "", "" })
 		}
 	case t.Ended == factory.EndNothingBuilt:
@@ -375,17 +376,42 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 	case to.Held():
 		trouble(theirs + " is held. " + factory.HeldSaid(a.Team))
 	default:
-		where := t.LaneName
+		card := ""
 		if t.Asks {
-			where = "a card there waits for your answer"
+			card = "a card there waits for your answer"
 		} else if t.AsksUp {
-			where = "a card there waits on your Lead"
+			card = "a card there waits on your Lead"
 			if from.PassedOn(to.ID) {
-				where = "a card there waits for your answer"
+				card = "a card there waits for your answer"
 			}
 		}
+		where := goalWords(t, card)
+		from.GoalMoved(id, a.Key, t.Goal, false)
 		from.SetAway(id, a.Key, func(x *factory.Away) { x.Where, x.Trouble, x.Told = where, "", "" })
 	}
+}
+
+// goalWords is where a task stands in the team that has it: its lane or the
+// card that waits there, and for a goal how far it is.
+func goalWords(t factory.Theirs, card string) string {
+	g := t.Goal
+	switch {
+	case g == nil && card == "":
+		return t.LaneName
+	case g == nil:
+		return card
+	}
+	words := g.Words
+	if card == "" && g.Card {
+		card = "a card there waits for an answer"
+	}
+	if card != "" {
+		words += ", " + card
+	}
+	if g.Why != "" {
+		words += ". " + strings.TrimSuffix(g.Why, ".")
+	}
+	return words
 }
 
 // handReturn fetches their branch and lets the task go on here.
