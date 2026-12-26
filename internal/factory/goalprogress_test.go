@@ -162,11 +162,12 @@ func TestAReasonToStandIsNoStandstill(t *testing.T) {
 		why       string
 		card      bool
 	}{
-		"pause":     {func(f *Factory, g, p *Item) { g.Decisions = ask() }, func(f *Factory, g, p *Item) { g.Decisions = nil }, "", true},
-		"hold":      {func(f *Factory, g, p *Item) { f.drain = true }, func(f *Factory, g, p *Item) { f.drain = false }, "restarts soon", false},
-		"held team": {func(f *Factory, g, p *Item) { f.st.Held = true }, func(f *Factory, g, p *Item) { f.st.Held = false }, "is held", false},
-		"limit":     {func(f *Factory, g, p *Item) { g.Goal.Cap, g.GoalSpent = 1, 2 }, func(f *Factory, g, p *Item) { g.Goal.Cap = 0 }, "held at its spending cap", false},
-		"card":      {func(f *Factory, g, p *Item) { p.Decisions = ask() }, func(f *Factory, g, p *Item) { p.Decisions = nil }, "", true},
+		"pause":       {func(f *Factory, g, p *Item) { g.Decisions = ask() }, func(f *Factory, g, p *Item) { g.Decisions = nil }, "", true},
+		"hold":        {func(f *Factory, g, p *Item) { f.drain = true }, func(f *Factory, g, p *Item) { f.drain = false }, "restarts soon", false},
+		"held team":   {func(f *Factory, g, p *Item) { f.st.Held = true }, func(f *Factory, g, p *Item) { f.st.Held = false }, "is held", false},
+		"paused team": {func(f *Factory, g, p *Item) { f.st.Pause = &Pause{At: now(), By: "you"} }, func(f *Factory, g, p *Item) { f.st.Pause = nil }, "paused since", false},
+		"limit":       {func(f *Factory, g, p *Item) { g.Goal.Cap, g.GoalSpent = 1, 2 }, func(f *Factory, g, p *Item) { g.Goal.Cap = 0 }, "held at its spending cap", false},
+		"card":        {func(f *Factory, g, p *Item) { p.Decisions = ask() }, func(f *Factory, g, p *Item) { p.Decisions = nil }, "", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, goal, pieces := farGoal(t, nil, nil)

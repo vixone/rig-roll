@@ -78,7 +78,7 @@ func (f *Factory) leadBusy() bool {
 // asideNext is the turn the second session takes now, or nil. last is the
 // task it sized last: a second try for it does not wait. Call with f.mu held.
 func (f *Factory) asideNext(last string) *LeadTurn {
-	if f.drain || f.st.Held || f.aside == nil || !f.leadBusy() {
+	if f.noStarts() || f.st.Held || f.aside == nil || !f.leadBusy() {
 		return nil
 	}
 	for _, t := range f.leadOrder() {

@@ -218,8 +218,8 @@ func TestARedSharedCheckGoesOneAtATime(t *testing.T) {
 		d := pending(item(t, f, "T-5"))
 		return d != nil && d.Kind == "merge" && d.Check != nil && !d.Check.OK
 	})
-	if n := runs(count); n != 7 {
-		t.Fatalf("the check ran %d times, want 7 (one shared, then one each, a failed one twice)", n)
+	if n := runs(count); n != 9 {
+		t.Fatalf("the check ran %d times, want 9 (one shared, then one each, the failed one also without the newer base, a failed one twice)", n)
 	}
 	if d := pending(item(t, f, "T-5")); len(d.Check.Together) != 0 {
 		t.Fatalf("T-5's failed check is the shared one: %+v", d.Check)

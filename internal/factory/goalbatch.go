@@ -231,6 +231,9 @@ func (f *Factory) tryPieces(goal *Item, command string, ids []string, take func(
 // to try alone now, and those to try after them. owned are the results of
 // the pieces whose own tests failed it (flaky.go). Called without f.mu.
 func (f *Factory) piecesChecked(goal *Item, r *CheckResult, c *worktree.Candidate, owned map[string]*CheckResult, need, in, out []*waitingPiece) (alone, later []*waitingPiece) {
+	if r != nil && r.OK && !f.waitResume() {
+		r = nil // the team closes: the pieces are checked again after it
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(need) == 0 {

@@ -140,6 +140,10 @@ type State struct {
 	// OwnerZone is the time zone of the owner's browser, last seen
 	// (schedules.go).
 	OwnerZone string `json:"ownerZone,omitempty"`
+	// Pause is set while the team is paused, PauseOver the line about a
+	// pause that ran out until the phone has it (pause.go).
+	Pause     *Pause `json:"pause,omitempty"`
+	PauseOver string `json:"pauseOver,omitempty"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
 	// Linked: work can be handed between this team and another (teamwords.go).
@@ -498,10 +502,15 @@ type Factory struct {
 	// each went missing, so a hold that flickers between two stages writes
 	// no line (scaling.go). Guarded by mu.
 	drain bool
-	// hold is set while a restart's hold is on, and closed when it ends;
-	// holdMembers once the members wait too (restarthold.go). Guarded by mu.
+	// hold is set while a restart or a pause holds the members, and closed
+	// when they go on (restarthold.go, pause.go). restarting says a restart
+	// does, holdMembers that its members wait too. pausedSum is the time
+	// paused before the pause that pauseMark began. Guarded by mu.
 	hold        chan struct{}
+	restarting  bool
 	holdMembers bool
+	pausedSum   time.Duration
+	pauseMark   time.Time
 	aside       *Member // the Lead's second session (aside.go)
 	looker      *Member // the retro's look at junk code (retrolook.go)
 	holdShown   map[string]ScaleHold
@@ -626,6 +635,10 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	if f.st.Spend == nil {
 		f.st.Spend = map[string]float64{}
+	}
+	if f.st.Pause != nil {
+		f.pauseMark = time.Now()
+		f.openHold()
 	}
 	f.startLead()
 	f.migrateSessions()

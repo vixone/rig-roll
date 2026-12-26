@@ -50,7 +50,11 @@ func (l *checkLock) c() *sync.Cond {
 }
 
 // Lock waits for the check worktree; merge says the check is for a merge.
-func (l *checkLock) Lock(merge bool) {
+func (l *checkLock) Lock(merge bool) { l.lockOr(merge, nil) }
+
+// lockOr is Lock for a check that can be dropped: once drop is closed, and
+// wake called, it leaves the line and reports false with nothing taken.
+func (l *checkLock) lockOr(merge bool, drop <-chan struct{}) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if merge {
@@ -58,11 +62,22 @@ func (l *checkLock) Lock(merge bool) {
 		defer func() { l.merges-- }()
 	}
 	l.waiting++
-	for l.busy || (!merge && l.merges > 0) {
+	for !shut(drop) && (l.busy || (!merge && l.merges > 0)) {
 		l.c().Wait()
 	}
 	l.waiting--
+	if shut(drop) {
+		return false
+	}
 	l.busy = true
+	return true
+}
+
+// wake lets a waiting check see that it was dropped.
+func (l *checkLock) wake() {
+	l.mu.Lock()
+	l.c().Broadcast()
+	l.mu.Unlock()
 }
 
 // Unlock lets the next check have the worktree.

@@ -113,6 +113,8 @@ On a Mac, rig-roll keeps the computer awake while a member works or a check or m
 
 `rig-roll stop` and Ctrl-C do not wait for running commands, checks or merges.
 
+To stop all work for a while, for example before an account's limit is reached, tell the Lead "pause all work", on the page or the phone, or press *Pause* on the team's page. The team and the crews made for it start nothing new, and each member finishes the command it is in and waits before its next step. A check under way finishes; no merge happens. You can still add tasks and write to the Lead, which answers you. "Resume", said or pressed, goes on where everything was: the same session, the same folder with its uncommitted work. A pause stays through a restart, a rebuild and midnight. You can name an end, "until the 5-hour limit resets" or a time such as 18:00; work then goes on by itself and you are told.
+
 In a team member's shell, `stop`, `new`, `import`, `remove`, `restore`, `release` and `save --move` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
 
 ## A factory
@@ -223,6 +225,7 @@ Whatever you can do to a team on the page, the Lead can do with its tools when y
 - set copies and bounds
 - close, reopen or edit tasks
 - answer any card
+- pause all work and resume it, only when you ask
 - change the team's settings
 - add, change, switch, remove and run schedules
 - manage any member's notes
@@ -372,7 +375,7 @@ A file that the Lead of any team shows you (its `send_file`) comes to your phone
 
 The bot's menu lists its commands, which rig-roll answers itself, without a turn of any member:
 
-- `/status`: one line for each team, then one in full (pinned, replied to or just talked with): what runs and in which stage, what waits in line, the cards that wait on you and today's spend.
+- `/status`: one line for each team, then one in full (pinned, replied to or just talked with): what runs and in which stage, what waits in line, the cards that wait on you and today's spend. A paused team's line says so, with a *Resume* button. So does the message that tells you a pause began.
 - `/stats`: each team's last 7 days: tasks merged, spend, and how often work was sent back by the Reviewer's verdict or for a clash. `/stats shop` (the team's name or its number in `/team`) gives that team in full, also with the time from your request to the merge and the spend by member. Add `today` for today only (`/stats shop today`). The figures are those of the Analytics page.
 - `/task Fix the typo on the start page`: a new task, in line like one from the page. It finds its team as a message does (`/task shop: fix the login`). The answer gives its number.
 - `/team`, `/unpin` and `/help`.
