@@ -178,8 +178,8 @@ func (w *dayFile) Close() error {
 	return w.f.Close()
 }
 
-// oldLogName cuts the name of an agents' log of format 1 where its month
-// goes: helper.events.jsonl into "helper.events-" and ".jsonl".
+// oldLogName cuts the name of an agents' log with no month in it where the
+// month goes: helper.events.jsonl into "helper.events-" and ".jsonl".
 func oldLogName(file string) (prefix, ext string, ok bool) {
 	for _, x := range []string{".events.jsonl", ".stderr.log", ".jsonl"} {
 		if n, ok := strings.CutSuffix(file, x); ok {
@@ -192,7 +192,7 @@ func oldLogName(file string) (prefix, ext string, ok bool) {
 	return "", "", false
 }
 
-// freeMonthName is where in dir a log of format 1, last written at at, goes:
+// freeMonthName is where in dir a log with no month, last written at at, goes:
 // into its month, with a number when that name is there or in taken.
 func freeMonthName(dir, file string, at time.Time, taken map[string]bool) (string, error) {
 	prefix, ext, _ := oldLogName(file)
