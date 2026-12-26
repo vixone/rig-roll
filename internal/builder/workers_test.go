@@ -10,14 +10,14 @@ import (
 )
 
 // The New factory chat's numbers on the template "Lead and workers": "a lead
-// and 10 workers" keeps two running, "a lead and one worker" is one and one.
+// and 10 workers" keeps one running, "a lead and one worker" is one and one.
 func TestTheWorkersTemplateWithOtherNumbers(t *testing.T) {
 	for _, c := range []struct {
 		copies CopySpec
 		want   string
 		cap    int
 	}{
-		{CopySpec{Name: "worker", Highest: num(10)}, "2-10", 11},
+		{CopySpec{Name: "worker", Highest: num(10)}, "1-10", 11},
 		{CopySpec{Name: "worker", Lowest: num(1), Highest: num(1)}, "1-1", 0},
 	} {
 		b, _ := newBuilder(t)

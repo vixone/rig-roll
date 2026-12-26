@@ -24,5 +24,7 @@ x-rig-roll:
   leadRoutes: rig-roll
   # Every task is split, so none goes to a Worker as small work.
   smallRoute: false
+  # A new team starts with Scaling on: it runs more Workers while tasks wait.
+  scaling: true
   # Auto mode: the team goes on without asking, except when really blocked.
   auto: false

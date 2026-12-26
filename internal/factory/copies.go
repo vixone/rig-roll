@@ -26,7 +26,7 @@ func (f *Factory) copiesSeat(build []*Role) []*Role {
 	floor := 0
 	builds := map[string]bool{}
 	for _, r := range build {
-		floor += r.Highest
+		floor += f.topOf(r)
 		builds[r.Name] = true
 	}
 	floor = max(floor, 1)
@@ -41,10 +41,10 @@ func (f *Factory) copiesSeat(build []*Role) []*Role {
 		}
 		for i, s := range stages {
 			for _, r := range f.roles {
-				if r.Name != s.Worker || r.Kind == "implement" || r.Name == f.def.Foreman || r.Highest <= floor {
+				if r.Name != s.Worker || r.Kind == "implement" || r.Name == f.def.Foreman || f.topOf(r) <= floor {
 					continue
 				}
-				if (r.Kind == "custom" || lastBuild < 0 || i < lastBuild) && (best == nil || r.Highest >= best.Highest) {
+				if (r.Kind == "custom" || lastBuild < 0 || i < lastBuild) && (best == nil || f.topOf(r) >= f.topOf(best)) {
 					best = r
 				}
 			}

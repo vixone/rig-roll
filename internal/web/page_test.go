@@ -738,7 +738,7 @@ console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)
 		"No copy is running. One starts when work comes. rig-roll is deciding. Held by the team cap: 6 of 6 copies run.",
 		"No copy is running. One starts when work comes. rig-roll is deciding, but Lowest and Highest are both 1, so it stays at 1. Raise Highest to let it scale.",
 		"The Lead always runs as one.",
-		"No copy is running. One starts when work comes. Scaling is switched off for the team, so it stays at Lowest (0). The Scaling switch is at the top of Settings, Scaling.",
+		"No copy is running. One starts when work comes. Scaling is switched off for the team, so it stays at one copy. The Scaling switch is at the top of Settings, Scaling.",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -836,7 +836,7 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 	}
 	js := fn(t, src, "scaleHelp") + `console.log(scaleHelp({ idleMinutes: 10, slowAtPercent: 80 }).join('\n'));`
 	want := strings.Join([]string{
-		"rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap.",
+		"With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.",
 		"A copy with nothing to do stops after 10 minutes. It never stops in the middle of a stage, and a seat never drops below Lowest.",
 		"A fixed number switches rig-roll's choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.",
 		"Money: past 80% of the daily limit no extra copies start; at the limit the factory pauses and asks you.",

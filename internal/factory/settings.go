@@ -227,6 +227,8 @@ type ConfigPatch struct {
 	ModelFallback *FallbackPatch `json:"modelFallback"`
 	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
 	RetroEvery *int `json:"retroEvery"`
+	// ByLead says the Lead makes this change, at the owner's word.
+	ByLead bool `json:"-"`
 	// TasksAtOnce is the limit on tasks started at once: a whole number, 1
 	// or more, or "" or "auto" for rig-roll to decide (TasksLimit).
 	TasksAtOnce json.RawMessage `json:"tasksAtOnce"`
@@ -410,12 +412,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		}
 	}
 	if p.Scaling != nil && f.st.Config.NoScale == *p.Scaling {
-		f.st.Config.NoScale = !*p.Scaling
-		if *p.Scaling {
-			f.scaleLogLine("", "Scaling was switched on, by you.")
-		} else {
-			f.scaleLogLine("", "Scaling was switched off, by you: every role stays at its lowest.")
-		}
+		f.switchScaling(*p.Scaling, p.ByLead) // switch.go
 	}
 	if p.SpendLimit != nil && !f.overLimit() {
 		// Under the new limit: the cards that asked about the old one are

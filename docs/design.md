@@ -316,7 +316,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
   `leadRoutes` (`rig-roll`: rig-roll routes by the Reviewer's verdict, also
   when absent; `ask`: the Lead does). The templates and `factory/` write all
   three out. A research team's file has `ends: report` beside them: its tasks
-  end in a result file, not a merge (8.2). The page's two switches and the Lead's `team_settings` write
+  end in a result file, not a merge (8.2). `scaling` (false when absent)
+  only says what a new team starts with (8.6, T-285). The page's two switches and the Lead's `team_settings` write
   the folder at once, without restarting a member; a hand edit counts from
   the next time the definition is loaded.
   A new role gets into a team only through a template, or by adding a
@@ -930,6 +931,9 @@ order).
   a task says "Queued: 3 tasks are ahead of it, and "Tasks started at once"
   is set to 2 in Settings. It starts when a place is free." The Scaling list
   does not blame a member's highest for it.
+- With Scaling off (T-285) the places are the members' fixed numbers, else
+  their lowest and at least one, in place of their highest; the owner's
+  number can lower that and not raise it.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout.
@@ -1856,7 +1860,7 @@ under an open task.
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
 | `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
 | `DELETE /api/f/{id}/members/{m}/skills/{name}` | Take an added skill from a member |
-| `PATCH /api/f/{id}/config` | Name, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
+| `PATCH /api/f/{id}/config` | Name, check, spend limit, auto, route; scaling: `scaling` (on or off), `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
 | `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
 | `GET /api/f/{id}/archive?words=` | The archived tasks that hold every word, the last one done first (4.10): `{items, total}`, at most 200 items |
 | `GET /api/f/{id}/tidy` | What the next tidy-up removes and keeps, with sizes and reasons (4.9): `{remove, keep, size, last, card, cardItem}`. It changes nothing |
@@ -1934,8 +1938,9 @@ address (`?view=`), so a reload and the browser's Back keep it.
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
   on · 3 of 6 copies", "Scaling: on, held by the team cap of 6 · 6 of 6
-  copies", or why it is off; a click opens Settings, Scaling. It shows while it
-  is held or off, so a team that scales as it should has no sign.
+  copies", or "Scaling: off · 2 tasks wait"; a click opens Settings, Scaling.
+  It shows while it is held, or off with tasks waiting because of that, so a
+  team that scales as it should, or has nothing waiting, has no sign.
 - **Team** (`teamPane`): one row for each member, or for each copy when a seat
   runs several, with its ring, its name and its task, else what it does
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
@@ -2327,7 +2332,9 @@ on the mission.
   lowest and highest number (`copies`, written with `ofs.SetScale` under its
   rules; the Lead is always one). Without them a custom member is one and a
   template keeps its own. "A lead and 10 workers" is a Lead and one member
-  with highest 10; different jobs stay separate members.
+  with highest 10; different jobs stay separate members. A number above 1
+  switches Scaling on for the new team, and the card says whether it is on
+  (T-285).
   When the highest numbers and the Lead come to more than 6, Launch saves
   that sum as the new team's cap; a cap an earlier team saved in the folder
   stays, and the owner is told when that team's numbers differ from the card.
@@ -2788,12 +2795,25 @@ decision.
   the browser.
 
 **Lead and workers template (T-230).** Template `workers`, offered right
-after Starter team: a Lead and one Worker that runs as two to four copies,
+after Starter team: a Lead and one Worker that runs as one to two copies
+(T-285; two to four before),
 and one stage worked by the Worker, who checks its own diff. The Lead splits
 big work, as every Lead does that can run several tasks (4.5), and with no Reviewer judges
 each from the diff and the check; its shell runs commands, it has no tool
 that edits files. In the New factory chat "a lead and N workers" is this
 template with highest N (N = 1: lowest 1 too).
+
+**Scaling starts off (T-285).** A new team starts with Scaling off and one
+copy of each member; a template says otherwise with `x-rig-roll.scaling:
+true`, as Swarm crew (1 to 10 Workers) and Lead and workers (1 to 2) do.
+The team's own settings hold the switch from then on: an update from the
+template or a move to another computer keeps it, and a team that exists
+has it on unless someone switched it off. The owner switches it in
+Settings, Scaling; the Lead with `team_settings` (`scaling`), only when the
+owner asks. A switch starts the Lead's Pi again on the same session before
+its next turn, so its prompt says what now holds. Off, every member stays
+at its fixed number, else its lowest and at least one; copies at work
+finish their stage first.
 
 **Solo template and Results (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools and web

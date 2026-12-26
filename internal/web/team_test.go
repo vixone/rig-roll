@@ -430,13 +430,19 @@ func TestTheScalingSwitchRoundTrips(t *testing.T) {
 		json.Unmarshal(b, &v)
 		return v
 	}
-	if v := read(); !v.Scaling.Enabled || v.Scaling.Text == "" {
-		t.Fatalf("by default: %+v", v.Scaling)
+	if v := read(); v.Scaling.Enabled || v.Scaling.Text == "" {
+		t.Fatalf("a new Starter team: %+v", v.Scaling)
+	}
+	if resp, b := e.do("PATCH", "/api/f/"+id+"/config", e.origin(), map[string]any{"scaling": true}, nil); resp.StatusCode != 200 {
+		t.Fatalf("patch: %d %s", resp.StatusCode, b)
+	}
+	if v := read(); !v.Scaling.Enabled {
+		t.Fatalf("switched on: %+v", v.Scaling)
 	}
 	if resp, b := e.do("PATCH", "/api/f/"+id+"/config", e.origin(), map[string]any{"scaling": false}, nil); resp.StatusCode != 200 {
 		t.Fatalf("patch: %d %s", resp.StatusCode, b)
 	}
-	if v := read(); v.Scaling.Enabled || v.Scaling.State != "off" || !strings.HasPrefix(v.Scaling.Text, "Scaling: off · switched off in Settings · ") {
+	if v := read(); v.Scaling.Enabled || v.Scaling.State != "off" || !strings.HasPrefix(v.Scaling.Text, "Scaling: off · ") {
 		t.Fatalf("switched off: %+v", v.Scaling)
 	}
 }

@@ -130,13 +130,14 @@ chat false "Full screen (F)" false`
 	}
 }
 
-// The Scaling sign shows only while scaling holds work back or is off.
+// The Scaling sign shows only while scaling holds work back, or tasks wait
+// because it is off.
 func TestTheScalingSignShowsOnlyWhenItHoldsOrIsOff(t *testing.T) {
 	src := pageScript(t)
 	js := fn(t, src, "scaleShown") + `
 console.log([null, 'on', 'fixed', 'noroom', 'held', 'off'].map((s) => s ? s + '=' + scaleShown({ state: s }) : 'none=' + scaleShown(null)).join(' '));
 `
-	if got := node(t, js); got != "none=false on=false fixed=false noroom=false held=true off=true" {
+	if got := node(t, js); got != "none=false on=false fixed=false noroom=false held=true off=false" {
 		t.Fatalf("got %s", got)
 	}
 	if !strings.Contains(fn(t, src, "headBar"), "scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign'") {

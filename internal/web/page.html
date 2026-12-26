@@ -1956,8 +1956,9 @@ function fullButton(own) {
 // the header breaks onto a second line.
 const SIGN = 'flex: 0 1 auto; min-width: 0; max-width: 320px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; text-align: left; ';
 // scaleShown says whether the top bar shows the scaling sign: only while
-// scaling holds work back or is switched off. Settings, Scaling shows it always.
-function scaleShown(sc) { return !!sc && (sc.state === 'held' || sc.state === 'off'); }
+// scaling holds work back, or tasks wait because it is off. Settings, Scaling
+// shows it always.
+function scaleShown(sc) { return !!sc && (sc.state === 'held' || (sc.state === 'off' && !!sc.waiting)); }
 // ownerSign is the team's sign while a card waits on the owner: "Waiting on
 // you · 1 decision", and a click opens the first waiting item. The sidebar
 // lists them all, so the sign shows only where the list is folded away: a
@@ -3108,7 +3109,7 @@ function headBar(f, where, extra) {
     extra || null,
     h('div', { style: 'flex: 1' }),
     lateSign(f),
-    scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.state) }, f.scaling.text) : null,
+    scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
     // A held team's line is never cut: it holds the command to type.
     f.teamHeld ? h('div', { id: 'held-line', style: 'flex: 0 1 auto; min-width: min(100%, 280px); max-width: 420px; padding: 6px 10px; border-radius: 7px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; color: var(--you); background: var(--you-tint)' }, f.heldLine)
       : f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => showItem(f.heldItem) : null, style: SIGN + 'color: var(--you); background: transparent; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
@@ -4161,7 +4162,8 @@ function markedParts(text) {
 // A role's tab: its name, with the number of copies when it has several,
 // and "fixed" when its count is set by hand.
 function quiet(m) { return !m.lead && !(m.copies || []).length; }
-// signStyle colours the scaling sign: green on, yellow held, grey off.
+// signStyle colours the scaling sign: green on, yellow held (or off with
+// tasks waiting for it), grey off.
 function signStyle(state) {
   if (state === 'on') return 'color: var(--ok); background: transparent';
   if (state === 'held') return 'color: var(--you); background: transparent';
@@ -4298,7 +4300,7 @@ function scaleStatus(mem, off) {
     if (past) parts.push('A number you fix can go past the range; the Lead\'s cannot.');
     if (cs.length > p.n) parts.push(cs.length + ' run, fixed at ' + p.n + ': an idle copy stops at once; a working one finishes its stage first, then stops.');
   } else if (off) {
-    parts.push('Scaling is switched off for the team, so it stays at Lowest (' + lo + '). The Scaling switch is at the top of Settings, Scaling.');
+    parts.push('Scaling is switched off for the team, so it stays at ' + (lo === 0 ? 'one copy' : 'Lowest (' + lo + ')') + '. The Scaling switch is at the top of Settings, Scaling.');
   } else if (same) {
     parts.push('rig-roll is deciding, but Lowest and Highest are both ' + lo + ', so it stays at ' + lo + '. Raise Highest to let it scale.');
   } else {
@@ -4894,20 +4896,22 @@ function proposalCard(p) {
     h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 11px; padding: 3px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, titleCase(m.name))),
     h('span', { style: 'flex: 1 1 160px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px' },
       h('span', { style: 'flex: 1 1 200px; min-width: 0; font-size: 13px; color: var(--soft)' }, m.job || ''),
-      h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute); white-space: nowrap; min-width: 15ch' }, copiesText(m)))];
+      h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute); white-space: nowrap; min-width: 15ch' }, copiesText(m, p.scaling === false)))];
     // A server older than this page sends no prompt: its rows do not open.
     if (!m.prompt) return h('div', { style: line }, row);
     return h('details', { id: 'np-seat-' + m.name, open: !!open[m.name], ontoggle: (ev) => { open[m.name] = ev.target.open; } },
       h('summary', { style: 'display: flex; align-items: flex-start; gap: 10px' }, h('span', { class: 'chev', style: 'display: flex; flex: 0 0 auto; margin-top: 5px; color: var(--mute)' }, icon(I.chev, 12, { sw: '2.4' })), h('span', { style: line + '; flex: 1; min-width: 0' }, row)),
       seatDetail(m)); });
   const note = (color, text) => h('span', { style: 'font-size: 12px; line-height: 1.5; color: ' + color }, text);
-  const noGit = S.nf.check && S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web) && p.members.some((m) => m.highest > 1);
+  const noGit = S.nf.check && S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web) && p.scaling !== false && p.members.some((m) => m.highest > 1);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--ok-edge); border-radius: 12px; background: var(--card)' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { class: 'cap' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
       h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (nfTemplates().find((t) => t.id === p.template) || { name: p.template }).name)),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
     p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '') + (s.back ? ' (can send back to ' + s.back + ')' : '')).join(' → ')) : null,
+    // A server older than this page says nothing about Scaling.
+    typeof p.scaling !== 'boolean' ? null : note('var(--soft)', p.scaling ? 'Scaling: on. rig-roll adds copies while work waits and stops the ones that are idle.' : 'Scaling: off. Switch it on in Settings, Scaling, when you want more copies.'),
     p.cap ? note('var(--soft)', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
     noGit ? note('var(--you)', 'More copies won\'t help until this folder is a git repository.') : null,
     p.schedule ? h('div', { id: 'np-schedule', style: 'display: flex; flex-direction: column; gap: 4px' },
@@ -4936,8 +4940,11 @@ function seatDetail(m) {
       s.ask ? text('Then asks you: ' + s.ask) : null,
       s.back ? text('Can send work back to ' + s.back + '.') : null)));
 }
-// copiesText is a proposed member's numbers of copies in plain words.
-function copiesText(m) {
+// copiesText is a proposed member's numbers of copies in plain words; off is
+// a team that starts with Scaling off.
+function copiesText(m, off) {
+  const n = Math.max(1, m.lowest);
+  if (off && m.highest > n) return n + (n === 1 ? ' copy' : ' copies') + ', up to ' + m.highest;
   if (m.lowest === m.highest) return m.highest + (m.highest === 1 ? ' copy' : ' copies');
   return m.lowest + ' to ' + m.highest + ' copies';
 }
@@ -5728,21 +5735,21 @@ function setScale() {
     h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       list(
         sg ? setRow({ id: 'scale-state', sw: true, label: 'Scaling', help: sg.hint || 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest.',
-          ctl: [h('span', { style: 'font-size: 13px; text-align: right; color: ' + (sg.state === 'on' ? 'var(--ok)' : sg.state === 'held' ? 'var(--you)' : 'var(--mute)') }, sg.text),
+          ctl: [h('span', { style: 'font-size: 13px; text-align: right; color: ' + (sg.state === 'on' ? 'var(--ok)' : sg.state === 'held' || sg.waiting ? 'var(--you)' : 'var(--mute)') }, sg.text),
             setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })] }) : null,
         setRow({ label: 'Team cap', forId: 'cfg-cap', help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.',
           ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
         setRow({ label: 'Stop idle copies after', forId: 'cfg-idle', help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.',
           ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
-        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
+        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
           ctl: cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }) })),
       h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', setLink('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', setLink('Spend', 'spend'), '.')),
     (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: var(--you)' }, x)),
     (v.tasks || []).length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Tasks now', 'A task that has started goes on before any task that has not.'),
-      list(v.tasks.map((x) => h('div', { class: 'scale-task', style: 'display: grid; grid-template-columns: 56px 170px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 8px 16px' },
-        h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, x.id),
-        cell(x.short, 'color: var(--ink)'), cell(x.text, 'min-width: 0; overflow-wrap: anywhere'))))) : null,
+      list(v.tasks.map((x) => h('div', { class: 'scale-task', style: 'display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 16px' },
+        h('span', { class: 'mono', style: 'flex: 0 0 56px; font-size: 12px; color: var(--mute)' }, x.id),
+        cell(x.short, 'flex: 0 0 170px; color: var(--ink)'), cell(x.text, 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere'))))) : null,
     v.holds.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Held now'),
       list(v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? 'var(--bad)' : 'var(--you)')))))) : null,
@@ -5754,7 +5761,7 @@ function setScale() {
 function scaleHelp(f) {
   const idle = f.idleMinutes === undefined ? 10 : f.idleMinutes, slow = f.slowAtPercent || 80;
   return [
-    'rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap.',
+    'With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.',
     'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + '. It never stops in the middle of a stage, and a seat never drops below Lowest.',
     'A fixed number switches rig-roll\'s choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.',
     'Money: past ' + slow + '% of the daily limit no extra copies start; at the limit the factory pauses and asks you.',

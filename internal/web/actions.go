@@ -489,7 +489,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, check, small route, how often a retro comes, how many tasks are started at once",
+			Say: "change the team's settings: name, team cap, idle wait, check, small route, how often a retro comes, how many tasks are started at once, Scaling if asked",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -501,6 +501,7 @@ func init() {
 				if p.LeadFree != nil {
 					return "", errors.New("What you may do without asking is changed with action lead_free.")
 				}
+				p.ByLead = true
 				return c.s.patchConfigFor(c.f, p)
 			},
 			did: func(c *actCtx) string {
@@ -1075,6 +1076,13 @@ func configFields(p factory.ConfigPatch) []string {
 	}
 	if p.Check != nil {
 		out = append(out, "check "+firstOf(*p.Check, "none"))
+	}
+	if p.Scaling != nil {
+		if *p.Scaling {
+			out = append(out, "Scaling on")
+		} else {
+			out = append(out, "Scaling off")
+		}
 	}
 	if p.RetroEvery != nil {
 		out = append(out, fmt.Sprintf("retro after %d merged tasks", *p.RetroEvery))

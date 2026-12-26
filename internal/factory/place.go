@@ -187,8 +187,11 @@ func (f *Factory) limitCount() int {
 }
 
 // mostOf is the most copies a role may run: its highest, a higher pin, or
-// more copies than both. The caller holds f.mu.
+// more copies than both; with Scaling off, its floor. The caller holds f.mu.
 func (f *Factory) mostOf(r *Role) int {
+	if f.st.Config.NoScale {
+		return f.floorOf(r) // copies still at work above it finish first
+	}
 	most := r.Highest
 	if p := f.st.Pins[r.Name]; p != nil && p.N > most {
 		most = p.N

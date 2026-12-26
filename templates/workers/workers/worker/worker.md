@@ -3,8 +3,8 @@ workerRole: implement
 x-rig-roll:
   extras: [web]
   scale:
-    lowest: 2
-    highest: 4
+    lowest: 1
+    highest: 2
 ---
 ## Role
 
