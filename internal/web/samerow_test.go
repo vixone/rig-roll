@@ -2,11 +2,12 @@ package web
 
 import "testing"
 
-// The member's row says the same in Chat and in the Board's panel (T-202):
-// who, its state, its model and its context, then More. The task's id
-// differs: the panel's title row above already names it. The panel is
-// narrow, so Compact and Fresh start are only in its More menu.
-func TestTheMembersRowSaysTheSameOnTheBoardAndInChat(t *testing.T) {
+// The member's row in the Board's panel (T-202) and in Chat (T-319): who,
+// what it does, its model and its context, then More. The panel names the
+// task in its title row above, so its row has the state; Chat's has the
+// task's name. The panel is narrow, so Compact and Fresh start are only in
+// its More menu.
+func TestTheMembersRowOnTheBoardAndInChat(t *testing.T) {
 	js := chatRowJS(t) + `
 const see = (row) => {
   console.log(row.kids.filter((k) => k && k.props.id !== 'more-menu').map(text).filter(Boolean).join('|') + ' > ' + all(row, (n) => n.tag === 'button' && n.props.role !== 'menuitem').map((b) => b.props.id).join(',')
@@ -33,17 +34,20 @@ const title = byData(panelOf(BUILDER), 'row', 'task');
 console.log(all(title, (n) => n.tag === 'button').map((b) => b.props.id).join(','));
 `
 	panel := "|opus-5-5 · 12k of 1M > more-btn,chat-full right: 16px\n"
-	chat := "|opus-5-5|12k of 1M|CompactFresh start > ctx-compact,ctx-fresh,more-btn,chat-full right: 16px\n"
+	chat := func(name, does, ids string) string {
+		return name + does + "· opus-5-5|12k of 1MCompactFresh start > " + ids + "ctx-compact,ctx-fresh,more-btn,chat-full right: 16px\n"
+	}
+	fast := chat("Builder", "T-5 Make the parser <b>fast</b>", "chat-task,")
 	want := "Builder-1|building · 2 h" + panel +
-		"Builder-1|T-5 building · 2 h" + chat +
+		fast +
 		"Lead|idle" + panel +
-		"Lead|idle" + chat +
+		chat("Lead", "idle", "") +
 		"Builder-1|T-5 building · 2 h" + panel +
-		"Builder-1|T-5 building · 2 h" + chat +
+		fast +
 		"Lead|T-6 waiting on you · 5 min" + panel +
-		"Lead|T-6 waiting on you · 5 min" + chat +
+		chat("Lead", "T-6 Second", "chat-task,") +
 		"Builder-1|build" + panel +
-		"Builder-1|T-5 build" + chat +
+		chat("Builder", "T-5", "chat-task,") +
 		"panel-open,board-close"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
