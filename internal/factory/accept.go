@@ -185,6 +185,9 @@ func (f *Factory) acceptPrompt(it *Item) string {
 				status = fmt.Sprintf("FAILED with exit code %d", c.Code)
 			}
 			fmt.Fprintf(&b, "- rig-roll's check on commit %s: `%s` %s; its output: %s\n", short(c.Commit), c.Command, status, filepath.Join(f.convDir(it.ID), "check.txt"))
+			if c.Note != "" {
+				b.WriteString("  " + c.Note + "\n")
+			}
 		} else {
 			b.WriteString("- rig-roll's check: this team has no check command, so nothing was run\n")
 		}

@@ -4058,6 +4058,7 @@ function checkBox(dec, it, pending) {
       h('span', { class: 'mono', style: 'flex: 1 1 200px; min-width: 0; font-size: 12px; color: var(--soft); overflow-wrap: anywhere' }, c.command + (ok ? '' : ' · exit ' + c.code) + ' · ' + c.seconds + 's · ' + (c.commit || '').slice(0, 8)),
       again),
     c.error ? h('span', { style: 'font-size: 13px; color: var(--bad)' }, c.error) : null,
+    c.note ? h('span', { style: 'font-size: 13px; color: ' + (ok ? 'var(--soft)' : 'var(--bad)') + '; overflow-wrap: anywhere' }, c.note) : null,
     h('details', { open: !ok },
       h('summary', { style: 'font-size: 12px; color: var(--mute)' }, 'Output, last lines'),
       h('pre', { class: 'mono', style: 'margin: 6px 0 0; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; color: var(--soft)' }, (c.output || '(no output)').split('\n').slice(-40).join('\n'))));
@@ -5927,7 +5928,7 @@ function setWork(f) {
     setPart('For each task', '',
       h('div', { class: 'sgrp' },
         // A research team has no branch, check or merge for these to act on.
-        f.report ? null : [setRow({ label: 'Check command', forId: 'cfg-check', help: 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.',
+        f.report ? null : [setRow({ label: 'Check command', forId: 'cfg-check', help: 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. A check that fails is run once more before it counts. Empty means no check.',
           ctl: cfgText({ id: 'cfg-check', key: 'cfgCheck', saved: f.check || '', placeholder: 'go test ./... && go vet ./...', mono: true, patch: (v) => ({ check: v }) }) }),
         setRow({ sw: true, label: 'Small route', help: 'The Lead may send small work straight to the builder and the check.',
           ctl: setSwitch({ id: 'cfg-route', on: !!f.route, label: 'Small route', onSet: (on) => patchConfig({ route: on }) }) })],
