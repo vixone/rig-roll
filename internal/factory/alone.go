@@ -134,7 +134,6 @@ func (f *Factory) aloneText(m *Member, text string) string {
 		"Tell the owner and the team which", "Tell the owner which",
 		"(card_answer)", "(team_card)",
 		"As the Lead, rig-roll", "rig-roll",
-		"As the Lead in auto mode, rig-roll", "In auto mode, rig-roll",
 		"and every member has them on PATH", "and they stay on PATH",
 		"so a copy in your home folder does not take", "so what is in your home folder does not take",
 		"## Working with the team\n\nrig-roll gives you tools for teamwork:", "## Your tools from rig-roll\n",

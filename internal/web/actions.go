@@ -736,7 +736,11 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
-				return notesText(c.f.Notes(c.f.RoleOf(c.target())), c.name()+" keeps no notes."), nil
+				ns, err := c.f.ReadNotes(c.f.RoleOf(c.target()))
+				if err != nil {
+					return "", err
+				}
+				return notesText(ns, c.name()+" keeps no notes."), nil
 			}},
 		{Name: "notes.add", Tool: "team_notes", Verb: "add", Say: "add a note to any member",
 			run: func(c *actCtx) (string, error) {
@@ -1049,11 +1053,8 @@ func (s *Server) patchConfigFor(f *factory.Factory, p factory.ConfigPatch) (stri
 	if len(configFields(p)) == 0 && p.Auto == nil && p.LeadFree == nil {
 		return "", errors.New("Say which setting to change.")
 	}
-	if err := f.PatchConfig(p); err != nil {
+	if err := s.patchTeam(f, p); err != nil {
 		return "", err
-	}
-	if p.Name != nil {
-		s.Hub.Rename(f.ID, strings.TrimSpace(*p.Name))
 	}
 	return "Changed.", nil
 }
@@ -1285,7 +1286,13 @@ func seatInFull(f *factory.Factory, member string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"seat": info, "promptSections": sections, "notes": len(f.Notes(role))}, nil
+	var notes any
+	if ns, err := f.ReadNotes(role); err != nil {
+		notes = err.Error()
+	} else {
+		notes = len(ns)
+	}
+	return map[string]any{"seat": info, "promptSections": sections, "notes": notes}, nil
 }
 
 // shortScale is the scale part of team_read: per seat its size and what

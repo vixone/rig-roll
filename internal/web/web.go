@@ -684,12 +684,9 @@ func (s *Server) patchConfig(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.PatchConfig(in); err != nil {
+	if err := s.patchTeam(f, in); err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
-	}
-	if in.Name != nil {
-		s.Hub.Rename(f.ID, strings.TrimSpace(*in.Name))
 	}
 	reply(w, 200, map[string]string{})
 }

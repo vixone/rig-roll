@@ -119,7 +119,7 @@ func removeOwn(dir string) {
 }
 
 // forget takes a factory that was just registered out again.
-func (h *Hub) forget(id string) {
+func (h *Hub) forget(id string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.factories, id)
@@ -130,6 +130,5 @@ func (h *Hub) forget(id string) {
 			break
 		}
 	}
-	// When writing the registry is what failed, the file never got the entry.
-	store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	return store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
 }
