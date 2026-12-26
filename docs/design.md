@@ -2857,9 +2857,11 @@ decision.
   the card. It stays until he opens the card, has it on screen, closes the
   notice, or the card is answered anywhere; it never goes on a timer. Which
   were closed or seen is kept in the browser.
-- Three notices show, top right, newest first, and "N more waiting" opens the
-  rest in a scrolling list. At 1125 px and less one shows, at the bottom.
-  They lie below open windows. There is no sound.
+- The notices are a strip along the bottom that the view above makes room
+  for, so they lie over nothing. Three show side by side, newest first, and
+  "N more waiting" opens the rest in a scrolling list. At 1125 px and less one
+  shows, and the strip stays at the bottom of the window. They lie below open
+  windows. There is no sound.
 - The browser's desktop notification is asked for on the owner's first click
   in the page. A new waiting card then gives a notification naming the factory
   and the card. Clicking it opens that factory.

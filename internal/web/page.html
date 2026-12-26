@@ -102,21 +102,19 @@ summary::-webkit-details-marker{display:none}
 .toast.ok{border-color:var(--ok-edge);background:var(--ok-solid);color:var(--ok)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;box-sizing:border-box;max-width:min(640px,calc(100vw / var(--scale) - 32px));padding:10px 14px;border-radius:10px;border:1px solid var(--bad-edge);background:var(--bad-solid);color:var(--bad);z-index:var(--z-toast);white-space:pre-wrap}
 select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;height:36px;padding:0 8px}
-/* The notices of waiting cards (T-309): top right under the top bar and the
-   row of members. Where the page flows (1125px and less) they stick to the
-   bottom right and take their own room, so the end of the page is never under
-   them. */
-.notices{position:fixed;top:104px;right:12px;z-index:var(--z-notice);width:320px;max-width:calc(100vw / var(--scale) - 24px);display:flex;flex-direction:column;gap:8px}
-.nlist{display:flex;flex-direction:column;gap:8px;max-height:calc(40vh / var(--scale));overflow-y:auto}
-.notice{flex:none;display:flex;align-items:flex-start;border:1px solid var(--you-edge);border-radius:10px;background:var(--pop);box-shadow:0 8px 24px var(--shade)}
+/* The notices of waiting cards (T-309): a strip under the view, three side by
+   side, so they lie over nothing. Where the page flows (1125px and less) it
+   sticks to the bottom, one wide, on its own ground. */
+.notices{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--bg)}
+.nlist{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:calc(40vh / var(--scale));overflow-y:auto}
+.notice{flex:none;display:flex;align-items:flex-start;border:1px solid var(--you-edge);border-radius:10px;background:var(--pop)}
 .ngo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:9px 4px 9px 12px;border:0;border-radius:10px;background:transparent;text-align:left}
 .notice:hover{background:var(--raised)}
 .nq{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
 .nx{flex:none;width:26px;height:26px;margin:6px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--mute)}
 .nx:hover{background:var(--hover);color:var(--ink)}
 .ngo:focus-visible,.nx:focus-visible{outline-offset:-2px}
-@media (max-width: 1125px){.notices{position:sticky;top:auto;bottom:0;right:auto;flex:none;align-self:flex-end;box-sizing:border-box;width:344px;max-width:100%;padding:8px 12px}}
-@media (max-width: 700px){.notices{align-self:stretch;width:auto}}
+@media (max-width: 1125px){.notices{position:sticky;bottom:0;z-index:var(--z-notice);flex-direction:column;align-items:stretch}.nlist{flex:1 1 auto;grid-template-columns:minmax(0,1fr)}}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}

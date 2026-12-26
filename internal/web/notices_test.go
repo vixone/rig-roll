@@ -169,3 +169,23 @@ console.log(sent + ' ' + asked);
 		t.Errorf("sent and asked: %s", lines[5])
 	}
 }
+
+// The strip takes room from the view above it: nothing lies under a notice.
+func TestNoticesLieOverNoContent(t *testing.T) {
+	var rules []string
+	for _, l := range strings.Split(string(page), "\n") {
+		if i := strings.Index(l, ".notices{"); i >= 0 {
+			rule, _, _ := strings.Cut(l[i:], "}")
+			rules = append(rules, rule)
+		}
+	}
+	all := strings.Join(rules, " ")
+	for _, bad := range []string{"position:fixed", "position:absolute"} {
+		if strings.Contains(all, bad) {
+			t.Errorf("the notices float: %s", all)
+		}
+	}
+	if len(rules) == 0 || !strings.Contains(rules[0], "flex:none") || !strings.Contains(rules[0], "background:var(--bg)") {
+		t.Errorf("the notices have no room of their own: %s", all)
+	}
+}
