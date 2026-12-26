@@ -1529,6 +1529,21 @@ cannot be handed over.
    the same file, or a folder that holds it. It names both pieces and the
    file; paths are compared written one way, without case. A refused split
    files nothing.
+
+   A piece's step is one after the last piece it needs; every piece counts as
+   one step (T-325). A narrow place is a step in which fewer than half of the
+   plan's workers have a piece while at least as many pieces as workers wait
+   in later steps; one report that gathers everything at the end is not one.
+   A split with a narrow place files nothing: the answer names the piece, how
+   many wait and the steps, and asks for another split or a reason. With a
+   reason (`reason`) it is filed. The split turn and the tool tell the Lead
+   the three ways around one: write what every piece needs into the pieces
+   when it is short, cut the shared thing so that each part holds up only the
+   pieces that use it, or start the others on a first draft and bring their
+   results in line at the end. A filed split says in one line how the work
+   spreads, such as "Side by side: 11, then 1, then 51, 19, 1, 1", with any
+   narrow place and the reason: in the answer, in the goal's chat and first
+   on the plan card. Later changes and fix pieces are not checked.
 2. One plan card shows the pieces, the number of workers (6 at first, 1 to
    10) and the spending cap ($100 at first; 0 means no cap). The owner can change
    both on the page; a Yes on the phone takes the numbers shown. Only the
@@ -1695,8 +1710,8 @@ Worker that runs as 1 to 10 copies, with one stage, `work`, and
 has it read the goal's whole diff and the check's result against what was
 asked. It names no models, so Workers get the model
 the Starter team's Builder gets. The Lead's prompt holds the rules of a
-split: groundwork first, one owner for each file, shared documents in one
-last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
+split: no piece that holds up the rest, one owner for each file, shared
+documents in one last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
 daily limit of $150 and a team cap of 11, so that all its copies fit: the
 usual $10 would stop a swarm in about 15 minutes. The New factory window and
 the builder's card say so before the team is made. The limit is kept in
