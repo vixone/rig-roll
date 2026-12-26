@@ -268,7 +268,7 @@ func startChats(t *testing.T, limit time.Duration) (r *restartEnv, stuck, free t
 // command.
 func held(t *testing.T, r *restartEnv, free two) {
 	t.Helper()
-	wait(t, "the hold", func() bool { return r.hub.Factory("other").Draining() })
+	wait(t, "the hold", r.hub.Factory("other").HoldsMembers)
 	free.gate.Open()
 	wait(t, "free to be held", func() bool { return runs(free.first) == 1 && !r.atWork("Reviewer") })
 	never(t, "a held member ran its next command", 300*time.Millisecond, func() bool { return runs(free.second) > 0 })
@@ -453,6 +453,7 @@ func TestARestartHoldsTheLeadsSecondSession(t *testing.T) {
 	l := &leadEnv{env: e, id: e.create("Tools")}
 	f := e.hub.Factory(l.id)
 	f.SetHold(true)
+	f.HoldMembers()
 	defer f.SetHold(false)
 	if code, out := l.call(f.Lead()+"-2", "hold", map[string]any{}); code != 200 || !strings.Contains(string(out), "wait") {
 		t.Fatalf("hold: %d %s", code, out)
