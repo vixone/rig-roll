@@ -532,7 +532,8 @@ What else says where a task is follows from the lane:
   then by rank. A task that comes to the merge gets the last rank, so merges
   go in the order they got there.
 - **A clashed task merges next** (T-175, `clashhold.go`). From the moment a
-  task goes back to its Builder for a clash until it is merged, other tasks
+  task goes back to its Builder for a clash until it is merged, or a review
+  sends it back (below), other tasks
   wait at their merge only if they would clash with it (T-245,
   `worktree/trial.go`); the rest merge as usual and pass the waiting ones. A
   trial merge says so: `git merge-tree`, which touches no folder, merges the
@@ -559,11 +560,20 @@ What else says where a task is follows from the lane:
   The wait for a clashed task ends when that is merged, stopped, closed,
   Blocked, in the Backlog or waiting on the owner, and 60 minutes after it
   first went back at the latest; a later clash does not start the time again.
+  It also ends as soon as a review after the clash says changes needed
+  (T-294, `Run.HoldOver`): the task then holds none, and the tasks that
+  waited for it go on at once. A review that finds it ready or is still under
+  way changes nothing, nor does one dropped because rig-roll's check failed.
+  When the task clashes again after such a review, that is a new clash: it
+  holds others again, with 60 minutes of its own. A clash with no such review
+  before it keeps the first place and time. The task's old clash time still
+  keeps it from passing a task that was ready before it.
   The wait for a ready task has no time limit of its own: it ends when that
   leaves its merge step (merged, No, or sent back), or is stopped, closed,
   Blocked, in the Backlog or waiting on the owner; while its merge card waits
   for the owner, the merge line alone holds the others, as for any card. The
-  order is the saved `Run.ClashedAt` and `Run.ReadyAt`. A waiting task says
+  order is the saved `Run.ClashedAt`, `Run.HoldOver` and `Run.ReadyAt`. A
+  waiting task says
   "T-n merges first: it clashed, and merging both would clash in <files>", or
   "T-n merges first: it was ready before this task clashed, and merging both
   would clash in <files>" (without a trial "... and both change <files>"),
