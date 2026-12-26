@@ -267,33 +267,46 @@ func Scale(in ScaleInput) ScaleOutput {
 		total++
 	}
 
-	// Scale down: the highest-numbered copies that sat idle for the idle
-	// wait, while the role has more than it wants; over a fixed number,
-	// idle copies stop at once. A busy copy is never stopped.
+	// Scale down, the highest-numbered idle copy first: at once while the
+	// role runs more than it may (scaledown.go), else after the idle wait
+	// while it has more than it wants. A busy copy is never stopped.
 	for _, p := range plans {
 		excess := len(p.live) - p.wanted
 		if excess <= 0 {
 			continue
 		}
-		// Over a fixed number an idle copy stops at once; a busy one
-		// finishes its stage and stops on the first pass after.
-		fixedDown := p.pin != nil
+		var fixed *int
+		if p.pin != nil {
+			fixed = &p.pin.N
+		}
+		may := mayRun(fixed, in.Off, p.r.Lowest, p.r.Highest)
+		past := len(p.live) - may
 		var idle []ScaleCopy
 		for _, c := range p.live {
-			if !c.Busy && (fixedDown || !in.Now.Before(c.IdleSince.Add(in.IdleWait))) {
+			if !c.Busy {
 				idle = append(idle, c)
 			}
 		}
 		sort.Slice(idle, func(i, j int) bool { return idle[i].N > idle[j].N })
-		for k := 0; k < excess && k < len(idle); k++ {
-			c := idle[k]
+		stopped := 0
+		for _, c := range idle {
+			if stopped >= excess {
+				break
+			}
+			if stopped >= past && in.Now.Before(c.IdleSince.Add(in.IdleWait)) {
+				continue
+			}
 			reason := fmt.Sprintf("Stopped %s: idle for %s.", c.Label, durWords(in.IdleWait))
-			if in.Off && p.pin == nil {
-				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, p.r.lowest(true))
-			} else if fixedDown {
-				reason = fmt.Sprintf("Stopped %s: %s is fixed at %d.", c.Label, p.r.Label, p.pin.N)
+			switch {
+			case in.Off && p.pin == nil:
+				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, may)
+			case p.pin != nil:
+				reason = fmt.Sprintf("Stopped %s: %s is fixed at %d.", c.Label, p.r.Label, may)
+			case stopped < past:
+				reason = fmt.Sprintf("Stopped %s: %d is %s's highest now.", c.Label, may, p.r.Label)
 			}
 			out.Stops = append(out.Stops, ScaleStop{Role: p.r.Name, Copy: c.Name, Reason: reason})
+			stopped++
 		}
 	}
 	return out
