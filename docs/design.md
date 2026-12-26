@@ -1635,13 +1635,25 @@ owner when a card of its own or of a piece does.
 The goal's page shows, in place of "Waits for", one sentence on why it
 waits, stands or runs fewer workers (else, once the pieces are all in or the
 goal is stopped, the goal's line) and every piece:
-waiting, working, done, in trouble or dropped, with its worker, what it
-needs and its cost over every try. The sentence is the question of the
+waiting, working, waiting for its check, being checked, waiting to be merged,
+done, in trouble or dropped, with its worker, what it
+needs and its cost over every try. "Working" means a copy is on the piece;
+while rig-roll checks or merges it the row names no worker. The sentence is the question of the
 goal's card, else of a piece's, else the line of its limit. Dropped pieces
 count in neither figure. A piece that is a task opens on a click and names
 its goal under "Part of". The goal's buttons are "Stop goal" while it is
 under way and "Continue" once it is stopped. A goal with no card to answer
 opens at its top, not at its latest block as other tasks do.
+
+**Why workers wait (T-326).** The code is `goalhold.go`. While a goal is
+under way, a piece waits and fewer Workers are at work on it than it may
+have, its page says so under "3 of 20 done", in the usual colour: "1 of 6
+workers at work. 51 pieces wait for T-13, The catalogue of junk types, which
+is being checked." "Of 6" is the smaller of the goal's own number and what
+the Worker seat may run. The piece named is the unfinished one that holds up
+the most others, through other pieces too; its id opens it. When none holds
+another up, only the numbers show. The sentence of a card or a limit takes
+the line's place.
 
 **The Swarm crew (step 8).** A swarm crew is a team for one big goal: its
 Lead cuts the goal into pieces that edit different files, up to ten Workers
@@ -1761,6 +1773,11 @@ under an open task.
   stopped, the message continues it; a done task stays done.
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
+- A message about a task for a seat goes to the copy on that task; while
+  every copy is busy it waits for the first that is free. The copy picked is
+  held for it until its Pi has the words (`internal/factory/reserve.go`): no
+  other such message and no other task's stage takes it or moves it off the
+  session, and it is not stopped.
 - The owner's paired phone writes to a team's Lead in the same way (8.11).
 
 ## 6. The page and the server interface

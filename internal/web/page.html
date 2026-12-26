@@ -4113,7 +4113,16 @@ function workBox(it) {
 // A goal is one card and one row; its pieces stand inside it (it.partOf).
 // goalLine is how far it is and what it cost: "3 of 20 done · $4.10 of $20".
 function goalLine(g) { return g.done + ' of ' + g.total + ' done · ' + money(g.spent) + (g.cap ? ' of ' + money(g.cap).replace('.00', '') : ', no spending cap'); }
-const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going'], done: ['Done', 'done'], trouble: ['In trouble', 'wait'], dropped: ['Dropped', 'ended'] };
+const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going'], checkwait: ['Waiting for its check', 'next'], checking: ['Being checked', 'next'], merging: ['Waiting to be merged', 'next'], done: ['Done', 'done'], trouble: ['In trouble', 'wait'], dropped: ['Dropped', 'ended'] };
+// goalHolds is why fewer workers are at work than the goal may have, and the
+// piece that holds up the most others, which opens on a click.
+function goalHolds(x) {
+  const is = { working: 'is being worked on', checkwait: 'is waiting for its check', checking: 'is being checked', merging: 'is waiting to be merged', trouble: 'is in trouble', asking: 'waits for an answer' };
+  return h('p', { id: 'goal-holds' }, x.at + ' of ' + x.of + (x.of === 1 ? ' worker' : ' workers') + ' at work.',
+    x.id ? [' ' + x.waiting + (x.waiting === 1 ? ' piece waits for ' : ' pieces wait for '),
+      h('button', { class: 'lnk', type: 'button', onclick: () => openItem(lead(), x.id) }, x.id),
+      ', ' + x.title.replace(/\.$/, '') + ', which ' + (is[x.state] || 'waits for a worker') + '.'] : null);
+}
 // goalBox is a goal's page: how far it is, why it stands or goes slowly and
 // every piece. Its own last line shows once the pieces are all in or it is
 // stopped; before that it only names the pieces. A piece that is a task opens
@@ -4121,6 +4130,7 @@ const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going
 function goalBox(g, summary) {
   return h('section', { class: 'goal', id: 'goal', 'aria-label': 'Pieces of the goal' },
     h('p', { style: 'font-weight: 600' }, goalLine(g)),
+    g.hold ? goalHolds(g.hold) : null,
     g.why ? h('p', { id: 'goal-why', class: 'bad' }, linkify(g.why)) : summary && (g.stopped || g.done === g.total) ? h('p', { style: 'color: var(--soft)' }, linkify(summary)) : null,
     h('ul', null, g.pieces.map((p) => {
       const [word, mark] = PIECE_STATES[p.state] || PIECE_STATES.waiting;
