@@ -2509,8 +2509,9 @@ on the mission.
   the only stage, where the removed stage or one that leads to it chooses by
   condition (the Starter team's `build` and `review`), and while an unfinished
   task, a stopped one too, has its next step there (the refusal names it; one
-  in the Backlog does not count). No running turn is cut off. A task past its
-  stages is given a neighbouring one. A goal whose review stage goes goes from
+  in the Backlog does not count). No running turn is cut off. An unfinished
+  task past its stages is given a neighbouring one; a finished one is left as
+  it was. A goal whose review stage goes goes from
   its check to the report. A seat no stage names any more can then be removed.
 - The pages behind an open dialog are inert, and the dialog's text box gets
   the focus once it is drawn (finding .50).

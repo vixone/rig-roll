@@ -1471,7 +1471,11 @@ func (s *Server) teamRead(f *factory.Factory, crew bool, what, member string, li
 				}
 				how, does = crewHow(a), firstOf(said, does)
 			}
-			rows = append(rows, map[string]string{"tool": a.Tool, "action": a.Verb, "does": does, "how": how})
+			row := map[string]string{"tool": a.Tool, "action": a.Verb, "does": does}
+			if how != "do now" { // most are; left out, the part stays short
+				row["how"] = how
+			}
+			rows = append(rows, row)
 		}
 		out["actions"] = rows
 	}

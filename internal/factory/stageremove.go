@@ -52,8 +52,10 @@ func (f *Factory) RemoveStage(name string) error {
 		} else if to == "end" {
 			to = ""
 		}
+		// A finished one is not saved again, which would date it today; if it
+		// is reopened, reseatGone takes it on (gone.go).
 		for _, it := range f.items {
-			if isTask(it) && it.Run.Stage == name {
+			if isTask(it) && it.Run.Stage == name && it.Run.Step != "done" && it.Run.Paused != "closed" {
 				it.Run.Stage = to
 				f.saveItem(it)
 			}
