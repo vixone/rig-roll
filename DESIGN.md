@@ -329,7 +329,7 @@ Finished steps in a row fold into one line, for example *12 steps · read 5, bas
 A row of words in one thin frame, the chosen one Lit. It is used for the period on Analytics, for the thinking level and for what a tools page shows.
 
 ### Lists to pick from
-The page's own list under a button, never the browser's. One native list is left, on a Board card (*Move to*).
+The page's own list under a button, never the browser's. Three native lists are left: *Move to* on a Board card, the ssh host when connecting a server, and the team in *Make a crew*.
 
 ## Do's and Don'ts
 

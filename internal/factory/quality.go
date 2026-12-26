@@ -77,10 +77,10 @@ func (f *Factory) askLeadSize(task, prompt string, images []Image) (string, stri
 // keepHandover writes a stage's hand-over to the conversation's folder, for
 // the members after it. The caller holds f.mu.
 func (f *Factory) keepHandover(it *Item, stage, member, text string) {
-	dir := f.convDir(it.ID)
-	os.MkdirAll(dir, 0o755)
-	name := fmt.Sprintf("%02d-%s.md", len(it.Run.Log), stage)
-	store.WriteFile(filepath.Join(dir, name), []byte(fmt.Sprintf("# %s, %s: hand-over from %s\n\n%s\n", it.ID, stage, f.memberName(member), strings.TrimSpace(text))))
+	path := filepath.Join(f.convDir(it.ID), fmt.Sprintf("%02d-%s.md", len(it.Run.Log), stage))
+	if err := store.WriteFile(path, []byte(fmt.Sprintf("# %s, %s: hand-over from %s\n\n%s\n", it.ID, stage, f.memberName(member), strings.TrimSpace(text)))); err != nil {
+		f.notWritten(it, path, err)
+	}
 }
 
 // handoverFiles lists the hand-overs kept for a conversation, oldest first.

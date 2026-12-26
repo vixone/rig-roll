@@ -80,8 +80,12 @@ func (f *Factory) notesList() (string, map[string]map[string]string) {
 	listed := map[string]map[string]string{}
 	left := cleanListMax
 	for i, role := range roles {
-		ns := f.Notes(role)
-		heads[i] += fmt.Sprintf(": %d %s\n\n", len(ns), plural2(len(ns), "note", "notes"))
+		ns, err := f.ReadNotes(role)
+		if err != nil {
+			heads[i] += ": " + err.Error() + "\n\n"
+		} else {
+			heads[i] += fmt.Sprintf(": %d %s\n\n", len(ns), plural2(len(ns), "note", "notes"))
+		}
 		left -= utf8.RuneCountInString(heads[i]) + 100 // and the line of what is not listed
 		notes[i], listed[role] = ns, map[string]string{}
 	}
