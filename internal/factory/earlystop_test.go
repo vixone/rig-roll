@@ -209,6 +209,43 @@ func TestAStopBeforeARefusedSayGoesOn(t *testing.T) {
 	}
 }
 
+// An extension cut the owner's turn off (ownext.go): rig-roll does not give
+// it again after a Stop of that turn, or one before the words reach Pi.
+func TestAStopBeforeACutTurnIsGivenAgain(t *testing.T) {
+	const again = "cut off by an extension"
+	for name, at := range map[string]struct{ step, words string }{
+		"a Stop of the cut turn":          {"checked", "hello"},
+		"a Stop before it is given again": {"send", again},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ids := ownerExts(t, "compacts")
+			dir := webTeam(t)
+			log := pitest.Use(t)
+			var f *Factory
+			pressed := pressAt(t, at.step, at.words, func() { f.Stop("builder") })
+			f = openTeam(t, dir)
+			t.Cleanup(f.Close)
+			// A turn first: Pi compacts nothing in a new session.
+			if _, err := f.SayWith("builder", "hi", "", nil, false); err != nil {
+				t.Fatal(err)
+			}
+			turnsOver(t, f, "builder")
+			switchOn(t, f, "builder", ids...)
+			if _, err := f.SayWith("builder", "hello", "", nil, false); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the extension to be switched off", func() bool { return !ownRow(t, f, "builder", "compacts").On })
+			waitFor(t, "the stop", func() bool { return pressed.Load() == 1 })
+			// Time for a turn given again to reach Pi.
+			time.Sleep(200 * time.Millisecond)
+			settled(t, f, "builder")
+			if got := sentTurns(log, again); got != 0 {
+				t.Fatalf("it went on: %d", got)
+			}
+		})
+	}
+}
+
 // A stage that waits behind a chat turn: a chat Stop is that turn's alone, a
 // task Stop is the stage's too.
 func TestAStopOfAChatTurnDoesNotEndTheStageBehindIt(t *testing.T) {

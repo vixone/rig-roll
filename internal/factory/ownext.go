@@ -427,7 +427,7 @@ func (m *Member) ownCompacted() {
 	}
 	m.shortened = true
 	again := !m.asking && m.aborted && time.Since(m.turnEnd) < 5*time.Second
-	replyTo := m.lastReplyTo
+	replyTo, stops := m.lastReplyTo, m.sentStops // a Stop of the cut turn holds
 	m.mu.Unlock()
 	name := m.DisplayName() // under f.mu, which is taken before m.mu
 	why := "Switched off for " + name + ": it shortened the session by itself, which rig-roll does itself."
@@ -439,7 +439,7 @@ func (m *Member) ownCompacted() {
 		go func() {
 			m.idleMu.Lock()
 			defer m.idleMu.Unlock()
-			if err := m.sayLocked(ownGoOn, replyTo, nil); err != nil {
+			if err := m.sayLocked(ownGoOn, replyTo, nil, stops); err != nil {
 				m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given again: " + err.Error()})
 			}
 		}()
