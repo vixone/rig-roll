@@ -34,6 +34,46 @@ type CrewRequest struct {
 	Prompt   string `json:"prompt"`
 }
 
+// Crew is the crew of the team parentID that team names, by id or else by
+// name. Only the team a crew was made for reaches it: a link gives nothing.
+func (h *Hub) Crew(parentID, team string) (*factory.Factory, error) {
+	team = strings.TrimSpace(team)
+	var mine []Entry
+	var names []string
+	for _, e := range h.Entries() {
+		if e.CrewOf == parentID {
+			mine, names = append(mine, e), append(names, e.Name)
+		}
+	}
+	i := slices.IndexFunc(mine, func(e Entry) bool { return e.ID == team })
+	if i < 0 {
+		i = slices.IndexFunc(mine, func(e Entry) bool { return strings.EqualFold(e.Name, team) })
+	}
+	if i < 0 {
+		yours := "Your team has no crew."
+		if len(names) > 0 {
+			yours = "Your crews: " + strings.Join(names, ", ") + "."
+		}
+		return nil, fmt.Errorf("%q is not a crew made for this team, so you cannot read or change it; a link does not count. %s Leave team out to act on your own team.", team, yours)
+	}
+	f, why := h.running(mine[i].ID)
+	if f == nil {
+		return nil, fmt.Errorf("The crew %s did not start, so nothing can be read or changed there. %s", mine[i].Name, why)
+	}
+	return f, nil
+}
+
+// orphanLocked ends the crews of a team that had this id before: ids are used
+// again, and a new team must not get them. crewOf stays set, so that a crew
+// is still known as a clone. The caller holds h.mu.
+func (h *Hub) orphanLocked(id string) {
+	for i := range h.reg {
+		if h.reg[i].CrewOf == id {
+			h.reg[i].CrewOf = "removed:" + id
+		}
+	}
+}
+
 // CrewPreview says what a crew of this name for the team would be. It writes
 // nothing.
 func (h *Hub) CrewPreview(id, name string) (*CrewPlan, error) {
@@ -151,7 +191,7 @@ func (h *Hub) crewMaker(project string) string {
 }
 
 // MakeCrew clones the team's folder, makes a team from the template on the
-// clone with the same check command, and links the two. After a failure no
+// clone with the same check command and auto mode on, and links the two. After a failure no
 // clone, team or link is left, and the first team's folder is never changed.
 func (h *Hub) MakeCrew(id string, req CrewRequest) (_ *Created, failed error) {
 	// What can be refused without the clone is refused before it.
@@ -205,20 +245,27 @@ func (h *Hub) MakeCrew(id string, req CrewRequest) (_ *Created, failed error) {
 		}
 		return nil, fmt.Errorf("The crew was not made, because the link to it could not be made. %w", err)
 	}
+	out.Notes = append(out.Notes, crewAutoWords)
 	return out, nil
 }
 
-// joinCrew gives the new team the first team's check command and links them.
+// joinCrew gives the new team the first team's check command and auto mode,
+// and links them.
 func (h *Hub) joinCrew(from *factory.Factory, crew, prompt string) error {
 	to := h.Factory(crew)
 	if to == nil {
 		return errors.New("The new team is not there any more.")
 	}
+	auto := true
+	patch := factory.ConfigPatch{Auto: &auto}
 	if check := from.Config().Check; check != "" {
-		if err := to.PatchConfig(factory.ConfigPatch{Check: &check}); err != nil {
-			return err
-		}
+		patch.Check = &check
 	}
-	_, err := h.AddLinkWhen(from.ID, crew, prompt, true, "", "hand")
-	return err
+	if err := to.PatchConfig(patch); err != nil {
+		return err
+	}
+	if _, err := h.AddLinkWhen(from.ID, crew, prompt, false, "", "hand"); err != nil {
+		return err
+	}
+	return h.markCrewAuto(crew)
 }

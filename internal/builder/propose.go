@@ -172,6 +172,9 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	if manyCopies(p.Copies) {
 		said += " Also say in one sentence what copies are: rig-roll starts copies as work waits and stops them when they are idle, each copy on a task of its own."
 	}
+	if def.Auto {
+		said += " Also say that the team runs on auto mode: it goes on without asking, except when really blocked."
+	}
 	if factory.ResearchNeedsWeb(def) && !b.opt.Hub.WebReady() {
 		said += " Web search is not installed on this computer: tell the owner to press Install web search on the card; the team is made only after that."
 	}
