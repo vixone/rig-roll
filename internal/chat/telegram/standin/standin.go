@@ -25,6 +25,7 @@ package standin
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -84,7 +85,8 @@ type Server struct {
 	fail    map[string][]int
 	menu    []string // the commands of the bot's menu
 	files   map[string][]byte
-	fetched []string // the files asked for with getFile
+	said    map[int64]map[string]any // the phone's messages, by message_id
+	fetched []string                 // the files asked for with getFile
 }
 
 // New makes an empty stand-in.
@@ -110,8 +112,8 @@ func who(f From) (from, chat map[string]any) {
 	return map[string]any{"id": f.User, "first_name": "Ann"}, map[string]any{"id": f.Chat, "type": kind}
 }
 
-// Say puts a message in the bot's line.
-func (s *Server) Say(f From) {
+// Say puts a message in the bot's line and gives its message_id.
+func (s *Server) Say(f From) int64 {
 	from, chat := who(f)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -125,11 +127,37 @@ func (s *Server) Say(f From) {
 	default:
 		m["text"] = f.Text
 	}
+	if s.said == nil {
+		s.said = map[int64]map[string]any{}
+	}
+	s.said[int64(s.seq)] = maps.Clone(m) // before its own reply_to_message
 	if f.ReplyTo != 0 {
-		m["reply_to_message"] = map[string]any{"message_id": f.ReplyTo}
+		m["reply_to_message"] = s.replied(f.ReplyTo)
 	}
 	s.updates = append(s.updates, update{"update_id": s.seq, "message": m})
 	s.changed()
+	return int64(s.seq)
+}
+
+// replied is the message with this number as Telegram puts it in
+// reply_to_message: who wrote it, and its text or a file's caption. Call with
+// s.mu held.
+func (s *Server) replied(id int64) map[string]any {
+	if m, ok := s.said[id]; ok {
+		return m
+	}
+	m := map[string]any{"message_id": id}
+	if i := slices.IndexFunc(s.sent, func(x Sent) bool { return x.ID == id }); i >= 0 {
+		m["from"] = map[string]any{"id": 1, "is_bot": true, "first_name": "rig-roll"}
+		key := "text"
+		if s.sent[i].Method != "" {
+			key = "caption"
+		}
+		if s.sent[i].Text != "" {
+			m[key] = s.sent[i].Text
+		}
+	}
+	return m
 }
 
 // attach puts a file on the message m, as Telegram describes it. Call with

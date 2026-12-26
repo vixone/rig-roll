@@ -106,11 +106,9 @@ func (f *Factory) cardKind(d *Decision) string {
 	return "Decision from " + Title(f.def.Foreman)
 }
 
-// PhoneCardEnd says whether card id on an item is still open, and if not
-// what became of it. A task that went to the archive is read from there.
-func (f *Factory) PhoneCardEnd(item, id string) (end string, open bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+// phoneCard is card id on an item, nil when it is not kept. A task that went
+// to the archive is read from there. Call with f.mu held.
+func (f *Factory) phoneCard(item, id string) *Decision {
 	it := f.items[item]
 	if it == nil {
 		it = f.readArchived(item)
@@ -123,6 +121,25 @@ func (f *Factory) PhoneCardEnd(item, id string) (end string, open bool) {
 			}
 		}
 	}
+	return d
+}
+
+// PhoneCardQuestion is what card id on an item asks, "" when it is not kept.
+func (f *Factory) PhoneCardQuestion(item, id string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if d := f.phoneCard(item, id); d != nil {
+		return d.Question
+	}
+	return ""
+}
+
+// PhoneCardEnd says whether card id on an item is still open, and if not
+// what became of it.
+func (f *Factory) PhoneCardEnd(item, id string) (end string, open bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d := f.phoneCard(item, id)
 	switch {
 	case d == nil:
 		return "This card is closed.", false
