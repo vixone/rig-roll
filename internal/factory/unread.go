@@ -62,6 +62,14 @@ func (m *Member) wordsLeft(settled pirun.Event, aborted bool) bool {
 	return false
 }
 
+// lookInRun says whether a message is the Lead's look steer read in the run it
+// was sent to. Read late, its reply must not take the place of the hand-over.
+func (m *Member) lookInRun(content []byte) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return !m.resumed && isLookSteer(content)
+}
+
 // readLeft gives Pi the words it left unread, or else ends the turn.
 func (m *Member) readLeft(p *pirun.Proc, settled pirun.Event) {
 	sent, err := m.promptLeft(p)

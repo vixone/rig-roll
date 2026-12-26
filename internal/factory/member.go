@@ -650,7 +650,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			}
 		}
 		e.Decode(&msg)
-		if msg.Message.Role == "user" && (m.midNoteBegins(msg.Message.Content) || isCheckNote(msg.Message.Content) || isLookSteer(msg.Message.Content)) {
+		if msg.Message.Role == "user" && (m.midNoteBegins(msg.Message.Content) || isCheckNote(msg.Message.Content) || m.lookInRun(msg.Message.Content)) {
 			return
 		}
 		if msg.Message.Role == "user" {

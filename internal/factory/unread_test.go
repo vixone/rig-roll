@@ -105,3 +105,17 @@ func TestStillSaid(t *testing.T) {
 		t.Fatal(words, images)
 	}
 }
+
+// The Lead's word about a long stage, read after the hand-over was written,
+// must not take its place.
+func TestALeadsWordReadLateKeepsTheHandOver(t *testing.T) {
+	f, _, gate, turn := settling(t)
+	if err := f.Member("builder").say(lookSteerMark+"\n\n"+unreadWords, ""); err != nil {
+		t.Fatal(err)
+	}
+	gate.Open()
+	got := meetWithin(t, "turn's end", turn)
+	if got.err != nil || !strings.HasPrefix(got.reply, "Seven geese.\n\n"+lateLine) {
+		t.Fatalf("the turn: %q: %v", got.reply, got.err)
+	}
+}
