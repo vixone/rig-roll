@@ -3,7 +3,6 @@ package factory
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"sort"
@@ -43,7 +42,10 @@ func whereStood() string {
 		}
 	}
 	log, _ := os.ReadFile(os.Getenv("FAKEPI_LOG"))
-	lines := strings.Split(strings.TrimSpace(string(log)), "\n")
+	// The usage readings between turns say nothing of where the run is.
+	lines := slices.DeleteFunc(strings.Split(strings.TrimSpace(string(log)), "\n"), func(l string) bool {
+		return strings.Contains(l, `"get_session_stats"`)
+	})
 	b.WriteString("the fake Pi's log, last lines:\n")
 	for _, l := range lines[max(0, len(lines)-15):] {
 		fmt.Fprintf(&b, "  %s\n", clip(l, 200))
@@ -88,9 +90,10 @@ func teamStood(b *strings.Builder, f *Factory) {
 
 func TestATimedOutWaitShowsWhereTheRunStood(t *testing.T) {
 	dir := project(t, loop, "analyst:spec")
+	gate := pitest.NewGate(t)
 	pitest.Use(t,
 		pitest.Rule{Match: "Choose where the run goes next", Reply: "Again.\nNEXT: revise"},
-		pitest.Rule{Match: "Hold here", Until: filepath.Join(t.TempDir(), "never")},
+		pitest.Rule{Match: "Hold here", Until: gate.File},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Polish it", "")
@@ -100,7 +103,7 @@ func TestATimedOutWaitShowsWhereTheRunStood(t *testing.T) {
 	})
 	// A run that stands on a card, and one that stands in a Lead's turn.
 	f.Say("lead", "Hold here", "")
-	waitFor(t, "the held turn", func() bool { return strings.Contains(whereStood(), "running=true") })
+	waitFor(t, "the held turn", gate.Reached)
 	got := whereStood()
 	for _, want := range []string{
 		"task T-1 lane=owner step=work stage=revise",
