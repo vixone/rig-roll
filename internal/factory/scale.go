@@ -2,7 +2,9 @@ package factory
 
 import (
 	"fmt"
+	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -151,7 +153,7 @@ func Scale(in ScaleInput) ScaleOutput {
 			}
 			if r.Waiting == 0 && !in.Now.Before(last.Add(in.IdleWait)) {
 				out.Unpins = append(out.Unpins, ScaleUnpin{Role: r.Name,
-					Reason: fmt.Sprintf("%s is back to %s: the Lead's fixed number ended, as nothing waited for %s for %s.", r.Label, wordDecides, r.Label, durWords(in.IdleWait))})
+					Reason: fmt.Sprintf("%s is back to %s: the Lead's fixed number ended, as nothing waited for %s for %s.", r.Label, wordDecides, r.Label, idleWords(in.IdleWait))})
 				p.pin = nil
 			}
 		}
@@ -296,7 +298,7 @@ func Scale(in ScaleInput) ScaleOutput {
 			if stopped >= past && in.Now.Before(c.IdleSince.Add(in.IdleWait)) {
 				continue
 			}
-			reason := fmt.Sprintf("Stopped %s: idle for %s.", c.Label, durWords(in.IdleWait))
+			reason := fmt.Sprintf("Stopped %s: idle for %s.", c.Label, idleWords(in.IdleWait))
 			switch {
 			case in.Off && p.pin == nil:
 				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, may)
@@ -320,6 +322,15 @@ func clampInt(v, lo, hi int) int {
 		v = hi
 	}
 	return v
+}
+
+// idleWords says the idle wait as it was set: 2.5 minutes is not rounded.
+func idleWords(d time.Duration) string {
+	m := math.Round(d.Minutes()*100) / 100
+	if d < time.Minute || m == math.Trunc(m) {
+		return durWords(d)
+	}
+	return strconv.FormatFloat(m, 'f', -1, 64) + " minutes"
 }
 
 // durWords says a duration plainly: "10 minutes", "1 minute", "30 seconds".

@@ -82,7 +82,7 @@ func TestPicturesFromThePhoneReachTheLeadOnce(t *testing.T) {
 	if _, _, err := f.SayOutsidePictures("look here", "7:1:1", phonePics); err != nil {
 		t.Fatal(err)
 	}
-	if n := leadGot(log, "look here"); n != 1 {
+	if n := sentWith(t, log, "look here"); n != 1 {
 		t.Fatalf("the Lead was given it %d times", n)
 	}
 	if up, _ := os.ReadDir(filepath.Join(f.dir, "uploads")); len(up) != 2 {

@@ -294,9 +294,16 @@ func report(l *ledger) string {
 		s.jobs[e.Job] = j
 		s.cost, s.secs = s.cost+e.Cost, s.secs+e.Secs
 	}
+	// The splitting trial's ledger (split.go) has jobs of its own, four too.
+	columns := jobs
+	if split := append(slices.Clone(splitJobs), faults); slices.ContainsFunc(l.Entries, func(e *entry) bool {
+		return slices.ContainsFunc(split, func(j job) bool { return j.Name == e.Job })
+	}) {
+		columns = split
+	}
 	var b strings.Builder
 	b.WriteString("| Template | Prompts | Jobs right | Cost | A run | Time a run |")
-	for _, j := range jobs {
+	for _, j := range columns {
 		b.WriteString(" " + j.Name + " |")
 	}
 	b.WriteString("\n|---|---|---|---|---|---|---|---|---|---|\n")
@@ -308,7 +315,7 @@ func report(l *ledger) string {
 			}
 			n := max(s.run, 1)
 			fmt.Fprintf(&b, "| %s | %s | %d of %d | $%.2f | $%.2f | %.1f min |", team, arm, s.right, s.run, s.cost, s.cost/float64(n), s.secs/float64(n)/60)
-			for _, j := range jobs {
+			for _, j := range columns {
 				fmt.Fprintf(&b, " %d/%d |", s.jobs[j.Name][0], s.jobs[j.Name][1])
 			}
 			b.WriteString("\n")

@@ -1329,6 +1329,9 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 		m.turnTask = "" // the owner's chat is no goal's (goallimits.go)
 		m.noSteers(false)
 		m.midReset(follow, follow)
+		if follow {
+			m.cut = false // askMu is ours: no askLocked has yet to read it
+		}
 		m.saying = follow
 		defer m.sendingLocked()()
 	}

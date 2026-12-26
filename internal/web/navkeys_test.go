@@ -18,7 +18,7 @@ func navKeysJS(t *testing.T) string {
 	}
 	js := treeJS + strings.Replace(viewsJS(t, src), viewStubs, "\nconst itemsOf = (m) => (S.fac && S.fac.items || []).filter((x) => x.member === m);\n", 1)
 	for _, name := range []string{"keyRows", "viewKeys", "navKey", "openNextWaiting", "teamStep", "swKey", "swPick",
-		"homeAll", "hubFactory", "hubLead", "serverOf", "teamSwitched", "enter", "openFactory", "openItem", "showColumns",
+		"homeAll", "hubFactory", "hubLead", "serverOf", "teamSwitched", "forgetTeam", "readAddress", "enter", "openFactory", "openItem", "showColumns",
 		"pickMember", "loadFactory", "members", "lead", "anTeam", "waitsOnYou", "theLead", "slOf"} {
 		js += fn(t, src, name)
 	}
@@ -274,7 +274,7 @@ document.querySelectorAll = () => [];
   S.confirmMerge = 'D-5'; S.otherOpen = true; S.later = true; S.copySel = { builder: 'builder-2' }; S.critOpen = { 'crit-T-1-1': true };
   S.openFiles = { 'T-1:a.go': true }; S.findNext = 'T-1'; S.scaleDraft = { builder: 2 }; S.scaleAsk = { role: 'builder' };
   // As the browser's Back does it: no click clears anything on the way.
-  S.fid = 's~c'; enter();
+  location.pathname = '/f/s~c'; readAddress(); enter();
   console.log(JSON.stringify([S.confirmMerge, S.otherOpen, S.later, S.copySel, S.critOpen, S.openFiles, S.findNext, S.scaleDraft, S.scaleAsk]));
 })();
 `

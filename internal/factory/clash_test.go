@@ -35,7 +35,7 @@ func TestAClashBeforeTheReviewGoesBackToTheBuilder(t *testing.T) {
 	git(t, dir, "commit", "-q", "-am", "owner")
 	head := git(t, dir, "rev-parse", "HEAD")
 	build.Open()
-	d := mergeCard(t, f, "T-1")
+	d := cardShown(t, f, "T-1", "merge")
 	unchanged(t, dir, head)
 	c := item(t, f, "T-1")
 	if n := count(t, log, clashBrief); n != 1 {
@@ -47,8 +47,8 @@ func TestAClashBeforeTheReviewGoesBackToTheBuilder(t *testing.T) {
 	if count(t, log, reviewBrief) != 0 || count(t, log, "Before this review, main changed the same files") != 1 {
 		t.Fatal("the review was not the planned one, with the clash named")
 	}
-	if mergeCards(c) != 1 || c.Run.Fixes != 1 {
-		t.Fatalf("cards %d, fixes %d", mergeCards(c), c.Run.Fixes)
+	if countKind(c, "merge") != 1 || c.Run.Fixes != 1 {
+		t.Fatalf("cards %d, fixes %d", countKind(c, "merge"), c.Run.Fixes)
 	}
 	if err := f.Answer(d.ID, "yes", ""); err != nil {
 		t.Fatal(err)
@@ -78,45 +78,10 @@ func TestNoClashWhenOtherFilesChanged(t *testing.T) {
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "other")
 	build.Open()
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	c := item(t, f, "T-1")
 	if lastClash(c) != "" || c.Run.Fixes != 0 || count(t, log, "Fix the merge conflict") != 0 {
 		t.Fatalf("a clash was raised: %q", lastClash(c))
-	}
-}
-
-// Two open tasks that change the same file: the task is told once, and each
-// brief lists the files the other open tasks change.
-func TestTwoOpenTasksOnTheSameFileAreNamed(t *testing.T) {
-	a, b := task71("T-1", "work"), task71("T-2", "work")
-	f := handMade(t, a, b)
-	base := strings.TrimSpace(git(t, f.Project, "rev-parse", "--abbrev-ref", "HEAD"))
-	for _, it := range []*Item{a, b} {
-		it.Branch = "rig-roll/" + it.ID
-		it.Run.Base = base
-		git(t, f.Project, "branch", it.Branch)
-		w := filepath.Join(t.TempDir(), it.ID)
-		git(t, f.Project, "worktree", "add", "-q", w, it.Branch)
-		os.WriteFile(filepath.Join(w, "README.md"), []byte(it.ID+"\n"), 0o644)
-		git(t, w, "commit", "-q", "-am", it.ID)
-	}
-	f.mu.Lock()
-	brief := f.sideBySide(a)
-	f.clashWarning(b)
-	f.clashWarning(b)
-	f.mu.Unlock()
-	if !strings.Contains(brief, "## Side by side") || !strings.Contains(brief, "- T-2 changes README.md") {
-		t.Fatalf("brief:\n%s", brief)
-	}
-	want := "T-2 and T-1 both change README.md."
-	n := 0
-	for _, bl := range item(t, f, "T-2").Blocks {
-		if strings.HasPrefix(bl.Text, want) {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Fatalf("%d warnings on T-2", n)
 	}
 }
 
@@ -157,6 +122,13 @@ func TestOneClashNotePerPairOfTasks(t *testing.T) {
 		f.mu.Lock()
 		f.clashWarning(it)
 		f.mu.Unlock()
+	}
+	// Each brief lists the files the other open tasks change.
+	f.mu.Lock()
+	brief := f.sideBySide(a)
+	f.mu.Unlock()
+	if !strings.Contains(brief, "## Side by side") || !strings.Contains(brief, "- T-2 changes README.md") {
+		t.Fatalf("brief:\n%s", brief)
 	}
 
 	warn(f, b)

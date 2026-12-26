@@ -27,18 +27,6 @@ func workItems(f *Factory, parent, member string) []*Item {
 	return out
 }
 
-func prompts(t *testing.T, log, text string) int {
-	t.Helper()
-	b, _ := os.ReadFile(log)
-	n := 0
-	for _, line := range strings.Split(string(b), "\n") {
-		if strings.Contains(line, `"type":"prompt"`) && strings.Contains(line, text) {
-			n++
-		}
-	}
-	return n
-}
-
 func TestEmptyReplyIsTriedAgain(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t,
@@ -53,7 +41,7 @@ func TestEmptyReplyIsTriedAgain(t *testing.T) {
 		return c.State == "done" || (d != nil && d.Kind == "merge")
 	})
 	c := item(t, f, "T-1")
-	if n := prompts(t, log, `Stage \"build\"`); n != 2 {
+	if n := sentWith(t, log, `Stage \"build\"`); n != 2 {
 		t.Fatalf("the build brief was sent %d times, want 2", n)
 	}
 	if !hasBlock(c, "Trying again (2 of 3)") {
@@ -103,10 +91,10 @@ func TestFailedThreeTimesPausesAndContinues(t *testing.T) {
 	if d := pending(c); d != nil && d.Kind == "merge" {
 		t.Fatal("a merge card came after a failed review")
 	}
-	if n := prompts(t, log, `Stage \"review\"`); n != 3 {
+	if n := sentWith(t, log, `Stage \"review\"`); n != 3 {
 		t.Fatalf("the review brief was sent %d times, want 3", n)
 	}
-	if n := prompts(t, log, "Write a short report"); n != 0 {
+	if n := sentWith(t, log, "Write a short report"); n != 0 {
 		t.Fatal("the Lead was asked for a report after a failed review")
 	}
 	if err := f.Continue("T-2"); err == nil {
@@ -116,7 +104,7 @@ func TestFailedThreeTimesPausesAndContinues(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
-	if n := prompts(t, log, `Stage \"review\"`); n != 4 {
+	if n := sentWith(t, log, `Stage \"review\"`); n != 4 {
 		t.Fatalf("the review brief was sent %d times, want 4", n)
 	}
 	if err := f.Continue("T-1"); err == nil {
@@ -154,7 +142,7 @@ func TestStageStopIsNotTriedAgain(t *testing.T) {
 	}
 	waitFor(t, "stopped", func() bool { return item(t, f, "T-1").Run.Paused == "stopped" })
 	time.Sleep(100 * time.Millisecond)
-	if n := prompts(t, log, `Stage \"understand\"`); n != 1 {
+	if n := sentWith(t, log, `Stage \"understand\"`); n != 1 {
 		t.Fatalf("a stopped stage was sent %d times", n)
 	}
 	pitest.Use(t) // the stop took its folder, so a new Pi goes on

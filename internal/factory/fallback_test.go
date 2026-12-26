@@ -139,7 +139,7 @@ func TestAMemberAtThePercentTakesItsNextTurnOnTheFallback(t *testing.T) {
 	if !hasEvent(f, want) {
 		t.Fatalf("no line %q in %v", want, notes(f))
 	}
-	if in := infoOf(t, f, "analyst"); in.RunsOn == "" || in.Model != fable {
+	if in := roleInfo(t, f, "analyst"); in.RunsOn == "" || in.Model != fable {
 		t.Fatalf("tab: runsOn %q model %q", in.RunsOn, in.Model)
 	}
 	// It stays on the fallback without a new set_model.
@@ -156,7 +156,7 @@ func TestAMemberAtThePercentTakesItsNextTurnOnTheFallback(t *testing.T) {
 	if !hasEvent(f, "Analyst is back on Fable 5.2.") {
 		t.Fatal("no line for the way back")
 	}
-	if in := infoOf(t, f, "analyst"); in.RunsOn != "" {
+	if in := roleInfo(t, f, "analyst"); in.RunsOn != "" {
 		t.Fatalf("still says %q", in.RunsOn)
 	}
 }

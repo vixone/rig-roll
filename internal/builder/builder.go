@@ -296,6 +296,7 @@ func (b *Builder) ensure(chat string) error {
 		home = b.dir
 	}
 	errs, _ := os.OpenFile(filepath.Join(run, "pi.stderr"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	defer errs.Close() // Pi holds its own copy once it has started
 	p, err := pirun.Start(pirun.Config{Args: args, Dir: home, Stderr: errs,
 		Env: []string{"RIGROLL_URL=" + b.opt.URL, "RIGROLL_TOKEN=" + b.opt.Token, "RIGROLL_CHAT=" + chat, "PI_AUTO_HANDOVER_ENABLED=0"}},
 		func(e pirun.Event) { b.onEvent(chat, e) })

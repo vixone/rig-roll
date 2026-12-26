@@ -260,7 +260,7 @@ func TestCriteriaChangedWhileTheStageWaitsForAnAnswer(t *testing.T) {
 		pitest.Rule{Match: `Stage "build"`, Reply: "Waiting.", Until: turn.File},
 		pitest.Rule{Match: `Stage "review"`, Reply: newMet},
 	)
-	autoOn(t, f)
+	setAuto(t, f, true)
 	f.Say("lead", "Make it", "")
 	waitFor(t, "the build", func() bool { return len(sentAs(log, "prompt", `Stage \"build\"`)) == 1 })
 	d := ask(t, f, "Which name?")
