@@ -421,7 +421,11 @@ func planCard(it *Item) *Decision {
 
 func planQuestion(it *Item) string {
 	g := it.Goal
-	return fmt.Sprintf("Start the %s of %s with up to %d worker%s and a %s spending cap?", pieceCount(len(g.Pieces)), it.ID, g.Workers, plural(g.Workers), dollars(g.Cap))
+	cap := "a " + dollars(g.Cap) + " spending cap"
+	if g.Cap == 0 {
+		cap = "no spending cap"
+	}
+	return fmt.Sprintf("Start the %s of %s with up to %d worker%s and %s?", pieceCount(len(g.Pieces)), it.ID, g.Workers, plural(g.Workers), cap)
 }
 
 func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural(n)) }
@@ -451,8 +455,8 @@ func takePlanNumbers(it *Item, d *Decision, in []PlanAnswer) error {
 	if n.Workers < 1 || n.Workers > goalMostWorkers {
 		return fmt.Errorf("The number of workers is from 1 to %d.", goalMostWorkers)
 	}
-	if !(n.Cap > 0) || math.IsInf(n.Cap, 0) {
-		return errors.New("The spending cap is more than $0.")
+	if !(n.Cap >= 0) || math.IsInf(n.Cap, 0) {
+		return errors.New("The spending cap is a number of dollars, 0 or more; 0 means no limit.")
 	}
 	it.Goal.PlanNumbers, d.Plan = n, &n
 	d.Question = planQuestion(it) // the answered card says what was chosen
@@ -496,7 +500,11 @@ func (f *Factory) release(it *Item) {
 	}
 	f.awaitPieces(it)
 	it.Summary = fmt.Sprintf("Waits for its %s, at most %d at work at once.", pieceCount(len(all)), it.Goal.Workers)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; the spending cap saved on the goal is %s.", pieceCount(len(fresh)), it.ID, strings.Join(fresh, ", "), it.Goal.Workers, dollars(it.Goal.Cap))})
+	capped := "the spending cap saved on the goal is " + dollars(it.Goal.Cap)
+	if it.Goal.Cap == 0 {
+		capped = "it has no spending cap"
+	}
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; %s.", pieceCount(len(fresh)), it.ID, strings.Join(fresh, ", "), it.Goal.Workers, capped)})
 	f.saveItem(it)
 	f.saveState()
 	f.wakeEngine()
