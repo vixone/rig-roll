@@ -494,12 +494,13 @@ type Factory struct {
 	// each went missing, so a hold that flickers between two stages writes
 	// no line (scaling.go). Guarded by mu.
 	drain bool
-	// hold is set while a restart holds the members, and closed when they
-	// go on (restarthold.go). Guarded by mu.
-	hold      chan struct{}
-	aside     *Member // the Lead's second session (aside.go)
-	holdShown map[string]ScaleHold
-	holdGone  map[string]time.Time
+	// hold is set while a restart's hold is on, and closed when it ends;
+	// holdMembers once the members wait too (restarthold.go). Guarded by mu.
+	hold        chan struct{}
+	holdMembers bool
+	aside       *Member // the Lead's second session (aside.go)
+	holdShown   map[string]ScaleHold
+	holdGone    map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
 	tests testHubs
 	// design is the team's mock site and impeccable's helper (design.go).

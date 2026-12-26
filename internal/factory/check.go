@@ -87,11 +87,10 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 	conv := ids[0]
 	mark := f.markCheck(ids) // the page says so (atwork.go)
 	defer f.dropCheck(mark, nil)
-	f.checkMu.Lock(merge)
-	defer f.checkMu.Unlock()
-	if f.isClosed() || !f.addCheck() {
+	if !f.lockCheck(conv, merge) {
 		return nil
 	}
+	defer f.checkMu.Unlock()
 	defer f.checks.Add(-1)
 	start := time.Now()
 	f.startCheck(mark)

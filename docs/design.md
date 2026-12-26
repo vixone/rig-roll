@@ -2364,21 +2364,26 @@ on the mission.
 - A restart cuts no running command (T-273), for the page's *Rebuild*, a
   Lead's `hub_rebuild` and auto mode alike. `go build` runs while the
   members work, so a failed build disturbs nobody. Once it works, and
-  before the binary is swapped, every team holds its members
-  (`factory/restarthold.go`): the extension asks before each tool call and
-  each model call (member call `hold`) and waits there, so each member, the
-  Lead too, finishes the command or reply it is in and starts no other. No
-  new stage, check or merge starts; a handover note written in idle time is
-  not held, and Stop still works on a held member. rig-roll restarts once
-  nothing is at work, and each member goes on from its session, with the
-  finished command's result in it.
-  - It waits at most 5 minutes (`RestartLimit`): of commands running at a
-    random moment, 89% had ended within 5 minutes and 72% within 3. Past
-    that the button and `hub_rebuild` restart anyway and name what they cut
-    (a toast, the Lead's line); auto mode's update gives up, the held
-    members go on with the call they were held at, one line in the team's
-    activity says so, and it is tried again. A merge is never cut; a check
-    that is cut runs again after the restart.
+  before the binary is swapped, every team is held in two steps
+  (`factory/restarthold.go`, T-340). At once no new stage, check or merge
+  starts, while the members go on working. Once no check or merge runs in
+  any team, the members are held: the extension asks before each tool call
+  and each model call (member call `hold`) and waits there, so each member,
+  the Lead too, finishes the command or reply it is in and starts no other.
+  A merge under way may still run its own check. A held member says so in
+  its chat, on the call it waits in and in place of "is working". A handover
+  note written in idle time is not held, and Stop still works on a held
+  member. rig-roll restarts once nothing is at work, and each member goes on
+  from its session, with the finished command's result in it.
+  - It waits at most 5 minutes (`RestartLimit`), both steps together: of
+    commands running at a random moment, 89% had ended within 5 minutes and
+    72% within 3. Past that the button and `hub_rebuild` restart anyway and
+    name what they cut (a toast, the Lead's line), the members' commands too
+    if a check or merge still ran and held nobody; auto mode's update gives
+    up, the members go on, one line in the team's activity says so, and it is
+    tried again. A merge is never cut, and past the limit the members are held
+    while it ends (not for auto mode, which gives up); a check that is cut
+    runs again after the restart.
   - While it waits the page names what it waits for and offers *Restart
     now*, which ends the wait as the limit does for the button, and
     *Cancel*, which lets the members go on. After a Cancel auto mode leaves
