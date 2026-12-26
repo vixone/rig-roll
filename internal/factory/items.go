@@ -904,19 +904,8 @@ func (f *Factory) SetItemState(id, state string) error {
 		f.mu.Lock()
 		return err
 	}
-	if state == "open" && it.Kind == "conversation" && it.Lane == LaneDone {
-		return errDone(id)
-	}
 	if state == "open" && it.Kind == "conversation" {
-		if inBacklog(it) {
-			return errBacklog(id)
-		}
-		// Reopen always puts the task back in line: a task set open with
-		// nothing to run it would be stuck (stuck.go).
-		if it.State != "done" && !f.stuckOf(it) {
-			return fmt.Errorf("%s is open already.", id)
-		}
-		if err := f.backInLine(it, "Reopened by you."); err != nil {
+		if err := f.reopenTask(it, "you", ""); err != nil {
 			return err
 		}
 		defer f.wakeEngine()
@@ -1010,7 +999,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		it, d := f.findDecision(card)
 		inStage := d != nil && stageTakes(it, d)
 		f.mu.Unlock()
-		if err := f.answer("lead", card, answer, text, false); err != nil {
+		if err := f.answerCard("lead", false, card, answer, text, false); err != nil {
 			return "", err
 		}
 		if inStage {
@@ -1094,14 +1083,10 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	return "Passed " + id + " on to " + to + ".", nil
 }
 
-// answer records an answer on a card: by is "you" for the owner, "lead" for
-// the Lead answering a member's question in auto mode. The first answer wins.
-func (f *Factory) answer(by, decision, answer, text string, confirm bool) error {
-	return f.answerCard(by, false, decision, answer, text, confirm)
-}
-
-// answerCard is answer; any lets the Lead answer a card that waits on the
-// owner, as the owner could (team_card), within leadMayAnswer's rules.
+// answerCard records an answer on a card: by is "you" for the owner, "lead"
+// for the Lead answering a member's question in auto mode. any lets the Lead
+// answer a card that waits on the owner, as the owner could (team_card),
+// within leadMayAnswer's rules. The first answer wins.
 func (f *Factory) answerCard(by string, any bool, decision, answer, text string, confirm bool, plan ...PlanAnswer) error {
 	if answer != "yes" && answer != "no" && answer != "other" {
 		return errors.New("The answer is yes, no or other.")
@@ -1217,61 +1202,27 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			f.mu.Unlock()
 			return errors.New("Answer a retro proposal with Yes or No. A reason for No is given on the page.")
 		}
-		if d.doing {
+		id, args := d.ID, d.Args
+		if err := f.carryOut(it, d, true, func() (string, error) { return f.retroDo(id, args, answer, text) }); err != nil {
 			f.mu.Unlock()
-			return errors.New("Your answer to this card is being carried out now.")
+			return err
 		}
-		d.doing = true
-		f.mu.Unlock()
-		out, err := f.retroDo(d.ID, d.Args, answer, text)
-		f.mu.Lock()
-		d.doing = false
-		if err != nil {
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This did not work: " + sentence(err.Error()) + " The card stays open.", At: now()})
-			f.saveItem(it)
-			f.mu.Unlock()
-			return errors.New(sentence(err.Error()) + " The card stays open.")
-		}
-		d.Result = out
 	}
 	if d.Kind == "branches" {
 		// As for a retro: the branches first, then the answer (branches.go).
-		if d.doing {
+		id, on := d.ID, append([]CardBranch(nil), d.Branches...)
+		if err := f.carryOut(it, d, false, func() (string, error) { return f.branchesDo(id, answer, text, on) }); err != nil {
 			f.mu.Unlock()
-			return errors.New("Your answer to this card is being carried out now.")
+			return err
 		}
-		d.doing = true
-		on := append([]CardBranch(nil), d.Branches...)
-		f.mu.Unlock()
-		out, err := f.branchesDo(d.ID, answer, text, on)
-		f.mu.Lock()
-		d.doing = false
-		if err != nil {
-			f.mu.Unlock()
-			return errors.New(sentence(err.Error()))
-		}
-		d.Result = out
 	}
 	if d.Kind == "diverged" || d.Kind == "refused" {
 		// As for a retro: the sending first, then the answer (send.go).
-		if d.doing {
-			f.mu.Unlock()
-			return errors.New("Your answer to this card is being carried out now.")
-		}
-		d.doing = true
 		kind := d.Kind
-		f.mu.Unlock()
-		out, err := f.sendAnswer(kind, answer, text)
-		f.mu.Lock()
-		d.doing = false
-		if err != nil {
-			why := sentence(err.Error()) + " The card stays open."
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This did not work: " + why, At: now()})
-			f.saveItem(it)
+		if err := f.carryOut(it, d, true, func() (string, error) { return f.sendAnswer(kind, answer, text) }); err != nil {
 			f.mu.Unlock()
-			return errors.New(why)
+			return err
 		}
-		d.Result = out
 	}
 	if d.Kind == "look" {
 		if answer == "other" {
