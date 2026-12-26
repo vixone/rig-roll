@@ -1956,8 +1956,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   runs several, with its ring, its name and its task, else what it does
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
   chat. Under it, in a member's chat, what that member did (its findings,
-  builds or reviews, the newest six first). Then *Live*: the last steps of the
-  copy on the open task, or of one that works. Then what was merged today.
+  builds or reviews, the newest six first). Then what was merged today.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
