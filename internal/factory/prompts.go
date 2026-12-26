@@ -147,6 +147,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("- extra_install: ask to install web search (extra web) or mock pages (extra design) on this computer (extra, reason), when a member's extra needs it and it is not installed. Only the owner's Yes installs it.\n")
 			if f.rebuilds(m) {
 				b.WriteString("- hub_rebuild: rebuild and restart rig-roll from its checkout. Use it only after merged work that changes rig-roll itself and when no stage is running; never in the middle of a task. It waits until every member is idle, then restarts once; hub_rebuild with cancel stops it. " + SelfUpdateSentence + "\n")
+				b.WriteString(teamNewLine) // teamnew.go
 			}
 		}
 	}

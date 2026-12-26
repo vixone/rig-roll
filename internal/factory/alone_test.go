@@ -32,7 +32,7 @@ var (
 )
 
 func knownTool(name string) bool {
-	all := slices.Concat(TeamToolNames, LeadToolNames, GoalToolNames, WebToolNames, []string{"hub_rebuild"}, extraToolNames(extraOrder))
+	all := slices.Concat(TeamToolNames, LeadToolNames, GoalToolNames, WebToolNames, []string{"hub_rebuild", "team_new"}, extraToolNames(extraOrder))
 	return slices.Contains(all, name)
 }
 

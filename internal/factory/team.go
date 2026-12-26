@@ -130,7 +130,7 @@ func (f *Factory) currentConversation(m *Member, about string) *Item {
 // from is the sender's copy (or role); to is a role, which the message
 // reaches on the copy on the task it is about (or the role's chat when it
 // is about none), or one copy by its own name.
-func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
+func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return "", errors.New("The message is empty.")
@@ -154,6 +154,10 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 	}
 	if stopped != nil {
 		return "", stopped
+	}
+	ending := len(endCommand) > 0 && endCommand[0]
+	if ending && src.Name != f.Lead() {
+		return "", errors.New("Only the Lead can end a member's command. Send the message without end_command.")
 	}
 	if dstRole == nil {
 		return "", fmt.Errorf("There is no member %q. The members are: %s.", to, strings.Join(f.MemberNames(), ", "))
@@ -218,16 +222,31 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 	if direct != nil {
 		dstName = direct.copyLabel()
 	}
+	if ending && direct == nil && to != f.Lead() {
+		// The copy is picked here, so that its commands can be ended.
+		if direct = f.routeCopySkip(dstRole, idOf(conv), skip); direct != nil && conv != nil {
+			direct.mu.Lock()
+			direct.current = conv.ID
+			direct.mu.Unlock()
+		}
+	}
 	f.mu.Unlock()
 	f.emit(Event{Kind: "msg", Member: to, Text: text, From: from, About: idOf(conv)})
 	f.emit(Event{Kind: "note", Member: from, Copy: src.Copy, Text: "Sent to " + dstName + ": " + clip(text, 300)})
 	msg := fmt.Sprintf("From %s (%s)%s:\n\n%s\n\nIf %s needs an answer, reply with the message_member tool.", srcName, srcAddr, prefix, text, srcName)
+	ended := ""
 	switch {
 	case to == f.Lead():
 		// The Lead takes it as a turn of its own, in order.
 		f.queueLeadNote(idOf(conv), "member", msg, "", false, nil)
 	case direct != nil:
-		if err := direct.say(msg, ""); err != nil {
+		var err error
+		if ending {
+			ended, err = direct.sayEnding(msg)
+		} else {
+			err = direct.say(msg, "")
+		}
+		if err != nil {
 			return "", err
 		}
 		if conv != nil {
@@ -244,11 +263,14 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 		}
 		if queued != "" {
 			f.changed()
-			return "Queued for " + dstName + ": all copies are busy. It is given to the first that is free.", nil
+			if ending {
+				ended = " No command was ended: the message waits for a free copy."
+			}
+			return "Queued for " + dstName + ": all copies are busy. It is given to the first that is free." + ended, nil
 		}
 	}
 	f.changed()
-	return "Delivered to " + dstName + ".", nil
+	return strings.TrimSpace("Delivered to " + dstName + ". " + ended), nil
 }
 
 func idOf(it *Item) string {

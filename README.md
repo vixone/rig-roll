@@ -167,7 +167,7 @@ What this does not stop: members are refused `git push` from your checkout and i
 
 ### The merge card
 
-The merge card shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout. No member runs it. A failed check needs a second Yes.
+The merge card shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout. No member runs it. A check that fails is run once more on the same commit before it counts. If the second run passes, the card names the tests that failed the first time, and the Lead is told of each once, to have it fixed. A test that the task's own branch adds or changes still counts as failed. A failed check needs a second Yes.
 
 *Merge into main* is your Yes. *Send back* returns the work to the team with your words. *Do not merge* ends the task and keeps its branch.
 
@@ -222,6 +222,8 @@ Whatever you can do to a team on the page, the Lead can do with its tools when y
 - read the same picture you see
 
 Each change shows in the team's activity with the Lead's reason.
+
+The Lead of the team that works on rig-roll itself can also make a new team, or a crew for its own: write "make a research team for ~/notes" and it does, then tells you the folder and the page's address. When the idea is not from a message of yours, it asks you on a card first. It never takes a key in the chat; a git address that needs one goes through *New factory*. No other team's Lead can do this.
 
 A few things ask you first on a card, even in auto mode:
 

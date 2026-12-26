@@ -174,6 +174,9 @@ type State struct {
 	// HeldNotes are lines for the Lead that wait for its next turn
 	// (heldnotes.go).
 	HeldNotes []HeldNote `json:"heldNotes,omitempty"`
+	// Long is what the looks at a task that takes long go by, by task
+	// (longwatch.go).
+	Long map[string]*LongWatch `json:"long,omitempty"`
 	// Told are the cards waiting on the owner that the Lead was told of,
 	// by card id (stuck.go, leadCardsLine).
 	Told map[string]bool `json:"told,omitempty"`
@@ -183,6 +186,8 @@ type State struct {
 	// Damaged are the files in items/damaged/ the owner was told of on a
 	// card (damaged.go).
 	Damaged []string `json:"damaged,omitempty"`
+	// FlakyTold are the tests the Lead was told fail by luck (flaky.go).
+	FlakyTold map[string]bool `json:"flakyTold,omitempty"`
 	// Send is "Send merged work to" while it is on (send.go).
 	Send *Send `json:"send,omitempty"`
 	// SwitchesInFolder: the small route and auto mode are read from the
@@ -470,6 +475,8 @@ type Factory struct {
 	// backlogAgain is when the Lead is asked about the Backlog again after
 	// a turn that failed (backlogturn.go). Guarded by mu.
 	backlogAgain time.Time
+	// longAt is the last pass of watchLong. Guarded by mu.
+	longAt time.Time
 	// lookAgain is the same for the weekly look; lateSeen is the top bar's
 	// count of tasks that waited long on the owner, as the page last had it
 	// (stale.go).

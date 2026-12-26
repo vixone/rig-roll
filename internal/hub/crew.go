@@ -109,6 +109,15 @@ func (h *Hub) crewSource(id string) (*factory.Factory, string, error) {
 	return f, branch, nil
 }
 
+// NewFolder is a folder under the projects folder, not there yet, for a team
+// made without a folder of its own.
+func (h *Hub) NewFolder(name string) (string, error) {
+	if h.opt.Projects == "" {
+		return "", errors.New("This rig-roll has no projects folder, so name the folder the team works in.")
+	}
+	return h.crewFolder(name)
+}
+
 // crewFolder is the first free folder for a crew of this name.
 func (h *Hub) crewFolder(name string) (string, error) {
 	root, err := filepath.Abs(h.opt.Projects)

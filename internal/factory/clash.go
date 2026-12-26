@@ -274,6 +274,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	}
 	if len(files) == 0 {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s %s. rig-roll merged %s into the task's branch before %s, with no conflict. Nothing was changed in your checkout.", r.Base, did, r.Base, next), At: now()})
+		f.carryOwnFailure(it, before)
 		return false
 	}
 	if spent {

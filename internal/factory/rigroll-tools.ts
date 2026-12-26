@@ -60,6 +60,63 @@ const needs = (description: string) => ({ type: "array", items: { type: "string"
 
 // What a description says of the Lead and other members, and what an agent
 // alone in its team reads instead (alone.go; named_test.go reads them all).
+// A message of the Lead's can end a running command (endcmd.go). Pi can only
+// end a whole turn, so each shell call runs with an abort signal of its own:
+// Pi then kills that command's processes and the turn goes on.
+const ENDED = "The Lead's message ended this command after";
+
+export function ender() {
+	const running = new Map<string, AbortController>();
+	// Ended before Pi began to run them: a call waits on the guard first.
+	const early = new Set<string>();
+	return {
+		end(ids: string[]) {
+			for (const id of ids) {
+				const c = running.get(id);
+				if (c) c.abort();
+				else early.add(id);
+			}
+		},
+		wrap: (def: any) => ({
+			...def,
+			async execute(id: string, params: any, signal: AbortSignal | undefined, onUpdate: any, ctx: any) {
+				const own = new AbortController();
+				if (early.delete(id)) own.abort();
+				running.set(id, own);
+				const started = Date.now();
+				try {
+					return await def.execute(id, params, signal ? AbortSignal.any([signal, own.signal]) : own.signal, onUpdate, ctx);
+				} catch (err: any) {
+					if (!own.signal.aborted || signal?.aborted) throw err;
+					const out = String(err?.message ?? "").replace(/\s*Command aborted$/, "");
+					const after = Math.round((Date.now() - started) / 1000);
+					return text(`${out ? out + "\n\n" : ""}${ENDED} ${after} s. It did not fail on its own; it may have left work half done.`);
+				} finally {
+					running.delete(id);
+				}
+			},
+		}),
+	};
+}
+
+// endableShells puts Pi's own bash and powershell, with that signal, in the
+// place of the built-in ones. A tool of an owner's extension stays as it is.
+async function endableShells(pi: any, ctx: any, ends: ReturnType<typeof ender>) {
+	const builtin = (pi.getAllTools?.() ?? []).filter((t: any) => ["bash", "powershell"].includes(t.name) && t.sourceInfo?.source === "builtin");
+	if (!builtin.length) return;
+	const sdk: any = await import("@earendil-works/pi-coding-agent");
+	const settings = sdk.SettingsManager.create(ctx.cwd, sdk.getAgentDir(), { projectTrusted: ctx.isProjectTrusted() });
+	for (const t of builtin) {
+		pi.registerTool(
+			ends.wrap(
+				t.name === "bash"
+					? sdk.createBashToolDefinition(ctx.cwd, { commandPrefix: settings.getShellCommandPrefix(), shellPath: settings.getShellPath() })
+					: sdk.createPowerShellToolDefinition(ctx.cwd),
+			),
+		);
+	}
+}
+
 const ALONE: [string, string][] = [
 	["Lead only. ", ""],
 	["the Lead's files also go", "your files also go"],
@@ -139,6 +196,15 @@ export default function (pi: any) {
 				to: str("The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2"),
 				text: str("The message"),
 				about: opt("The task or item it is about, e.g. T-3 (optional; defaults to the one you work on)"),
+				...(LEAD
+					? {
+							end_command: {
+								type: "boolean",
+								description:
+									"Off by default: the message waits until the command the member runs has ended. true ends every command it is running, with the processes it started, so it reads the message at once. That can leave work half done: use it only for a wait (a sleep, polling) or a run whose result no longer matters. An edit or another tool that is not a command is left to finish.",
+							},
+						}
+					: {}),
 			},
 			required: ["to", "text"],
 		},
@@ -773,6 +839,34 @@ export default function (pi: any) {
 		});
 	}
 
+	// Only the Lead of the team that works on rig-roll itself gets this one too.
+	if (process.env.RIGROLL_MAKES_TEAMS === "1") {
+		registerTool({
+			name: "team_new",
+			label: "New team",
+			description:
+				"Lead only. Make a new team (action team) or a crew for this team (action crew), when the owner asks for one. A team takes a name, a template and one of: folder (a full path, or one that starts with ~), git (an https or ssh address that needs no key, with branch if not its default one), or neither, for a new folder under rig-roll's projects folder. A crew takes a name, a template and, if you like, prompt (what this team hands it): it works on its own clone of this team's project and is linked to this team. Templates: starter (a Lead, Analyst, Builder and Reviewer; taken when you name none), workers, swarm, debug, solo, research (finds things out; needs no code; never a crew), rig-roll. Never ask for or take a key, token or password in the chat: the owner makes a team that needs one in the New factory window. In a turn the owner's own message started it is done at once; in any other turn it goes to him on an approve card.",
+			promptSnippet: "Make a new team, or a crew for this one",
+			parameters: {
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["team", "crew"] },
+					name: str("the new team's name"),
+					template: opt("the template's id, e.g. research (optional; starter)"),
+					folder: opt("team: the project folder (optional)"),
+					git: opt("team: a git address that needs no key (optional)"),
+					branch: opt("team, with git: the branch (optional)"),
+					prompt: opt("crew: the words on the link, what this team hands the crew (optional)"),
+					reason: str("why, in a few plain words; the owner reads it"),
+				},
+				required: ["action", "name", "reason"],
+			},
+			async execute(_id: string, p: any) {
+				return text(await call("team_new", p));
+			},
+		});
+	}
+
 	// The extra tools: only those the role's spec asks for (x-rig-roll extras).
 	const EXTRAS = new Set((process.env.RIGROLL_EXTRAS ?? "").split(",").filter(Boolean));
 	const int = (description: string) => ({ type: "integer", description });
@@ -957,8 +1051,20 @@ export default function (pi: any) {
 		}
 	}
 
+	const ends = ender();
+	pi.registerCommand?.("rigroll-end", {
+		description: "rig-roll: end running commands (used by rig-roll itself)",
+		handler: async (args: string) => ends.end(args.split(/\s+/).filter(Boolean)),
+	});
+
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
-	pi.on("session_start", async () => {
+	pi.on("session_start", async (_event: any, ctx: any) => {
+		try {
+			await endableShells(pi, ctx, ends);
+		} catch (err: any) {
+			// The commands run as Pi's own; a message then waits for them.
+			console.error(`rig-roll: a running command cannot be ended: ${err?.message ?? err}`);
+		}
 		try {
 			const active = new Set<string>(pi.getActiveTools?.() ?? []);
 			const all = (pi.getAllTools?.() ?? []).map((t: any) => ({
@@ -967,7 +1073,12 @@ export default function (pi: any) {
 				description: String(t.description ?? ""),
 				parameters: t.parameters ? JSON.stringify(t.parameters) : "",
 				// "rigroll" is the page's Team group, not an extension's.
-				source: String(t.sourceInfo?.path ?? "").endsWith("rigroll-tools.ts") ? "rigroll" : String(t.sourceInfo?.source ?? t.source ?? ""),
+				// bash and powershell are Pi's, only run so that they can be ended.
+				source: String(t.sourceInfo?.path ?? "").endsWith("rigroll-tools.ts")
+					? ["bash", "powershell"].includes(t.name)
+						? "builtin"
+						: "rigroll"
+					: String(t.sourceInfo?.source ?? t.source ?? ""),
 			}));
 			await call("tools", { tools: all });
 		} catch {

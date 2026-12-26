@@ -56,7 +56,7 @@ func (f *Factory) Named(s string) string {
 
 // aloneDrops are the team and Lead tools an agent alone does not get. It
 // keeps team_task and team_card: rig-roll's own turns ask for them.
-var aloneDrops = []string{"message_member", "item_update", "card_answer", "scale_role", "seat_remove", "team_seat", "team_settings", "team_links", "team_notes", "team_read", "skill_propose", "extra_install"}
+var aloneDrops = []string{"message_member", "item_update", "card_answer", "scale_role", "seat_remove", "team_seat", "team_settings", "team_links", "team_notes", "team_read", "skill_propose", "extra_install", "team_new"}
 
 // cardTool is the tool rig-roll's turns name for answering a card.
 func (f *Factory) cardTool() string {

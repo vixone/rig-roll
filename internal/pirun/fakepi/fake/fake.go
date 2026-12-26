@@ -28,6 +28,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -37,8 +38,10 @@ type rule struct {
 	Tools   []map[string]any `json:"tools"`
 	DelayMs int              `json:"delayMs"`
 	Exit    bool             `json:"exit"`
-	Once    bool             `json:"once"`
-	Fail    string           `json:"fail,omitempty"`
+	// Parallel runs the tool calls at once, as Pi does with a reply's calls.
+	Parallel bool   `json:"parallel,omitempty"`
+	Once     bool   `json:"once"`
+	Fail     string `json:"fail,omitempty"`
 	// Model, when set, is the only model (provider/id) the rule answers on.
 	Model string `json:"model,omitempty"`
 	Write *struct {
@@ -344,6 +347,12 @@ func command(line []byte) {
 	}
 	switch typ {
 	case "prompt":
+		// rig-roll's extension command runs at once, also during a turn.
+		if ids, ok := strings.CutPrefix(msg, "/rigroll-end "); ok {
+			endCalls(strings.Fields(ids))
+			respond(id, typ, true, map[string]any{"disposition": "handled"}, "")
+			return
+		}
 		if why := refusal(msg); why != "" {
 			respond(id, typ, false, nil, why)
 			return
@@ -582,10 +591,23 @@ func turn(msg string) bool {
 		mu.Lock()
 		abort := abortCh
 		mu.Unlock()
+		var calls sync.WaitGroup
+		var cut atomic.Bool
 		for i, t := range r.Tools {
-			if runTool(fmt.Sprintf("call-%d-%d", sess.Turns, i), t, abort) {
+			id := fmt.Sprintf("call-%d-%d", sess.Turns, i)
+			if r.Parallel {
+				calls.Go(func() {
+					if runTool(id, t, abort) {
+						cut.Store(true)
+					}
+				})
+			} else if runTool(id, t, abort) {
 				return aborted()
 			}
+		}
+		calls.Wait()
+		if cut.Load() {
+			return aborted()
 		}
 		if r.Write != nil {
 			os.MkdirAll(filepath.Dir(r.Write.Path), 0o755)

@@ -150,7 +150,7 @@ func checkWordsOf(it *Item, d *Decision, command, file string) string {
 	case c.Error != "":
 		return fmt.Sprintf("The check `%s` could not be run: %s", c.Command, c.Error)
 	case c.OK:
-		return fmt.Sprintf("The check `%s` passed in %.0f s.", c.Command, c.Seconds)
+		return strings.TrimSpace(fmt.Sprintf("The check `%s` passed in %.0f s. %s", c.Command, c.Seconds, c.Note))
 	}
 	out := strings.TrimSpace(c.Output)
 	// A leading "…" is check.go's own cut.

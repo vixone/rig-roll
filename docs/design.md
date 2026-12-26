@@ -2295,6 +2295,18 @@ on the mission.
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses
   and the owner gets a card.
+  A steer waits for the running tool calls, so for the Lead only,
+  `message_member` takes `end_command` (T-301, `endcmd.go`): the message
+  is sent, then the commands the member was running are ended and it reads
+  the message in the same turn. It is off by default, since it can leave
+  work half done. Pi can end only a whole turn, so the extension puts
+  Pi's own `bash` and `powershell` in place of the built-in ones, each
+  call with an abort signal of its own, which the extension command
+  `/rigroll-end <call ids>` sets off; Pi then kills that command's
+  processes, not one that left its process group. The result says that the
+  Lead's message ended it. Another tool is left to finish, a shell tool of
+  an owner's extension cannot be ended, and the Lead is told which command
+  ended and how long it had run.
 - Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
   with Remove, and added to the member's composed prompt at start (which
   changes restart a running member: 4.5).
@@ -2705,6 +2717,21 @@ decision.
 - It runs through the system shell: `sh -c` on Linux and macOS,
   `cmd /C` on Windows. It has a 15-minute limit and keeps the last 64 KB of
   output.
+- A check that runs and fails is run once more on the same commit before
+  its result counts (T-293, `internal/factory/flaky.go`). A check that could
+  not start or ran over its limit is not. Both runs have the limit each, and a
+  restart, a stop or a move treats the second as the first. When the second
+  passes, the check has passed: the result, the task's lines and the
+  Reviewer (by a steer while a tool call runs, when the review is on) name
+  the tests whose "--- FAIL:" lines the first run printed, its output is
+  kept as `check-first-<commit>.txt` in the task's folder, and the Lead is
+  told of each test once, again only when its source changed. A named test
+  whose function the branches under check add or change since they left the
+  base makes the check count as failed, with the first run's output. In a
+  shared check, the task or piece whose test it is keeps that failed result,
+  also when rig-roll merges the base cleanly into its branch before its turn;
+  any other new commit, a resolved conflict too, is checked (a piece goes
+  back to its worker). The others are checked on their own.
 - When it runs:
   - beside a stage whose worker has the role `review`: the review starts
     while the check waits or runs, and its brief says so (T-200,
@@ -2755,6 +2782,26 @@ decision.
   turn is made; the card waits on the owner as before. A card past 45
   minutes shows its age in the warm colour on the board, as in every lane with a limit
   (§4.3, Old tasks).
+- *A task that takes long (T-299).* The same pass adds up the **work time**
+  of each task whose member works its stage now
+  (`internal/factory/longwatch.go`, limits in `longLimits` in lanes.go). A
+  held team or restart, the spend limit, a goal's limit, a wait for an
+  answer and a turn that is not running do not count. The Lead gets one turn
+  of kind `long` when a stage has been worked on for **30 minutes**, one
+  command has run for **10 minutes**, or the task has been sent back for the
+  **third** time. The turn does not interrupt the member, waits behind the
+  owner's messages, is never open twice for one task, and is dropped if the
+  task has left that stage when the Lead comes to it. A task in Merging, in
+  line or blocked gets none, nor does a stage the Lead works itself. The
+  turn holds the request, the criteria, the time worked and this stage's
+  usual time in the team, the cost, the member's last steps and the running
+  command, the branch's commits and the last earlier looks. The Lead ends it
+  with `LOOK: go on [minutes]` (look again after that much more work, 5 to
+  240, 30 without a number), `LOOK: steer: <words>` (rig-roll gives the words
+  to the member, whose last message stays its hand-over; with no turn to
+  take them they go with the next brief) or `LOOK: stop: <reason>` (the task
+  stops, with that reason). No answer, or one in no such form, is go on.
+  Each look leaves one line in the task's chat.
 
 **Daily spend limit (`.53` point 2).**
 - Factory config has a limit in USD per day: 10 by default, 0 for none. A
@@ -3049,8 +3096,8 @@ Agentic access parity: whatever the owner can do to a team through the
 page, the Lead can do through a tool. One table of actions in
 `internal/web/actions.go` says, for every page route that changes
 something and for every member tool, which Lead tool does the same, or why
-there is none (uploads, Reveal, removing an added skill, the hub's builder chat, Pi setup, new
-teams, the command line's stop). A test walks every non-GET route in the
+there is none (uploads, Reveal, removing an added skill, the hub's builder chat, Pi setup,
+the command line's stop). A test walks every non-GET route in the
 web package and every tool in `rigroll-tools.ts` and fails on one that is
 not in the table, so a new page action needs its Lead tool.
 
@@ -3097,6 +3144,18 @@ no action. Rebuilds stay as `hub_rebuild`.
 The owner can let the Lead do each approval item without asking, one
 setting each, under "The Lead may do without asking" in Factory config
 (`Config.LeadFree`, `GET /api/f/{id}/actions`).
+
+**New teams (T-296).** Only the Lead of the team that works on rig-roll's own
+checkout (the one with `hub_rebuild`), and not an agent alone, has
+`team_new`. Action `team` makes a team from a template on a folder, on a git
+address that needs no key, or, with neither, on a new folder under the
+projects folder. Action `crew` does what "Make a crew" does for this team. In
+a turn the owner's own message started it is done at once; any other turn,
+an answer to a card included, raises an approve card (setting `hub.teams`),
+which keeps only the tool's fields. Words he types on the card that asks
+whether the members may go on talking count as his message. The tool takes no key or token: for an
+address that needs one the answer names the New factory window. Every other
+caller is refused, and these rows do not show in its settings or `team_read`.
 
 **Guards.** Refused in plain words: the Lead stopping, fresh-starting,
 compacting or scaling itself; stopping a copy at work unless the call says

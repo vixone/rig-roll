@@ -129,6 +129,9 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 				status = fmt.Sprintf("FAILED with exit code %d", c.Code)
 			}
 			fmt.Fprintf(&b, "rig-roll ran the project's check itself on commit %s of this branch: `%s` %s. Its output is in %s.\n", short(c.Commit), c.Command, status, filepath.Join(f.convDir(it.ID), "check.txt"))
+			if c.Note != "" {
+				b.WriteString(c.Note + "\n")
+			}
 		} else {
 			b.WriteString("This factory has no check command, so rig-roll ran nothing. Say so in your report if the change needs tests run.\n")
 		}
@@ -141,6 +144,7 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		b.WriteString(f.reviewShots(it))
 		b.WriteString("Judge the diff and the check, not the builder's account of them. End your hand-over with one line that stands alone, with nothing else on it: VERDICT: ready, or VERDICT: changes needed. With any other words on that line the verdict does not count; put them above it.\n\n")
 	}
+	b.WriteString(f.flakyBack(it, s))
 	b.WriteString(f.criteriaAsked(it, s))
 	return b.String()
 }

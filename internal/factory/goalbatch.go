@@ -194,7 +194,11 @@ func (f *Factory) tryPieces(goal *Item, command string, ids []string, take func(
 		need = take() // rig-roll closed before the check was free
 	}
 
-	alone, later := f.piecesChecked(goal, r, c, need, in, out)
+	byBranch := map[string]string{}
+	for _, w := range in {
+		byBranch[w.branch] = w.it.ID
+	}
+	alone, later := f.piecesChecked(goal, r, c, f.ownersOf(r, c, onto, byBranch), need, in, out)
 	for _, w := range alone {
 		f.tryPieces(goal, command, []string{w.it.ID}, func() []*waitingPiece { return []*waitingPiece{w} })
 	}
@@ -208,8 +212,9 @@ func (f *Factory) tryPieces(goal *Item, command string, ids []string, take func(
 }
 
 // piecesChecked deals with what one check of pieces said. It returns those
-// to try alone now, and those to try after them. Called without f.mu.
-func (f *Factory) piecesChecked(goal *Item, r *CheckResult, c *worktree.Candidate, need, in, out []*waitingPiece) (alone, later []*waitingPiece) {
+// to try alone now, and those to try after them. owned are the results of
+// the pieces whose own tests failed it (flaky.go). Called without f.mu.
+func (f *Factory) piecesChecked(goal *Item, r *CheckResult, c *worktree.Candidate, owned map[string]*CheckResult, need, in, out []*waitingPiece) (alone, later []*waitingPiece) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(need) == 0 {
@@ -285,13 +290,21 @@ func (f *Factory) piecesChecked(goal *Item, r *CheckResult, c *worktree.Candidat
 	}
 	for _, w := range in {
 		if w.changed() {
-			continue // released at its turn
+			alone = append(alone, w) // released at its turn
+			continue
 		}
+		if mine := owned[w.it.ID]; mine != nil { // back to its worker, not checked again
+			w.it.Check = mine
+			w.it.Blocks = append(w.it.Blocks, Block{Who: "rig-roll", To: "you", Text: mine.Note, At: now()})
+			w.release(f.pieceFailed(w.it, mine), nil)
+			continue
+		}
+		alone = append(alone, w)
 		w.it.Blocks = append(w.it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The shared check of %s %s. Each is checked on its own now, one at a time, so a failing one is found and the others still go onto %s.", strings.Join(ids, ", "), why, goal.Branch), At: now()})
 		w.it.Summary = waitsOnto(goal.Branch)
 		f.saveItem(w.it)
 	}
-	return in, out
+	return alone, out
 }
 
 // waitsOnto is the line of a piece that waits to go onto its goal's branch.

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // A restart of rig-roll cuts no running command (T-273). The web server
@@ -13,8 +14,16 @@ import (
 // is in and starts no other. Running checks and merges end; no new one
 // starts. The hold includes the drain: no new stage starts either.
 
-// openCall is one tool call a member is in.
-type openCall struct{ id, words string }
+// openCall is one tool call a member is in. at is when it began, counted its
+// work time so far; told says a look showed it to the Lead (longwatch.go).
+type openCall struct {
+	id, tool, words string
+	at              time.Time
+	counted         time.Duration
+	told            bool
+	// end gets, once, whether the Lead's message ended the call (endcmd.go).
+	end chan bool
+}
 
 // SetHold holds the members for a restart, or lets them go on.
 func (f *Factory) SetHold(on bool) {
@@ -71,14 +80,17 @@ func (m *Member) openCall(id, tool string, args map[string]any) {
 	words, _, _ = strings.Cut(strings.TrimSpace(words), "\n")
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.calls = append(m.calls, openCall{id, clip(words, 100)})
+	m.calls = append(m.calls, openCall{id: id, tool: tool, words: clip(words, 100), at: longNow(), end: make(chan bool, 1)})
+	m.noteStep(memberStep{id: id, words: tool + ": " + clip(words, 100), open: true})
 }
 
-func (m *Member) endCall(id string) {
+func (m *Member) endCall(id string, byLead bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.endStep(id)
 	for i, c := range m.calls {
 		if c.id == id {
+			c.end <- byLead
 			m.calls = append(m.calls[:i:i], m.calls[i+1:]...)
 			return
 		}

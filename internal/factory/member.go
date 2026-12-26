@@ -128,6 +128,8 @@ type Member struct {
 	// holds the copy before its next one (restarthold.go). Guarded by mu.
 	calls []openCall
 	held  bool
+	// steps are the last things it did, for the Lead's look (longwatch.go).
+	steps []memberStep
 	// own are the owner's extensions its Pi loads (ownext.go); shortened says
 	// one of them cut a turn off with a summary rig-roll did not ask for, and
 	// lastReplyTo is where the last turn's answer went. Guarded by mu.
@@ -178,7 +180,8 @@ func (f *Factory) memberEnv(m *Member) []string {
 		env = append(env, f.goalEnv()...)
 	}
 	if f.rebuilds(m) {
-		env = append(env, "RIGROLL_CAN_REBUILD=1")
+		// team_new goes with it, but not to an agent alone (aloneDrops).
+		env = append(env, "RIGROLL_CAN_REBUILD=1", "RIGROLL_MAKES_TEAMS=1")
 	}
 	if f.opt.TeamTools {
 		// The extension registers only the extra tools the spec asks for.
@@ -365,7 +368,7 @@ func (m *Member) startWith(own bool) error {
 				}
 			}
 			if f.rebuilds(m) {
-				allow = append(allow, "hub_rebuild")
+				allow = append(allow, "hub_rebuild", "team_new")
 			}
 			for _, t := range extraToolNames(extOf(f.def.Workers[m.Name]).Extras) {
 				if contains(gone, t) || contains(WebToolNames, t) && webExt == "" {
@@ -632,7 +635,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			}
 		}
 		e.Decode(&msg)
-		if msg.Message.Role == "user" && m.midNoteBegins(msg.Message.Content) {
+		if msg.Message.Role == "user" && (m.midNoteBegins(msg.Message.Content) || isCheckNote(msg.Message.Content) || isLookSteer(msg.Message.Content)) {
 			return
 		}
 		if msg.Message.Role == "user" {
@@ -675,6 +678,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			case !m.side || m.Name != f.def.Foreman:
 				m.runText = text
 			}
+			m.noteStep(memberStep{words: "said: " + clipRunes(oneLine(text), 200)})
 			m.mu.Unlock()
 			f.emit(Event{Kind: "text", Member: m.Name, Copy: m.Copy, Text: text, About: m.answerAbout()})
 		}
@@ -739,7 +743,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				out = append(out, c.Text)
 			}
 		}
-		m.endCall(t.ID)
+		m.endCall(t.ID, strings.Contains(strings.Join(out, "\n"), endedMark))
 		f.emit(Event{Kind: "tool_end", Member: m.Name, Copy: m.Copy, ID: t.ID, Bad: t.IsError, Raw: clip(strings.Join(out, "\n"), 4000)})
 	case "agent_settled":
 		var s struct{ Aborted bool }
