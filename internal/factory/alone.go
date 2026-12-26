@@ -16,6 +16,44 @@ func (f *Factory) alone() bool {
 	return len(f.roles) == 1 && f.roles[0].Name == f.def.Foreman && !f.def.Report
 }
 
+// named is rig-roll's own words as a team of one reads them: the Lead goes
+// by its name. Never give it the owner's or an agent's text. Call with f.mu held.
+func (f *Factory) named(s string) string {
+	if !f.alone() {
+		return s
+	}
+	who := f.memberName(f.def.Foreman)
+	install := " The owner installs it with Install on the Tools and skills page, under Extras."
+	return strings.NewReplacer(
+		askForExtra+"web).", install,
+		askForExtra+"design).", install,
+		`"The Lead may do`, `"The Lead may do`, // the heading in Settings
+		"a late Lead answer", "a late answer from "+who,
+		"no member of any team has worked", "nothing has worked in any team",
+		"Members with web search", who+" with web search",
+		"Members finish the turn they are in", who+" finishes the turn it is in",
+		"Members do not push", "You do not push",
+		"A member rewrote", who+" rewrote",
+		"The member who asked", who,
+		"Send the change to the member working on it, or stop it.", "Stop it if the change cannot wait.",
+		", or team_notes for another member", "",
+		"a member's notes", who+"'s notes",
+		"the member's", who+"'s",
+		"this member", who,
+		"This member", who,
+		"waiting on Lead:", "waiting on "+who+":",
+		"the Lead", who,
+		"The Lead", who,
+	).Replace(s)
+}
+
+// Named is named for a caller without the lock.
+func (f *Factory) Named(s string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.named(s)
+}
+
 // aloneDrops are the team and Lead tools an agent alone does not get. It
 // keeps team_task and team_card: rig-roll's own turns ask for them.
 var aloneDrops = []string{"message_member", "item_update", "card_answer", "scale_role", "seat_remove", "team_seat", "team_settings", "team_links", "team_notes", "team_read", "skill_propose", "extra_install"}

@@ -193,9 +193,9 @@ func (f *Factory) laneActs(l teamLane) string {
 		who = f.def.Foreman
 	case l.ID == LaneMerging && f.st.Config.Auto:
 		// In auto mode a merge that stops moving is the Lead's (T-127).
-		return "rig-roll, then the Lead"
+		return f.named("rig-roll, then the Lead")
 	case l.Kind != KindWork:
-		return laneActs[l.ID]
+		return f.named(laneActs[l.ID])
 	}
 	if who == f.def.Foreman && f.leadWorks() {
 		return f.memberName(who) // one agent, called by its name: "Solo"

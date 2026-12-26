@@ -550,7 +550,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	m.mu.Unlock()
 	if !closing {
 		said := m.stderrTail()
-		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "This member's Pi ended unexpectedly. The next message starts it again with the same session. " + said})
+		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.Named("This member's Pi ended unexpectedly. The next message starts it again with the same session. ") + said})
 		m.ownCrashed(said)
 	}
 	m.f.emitMember(m)
@@ -792,7 +792,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		var x struct{ Method, Message string }
 		e.Decode(&x)
 		if x.Method == "notify" && strings.HasPrefix(x.Message, "rig-roll kept ") {
-			f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: x.Message})
+			f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: f.Named(x.Message)})
 		}
 	case "auto_retry_start":
 		var x struct {
@@ -1464,7 +1464,7 @@ func (m *Member) startFreshOn(key, note string) error {
 	m.needRestart = true
 	m.ctx = ContextUsage{}
 	m.mu.Unlock()
-	from := "the member's prompt"
+	from := f.Named("the member's prompt")
 	if note != "" {
 		from += " and its handover note"
 	}

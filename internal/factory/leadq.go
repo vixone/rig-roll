@@ -451,7 +451,7 @@ func (f *Factory) leadLoop() {
 		} else if after != nil {
 			after()
 		} else if res.err != nil && lead != nil && !isSignIn(res.err) {
-			f.emit(Event{Kind: "error", Member: lead.Name, Text: "The Lead could not take this message: " + res.err.Error()})
+			f.emit(Event{Kind: "error", Member: lead.Name, Text: f.Named("The Lead could not take this message: ") + res.err.Error()})
 		}
 		if turn.Kind == "retro" {
 			f.notesMu.Unlock()
@@ -599,7 +599,7 @@ func (f *Factory) queueLeadNote(task, kind, text, replyTo string, owner bool, im
 		if on == "" {
 			on = "a " + turnWords(running.Kind)
 		}
-		f.emit(Event{Kind: "note", Member: lead.Name, Text: "Waiting for the Lead (finishing " + on + "). Your message is next."})
+		f.emit(Event{Kind: "note", Member: lead.Name, Text: f.Named("Waiting for the Lead (finishing ") + on + "). Your message is next."})
 	}
 	f.changed()
 	f.kickLead()
@@ -701,7 +701,7 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 	if len(parts) > 4 {
 		parts = append(parts[:4], "…")
 	}
-	return out, fmt.Sprintf("%d waiting on Lead: %s", n, strings.Join(parts, ", "))
+	return out, f.named(fmt.Sprintf("%d waiting on Lead: %s", n, strings.Join(parts, ", ")))
 }
 
 // leadWaitOf is a task's own line about the Lead: "Waiting for the Lead:
@@ -722,13 +722,13 @@ func (f *Factory) leadWaitOf(task string) string {
 			continue
 		}
 		if t.Running {
-			return "The Lead is on it now: " + turnWords(t.Kind) + "."
+			return f.named("The Lead is on it now: ") + turnWords(t.Kind) + "."
 		}
 		switch ahead {
 		case 0:
-			return "Waiting for the Lead: " + turnWords(t.Kind) + " (next)."
+			return f.named("Waiting for the Lead: ") + turnWords(t.Kind) + " (next)."
 		default:
-			return fmt.Sprintf("Waiting for the Lead: %s (%d ahead).", turnWords(t.Kind), ahead)
+			return fmt.Sprintf("Waiting for %s: %s (%d ahead).", f.named("the Lead"), turnWords(t.Kind), ahead)
 		}
 	}
 	return ""

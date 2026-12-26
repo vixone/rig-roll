@@ -116,15 +116,15 @@ func (f *Factory) backlogEnded(t *LeadTurn, res leadResult) func() {
 	switch {
 	case why != "":
 		f.backlogAgain = time.Now().Add(backlogRetry)
-		kind, text = "error", "The Lead did not get through the Backlog: "+why+". It is asked again in 15 minutes."
+		kind, text = "error", f.named("The Lead did not get through the Backlog: ")+f.named(why)+". It is asked again in 15 minutes."
 	case !f.st.Config.Auto:
-		text = "Auto mode was switched off while the Lead went through the Backlog, so nothing was moved."
+		text = f.named("Auto mode was switched off while the Lead went through the Backlog, so nothing was moved.")
 	default:
 		did := f.judge(t.Listed, res.reply)
 		if did == "" {
 			return func() {}
 		}
-		text = "The line was empty, so the Lead went through the Backlog. " + did
+		text = f.named("The line was empty, so the Lead went through the Backlog. ") + did
 	}
 	lead := f.def.Foreman
 	return func() {
@@ -279,21 +279,21 @@ func (f *Factory) judge(listed []ListedTask, reply string) string {
 		why := j.Why
 		switch {
 		case j.Do == "":
-			why = "the Lead gave no readable answer for it."
+			why = f.named("the Lead gave no readable answer for it.")
 		case j.Do == "keep" && why == "":
-			why = "the Lead gave no reason."
+			why = f.named("the Lead gave no reason.")
 		case j.Do == "keep":
 		case f.filedBy(it) == "owner":
-			why = "the Lead would " + j.Do + " it, but you put it here, so only you do that."
+			why = f.named("the Lead would ") + j.Do + " it, but you put it here, so only you do that."
 			if j.Why != "" {
 				why += " Its reason: " + j.Why
 			}
 			refused = append(refused, fmt.Sprintf("%s was not %s: the owner put it in the Backlog, so only the owner decides that. Put it to them with ask_owner (about %s).", it.ID, pastOf(j.Do), it.ID))
 		case j.Do == "close" && why == "":
-			why = "the Lead would close it, but gave no reason."
+			why = f.named("the Lead would close it, but gave no reason.")
 			refused = append(refused, it.ID+" was not closed: you gave no reason.")
 		case j.Do == "close":
-			f.closeTask(it, "the Lead", why)
+			f.closeTask(it, f.named("the Lead"), why)
 			closed = append(closed, it.ID+" ("+clipRunes(strings.TrimRight(why, "."), 160)+")")
 			continue
 		default:
@@ -306,7 +306,7 @@ func (f *Factory) judge(listed []ListedTask, reply string) string {
 				}
 				continue
 			}
-			why = "the Lead would start it, but that did not work: " + err.Error()
+			why = f.named("the Lead would start it, but that did not work: ") + err.Error()
 			refused = append(refused, it.ID+" was not started: "+err.Error())
 		}
 		it.Kept = &Kept{At: at, Why: clipRunes(oneLine(why), 300)}

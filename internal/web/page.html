@@ -829,6 +829,12 @@ function look(name, role, i) {
 }
 function memberLook(mem) { const l = look(mem.name, mem.role, mem.key); if (mem.lead) l.list = 'Tasks'; return l; }
 const SL = { open: ['Open', 'var(--accent)', 'var(--accent-tint)'], waiting: ['Waiting on you', 'var(--you)', 'var(--you-tint)'], done: ['Done', 'var(--mute)', 'var(--lit)'] };
+// theLead is what a line for the owner calls the Lead: alone in its team, its
+// name (as alone() in the server).
+function theLead() {
+  const f = typeof S === 'object' && S.fac, ms = f && !f.report && f.members;
+  return ms && ms.length === 1 ? ms[0].displayName : 'the Lead';
+}
 // slOf is an item's state label: a member's question the Lead holds in auto
 // mode waits on the Lead, not on you.
 // A finished task says how it ended: only a merged one reads Merged, in
@@ -842,7 +848,7 @@ function slOf(it) {
   const at = it.atWork, busy = () => [workTag(at)].concat(SL.open.slice(1));
   if (it.goal && it.goal.ask && it.state !== 'done') return SL.waiting; // a piece of it may ask
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
-  if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', 'var(--accent)', 'var(--accent-tint)'];
+  if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on ' + theLead(), 'var(--accent)', 'var(--accent-tint)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', 'var(--mute)', 'var(--lit)'];
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, 'var(--you)', 'var(--you-tint)'] : [it.place, 'var(--accent)', 'var(--accent-tint)'];
@@ -2316,7 +2322,7 @@ function awayBox(it) {
   const theirs = a.name + (a.task ? ' ' + a.task : '');
   return h('div', { id: 'away', style: 'display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (a.trouble ? 'var(--you-edge)' : 'var(--line2)') + '; background: var(--card); font-size: 13px' },
     h('p', { style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere; color: ' + (a.trouble ? 'var(--you)' : 'var(--soft)') }, there ? it.summary : 'Built by ' + theirs + '. It is reviewed and merged here.'),
-    a.trouble ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'Ask the Lead to try again, take it back, or close it.') : null,
+    a.trouble ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'Ask ' + theLead() + ' to try again, take it back, or close it.') : null,
     h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
       a.task ? h('button', { class: 'gbtn small', type: 'button', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + a.team, '', a.task) }, 'Open ' + theirs) : null,
       there ? h('button', { class: 'gbtn small', type: 'button', id: 'take-back', title: 'It comes back to Waiting here, and ' + a.name + ' stops working on it', onclick: () => laneItem(it, 'waiting') }, 'Take it back') : null));
@@ -3070,7 +3076,7 @@ function doneToday(items) { const day = new Date().toDateString(); return items.
 function sideTasks() {
   const q = S.jump.trim(), older = (S.fac && S.fac.older) || 0;
   const head = h('div', { class: 'sb-head' }, viewButton(VIEWS[0], 'sb-title', 'Tasks', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'T')),
-    h('button', { class: 'sb-icon', id: 'new-task', type: 'button', 'aria-label': 'New task', title: 'New task (T on Tasks). Or ask the Lead in Chat', onclick: newConversation }, icon(I.plus, 15, { sw: '2.2' })));
+    h('button', { class: 'sb-icon', id: 'new-task', type: 'button', 'aria-label': 'New task', title: 'New task (T on Tasks). Or ask ' + theLead() + ' in Chat', onclick: newConversation }, icon(I.plus, 15, { sw: '2.2' })));
   const groups = q ? foundGroups() : taskGroups().filter((g) => g.items.length || (g.id === 'done' && older));
   const open = groups.some((g) => !g.fold);
   return [head, h('div', { id: 'task-list', class: 'sb-list', role: q ? 'group' : null, 'aria-label': q ? 'Tasks found' : null },
@@ -3849,7 +3855,7 @@ function decisionCard(dec, it, pending) {
   return h('section', { id: pending ? 'decision-card' : null, class: 'askcard' + (pending && dec.to !== 'lead' ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
     h('div', { style: 'display: flex; flex-direction: column; gap: 5px' },
       h('h2', { style: 'margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere' }, linkify(cardQuestion(dec)), met ? h('span', { style: 'font-weight: 400; color: var(--mute)' }, ' ' + met) : null),
-      pending && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, 'Auto mode is on, so the Lead decides this for you. You can still answer it yourself.') : null),
+      pending && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, 'Auto mode is on, so ' + theLead() + ' decides this for you. You can still answer it yourself.') : null),
     merge ? criteriaBox(dec.id, dec.criteria, true) : null,
     evidence.length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px' },
       evidence.map((t) => h('li', { style: 'display: flex; gap: 9px; align-items: flex-start; color: var(--soft)' }, h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 4px; height: 4px; margin: 8px 3px 0; border-radius: 50%; background: var(--thumb)' }), h('span', { style: (dec.kind === 'retro' ? 'min-width: 0; white-space: pre-wrap; ' : '') + 'overflow-wrap: anywhere' }, linkify(t))))) : null,
@@ -3877,7 +3883,7 @@ function decisionCard(dec, it, pending) {
         h('button', { class: 'gbtn ink', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, 'Send answer')) : null)
       : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: var(--soft)' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
       : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-        h('span', { style: 'color: var(--soft)' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
+        h('span', { style: 'color: var(--soft)' }, dec.by === 'lead' ? 'Answered by ' + theLead() + ': ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
         dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: var(--accent); font-weight: 500' }, it.summary) : null));
 }
 // centrePane is a task's page: one centred column with its title, a line of
@@ -3891,7 +3897,7 @@ function centrePane(mem, lk) {
   if (!it) return pane(h('div', { id: openId ? null : 'new-task-page', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('div', { class: 'col', style: 'padding-top: calc(14vh / var(--scale)); display: flex; flex-direction: column; gap: 10px' },
       h('h1', { style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em' }, openId ? 'Loading ' + openId + '…' : mem.lead ? 'New task' : mem.displayName + ' has nothing open'),
-      openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? ((S.fac || {}).report ? 'A task is one thing you ask the team to find out. The team searches the web, checks what it found and ends in a result, kept as a file in the project\'s results folder.' : 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.') : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
+      openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? ((S.fac || {}).report ? 'A task is one thing you ask the team to find out. The team searches the web, checks what it found and ends in a result, kept as a file in the project\'s results folder.' : theLead() === 'the Lead' ? 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'A task is one thing you ask ' + theLead() + ' to do. It reports back here and asks you when a decision is yours.') : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
       !openId && mem.lead ? replyBox() : null)));
   // The list's line, so both name the same one at work.
   const line = ((S.fac && S.fac.items) || []).find((x) => x.id === openId);
@@ -3993,10 +3999,10 @@ function criteriaBox(key, cs, marks) {
 // Lead handed on says so.
 function decHead(dec, pending, nameOf) {
   const onLead = pending && dec.to === 'lead';
-  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
+  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on ' + theLead() : '');
   const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'cap' ? 'Spending cap' + (pending ? ', for you to decide' : '') : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
-  if (onLead) return (what || 'Decision') + ', waiting on the Lead';
-  if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
+  if (onLead) return (what || 'Decision') + ', waiting on ' + theLead();
+  if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by ' + theLead();
   return what || 'Decision for you';
 }
 // editForm is the title, the text and the needs of a waiting task, open for
@@ -4032,7 +4038,7 @@ function replyBox() {
       h('div', { class: 'cbox-foot' },
         attachButton((ev) => { addFiles(ev.target.files, key); ev.target.value = ''; }),
         h('div', { style: 'flex: 1' }),
-        h('label', { id: 'new-later', title: 'Keep this task for later: it does not start until you or the Lead move it to Waiting', style: 'display: inline-flex; align-items: center; gap: 6px; padding-right: 6px; font-size: 13px; color: ' + (S.later ? 'var(--ink)' : 'var(--mute)') + '; cursor: pointer' },
+        h('label', { id: 'new-later', title: 'Keep this task for later: it does not start until you or ' + theLead() + ' move it to Waiting', style: 'display: inline-flex; align-items: center; gap: 6px; padding-right: 6px; font-size: 13px; color: ' + (S.later ? 'var(--ink)' : 'var(--mute)') + '; cursor: pointer' },
           h('input', { type: 'checkbox', checked: !!S.later, onchange: (ev) => { S.later = ev.target.checked; render(); } }), 'Later (Backlog)'),
         h('button', { class: 'gbtn ink small', onclick: () => send('reply'), disabled: S.sending }, S.later ? 'Keep it' : 'Start it'))));
 }
@@ -5400,7 +5406,7 @@ function setTools(mem) {
     skillsGroup(mem, skills.concat(added), off, sw, lk),
     groups.filter((g) => g[1].length || g[0] === 'Extras' && offered.length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), g[0] === 'Extras' ? packs.map((p) => offeredRow(p.row, { name: mem.displayName, color: lk.color, off: off, isOn: isOn, sw: sw, list: list, tools: p.tools })) : null, g[1].length ? list(g[1]) : null)),
     own.length ? h('div', { id: 'own-group', style: 'display: flex; flex-direction: column; gap: 8px' }, head('Your Pi extensions'),
-      h('span', { style: 'font-size: 13px; color: var(--soft)' }, 'An extension is a program that runs with your rights, and can give a member that only reads a tool that writes.'),
+      h('span', { style: 'font-size: 13px; color: var(--soft)' }, 'An extension is a program that runs with your rights, and can ' + (theLead() === 'the Lead' ? 'give a member that only reads a tool that writes.' : 'add tools that write.')),
       mine.map((p) => ownRow(p.row, { name: mem.displayName, color: lk.color, isOn: isOn, list: list, tools: p.tools, set: (on) => setOwn(p.row.id, on) }))) : null,
     rep.length ? null : h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
 }

@@ -140,15 +140,15 @@ func (f *Factory) StopTask(member, id, reason string) (string, error) {
 			f.mu.Unlock()
 			return "", err
 		}
-		f.closeTask(it, "the Lead", reason)
+		f.closeTask(it, f.named("the Lead"), reason)
 		f.mu.Unlock()
-		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead closed " + id + "."})
+		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: f.Named("The Lead closed ") + id + "."})
 		f.wakeEngine()
 		f.changed()
 		return "Closed " + id + ". Nothing was merged; its branch is kept. The owner sees your reason.", nil
 	}
 	f.mu.Unlock()
-	if err := f.stopTask(id, "the Lead", reason); err != nil {
+	if err := f.stopTask(id, f.Named("the Lead"), reason); err != nil {
 		return "", err
 	}
 	return "Stopped " + id + ". Its branch is kept.", nil

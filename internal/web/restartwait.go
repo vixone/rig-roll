@@ -220,7 +220,7 @@ func (s *Server) waitingStatus(a *AppStatus) {
 	if r.auto {
 		a.PendingBy, then = selfBy, "it gives up, the members go on, and it tries again later"
 	} else if f := s.Hub.Factory(r.factory); f != nil {
-		a.PendingBy = "the Lead of " + f.Name
+		a.PendingBy = f.Named("the Lead") + " of " + f.Name
 	}
 	a.Waits = "The new build is ready. Each member finishes the command it is in and waits; a running check or merge ends. After " +
 		minutes(s.restartLimit()) + " " + then + "."

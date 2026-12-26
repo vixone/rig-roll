@@ -497,7 +497,7 @@ func (f *Factory) Stop(name string) error {
 		if m.running() == nil {
 			continue
 		}
-		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "You stopped this member."})
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: f.Named("You stopped this member.")})
 		if err := m.stop(); err != nil && first == nil {
 			first = err
 		}

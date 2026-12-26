@@ -406,7 +406,7 @@ console.log(JSON.stringify([originText({ factory: 'notes', factoryName: 'notes-r
 
 func TestTasksInLineComeFirstWithTheirMoves(t *testing.T) {
 	src := pageScript(t)
-	js := "const SL = { open: ['Open'] };\nconst ENDED = {};\n" + fn(t, src, "slOf") + fn(t, src, "waitsOnYou") + fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
+	js := "const SL = { open: ['Open'] };\nconst ENDED = {};\n" + fn(t, src, "theLead") + fn(t, src, "slOf") + fn(t, src, "waitsOnYou") + fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
 const items = [{ id: 'T-6' }, { id: 'T-5', queue: 2 }, { id: 'T-4' }, { id: 'T-3', queue: 1 }, { id: 'T-2', queue: 3 }, { id: 'T-1' }];
 const order = lineOrder(items).map((it) => it.id).join(' ');
 const m = (id) => JSON.stringify(lineMoves(items, id));
@@ -450,7 +450,7 @@ console.log(JSON.stringify([
 // a card on the Lead reads so only when no card waits on the owner.
 func TestTheStatePillSaysHowATaskEnded(t *testing.T) {
 	src := pageScript(t)
-	js := "const SL = { open: ['Open'], waiting: ['Waiting on you'], done: ['Done'] };\n" + fn(t, src, "slOf") + `
+	js := "const SL = { open: ['Open'], waiting: ['Waiting on you'], done: ['Done'] };\n" + fn(t, src, "theLead") + fn(t, src, "slOf") + `
 const cases = [
   { state: 'done', ended: 'merged' }, { state: 'done', ended: 'refused' }, { state: 'done', ended: 'not-merged' },
   { state: 'done', ended: 'nothing-built' }, { state: 'done', ended: 'stopped' }, { state: 'done', ended: 'closed' }, { state: 'done' },
@@ -1605,7 +1605,7 @@ console.log(JSON.stringify(markedParts('plain words')));
 func TestItemsWaitingOnYouComeFirst(t *testing.T) {
 	src := pageScript(t)
 	js := "const SL = { open: ['Open'], waiting: ['Waiting on you'], done: ['Done'] };\nconst ENDED = {};\n" +
-		fn(t, src, "slOf") + fn(t, src, "waitsOnYou") + fn(t, src, "lineOrder") + `
+		fn(t, src, "theLead") + fn(t, src, "slOf") + fn(t, src, "waitsOnYou") + fn(t, src, "lineOrder") + `
 const items = [
   { id: 'T-9', state: 'open' },
   { id: 'T-8', state: 'done' },

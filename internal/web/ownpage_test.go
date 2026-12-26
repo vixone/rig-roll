@@ -10,7 +10,7 @@ import (
 // tools are not listed a second time.
 func TestThePageShowsTheOwnersExtensions(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "ownRow") + `
+	js := fn(t, src, "theLead") + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "ownRow") + `
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity) });
 const S = { toolView: 'names', openTools: { 'own:/x/kit': true } };
 const I = {}, TOOLS = [], SET_HELP = '';

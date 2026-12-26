@@ -53,7 +53,7 @@ func (f *Factory) tellGone(it *Item) bool {
 	r.GoneTold = r.Stage
 	next := "it starts again at " + f.def.Blueprint.Root.Start[0].Stage
 	if conditional(f.def.Blueprint.Root.Start) {
-		next = "the Lead chooses where it starts again"
+		next = f.named("the Lead chooses where it starts again")
 		if !f.leadLike() {
 			next = "you choose where it starts again"
 		}
@@ -74,7 +74,7 @@ func (f *Factory) reseatGone(it *Item) {
 	f.tellGone(it)
 	f.dropDrivenTurns(it.ID)
 	f.releaseTask(it.ID)
-	r.Notes = append(r.Notes, tellAnswers(it)...)
+	r.Notes = append(r.Notes, tellAnswers(it, f.named("The Lead"))...)
 	toldAnswers(it)
 	r.noAsk()
 	r.Fresh = false

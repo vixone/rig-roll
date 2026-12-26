@@ -361,7 +361,7 @@ func (f *Factory) narrowPoint(limit []*Role) string {
 		if k == 0 {
 			return ""
 		}
-		return fmt.Sprintf("%d %s for the Lead, who runs as one.", k, plural2(k, "task waits", "tasks wait"))
+		return f.named(fmt.Sprintf("%d %s for the Lead, who runs as one.", k, plural2(k, "task waits", "tasks wait")))
 	}
 	for _, r := range limit {
 		if r == best {

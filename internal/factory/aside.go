@@ -175,7 +175,7 @@ func (f *Factory) asideTurn() *Member {
 	case again && passed:
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "The second session found several parts in " + turn.Task + " and cannot file tasks, so the Lead takes that turn itself."})
 	case again:
-		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "The second session gave no answer for " + turn.Task + ", so the Lead takes that turn itself."})
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "The second session gave no answer for " + turn.Task + ", so " + f.Named("the Lead") + " takes that turn itself."})
 	case ch != nil:
 		ch <- res
 	}
@@ -203,7 +203,7 @@ func (f *Factory) lateAnswer(turn *LeadTurn) {
 	if it := f.items[turn.Task]; it != nil && driven(turn.Kind) {
 		// The task moved while the Lead was on it.
 		f.logMove(MoveLine{Task: it.ID, From: it.Lane, To: it.Lane, Who: "rig-roll", Gen: it.Gen,
-			Why: "Dropped a late Lead answer (" + turnWords(turn.Kind) + ", " + turn.ID + "): the task moved while the Lead was on it."})
+			Why: f.named("Dropped a late Lead answer (") + turnWords(turn.Kind) + ", " + turn.ID + "): the task moved while the Lead was on it."})
 	}
 }
 

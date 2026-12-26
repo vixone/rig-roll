@@ -146,8 +146,8 @@ func (f *Factory) pieceTrouble(it *Item, why string) bool {
 	withdrawCards(it)
 	m := f.cutTurn(it)
 	f.park(it, LaneStopped, "")
-	it.Summary = "Stopped: " + sentence(firstLine(why)) + " The Lead decides what to do."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Stopped: %s\n\nIts work so far stays on the branch %s. The Lead decides what to do.", sentence(why), it.Branch)})
+	it.Summary = "Stopped: " + sentence(firstLine(why)) + f.named(" The Lead decides what to do.")
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Stopped: %s\n\nIts work so far stays on the branch %s. %s decides what to do.", sentence(why), it.Branch, f.named("The Lead"))})
 	f.saveItem(it)
 	f.saveItem(goal)
 	f.saveState()

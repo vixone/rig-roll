@@ -176,7 +176,7 @@ func (f *Factory) waitForAnswers(it *Item) (bool, error) {
 			return false, nil
 		}
 		s, _ := askWait(it)
-		if s != "" && it.Summary != s {
+		if s = f.named(s); s != "" && it.Summary != s {
 			it.Summary = s
 			f.saveItem(it)
 		}
@@ -193,13 +193,13 @@ func (f *Factory) waitForAnswers(it *Item) (bool, error) {
 }
 
 // askAnswer is one question of a stage with its answer, for the member.
-func askAnswer(d *Decision) string {
+func askAnswer(d *Decision, lead string) string {
 	if d.Answer == "" || d.Withdrawn {
 		return fmt.Sprintf("Your question %s (%q) was closed without an answer. Decide it yourself and say your assumption in the hand-over.", d.ID, d.Question)
 	}
 	who := "The owner"
 	if d.By == "lead" {
-		who = "The Lead"
+		who = lead
 	}
 	said := map[string]string{"yes": "Yes", "no": "No"}[d.Answer]
 	if said == "" {
@@ -212,7 +212,7 @@ func askAnswer(d *Decision) string {
 // start: it notes them on the run (Told) and returns their lines. They count
 // as used once that turn has ended well, so a restart gives them again. Call
 // with f.mu held.
-func tellAnswers(it *Item) []string {
+func tellAnswers(it *Item, lead string) []string {
 	it.Run.Told = nil
 	var told, lines []string
 	for _, d := range stageAsks(it) {
@@ -223,7 +223,7 @@ func tellAnswers(it *Item) []string {
 		if d.Withdrawn && !it.Run.Asking {
 			continue // the stage starts again: nothing to say about it
 		}
-		lines = append(lines, askAnswer(d))
+		lines = append(lines, askAnswer(d, lead))
 	}
 	it.Run.Told = told
 	return lines

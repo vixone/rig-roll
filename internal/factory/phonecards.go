@@ -97,7 +97,7 @@ func (f *Factory) cardKind(d *Decision) string {
 	case "look":
 		return "Old tasks"
 	case "approve":
-		return "The Lead asks"
+		return f.named("The Lead asks")
 	case "retro":
 		return "Retro proposal"
 	case "schedule":
@@ -140,7 +140,7 @@ func (f *Factory) PhoneCardEnd(item, id string) (end string, open bool) {
 	who := "You answered: "
 	switch {
 	case d.By == "lead":
-		who = "The Lead answered: "
+		who = f.named("The Lead answered: ")
 	case d.By == "auto" || d.Auto:
 		who = "Auto mode answered: "
 	}

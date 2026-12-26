@@ -174,7 +174,7 @@ func (f *Factory) writeBrief(it *Item, assumptions string) {
 	}
 	b.WriteString("## What counts as done\n\n")
 	if len(it.Run.Criteria) == 0 {
-		b.WriteString("The Lead set no criteria. Work to the request above.\n")
+		b.WriteString(f.named("The Lead set no criteria. Work to the request above.\n"))
 	}
 	for i, c := range it.Run.Criteria {
 		fmt.Fprintf(&b, "%d. %s\n", i+1, c.Text)

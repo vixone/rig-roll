@@ -107,7 +107,7 @@ func (m *Member) request(w Want) error {
 	}
 	if w.Kind == "compact" && m.running() == nil {
 		if m.f.kept(m) == 0 {
-			return errors.New("This member's Pi is not running, so there is nothing to compact.")
+			return errors.New(m.f.Named("This member's Pi is not running, so there is nothing to compact."))
 		}
 	}
 	// A message that comes in meanwhile waits, never steered into the note.

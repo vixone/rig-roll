@@ -140,7 +140,7 @@ func (f *Factory) RetroNow() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Retro %d waits for the Lead, behind your messages and the tasks' turns.", n), nil
+	return fmt.Sprintf("Retro %d waits for %s, behind your messages and the tasks' turns.", n, f.Named("the Lead")), nil
 }
 
 // startRetro queues the Lead's turn. every above 0 asks again, under the
@@ -158,7 +158,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 	case f.member(f.def.Foreman) == nil:
 		err = errors.New("This team has no Lead, so nobody can hold a retro.")
 	case f.retroPending():
-		err = errors.New("A retro is with the Lead already. Its proposals come to you as cards.")
+		err = errors.New(f.named("A retro is with the Lead already. Its proposals come to you as cards."))
 	case every > 0 && merged-r.Mark < every:
 		err = errors.New("Not enough tasks were merged since the last retro.")
 	}
@@ -180,7 +180,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 	lead := f.def.Foreman
 	f.saveState()
 	f.mu.Unlock()
-	f.emit(Event{Kind: "note", Member: lead, Text: fmt.Sprintf("Retro %d waits for the Lead. Its proposals come to you as cards.", r.N+1)})
+	f.emit(Event{Kind: "note", Member: lead, Text: fmt.Sprintf("Retro %d waits for %s. Its proposals come to you as cards.", r.N+1, f.Named("the Lead"))})
 	f.changed()
 	f.kickLead()
 	return r.N + 1, nil
@@ -530,7 +530,7 @@ func (f *Factory) checkProposal(p *RetroProposal) error {
 			return err
 		}
 		if c.Role == f.def.Foreman {
-			return errors.New("the Lead always runs as exactly one")
+			return errors.New(f.named("the Lead always runs as exactly one"))
 		}
 		if c.Lowest == nil || c.Highest == nil {
 			return errors.New("a team size needs lowest and highest")
@@ -584,7 +584,7 @@ func changeWords(c RetroChange, name func(string) string) string {
 func (f *Factory) changeFull(c RetroChange) string {
 	switch c.kind() {
 	case "task":
-		return fmt.Sprintf("a task in the Backlog. In auto mode the Lead may start it once the line is empty.\nTitle: %s\nText: %s", c.Title, c.Text)
+		return fmt.Sprintf("a task in the Backlog. In auto mode %s may start it once the line is empty.\nTitle: %s\nText: %s", f.named("the Lead"), c.Title, c.Text)
 	case "team_size":
 		s := fmt.Sprintf("%s runs at least %d and at most %d copies", f.memberName(c.Role), *c.Lowest, *c.Highest)
 		if r := f.role(c.Role); r != nil {
@@ -656,10 +656,11 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 	if err != nil {
 		// At, Prev and Last stay: the next retro looks at this period again.
 		why := strings.TrimRight(err.Error(), ".")
-		log := enter(fmt.Sprintf("Retro %d: the Lead's answer could not be read", n), "It made no card: "+why+".")
+		lead := f.named("the Lead")
+		log := enter(fmt.Sprintf("Retro %d: %s's answer could not be read", n, lead), "It made no card: "+why+".")
 		return func() {
 			log()
-			say("error", fmt.Sprintf("Retro %d: the Lead's answer could not be read, so it made no card: %s.%s", n, why, again))
+			say("error", fmt.Sprintf("Retro %d: %s's answer could not be read, so it made no card: %s.%s", n, lead, why, again))
 		}
 	}
 	var titles, body, cards []string
@@ -683,7 +684,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 	had := len(r.Last) > 0
 	r.Prev, r.At, r.Last = r.At, t.At, good
 	title := fmt.Sprintf("Retro %d: no proposal", n)
-	said := fmt.Sprintf("Retro %d: the Lead proposes no change.", n)
+	said := fmt.Sprintf("Retro %d: %s proposes no change.", n, f.named("the Lead"))
 	if len(good) > 0 {
 		title = fmt.Sprintf("Retro %d: %s", n, strings.Join(titles, "; "))
 		said = fmt.Sprintf("Retro %d: %d %s on you (%s).", n, len(good), plural2(len(good), "proposal waits", "proposals wait"), strings.Join(cards, ", "))
@@ -693,10 +694,10 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 	case strings.TrimSpace(ans.Last) != "":
 		last = clipRunes(strings.TrimSpace(ans.Last), 1200)
 	case had:
-		last = "The Lead did not say whether their figures moved."
+		last = f.named("The Lead did not say whether their figures moved.")
 	}
 	if len(body) == 0 {
-		body = []string{"The Lead proposed no change."}
+		body = []string{f.named("The Lead proposed no change.")}
 	}
 	body = append(append(body, notes...), "The last retro's proposals: "+last)
 	log := enter(title, strings.Join(body, "\n"))

@@ -58,6 +58,30 @@ const str = (description: string) => ({ type: "string", description });
 const opt = (description: string) => ({ type: "string", description });
 const needs = (description: string) => ({ type: "array", items: { type: "string" }, description });
 
+// What a description says of the Lead and other members, and what an agent
+// alone in its team reads instead (alone.go; named_test.go reads them all).
+const ALONE: [string, string][] = [
+	["Lead only. ", ""],
+	["the Lead's files also go", "your files also go"],
+	["the first member gets the new words", "the new words are what gets built"],
+	["(message the member working on it, or stop it)", "(stop it if the change cannot wait)"],
+	["stop a member's stage", "stop a running stage"],
+	["a member's stage on the task stops", "the stage running on the task stops"],
+	["(a member, the Lead, the merge or the owner;", "(your own work, the merge or the owner;"],
+	["its member's turn ends", "its running turn ends"],
+	["members' questions, merge", "questions, merge"],
+	["once no member is working", "once you are not working"],
+	["its builder sees this", "whoever builds it sees this"],
+];
+
+// plain rewrites every text of a tool's definition by that table.
+const plain = (v: any): any => {
+	if (typeof v === "string") return ALONE.reduce((s, [a, b]) => s.split(a).join(b), v);
+	if (Array.isArray(v)) return v.map(plain);
+	if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
+	return v;
+};
+
 export default function (pi: any) {
 	// A tool whose description starts with "Lead only." is registered for the
 	// Lead alone. The hub refuses it to every other member anyway, and a
@@ -68,7 +92,8 @@ export default function (pi: any) {
 	const registerTool = (tool: any) => {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		if (skip.includes(tool.name)) return;
-		pi.registerTool(tool);
+		// message_member goes only when the agent is alone.
+		pi.registerTool(skip.includes("message_member") ? plain(tool) : tool);
 	};
 	// A restart of rig-roll cuts no running command (restarthold.go): while
 	// one waits, a member stops here before its next tool call and its next
