@@ -24,6 +24,8 @@ type GoalView struct {
 	// GoalLane is the goal's, for a piece's way to its card.
 	GoalLane string      `json:"lane"`
 	Pieces   []PieceView `json:"pieces"`
+	// Hold says why fewer Workers are at work than it may have (goalhold.go).
+	Hold *GoalHold `json:"hold,omitempty"`
 }
 
 // The states of a piece in the goal view.
@@ -33,6 +35,10 @@ const (
 	pieceDone    = "done"
 	pieceTrouble = "trouble"
 	pieceDropped = "dropped"
+	// No copy is at work on these: rig-roll checks or merges the piece.
+	pieceCheckWait = "checkwait"
+	pieceChecking  = "checking"
+	pieceMerging   = "merging"
 )
 
 // PieceView is one piece. ID is its task, empty before the owner's Yes.
@@ -81,6 +87,9 @@ func (f *Factory) goalView(it *Item) *GoalView {
 			}
 		}
 		pv.Stands = f.pieceState(it, p, x)
+		if pv.Stands == pieceCheckWait || pv.Stands == pieceChecking || pv.Stands == pieceMerging {
+			pv.Worker = ""
+		}
 		if pv.Stands != pieceDropped {
 			v.Total++
 		}
@@ -102,6 +111,7 @@ func (f *Factory) goalView(it *Item) *GoalView {
 	default:
 		v.Why = limit
 	}
+	v.Hold = f.goalHold(it, v)
 	return v
 }
 
@@ -117,10 +127,10 @@ func (f *Factory) pieceState(goal *Item, p Piece, x *Item) string {
 	// A piece stopped with its goal only waits for Continue.
 	case f.openTrouble(goal.Goal, p) || x.Lane == LaneStopped && goal.Lane != LaneStopped || x.Lane == LaneDone || f.stuckOf(x):
 		return pieceTrouble
-	case f.holder(x.ID) != nil || x.Lane == LaneMerging:
+	case f.memberAtWork(x) != nil:
 		return pieceWorking
 	}
-	return pieceWaiting
+	return f.checkState(x)
 }
 
 // pieceWorker names who builds a piece, or built it last. Call with f.mu
