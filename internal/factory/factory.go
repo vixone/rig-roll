@@ -537,6 +537,10 @@ func StateDir(project string) string { return filepath.Join(project, ".rig-roll"
 // DefDir is the factory's definition, an Open Factory Spec folder.
 func DefDir(project string) string { return filepath.Join(project, ".rig-roll", "factory") }
 
+// onOpen is told of each factory that opens; the tests look at them when a
+// wait of theirs runs out (stood_test.go).
+var onOpen = func(*Factory) {}
+
 // Open loads a factory from its project folder and starts its engine. No
 // member's Pi is started until it is needed.
 func Open(opt Options) (_ *Factory, err error) {
@@ -656,6 +660,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.tickSchedules() // times missed while rig-roll was off run once
 	f.saveState()
 	f.initSend()
+	onOpen(f)
 	if holdEngine || f.st.Held {
 		return f, nil
 	}
