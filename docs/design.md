@@ -2040,7 +2040,12 @@ put; the page scrolls, and starts at the top. A field saves on its own. A page
 with one Save for all of it (Prompt) keeps that in a footer that is always in
 view. Members holds each seat's model, thinking, copies ("rig-roll decides"
 with a lowest and a highest, or "Fixed number"; a role at 0 copies stays) and
-*Fresh start at*, with "How sessions work" under them.
+*Fresh start at*, one line per member (two named columns when narrow). A value
+has a box only when pointed at, focused or open, and a click opens its window,
+one at a time; Escape or a click outside closes it. Each explanation, with
+"How sessions work", is in the window where the value is changed. A reviewer on
+the builder's provider, and a fresh start the model will never reach, get an
+amber line under the member.
 Scaling has the switch, the team cap, how long an idle copy stays, the
 slow-down point, the tasks started at once, and every change with its time.
 

@@ -359,6 +359,8 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .mwin p,.mwin ul{margin:0;font-size:12px;color:var(--mute)}
 .mwin ul{padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .mwin.set-pick-list{min-width:140px;gap:2px;padding:4px}
+.mwin [aria-pressed]{flex-wrap:wrap;row-gap:2px}.mwin [aria-pressed]>span:nth-child(2){flex:1 1 auto !important;min-width:0;max-width:calc(100% - 26px)}
+.mfresh>span{min-width:0;max-width:100%}.mfresh input{min-width:0}.mfresh input+span{flex-basis:auto !important}
 .mopt{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--soft);text-align:left}
 .mopt[aria-selected=true]{background:var(--lit);color:var(--ink)}
 /* Too narrow for one line: each member's values in two named columns, and a
@@ -370,6 +372,9 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .mcell{position:static}
 .mhint{grid-column:1/-1;margin:0}
 .mwin,.mwin.right{top:auto;left:14px;right:14px;width:auto !important;margin-top:4px}
+}
+@media (max-width: 450px){
+.mwin,.mwin.right{left:4px;right:4px}.mwin:not(.set-pick-list){padding-left:10px;padding-right:10px}
 }
 /* The box that adds a skill: its body scrolls, its parts keep their height; and the facts of a skill. */
 #sk-body>*{flex:none}
@@ -5657,7 +5662,7 @@ function freshNever(m) {
 function memberFresh(m) {
   const id = 'mf-' + m.name;
   return h('div', { class: 'mwin right', style: 'width: 340px', role: 'dialog', 'aria-label': 'Fresh start of ' + m.displayName, onkeydown: (ev) => { if (ev.key === 'Enter') memberClose(true); } },
-    h('div', { style: 'display: flex; align-items: center; gap: 8px' },
+    h('div', { class: 'mfresh', style: 'display: flex; align-items: center; flex-wrap: wrap; gap: 8px' },
       h('label', { for: id, style: 'color: var(--soft); white-space: nowrap' }, 'Fresh start at'),
       cfgStep({ id, key: 'mf:' + S.fid + ':' + m.name, saved: m.handoverTokens || 0, label: 'Fresh start of ' + m.displayName, unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more',
         save: (n) => patchMember(m.name, { handoverTokens: n }, 'Saved.') })),
