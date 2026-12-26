@@ -266,15 +266,17 @@ func TestARunSaysHowLongItWaited(t *testing.T) {
 
 func TestARunStoppedWhileItWaitsSaysHowLong(t *testing.T) {
 	for _, procs := range []int{1, 2} {
-		ownPlaces(t, 1)
-		held := takeSlotAs(rankOwner)
 		for _, c := range []struct {
 			signal os.Signal
 			want   string
 		}{{os.Interrupt, "interrupt"}, {stopSignal, "exit status 1"}} {
+			// A line of its own: the ticket a stopped run left would count.
+			ownPlaces(t, 1)
+			held := takeSlotAs(rankOwner)
 			cmd, out := startChild(t, "pass", procs)
 			cmd.Process.Signal(c.signal)
 			err := cmd.Wait()
+			held()
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("%d procs, %s: the run ended with %v, want %s", procs, c.signal, err, c.want)
 			}
@@ -282,6 +284,5 @@ func TestARunStoppedWhileItWaitsSaysHowLong(t *testing.T) {
 				t.Errorf("%d procs, %s: the stopped run does not say how long it waited:\n%s", procs, c.signal, out)
 			}
 		}
-		held()
 	}
 }

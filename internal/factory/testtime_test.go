@@ -68,7 +68,8 @@ const stop = new AbortController();
 const ready = setInterval(() => { if (existsSync(`+strconv.Quote(log)+`)) { clearInterval(ready); stop.abort(); } }, 20);
 const r = await tools.run_checks.execute("1", { which: "all" }, stop.signal);
 console.log(r.content[0].text);`)
-	if got != "go vet ./... was stopped.\nwaited 9s for a test place" {
+	// The shell may add a line about its own sleep, which the signal ends.
+	if !strings.HasPrefix(got, "go vet ./... was stopped.\n") || !strings.HasSuffix(got, "waited 9s for a test place") || strings.Contains(got, "go test") {
 		t.Fatalf("answer: %q", got)
 	}
 }
