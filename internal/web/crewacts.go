@@ -1,7 +1,8 @@
 package web
 
 // The Lead of the team a crew was made for (crewOf, hub.Crew) sets that crew
-// up: team_read, team_seat and team_settings take its name or id in team.
+// up: team_read, team_pause, team_seat and team_settings take its name or id in
+// team.
 
 import (
 	"encoding/json"
@@ -16,6 +17,8 @@ import (
 // itself there when that is less than in the Lead's own team.
 var crewActions = map[string]string{
 	"team.read":        "",
+	"team.pause":       "",
+	"team.resume":      "",
 	"seat.set":         "change a member's settings: model, thinking, tools off, prompt sections",
 	"seat.scale":       "",
 	"seat.bounds":      "",
@@ -26,7 +29,7 @@ var crewActions = map[string]string{
 	"team.delete":      "remove the crew from rig-roll (its files stay)",
 }
 
-var errCrewOnly = errors.New("For a crew you can use only team_read, team_seat (set: model, thinking, toolsOff, sections; scale; bounds) and team_settings (set: check, teamCap, tasksAtOnce, scaling; money; auto; send_to; delete_team). Links for a crew are team_links, its id in from or to. Everything else, a skill from the internet too, is the owner's on the crew's page, or its Lead's. Leave team out to act on your own team. Nothing was changed.")
+var errCrewOnly = errors.New("For a crew you can use only team_read, team_pause, team_seat (set: model, thinking, toolsOff, sections; scale; bounds) and team_settings (set: check, teamCap, tasksAtOnce, scaling; money; auto; send_to; delete_team). Links for a crew are team_links, its id in from or to. Everything else, a skill from the internet too, is the owner's on the crew's page, or its Lead's. Leave team out to act on your own team. Nothing was changed.")
 
 // onCrew turns a call that names a crew in team to that crew; c.parent is
 // then the caller's own team.
@@ -107,7 +110,7 @@ func (c *actCtx) crewDid(a *action, did string) {
 		line += " To undo: " + a.Undo + "."
 	}
 	switch {
-	case a.Name == "team.delete", a.Name == "seat.set" && c.a.ToolsOff == nil && len(c.a.Sections) == 0:
+	case a.Name == "team.delete", a.Name == "team.pause", a.Name == "team.resume", a.Name == "seat.set" && c.a.ToolsOff == nil && len(c.a.Sections) == 0:
 		c.f.LeadDid(line)
 	default:
 		c.f.TellLead(line)

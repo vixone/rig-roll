@@ -1740,6 +1740,8 @@ func (f *Factory) Members() []MemberInfo {
 
 // Summary is the factory as the hub shows it.
 type Summary struct {
+	// Pause is set while the team is paused (pause.go).
+	Pause    *Pause `json:"pause,omitempty"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Project  string `json:"project"`
@@ -1862,7 +1864,7 @@ func (f *Factory) heldLine() (line, first string) {
 func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
+	s := Summary{Pause: f.pauseShown(), ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
 		Git: f.git, Report: f.def.Report, Work: f.workRoot(), Template: f.def.Name,
 		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute, Auto: f.st.Config.Auto}
 	if s.Waiting == nil {

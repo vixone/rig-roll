@@ -206,6 +206,8 @@ button.sb-grp:hover{color:var(--ink)}
 .fcard.held,.fcard.held:focus-within{border-color:var(--accent);box-shadow:0 16px 40px var(--shade)}
 .moving,.moving *{cursor:grabbing !important}
 .fstate{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;line-height:20px}
+.paused{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;box-sizing:border-box;min-width:0;padding:5px 6px 5px 10px;border-radius:7px;font-size:13px;line-height:18px;color:var(--you);background:var(--you-tint)}
+.paused span{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .fact2{margin:0;min-height:38px;font-size:13px;line-height:1.45;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .fteam{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--mute)}
 .ffoot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
@@ -2690,7 +2692,8 @@ function factoryCard(f, i, groups) {
   const colour = groups && groups[f.id];
   // A server's team that cannot be reached keeps what was last heard of it.
   const away = f.server && f.server.state !== 'ok' ? serverState(f.server) : '';
-  const word = away ? 'Not reached' : f.error ? 'Cannot start' : st[0], sign = away || f.error ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
+  const still = f.pause && !away && !f.error && f.status !== 'waiting';
+  const word = away ? 'Not reached' : f.error ? 'Cannot start' : still ? 'Paused' : st[0], sign = away || f.error || still ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
   const moved = S.drag && S.drag.id === f.id ? (S.drag.how === 'key' ? ' held' : ' gone') : '';
   return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : '') + moved, role: 'button', tabindex: '0', id: 'card-' + f.id, 'data-card': f.id, 'aria-label': f.name + ', ' + word, 'aria-keyshortcuts': 'M', onclick: open,
     onpointerdown: (ev) => cardDown(ev, f.id),
@@ -2707,6 +2710,7 @@ function factoryCard(f, i, groups) {
         h('span', { class: 'mono ellip', title: f.project, style: 'font-size: 11.5px; color: var(--mute)' }, f.server ? f.server.name + ' · ' + f.project : homePath(f.project))),
       h('span', { class: 'fstate', style: 'color: ' + (away ? 'var(--you)' : f.error ? 'var(--bad)' : f.status === 'waiting' ? 'var(--you)' : 'var(--soft)') }, glyph(sign), word)),
     h('p', { class: 'fact2', style: 'overflow-wrap: anywhere' + (away ? '; color: var(--you)' : '') }, away ? away + '. This is what was last heard.' : f.activity),
+    f.pause && !away ? pauseLine(f, 'paused-' + f.id, 'tiny') : null,
     f.leadLine ? h('span', { class: 'ellip', style: 'font-size: 12px; color: var(--accent)' }, f.leadLine) : null,
     h('div', { class: 'fteam' }, (f.members || []).map((m) => h('span', { title: m.displayName + (m.status === 'working' ? ', at work' : ''), style: 'display: inline-grid' }, seatRing(m, '', 22, m.status !== 'working'))),
       h('span', { style: 'margin-left: auto' }, counts)),
@@ -3416,6 +3420,7 @@ function headBar(f, where, extra) {
         : h('span', { class: 'here ellip' + (mono ? ' mono' : ''), 'aria-current': 'page' }, text)])),
     extra || null,
     h('div', { style: 'flex: 1' }),
+    pauseSign(f),
     lateSign(f),
     scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
     // A held team's line is never cut: it holds the command to type.
@@ -3431,6 +3436,40 @@ function spendBar(spent, limit) {
   if (!(limit > 0)) return h('span', null, 'today');
   const part = Math.min(100, (spent || 0) / limit * 100);
   return h('span', { class: 'bul', 'aria-hidden': 'true' }, h('i', { style: 'width: ' + part + '%' + (part >= 80 ? '; background: var(--you)' : '') }));
+}
+// ---------- the pause (pause.go) ----------
+function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.'; }
+// pauseLine stands on the team's page and on its card.
+function pauseLine(f, id, btn) {
+  return h('div', { class: 'paused', id }, h('span', null, pauseWords(f.pause)),
+    h('button', { class: 'gbtn ' + btn, type: 'button', id: id + '-resume', onclick: () => setPause(f.id, 'resume') }, 'Resume'));
+}
+function pauseSign(f) {
+  if (f.pause) return pauseLine(f, 'pause-line', 'small');
+  // A held team works nowhere, and a server's team is paused on its server.
+  return f.teamHeld || f.far ? null : h('button', { class: 'hbtn', id: 'pause-btn', type: 'button', title: 'Pause all work: nothing new starts, and each running turn stops before its next step', onclick: () => { S.modal = 'pause'; focusAfterDraw('pause-open'); } }, 'Pause');
+}
+async function setPause(id, what, until) {
+  try {
+    const out = await api('POST', '/api/f/' + encodeURIComponent(id) + '/' + what, until ? { until } : {});
+    if (S.modal === 'pause') S.modal = null;
+    toast(out.said, true); loadHub(); if (S.view === 'factory') loadFactory();
+  } catch (e) { toast(e.message); }
+}
+// viewPause asks how long the pause is to last.
+function viewPause() {
+  const pause = (until) => setPause(S.fid, 'pause', until);
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: var(--veil); overflow: hidden' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', style: 'width: 100%; max-width: 440px; max-height: 100%; overflow: auto; box-sizing: border-box; padding: 18px; border-radius: 14px; border: 1px solid var(--line2); background: var(--pop); display: flex; flex-direction: column; gap: 12px' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+        h('h2', { id: 'pause-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'Pause all work'),
+        h('button', { class: 'ibtn', type: 'button', id: 'pause-close', onclick: () => { S.modal = null; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+      h('p', { style: 'margin: 0; font-size: 13px; line-height: 19px; color: var(--soft)' }, 'Nothing new starts, in this team or a crew made for it, and each running turn stops before its next step. A command under way may finish. You can still write to ' + theLead() + '.'),
+      h('button', { class: 'gbtn ink', type: 'button', id: 'pause-open', style: 'justify-content: center', onclick: () => pause('') }, 'Until I press Resume'),
+      h('button', { class: 'gbtn', type: 'button', id: 'pause-5h', style: 'justify-content: center', onclick: () => pause('5h') }, 'Until the 5-hour limit resets'),
+      h('div', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 8px' },
+        h('input', { class: 'field', type: 'time', id: 'pause-time', 'aria-label': 'The time the pause ends', value: S.pauseAt || '', oninput: (ev) => { S.pauseAt = ev.target.value; }, style: 'width: auto; flex: 1 1 120px; height: 36px' }),
+        h('button', { class: 'gbtn', type: 'button', id: 'pause-until', style: 'flex: 1 1 auto; justify-content: center', onclick: () => { if (S.pauseAt) pause(S.pauseAt); else toast('Name the time the pause ends.'); } }, 'Pause until then'))));
 }
 // ---------- the team, at the right of Tasks and Chat ----------
 // seatWord is what a seat, or one copy of it, does now, in a word or a
@@ -7657,6 +7696,7 @@ function draw() {
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
     S.modal === 'keys' ? viewKeys() : null,
+    S.modal === 'pause' ? viewPause() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   keepChosen(() => keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); }));

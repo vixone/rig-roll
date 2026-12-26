@@ -681,6 +681,17 @@ export default function (pi: any) {
 	);
 
 	group(
+		"team_pause",
+		"Pause or resume all work",
+		"Lead only. Only when the owner asks. pause: the team and the crews made for it start nothing new, and whoever is working stops before the next model call; a command under way may finish, and you still answer the owner. Stop no task by hand for it. resume: everything the pause held goes on where it was. until: \"5h\" ends the pause at the reset of the 5-hour limit, or give a time; leave it out to wait for the owner's word. team: a crew made for your team, for it alone.",
+		["pause", "resume"],
+		{
+			team: opt("A crew made for your team (name or id), to pause or resume it alone; leave out for your own team and its crews"),
+			until: opt("pause: \"5h\", a time such as 18:00 or 2006-01-02 15:04 in the owner's zone, or nothing"),
+		},
+	);
+
+	group(
 		"team_links",
 		"Change links to other teams",
 		"Lead only. Links pass a team's finished work on to another team. A link with when \"hand\" passes only what you hand over (team_task hand), to a team on this computer that works on a clone of this repository. add (to, from, prompt, ask, into, when): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",

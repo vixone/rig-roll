@@ -29,6 +29,9 @@ type Pause struct {
 	Told  bool     `json:"told,omitempty"` // the phone has taken the notice
 }
 
+// pauseLineForLead names the pause among the Lead's tools (prompts.go).
+const pauseLineForLead = "- team_pause: pause all work, or resume it (action, reason), only on the owner's word, never by your own choice. When the owner says to pause or hold all work for now, use it and stop no task by hand: nothing new starts, here or in a crew made for your team, each running turn waits before its next model call, and resume goes on where each one was. until \"5h\" ends it at the reset of the 5-hour limit, or give a time; without one it waits for the owner's word.\n"
+
 // pauseWait starts the line of a task parked by a pause.
 const pauseWait = "Work is paused:"
 
@@ -55,6 +58,25 @@ func (f *Factory) Paused() *Pause {
 	p := *f.st.Pause
 	p.Chats = slices.Clone(p.Chats)
 	return &p
+}
+
+// PauseLine says that work is paused, since when, by whom and until when;
+// "" when it is not.
+func (f *Factory) PauseLine() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.st.Pause == nil {
+		return ""
+	}
+	return f.pauseLine()
+}
+
+// pauseShown is the pause as the page is told it. Call with f.mu held.
+func (f *Factory) pauseShown() *Pause {
+	if f.st.Pause == nil {
+		return nil
+	}
+	return &Pause{At: f.st.Pause.At, By: f.named(f.st.Pause.By), Until: f.st.Pause.Until}
 }
 
 // noStarts says whether nothing new is sent to a member: a rebuild drains
@@ -262,7 +284,9 @@ func (f *Factory) endPause(timed bool) bool {
 	}
 	line := "Work goes on: the pause is over."
 	if timed {
-		line = "Work goes on: the pause ended at the time you named."
+		// The time tells two of them apart for the phone.
+		end, _ := time.Parse(time.RFC3339, p.Until)
+		line = "Work goes on: the pause ended at " + end.In(f.ownerLoc()).Format("Jan 2 15:04") + ", the time you named."
 		if p.From == "" {
 			f.st.PauseOver = line
 		}
