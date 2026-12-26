@@ -35,8 +35,9 @@ and a later decision in the decisions log (section 9) disagree, the log wins.
 
 ## 2. Build order
 
-All slices are built, each as its own commits so it can be tried and reverted on
-its own. The owner asked on 2026-12-20 for one end-to-end goal, which set aside
+Every slice is built, each as its own commits so it can be tried and reverted on
+its own, except one part of slice 6: members sealed in a container are not built
+yet. The owner asked on 2026-12-20 for one end-to-end goal, which set aside
 "the owner uses every slice before the next is built", and decision `.60` gave
 slices 1 to 3 and 8.6, which make the factory trustworthy enough to work
 unattended, to the goal session and the rest to rig-roll's own factory, one task
@@ -358,7 +359,8 @@ the time it took and the backup's folder.
 
 *To go back* to the files as they were before an upgrade (everything since is
 lost): stop rig-roll, put what the backup holds (`items/` without its archive,
-`state.json`, `moves.log`, `logs/moves-*`) in place of what is there, remove the
+`state.json`, `moves.log`, `logs/moves-*`) in place of what is there but leave
+`items/archive/` where it is, remove the
 `logs/moves-*` it does not hold, and remove `backups/upgrading`, which an upgrade
 that stopped midway leaves: with it there, the next upgrade reuses that backup
 and makes no fresh one. The next start of a newer rig-roll upgrades again; it
@@ -692,7 +694,7 @@ Each part is a package, so that it can be tested alone:
 | `internal/update` | Builds rig-roll from its own checkout and swaps the new program in |
 | `internal/testhub` | The test hub and its browser (8.9) |
 | `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts |
-| `internal/platform` | Process groups, background start, opening a browser or file manager; one file per operating system behind build tags |
+| `internal/platform` | Process groups, background start, opening a browser or file manager |
 
 The engine lives in `internal/factory`, not in a package of its own. It reads and changes the factory's members and
 items at every step, and the factory starts and resumes runs, so two packages
@@ -2926,7 +2928,8 @@ Each point names its decision.
   read the project elsewhere if needed, and change nothing outside it.
   Members without write tools are told they read and report, and that
   another member makes the changes.
-- This is a limit, not a sandbox. Running in a container is 8.5.
+- This is a limit, not a sandbox. Members sealed in a container are not built
+  yet; running all of rig-roll in Docker is 8.5.
 
 **Notifications (`.53` point 4).**
 - When any factory waits on the owner, the tab title starts with the count:
