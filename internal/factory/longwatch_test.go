@@ -480,7 +480,7 @@ func TestTheLooksTextHoldsWhatTheLeadNeeds(t *testing.T) {
 	m.mu.Unlock()
 	m.openCall("c1", "bash", map[string]any{"command": "go test ./internal/factory -run TestTidy -count=50"})
 	r.work(2 * time.Minute)
-	m.endCall("c1")
+	m.endCall("c1", false)
 	r.work(18 * time.Minute)
 	m.openCall("c2", "bash", map[string]any{"command": "for i in $(seq 10); do go test -count=1 ./...; done"})
 	r.work(10 * time.Minute)
