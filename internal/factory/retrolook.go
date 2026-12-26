@@ -268,14 +268,24 @@ func (f *Factory) endLook(l *junkLook, reply, failed string) {
 		stays = f.stays(filepath.Join(f.dir, "look"), l.Files)
 	}
 	f.mu.Lock()
-	// What the look says it did not get to is not counted as read.
+	// What the look says it did not get to is not counted as read: each file
+	// once, and not one it has a finding in.
+	skipped := map[string]bool{}
 	for _, name := range notRead {
-		i := slices.IndexFunc(l.Files, func(s worktree.Standing) bool { return s.File == cleanName(name) })
-		if i >= 0 {
-			n := l.Files[i].Lines
+		skipped[cleanName(name)] = true
+	}
+	for _, x := range found {
+		delete(skipped, cleanName(x.File))
+	}
+	given := l.Read
+	for _, file := range l.Files {
+		if n := file.Lines; skipped[file.File] {
 			l.Read, l.UnreadLines = l.Read-n, l.UnreadLines+n
-			l.Unread = append(l.Unread, fmt.Sprintf("%s (%d %s)", l.Files[i].File, n, plural2(n, "line", "lines")))
+			l.Unread = append(l.Unread, fmt.Sprintf("%s (%d %s)", file.File, n, plural2(n, "line", "lines")))
 		}
+	}
+	if failed == "" && given > 0 && l.Read == 0 {
+		failed = "it read none of the lines it was given"
 	}
 	l.Done, l.Failed, l.Findings = true, strings.TrimRight(oneLine(failed), "."), keepFindings(found, l.Files, stays)
 	f.saveState()
@@ -443,9 +453,13 @@ func lookPrompt(l *junkLook, stays []stay) string {
 	return b.String()
 }
 
+// lookEver is the start of a failed first look's time, kept so that the next
+// one does not start at the last retro.
+const lookEver = "1970-01-01T00:00:00Z"
+
 // lookSince says which merges a look covers.
 func lookSince(l *junkLook) string {
-	if l.Since == "" {
+	if l.Since == "" || l.Since == lookEver {
 		return "at any time until now"
 	}
 	return "since " + l.Since
@@ -551,7 +565,7 @@ func (f *Factory) junkEnded(said string, read bool) string {
 	if read {
 		switch {
 		case l.Failed != "": // the next one looks at this time again
-			r.LookAt = firstNonEmpty(l.Since, "1970-01-01T00:00:00Z")
+			r.LookAt = firstNonEmpty(l.Since, lookEver)
 		default:
 			r.LookAt = l.Until
 			if l.figure() != "" {

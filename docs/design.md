@@ -3473,7 +3473,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
     commit (`.rig-roll/look`), with `read`, `grep`, `find`, `ls` and
     `log_search`: it changes nothing. It gets files and line ranges, no diff,
     and ends with one json block: `findings` (type, file, lines, what, proof,
-    action) and `notRead`.
+    action) and `notRead`. A file named there counts as not read, unless it
+    has a finding in it.
   - rig-roll drops a finding without proof, outside the lines given, or in a
     place an earlier clean-up judged "looks like junk, stays"
     (`.rig-roll/cleanup/stays.jsonl`; an entry holds while its text stands in
@@ -3486,8 +3487,9 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   - The retro's entry holds the findings per 1,000 lines read, the three
     types that came up most, how much was read and not read, and that
     sentence. With nothing to look at, or a look that failed (an error, no
-    readable block, stopped, longer than 30 minutes), it says so and gives no
-    figure; the next retro looks at a failed period again.
+    readable block, stopped, longer than 30 minutes, none of the lines read),
+    it says so and gives no figure; the next retro looks at a failed period
+    again.
   - `state.json` keeps the look under `retro.look`. After a restart a finished
     one is used and not run again, and a cut one goes on in its session. After
     a Lead turn that failed, the finished look waits for the next retro. None

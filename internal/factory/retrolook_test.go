@@ -267,3 +267,48 @@ func TestAFinishedLookWaitsForARetroThatEnds(t *testing.T) {
 		t.Errorf("%d looks; the entry:\n%s", n, why)
 	}
 }
+
+// notRead is the look's reply that names files it did not get to.
+func notRead(files string, list ...string) string {
+	return strings.Replace(findings(list...), `"notRead": []`, `"notRead": [`+files+`]`, 1)
+}
+
+// A file named twice is taken off once, and one with a finding was read.
+func TestWhatTheLookDidNotReadIsCountedOnce(t *testing.T) {
+	pitest.Use(t,
+		pitest.Rule{Match: junkLookMatch, Reply: notRead(`"a.go", "b.go:1-2", "b.go:3-4"`, finding("unused", "a.go", "1", "grep: none"))},
+		pitest.Rule{Match: retroMatch, Reply: junkReply("No task.")},
+	)
+	f, dir := lookTeam(t)
+	mergedWork(t, f, dir, "T-1", "a.go", 3)
+	mergedWork(t, f, dir, "T-2", "b.go", 4)
+	retroNow(t, f)
+	why := retroEntries(t, f, 1)[0].Why
+	for _, want := range []string{"(1 in 3 lines)", "Read 3 of 7 lines", "Not read: 4 lines in 1 file: b.go (4 lines)."} {
+		if !strings.Contains(why, want) {
+			t.Errorf("the entry has no %q:\n%s", want, why)
+		}
+	}
+}
+
+// A look that read nothing failed: the next one looks at the same time again.
+func TestALookThatReadNothingLooksAgain(t *testing.T) {
+	log := pitest.Use(t,
+		pitest.Rule{Match: junkLookMatch, Reply: notRead(`"a.go"`)},
+		pitest.Rule{Match: retroMatch, Reply: junkReply("")},
+	)
+	f, dir := lookTeam(t)
+	mergedWork(t, f, dir, "T-1", "a.go", 3)
+	retroNow(t, f)
+	why := retroEntries(t, f, 1)[0].Why
+	if !strings.Contains(why, "the look failed (it read none of the lines it was given)") || strings.Contains(why, "per 1,000") {
+		t.Errorf("the entry:\n%s", why)
+	}
+	time.Sleep(1100 * time.Millisecond) // times are whole seconds
+	retroNow(t, f)
+	retroEntries(t, f, 2)
+	looks := promptsMarked(t, log, junkLookMatch)
+	if len(looks) != 2 || !strings.Contains(looks[1], "- a.go: 1-3\n") || !strings.Contains(looks[1], "merged at any time until now") {
+		t.Errorf("%d looks:\n%s", len(looks), looks[len(looks)-1])
+	}
+}
