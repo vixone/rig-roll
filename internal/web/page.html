@@ -4570,7 +4570,8 @@ function feedRows(list, mem, lk) {
     }
     if (e.k === 'you' || e.k === 'msg') who = '';
     const head = e.k === 'said' || e.k === 'tool' ? by(e) : null;
-    out.push(head ? h('div', { style: 'display: flex; flex-direction: column; gap: 4px' }, head, feedEntry(e, lk)) : feedEntry(e, lk));
+    const entry = feedEntry(e, lk, e.k === 'tool' && !e.done && isHeld(mem, e.copy));
+    out.push(head ? h('div', { style: 'display: flex; flex-direction: column; gap: 4px' }, head, entry) : entry);
   }
   return out;
 }
@@ -4584,7 +4585,7 @@ function stepsBox(steps, lk) {
       h('span', { class: 'ellip mono', style: 'min-width: 0; font-size: 11.5px' }, names.map((t) => t + (n[t] > 1 ? ' ' + n[t] : '')).join(', '))),
     h('div', null, steps.map((e) => feedEntry(e, lk))));
 }
-function feedEntry(e, lk) {
+function feedEntry(e, lk, waits) {
   if (e.k === 'said') return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, h('div', { class: 'said md' }, md(e.text)), (e.files || []).map(fileRow));
   if (e.k === 'answered') return h('p', { class: 'said', style: 'font-size: 12px; color: var(--mute)' }, 'Answered in ', h('button', { class: 'hv mono', title: 'Open ' + e.about, onclick: () => showItem(e.about), style: 'padding: 0 4px; border: none; border-radius: 4px; background: transparent; color: var(--accent); font-size: 12px' }, e.about));
   if (e.k === 'msg') {
@@ -4604,10 +4605,11 @@ function feedEntry(e, lk) {
   if (e.k === 'error') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 13px; color: var(--bad); padding: 8px 10px; border: 1px solid var(--bad-edge); border-radius: 8px' }, linkify(e.text)));
   if (e.k === 'tool') return h('div', { style: 'display: flex; flex-direction: column' },
     h('details', { style: 'border: 1px solid ' + (e.bad ? 'var(--bad-edge)' : 'var(--line)') + '; border-radius: 8px; background: var(--card)' },
-      h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px; color: var(--mute)' },
+      h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px; color: var(--mute)' + (waits ? '; flex-wrap: wrap; row-gap: 3px' : '') },
         icon(I.chev, 12, { sw: '2.4' }), h('span', { style: 'color: ' + lk.color }, e.tool),
         h('span', { style: 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1' }, e.text || ''),
-        e.done ? null : h('span', { class: 'live', style: 'color: var(--ok)' }, '…')),
+        waits ? h('span', { style: 'flex: 0 0 100%; padding-left: 20px; box-sizing: border-box; color: var(--soft)' }, 'Waits for rig-roll\'s restart, goes on by itself')
+          : e.done ? null : h('span', { class: 'live', style: 'color: var(--ok)' }, '…')),
       h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.5; color: var(--mute); white-space: pre-wrap; word-break: break-word' }, e.raw || '', e.out ? '\n\n→ ' + e.out : '')));
   if (e.k === 'you') return h('div', { class: 'mine', style: 'display: flex; flex-direction: column; gap: 4px' },
     h('div', { class: 'by' }, h('b', { style: 'color: var(--ink)' }, 'You'), e.about ? h('span', { class: 'mono' }, e.about) : null, e.via === 'phone' ? h('span', { class: 'from-phone' }, 'From your phone') : null),
@@ -4949,6 +4951,16 @@ async function memberAction(name, what, busyText) {
   catch (e) { toast(e.message); }
   S.saved = ''; loadFactory();
 }
+// A copy held for rig-roll's restart says so in place of that it works.
+function isHeld(mem, copy) { return (mem.held || []).includes(copy || mem.name); }
+// liveLine is the chat's last line while the copy in view works; with all
+// copies in view it waits once every working one does.
+function liveLine(mem, cp, name) {
+  const busy = cp ? [cp] : (mem.copies || []).filter((c) => c.status === 'working');
+  const held = busy.length > 0 && busy.every((c) => isHeld(mem, c.name));
+  return h('span', { class: held ? null : 'live', style: 'font-size: 12px; color: ' + (held ? 'var(--soft)' : 'var(--ok)') },
+    name + (held ? ' waits for rig-roll\'s restart and goes on by itself' : ' is working'));
+}
 // chatPane is a member's live chat, under one row that says who it is with
 // (panelWho): full is the Chat view, one centred column; board is the
 // Board's task panel, whose own two rows stand above it, so no row or strip
@@ -4975,7 +4987,7 @@ function chatPane(mem, lk, full, board) {
       tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: var(--mute)' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
       feedRows(tail, mem, lk),
       partial ? h('div', { style: 'display: flex; flex-direction: column' }, h('div', { class: 'said md' }, md(partial))) : null,
-      live ? h('span', { class: 'live', style: 'font-size: 12px; color: var(--ok)' }, liveName + ' is working') : null),
+      live ? liveLine(mem, cp, liveName) : null),
     h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files); }, style: 'display: flex; flex-direction: column; gap: 8px; padding: 6px ' + pad + ' 16px' },
       attRow(S.atts[S.m] || [], (i) => { syncBox(S.m, S.atts[S.m][i]); render(); }),
       h('div', { class: 'cbox' + (working ? ' busy' : '') },
