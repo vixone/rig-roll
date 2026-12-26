@@ -50,6 +50,15 @@ type Away struct {
 	WordsDay  string `json:"wordsDay,omitempty"`
 	Words     int    `json:"words,omitempty"`
 	WordsFull bool   `json:"wordsFull,omitempty"`
+	// What the task's story has said of a goal there (goalprogress.go):
+	// the split, the last quarter, the last standstill, its end and its
+	// answer, by the standstill's number, and the finish.
+	Split     bool `json:"split,omitempty"`
+	Quarter   int  `json:"quarter,omitempty"`
+	StillSaid int  `json:"stillSaid,omitempty"`
+	GoneOn    int  `json:"goneOn,omitempty"`
+	Answered  int  `json:"answered,omitempty"`
+	Finished  bool `json:"finished,omitempty"`
 }
 
 // anyHanded says whether a task is with another team: only then has the
@@ -407,6 +416,7 @@ type Theirs struct {
 	At, LaneName, Ended, Summary, Nothing, Branch, Report string
 	Asks                                                  bool // a card there waits on the owner
 	AsksUp                                                bool // one waits on this team's Lead (parentcards.go)
+	Goal                                                  *GoalFar
 }
 
 // TheirTask reads the task of a hand-over.
@@ -418,6 +428,7 @@ func (f *Factory) TheirTask(id, key string) (Theirs, bool) {
 		return Theirs{}, false
 	}
 	t := Theirs{At: it.Lane, LaneName: f.laneName(it.Lane), Ended: it.Ended, Summary: firstLine(it.Summary), Nothing: it.Run.Nothing, Branch: it.Branch, Asks: f.asksOwner(it), AsksUp: f.asksUp(it)}
+	t.Goal = f.goalFar(it) // goalprogress.go
 	if it.Ended == EndHandedBack {
 		t.Report = f.reportOf(it, false)
 	}

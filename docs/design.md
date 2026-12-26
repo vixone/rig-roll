@@ -815,7 +815,7 @@ order).
   changed. This replaces the one shared `.rig-roll/work` that switched
   branches from task to task.
 - A goal (5.1) gets its branch, `rig-roll/goal-<item-id>`, and worktree at
-  the owner's Yes on its plan. Its pieces start from that branch, and a
+  the Yes on its plan (5.1). Its pieces start from that branch, and a
   finished piece is merged into the goal's worktree, not into the owner's
   checkout (8.7). The goal keeps the worktree until it ends, also when it
   is stopped.
@@ -1554,10 +1554,25 @@ cannot be handed over.
    (T-327).
 2. One plan card shows the pieces, the number of workers (6 at first, 1 to
    10) and the spending cap ($100 at first; 0 means no cap). The owner can change
-   both on the page; a Yes on the phone takes the numbers shown. Only the
-   owner answers it, in auto mode too. No starts nothing and stops the goal
-   (Reopen plans again). Other goes to the Lead, whose new split replaces
-   the old one.
+   both on the page; a Yes on the phone takes the numbers shown. No starts
+   nothing and stops the goal (Reopen plans again). Other goes to the Lead,
+   whose new split replaces the old one.
+   - **Numbers the goal names** (`goalnumbers.go`). `goal_split` takes
+     `workers` and `cap`, each a number with the words of the goal it comes
+     from: the task's text, the owner's words on an earlier plan and what he
+     wrote on the task since. A message sent while the Lead splits reaches it
+     in the split's answer. rig-roll refuses a split whose words are not
+     there or do not name that number (cap 0: they say there is none), so no
+     goal runs without a cap unless its words say so or somebody answers the
+     card that way. The workers never go above the highest number of copies
+     of the member that builds the pieces, the usual 6 too. The card quotes
+     the words and says when the number was lowered.
+   - **Auto mode** starts the plan by itself as soon as it is ready, also one
+     whose card was open when auto mode was switched on. It does not wait on
+     the owner or go to his phone, and the card stays on the task as answered
+     by auto mode. A goal another team handed over is not started so: its
+     card goes to the Lead that gave it (8.3). The Lead of the goal's own
+     team never answers a plan card.
 3. On Yes rig-roll makes the goal's branch (4.6), each piece becomes a
    task of its own, and the goal waits in Blocked. A piece takes "how to
    tell it is done" as its criterion and goes straight to the implement
@@ -1693,12 +1708,13 @@ build the pieces side by side, and the Lead judges the finished goal.
 It has been tried only with a stand-in model.
 
 - **What you send:** one goal in words, on a git project.
-- **The cards you answer:** the plan card (the pieces, 6 Workers at once and
-  a $100 spending cap, both numbers yours to change). The team runs on auto
-  mode, so a merge card comes at the end only when auto mode does not answer
-  it: the check failed or there is none, or the merge goes into `main`. Other
-  cards come only when something is stuck: pieces in trouble, the cap reached,
-  or a result that is still not clean.
+- **The cards you answer:** the team runs on auto mode, so your goal's plan
+  starts by itself, with 6 Workers at once and a $100 spending cap, or the
+  numbers your words name; with auto mode off the plan card asks first. A
+  merge card comes at the end only when auto mode does not answer it: the
+  check failed or there is none, or the merge goes into `main`. Other cards
+  come only when something is stuck: pieces in trouble, the cap reached, or a
+  result that is still not clean.
 - **What it costs:** six Workers cost about $40 an hour at list prices with
   Claude Sonnet. The crew's daily limit starts at $150; *Settings* changes
   it.
@@ -1748,7 +1764,7 @@ Every member has a list in the left pane. In slice 1:
 `items/<id>.json`:
 
 A goal (5.1) is a task that also has `goal`: its pieces (`key`, `title`,
-`what`, `done`, `files`, `needs`, and `task` once the owner said Yes),
+`what`, `done`, `files`, `needs`, and `task` once the plan has its Yes),
 `workers` and `cap`. Each piece's task has `partOf`, the goal's id, and the
 goal `needs` all of them. The plan card (`kind` `plan`) carries the two
 numbers as `plan`. `goal.firstCap` keeps the plan card's cap, `goalSpent`
@@ -2014,6 +2030,10 @@ address (`?view=`), so a reload and the browser's Back keep it.
   copies", or "Scaling: off · 2 tasks wait"; a click opens Settings, Scaling.
   It shows while it is held, or off with tasks waiting because of that, so a
   team that scales as it should, or has nothing waiting, has no sign.
+  While no member works and rig-roll checks or merges (T-337), the team's word
+  says so ("Checking T-84", "Merging T-84", "Check waits: T-85") here, on its
+  card at home and in the switcher; its line adds how many wait and for how
+  long, and the switcher shows it above the seats.
 - **Team** (`teamPane`): one row for each member, or for each copy when a seat
   runs several, with its ring, its name and its task, else what it does
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
@@ -2308,7 +2328,8 @@ on the mission.
   cards to the owner. All of this is within one team: where another team
   gave the work, what would reach the owner goes to that team's Lead first
   (8.3, T-311).
-- Cards rig-roll makes itself, in auto mode: gates are skipped, route
+- Cards rig-roll makes itself, in auto mode: gates are skipped, the plan
+  card of a goal no other team gave is answered by auto mode (5.1), route
   cards are answered by auto mode, visit-limit and talk cards too up to
   its limit, and a merge card only when its check passed and the owner's
   checkout is on the task's own base, not main; past that they go to
@@ -2740,6 +2761,25 @@ the card where the owner starts to the card where he ends.
     after its implement stage (at the report where the blueprint has none):
     review, check and one merge card here, a clash as for any branch. Their
     temporary branches are then deleted.
+  - **How far a goal there is (T-336).** Once its pieces are tasks, the task
+    here says it in place of the lane there: pieces done of all, those at
+    work, being checked, merged or in trouble, the piece that holds up the
+    most others while workers stand idle, and the pause, hold, limit or card
+    the goal waits for. Its story gets one line from rig-roll when the goal is
+    split, at a quarter, half and three quarters done (only the highest when
+    several pass at once), when it stands still, when it goes on again and
+    when it is finished. None of these costs a member's turn
+    (`internal/factory/goalprogress.go`).
+  - **Stands still.** Pieces are open and for 10 minutes no member, check or
+    merge is at work on the goal or a piece (the Lead's turns do not count), or
+    for 30 minutes one piece alone has held up 10 or more others. A pause, a
+    hold, a reached limit or a card that waits for an answer is no standstill:
+    the task says that reason, and the minutes start anew. The team there
+    works it out, every 30 seconds, and its Lead gets one turn: what stands,
+    since when and why, to mend it or to say why it is right. The answer is
+    one line on the task here and one message to this team's Lead. The
+    standstill is saved with the goal, so a restart tells it no second time,
+    and a piece that held the others up is told of once.
   - **Trouble** (stopped, closed, held, gone, or nothing to do) is said on the
     task and told to the Lead once. The Lead may hand it again, take it back
     or close it. A task their team goes on with clears the trouble.

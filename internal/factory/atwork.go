@@ -25,8 +25,9 @@ type AtWork struct {
 
 // checkRun is one check under way on one task, or on several that share it.
 type checkRun struct {
-	since string
-	gens  map[string]int // each task's Gen: a move since drops its mark
+	since  string
+	marked string         // when its wait for the check folder began
+	gens   map[string]int // each task's Gen: a move since drops its mark
 }
 
 // markCheck notes that a check of these tasks is under way, from the wait
@@ -34,7 +35,8 @@ type checkRun struct {
 func (f *Factory) markCheck(ids []string) *checkRun {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	r := &checkRun{gens: map[string]int{}}
+	r := &checkRun{marked: now(), gens: map[string]int{}}
+	defer f.changed() // the team's line says it too (checknow.go)
 	if f.underCheck == nil {
 		f.underCheck = map[string]*checkRun{}
 	}
@@ -53,6 +55,7 @@ func (f *Factory) startCheck(r *checkRun) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r.since = now()
+	defer f.changed()
 	for id := range r.gens {
 		if it := f.items[id]; it != nil && f.underCheck[id] == r {
 			f.tellItem(it)
@@ -66,6 +69,7 @@ func (f *Factory) startCheck(r *checkRun) {
 func (f *Factory) joinCheck(r *checkRun, ids []string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	defer f.changed()
 	for _, id := range ids {
 		if _, marked := r.gens[id]; marked {
 			continue
@@ -83,6 +87,7 @@ func (f *Factory) joinCheck(r *checkRun, ids []string) {
 func (f *Factory) dropCheck(r *checkRun, keep []string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	defer f.changed()
 	for id := range r.gens {
 		if f.underCheck[id] == r && !slices.Contains(keep, id) {
 			delete(f.underCheck, id)
