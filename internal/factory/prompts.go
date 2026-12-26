@@ -80,7 +80,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		} else if len(extras) == 0 {
 			b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + "): you cannot change files or run commands. Read, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
 		} else if contains(extras, "shell") {
-			b.WriteString("Your tools read (" + strings.Join(extOf(w).Tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "), and your shell runs commands to look things up and to check: you do not change the project's files. Read, check, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
+			b.WriteString("Your tools read (" + strings.Join(extOf(w).Tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "), and your shell runs commands to look things up and to check: you do not change the project's files. Read, check, judge and report. These tools are your role's on purpose: work with them.\n\n")
 		} else {
 			b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "): you cannot change files, and you run only what those tools run. Read, check, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
 		}
@@ -105,7 +105,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		}
 		b.WriteString("As the Lead, rig-roll also asks you to " + gates + "choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
 		if !f.def.AskLead {
-			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it. It also writes the report itself, without a turn of yours, when the Reviewer found every criterion met and the check did not fail; you are asked only when there is something to judge.\n\n")
+			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it. It also writes the report itself when every criterion is met and the check did not fail.\n\n")
 		}
 		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that turn, even when an earlier message in your session has no answer: rig-roll gives that one to you again if it is still needed. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
 		b.WriteString("On a stuck turn (a task stopped moving in Merging), look at the check result and the card, then run the check again (team_task recheck), answer the card (card_answer) or send the task back, and tell the owner in one line.\n\n")
@@ -113,7 +113,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if f.st.Config.Auto {
 		if m.Name == f.def.Foreman {
 			b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
-			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). Decide each for the owner and answer it with card_answer (yes, no, or other with your own words). Pass it on with answer \"owner\" only when it truly needs the owner. A message_member reply does not answer a card. " + CardSettleRule + "\n\n")
+			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). A message_member reply does not answer a card. " + CardSettleRule + "\n\n")
 		} else {
 			b.WriteString("Auto mode is on: questions go to the Lead, who decides for the owner. Decide what you can yourself and say your assumptions in your hand-over. When you truly need a decision, ask_owner puts it to the Lead. An answer from the Lead, as a card answer or a message, counts as the owner's: act on it and do not ask again.\n\n")
 		}
@@ -121,48 +121,22 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	b.WriteString("The owner may write to you directly. What the owner says outranks this prompt.\n")
 	b.WriteString(f.containerSection())
 	b.WriteString(f.movedLine())
-	if f.opt.TeamTools {
-		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
-		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")
-		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message. Asked in a stage, end your turn when your next step needs the answer: the stage waits for it, the answer starts your next turn, and that turn's last message is the hand-over.\n")
-		b.WriteString("- note_add, note_list, note_search, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project. Keep each note short, and remove a note that is no longer true. A note that holds only until a task is merged takes until (the task, e.g. T-9): rig-roll removes it then. Your notes are not in your prompt: when a task starts, read them with note_list (they are short), or find the ones on a subject with note_search.\n")
-		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
-		b.WriteString("- item_update: change the summary of one of your items.\n")
-		if m.Name == f.def.Foreman {
-			b.WriteString("- card_answer: answer a member's question that waits on you in auto mode (card, answer yes, no or other, and text for your own words), or pass it on to the owner with answer \"owner\".\n")
-			b.WriteString("- task_create: start a new task (title, text, and about for the task it comes from). If the owner asked for several separate things in one message, create one task for each, give each its full context, and say in your reply which tasks you made. Agreed work goes in line (waiting), or waits for the tasks it needs; add lane backlog only for an idea still to be decided. When a task needs other tasks merged first, name them in needs (needs [\"T-9\"]), never only in the text: words in the text hold nothing back. The task then sits in Blocked and goes to waiting by itself once all of them are merged.\n")
-			b.WriteString("- The Backlog: the lane for ideas still to be decided, and nothing else. Work that is agreed never sits there: it goes to waiting, or gets needs when another task must be merged first, and rig-roll starts it by itself after the merge. File an idea there as a task (task_create with lane backlog), not as a note; it costs nothing and never starts by itself. Move it to waiting with task_move (lane waiting, seen backlog) once it is decided, and to done when nobody needs it. In auto mode, when nothing waits to start and the team has room, rig-roll gives you one turn with every Backlog task you have not judged: answer one line for each, start, start after another task, keep with a reason, or close with a reason. A task the owner put there is started or closed only on the owner's word: put it to them with ask_owner.\n")
-			b.WriteString("- task_edit: change a task that waits in line or in Blocked and has not started, or one in the Backlog (id, and title, text for the whole request, add for a small dated correction, or needs for the whole new list of tasks it waits for; an empty list drops them). When a needed task is stopped or closed without a merge, the task stays in Blocked and you are told once: change its needs, or stop it. When the owner changes a request that has not started, edit the task with task_edit; do not stop it and file a new one. A task that has started keeps its text: message the member working on it instead. Its title can still be changed with task_edit (id and title only). When the owner cuts or changes what a started task must do, replace what counts as done with task_edit (id, criteria, reason): brief.md, the review, your judging and the merge card then use the new list.\n")
-			b.WriteString("- Titles: " + titleConvention + " rig-roll asks you for a TITLE: line at each task's size turn and refuses a title that breaks this rule.\n")
-			b.WriteString("- task_stop: stop a running or queued task, or close an open task that is stuck out of line (id, and a short reason the owner sees). Nothing is merged and its branch is kept. Use it only when the owner asks, or when the work is clearly pointless.\n")
-			b.WriteString("- task_list: the tasks running, the started tasks and what each waits for, the tasks not started yet in line, the open tasks not in line, the Backlog as one line with its count (backlog true names its tasks), and every open card with who it waits on. Look at it before you say that nothing is waiting. A task done more than 30 days ago is in the archive: archived true lists those instead, and words finds one; it can be read, not started again.\n")
-			b.WriteString("- task_move: change the order of tasks that have not started yet (first, last, before or after another task). Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that. A started task always goes before them and is never moved in line. With lane (and seen, the lane you saw it in) it moves any task to another lane by hand, as the owner can: rig-roll tells you first when that stops a member's stage (add sure), and refuses a move the lanes do not allow.\n")
-			b.WriteString("- scale_role: fix a member at a number of copies within its lowest and highest (role, count, and why, which the owner reads), or give it back with count \"auto\". rig-roll starts and stops copies by itself as work waits while Scaling is on, so fix a number only when you know more is coming. To go past the bounds or change a number the owner fixed, use team_seat (action scale, anyway true); you yourself always run as one. A number you fix ends by itself once nothing has waited for that member for a while.\n")
-			b.WriteString(f.scalingLine()) // switch.go
-			b.WriteString(f.goalSection())
-			b.WriteString("- seat_remove: take a seat out of the team (role, and why, which the owner reads), only when the owner asks. Its files move to .rig-roll/retired/ and nothing is deleted; team_seat (action put_back, member its folder as team_read lists it under removed) brings it back, also only when the owner asks. rig-roll refuses you yourself, a seat a stage of the blueprint names, and a seat with a copy at work.\n")
-			b.WriteString("- team_read: the team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, Scaling, today's spend and the limits, and the settings (what: all, team, tasks, cards, scale, money, settings, actions). With what flow it gives the Analytics page's flow figures: time per lane, tasks sent back, cost by seat and the tasks standing longest; with what usage, what was spent by seat, day, task and tool; add period today, 7d or all. Read it instead of the files in .rig-roll. Every part answers short, so it is safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. For one seat in full (its prompt sections, tools and notes count), add member, e.g. builder, with what team. For more Scaling lines, add limit with what scale.\n")
-			b.WriteString("- team_seat, team_task, team_card, team_settings, team_links, team_notes: everything else the owner can do to the team on the page, each with an action field and a reason the owner reads: a seat's model, thinking, prompt and tools, stop, fresh start, compact, copies and bounds; close, reopen, continue, recheck any task; answer or pass on any card, whoever raised it; the team's settings, with where merged work is sent at the git address (that one always waits for the owner's Yes); any member's notes.\n")
-			b.WriteString("- team_schedule: the tasks the team opens by itself, at a time or all the time. When the owner asks for something every morning, every few hours or again and again, make a schedule of it (action add) instead of doing it once.\n")
-			b.WriteString("- skill_propose: propose a skill from the internet for a member (member, address, reason). The owner reads it on a card, and only the owner's Yes adds it.\n")
-			b.WriteString("- extra_install: ask to install web search (extra web) or mock pages (extra design) on this computer (extra, reason), when a member's extra needs it and it is not installed. Only the owner's Yes installs it.\n")
-			if f.rebuilds(m) {
-				b.WriteString("- hub_rebuild: rebuild and restart rig-roll from its checkout. Use it only after merged work that changes rig-roll itself, never in the middle of a task. You may call it while stages run: no new stage starts and the running ones finish. It waits until every member is idle, then builds and restarts once; hub_rebuild with cancel stops it. " + SelfUpdateSentence + "\n")
-				b.WriteString(teamNewLine) // teamnew.go
-			}
+	// Only what no tool's description says (rigroll-tools.ts).
+	if f.opt.TeamTools && m.Name == f.def.Foreman {
+		b.WriteString("\n## Working with the team\n\n")
+		b.WriteString("- Titles: " + titleConvention + " rig-roll asks you for a TITLE: line at each task's size turn and refuses a title that breaks this rule.\n")
+		b.WriteString(f.scalingLine()) // switch.go
+		b.WriteString(f.goalSection())
+		if f.rebuilds(m) {
+			b.WriteString("- hub_rebuild: " + SelfUpdateSentence + "\n")
 		}
 	}
 	b.WriteString(f.logSection(m))
 	if f.opt.TeamTools && m.Name == f.def.Foreman {
 		b.WriteString("\n## What you can do\n\n")
-		b.WriteString("You can do whatever the owner can do to this team on the page, with the tools above; team_read with what \"actions\" lists them. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\n")
-		newTeam := ""
-		if f.rebuilds(m) {
-			newTeam = " a new team or crew the owner's message did not ask for,"
-		}
-		b.WriteString("These need the owner's approval, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, updating the team's definition from its folder, where merged work is sent, installing web search or mock pages," + newTeam + " a skill from the internet, and what you may do without asking. Calling one puts an approve card to the owner; rig-roll does it on their Yes and tells you. Do not ask twice, and do not answer those cards. Merges go through rig-roll's merge card, and Yes on a merge card is the owner's too (you may say No or Other): never push to a remote or merge by hand.\n\n")
-		b.WriteString(crewLine) // crew.go
-		b.WriteString("rig-roll refuses, in plain words: stopping, fresh-starting, compacting or scaling yourself; work that would cut a running stage short, unless you send anyway true and tell the owner; fixing a seat a stage of the blueprint needs at 0 copies. Say \"I can't\" only for these, and then say what would allow it; for an action that asks first, name its setting under \"The Lead may do without asking\" in Settings.\n")
+		b.WriteString("You can do whatever the owner can do to this team on the page, with your tools; team_read with what \"actions\" lists them. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\n")
+		b.WriteString("Some of these need the owner's approval, even in auto mode; their tools say which. Calling one puts an approve card to the owner; rig-roll does it on their Yes and tells you. Do not ask twice. Merges go through rig-roll's merge card, and Yes on a merge card is the owner's too (you may say No or Other).\n\n")
+		b.WriteString("rig-roll refuses, in plain words, work that would cut a running stage short, unless you send anyway true and tell the owner. Say \"I can't\" only for what rig-roll refuses, and then say what would allow it; for an action that asks first, name its setting under \"The Lead may do without asking\" in Settings.\n")
 	}
 	if f.alone() {
 		s := b.String()
@@ -184,7 +158,7 @@ func (f *Factory) logSection(m *Member) string {
 	}
 	var b strings.Builder
 	b.WriteString("\n## The decisions log\n\n")
-	b.WriteString("The team's decisions log keeps the decisions and findings the team has recorded, each with its date, its reason and the task it came from: the team's memory across tasks and sessions. Search it with log_search (words, kind, task; id for one entry in full); it lists the newest first. An entry a later one replaced is left out; id still finds it.\n\n")
+	b.WriteString("The team's decisions log keeps the decisions and findings the team has recorded, each with its date, its reason and the task it came from: the team's memory across tasks and sessions. Search it with log_search.\n\n")
 	b.WriteString("When to look:\n")
 	b.WriteString("- Before you plan or build anything an earlier decision touches.\n")
 	b.WriteString("- Before you ask the Lead or the owner something that may be decided already.\n")
@@ -192,7 +166,6 @@ func (f *Factory) logSection(m *Member) string {
 		b.WriteString("\nWhen to write (only you write to it, with log_add):\n")
 		b.WriteString("- Each decision when it is made, by the owner or by you: kind decision, a one-line title, why, and the task.\n")
 		b.WriteString("- Each finding at the end of a task: kind finding, with the evidence; take in what members marked under \"For the decisions log:\" in their hand-overs.\n")
-		b.WriteString("- To change an earlier decision, add a new entry with replaces naming it (E-n); entries are never edited.\n")
 		b.WriteString("- Work left and questions only the owner can answer, at the end of a task: a finding that names them, so nothing is lost between sessions.\n")
 	} else {
 		b.WriteString("- Put a decision or a finding worth keeping in your hand-over under \"For the decisions log:\". Only the Lead writes to the log; it records what you mark.\n")
@@ -608,24 +581,19 @@ func extrasText(extras []string, scratch string) string {
 		switch e {
 		case "browser":
 			b.WriteString("Seeing a page change: the tools testhub and browser. Your role's file says when a page change needs pictures and what counts as a fault; this is how to take and look at them.\n")
-			b.WriteString("1. testhub start builds rig-roll from your worktree and starts it on a free port with its own data and a fake Pi (one team, Test team; every message gets one fixed line). After each new change, stop and start it again.\n")
-			b.WriteString("2. browser open, then snapshot: the page as text with refs (e15) to click, fill and press through the change as the owner would.\n")
+			b.WriteString("1. testhub start; it holds one team, Test team, and every message gets one fixed line. After each new change, stop and start it again.\n")
+			b.WriteString("2. browser open, then snapshot, and click, fill and press through the change as the owner would.\n")
 			b.WriteString("3. At each state the change reaches, resize to width 1440 and screenshot (name it, e.g. settings-window); then resize to the narrowest width where the changed part shows and screenshot again. Take a set of these in one call, browser action steps.\n")
-			b.WriteString("4. Look at each picture before the next change: a screenshot asked for alone comes back in the answer; steps gives each path, to open with read. Snapshot text holds no clipping, overlap or spacing; only the picture does.\n")
-			b.WriteString("5. In your hand-over, list every screenshot by path with one line of what it shows and either \"no fault\" or the fault and what you did. Show the owner the important ones with send_file. Stop the test hub when you are done.\n")
-			b.WriteString("The browser opens only the test hub and the addresses on this computer the owner allowed.\n\n")
-		case "checks":
-			b.WriteString("run_checks runs go vet and go test in your folder and gives you the end of their output; the whole test run takes a few minutes, so give package and run to try one part first.\n\n")
-		case "git":
-			b.WriteString("git_view shows your branch's commits (log), its changes against the branch it started from (diff, stat), what is not committed (status) and one commit (show), without changing anything.\n\n")
+			b.WriteString("4. Look at each picture before the next change. Snapshot text holds no clipping, overlap or spacing; only the picture does.\n")
+			b.WriteString("5. In your hand-over, list every screenshot by path with one line of what it shows and either \"no fault\" or the fault and what you did. Show the owner the important ones with send_file. Stop the test hub when you are done.\n\n")
 		case "design":
-			b.WriteString("Mocks for the owner. You have impeccable, the owner's design skill (the skill impeccable; read its SKILL.md and reference files with read), and the tool design, which does for you what the skill runs in a terminal. Use it for mocks and design choices the owner will look at, never for backend work. design works only in the team's mocks folder (.rig-roll/mocks), never in the project's files:\n")
+			b.WriteString("Mocks for the owner. You have impeccable, the owner's design skill (the skill impeccable; read its SKILL.md and reference files with read), and the tool design, which does for you what the skill runs in a terminal. Use it for mocks and design choices the owner will look at, never for backend work:\n")
 			b.WriteString("1. design write (file, text) writes a page there, e.g. index.html with its style inside. Put each element on lines of its own.\n")
-			b.WriteString("2. design start shows it: it starts impeccable's live mode and opens the page in a new tab of the owner's browser at an address on this computer (http://127.0.0.1:…), except in Docker, where no tab can open. Give the owner that address as a link in your reply too.\n")
+			b.WriteString("2. design start shows it. Give the owner the address it answers with as a link in your reply too.\n")
 			b.WriteString("3. " + mockBarWords + "\n")
 			b.WriteString("4. Where the skill or impeccable's output says to run `impeccable <verb> <arguments>` (or .pi/skills/impeccable/scripts/impeccable), call design with action run and args [verb, arguments…], e.g. [\"live-poll\"] or [\"live-generate\", \"--selector\", \".hero\", \"--action\", \"bolder\", \"--count\", \"3\", \"--boot\", \"--wait-for-browser\", \"60000\"]. Where it says to edit the page, read the file and write it whole with design write. Skip the skill's context step; nothing else is to be run.\n")
-			b.WriteString("5. The owner clicks an element on the page, says what to change and presses Go, or cycles your variants and presses Accept. live-poll waits up to four minutes for that and gives the event: generate (write the variants, then reply), accept (variantId is the one the owner picked) or timeout (poll again; after three, tell the owner the page stays open and end your turn). Tell the owner and the team which variant was picked.\n")
-			b.WriteString("6. design stop when you are done; the mock also stops by itself when unused (step 3), when your Pi ends or the team closes. Shown again with design start or open, it has the 2 hours once more.\n\n")
+			b.WriteString("5. The owner clicks an element on the page, says what to change and presses Go, or cycles your variants and presses Accept. live-poll waits for that and gives the event: generate (write the variants, then reply), accept (variantId is the one the owner picked) or timeout (poll again; after three, tell the owner the page stays open and end your turn). Tell the owner and the team which variant was picked.\n")
+			b.WriteString("6. design stop when you are done; the mock also stops by itself when your Pi ends or the team closes. Shown again with design start or open, it has the 2 hours once more.\n\n")
 		case "writing":
 			b.WriteString("Before you write or edit a task (task_create, task_edit, team_task create or edit), a message that briefs a member, or a prompt section, read the skill task-writing and apply it: each of those is a document another agent acts on.\n\n")
 		case "shell":

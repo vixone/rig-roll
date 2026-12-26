@@ -423,12 +423,7 @@ func (f *Factory) troubleTake(t *LeadTurn) bool {
 		fmt.Fprintf(&b, "\nThe owner said about the pieces: %s\n", g.Words)
 	}
 	b.WriteString(`
-Settle it in this turn with one goal_change call. It takes any of:
-- retry: keys of pieces in trouble to try again as they are; their branch and work are kept.
-- drop: keys of unfinished pieces to leave out. Pieces that need one wait until you replace it or take it out of their needs.
-- change: unfinished pieces to change (key, and any of title, what, done, files, needs). A changed piece in trouble is tried again.
-- add: new pieces (key, title, what, done, files, needs), to split a piece again; replaces names the piece one stands in for.
-Finished pieces cannot change, needs must not go in a circle, and two unfinished pieces that could run together must not own the same file. Nothing changes when the call is refused. Then answer in a line or two.`)
+Settle it in this turn with one goal_change call. Then answer in a line or two.`)
 	t.Prompt = b.String()
 	return true
 }
