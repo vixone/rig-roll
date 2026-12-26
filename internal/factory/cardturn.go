@@ -160,7 +160,7 @@ func checkWordsOf(it *Item, d *Decision, command, file string) string {
 	// A leading "…" is check.go's own cut.
 	cut := strings.HasPrefix(out, "…")
 	if len(out) > 2000 {
-		out, cut = "…"+out[len(out)-2000:], true
+		out, cut = "…"+strings.ToValidUTF8(out[len(out)-2000:], ""), true
 	}
 	s := fmt.Sprintf("The check `%s` failed (exit %d).", c.Command, c.Code)
 	if cut {

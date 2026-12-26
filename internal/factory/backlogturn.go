@@ -190,7 +190,7 @@ func (f *Factory) judgeAsk(tasks []*Item) string {
 			b.WriteString(" It " + n + ".")
 		}
 		text := strings.TrimSpace(it.Run.Request)
-		if cut := clipRunes(text, room); cut != text {
+		if cut := ClipRunes(text, room); cut != text {
 			text = cut + "\n(Cut here; all of it is in " + f.itemPath(it.ID) + ".)"
 		}
 		b.WriteString("\n\n> " + strings.ReplaceAll(text, "\n", "\n> ") + "\n")
@@ -294,7 +294,7 @@ func (f *Factory) judge(listed []ListedTask, reply string) string {
 			refused = append(refused, it.ID+" was not closed: you gave no reason.")
 		case j.Do == "close":
 			f.closeTask(it, f.named("the Lead"), why)
-			closed = append(closed, it.ID+" ("+clipRunes(strings.TrimRight(why, "."), 160)+")")
+			closed = append(closed, it.ID+" ("+ClipRunes(strings.TrimRight(why, "."), 160)+")")
 			continue
 		default:
 			err := f.startKept(it, j.After)
@@ -309,10 +309,10 @@ func (f *Factory) judge(listed []ListedTask, reply string) string {
 			why = f.named("the Lead would start it, but that did not work: ") + err.Error()
 			refused = append(refused, it.ID+" was not started: "+err.Error())
 		}
-		it.Kept = &Kept{At: at, Why: clipRunes(oneLine(why), 300)}
+		it.Kept = &Kept{At: at, Why: ClipRunes(oneLine(why), 300)}
 		it.Summary = keptPrefix + it.Kept.Why
 		f.saveItem(it)
-		stayed = append(stayed, it.ID+" ("+clipRunes(strings.TrimRight(it.Kept.Why, "."), 160)+")")
+		stayed = append(stayed, it.ID+" ("+ClipRunes(strings.TrimRight(it.Kept.Why, "."), 160)+")")
 	}
 	if len(refused) > 0 {
 		// Told at the head of the Lead's next turn, never in one of its own.

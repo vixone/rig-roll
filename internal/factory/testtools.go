@@ -371,7 +371,7 @@ func (f *Factory) GitView(copy, action, path, commit string) (string, error) {
 	}
 	const most = 60000
 	if len(s) > most {
-		s = s[:most] + "\n… cut here; ask for one path to see the rest."
+		s = strings.ToValidUTF8(s[:most], "") + "\n… cut here; ask for one path to see the rest."
 	}
 	if base != "" && (action == "diff" || action == "stat" || action == "log") {
 		s = "Against " + base + ":\n" + s

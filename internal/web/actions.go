@@ -1340,9 +1340,7 @@ func shortIgnored(sum factory.Summary) []string {
 		lines = lines[:most]
 	}
 	for i, l := range lines {
-		if r := []rune(l); len(r) > width {
-			lines[i] = string(r[:width-1]) + "…"
-		}
+		lines[i] = factory.ClipRunes(l, width)
 	}
 	if more > 0 {
 		lines = append(lines, fmt.Sprintf("and %d more, in Settings, Definition", more))

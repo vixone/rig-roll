@@ -71,7 +71,7 @@ func grade(data, dir string, j job) (ok bool, why string) {
 func tail(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if len(s) > n {
-		return "... " + s[len(s)-n:]
+		return "... " + strings.ToValidUTF8(s[len(s)-n:], "")
 	}
 	return s
 }
