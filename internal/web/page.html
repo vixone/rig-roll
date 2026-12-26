@@ -981,8 +981,19 @@ function checkBeside(check, since) {
   const min = checkMin(since);
   return min ? 'check runs ' + min : 'check runs';
 }
-// A check's minutes go up on the open page.
-function tickChecks() { if (S.view === 'factory' && ((S.fac && S.fac.items) || []).some((it) => it.atWork && it.atWork.since)) render(); }
+// teamLine is the team's line. While no member works and rig-roll checks or
+// merges (f.busy), it ends in how long that has been.
+function teamLine(f) {
+  if (!f.busy) return f.activity;
+  const min = checkMin(f.busy.since);
+  return f.activity + (min ? ' ' + { checking: 'Running', merging: 'Merging', waiting: 'Waiting' }[f.busy.kind] + ' for ' + min + '.' : ' Just started.');
+}
+// A check's minutes go up on the open page: on a listed task, and on a team
+// that says its check.
+function tickChecks() {
+  const fac = S.view === 'factory' && S.fac;
+  if (fac && (fac.busy || (fac.items || []).some((it) => it.atWork && it.atWork.since)) || (S.view === 'home' || S.switcher) && ((S.hub && S.hub.factories) || []).some((f) => f.busy)) render();
+}
 setInterval(tickChecks, 10000);
 const STATUS = { waiting: ['Waiting on you', 'var(--you)', 'var(--you-tint)'], working: ['Working', 'var(--ok)', 'var(--ok-tint)'], idle: ['Idle', 'var(--mute)', 'var(--lit)'] };
 
@@ -2127,6 +2138,13 @@ function ownerSign(f, head) {
   const who = f.pillMember || lead(), text = f.pill;
   return h('button', { class: 'gbtn small ellip' + (head ? '' : ' sb-open'), id: head ? 'owner-sign-head' : 'owner-sign', title: 'Open ' + f.pillItem, onclick: () => openItem(who, f.pillItem), style: 'flex: 0 1 auto; min-width: 0; color: var(--you)' + (head ? '; margin-left: 8px' : '') }, text);
 }
+// busySign is the team's sign while no member works and rig-roll checks or
+// merges: the team's word, with its line on hover; a click opens the task.
+function busySign(f) {
+  if (!f || !f.busy) return null;
+  const word = f.pill;
+  return h('button', { class: 'hv ellip', id: 'busy-sign', type: 'button', title: teamLine(f), onclick: () => showItem(f.pillItem), style: SIGN + 'color: var(--ok); background: transparent' }, word);
+}
 // lateSign counts the tasks that waited long on the owner, in the server's
 // words, and opens the board; it shows beside ownerSign, or alone.
 function lateSign(f) {
@@ -2795,7 +2813,7 @@ function factoryCard(f, i, groups) {
   const colour = groups && groups[f.id];
   // A server's team that cannot be reached keeps what was last heard of it.
   const away = f.server && f.server.state !== 'ok' ? serverState(f.server) : '';
-  const word = away ? 'Not reached' : f.error ? 'Cannot start' : st[0], sign = away || f.error ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
+  const word = away ? 'Not reached' : f.error ? 'Cannot start' : f.busy ? f.pill : st[0], sign = away || f.error ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
   const moved = S.drag && S.drag.id === f.id ? (S.drag.how === 'key' ? ' held' : ' gone') : '';
   return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : '') + moved, role: 'button', tabindex: '0', id: 'card-' + f.id, 'data-card': f.id, 'aria-label': f.name + ', ' + word, 'aria-keyshortcuts': 'M', onclick: open,
     onpointerdown: (ev) => cardDown(ev, f.id),
@@ -2806,12 +2824,14 @@ function factoryCard(f, i, groups) {
     },
     style: colour ? 'box-shadow: 0 0 0 1.5px ' + colour + '80' : null },
     connector(f, colour),
-    h('div', { style: 'display: flex; align-items: flex-start; gap: 10px' },
-      h('div', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px' },
+    // A check's longer word goes under the name when both do not fit.
+    h('div', { style: 'display: flex; align-items: flex-start; gap: 10px' + (f.busy ? '; flex-wrap: wrap' : '') },
+      h('div', { style: 'flex: ' + (f.busy ? '1 1 150px' : '1') + '; min-width: 0; display: flex; flex-direction: column; gap: 2px' },
         h('h3', { class: 'ellip' }, f.name),
         h('span', { class: 'mono ellip', title: f.project, style: 'font-size: 11.5px; color: var(--mute)' }, f.server ? f.server.name + ' · ' + f.project : homePath(f.project))),
       h('span', { class: 'fstate', style: 'color: ' + (away ? 'var(--you)' : f.error ? 'var(--bad)' : f.status === 'waiting' ? 'var(--you)' : 'var(--soft)') }, glyph(sign), word)),
-    h('p', { class: 'fact2', style: 'overflow-wrap: anywhere' + (away ? '; color: var(--you)' : '') }, away ? away + '. This is what was last heard.' : f.activity),
+    // A check's line is shown whole: it ends in who waits and for how long.
+    h('p', { class: 'fact2', style: 'overflow-wrap: anywhere' + (away ? '; color: var(--you)' : f.busy ? '; -webkit-line-clamp: none' : '') }, away ? away + '. This is what was last heard.' : f.busy ? teamLine(f) : f.activity),
     f.leadLine ? h('span', { class: 'ellip', style: 'font-size: 12px; color: var(--accent)' }, f.leadLine) : null,
     h('div', { class: 'fteam' }, (f.members || []).map((m) => h('span', { title: m.displayName + (m.status === 'working' ? ', at work' : ''), style: 'display: inline-grid' }, seatRing(m, '', 22, m.status !== 'working'))),
       h('span', { style: 'margin-left: auto' }, counts)),
@@ -3522,6 +3542,7 @@ function headBar(f, where, extra) {
     extra || null,
     h('div', { style: 'flex: 1' }),
     lateSign(f),
+    busySign(f),
     scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
     // A held team's line is never cut: it holds the command to type.
     f.teamHeld ? h('div', { id: 'held-line', style: 'flex: 0 1 auto; min-width: min(100%, 280px); max-width: 420px; padding: 6px 10px; border-radius: 7px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; color: var(--you); background: var(--you-tint)' }, f.heldLine)
@@ -5422,9 +5443,9 @@ function viewSwitcher() {
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sw-title', style: 'width: 100%; max-width: 1080px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid var(--line2); background: var(--pop); overflow: hidden' },
       h('div', { style: 'flex: 1 1 240px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 6px; background: var(--side); border-right: 1px solid var(--line)' },
         h('span', { class: 'cap', style: 'padding: 4px 8px 6px' }, 'Factories'),
-        facs.map((f) => { const on = f.id === swf.id, st = statusOf(f); return h('button', { class: 'sb-row', type: 'button', id: 'sw-team-' + f.id, onclick: () => { S.swFid = f.id; render(); }, 'aria-pressed': String(on), style: 'min-height: 36px' },
-          glyph({ waiting: 'wait', working: 'going' }[f.status] || 'next'), h('span', { class: 'ellip', style: 'flex: 1; min-width: 0' }, f.server ? f.name + ' · ' + f.server.name : f.name),
-          h('span', { class: 'sb-end', style: f.status === 'waiting' ? 'color: var(--you)' : null }, st[0])); }),
+        facs.map((f) => { const on = f.id === swf.id, st = statusOf(f); return h('button', { class: 'sb-row', type: 'button', id: 'sw-team-' + f.id, onclick: () => { S.swFid = f.id; render(); }, 'aria-pressed': String(on), style: 'min-height: 36px' + (f.busy ? '; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px' : '') },
+          glyph({ waiting: 'wait', working: 'going' }[f.status] || 'next'), h('span', { class: 'ellip', style: 'flex: ' + (f.busy ? '1 1 80px' : '1') + '; min-width: 0' }, f.server ? f.name + ' · ' + f.server.name : f.name),
+          h('span', { class: 'sb-end', style: f.status === 'waiting' ? 'color: var(--you)' : null }, f.busy ? f.pill : st[0])); }),
         h('div', { style: 'flex: 1; min-height: 12px' }),
         h('button', { class: 'sb-row', type: 'button', onclick: goHome }, icon(I.grid, 15, { sw: '1.8' }), 'All factories')),
       h('div', { style: 'flex: 999 1 520px; min-width: 0; box-sizing: border-box; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 18px' },
@@ -5433,6 +5454,8 @@ function viewSwitcher() {
             h('h2', { id: 'sw-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, swf.name),
             h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute); overflow-wrap: anywhere' }, swf.server ? swf.server.name + ' · ' + swf.project : swf.project)),
           h('button', { class: 'ibtn', type: 'button', onclick: () => { S.switcher = false; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+        // Why every seat is idle, beside the seats.
+        swf.busy ? h('p', { id: 'sw-busy', style: 'margin: 0; font-size: 13px; line-height: 1.45; color: var(--soft); overflow-wrap: anywhere' }, teamLine(swf)) : null,
         h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px' },
           (swf.members || []).map((m) => {
             const l = memberLook(m), list = items ? items.filter((it) => !it.partOf && it.member === m.name) : null;

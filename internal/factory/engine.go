@@ -1491,12 +1491,12 @@ func (f *Factory) step(id string) (bool, error) {
 					f.mu.Unlock()
 					return it.Run.Step == "goalsync", nil
 				}
-				it.Merging = true // no move while the merge runs (rule e)
+				f.setMerging(it, true) // no move while the merge runs (rule e)
 				f.tellItem(it)
 				f.mu.Unlock()
 				into, err := f.mergeTask(it.ID, it.Branch)
 				f.mu.Lock()
-				it.Merging = false
+				f.setMerging(it, false)
 				var ce *worktree.ConflictError
 				if errors.As(err, &ce) && it.Goal != nil {
 					f.advance(it, "goalsync", "") // their branch moved just now
