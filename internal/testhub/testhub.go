@@ -71,18 +71,6 @@ func IsRigRoll(work string) bool {
 	return false
 }
 
-// same says whether two paths name the same folder, links resolved.
-func same(a, b string) bool {
-	clean := func(p string) string {
-		p, _ = filepath.Abs(p)
-		if r, err := filepath.EvalSymlinks(p); err == nil {
-			return r
-		}
-		return filepath.Clean(p)
-	}
-	return clean(a) == clean(b)
-}
-
 // env is the environment for the test hub's programs: the hub's own, less
 // anything that points at the owner's hub, with the test hub's settings.
 func env(extra ...string) []string {
@@ -119,7 +107,7 @@ func Start(work, ownerHome string) (*Hub, error) {
 		return nil, fmt.Errorf("The test hub runs rig-roll from a task's worktree, and %s is not a rig-roll checkout.", work)
 	}
 	l := LayoutOf(work)
-	if ownerHome != "" && same(l.Home, ownerHome) {
+	if ownerHome != "" && worktree.SamePath(l.Home, ownerHome) {
 		return nil, errors.New("The test hub's data folder would be the owner's own; it was not started.")
 	}
 	for _, d := range []string{l.Bin, l.Home, l.Project} {

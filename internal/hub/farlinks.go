@@ -350,15 +350,6 @@ func (h *Hub) farLinks() []Link {
 	return out
 }
 
-func (h *Hub) link(id string) (Link, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if i := h.linkIndexLocked(id); i >= 0 {
-		return h.links[i], true
-	}
-	return Link{}, false
-}
-
 var hubID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // addFarLink makes a link with a server's team at one end. Both ends are
@@ -650,14 +641,14 @@ func (h *Hub) farForget(links []Link) {
 		}
 	}
 	for id := range h.far.st.Since {
-		if _, ok := h.link(id); !live[id] && !ok {
+		if _, ok := h.linkByID(id); !live[id] && !ok {
 			delete(h.far.st.Since, id)
 			delete(h.far.st.Feeds, id)
 			changed = true
 		}
 	}
 	for k, s := range h.far.st.Sent {
-		if _, ok := h.link(s.Link); !ok {
+		if _, ok := h.linkByID(s.Link); !ok {
 			delete(h.far.st.Sent, k)
 			changed = true
 		}
@@ -928,7 +919,7 @@ func (h *Hub) farAnswer(d factory.Decision) {
 	defer h.FarKick()
 	h.far.mu.Lock()
 	defer h.far.mu.Unlock()
-	if _, live := h.link(it.Link); !live {
+	if _, live := h.linkByID(it.Link); !live {
 		os.Remove(h.itemFile(key))
 		h.noteLocked(key, it, "Not sent to "+it.ToName+": the link was removed.")
 		return
@@ -962,7 +953,7 @@ func (h *Hub) farSend(blame func(string, error)) {
 		key := h.far.st.Queue[i]
 		h.far.mu.Unlock()
 		it, ok := h.loadItem(key)
-		l, live := h.link(it.Link)
+		l, live := h.linkByID(it.Link)
 		if !ok || it.Op == "work" && !live {
 			h.far.mu.Lock()
 			h.dropItem(key)
