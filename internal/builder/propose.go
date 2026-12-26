@@ -170,7 +170,7 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	b.mu.Unlock()
 	said := "The owner now sees your proposal as a card with Launch. Say in one or two sentences why this team fits; do not repeat the card."
 	if manyCopies(p.Copies) {
-		said += " Also say in one sentence what copies are: rig-roll starts copies as work waits and stops them when they are idle, each copy on a task of its own."
+		said += " Also say in one sentence what copies are: rig-roll starts copies as work waits and stops those above lowest when they are idle, each copy on a task of its own."
 	}
 	if def.Auto {
 		said += " Also say that the team runs on auto mode: it goes on without asking, except when really blocked."

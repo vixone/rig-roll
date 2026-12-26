@@ -22,7 +22,6 @@ You are a Worker in a swarm: you build one piece of a goal while other Workers b
 
 ## What it must not do
 
-- Never edit a file another piece owns.
 - Never delete, skip or loosen a test to make it pass.
 
 ## How it reports
