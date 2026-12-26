@@ -290,12 +290,12 @@ func (h *Hub) farOp(ctx context.Context, ref, op string, req FarRequest) (FarAns
 	isJSON := json.Unmarshal(resp, &said) == nil
 	switch {
 	case status == http.StatusOK && isJSON && json.Unmarshal(resp, &a) == nil:
-		a.Refused = clipOne(a.Refused, 300)
+		a.Refused = factory.ClipLine(a.Refused, 300)
 		return a, nil
 	case (status == http.StatusNotFound || status == http.StatusMethodNotAllowed) && !isJSON:
 		return a, fmt.Errorf(farOld, name, name)
 	case isJSON && said.Error != "" && status < 500:
-		return a, errors.New(name + " says: " + clipOne(said.Error, 300))
+		return a, errors.New(name + " says: " + factory.ClipLine(said.Error, 300))
 	}
 	return a, &farAway{name}
 }
@@ -307,14 +307,6 @@ type farAway struct{ name string }
 
 func (e *farAway) Error() string {
 	return e.name + " cannot be reached."
-}
-
-func clipOne(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > n {
-		s = string(r[:n-1]) + "…"
-	}
-	return s
 }
 
 // rebase moves a chain from one rig-roll's names to another's: a team of the
@@ -396,7 +388,7 @@ func (h *Hub) addFarLink(l Link) (Link, error) {
 		if isFar(ref) && (!hubID.MatchString(a.Hub) || a.Hub == me || a.Feed == "") {
 			return Link{}, errors.New(h.endName(ref) + " does not answer as a team that can be linked.")
 		}
-		a.Name = clipOne(a.Name, 80)
+		a.Name = factory.ClipLine(a.Name, 80)
 		joined[ref] = a
 	}
 	h.far.mu.Lock()
@@ -759,11 +751,11 @@ var taskID = regexp.MustCompile(`^T-[0-9]{1,9}$`)
 // checked cuts an entry down to what is taken from another computer: nothing
 // in it names a team or a link here.
 func checked(e factory.Passed) factory.Passed {
-	e.Title = clipOne(e.Title, 200)
+	e.Title = factory.ClipLine(e.Title, 200)
 	if r := []rune(e.Report); len(r) > 50000 {
 		e.Report = string(r[:50000]) + "\n…"
 	}
-	e.Nothing = clipOne(e.Nothing, 500)
+	e.Nothing = factory.ClipLine(e.Nothing, 500)
 	e.Chain = e.Chain[max(0, len(e.Chain)-50):]
 	e.Chain = slices.DeleteFunc(e.Chain, func(s string) bool { return len(s) > 100 })
 	var files []factory.PassedFile
@@ -774,7 +766,7 @@ func checked(e factory.Passed) factory.Passed {
 			continue
 		}
 		total += len(f.Data)
-		f.Name = clipOne(f.Name, 300)
+		f.Name = factory.ClipLine(f.Name, 300)
 		files = append(files, f)
 	}
 	e.Files = files
@@ -911,13 +903,13 @@ func cardHolds(fromName string, e factory.Passed) string {
 	if len(e.Files) > 0 {
 		b.WriteString("\nFiles that go with it:\n")
 		for _, f := range e.Files {
-			fmt.Fprintf(&b, "- `%s`\n", clipOne(f.Name, 200))
+			fmt.Fprintf(&b, "- `%s`\n", factory.ClipLine(f.Name, 200))
 		}
 	}
 	if len(e.Left) > 0 {
 		b.WriteString("\nNamed in the report and not sent:\n")
 		for _, l := range e.Left {
-			fmt.Fprintf(&b, "- `%s`: %s\n", clipOne(l.Name, 200), clipOne(l.Why, 200))
+			fmt.Fprintf(&b, "- `%s`: %s\n", factory.ClipLine(l.Name, 200), factory.ClipLine(l.Why, 200))
 		}
 	}
 	return b.String()

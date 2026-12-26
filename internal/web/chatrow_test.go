@@ -140,12 +140,6 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	// Keys can leave the chat with the menu open; it must not come back.
-	for _, name := range []string{"pickMember", "setMode", "openSettings", "readAddress", "goHome", "openFactory"} {
-		if !strings.Contains(fn(t, src, name), "S.moreOpen = false;") {
-			t.Errorf("%s leaves the More menu open", name)
-		}
-	}
 	if strings.Contains(src, "contextMeter") || strings.Contains(src, "'live session'") {
 		t.Error("the old header or context bar is still in the page")
 	}

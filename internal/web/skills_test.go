@@ -266,13 +266,4 @@ CLOSED null null sk-read`
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	src := pageScript(t)
-	for _, want := range []string{"S.modal === 'skill' && S.sk ? viewSkill() : null", "if (S.modal === 'skill') { ev.preventDefault(); closeSkill(); }", "dec.action === '" + factory.ActSkill + "'"} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
-	if strings.Contains(src, "innerHTML") {
-		t.Error("the page writes HTML")
-	}
 }

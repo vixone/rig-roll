@@ -79,11 +79,11 @@ func (f *Factory) goalView(it *Item) *GoalView {
 			pv.Cost, pv.Worker = cents(x.PieceSpent), f.pieceWorker(x)
 			// A task's title is clipped: the piece's own is whole, unless it
 			// was renamed.
-			if x.Title != titleOf(p.Title) {
+			if renamed(x.Title, p.Title) {
 				pv.Title = x.Title
 			}
 			if d := x.ownerPending(); d != nil && asked == "" && x.Lane != LaneDone && x.Lane != LaneStopped {
-				asked = fmt.Sprintf("%s waits on you: %s", x.ID, clip(firstLine(d.Question), 300))
+				asked = fmt.Sprintf("%s waits on you: %s", x.ID, ClipRunes(firstLine(d.Question), 300))
 			}
 		}
 		pv.Stands = f.pieceState(it, p, x)

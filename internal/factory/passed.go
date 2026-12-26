@@ -373,8 +373,9 @@ func passedName(name string, used map[string]bool) string {
 	return out
 }
 
-func clipLine(s string, n int) string {
-	return clipRunes(oneLine(s), n)
+// ClipLine is ClipRunes on one line.
+func ClipLine(s string, n int) string {
+	return ClipRunes(oneLine(s), n)
 }
 
 // filesText writes the files into .rig-roll/passed/in/<key> and says where
@@ -400,12 +401,12 @@ func (f *Factory) filesText(key string, files []PassedFile, left []LeftFile) (st
 		if b.Len() == 0 {
 			b.WriteString("\n\nFiles that came with it, copied to this computer:\n")
 		}
-		fmt.Fprintf(&b, "- %s (%s there)\n", filepath.Join(dir, name), clipLine(file.Name, 200))
+		fmt.Fprintf(&b, "- %s (%s there)\n", filepath.Join(dir, name), ClipLine(file.Name, 200))
 	}
 	if len(left) > 0 {
 		b.WriteString("\n\nNamed in the report and not sent:\n")
 		for _, l := range left[:min(len(left), 50)] {
-			fmt.Fprintf(&b, "- %s: %s\n", clipLine(l.Name, 200), clipLine(l.Why, 200))
+			fmt.Fprintf(&b, "- %s: %s\n", ClipLine(l.Name, 200), ClipLine(l.Why, 200))
 		}
 	}
 	return strings.TrimRight(b.String(), "\n"), nil
@@ -478,7 +479,7 @@ func (f *Factory) NotePassed(key, task, text string) {
 	if seen {
 		return
 	}
-	f.Note(task, clipRunes(text, 2000))
+	f.Note(task, ClipRunes(text, 2000))
 	f.mu.Lock()
 	f.remember(key, task)
 	f.mu.Unlock()

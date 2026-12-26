@@ -237,7 +237,7 @@ func (t *tail) Write(p []byte) (int, error) {
 func (t *tail) String() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return string(t.b)
+	return strings.ToValidUTF8(string(t.b), "") // Write may have cut a letter
 }
 
 func lastLine(s string) string {

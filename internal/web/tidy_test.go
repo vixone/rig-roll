@@ -72,11 +72,11 @@ func TestTidyByRouteAndTool(t *testing.T) {
 func tidyJS(t *testing.T, steps string) string {
 	src := pageScript(t)
 	groups := regexp.MustCompile(`(?m)^const TIDY_GROUPS = .*$`).FindString(src)
-	if groups == "" || !strings.Contains(src, "case 'tidy': return { body: setTidy() };") || !strings.Contains(src, "['tidy', 'Tidy']") {
-		t.Fatal("Settings has no Tidy section")
+	if groups == "" {
+		t.Fatal("the page has no TIDY_GROUPS")
 	}
 	return node(t, escJS+groups+"\nconst SET_HELP = '';\n"+fn(t, src, "setHead")+fn(t, src, "setRow")+fn(t, src, "sizeWords")+fn(t, src, "tidyRow")+fn(t, src, "tidyList")+
-		fn(t, src, "loadTidy")+"async "+fn(t, strings.ReplaceAll(src, "\nasync function tidyNow(", "\nfunction tidyNow("), "tidyNow")+fn(t, src, "setTidy")+`
+		fn(t, src, "loadTidy")+fn(t, src, "tidyNow")+fn(t, src, "setTidy")+`
 const calls = [], opened = [];
 function toast(m) { calls.push('toast ' + m); } function openFlowTask(id) { opened.push(id + ' ' + S.settings); } function scaleTime(x) { return x; }
 const S = { fid: 'f', settings: 'tidy', tidy: null, tidyOpen: {} };

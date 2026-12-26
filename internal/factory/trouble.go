@@ -141,7 +141,7 @@ func (f *Factory) pieceTrouble(it *Item, why string) bool {
 	if p == nil {
 		return false
 	}
-	p.Trouble, p.Reached = clip(why, 3000), true
+	p.Trouble, p.Reached = ClipRunes(why, 3000), true
 	it.Run.noAsk()
 	withdrawCards(it)
 	m := f.cutTurn(it)
@@ -347,7 +347,7 @@ func (f *Factory) troubleWords(g *Goal, p Piece) string {
 	if p.Dropped {
 		return "it was dropped, and " + strings.Join(f.stillNeed(g, p.Key), ", ") + " still needs it."
 	}
-	return sentence(clip(firstLine(p.Trouble), 300))
+	return sentence(ClipRunes(firstLine(p.Trouble), 300))
 }
 
 // piecesAnswer carries out the owner's answer on a pieces card. Call with

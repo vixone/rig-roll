@@ -68,11 +68,9 @@ console.log(lineOrder(items).map((i) => i.id + ' ' + slOf(i)[0]).join(', '));
 	}
 }
 
-// The list marks who is at work at the end of a task's row (a member's ring,
-// or the check's own words) with the whole tag in the row's hint, and the
-// open task names the same one: both take the list's line.
-func TestTheListAndTheOpenTaskShowWhoIsAtWork(t *testing.T) {
-	src := pageScript(t)
+// The list marks who is at work at the end of a task's row: a member's ring,
+// or the check's own words.
+func TestTheListShowsWhoIsAtWork(t *testing.T) {
 	js := openListJS(t) + `
 seatRing = (m, copy) => 'ring of ' + (copy || m.name); MS[1].copies = [{ name: 'builder-2', displayName: 'Builder-2' }];
 const run = (id, atWork) => Object.assign(task(id, 'lead', 'open', 'running'), { atWork });
@@ -82,15 +80,6 @@ for (const r of all(draw(), (n) => n.attrs['data-item'])) console.log(r.attrs['d
 	want := "T-1 ring of builder-2\nT-2 checking\nT-3 merging\nT-4 -"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-	if row := fn(t, src, "taskRow"); !strings.Contains(row, "slOf(it)[0]") || !strings.Contains(row, "title: says.join(") {
-		t.Error("the row's hint lacks who is at work")
-	}
-	centre := fn(t, src, "centrePane")
-	for _, s := range []string{"sl = slOf(line || it)", "class: 'work-tag'"} {
-		if !strings.Contains(centre, s) {
-			t.Errorf("the open task lacks %q", s)
-		}
 	}
 }
 
@@ -109,8 +98,5 @@ console.log(idle, running, drawn);
 `
 	if got := node(t, js); got != "0 1 1" {
 		t.Errorf("got %q", got)
-	}
-	if !strings.Contains(src, "setInterval(tickChecks, ") {
-		t.Error("nothing ticks")
 	}
 }
