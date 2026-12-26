@@ -750,7 +750,10 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
 
 - Working folder: `<project>/.rig-roll/work` for a git project, else the
   project folder.
-- `run/<member>.prompt.md` is composed by rig-roll: the worker's prompt from
+- `run/<member>.prompt.md` is composed by rig-roll: for the Lead its fixed
+  role and, when the team can run two tasks or more at once (T-280), how to
+  split work so that parts are built side by side (with `goal_split` in a
+  team with goals); the worker's prompt from
   `worker.md`, then a fixed section "How this team works" (who the other
   members are, that work arrives as stage briefs, that the final message of a
   turn is the hand-over, where to work, never to merge or push), then the
@@ -1117,6 +1120,12 @@ now takes those turns (`internal/factory/aside.go`).
 - **What it may do:** read files, keep notes and add to the decisions log. It
   gets no other tools, skills or web search, and the hub refuses it every
   other call: it cannot answer a card, move a task or write to a member.
+- **No splitting:** it cannot file tasks, so its prompt leaves out how to split
+  work (4.5) and says its criteria cover all that the task asks for. Where the
+  Lead splits a task at its start (not in a team with goals), it is told to
+  answer a task of several parts that could be built at the same time with one
+  fixed line. The turn then goes to the Lead's own session. A request that is
+  one change, or says not to split it, is sized there as before.
 - **Its session:** `<factory>-lead-2`. It starts empty, with no handover note,
   when it was unused for five minutes, after a restart, or past the handover
   limit. Its Pi stops when nothing waits.
@@ -2285,8 +2294,7 @@ on the mission.
   lowest and highest number (`copies`, written with `ofs.SetScale` under its
   rules; the Lead is always one). Without them a custom member is one and a
   template keeps its own. "A lead and 10 workers" is a Lead and one member
-  with highest 10; different jobs stay separate members. In a custom team
-  with copies the Lead is told to file side-by-side work as separate tasks.
+  with highest 10; different jobs stay separate members.
   When the highest numbers and the Lead come to more than 6, Launch saves
   that sum as the new team's cap; a cap an earlier team saved in the folder
   stays, and the owner is told when that team's numbers differ from the card.
@@ -2749,7 +2757,7 @@ decision.
 **Lead and workers template (T-230).** Template `workers`, offered right
 after Starter team: a Lead and one Worker that runs as two to four copies,
 and one stage worked by the Worker, who checks its own diff. The Lead splits
-big work into tasks with files of their own, and with no Reviewer judges
+big work, as every Lead does that can run several tasks (4.5), and with no Reviewer judges
 each from the diff and the check; its shell runs commands, it has no tool
 that edits files. In the New factory chat "a lead and N workers" is this
 template with highest N (N = 1: lowest 1 too).

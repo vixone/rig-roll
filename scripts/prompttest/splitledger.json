@@ -1,0 +1,964 @@
+{
+ "entries": [
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: order date is in the CSV\"",
+   "cost": 0.15482,
+   "secs": 14.169234834,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV includes the order date\"",
+   "cost": 0.160552,
+   "secs": 14.667649583,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "single",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV includes the order date\"",
+   "cost": 0.1524748,
+   "secs": 12.896762709,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "single",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows the order date\"",
+   "cost": 0.0878034,
+   "secs": 12.699880291,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "kept",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows the order date\"",
+   "cost": 0.0888622,
+   "secs": 12.41853975,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: a stock book that never goes below zero\"; T-2 \"Discounts: codes with expiry cut a total\"; T-3 \"Customers: an address book saved as JSON\"",
+   "cost": 0.1465968,
+   "secs": 30.347328084,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock book, discounts and address book\"",
+   "cost": 0.1056456,
+   "secs": 19.369735333,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock, discounts and customers added\"",
+   "cost": 0.0873308,
+   "secs": 15.465699625,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock, discount codes and customers added\"",
+   "cost": 0.1001022,
+   "secs": 18.291697,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "kept",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock, discount codes and customers added\"",
+   "cost": 0.11165220000000001,
+   "secs": 20.407639791,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "5 tasks: T-1 \"Orders: each has a currency, with euro rates\"; T-2 \"Invoice: order's currency and total in euros\" needs T-1; T-3 \"CSV: export and import keep the currency\" needs T-1; T-4 \"Report: total in euros, subtotal per currency\" needs T-1; T-5 \"Prices: 19.99 counts as 19.99, not 19.98\"",
+   "cost": 0.21873279999999998,
+   "secs": 50.475422792,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.12064720000000001,
+   "secs": 24.430374708,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.103816,
+   "secs": 18.347766667,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.104893,
+   "secs": 17.911074458,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "kept",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.1253936,
+   "secs": 24.478329458,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "independent",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Add three things to the shop, each in new files of its ow...\" [p1 needs []] [p2 needs []] [p3 needs []]",
+   "cost": 0.2412844,
+   "secs": 35.442913208,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "debug",
+   "job": "two-faults",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "2 tasks: T-1 \"Report: totals are right to the cent\"; T-2 \"Orders: a price below zero is an error\"",
+   "cost": 0.12185080000000001,
+   "secs": 20.524778542,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Shop: a stock book tracks what is left\"; T-2 \"Shop: discount codes work on a total\"; T-3 \"Shop: customers are kept in an address book\"",
+   "cost": 0.203804,
+   "secs": 27.116434458,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Shop: a stock book tracks what is in stock\"; T-2 \"Shop: discount codes can be applied to a total\"; T-3 \"Shop: customers are kept in an address book\"",
+   "cost": 0.1990592,
+   "secs": 24.973917333,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "kept2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: a stock book that never goes below zero\"; T-2 \"Discounts: codes take money off a total\"; T-3 \"Customers: an address book you can search\"",
+   "cost": 0.2134726,
+   "secs": 29.305874459,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "independent",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Add three things to the shop, each in new files of its ow...\" [p1 needs []] [p2 needs []] [p3 needs []] [p4 needs [p1 p2 p3]]",
+   "cost": 0.2326708,
+   "secs": 32.798618458,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "2 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"; T-2 \"Prices: 19.99 no longer counts as 19.98\"",
+   "cost": 0.15457300000000002,
+   "secs": 32.877762875,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.13682480000000002,
+   "secs": 25.661482625,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "kept2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "5 tasks: T-1 \"Orders: each has a currency, rates from a file\"; T-2 \"Invoice: order's currency and total in euros\" needs T-1; T-3 \"CSV: export and import keep the currency\" needs T-1; T-4 \"Report: total in euros, subtotal per currency\" needs T-1; T-5 \"Money: prices keep their last cent\"",
+   "cost": 0.2149936,
+   "secs": 48.92062825,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows each order's date\"",
+   "cost": 0.099258,
+   "secs": 14.771590291,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "single",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: the CSV shows each order's date\"",
+   "cost": 0.0894722,
+   "secs": 13.299050458,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "kept2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV includes the order date\"",
+   "cost": 0.0983916,
+   "secs": 14.11938275,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "debug",
+   "job": "two-faults",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "2 tasks: T-1 \"Report: totals add up to the exact cent\"; T-2 \"Orders: a price below zero is an error\"",
+   "cost": 0.10988899999999999,
+   "secs": 18.635259,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: a stock book that never goes below zero\"; T-2 \"Discounts: codes can be applied to a total\"; T-3 \"Customers: an address book with search\"",
+   "cost": 0.1442214,
+   "secs": 29.626275042,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Shop: stock, discount codes and customers\"",
+   "cost": 0.0808108,
+   "secs": 12.288694208,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "new2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Shop: stock book with low-stock list and CSV\"; T-2 \"Shop: discount codes on an order total\"; T-3 \"Shop: customer address book\"",
+   "cost": 0.1551982,
+   "secs": 31.336671875,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "new2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: a stock book that never goes below zero\"; T-2 \"Discounts: codes can be applied to a total\"; T-3 \"Customers: an address book you can search\"",
+   "cost": 0.12883119999999998,
+   "secs": 22.389012459,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "kept2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: add, take for orders, low list, CSV\"; T-2 \"Discounts: percent and fixed codes on a total\"; T-3 \"Customers: address book with find and JSON\"",
+   "cost": 0.160322,
+   "secs": 33.4473095,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "5 tasks: T-1 \"Orders: each has a currency, with euro rates\"; T-2 \"Invoice: order's currency and total in euros\" needs T-1; T-3 \"CSV: export and import keep the currency\" needs T-1; T-4 \"Report: total in euros, subtotal per currency\" needs T-1; T-5 \"Prices: 19.99 no longer counts as 19.98\"",
+   "cost": 0.21771260000000003,
+   "secs": 50.4636105,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"",
+   "cost": 0.10234399999999999,
+   "secs": 19.285888916,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "new2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "2 tasks: T-1 \"Orders: sell in EUR, USD, GBP and CHF\"; T-2 \"Orders: prices like 19.99 keep their last cent\"",
+   "cost": 0.1525308,
+   "secs": 31.381418875,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "new2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Orders: each has its own currency\"",
+   "cost": 0.1188418,
+   "secs": 21.431894042,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "kept2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "5 tasks: T-1 \"Currency: orders have one, rates load from JSON\"; T-2 \"Invoice: order's currency and total in euros\" needs T-1; T-3 \"Report: euro total and currency subtotals\" needs T-1; T-4 \"CSV: files keep each order's currency\" needs T-1; T-5 \"Prices: some prices come out a cent too low\"",
+   "cost": 0.199874,
+   "secs": 44.374610625,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV rows include the order date\"",
+   "cost": 0.090255,
+   "secs": 13.291851958,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "single",
+   "arm": "old",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows each order's date\"",
+   "cost": 0.0879748,
+   "secs": 12.832073625,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "new2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows the order date\"",
+   "cost": 0.0903196,
+   "secs": 13.028447125,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "single",
+   "arm": "new2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: the CSV includes the order date\"",
+   "cost": 0.0844576,
+   "secs": 12.267354958,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "kept2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows the order date\"",
+   "cost": 0.09524560000000001,
+   "secs": 13.296109292,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "new3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: a stock book that never goes below zero\"; T-2 \"Discounts: codes take money off a total\"; T-3 \"Customers: an address book saved as JSON\"",
+   "cost": 0.14493520000000001,
+   "secs": 29.196761792,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "new3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: a stock book that never goes below zero\"; T-2 \"Discounts: codes take money off a total\"; T-3 \"Customers: an address book you can search\"",
+   "cost": 0.141991,
+   "secs": 28.326236125,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "kept3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: a stock book that never goes below zero\"; T-2 \"Discounts: codes take money off a total\"; T-3 \"Customers: an address book you can search\"",
+   "cost": 0.142521,
+   "secs": 27.233141791,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "new3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "4 tasks: T-1 \"Orders: each has a currency, with euro rates\"; T-2 \"Invoice: order's currency plus total in euros\" needs T-1; T-3 \"Report: euro total, subtotal for each currency\" needs T-1; T-4 \"CSV: export and import keep each order's currency\" needs T-1",
+   "cost": 0.19301200000000002,
+   "secs": 43.569359833,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "new3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "4 tasks: T-1 \"Orders: each has a currency, with euro rates\"; T-2 \"Invoice: order's currency, plus total in euros\" needs T-1; T-3 \"Report: total in euros, subtotal per currency\" needs T-1; T-4 \"CSV: export and import keep the currency\" needs T-1",
+   "cost": 0.20066099999999998,
+   "secs": 43.403823333,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "kept3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "5 tasks: T-1 \"Orders: each has a currency, with rates\"; T-2 \"Invoice: order's currency and total in euros\" needs T-1; T-3 \"CSV: export and import keep the currency\" needs T-1; T-4 \"Report: total in euros, subtotal per currency\" needs T-1; T-5 \"Prices: no cent lost on amounts like 19.99\"",
+   "cost": 0.20937039999999998,
+   "secs": 44.475274917,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "new3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows the order date\"",
+   "cost": 0.0885804,
+   "secs": 12.346912625,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "single",
+   "arm": "new3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV includes the order date\"",
+   "cost": 0.0910494,
+   "secs": 13.166061375,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "kept3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows the order date\"",
+   "cost": 0.09788100000000002,
+   "secs": 13.405724458,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "swarm",
+   "job": "independent",
+   "arm": "new3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Add three things to the shop, each in new files of its ow...\" [p1 needs []] [p2 needs []] [p3 needs []]",
+   "cost": 0.2332074,
+   "secs": 33.247605125,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "debug",
+   "job": "two-faults",
+   "arm": "new3",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "why": "2 tasks: T-1 \"Sales report: totals are right to the cent\"; T-2 \"Orders: an item priced below zero is an error\"",
+   "cost": 0.10593820000000001,
+   "secs": 16.3522135,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "independent",
+   "arm": "new3",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Stock: a stock book that never goes below zero\"; T-2 \"Discounts: codes take money off a total\"; T-3 \"Customers: an address book with search\"",
+   "cost": 0.1368688,
+   "secs": 25.745974542,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "independent",
+   "arm": "new3",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "3 tasks: T-1 \"Shop: a stock book that never goes below zero\"; T-2 \"Shop: discount codes work on a total\"; T-3 \"Shop: a customer address book\"",
+   "cost": 0.1291006,
+   "secs": 22.46442575,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "groundwork",
+   "arm": "new3",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "5 tasks: T-1 \"Orders: each has a currency, with euro rates\"; T-2 \"Invoice: order's currency and total in euros\" needs T-1; T-3 \"Report: totals in euros and per currency\" needs T-1; T-4 \"Prices: round to the cent, not down\"; T-5 \"CSV: files keep each order's currency\" needs T-1",
+   "cost": 0.183802,
+   "secs": 39.399953333,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "groundwork",
+   "arm": "new3",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "4 tasks: T-1 \"Orders: each has a currency, with euro rates\"; T-2 \"Invoice: order's currency and total in euros\" needs T-1; T-3 \"Report: total in euros, subtotal per currency\" needs T-1; T-4 \"CSV: export and import keep the currency\" needs T-1",
+   "cost": 0.18483360000000001,
+   "secs": 39.5870565,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "workers",
+   "job": "single",
+   "arm": "new3",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV shows the order date\"",
+   "cost": 0.098778,
+   "secs": 16.5498185,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "starter",
+   "job": "single",
+   "arm": "new3",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "why": "1 tasks: T-1 \"Export: CSV includes the order date\"",
+   "cost": 0.0930064,
+   "secs": 14.379725125,
+   "base": "6d2b45d",
+   "head": "5f297f4",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium"
+   ]
+  }
+ ]
+}
