@@ -2,9 +2,11 @@ package factory
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +16,7 @@ import (
 
 // lineUp puts hand-made tasks where a test wants them: active are driven
 // now, line are in line in that order. A task with no lane gets the one its
-// run says. The caller holds f.mu, or nothing else uses f.
+// fields mean. The caller holds f.mu, or nothing else uses f.
 func lineUp(f *Factory, active []string, line ...string) {
 	f.active = active
 	if f.def == nil {
@@ -23,6 +25,11 @@ func lineUp(f *Factory, active []string, line ...string) {
 	for _, id := range line {
 		if f.items[id].Lane == "" {
 			f.items[id].Rank = f.nextRank()
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(f.items)) {
+		if it := f.items[id]; isTask(it) && it.Lane == "" {
+			f.shift(it, laneSays(f, it), "rig-roll", "Put there by the test.")
 		}
 	}
 	f.seatLanes()

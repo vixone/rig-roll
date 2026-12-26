@@ -289,14 +289,12 @@ adds it to `.git/info/exclude` when the project is a git repository):
   sentence per thing left out. Each import writes it, also with nothing left
   out; a team made on a `factory/` that was already there keeps the one it has.
 - `state.json`: the files' format number (below); per member `{worker,
-  displayName, model:{provider,id}, thinking, toolsOff, sessionId}`; factory
+  displayName, model:{provider,id}, thinking, toolsOff}`; factory
   config, without the small route and auto mode; counters for item ids;
   `addedSkills`, the skills added from the internet with their source, commit,
-  hash and members (6.5). A
-  state.json from before T-143 still holds those two: at the team's first open they are written into
-  `factory.yaml`, over what it says, because the team ran on them. The mark
-  `switchesInFolder` then keeps it from happening again. It says nothing of
-  where a task is: `queue`, `active` and `running` are gone since format 3.
+  hash and members (6.5). `switchesInFolder` is always true, for older builds:
+  without it they would write their own small route and auto mode into
+  `factory.yaml`. It says nothing of where a task is.
 - `items/<id>.json`: one task or work item (see 5.2), with the format
   number; a task's lane and its place in line (`rank`) are here and nowhere
   else. `items/damaged/`: item files that could not be read (below).
@@ -332,34 +330,35 @@ Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
 
 **The files' format (T-142, build F1; `internal/factory/format.go`).** Item
-files and state.json carry `"format": 6`; a file without a number is format
-1. When a team opens, before anything else is written:
+files and state.json carry `"format": 6`. When a team opens, before anything
+else is written:
 
 1. A file with a higher number than this rig-roll knows stops the open. The
    page says "This team's files are from a newer rig-roll (format 7; this one
    reads up to 6). Update rig-roll." Nothing is written, not even the lock.
-2. The lock is taken.
-3. With a lower number in any file, items/ (not its archive), state.json and
+2. A file below format 5 (`OldestFormat`, what v0.1.0 writes), or without a
+   number, stops it the same way: "This team's files are from before the first
+   release of rig-roll. Start the team once with rig-roll v0.1.0, which brings
+   them up to date, then start it here again. Nothing was changed."
+3. The lock is taken.
+4. With a lower number in any file, items/ (not its archive), state.json and
    the moves logs are copied to `backups/format-<n>-<UTC time>/`. A backup
-   that fails stops the open and leaves every file as it was. The agents'
-   logs are moved, not copied: they are hundreds of MB.
-4. Each step takes the files one number up, state.json last. After a crash
+   that fails stops the open and leaves every file as it was.
+5. Each step takes the files one number up, state.json last. After a crash
    the next start goes on: what is done is passed over, and the file
    `backups/upgrading` names the backup already made, so the one of the
    untouched files is kept.
 
-The steps are `upgradeSteps` in `format.go`; the reason of each is at its
-function, and for format 4 at the head of `laneupgrade.go`. A step that only
-writes the number keeps an older rig-roll from a team it would misread: 5,
-because it does not look into items/archive/ (files there keep the number they
-were moved with), and 6, because it would start a task handed to another team.
+The steps are `upgradeSteps` in `format.go`. Today there is one, from 5 to 6.
+It only writes the number, which keeps an older rig-roll from a team it would
+misread: it would start a task handed to another team. Files in items/archive/
+keep the number they were moved with.
 
-The Flow figures are the same before and after. serve.log has one line with
-the time it took and the backup's folder.
+serve.log has one line with the time it took and the backup's folder.
 
 *To go back* to the files as they were before an upgrade (everything since is
 lost): stop rig-roll, put what the backup holds (`items/` without its archive,
-`state.json`, `moves.log`, `logs/moves-*`) in place of what is there but leave
+`state.json`, `logs/moves-*`) in place of what is there but leave
 `items/archive/` where it is, remove the
 `logs/moves-*` it does not hold, and remove `backups/upgrading`, which an upgrade
 that stopped midway leaves: with it there, the next upgrade reuses that backup
@@ -444,9 +443,9 @@ and hand-overs and is routed again from the blueprint's start: to the first
 stage, or, when there are several ways, where the Lead chooses, or the owner
 on a card in a team with no Lead. A No the owner gave before still ends it.
 A task at its report or merge needs no stage and goes on as it is.
-Format 4 (`laneupgrade.go`) carried over the three names every team had
-before, planning, building and reviewing; the moves logs keep them, and the
-Analytics page and the retro count them for the first stage of that kind.
+Older moves logs still hold the three lane names every team had before,
+planning, building and reviewing; the Analytics page and the retro count them
+for the first stage of that kind.
 
 **Sent back (T-246, `sentback.go`).** The Analytics page, `team_read` and the retro
 count two kinds of moves back to an implement stage, read from the moves log, so
@@ -997,18 +996,9 @@ order).
   list; a card turn with git's words), and the Lead answers it with
   `team_card` — its Yes only tries again a merge already approved — or
   passes it to the owner.
-- Old refused tasks (owner, Dec 22). When a team opens, a done task whose
-  end is `refused` and whose branch tip is in its base by now
-  (`git merge-base --is-ancestor`) becomes merged: its end is `merged`
-  and its summary "Merged into <base> (by T-n)." names the earliest merged
-  task whose branch holds that tip, or "Merged into <base>." when none
-  does. Lane, blocks, cards and cost stay. A branch that is gone or not in
-  the base keeps the old label; a second open changes nothing. Why:
-  on Dec 22 five reviewed tasks went to Done as "Merge refused" because
-  the checkout had `core.bare = true`, and nobody was told. rig-roll's own
-  `git init` calls (the mocks folder, the test hub, test helpers) run
-  without `GIT_DIR` and the like (`worktree.Env`): `git init` with
-  `GIT_DIR` set to a worktree's git folder sets `core.bare = true` in the
+- rig-roll's own `git init` calls (the mocks folder, the test hub, test
+  helpers) run without `GIT_DIR` and the like (`worktree.Env`): `git init`
+  with `GIT_DIR` set to a worktree's git folder sets `core.bare = true` in the
   shared `.git/config`.
 
 ### 4.7 Keeping context small (decision `.38`)
@@ -1315,9 +1305,9 @@ after every stop. The code is `internal/backup`, `internal/worktree/snapshot.go`
 and `internal/factory/{save,hold}.go`.
 
 **The file** is a gzipped tar, readable by its owner only (0600): the manifest
-(with the format number of 4.3; a newer one is refused), the team's files, the
-added skills, one git pack and an end mark. It is written beside its name and
-then renamed. A restore reads it to the end before it writes anything, and
+(with the format number of 4.3; a newer one is refused, and so is one below 5),
+the team's files, the added skills, one git pack and an end mark. It is written
+beside its name and then renamed. A restore reads it to the end before it writes anything, and
 gzip's checksum covers all of it, so a file cut short or changed is refused.
 
 **Saving while the team works.** A running server saves through a route that
@@ -3146,7 +3136,7 @@ A task's worktree and branch are told in 4.6. In code, `Item.Work` and
 or the project when it is not a git repository). Pi resumes a session by id only
 from the folder it was made in (with another it starts an empty session under
 the same id), so rig-roll records the folder of each member's session
-(`MemberState.Work`) and always restarts the member's Pi there.
+(`SessionState.Work`) and always restarts the member's Pi there.
 
 - The conflict fixer merges the target into the task's branch in the
   task's worktree, and the Builder resolves it there. The worktree is kept
