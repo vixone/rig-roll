@@ -33,7 +33,7 @@ import (
 type LeadTurn struct {
 	ID     string `json:"id"`
 	Task   string `json:"task,omitempty"` // empty for a turn about no task
-	Kind   string `json:"kind"`           // size gate route report stage card member note owner retro backlog look
+	Kind   string `json:"kind"`           // size gate route report stage card member note owner retro backlog look long
 	Prompt string `json:"prompt"`
 	Owner  bool   `json:"owner,omitempty"` // the owner's own message: it goes ahead of task turns
 	// Follow is a second try of the turn just answered ("your reply did
@@ -66,6 +66,9 @@ type LeadTurn struct {
 	// Piece is the task of the piece a turn of kind trouble is about
 	// (trouble.go).
 	Piece string `json:"piece,omitempty"`
+	// Long is what a turn of kind long is about; its prompt is written as
+	// the Lead takes it (longwatch.go).
+	Long *LongLook `json:"long,omitempty"`
 	// NotesListed are the notes a retro's turn lists, by member and id, with
 	// each note's sum (cleanup.go).
 	NotesListed map[string]map[string]string `json:"notesListed,omitempty"`
@@ -112,13 +115,13 @@ var turnStep = map[string]string{"size": "size", "split": "size", "brief": "size
 var kindWords = map[string]string{
 	"size": "size check", "split": "split of a goal", "brief": "brief", "gate": "gate question", "parts": "split of a plan", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
-	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble",
+	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble", "long": "look at a long task",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
 	"size": "size", "split": "split", "brief": "brief", "gate": "gate", "parts": "plan split", "route": "route", "report": "report", "stage": "stage",
-	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble",
+	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble", "long": "long task",
 }
 
 func turnWords(kind string) string {
@@ -339,7 +342,7 @@ func (f *Factory) leadLoop() {
 			}
 			continue
 		}
-		if t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) || t.Kind == "trouble" && !f.troubleTake(t) {
+		if t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) || t.Kind == "trouble" && !f.troubleTake(t) || t.Kind == "long" && !f.longTake(t) {
 			f.removeTurn(t.ID) // not due any more; it is asked again
 			f.saveState()
 			f.mu.Unlock()
@@ -400,6 +403,9 @@ func (f *Factory) leadLoop() {
 		}
 		f.mu.Unlock()
 		f.changed()
+		if turn.Kind == "long" {
+			turn.Prompt = f.longText(turn.Task, turn.Long)
+		}
 		var res leadResult
 		if lead == nil {
 			res.err = errors.New("this factory has no Lead")
@@ -441,6 +447,8 @@ func (f *Factory) leadLoop() {
 			after = f.lookEnded(&turn, res)
 		} else if turn.Kind == "trouble" {
 			f.troubleEnded(&turn)
+		} else if turn.Kind == "long" {
+			after = f.longEnded(&turn, res)
 		}
 		f.saveState()
 		f.leadChanged(turn.Task)
@@ -529,6 +537,8 @@ func activityOf(t *LeadTurn) string {
 		return "Going through the Backlog"
 	case "look":
 		return "Taking the weekly look at old tasks"
+	case "long":
+		return "Looking at a long task" + on
 	}
 	return "Reading a " + turnWords(t.Kind) + on
 }
@@ -715,7 +725,7 @@ func (f *Factory) leadWaitOf(task string) string {
 			// its task, which says so itself, not for the Lead.
 			continue
 		}
-		if t.Task != task {
+		if t.Task != task || t.Kind == "long" { // a look holds its task up for nothing
 			if !t.Aside {
 				ahead++
 			}

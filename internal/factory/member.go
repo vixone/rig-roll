@@ -125,6 +125,8 @@ type Member struct {
 	// holds the copy before its next one (restarthold.go). Guarded by mu.
 	calls []openCall
 	held  bool
+	// steps are the last things it did, for the Lead's look (longwatch.go).
+	steps []memberStep
 	// own are the owner's extensions its Pi loads (ownext.go); shortened says
 	// one of them cut a turn off with a summary rig-roll did not ask for, and
 	// lastReplyTo is where the last turn's answer went. Guarded by mu.
@@ -630,7 +632,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			}
 		}
 		e.Decode(&msg)
-		if msg.Message.Role == "user" && (m.midNoteBegins(msg.Message.Content) || isCheckNote(msg.Message.Content)) {
+		if msg.Message.Role == "user" && (m.midNoteBegins(msg.Message.Content) || isCheckNote(msg.Message.Content) || isLookSteer(msg.Message.Content)) {
 			return
 		}
 		if msg.Message.Role == "user" {
@@ -673,6 +675,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			case !m.side || m.Name != f.def.Foreman:
 				m.runText = text
 			}
+			m.noteStep(memberStep{words: "said: " + clipRunes(oneLine(text), 200)})
 			m.mu.Unlock()
 			f.emit(Event{Kind: "text", Member: m.Name, Copy: m.Copy, Text: text, About: m.answerAbout()})
 		}
