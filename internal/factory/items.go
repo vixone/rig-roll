@@ -1501,7 +1501,7 @@ type MemberInfo struct {
 // copyInfo describes one copy. Call with f.mu held.
 func (f *Factory) copyInfo(m *Member) CopyInfo {
 	m.mu.Lock()
-	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy]}
+	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy], Context: m.ctx}
 	asks := ""
 	if it := f.items[c.Task]; it != nil && it.Run != nil {
 		c.Stage = it.Run.Stage

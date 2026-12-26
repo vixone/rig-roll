@@ -13,9 +13,27 @@ import (
 )
 
 // sentTo lists the sessions a text was given to, as prompt or steer, in the
-// fake Pi's log (each line starts with the session id).
+// fake Pi's log (each line starts with the session id). Words Pi refused are
+// not given: rig-roll sends them again (a steer at the end of a turn).
 func sentTo(t *testing.T, log, text string) []string {
 	t.Helper()
+	refused := map[string]int{}
+	for _, id := range listedIn(log+".refused", text) {
+		refused[id]++
+	}
+	var out []string
+	for _, id := range listedIn(log, text) {
+		if refused[id] > 0 {
+			refused[id]--
+			continue
+		}
+		out = append(out, id)
+	}
+	return out
+}
+
+// listedIn lists the sessions of the prompts and steers in a log that hold text.
+func listedIn(log, text string) []string {
 	b, _ := os.ReadFile(log)
 	var out []string
 	for _, line := range strings.Split(string(b), "\n") {
