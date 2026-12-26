@@ -523,7 +523,7 @@ func (m *Member) takeMoved() bool {
 // waits for (the owner's own words): that one retries itself.
 func (m *Member) goOnAfterRefusal(replyTo string) {
 	m.mu.Lock()
-	waited := m.asking
+	waited, stops := m.asking, m.sentStops // a Stop of the refused turn holds
 	m.mu.Unlock()
 	if waited || !m.takeMoved() {
 		return
@@ -533,7 +533,7 @@ func (m *Member) goOnAfterRefusal(replyTo string) {
 		// and waiting for it is not the handover note sayWith would name.
 		m.idleMu.Lock()
 		defer m.idleMu.Unlock()
-		if err := m.sayLocked(refusedGoOn, replyTo, nil); err != nil {
+		if err := m.sayLocked(refusedGoOn, replyTo, nil, stops); err != nil {
 			m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given again: " + err.Error()})
 		}
 	}()

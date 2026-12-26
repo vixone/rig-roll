@@ -366,7 +366,11 @@ func TestAHandMoveTellsWhatStopsThenEndsTheStage(t *testing.T) {
 	build := heldBuild(t, pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: ready"})
 	f := open(t, dir)
 	f.Say("lead", "Make it", "")
-	waitFor(t, "the builder at work", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
+	// Its turn has written: a move before that leaves nothing to review.
+	waitFor(t, "the builder at work", func() bool {
+		_, err := os.Stat(filepath.Join(dir, ".rig-roll", "tasks", "T-1", "new.txt"))
+		return err == nil
+	})
 	_, err := f.MoveLaneByOwner("T-1", LaneReviewing, HandMove{Seen: LaneBuilding})
 	var stops *ErrMoveStops
 	if !errors.As(err, &stops) || !strings.Contains(err.Error(), "stops Builder") {

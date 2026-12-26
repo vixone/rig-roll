@@ -253,7 +253,7 @@ func (m *Member) sayTurn(p *pirun.Proc, done chan struct{}, text string, images 
 	}
 	goOn, stopped, err := m.moveOn(kind, said, stops)
 	if err == nil && !stopped {
-		_, _, err = m.askLocked(goOn+requestOf(text), images, "")
+		_, _, err = m.askLocked(goOn+requestOf(text), images, "", stops)
 	}
 	if err != nil || stopped {
 		m.owedNothing()

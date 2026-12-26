@@ -521,6 +521,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			m.mu.Lock()
 			m.activity = "Working on " + it.ID + " (" + stage.Name + ")"
 			m.current = it.ID
+			m.stageTask, m.stageGen = it.ID, g // stageMoved (earlystop.go)
 			m.mu.Unlock()
 		}
 		f.mu.Unlock()

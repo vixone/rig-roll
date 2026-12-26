@@ -260,7 +260,7 @@ func (f *Factory) StopBy(name, who string) error {
 	}
 	var first error
 	for _, m := range ms {
-		if m.running() == nil {
+		if !m.runsOrOpens() {
 			continue
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: Title(who) + " stopped this member."})

@@ -113,6 +113,14 @@ type Member struct {
 	// compacting while Pi summarises. Guarded by mu.
 	stops              int
 	saying, compacting bool
+	// sendMu is held from the last look at stops until Pi has the words
+	// (earlystop.go). sentStops is the count the last prompt went with,
+	// opening the turns on their way; stageTask and stageGen the stage the
+	// engine gave and the task's Gen then. Guarded by mu.
+	sendMu             sync.Mutex
+	sentStops, opening int
+	stageTask          string
+	stageGen           int
 	// calls are the tool calls the turn is in; held is set while a restart
 	// holds the copy before its next one (restarthold.go). Guarded by mu.
 	calls []openCall
@@ -948,22 +956,24 @@ func (m *Member) ask(text string) (reply string, aborted bool, err error) {
 func (m *Member) askWith(text string, images []Image, stage string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.releaseAsk()
-	if err := m.askedFirst(); err != nil {
-		return "", false, err
+	stops := m.stopCount()
+	defer m.openTurn()()
+	err = m.askedFirst()
+	if err == nil && stage != "" {
+		err = m.freshForStage()
+	} else if err == nil && m.overThreshold() {
+		err = m.freshLocked("its context passed its limit")
 	}
-	if stage != "" {
-		if err := m.freshForStage(); err != nil {
-			return "", false, err
-		}
-	} else if m.overThreshold() {
-		if err := m.freshLocked("its context passed its limit"); err != nil {
-			return "", false, err
-		}
+	if m.stopCount() != stops {
+		return "", true, nil // stopped, not failed, also in the note
+	}
+	if err != nil {
+		return "", false, err
 	}
 	m.mu.Lock()
 	m.turnTask = stage // billGoal, cutByAccount (goallimits.go)
 	m.mu.Unlock()
-	return m.askLocked(text, images, stage)
+	return m.askLocked(text, images, stage, stops)
 }
 
 // askTurn is one turn of the Lead's queue (leadq.go). A fresh start, when
@@ -973,15 +983,19 @@ func (m *Member) askWith(text string, images []Image, stage string) (reply strin
 func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, activity string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.releaseAsk()
+	stops := m.stopCount()
+	defer m.openTurn()()
 	// The context size as it is after the last turn, not as last read.
 	m.refreshStats()
-	if err := m.askedFirst(); err != nil {
-		return "", false, err
+	err = m.askedFirst()
+	if err == nil && m.overThreshold() {
+		err = m.freshLocked("its context passed its limit")
 	}
-	if m.overThreshold() {
-		if err := m.freshLocked("its context passed its limit"); err != nil {
-			return "", false, err
-		}
+	if m.stopCount() != stops {
+		return "", true, nil
+	}
+	if err != nil {
+		return "", false, err
 	}
 	m.mu.Lock()
 	m.replyTo, m.activity, m.turnTask = replyTo, activity, task
@@ -990,17 +1004,18 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, acti
 	}
 	m.mu.Unlock()
 	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
-	return m.askLocked(text, images, stage)
+	return m.askLocked(text, images, stage, stops)
 }
 
 // askLocked sends one prompt and waits for its answer. For a stage's turn
 // (stage is its task) the prompt gets the stage's brief when the session it
 // goes to does not have it: any fresh start has happened by now (asking.go).
-func (m *Member) askLocked(text string, images []Image, stage string) (reply string, aborted bool, err error) {
+// stops is the count of stops the turn began with: stopped since, nothing
+// more of it is sent (earlystop.go).
+func (m *Member) askLocked(text string, images []Image, stage string, stops int) (reply string, aborted bool, err error) {
 	limitRetried := false
 	mids, refusals := 0, 0
 	request, pictures := requestOf(text), images
-	stops := m.stopCount()
 	m.mu.Lock()
 	outer := m.asking // a handover note asked for between two halves of a turn
 	m.asking = true
@@ -1013,6 +1028,10 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 		m.mu.Unlock()
 	}()
 	for tries := 0; ; tries++ {
+		m.mu.Lock()
+		waited, before := m.busy, m.stops
+		m.mu.Unlock()
+		toPiStep(m, "start", text)
 		if err := m.ensure(); err != nil {
 			return "", false, err
 		}
@@ -1028,6 +1047,9 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 			return "", false, errClosed
 		}
 		m.mu.Lock()
+		if waited {
+			stops += m.stops - before // they ended the turn it waited for
+		}
 		if m.busy || m.needRestart && tries < 6 {
 			// Busy again, or put on another session while it worked: look
 			// again, so ensure starts it on the right one.
@@ -1047,8 +1069,17 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 		if len(images) > 0 {
 			cmd["images"] = images
 		}
-		resp, err := p.Call(ctx, cmd)
+		var resp pirun.Response
+		err := errStopped
+		if !m.stageMoved(stage) {
+			resp, err = m.send(ctx, p, cmd, stops)
+		}
 		cancel()
+		if errors.Is(err, errStopped) {
+			m.owedNothing()
+			m.setBusy(false)
+			return "", true, nil
+		}
 		if err != nil {
 			m.setBusy(false)
 			if strings.Contains(err.Error(), "already") && tries < 3 {
@@ -1168,7 +1199,7 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 	locked := m.idleMu.TryLock()
 	if locked && !m.dueBeforeSay() {
 		defer m.idleMu.Unlock()
-		return m.sayLocked(text, replyTo, images)
+		return m.sayLocked(text, replyTo, images, m.stopCount())
 	}
 	// The copy writes its handover note in idle time, compacts, or has to
 	// first: the message waits, and is never steered into the note.
@@ -1188,14 +1219,17 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 		}
 		defer m.idleMu.Unlock()
 		m.doBeforeSay()
-		if err := m.sayLocked(text, replyTo, images); err != nil && !isSignIn(err) {
+		// A Stop until here ended the note, not the message behind it.
+		if err := m.sayLocked(text, replyTo, images, m.stopCount()); err != nil && !isSignIn(err) {
 			m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given: " + err.Error()})
 		}
 	}()
 	return nil
 }
 
-func (m *Member) sayLocked(text, replyTo string, images []Image) error {
+func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) error {
+	defer m.openTurn()()
+	toPiStep(m, "start", text)
 	if err := m.ensure(); err != nil {
 		return err
 	}
@@ -1218,7 +1252,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 		m.midReset(follow, follow)
 		m.saying = follow
 	}
-	done, stops := m.idle, m.stops
+	done := m.idle
 	m.mu.Unlock()
 	followed := false
 	if follow {
@@ -1260,8 +1294,8 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	var resp pirun.Response
 	var err error
 	for flips := 0; ; flips++ {
-		resp, err = p.Call(ctx, cmd(typ))
-		if err == nil || flips >= 100 {
+		resp, err = m.send(ctx, p, cmd(typ), stops)
+		if err == nil || errors.Is(err, errStopped) || flips >= 100 {
 			break
 		}
 		if typ == "steer" && strings.Contains(err.Error(), "not running") {
@@ -1279,6 +1313,14 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 		if flips > 0 {
 			time.Sleep(10 * time.Millisecond)
 		}
+	}
+	if errors.Is(err, errStopped) {
+		// Dropped, as a stop drops the queued messages.
+		m.owedNothing()
+		if !working {
+			m.setBusy(false)
+		}
+		return nil
 	}
 	if err != nil {
 		if typ == "prompt" || !working {
@@ -1306,6 +1348,9 @@ func (m *Member) stop() error {
 	m.mu.Lock()
 	m.stops++
 	m.mu.Unlock()
+	// Words on their way to Pi get there first (send).
+	m.sendMu.Lock()
+	defer m.sendMu.Unlock()
 	p := m.running()
 	if p == nil {
 		return nil
@@ -1402,6 +1447,8 @@ func (m *Member) freshLocked(why string) error {
 // freshSaying is freshLocked with its own first line in the chat.
 func (m *Member) freshSaying(say string) error {
 	f := m.f
+	stops := m.stopCount()
+	defer m.openTurn()()
 	note := ""
 	f.mu.Lock()
 	key := m.sessKey() // the session the note is for, even if the copy moves meanwhile
@@ -1417,7 +1464,7 @@ func (m *Member) freshSaying(say string) error {
 		m.mu.Lock()
 		m.noting = true
 		m.mu.Unlock()
-		reply, aborted, err := m.askLocked(HandoverPrompt, nil, "")
+		reply, aborted, err := m.askLocked(HandoverPrompt, nil, "", stops)
 		m.mu.Lock()
 		m.noting = false
 		m.mu.Unlock()
