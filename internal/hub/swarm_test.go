@@ -375,10 +375,10 @@ func (g *givingTeam) planned() {
 	yes(g.t, g.crew, card)
 	g.lead.Open()
 	atWorkSideBySide(g.t, g.crew)
-	g.says("With Crew as T-1: ")
-	if s := item(g.t, g.a, g.id).Summary; strings.Contains(s, "waits on your Lead") {
-		g.t.Errorf("after the Yes A's task says %q", s)
-	}
+	// The line before the Yes starts like the one after it, so wait for the card's words to go.
+	waitFor(g.t, "A's task to stop saying a card waits on its Lead", func() bool {
+		return !strings.Contains(item(g.t, g.a, g.id).Summary, "waits on your Lead")
+	})
 }
 
 // merged waits for the work to come back and merges it in A.
