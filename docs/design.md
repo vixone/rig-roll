@@ -2744,6 +2744,25 @@ the card where the owner starts to the card where he ends.
     after its implement stage (at the report where the blueprint has none):
     review, check and one merge card here, a clash as for any branch. Their
     temporary branches are then deleted.
+  - **How far a goal there is (T-336).** Once its pieces are tasks, the task
+    here says it in place of the lane there: pieces done of all, those at
+    work, being checked, merged or in trouble, the piece that holds up the
+    most others while workers stand idle, and the pause, hold, limit or card
+    the goal waits for. Its story gets one line from rig-roll when the goal is
+    split, at a quarter, half and three quarters done (only the highest when
+    several pass at once), when it stands still, when it goes on again and
+    when it is finished. None of these costs a member's turn
+    (`internal/factory/goalprogress.go`).
+  - **Stands still.** Pieces are open and for 10 minutes no member, check or
+    merge is at work on the goal or a piece (the Lead's turns do not count), or
+    for 30 minutes one piece alone has held up 10 or more others. A pause, a
+    hold, a reached limit or a card that waits for an answer is no standstill:
+    the task says that reason, and the minutes start anew. The team there
+    works it out, every 30 seconds, and its Lead gets one turn: what stands,
+    since when and why, to mend it or to say why it is right. The answer is
+    one line on the task here and one message to this team's Lead. The
+    standstill is saved with the goal, so a restart tells it no second time,
+    and a piece that held the others up is told of once.
   - **Trouble** (stopped, closed, held, gone, or nothing to do) is said on the
     task and told to the Lead once. The Lead may hand it again, take it back
     or close it. A task their team goes on with clears the trouble.
