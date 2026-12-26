@@ -62,7 +62,7 @@ func (m *Member) sayEnding(text string) (string, error) {
 			over = true
 		case <-ctx.Done():
 		}
-		ran := durWords(time.Since(c.since).Round(time.Second))
+		ran := durWords(longNow().Sub(c.at).Round(time.Second))
 		switch {
 		case ended:
 			said[i] = fmt.Sprintf("Ended `%s`, which had run %s.", c.words, ran)

@@ -250,3 +250,21 @@ func Commits(project, branch, base string) int {
 	}
 	return 0
 }
+
+// Subjects lists the commits Commits counts, the newest 20 first, each as its
+// short id and first line.
+func Subjects(project, branch, base string) []string {
+	for _, b := range []string{base, "HEAD"} {
+		if b == "" {
+			continue
+		}
+		out, err := git(project, "log", "--format=%h %s", "--max-count=20", b+".."+headsPrefix+branch, "--")
+		if err == nil {
+			if out = trim(out); out == "" {
+				return nil
+			}
+			return strings.Split(out, "\n")
+		}
+	}
+	return nil
+}
