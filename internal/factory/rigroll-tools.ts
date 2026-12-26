@@ -3,6 +3,7 @@
 // tool calls back into the rig-roll server on 127.0.0.1 with the member's
 // own token; nothing else is reached.
 
+import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 
 const URL = process.env.RIGROLL_URL ?? "";
@@ -949,6 +950,61 @@ export default function (pi: any) {
 	}
 	if (EXTRAS.has("checks")) {
 		// It runs here, in this Pi's own folder, as the tests may take minutes.
+		// pi.exec signals only go, which leaves the test program behind and loses
+		// what it says when stopped. So go gets a process group of its own. The
+		// group first gets SIGUSR1, which ends a test program that waits or runs
+		// (waited.go in pitest) and which go ignores, so go shows what each said.
+		// What still runs after 3 seconds is interrupted, then killed.
+		const running = new Set<() => void>();
+		pi.on("session_shutdown", async () => running.forEach((stop) => stop()));
+		const go = (args: string[], signal: any, ms: number) =>
+			new Promise<{ code: number | null; said: string; stopped: boolean }>((done) => {
+				const child = spawn("go", args, { cwd: process.cwd(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
+				let said = "";
+				let stopped = false;
+				let again: any;
+				let interrupt: any;
+				let hard: any;
+				const kill = (sig: string) => {
+					try {
+						process.kill(-child.pid!, sig);
+					} catch {} // it has ended
+				};
+				const stop = () => {
+					if (stopped) return;
+					stopped = true;
+					kill("SIGUSR1");
+					// go may start the next package's test program meanwhile.
+					again = setInterval(() => kill("SIGUSR1"), 200);
+					interrupt = setTimeout(() => {
+						clearInterval(again);
+						kill("SIGINT");
+					}, 3000);
+					hard = setTimeout(() => kill("SIGKILL"), 8000);
+				};
+				const limit = setTimeout(stop, ms);
+				const end = (code: number | null) => {
+					clearTimeout(limit);
+					clearInterval(again);
+					clearTimeout(interrupt);
+					clearTimeout(hard);
+					if (stopped) kill("SIGKILL"); // what a test program left behind
+					signal?.removeEventListener("abort", stop);
+					running.delete(stop);
+					done({ code, said, stopped });
+				};
+				for (const out of [child.stdout, child.stderr]) out.setEncoding("utf8").on("data", (d: string) => (said = (said + d).slice(-20000)));
+				child.on("error", (e: Error) => {
+					said += e.message;
+					end(1);
+				});
+				child.on("close", end);
+				// A process that left the group may still hold go's output open.
+				child.on("exit", () => setTimeout(() => (child.stdout.destroy(), child.stderr.destroy()), 2000).unref());
+				running.add(stop);
+				if (signal?.aborted) stop();
+				else signal?.addEventListener("abort", stop, { once: true });
+			});
 		registerTool({
 			name: "run_checks",
 			label: "Run the checks",
@@ -971,12 +1027,16 @@ export default function (pi: any) {
 				if (which === "test" || which === "all") steps.push(run ? ["test", pkg, "-run", run] : ["test", pkg]);
 				if (!steps.length) throw new Error("which is all, vet or test.");
 				const out: string[] = [];
+				// With the long -timeout rig-roll gives a member (testtime.go), a run
+				// may wait an hour for a test place.
+				const minutes = process.env.GOFLAGS?.includes("-timeout=1h0m0s") ? 70 : 15;
 				for (const args of steps) {
-					const r = await pi.exec("go", args, { signal, timeout: 15 * 60 * 1000, cwd: process.cwd() });
-					const said = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+					const r = await go(args, signal, minutes * 60 * 1000);
+					const said = r.said.trim();
 					const cut = said.length > 12000 ? "…" + said.slice(-12000) : said;
-					const how = r.killed ? "was stopped (too long)" : r.code === 0 ? "passed" : "failed";
+					const how = r.stopped ? (signal?.aborted ? "was stopped" : "was stopped (too long)") : r.code === 0 ? "passed" : "failed";
 					out.push(`go ${args.join(" ")} ${how}.${cut ? "\n" + cut : ""}`);
+					if (signal?.aborted) break;
 				}
 				return text(out.join("\n\n"));
 			},
