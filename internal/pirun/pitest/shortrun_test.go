@@ -286,3 +286,28 @@ func TestARunStoppedWhileItWaitsSaysHowLong(t *testing.T) {
 		}
 	}
 }
+
+// A real run that names its tests with -run, in one process and by copies,
+// finds out by itself that it is short and gets past a waiting check.
+func TestARunThatNamesItsTestsGetsPastAWaitingCheck(t *testing.T) {
+	for _, procs := range []int{1, 2} {
+		dir := ownPlaces(t, 1)
+		held := takeSlotAs(rankOwner)
+		// The gate, as a check's copy holds it while it waits.
+		gate, err := os.OpenFile(filepath.Join(dir, "first"), os.O_CREATE|os.O_RDWR, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gate.Close()
+		syscall.Flock(int(gate.Fd()), syscall.LOCK_EX)
+		cmd, out := startChild(t, "pass", procs)
+		held()
+		// Inside the 30 seconds asked for, and the 25 a test may take.
+		late := time.AfterFunc(20*time.Second, func() { cmd.Process.Kill() })
+		err = cmd.Wait()
+		late.Stop()
+		if err != nil {
+			t.Errorf("%d procs: the run got no place past the check: %v\n%s", procs, err, out)
+		}
+	}
+}
