@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -608,21 +609,27 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	if cloned {
 		e.Git, e.Branch = req.Git, req.Branch
 	}
+	before := slices.Clone(h.reg)
+	h.orphanLocked(id)
+	h.reg = append(h.reg, e)
+	err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	if err != nil {
+		h.reg = before
+	}
+	h.mu.Unlock()
+	if err != nil {
+		return nil, fmt.Errorf("The team was not made: registry.json could not be written: %w", err)
+	}
 	isNew = isNew || cloned // a team that cannot start on it is not kept
 	if isNew {
 		defer func() { // runs before the folder is taken away
 			if failed != nil {
-				h.forget(id)
+				if err := h.forget(id); err != nil {
+					failed = fmt.Errorf("%w\nregistry.json could not be written (%v), so the team is back on rig-roll's list after a restart; remove it then on All factories.", failed, err)
+				}
 				h.notify()
 			}
 		}()
-	}
-	h.orphanLocked(id)
-	h.reg = append(h.reg, e)
-	err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
-	h.mu.Unlock()
-	if err != nil {
-		return nil, err
 	}
 	out.ID = id
 	f, err := h.open(e, maker)
@@ -774,8 +781,13 @@ func (h *Hub) Rename(id, name string) error {
 	defer h.mu.Unlock()
 	for i := range h.reg {
 		if h.reg[i].ID == id {
+			old := h.reg[i].Name
 			h.reg[i].Name = name
-			return store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+			err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+			if err != nil {
+				h.reg[i].Name = old // as the file has it
+			}
+			return err
 		}
 	}
 	return fmt.Errorf("There is no factory %q.", id)
@@ -912,13 +924,26 @@ type Settings struct {
 	ReviewModel string `json:"reviewModel,omitempty"`
 }
 
+// DamagedSettings is SaveTiers' error for a settings.json it cannot read. The
+// file is left as it is and only the models given now are in force.
+type DamagedSettings struct {
+	Path string
+	Err  error
+}
+
+func (e *DamagedSettings) Error() string {
+	return fmt.Sprintf("%s is damaged or cannot be read (%v), so rig-roll runs without the models named in it and leaves it as it is. A --strong-model or --review-model given now counts for this run only. Mend or delete the file.", e.Path, e.Err)
+}
+
 // SaveTiers keeps the strong and review models given on the command line in
 // settings.json, and returns the ones in force (given now or kept from
 // before) as tier models.
 func SaveTiers(strong, review string) (map[string]string, error) {
 	p := filepath.Join(Home(), "settings.json")
 	var s Settings
-	store.ReadJSON(p, &s)
+	if _, err := store.ReadJSON(p, &s); err != nil {
+		return map[string]string{"strong": strong, "review": review}, &DamagedSettings{p, err}
+	}
 	if strong != "" || review != "" {
 		if strong != "" {
 			s.StrongModel = strong

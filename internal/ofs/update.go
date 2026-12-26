@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -493,11 +494,12 @@ func WriteUpdate(p *UpdatePlan, backups string) (string, error) {
 		return "", err
 	}
 	for i, f := range p.Files {
-		if err := os.WriteFile(filepath.Join(p.Live, filepath.FromSlash(f.Path)), f.New, 0o644); err != nil {
+		if err := writeFile(filepath.Join(p.Live, filepath.FromSlash(f.Path)), f.New, 0o644); err != nil {
+			old := map[string][]byte{}
 			for _, g := range p.Files[:i+1] {
-				os.WriteFile(filepath.Join(p.Live, filepath.FromSlash(g.Path)), g.Old, 0o644)
+				old[g.Path] = g.Old
 			}
-			return "", fmt.Errorf("%s could not be written: %v. %s", f.Path, err, NothingChanged)
+			return "", fmt.Errorf("%s could not be written: %v. %s", f.Path, err, afterFailure(p.Live, old, dir))
 		}
 	}
 	return dir, nil
@@ -540,14 +542,23 @@ func RestoreBackup(dir, live string) error {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return err
 	}
+	old := map[string][]byte{}
+	var lost []string
+	var why error
 	for _, rel := range m.Files {
-		old, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
 		if err != nil {
-			return err
+			lost, why = append(lost, rel), err
+			continue
 		}
-		if err := os.WriteFile(filepath.Join(live, filepath.FromSlash(rel)), old, 0o644); err != nil {
-			return err
-		}
+		old[rel] = b
+	}
+	left, werr := putBack(live, old)
+	if why == nil {
+		why = werr
+	}
+	if lost = append(lost, left...); len(lost) > 0 {
+		return fmt.Errorf("could not write %s (%w)", strings.Join(lost, ", "), why)
 	}
 	return nil
 }
@@ -602,22 +613,16 @@ func UndoUpdate(live, backups string) (string, UpdateBackup, error) {
 	now := map[string][]byte{}
 	for _, rel := range m.Files {
 		b, err := os.ReadFile(filepath.Join(live, filepath.FromSlash(rel)))
-		if err == nil {
-			now[rel] = b
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", m, fmt.Errorf("%s cannot be read: %v. %s", rel, err, NothingChanged)
 		}
-	}
-	putBack := func() {
-		for rel, b := range now {
-			os.WriteFile(filepath.Join(live, filepath.FromSlash(rel)), b, 0o644)
-		}
+		now[rel] = b // nil when it is not there
 	}
 	if err := RestoreBackup(dir, live); err != nil {
-		putBack()
-		return "", m, fmt.Errorf("The old files could not be put back: %v. %s", err, NothingChanged)
+		return "", m, fmt.Errorf("The old files could not be put back: %v. %s", err, afterFailure(live, now, dir))
 	}
 	if _, err := Load(live); err != nil {
-		putBack()
-		return "", m, fmt.Errorf("With the old files back the definition would not load: %s\n%s", problemsText(err), NothingChanged)
+		return "", m, fmt.Errorf("With the old files back the definition would not load: %s\n%s", problemsText(err), afterFailure(live, now, dir))
 	}
 	m.Undone = true
 	if err := writeManifest(dir, m); err != nil {
