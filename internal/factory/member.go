@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -128,8 +129,14 @@ type Member struct {
 	// engine gave and the task's Gen then. Guarded by mu.
 	sendMu             sync.Mutex
 	sentStops, opening int
-	stageTask          string
-	stageGen           int
+	// steered are the steers of this turn; ending is set once no run of it
+	// would read another; resumed while words it left unread are read
+	// (unread.go). Guarded by mu.
+	steered         []*steeredWords
+	ending, resumed bool
+	leftErr         string // the failure of the turn whose unread words are read
+	stageTask       string
+	stageGen        int
 	// calls are the tool calls the turn is in; held is set while a restart
 	// holds the copy before its next one (restarthold.go). Guarded by mu.
 	calls []openCall
@@ -195,6 +202,7 @@ func (f *Factory) memberEnv(m *Member) []string {
 			env = append(env, "RIGROLL_EXTRAS="+strings.Join(ex, ","))
 		}
 	}
+	env = append(env, f.testLimitEnv()...)
 	return append(env, f.reportEnv(m)...)
 }
 
@@ -618,8 +626,11 @@ func (m *Member) onEvent(e pirun.Event) {
 	switch e.Type {
 	case "agent_start":
 		m.mu.Lock()
-		m.userMsgs, m.side, m.sideText, m.sideLast = 0, false, "", false
-		m.moved = false
+		if !m.resumed { // else what it reads now came late in the turn
+			m.userMsgs, m.side, m.sideText, m.sideLast = 0, false, "", false
+			m.leftErr, m.moved = "", false
+		}
+		m.ending = false
 		m.mu.Unlock()
 		m.setBusy(true)
 	case "message_update":
@@ -643,7 +654,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			}
 		}
 		e.Decode(&msg)
-		if msg.Message.Role == "user" && (m.midNoteBegins(msg.Message.Content) || isCheckNote(msg.Message.Content) || isLookSteer(msg.Message.Content)) {
+		if msg.Message.Role == "user" && (m.midNoteBegins(msg.Message.Content) || isCheckNote(msg.Message.Content) || m.lookInRun(msg.Message.Content)) {
 			return
 		}
 		if msg.Message.Role == "user" {
@@ -762,8 +773,11 @@ func (m *Member) onEvent(e pirun.Event) {
 		if answered {
 			m.onPiSession(func(s *SessionState) { s.Called = time.Now() })
 		}
+		if m.wordsLeft(e, s.Aborted) {
+			return
+		}
 		m.mu.Lock()
-		m.lastText, m.lastErr, m.aborted = m.runText, m.runErr, s.Aborted
+		m.lastText, m.lastErr, m.aborted = m.runText, cmp.Or(m.leftErr, m.runErr), s.Aborted
 		replyTo, text := m.replyTo, m.runText
 		if n := len(m.after); n > 0 {
 			// rig-roll does not judge which of the two is the hand-over.
@@ -1086,6 +1100,7 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
 		m.cut = false
+		m.noSteers(false)
 		m.midReset(!m.noting && !m.aside, mids < midStageMost)
 		done := m.idle
 		last = done
@@ -1302,6 +1317,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
 		m.turnTask = "" // the owner's chat is no goal's (goallimits.go)
+		m.noSteers(false)
 		m.midReset(follow, follow)
 		m.saying = follow
 		defer m.sendingLocked()()

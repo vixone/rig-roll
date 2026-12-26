@@ -376,7 +376,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sgrp>*+*{border-top:1px solid var(--line)}
 .tidy-row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) 72px;gap:4px 16px;padding:8px 16px}
 .tidy-size{text-align:right}
-.wstage{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:2px 16px;padding:10px 16px}
+.wstage{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:2px 16px;padding:10px 16px}
 .dfact{display:grid;grid-template-columns:140px minmax(0,1fr);align-items:baseline;gap:2px 16px;padding:10px 16px}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 24px;padding:12px 16px}
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
@@ -6443,7 +6443,8 @@ function setWork(f) {
       h('span', { style: 'display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px' },
         m ? h('span', { style: 'flex: none; width: 10px; height: 10px; border-radius: 3px; background: ' + memberLook(m).color }) : null,
         h('span', { class: 'ellip' }, m ? m.displayName : p.worker)),
-      h('span', { style: SET_HELP + '; min-width: 0; overflow-wrap: anywhere' }, p.gates ? 'Gate: ' + p.gates : ''));
+      h('span', { style: SET_HELP + '; min-width: 0; overflow-wrap: anywhere' }, p.gates ? 'Gate: ' + p.gates : ''),
+      st.length > 1 ? h('button', { class: 'gbtn bad tiny', id: 'stage-remove-' + p.name, 'aria-label': 'Remove the stage ' + p.name, onclick: () => removeStage(p.name), style: 'justify-self: start' }, 'Remove') : null);
   };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
     setPart('Stages', 'The order every task runs through.',
@@ -6507,6 +6508,23 @@ function sendPart(f) {
         ctl: h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 8px; min-width: 0' },
           v.ssh ? h('textarea', Object.assign(field, { rows: '3', placeholder: 'From its -----BEGIN line to its -----END line' })) : h('input', Object.assign(field, { type: 'password', onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); giveKey(); } } })),
           h('button', { class: 'gbtn', id: 'send-key-give', onclick: giveKey }, 'Give the new key')) }) : null));
+}
+// removeStageText is the confirm of Remove on a stage: what will be
+// different. A research team (report) has no merge card.
+function removeStageText(f, name) {
+  const st = (f.stages || []).map(stageParts), p = st.find((x) => x.name === name) || {};
+  const reviews = (x) => members().some((m) => m.name === x.worker && m.role === 'review');
+  return 'Remove the stage ' + name + '? ' +
+    (reviews(p) && !st.some((x) => x.name !== name && reviews(x)) ? 'Nobody reviews the work' + (f.report ? '. ' : ' before the merge card. ') : '') +
+    (p.gates ? 'You are no longer asked at its gate ' + p.gates + '. ' : '') +
+    'Tasks no longer run it and go straight on to what came after it.';
+}
+async function removeStage(name) {
+  if (!confirm(removeStageText(S.fac, name))) return;
+  try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/stages/' + encodeURIComponent(name)); }
+  catch (e) { toast(e.message); return; }
+  if (S.sf && S.sf.after === name) S.sf.after = '';
+  S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 2500); loadFactory();
 }
 // stageForm is Add a stage, under the list of stages. Closed, it is one
 // button. Open, it asks which stage the new one follows, which member
