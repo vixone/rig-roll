@@ -1471,6 +1471,10 @@ Rules:
 - Stop on a member sends `clear_queue` then `abort`. If that member was
   working a stage, the run pauses and the task says "Stopped at
   <stage>". A message about that task continues it.
+- Pi takes a steer while it settles a turn, when no run is left to read it.
+  So a turn that was steered ends only after `clear_queue`, and words still
+  queued go to Pi again as one prompt in the same turn (T-330, `unread.go`).
+  What a Stop dropped stays dropped.
 - *Added while building slice 1:* a run that is paused (a card waiting, or
   stopped) does not hold the line; the next queued task may run
   meanwhile. Because all tasks share the one worktree, a run
@@ -2117,6 +2121,10 @@ one at a time; Escape or a click outside closes it. Each explanation, with
 "How sessions work", is in the window where the value is changed. A reviewer on
 the builder's provider, and a fresh start the model will never reach, get an
 amber line under the member.
+The copies window has a box for each copy (its task, which the box opens,
+"idle", "busy", or dashed for room for one more), one status line, red only
+when a copy cannot start, and the two choices in a row each. The row not chosen
+is dimmed, and changing its number chooses it.
 Scaling has the switch, the team cap, how long an idle copy stays, the
 slow-down point, the tasks started at once, and every change with its time.
 
