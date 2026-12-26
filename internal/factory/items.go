@@ -1462,6 +1462,7 @@ type MemberInfo struct {
 	Running        bool         `json:"running"`
 	Lead           bool         `json:"lead"`
 	Session        string       `json:"session"`
+	Asked          string       `json:"asked,omitempty"` // of the role's chat copy (asked.go)
 	// Lowest and Highest are the role's bounds; Copies its copies now.
 	Lowest  int        `json:"lowest"`
 	Highest int        `json:"highest"`
@@ -1508,6 +1509,9 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 	m.mu.Unlock()
 	c.DisplayName = m.copyLabel()
 	c.Session = m.sess().ID
+	if w := m.sess().Want; w != nil {
+		c.Asked = w.Kind
+	}
 	switch {
 	case c.Status == "ended":
 		c.StatusText = "Ended"
@@ -1543,6 +1547,9 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	if f.opt.TeamTools {
 		extras := extOf(f.def.Workers[r.Name]).Extras
 		info.Missing, info.Offered = f.extraMissing(extras), f.offeredRows(extras)
+	}
+	if m := f.chatMember(r.Name); m != nil && m.sess().Want != nil {
+		info.Asked = m.sess().Want.Kind
 	}
 	if !info.Lead {
 		info.Removable = f.stageNaming(r.Name) == ""

@@ -750,7 +750,10 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
 
 - Working folder: `<project>/.rig-roll/work` for a git project, else the
   project folder.
-- `run/<member>.prompt.md` is composed by rig-roll: the worker's prompt from
+- `run/<member>.prompt.md` is composed by rig-roll: for the Lead its fixed
+  role and, when the team can run two tasks or more at once (T-280), how to
+  split work so that parts are built side by side (with `goal_split` in a
+  team with goals); the worker's prompt from
   `worker.md`, then a fixed section "How this team works" (who the other
   members are, that work arrives as stage briefs, that the final message of a
   turn is the hand-over, where to work, never to merge or push), then the
@@ -1054,6 +1057,13 @@ mission-vuhq.40.
    on as the safety net; for a model whose window is at or below the limit,
    compaction is what applies, and Settings, Members says so beside the
    number.
+   *In the middle of a turn (T-284, `midstage.go`).* The size is read from
+   every answer of the model. A turn that reaches the limit, of any member,
+   the Lead too, in a stage or in the owner's own chat, is asked by a steer
+   to write its note after the step under way. The work then goes on in a
+   fresh session: the note is in its prompt and the request is sent again.
+   The limit moves one turn at most 4 times. After a restart, a session kept
+   at or over the limit starts fresh before its next turn, not after it.
    *Not `new_session`:* the check in .40 showed that `new_session`, like the
    owner's auto-handover extension, gives the new session a random id, which
    rig-roll could not find again after a restart. Starting Pi with an id
@@ -1067,9 +1077,19 @@ mission-vuhq.40.
 4. **On the page.** The row above a member's chat shows the context in
    figures ("12k of 1M") beside a bar with a mark where the fresh start
    comes, in the warm colour from 80% of the limit and red at the limit (6.3).
-   Two buttons stand in that row for an idle member: **Compact** (RPC
-   `compact`) and **Fresh start** (handover note, then a new session as in
-   point 2). Agent settings keep the larger meter.
+   Two buttons stand in that row: **Compact** (RPC `compact`) and **Fresh
+   start** (handover note, then a new session as in point 2). On an idle
+   member they act at once. On a working one the request is kept with the
+   session, so it survives a restart, and the button reads "Compact asked" or
+   "Fresh start asked"; a second press does nothing, and a fresh start
+   replaces a compaction. After the step under way rig-roll ends the turn by
+   a steer, as at the limit, writes the note and starts fresh, or compacts,
+   and sends the request again. Pi's `compact` aborts a turn under way, so it
+   is never called in one. The stage's brief then counts as not yet sent, so
+   a later turn that needs it brings it again. A Stop before the member is asked carries the
+   request out on the idle member, and nothing goes on; a Stop while it
+   answers the steer keeps the session and drops the request (`asked.go`).
+   Agent settings keep the larger meter.
 5. **Short hand-overs.** Stage briefs end by asking for a hand-over under
    about 400 words that names files and commits instead of pasting them.
 6. **Slice 2: notes feed fresh sessions.** A member's notes
@@ -1100,6 +1120,12 @@ now takes those turns (`internal/factory/aside.go`).
 - **What it may do:** read files, keep notes and add to the decisions log. It
   gets no other tools, skills or web search, and the hub refuses it every
   other call: it cannot answer a card, move a task or write to a member.
+- **No splitting:** it cannot file tasks, so its prompt leaves out how to split
+  work (4.5) and says its criteria cover all that the task asks for. Where the
+  Lead splits a task at its start (not in a team with goals), it is told to
+  answer a task of several parts that could be built at the same time with one
+  fixed line. The turn then goes to the Lead's own session. A request that is
+  one change, or says not to split it, is sized there as before.
 - **Its session:** `<factory>-lead-2`. It starts empty, with no handover note,
   when it was unused for five minutes, after a restart, or past the handover
   limit. Its Pi stops when nothing waits.
@@ -2268,8 +2294,7 @@ on the mission.
   lowest and highest number (`copies`, written with `ofs.SetScale` under its
   rules; the Lead is always one). Without them a custom member is one and a
   template keeps its own. "A lead and 10 workers" is a Lead and one member
-  with highest 10; different jobs stay separate members. In a custom team
-  with copies the Lead is told to file side-by-side work as separate tasks.
+  with highest 10; different jobs stay separate members.
   When the highest numbers and the Lead come to more than 6, Launch saves
   that sum as the new team's cap; a cap an earlier team saved in the folder
   stays, and the owner is told when that team's numbers differ from the card.
@@ -2732,7 +2757,7 @@ decision.
 **Lead and workers template (T-230).** Template `workers`, offered right
 after Starter team: a Lead and one Worker that runs as two to four copies,
 and one stage worked by the Worker, who checks its own diff. The Lead splits
-big work into tasks with files of their own, and with no Reviewer judges
+big work, as every Lead does that can run several tasks (4.5), and with no Reviewer judges
 each from the diff and the check; its shell runs commands, it has no tool
 that edits files. In the New factory chat "a lead and N workers" is this
 template with highest N (N = 1: lowest 1 too).
@@ -3011,7 +3036,8 @@ setting each, under "The Lead may do without asking" in Factory config
 
 **Guards.** Refused in plain words: the Lead stopping, fresh-starting,
 compacting or scaling itself; stopping a copy at work unless the call says
-`anyway` (fresh start and compact already wait for an idle member); fixing
+`anyway` (fresh start and compact stop nothing: on a copy at work they come
+after the step under way, and the Lead is told when one fails later); fixing
 a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
 over the owner's pin the Lead goes only with `anyway`, and the owner sees
 the line.
