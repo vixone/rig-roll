@@ -31,7 +31,7 @@ func AsideMay(tool string) bool { return slices.Contains(asideMayCall, tool) }
 func (f *Factory) IsAside(name string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.aside != nil && f.aside.Copy == name
+	return f.aside != nil && f.aside.Copy == name || f.looker != nil && f.looker.Copy == name
 }
 
 // seatAside makes the second session's member, once the roles are built.
@@ -45,7 +45,7 @@ func (f *Factory) seatAside() []*Member {
 		f.aside = &Member{f: f, Name: r.Name, Copy: r.Name + "-2", N: 1, aside: true, session: "-", status: "idle", idle: closedChan()}
 	}
 	f.aside.role, f.aside.Kind, f.aside.Index = r, r.Kind, r.Index
-	return []*Member{f.aside}
+	return []*Member{f.aside, f.seatLook(r)}
 }
 
 // asideTools is all the second session gets: it reads, and it keeps notes
@@ -210,17 +210,24 @@ func (f *Factory) lateAnswer(turn *LeadTurn) {
 // asideInfo puts what the second session is on into the Lead's info, and into
 // its status while the Lead's own session is idle. Call with f.mu held.
 func (f *Factory) asideInfo(info *MemberInfo) {
-	if !info.Lead || f.aside == nil {
+	if !info.Lead {
 		return
 	}
-	f.aside.mu.Lock()
-	working, activity := f.aside.status == "working", f.aside.activity
-	f.aside.mu.Unlock()
-	if !working || activity == "" {
+	// The sizing session first; else the retro's look (retrolook.go).
+	for _, m := range []*Member{f.aside, f.looker} {
+		if m == nil {
+			continue
+		}
+		m.mu.Lock()
+		working, activity := m.status == "working", m.activity
+		m.mu.Unlock()
+		if !working || activity == "" {
+			continue
+		}
+		info.Also = activity
+		if info.Status != "working" {
+			info.Status, info.StatusText = "working", activity
+		}
 		return
-	}
-	info.Also = activity
-	if info.Status != "working" {
-		info.Status, info.StatusText = "working", activity
 	}
 }

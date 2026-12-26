@@ -2,6 +2,7 @@ package factory
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -374,10 +375,16 @@ func (f *Factory) mergedSince(it *Item) []*Item {
 	if !ok {
 		return nil
 	}
+	return slices.DeleteFunc(f.mergedAfter(at), func(x *Item) bool { return x == it })
+}
+
+// mergedAfter is the tasks merged after at, the oldest first, those in the
+// archive too. Call with f.mu held.
+func (f *Factory) mergedAfter(at time.Time) []*Item {
 	ended := func(x *Item) time.Time { t, _ := parseAt(x.Result.Ended); return t }
 	var out []*Item
 	add := func(x *Item) {
-		if x != nil && x != it && x.Ended == EndMerged && x.Result != nil && ended(x).After(at) {
+		if x != nil && x.Ended == EndMerged && x.Result != nil && ended(x).After(at) {
 			out = append(out, x)
 		}
 	}

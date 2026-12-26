@@ -70,7 +70,7 @@ func out(rel string, dir bool) bool {
 		return true
 	}
 	if dir {
-		return len(parts) == 1 && (name == "check" || name == "tasks" || name == "work" || name == "run" || strings.HasSuffix(name, "-scratch")) ||
+		return len(parts) == 1 && (name == "check" || name == "look" || name == "tasks" || name == "work" || name == "run" || strings.HasSuffix(name, "-scratch")) ||
 			len(parts) == 2 && parts[0] == "backups" && strings.HasPrefix(name, "format-") ||
 			rel == "mocks/.impeccable/live"
 	}
