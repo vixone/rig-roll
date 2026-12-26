@@ -23,9 +23,11 @@ type SaidNumber struct {
 	Words  string  `json:"words"`
 }
 
-// PlanSaid are the numbers a goal_split takes from the goal's words.
+// PlanSaid is what a goal_split says beside its pieces: the numbers it takes
+// from the goal's words, and why a narrow split is filed (narrow.go).
 type PlanSaid struct {
 	Workers, Cap *SaidNumber
+	Reason       string
 }
 
 const saidLimit = 80 // characters of the quoted words
@@ -95,7 +97,7 @@ var (
 	workerWordsRE = regexp.MustCompile(`(?i)\b(workers?|agents?|copy|copies|builders?|at once|in parallel)\b`)
 	moneyWordsRE  = regexp.MustCompile(`(?i)\$|\b(dollars?|usd|caps?|capped|budgets?|spend|spending)\b`)
 	noCapRE       = regexp.MustCompile(`(?i)\b(no (spend(ing)? |cost |dollar )?cap\b|no (spend(ing)? |budget )limit\b|without (a |any )?(spend(ing)? )?cap\b|remove the (spend(ing)? )?cap\b|uncapped\b|unlimited (budget|spend(ing)?)\b|cap (of |at |to )?\$?0($|[^\d.,]|[.,]($|\D)))`)
-	saidNumberRE      = regexp.MustCompile(`\d+(,\d{3})*(\.\d+)?k?\b|[a-z]+`)
+	saidNumberRE  = regexp.MustCompile(`\d+(,\d{3})*(\.\d+)?k?\b|[a-z]+`)
 )
 
 var numberNames = strings.Fields("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty")

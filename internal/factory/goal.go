@@ -33,6 +33,8 @@ type Goal struct {
 	PlanNumbers
 	// Numbers are the card's lines on where the numbers come from.
 	Numbers []string `json:"numbers,omitempty"`
+	// Reason is why the Lead filed a split with a narrow place (narrow.go).
+	Reason string `json:"reason,omitempty"`
 	// FirstCap is the cap of the plan card; a cap card proposes it once more.
 	FirstCap float64 `json:"firstCap,omitempty"`
 	// The goal's end (goalend.go): fix pieces since its last passed check,
@@ -131,7 +133,8 @@ func released(it *Item) bool {
 
 // GoalSplit is the Lead's goal_split: it files all the pieces of a goal at
 // once, in place of any filed before. task may be empty: the goal of the
-// split turn the Lead is on. said are the numbers the goal's words name.
+// split turn the Lead is on. said are the numbers the goal's words name, and
+// why a split with a narrow place is filed: a first one only with a reason.
 func (f *Factory) GoalSplit(member, task string, pieces []Piece, said ...PlanSaid) (string, error) {
 	if member != f.def.Foreman {
 		return "", errors.New("Only the Lead can split a goal.")
@@ -185,13 +188,25 @@ func (f *Factory) GoalSplit(member, task string, pieces []Piece, said ...PlanSai
 	if err != nil {
 		return "", err
 	}
-	it.Goal = &Goal{Pieces: clean, PlanNumbers: n, Numbers: lines}
+	why := clip(flatWords(from.Reason), 500)
+	g := &Goal{Pieces: clean, PlanNumbers: n, Numbers: lines}
+	line, narrow := spreadLine(clean, g.Workers, why)
+	if narrow && why == "" {
+		return "", fmt.Errorf("Nothing was filed: this split has a narrow place, so most workers would stand still. %s Split %s again so that less waits: %s. If one thing really has to come first, call goal_split with the same pieces and a reason.", line, task, wider)
+	}
+	if narrow {
+		g.Reason = why
+	}
+	it.Goal = g
+	// In the chat too: a plan can start without a card.
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
 	f.saveItem(it)
 	next := "rig-roll asks about the plan when you end your turn."
 	if f.st.Config.Auto && !handedIn(it) {
 		next = "Auto mode is on, so rig-roll starts them when you end your turn."
 	}
-	return strings.Join(append([]string{fmt.Sprintf("Filed %d pieces of %s. %s", len(clean), task, next)}, lines...), " "), nil
+	reply := append([]string{fmt.Sprintf("Filed %d pieces of %s. %s", len(clean), task, next)}, lines...)
+	return strings.Join(append(reply, line), " "), nil
 }
 
 // checkSplit reads the Lead's pieces: each complete, the needs known and
@@ -341,8 +356,8 @@ A new goal starts. The owner asked:
 
 %s%s
 
-Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. Where the goal's words name a number of workers or a spending cap ("10 workers", "no cap"), give it as workers or cap: the number (0 for no cap) and the words copied exactly from the goal. rig-roll refuses words the goal does not have. Leave them out otherwise: the plan then proposes %d workers and %s. rig-roll puts the plan on a card: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes. After the call, answer in a line or two.`,
-		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, dollars(goalCap))
+Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. A narrow place is a step in which fewer than half of the workers (%d, or the number the goal names) have a piece while as many pieces as workers, or more, wait behind it; one piece that gathers everything at the end is none. Keep clear of one: %s. goal_split files a split that has one only with a reason. Where the goal's words name a number of workers or a spending cap ("10 workers", "no cap"), give it as workers or cap: the number (0 for no cap) and the words copied exactly from the goal. rig-roll refuses words the goal does not have. Leave them out otherwise: the plan then proposes %d workers and %s. rig-roll puts the plan on a card: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes. After the call, answer in a line or two.`,
+		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, wider, goalWorkers, dollars(goalCap))
 }
 
 // startGoal begins a goal: no branch, straight to the split turn. Call with
@@ -425,7 +440,8 @@ func planCard(it *Item) *Decision {
 	g := it.Goal
 	d := &Decision{Kind: "plan", Plan: &PlanNumbers{Workers: g.Workers, Cap: g.Cap}}
 	d.Question = planQuestion(it)
-	d.Evidence = slices.Clone(g.Numbers)
+	spread, _ := spreadLine(g.Pieces, g.Workers, g.Reason)
+	d.Evidence = append([]string{spread}, g.Numbers...)
 	for _, p := range g.Pieces {
 		line := fmt.Sprintf("%s · %s. %s Done when: %s Owns: %s.", p.Key, p.Title, sentence(p.What), sentence(p.Done), strings.Join(p.Files, ", "))
 		if len(p.Needs) > 0 {
