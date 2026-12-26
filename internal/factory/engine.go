@@ -79,9 +79,11 @@ type Run struct {
 	// ReadyAt is when the run last reached its merge step (clashhold.go).
 	ReadyAt string `json:"readyAt,omitempty"`
 	// ClashedAt is when the run first went back to its Builder for a
-	// clash, and HeldAt when the watchdog last saw it wait for another's
+	// clash, or did so again after HoldOver: a review ended that clash's
+	// hold. HeldAt is when the watchdog last saw it wait for another's
 	// merge (clashhold.go).
 	ClashedAt string `json:"clashedAt,omitempty"`
+	HoldOver  bool   `json:"holdOver,omitempty"`
 	HeldAt    string `json:"heldAt,omitempty"`
 	// Conflict is a merge conflict being fixed in the worktree; Fixes
 	// counts how often a merge was sent back for one in this task.
@@ -1052,6 +1054,9 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		r.Handover, r.From = reply, who
+		if m.Kind == "review" && verdict(reply) == "changes needed" {
+			f.releaseHold(it) // clashhold.go
+		}
 		if r.Conflict == nil {
 			r.keepWork(m.Kind, reply)
 			r.clearMarks()  // they judged the work before this hand-over

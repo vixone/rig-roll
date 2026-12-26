@@ -18,9 +18,13 @@ import (
 // passed by it: the clashed task waits for that one instead. The wait ends
 // when the task waited for is merged, stopped, closed, blocked, put in the
 // Backlog or waits on the owner; one for a clashed task also clashHold after
-// it first went back, and one for a ready task when that leaves its merge
-// step. Of several clashed tasks the one that clashed first goes first. The
-// order is the saved Run.ClashedAt and Run.ReadyAt, so a restart keeps it.
+// its clash, and one for a ready task when that leaves its merge step. A
+// review within clashHold that says changes needed also ends the clashed
+// task's hold; one that arrives later changes nothing. A later clash keeps
+// the first one's time, except after such a review: then it is a new one,
+// with its own time. Of several clashed tasks the one that clashed first goes
+// first. The order is the saved Run.ClashedAt, Run.HoldOver and Run.ReadyAt,
+// so a restart keeps it.
 
 // clashHold is how long a clashed task holds others back; clashNow is the
 // clock of that.
@@ -30,11 +34,36 @@ var (
 )
 
 // clashed notes that the task went back to its Builder for a clash. A later
-// clash keeps its place and does not start the time again.
+// clash keeps its place and does not start the time again, unless a review
+// ended the hold meanwhile.
 func (r *Run) clashed() {
-	if r.ClashedAt == "" {
-		r.ClashedAt = clashNow().UTC().Format(time.RFC3339Nano)
+	if r.ClashedAt == "" || r.HoldOver {
+		r.ClashedAt, r.HoldOver = clashNow().UTC().Format(time.RFC3339Nano), false
 	}
+}
+
+// releaseHold ends the hold of a clashed task that a review sends back, and
+// takes the wait off the lines of the tasks that waited for it. ClashedAt
+// stays: the task still passes none that was ready before it (goesFirst).
+// Call with f.mu held; the caller saves it.
+func (f *Factory) releaseHold(it *Item) {
+	at, ok := parseAt(it.Run.ClashedAt)
+	if !ok || it.Run.HoldOver || clashNow().Sub(at) >= clashHold {
+		return
+	}
+	it.Run.HoldOver = true
+	for _, x := range f.line() {
+		if x == it || !waitsForMerge(x.Summary) {
+			continue
+		}
+		if f.staleWait(x) {
+			f.goOnWords(x)
+		} else {
+			x.Summary = f.mergeWaitWords(x, f.mergeAhead(x))
+			f.saveItem(x)
+		}
+	}
+	f.wakeEngine()
 }
 
 // ready notes that the run reached its merge step; each time it gets there
@@ -54,7 +83,7 @@ func (f *Factory) canHold(it *Item) bool {
 // holdsOthers says whether the task holds others back now as a clashed one.
 // Call with f.mu held.
 func (f *Factory) holdsOthers(it *Item) bool {
-	if !f.canHold(it) {
+	if !f.canHold(it) || it.Run.HoldOver {
 		return false
 	}
 	at, ok := parseAt(it.Run.ClashedAt)
@@ -256,6 +285,7 @@ func (f *Factory) newerBase(it *Item, impl *ofs.Stage) bool {
 	}
 	c.Earlier, c.Files = c.allFiles(), files
 	c.Before, c.Head, c.Phase, c.Problem = before, tip, "build", ""
+	it.Run.clashed()
 	note("%s moved on while the clash was fixed, and merging the newer %s into the task's branch conflicts in %s. Sending it back to %s. This does not count as a try.", c.Target, c.Target, fileList(files), f.heldName(it, impl))
 	f.advance(it, "work", impl.Name)
 	it.Summary = "Fixing a clash with " + c.Target + " in " + fileList(files) + "."
