@@ -1096,9 +1096,10 @@ mission-vuhq.40.
    loaded. As a second guard, members also get `PI_AUTO_HANDOVER_ENABLED=0`:
    the check in .40 showed auto-handover runs in RPC mode and replaces the
    session with a random id.
-4. **On the page.** The row above a member's chat shows the context in
-   figures ("12k of 1M") beside a bar with a mark where the fresh start
-   comes, in the warm colour from 80% of the limit and red at the limit (6.3).
+4. **On the page.** The row above a member's chat shows the context of the
+   copy it names, in figures ("12k of 1M") beside a bar with a mark where the
+   fresh start comes, in the warm colour from 80% of the limit and red at the
+   limit (6.3). With *All* copies picked, or none running, it shows none.
    Two buttons stand in that row: **Compact** (RPC `compact`) and **Fresh
    start** (handover note, then a new session as in point 2). On an idle
    member they act at once. On a working one the request is kept with the
@@ -2000,14 +2001,22 @@ with their diffs, then the answers. The buttons say what they do ("Merge into
 main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
 (5.2). No key answers a card.
 
-**Chat.** One member's session in the same column. The line over it names the
-member or copy with its task, stage and time, the short model, and how full its
-context is, with a mark where the member's fresh start comes. On its right are *Compact*
-and *Fresh start* and More: Change model, How many copies (Settings, Members,
-with that seat in view; T-112), and Settings for the member. The copies stand
-as chips when two or more run. Under it, only when there is something to say:
-that no copy runs and one starts when work comes, what holds the seat, or that
-the member runs on another model. Finished steps in a row fold into one line; a
+**Chat.** One member's session in the same column. The row over it has two
+lines beside the ring: the copy's name, and under it a dot (green at work) with
+the task it is on, by id and name, which opens on a click; then the short model
+and thinking, which give way first when room is short (T-319). Without a task
+the line says it in words; with no copy running, "None runs now. One starts when
+work comes." or that the seat is off. On its right are the copy's context, with
+a mark where the member's fresh start comes, *Compact*, *Fresh start* and More:
+Change model, How many copies (Settings, Members, with that seat in view;
+T-112), and Settings for the member. With two or more copies a strip under the
+row has *All* and a number with a dot for each; a number's tooltip and label
+name the copy and its task, and a click shows only that copy's work. With *All*
+picked there is no context, *Compact* or *Fresh start*. Under 560 px those two
+buttons are only in More. A line of its own comes when a copy cannot start, in
+red, or when the member runs on another model; work that only waits says
+nothing here (Settings and the line show it).
+Finished steps in a row fold into one line; a
 step that runs or failed stays in sight. The box holds Send, Steer and Stop,
 Attach, and `@` to reach a member. A message that waits for a free copy shows
 "Send to Builder-1 now".
@@ -3190,6 +3199,25 @@ which keeps only the tool's fields. Words he types on the card that asks
 whether the members may go on talking count as his message. The tool takes no key or token: for an
 address that needs one the answer names the New factory window. Every other
 caller is refused, and these rows do not show in its settings or `team_read`.
+
+**A Lead sets up its crew (T-308).** The Lead of the team a crew was made for
+(`crewOf` in the registry), and no one else, passes the crew's name or id as
+`team` to `team_read`, `team_seat` (`set`: model, thinking, tools off, prompt
+sections, the crew Lead's too; `scale`; `bounds`) and `team_settings` (`set`:
+check, team cap, tasks at once, Scaling; `money`; `auto`; `send_to`;
+`delete_team`). It is done at once, the daily limit too, with the reason. The
+crew's activity names the Lead's team, and the crew's Lead gets a note for
+what concerns its work: all but a model, thinking or removal. Turning auto
+mode off, `send_to` and `delete_team` always raise a card in the parent team,
+whatever the parent's "may do without asking" says. Links to or from a crew
+are `team_links` as for any team (its id in `from` or `to`, no `team`), and ask
+as any link does, the parent's setting for links included. Every other action or
+field with `team` is refused (`task.hand` names a linked team), and so is any
+team that is not the caller's crew, a linked one included; a crew cannot reach
+its parent. The crew's own refusals hold, its members' Rules among them. Ids
+are used again, so a new or restored team that takes an id ends the crews of
+the team that had it before (`crewOf` becomes `removed:<id>`). An agent alone
+has none of these tools, so it cannot set up a crew of its own.
 
 **Guards.** Refused in plain words: the Lead stopping, fresh-starting,
 compacting or scaling itself; stopping a copy at work unless the call says
