@@ -56,6 +56,9 @@ type Piece struct {
 	Files []string `json:"files"`
 	Needs []string `json:"needs,omitempty"`
 	Task  string   `json:"task,omitempty"`
+	// NoCheck marks a piece that changes nothing the check could test
+	// (nocheck.go).
+	NoCheck bool `json:"noCheck,omitempty"`
 	// Fix is a piece rig-roll filed to mend the goal's end; Clash one that
 	// takes in the owner's branch (goalend.go).
 	Fix   bool `json:"fix,omitempty"`
@@ -98,7 +101,7 @@ func (f *Factory) goalSection() string {
 	if !f.def.Goals {
 		return ""
 	}
-	return "- goal_split: in this team every task is a goal, one handed over from another team too: that one goes back to them as its branch, with no merge card here. rig-roll asks you to split it: file all its pieces in one call (pieces, each with key, title, what, done, files and needs). It refuses two pieces that could run together and own the same file, and needs that go in a circle; correct the split and call it again. The owner answers one plan card, which you cannot answer. After their Yes the pieces go to free workers without a turn of yours. Stopping the goal stops its pieces. At a goal's end goal_split adds small pieces for what must still be fixed. When a piece is in trouble, rig-roll gives you a turn that says what happened: settle it in that turn with one goal_change call (retry, drop, change or add pieces).\n"
+	return "- goal_split: in this team every task is a goal, one handed over from another team too: that one goes back to them as its branch, with no merge card here. rig-roll asks you to split it: file all its pieces in one call (pieces, each with key, title, what, done, files and needs, and noCheck for one that changes nothing the check could test). It refuses two pieces that could run together and own the same file, and needs that go in a circle; correct the split and call it again. The owner answers one plan card, which you cannot answer. After their Yes the pieces go to free workers without a turn of yours. Stopping the goal stops its pieces. At a goal's end goal_split adds small pieces for what must still be fixed. When a piece is in trouble, rig-roll gives you a turn that says what happened: settle it in that turn with one goal_change call (retry, drop, change or add pieces).\n"
 }
 
 // goalMove is why a goal cannot be moved by hand to a lane, or "". Its
@@ -219,7 +222,7 @@ func checkSplit(in []Piece) ([]Piece, error) {
 // checkPiece reads one new piece, the i-th of its call: only what the Lead
 // files of it is kept.
 func checkPiece(i int, p Piece) (Piece, error) {
-	p = Piece{Key: strings.TrimSpace(p.Key), Title: strings.TrimSpace(p.Title), What: strings.TrimSpace(p.What), Done: strings.TrimSpace(p.Done), Files: p.Files, Needs: p.Needs}
+	p = Piece{Key: strings.TrimSpace(p.Key), Title: strings.TrimSpace(p.Title), What: strings.TrimSpace(p.What), Done: strings.TrimSpace(p.Done), Files: p.Files, Needs: p.Needs, NoCheck: p.NoCheck}
 	if p.Key == "" {
 		return p, fmt.Errorf("Piece %d has no key. Give each a short one, such as p1.", i+1)
 	}
@@ -340,7 +343,7 @@ A new goal starts. The owner asked:
 
 %s%s
 
-Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. A narrow place is a step in which fewer than half of the workers (%d) have a piece while as many pieces as workers, or more, wait behind it; one piece that gathers everything at the end is none. Keep clear of one: %s. goal_split files a split that has one only with a reason. rig-roll then asks the owner about the plan; no piece starts before their Yes. After the call, answer in a line or two.`,
+Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Set noCheck on a piece that changes nothing the check could test, such as notes, findings or a report: it goes onto the goal's branch without the check, so the pieces that need it start at once. Never set it on code, or on docs, prompts or templates that tests read. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. A narrow place is a step in which fewer than half of the workers (%d) have a piece while as many pieces as workers, or more, wait behind it; one piece that gathers everything at the end is none. Keep clear of one: %s. goal_split files a split that has one only with a reason. rig-roll then asks the owner about the plan; no piece starts before their Yes. After the call, answer in a line or two.`,
 		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, wider)
 }
 
@@ -428,6 +431,9 @@ func planCard(it *Item) *Decision {
 		line := fmt.Sprintf("%s · %s. %s Done when: %s Owns: %s.", p.Key, p.Title, sentence(p.What), sentence(p.Done), strings.Join(p.Files, ", "))
 		if len(p.Needs) > 0 {
 			line += " Needs: " + strings.Join(p.Needs, ", ") + "."
+		}
+		if p.NoCheck {
+			line += " Not checked by itself."
 		}
 		d.Evidence = append(d.Evidence, line)
 	}

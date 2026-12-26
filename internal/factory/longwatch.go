@@ -485,15 +485,15 @@ func (f *Factory) steerLook(id string, l *LongLook, start, words string) {
 	told := ""
 	if m != nil {
 		m.mu.Lock()
-		p := m.proc
+		p, stops := m.proc, m.stops
 		ready := p != nil && m.busy && m.current == id && m.midAsked == "" && !m.noting && !m.aside
 		m.mu.Unlock()
 		if ready {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			// A refusal means the turn ended first.
-			_, err := p.Call(ctx, map[string]any{"type": "steer", "message": lookSteerMark + "\n\n" + words +
-				"\n\nGo on with your stage with this in mind. Your last message is still the stage's hand-over, so write all of it there."})
+			_, err := m.send(ctx, p, map[string]any{"type": "steer", "message": lookSteerMark + "\n\n" + words +
+				"\n\nGo on with your stage with this in mind. Your last message is still the stage's hand-over, so write all of it there."}, stops)
 			if err == nil {
 				told = f.workerLabel(m)
 			}

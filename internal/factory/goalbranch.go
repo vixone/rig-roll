@@ -101,6 +101,10 @@ func (f *Factory) mergePiece(it, goal *Item) (bool, error) {
 	it.Summary = waitsOnto(goal.Branch)
 	f.saveItem(it)
 	w := &waitingPiece{it: it, goal: goal, gen: it.Gen, branch: it.Branch, done: make(chan struct{})}
+	if pieceOf(goal, it.ID).NoCheck && f.goneWithoutCheck(w) {
+		f.mu.Unlock()
+		return w.goOn, w.err
+	}
 	if f.isClosed() || !f.piecesOn && !f.job(f.runPieces) {
 		f.mu.Unlock()
 		return false, nil // it runs again after the restart
