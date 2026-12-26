@@ -175,6 +175,7 @@ button.sb-grp:hover{color:var(--ink)}
 .steps-live{list-style:none;margin:0;padding:9px 12px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--soft)}
 .tm-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:12px 8px 0;border-top:1px solid var(--line);color:var(--mute)}
 .tm-foot>div{display:flex;justify-content:space-between;gap:8px}
+.tm-parts{display:flex;flex-direction:column;gap:1px}.tm-parts h2{display:flex;justify-content:space-between;padding:0 8px 4px}
 .lnk{padding:0;border:0;background:transparent;color:var(--accent);font-size:inherit;text-align:left;text-decoration:none}.lnk:hover{color:var(--accent2);text-decoration:underline;text-underline-offset:2px}
 .ibtn{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;flex:none;box-sizing:border-box;border:1px solid var(--line2);border-radius:7px;background:transparent;color:var(--soft)}
 .ibtn:hover,.ibtn[aria-expanded=true]{border-color:var(--edge2);color:var(--ink)}
@@ -3163,8 +3164,8 @@ const PARTS_SHOWN = 6;
 function seatParts(mem) {
   if (!mem || mem.lead || !mem.name) return null;
   const all = lineOrder(itemsOf(mem.name)), shown = S.partsAll ? all : all.slice(0, PARTS_SHOWN), lk = memberLook(mem);
-  return h('section', { class: 'tm-parts', id: 'seat-parts', 'aria-label': mem.displayName + ': ' + lk.list, style: 'display: flex; flex-direction: column; gap: 1px' },
-    h('h2', { style: 'display: flex; justify-content: space-between; padding: 0 8px 4px' }, h('span', null, mem.displayName + ': ' + lk.list.toLowerCase()), h('span', { class: 'mono', style: 'font-size: 11px; font-weight: 400; color: var(--mute)' }, String(all.length))),
+  return h('section', { class: 'tm-parts', id: 'seat-parts', 'aria-label': mem.displayName + ': ' + lk.list },
+    h('h2', null, h('span', null, mem.displayName + ': ' + lk.list.toLowerCase()), h('span', { class: 'mono', style: 'font-size: 11px; font-weight: 400; color: var(--mute)' }, String(all.length))),
     all.length ? null : h('p', { class: 'sb-note' }, 'A part shows here when the Lead hands ' + mem.displayName + ' one.'),
     shown.map((it) => h('button', { class: 'sb-row', type: 'button', 'data-part': it.id, title: it.title + '\n' + slOf(it)[0], 'aria-current': S.mode === 'tasks' && it.id === curOpenId() ? 'page' : null, onclick: () => openItem(it.member, it.id) },
       glyph(waitsOnYou(it) ? 'wait' : it.state === 'done' ? 'done' : 'going'), h('span', { class: 'mono sb-id', style: 'width: auto' }, it.id), h('span', { class: 'ellip', style: 'flex: 1; min-width: 0' }, it.title.replace(/^\w+ for /, '')))),
