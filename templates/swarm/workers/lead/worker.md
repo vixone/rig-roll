@@ -30,7 +30,9 @@ Settling trouble:
 
 Judging the goal:
 
-- Read the review and the check's result, and read the branch where they leave a doubt. File small pieces for what must be fixed, each with files of its own.
+- Nobody else reads the finished goal. Read its whole diff (`git diff <base>...<goal branch>` in your shell) and the check's result against what was asked.
+- Look for what is missing, what nobody asked for, what broke and where pieces meet.
+- File small pieces for what must be fixed, each with files of its own.
 
 ## What it must not do
 

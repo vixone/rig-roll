@@ -372,6 +372,8 @@ type CopyInfo struct {
 	Running     bool   `json:"running"`
 	Session     string `json:"session"`
 	Asked       string `json:"asked,omitempty"` // "fresh" or "compact", still to come (asked.go)
+	// Context is this copy's own, for the row of its chat.
+	Context ContextUsage `json:"context"`
 }
 
 // StopCopy stops one idle copy of a role by hand: its Pi ends and the copy

@@ -194,11 +194,17 @@ button.sb-grp:hover{color:var(--ink)}
 .hwait{display:grid;grid-template-columns:14px 44px minmax(0,1fr) auto auto;align-items:center;gap:10px;box-sizing:border-box;width:100%;padding:10px 14px;border:0;background:transparent;text-align:left;font-size:13px}
 .hwait:hover{background:var(--hover)}
 .hwait .go{color:var(--you);font-weight:500;display:inline-flex;align-items:center;gap:5px}
-.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
-.fcard{position:relative;box-sizing:border-box;min-width:0;min-height:184px;display:flex;flex-direction:column;gap:12px;padding:15px 16px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;transition:border-color .15s ease-out}
+.wall{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
+.fcard{position:relative;box-sizing:border-box;min-width:0;min-height:184px;display:flex;flex-direction:column;gap:12px;padding:15px 16px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;transition:border-color .15s ease-out;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .fcard:hover,.fcard:focus-within{border-color:var(--edge2)}
 .fcard.you{border-color:var(--you-edge)}.fcard.you:hover,.fcard.you:focus-within{border-color:var(--you)}.fcard.err{border-color:var(--bad-edge)}
 .fcard h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.005em}
+/* A card being moved: its free place, the copy that follows the pointer, and the one picked up with M. */
+.fcard.gone{visibility:hidden}
+.fcard.lifted{position:fixed;z-index:var(--z-wire);margin:0;min-height:0;pointer-events:none;transition:none;font-family:Geist,system-ui,sans-serif;font-size:14px;line-height:1.45;color:var(--ink)}
+.fcard.lifted .kbd{visibility:hidden}
+.fcard.held,.fcard.held:focus-within{border-color:var(--accent);box-shadow:0 16px 40px var(--shade)}
+.moving,.moving *{cursor:grabbing !important}
 .fstate{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;line-height:20px}
 .fact2{margin:0;min-height:38px;font-size:13px;line-height:1.45;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .fteam{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--mute)}
@@ -241,10 +247,29 @@ button.sb-grp:hover{color:var(--ink)}
 .cbox-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px}
 .cbtn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;cursor:pointer}.cbtn:hover{background:var(--hover);color:var(--ink)}
 .cbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-/* A member's chat row: its buttons stay together, so Full screen never wraps
-   alone; on a phone "Fresh start asked" needs the room (T-284). */
-.chat-acts{display:flex;align-items:center;gap:10px}
-@media (max-width: 450px){.panel-row.own{padding-left:16px !important;padding-right:16px !important}.chat-acts{gap:4px}.chat-acts .cbtn{padding:0 6px}}
+/* A member's chat row (T-319): two lines beside the ring, then the context
+   and the buttons, which wrap together so Full screen never wraps alone; under
+   them the copies as a strip of numbers. The task's name comes first: the
+   model has no height, so when it does not fit beside the task it wraps out of
+   sight. On a phone Compact and Fresh start stand only in the menu. */
+.panel-row.own{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-sizing:border-box;min-height:60px;padding:9px 16px;border-bottom:1px solid var(--line);font-size:13px}
+.chat-id{flex:1 1 220px;min-width:0}
+.chat-id .panel-name{font-size:14px;line-height:20px;font-weight:600}
+.chat-does{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:6px;overflow:hidden;font-size:12px;line-height:18px;color:var(--mute)}
+.chat-now{display:flex;align-items:flex-start;gap:6px;min-width:0;max-width:100%}.chat-now>.chat-dot{margin-top:6px}
+.chat-says{min-width:0;overflow-wrap:anywhere}
+.chat-task{min-width:0;padding:0;border:0;background:transparent;color:var(--soft);line-height:18px;text-align:left;cursor:pointer}.chat-task:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.chat-task:focus-visible{outline-offset:-2px}
+.chat-model{height:0;white-space:nowrap}
+.chat-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--thumb)}.chat-dot.on{background:var(--ok)}
+.chat-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-left:auto;font-variant-numeric:tabular-nums}
+.chat-acts{display:flex;align-items:center;gap:2px;margin-left:auto}
+.chat-acts .ibtn{border:0}.chat-acts .ibtn:hover,.chat-acts .ibtn[aria-expanded="true"],.chat-acts .ibtn[aria-pressed="true"]{background:var(--hover)}
+.copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:7px 16px;border-bottom:1px solid var(--line)}
+.copies button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;min-width:34px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}.copies button:hover{background:var(--hover);color:var(--ink)}
+.copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
+.seat-hold{padding:8px 16px 8px 58px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
+@media (max-width: 760px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
+@media (max-width: 560px){.chat-acts .cbtn{display:none}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 .steps{border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .steps>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--mute)}.steps>summary:hover{color:var(--ink)}
@@ -986,7 +1011,7 @@ function serverSection(s, shown, groups) {
       serverButton('sv-open-' + s.id, 'Change', () => openServerForm(s))),
     s.error && s.state !== 'ok' ? line(s.error, 'var(--soft)') : null,
     s.note ? line(s.note, 'var(--you)') : null,
-    cards.length ? h('div', { class: 'wall' }, cards)
+    cards.length ? h('div', { class: 'wall', 'data-wall': s.id }, cards)
       : s.state === 'ok' && !(s.factories || []).length ? line('No factory on this server yet.', 'var(--mute)') : null);
 }
 function serverButton(id, label, fn, danger, off) { return h('button', { class: 'gbtn small' + (danger ? ' bad' : ''), type: 'button', id, disabled: off, onclick: fn }, label); }
@@ -2026,6 +2051,7 @@ function pickMember(name, copy) {
 document.addEventListener('keydown', (ev) => {
   const tag = (ev.target && ev.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (S.drag) { dragKey(ev); return; }
   if (ev.key === 'Escape') {
     if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); } // only this window, not Settings under it
     else if (S.modal === 'skill' && ev.target.id === 'sk-filter' && S.sk.filter) { ev.preventDefault(); S.sk.filter = ev.target.value = ''; render(); }
@@ -2237,11 +2263,22 @@ async function bdConfirm() {
 }
 
 // ---------- views: the hub ----------
-function homeAll() { return ((S.hub && S.hub.factories) || []); }
-function homeShown() {
-  const q = S.homeQuery.trim().toLowerCase();
-  return homeAll().filter((f) => (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0));
+// homeAll is the factories in the order the cards stand: the server's, with a
+// move being saved and the swap a drag is showing on top.
+function homeAll() {
+  let all = (S.hub && S.hub.factories) || [];
+  if (S.moved) all = inOrder(all, S.moved);
+  const d = S.drag;
+  // A card that has left the wall is neither aimed at nor swapped.
+  if (d && d.over && ![d.id, d.over].every((id) => all.some((f) => f.id === id && onWall(f)))) d.over = '';
+  return d && d.over ? swapped(all, d.id, d.over) : all;
 }
+// onWall is whether the wall shows a factory, under its filter and search.
+function onWall(f) {
+  const q = S.homeQuery.trim().toLowerCase();
+  return (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0);
+}
+function homeShown() { return homeAll().filter(onWall); }
 // HOME_SHOW are the four ways to look at the wall, each with its sign.
 const HOME_SHOW = [['all', 'All factories', null], ['waiting', 'Waiting on you', 'wait'], ['working', 'Working', 'going'], ['idle', 'Idle', 'next']];
 // homeSide is the hub page's left column: find, what the wall shows, the
@@ -2303,11 +2340,12 @@ function viewHome() {
           h('section', { 'aria-label': 'Factories' },
             h('div', { class: 'home-head' }, h('h2', null, plain ? 'Factories' : title), h('span', { class: 'n' }, plain ? String(here.length) : shown.length + ' of ' + all.length),
               plain ? null : h('button', { class: 'lnk', type: 'button', style: 'font-size: 13px', onclick: () => { S.homeFilter = 'all'; S.homeQuery = ''; render(); } }, 'Show all')),
-            h('div', { class: 'wall' }, here,
+            h('div', { class: 'wall', 'data-wall': '' }, here,
               plain ? h('button', { class: 'fnew', type: 'button', onclick: () => openNewFactory() }, icon(I.plus, 18), h('span', { style: 'font-size: 14px; font-weight: 500; color: var(--ink)' }, 'New factory'),
                 h('span', { style: 'text-align: center; max-width: 220px' }, 'Pick a template and the folder it works in.')) : null),
             S.hub && shown.length === 0 && !plain ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'No factory matches.') : null),
-          hubServers().map((s) => serverSection(s, shown, groups))))));
+          hubServers().map((s) => serverSection(s, shown, groups))))),
+    S.drag && S.drag.how === 'key' ? viewMoveHint() : null);
 }
 // Links whose factories are on the page, and links made here with a server's
 // team that is not listed now (its server is away, or the team is gone), so
@@ -2361,22 +2399,20 @@ const LINK_COLOURS = ['#93B4F0', '#B69CFF', '#6CCFBF', '#E79BC6', '#C3CC7A'];
 const CONN_ON = 'var(--accent)';
 // linkGroups gives each factory in a linked group the group's outline
 // colour: factories joined by links, either way, are one group. Groups
-// take colours in the order their first factory shows on the page.
+// take colours in the order of the links, so moving a card changes none.
 function linkGroups(ids, links) {
   const up = {};
   const top = (x) => { while (up[x] !== x) x = up[x] = up[up[x]]; return x; };
   ids.forEach((id) => { up[id] = id; });
-  links.forEach((l) => { if (l.from in up && l.to in up) up[top(l.from)] = top(l.to); });
-  const linked = new Set();
-  links.forEach((l) => { if (l.from in up && l.to in up) { linked.add(l.from); linked.add(l.to); } });
+  const here = links.filter((l) => l.from in up && l.to in up);
+  here.forEach((l) => { up[top(l.from)] = top(l.to); });
   const colourOf = {}, out = {};
   let n = 0;
-  ids.forEach((id) => {
-    if (!linked.has(id)) return;
-    const g = top(id);
+  here.forEach((l) => {
+    const g = top(l.from);
     if (!(g in colourOf)) colourOf[g] = LINK_COLOURS[n++ % LINK_COLOURS.length];
-    out[id] = colourOf[g];
   });
+  ids.forEach((id) => { if (top(id) in colourOf) out[id] = colourOf[top(id)]; });
   return out;
 }
 // pg turns a place on the screen into the page's own pixels: the page is
@@ -2653,8 +2689,14 @@ function factoryCard(f, i, groups) {
   // A server's team that cannot be reached keeps what was last heard of it.
   const away = f.server && f.server.state !== 'ok' ? serverState(f.server) : '';
   const word = away ? 'Not reached' : f.error ? 'Cannot start' : st[0], sign = away || f.error ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
-  return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : ''), role: 'button', tabindex: '0', 'data-card': f.id, 'aria-label': f.name + ', ' + word, onclick: open,
-    onkeydown: (ev) => { if (ev.target.getAttribute('data-card') === f.id && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(); } },
+  const moved = S.drag && S.drag.id === f.id ? (S.drag.how === 'key' ? ' held' : ' gone') : '';
+  return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : '') + moved, role: 'button', tabindex: '0', id: 'card-' + f.id, 'data-card': f.id, 'aria-label': f.name + ', ' + word, 'aria-keyshortcuts': 'M', onclick: open,
+    onpointerdown: (ev) => cardDown(ev, f.id),
+    onkeydown: (ev) => {
+      if (S.drag || ev.target.getAttribute('data-card') !== f.id) return;
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); }
+      else if ((ev.key === 'm' || ev.key === 'M') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); keyPick(f.id); }
+    },
     style: colour ? 'box-shadow: 0 0 0 1.5px ' + colour + '80' : null },
     connector(f, colour),
     h('div', { style: 'display: flex; align-items: flex-start; gap: 10px' },
@@ -2672,6 +2714,243 @@ function factoryCard(f, i, groups) {
       f.server ? null : h('button', { class: 'gbtn tiny', type: 'button', id: 'crew-card-' + f.id, 'aria-label': 'Make a crew for ' + f.name, title: 'Make a second team that takes work from this one', onclick: () => openCrew(f.id, 'crew-card-' + f.id) }, 'Make a crew'),
       // The nearest handler takes a click, so this never opens the card.
       h('button', { class: 'no sb-icon', id: 'rm-card-' + f.id, 'aria-label': 'Remove ' + f.name, title: 'Remove this factory', onclick: () => openRemove(f, 'rm-card-' + f.id) }, icon(I.trash, 14)))));
+}
+
+// ---------- moving a card: two cards of a section swap places ----------
+// S.drag is the card being moved: its id, its section ('' for this computer,
+// else the server's id), the section's places (read again only when something
+// else changes the wall), and the card it is over. S.moved is the new order while it is saved. A
+// redraw keeps both, so nothing a team reports drops a drag.
+function swapped(list, a, b) {
+  const i = list.findIndex((f) => f.id === a), j = list.findIndex((f) => f.id === b);
+  if (i < 0 || j < 0) return list;
+  const out = list.slice(); out[i] = list[j]; out[j] = list[i];
+  return out;
+}
+// inOrder sorts by a saved order of ids; a factory not in it stays after them.
+function inOrder(list, ids) { const at = (f) => { const i = ids.indexOf(f.id); return i < 0 ? ids.length : i; }; return list.slice().sort((a, b) => at(a) - at(b)); }
+function stillness() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function wallOf(section) { return document.querySelector('[data-wall="' + CSS.escape(section) + '"]'); }
+function cardAt(id) { return document.querySelector('[data-wall] [data-card="' + CSS.escape(id) + '"]'); }
+function focusCard(id) { const el = cardAt(id); if (el) el.focus(); }
+function moveable() { return !S.drag && !S.moved && !S.wire && !S.tag; }
+// reorder draws a new order and lets each card that changed place slide there.
+function reorder(change) {
+  const cards = () => Array.from(document.querySelectorAll('[data-wall] [data-card]'));
+  const was = new Map(cards().map((el) => [el.getAttribute('data-card'), el.getBoundingClientRect()]));
+  change();
+  draw();
+  if (stillness()) return;
+  const all = cards();
+  all.forEach((el) => el.getAnimations().forEach((a) => a.cancel())); // a redraw gives an element another card
+  all.forEach((el) => {
+    const a = was.get(el.getAttribute('data-card')), b = el.getBoundingClientRect();
+    if (a && (a.left !== b.left || a.top !== b.top)) el.animate([{ transform: 'translate(' + pg(a.left - b.left) + 'px, ' + pg(a.top - b.top) + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
+  });
+}
+// standing is where a section's cards stand now; a slide leaves offsets alone.
+function standing(section) {
+  const wall = wallOf(section);
+  return wall ? Array.from(wall.querySelectorAll('[data-card]')).map((el) => ({ id: el.getAttribute('data-card'), x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })) : [];
+}
+// readPlaces notes each place under the card that holds it when no swap is
+// shown. The pointer is tested against these, never against cards on the move.
+function readPlaces() {
+  const d = S.drag, now = standing(d.section);
+  d.seen = JSON.stringify(now);
+  d.slots = now.map((s) => d.over && (s.id === d.id || s.id === d.over) ? Object.assign(s, { id: s.id === d.id ? d.over : d.id }) : s);
+}
+// sync draws what a team has just reported and, when that changed the wall,
+// reads the places again.
+function sync() {
+  if (queued) draw();
+  if (S.drag && S.drag.seen !== JSON.stringify(standing(S.drag.section))) readPlaces();
+}
+function pickUp(id, how) {
+  const card = cardAt(id), wall = card && card.closest('[data-wall]');
+  if (!wall) return null;
+  S.linkPop = null;
+  S.drag = { id, how, section: wall.getAttribute('data-wall'), over: '' };
+  readPlaces();
+  return S.drag;
+}
+function aimAt(over) {
+  const d = S.drag;
+  // A held card that has left the wall has no place to give.
+  if (over === d.id || !cardAt(d.id)) over = '';
+  if (over === d.over) return;
+  reorder(() => { d.over = over; });
+  d.seen = JSON.stringify(standing(d.section)); // our own swap changes no place
+}
+// floating is the card that follows the pointer: a copy outside the page, so
+// that a redraw never touches it.
+function floating(card, r) {
+  const c = card.cloneNode(true);
+  [c].concat(Array.from(c.querySelectorAll('*'))).forEach((el) => Array.from(el.attributes).forEach((a) => { if (/^(id|role|tabindex|data-.*)$/.test(a.name)) el.removeAttribute(a.name); }));
+  c.setAttribute('aria-hidden', 'true'); c.setAttribute('inert', '');
+  c.classList.add('lifted');
+  Object.assign(c.style, { left: pg(r.left) + 'px', top: pg(r.top) + 'px', width: pg(r.width) + 'px', height: pg(r.height) + 'px' });
+  // A linked team's outline stays, with the shadow under it.
+  c.style.boxShadow = (c.style.boxShadow ? c.style.boxShadow + ', ' : '') + '0 16px 40px var(--shade)';
+  document.body.appendChild(c);
+  return c;
+}
+// The click that ends a drag is not a click on what is under it.
+function swallowClick() {
+  const swallow = (c) => { c.stopPropagation(); c.preventDefault(); };
+  addEventListener('click', swallow, true);
+  setTimeout(() => removeEventListener('click', swallow, true), 0);
+}
+// cardDown starts a drag: a mouse or pen lifts the card once it has moved, a
+// finger after a long press, so that a swipe still scrolls.
+function cardDown(ev, id) {
+  if (ev.button !== 0 || !moveable() || ev.target.closest('button')) return;
+  const node = ev.target, touch = ev.pointerType === 'touch', x0 = ev.clientX, y0 = ev.clientY;
+  let x = x0, y = y0, d = null, roamed = false, timer = 0;
+  const mine = () => S.drag === d && !d.landing;
+  const follow = () => {
+    d.clone.style.transform = 'translate(' + pg(x - x0) + 'px, ' + pg(y - y0) + 'px)';
+    sync();
+    const wall = wallOf(d.section);
+    if (!mine() || !wall) return;
+    const w = wall.getBoundingClientRect(), px = pg(x - w.left), py = pg(y - w.top);
+    const at = d.slots.find((s) => px >= s.x && px < s.x + s.w && py >= s.y && py < s.y + s.h);
+    aimAt(at ? at.id : '');
+  };
+  // Each frame: near the top or the bottom the page scrolls under the card,
+  // and a redraw may have moved the wall.
+  const roll = () => {
+    if (!mine()) return;
+    requestAnimationFrame(roll);
+    if (!roamed) return;
+    const home = document.querySelector('.home'), own = home && home.scrollHeight > home.clientHeight + 1;
+    const r = own ? home.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    const by = y < r.top + 56 ? -10 : y > r.bottom - 56 ? 10 : 0;
+    if (by && own) home.scrollTop += by; else if (by) scrollBy(0, by);
+    follow();
+  };
+  const lift = () => {
+    const card = cardAt(id);
+    if (!card || !moveable() || !pickUp(id, touch ? 'touch' : 'mouse')) { off(); return; }
+    d = S.drag;
+    if (card.contains(document.activeElement)) document.activeElement.blur();
+    getSelection().removeAllRanges();
+    const r = card.getBoundingClientRect();
+    d.left = pg(r.left); d.top = pg(r.top);
+    d.clone = floating(card, r);
+    document.body.classList.add('moving');
+    draw();
+    requestAnimationFrame(roll);
+  };
+  const move = (e) => {
+    if (e.pointerId !== ev.pointerId) return;
+    x = e.clientX; y = e.clientY;
+    const far = Math.abs(x - x0) + Math.abs(y - y0) >= 6;
+    if (!d) {
+      if (!far) return;
+      if (touch) { off(); return; } // a swipe: the page scrolls
+      lift();
+      if (!d) return;
+    }
+    if (!mine()) return;
+    e.preventDefault();
+    roamed = roamed || far;
+    follow();
+  };
+  const up = (e) => {
+    if (e.type !== 'blur' && e.pointerId !== ev.pointerId) return;
+    off();
+    if (!d) return; // a click
+    swallowClick();
+    if (!mine()) return; // Escape put it back
+    if (e.type === 'pointerup' && roamed) { x = e.clientX; y = e.clientY; follow(); }
+    dragEnd(e.type === 'pointerup');
+  };
+  const menu = (e) => e.preventDefault();
+  const on = [['pointermove', move], ['pointerup', up], ['pointercancel', up], ['blur', up], ['contextmenu', menu]];
+  const off = () => { clearTimeout(timer); on.forEach(([t, fun]) => removeEventListener(t, fun)); };
+  on.forEach(([t, fun]) => addEventListener(t, fun));
+  if (!touch) return;
+  // On the touched node too: a redraw can take it off the page, and then the
+  // document no longer hears it.
+  const hold = (e) => {
+    if (d && e.cancelable) e.preventDefault(); // no scroll, and no click after
+    if (e.type !== 'touchmove') ['touchmove', 'touchend', 'touchcancel'].forEach((t) => node.removeEventListener(t, hold));
+  };
+  ['touchmove', 'touchend', 'touchcancel'].forEach((t) => node.addEventListener(t, hold, { passive: false }));
+  timer = setTimeout(lift, 400);
+}
+// Registered from the start: a browser may not let a later one stop a scroll.
+document.addEventListener('touchmove', (e) => { if (S.drag && S.drag.how === 'touch' && e.cancelable) e.preventDefault(); }, { passive: false });
+// dragEnd puts the card down: in the place of the card it is over, or back.
+function dragEnd(keep) {
+  const d = S.drag;
+  if (!d || d.landing) return;
+  d.landing = true;
+  homeAll(); // it forgets a card that has left the wall
+  const over = keep ? d.over : '';
+  if (over) { S.moved = homeAll().map((f) => f.id); d.over = ''; draw(); } else reorder(() => { d.over = ''; });
+  const done = () => {
+    if (S.drag !== d) return;
+    dropDrag();
+    draw();
+    if (d.how === 'key') focusCard(d.id);
+    if (over) saveMove(d.id, over);
+  };
+  const card = cardAt(d.id), wall = wallOf(d.section);
+  if (!d.clone || !card || !wall || stillness()) return done();
+  const w = wall.getBoundingClientRect(); // offsets leave out a slide under way
+  const to = 'translate(' + (pg(w.left) + card.offsetLeft - d.left) + 'px, ' + (pg(w.top) + card.offsetTop - d.top) + 'px)';
+  const glide = d.clone.animate([{ transform: d.clone.style.transform || 'none' }, { transform: to }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+  glide.onfinish = glide.oncancel = done;
+}
+function dropDrag() {
+  if (S.drag.clone) { S.drag.clone.remove(); document.body.classList.remove('moving'); }
+  S.drag = null;
+}
+async function saveMove(a, b) {
+  try {
+    await api('POST', '/api/factories/swap', { a, b });
+    await loadHub();
+    S.moved = null; render();
+  } catch (e) {
+    const card = cardAt(a), had = !!card && document.activeElement === card;
+    reorder(() => { S.moved = null; });
+    if (had) focusCard(a);
+    toast('The new places could not be saved: ' + e.message);
+  }
+}
+// By keyboard: M picks the focused card up, the arrows choose the card to
+// swap with, Enter places it.
+function keyPick(id) { if (moveable() && pickUp(id, 'key')) { draw(); focusCard(id); } }
+function dragKey(ev) {
+  const d = S.drag;
+  if (ev.key === 'Escape') { ev.preventDefault(); dragEnd(false); return; }
+  if (d.how !== 'key' || d.landing) return; // the other keys wait until the card is down
+  sync();
+  if (S.drag !== d) return;
+  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dragEnd(true); return; }
+  if (ev.key === 'Tab') ev.preventDefault();
+  if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(ev.key)) return;
+  ev.preventDefault();
+  const i = d.slots.findIndex((s) => s.id === (d.over || d.id)), at = d.slots[i];
+  if (!at) return; // the held card has left the wall
+  const column = d.slots.filter((s) => Math.abs(s.x - at.x) < 2);
+  const to = ev.key === 'ArrowRight' ? d.slots[i + 1] : ev.key === 'ArrowLeft' ? d.slots[i - 1]
+    : ev.key === 'ArrowDown' ? column.find((s) => s.y > at.y) : column.filter((s) => s.y < at.y).pop();
+  if (to) { aimAt(to.id); focusCard(d.id); }
+}
+document.addEventListener('pointerdown', () => {
+  if (!S.drag || S.drag.how !== 'key') return;
+  // The card under the pointer is about to move back: the press is no click on it.
+  if (S.drag.over) addEventListener('pointerup', swallowClick, { capture: true, once: true });
+  dragEnd(false);
+}, true);
+addEventListener('blur', () => { if (S.drag && S.drag.how === 'key') dragEnd(false); });
+function viewMoveHint() {
+  const d = S.drag;
+  return h('div', { role: 'status', style: 'position: fixed; z-index: var(--z-hint); left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--you-edge); background: var(--pop); font-size: 13px; color: var(--ink); box-shadow: 0 8px 24px var(--shade)' },
+    'Moving ' + factoryName(d.id) + (d.over ? ': Enter swaps it with ' + factoryName(d.over) : ': choose the card to swap places with, using the arrow keys') + '. Escape cancels.');
 }
 
 // ---------- removing a factory ----------
@@ -3572,39 +3851,79 @@ function chatState(mem, cp, now, here) {
   if (st === 'working') return cp || !mem.working ? 'working' : mem.working + ' working';
   return st === 'ended' ? 'ended' : 'idle';
 }
-// panelWho is the one row about who a chat is with: the ring, the copy, its
-// state, the model and the context, then More (⋯). It is the same row on
-// the Board (the panel's second row, about the copy on the task, else the
-// seat's only one) and, with own, over a member's own chat, which has the
-// room for the context's bar, Compact and Fresh start. Full screen stands
-// last. In a narrow row the model is cut first, then the name and the
-// state; the context never is.
+// panelWho is the one row about who a chat is with. On the Board it is the
+// panel's second row: the ring, the copy on the task (else the seat's only
+// one), its state, the model and the context, More (⋯) and Full screen; in a
+// narrow row the model is cut first, then the name and the state, never the
+// context. With own it stands over a member's own chat (chatHead).
 function panelWho(mem, lk, now, own) {
-  const only = (mem.copies || []).length === 1 ? mem.copies[0] : null;
-  const cp = own ? chatCopy(mem) : panelCopy(mem, S.boardOpen) || only, name = cp ? cp.displayName : mem.displayName;
-  const state = chatState(mem, cp, now, own ? '' : S.boardOpen), pad = own ? own.pad : '16px';
-  const busy = cp ? cp.status === 'working' : mem.status === 'working';
-  const c = mem.context || {}, col = ctxColor(mem);
-  const ctx = c.window && !own ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
-  const model = panelModel(mem.model) + (own && mem.thinking && mem.thinking !== 'off' ? ' · thinking ' + mem.thinking : '');
   // More and Full screen end the row.
   const end = [
     moreButton('More'),
     fullButton(!!own),
   ];
-  return h('div', { class: 'panel-row' + (own ? ' own' : ''), 'data-row': 'who', style: 'position: relative; display: flex; align-items: center;' + (own ? ' flex-wrap: wrap;' : '') + ' gap: 6px 10px; padding: 8px ' + (own ? '24px' : pad) + '; border-bottom: 1px solid var(--line); font-size: 13px' },
-    seatRing(mem, cp ? cp.name : '', own ? 24 : 20),
+  if (own) return chatHead(mem, own, end);
+  const only = (mem.copies || []).length === 1 ? mem.copies[0] : null;
+  const cp = panelCopy(mem, S.boardOpen) || only, name = cp ? cp.displayName : mem.displayName;
+  const state = chatState(mem, cp, now, S.boardOpen);
+  const busy = cp ? cp.status === 'working' : mem.status === 'working';
+  const c = mem.context || {}, col = ctxColor(mem);
+  const ctx = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
+  const model = panelModel(mem.model);
+  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px' },
+    seatRing(mem, cp ? cp.name : '', 20),
     h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
     state ? h('span', { class: 'panel-state ellip', title: state, style: 'flex: 0 1 auto; min-width: 0; color: ' + (busy ? 'var(--ok)' : 'var(--mute)') }, state) : null,
-    own ? [h('span', { class: 'panel-model mono ellip', title: shortModel(mem.model), style: 'flex: 1000 1 150px; max-width: max-content; min-width: 0; font-size: 12px; color: var(--mute)' }, model), ctxMeter(mem), h('span', { style: 'flex: 1' }),
-      h('span', { class: 'chat-acts' }, h('span', { style: 'display: flex; gap: 2px' }, ctxActs(mem, own, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label))), end)]
-      : h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: var(--dim)' },
-        // The separator is inside the model's box, so it goes away with the model.
-        h('span', { class: 'panel-model', style: 'flex: 1 1 0; width: 0; min-width: 0; overflow: hidden' },
-          h('span', { class: 'ellip', style: 'display: block; text-align: right' + (ctx ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
-        ctx ? h('span', { style: 'flex: none' }, h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx)) : null),
-    own ? null : end,
+    h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: var(--dim)' },
+      // The separator is inside the model's box, so it goes away with the model.
+      h('span', { class: 'panel-model', style: 'flex: 1 1 0; width: 0; min-width: 0; overflow: hidden' },
+        h('span', { class: 'ellip', style: 'display: block; text-align: right' + (ctx ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
+      ctx ? h('span', { style: 'flex: none' }, h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx)) : null),
+    end,
     S.moreOpen ? moreMenu(mem, cp, own) : null);
+}
+// chatHead is the row over a member's own chat (T-319): the copy's name, under
+// it what it does, then that copy's context, Compact and Fresh start. With All
+// picked, or none running, there is no copy to show those for.
+function chatHead(mem, own, end) {
+  const cs = mem.copies || [], cp = chatCopy(mem), several = cs.length > 1;
+  // A server older than this page sends no context for a copy; an only copy's is the member's.
+  const mine = cp ? Object.assign({}, mem, { context: cp.context || (several ? null : mem.context) }) : mem;
+  const name = !several ? mem.displayName : cp ? cp.displayName : 'All ' + cs.length + ' ' + mem.displayName.replace(/s$/i, '') + 's';
+  const model = panelModel(mem.model) + (mem.thinking && mem.thinking !== 'off' ? ', thinking ' + mem.thinking : '');
+  return h('div', { class: 'panel-row own', 'data-row': 'who' },
+    seatRing(mem, cp ? cp.name : '', 30),
+    h('div', { class: 'chat-id' },
+      h('div', { class: 'panel-name ellip', title: name }, name),
+      h('div', { class: 'chat-does' }, h('span', { class: 'chat-now' }, chatDoes(mem, cp)), h('span', { class: 'chat-model', title: shortModel(mem.model) }, '· ' + model))),
+    h('span', { class: 'chat-end' },
+      cp ? ctxMeter(mine) : null,
+      h('span', { class: 'chat-acts' },
+        cp ? ctxActs(mem, own, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label)) : null,
+        end)),
+    S.moreOpen ? moreMenu(mine, cp, own) : null);
+}
+// chatDoes is the second line of that row: a dot, green at work, then the
+// copy's task, which opens on a click, or words for where there is none.
+function chatDoes(mem, cp) {
+  const cs = mem.copies || [], dot = (on) => h('span', { class: 'chat-dot' + (on ? ' on' : ''), 'aria-hidden': 'true' });
+  const says = (on, text) => [dot(on), h('span', { class: 'chat-says' }, text)];
+  if (!cs.length && !mem.lead) return says(false, isOff(mem) ? offText(mem) + '. No work goes to this seat.' : 'None runs now. One starts when work comes.');
+  if (!cp && cs.length > 1) {
+    const busy = cs.filter((c) => c.status === 'working').length;
+    return says(busy > 0, busy + ' at work' + (cs.length > busy ? ', ' + (cs.length - busy) + ' idle' : '') + '. Everything they do, in one chat.');
+  }
+  const st = (cp || mem).status;
+  if (cp && cp.task) {
+    const task = copyTask(cp);
+    return [dot(st === 'working'), h('button', { class: 'chat-task ellip', id: 'chat-task', type: 'button', title: 'Open ' + task, onclick: () => showItem(cp.task) }, task)];
+  }
+  return says(st === 'working', st === 'working' || st === 'ended' ? st : cs.length > 1 ? 'Idle, ready for the next task' : 'idle');
+}
+// copyTask is a copy's task by its id and name: "T-2 Web hunt".
+function copyTask(c) {
+  const it = ((S.fac && S.fac.items) || []).find((x) => x.id === c.task) || boardTask(c.task);
+  return it ? c.task + ' ' + it.title : c.task;
 }
 // ctxActs are Compact and Fresh start, for the More menu and ctxRow. They
 // act on cp, the copy the row names (null: the member), also while it works:
@@ -3622,7 +3941,7 @@ function ctxActs(mem, own, cp) {
 }
 // moreEntries are the More menu's entries, in order; '-' is a divider. own is a member's own chat (panelWho): no Show in
 // Tasks there, but How many copies, which opens the seat's scale control in
-// Settings, Members.
+// Settings, Members; with no copy picked there is no Compact or Fresh start.
 function moreEntries(mem, own, cp) {
   const c = mem.context || {}, at = mem.handoverTokens || 0;
   const [compact, freshStart] = ctxActs(mem, own, cp);
@@ -3631,9 +3950,9 @@ function moreEntries(mem, own, cp) {
   return [
     own ? null : { label: 'Open the task', act: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); } },
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
-    '-',
-    Object.assign(compact, { small: [used, fresh].filter(Boolean).join(' · ') }),
-    freshStart,
+    own && !cp ? null : '-',
+    own && !cp ? null : Object.assign(compact, { small: [used, fresh].filter(Boolean).join(' · ') }),
+    own && !cp ? null : freshStart,
     '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
@@ -4210,28 +4529,24 @@ function removeSeatText(m) {
     (m.nearOf ? 'Its notes are added to ' + m.nearOf + "'s notes. " : 'Its notes are kept in the retired folder. ') +
     'Its files move to .rig-roll/retired/' + m.name + '/ and are kept; the Lead can bring the seat back when you ask.';
 }
-// One copy's chip: "Builder-2 · T-31 build", or its state when it has no
-// task. A copy rig-roll started is ready even before its Pi runs (Pi starts
-// with its first task), so it never says "not started" beside the log's
-// "Started Builder-2".
-function copyChip(c) {
-  return c.displayName + ' · ' + (c.task ? c.task + (c.stage ? ' ' + c.stage : '') : (c.status === 'working' ? 'working' : c.running ? 'idle' : 'ready, no task yet'));
-}
-// The row under a member's own row, only when it has something to say: with
-// several copies each is a chip, and choosing one shows only what that copy
-// did; with none, that one starts when work comes; and while work is held
-// for the seat, one short line says why. How many copies run is in the More
-// menu (T-169).
-function copyChips(mem, pad) {
+// copyStrip is the copies as plain numbers under the row, when two or more
+// run: All and one for each, with a dot for at work; a click shows only that
+// copy's work. How many run is in the More menu (T-169).
+function copyStrip(mem) {
   const cs = mem.copies || [];
-  if (mem.lead || (cs.length === 1 && !mem.hold)) return null;
+  if (mem.lead || cs.length < 2) return null;
   const sel = (chatCopy(mem) || {}).name || '';
-  const chip = (name, text) => h('button', { class: 'hv', 'aria-pressed': String(sel === name), onclick: () => { S.copySel[mem.name] = name; render(); },
-    style: 'height: 28px; padding: 0 9px; border-radius: 6px; border: 1px solid ' + (sel === name ? 'var(--edge2)' : 'var(--line)') + '; background: ' + (sel === name ? 'var(--lit)' : 'transparent') + '; font-size: 12px; color: ' + (sel === name ? 'var(--ink)' : 'var(--soft)') + '; white-space: nowrap' }, text);
-  return h('div', { class: 'copies', 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; flex-direction: column; gap: 4px; padding: 7px ' + pad + '; border-bottom: 1px solid var(--line)' },
-    cs.length > 1 ? h('div', { class: 'copies-row', style: 'display: flex; gap: 6px; flex-wrap: wrap; align-items: center' }, chip('', 'All copies'), cs.map((c) => chip(c.name, copyChip(c)))) : null,
-    cs.length === 0 ? h('span', { class: 'no-copy', style: 'font-size: 12px; color: var(--mute)' }, isOff(mem) ? offText(mem) + '. No work goes to this seat.' : 'No copy runs now. One starts when work comes for ' + mem.displayName + '.') : null,
-    mem.hold ? h('div', { class: 'seat-hold', role: 'status', style: 'font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; color: ' + (mem.hold.kind === 'failing' ? 'var(--bad)' : 'var(--you)') }, mem.hold.wait) : null);
+  const pick = (name, says, kids) => h('button', { type: 'button', id: 'copy-' + (name || 'all'), 'aria-pressed': String(sel === name), title: says, 'aria-label': says,
+    onclick: () => { S.copySel[mem.name] = name; render(); } }, kids);
+  return h('div', { class: 'copies', role: 'group', 'aria-label': 'Copies of ' + mem.displayName },
+    pick('', 'All copies', 'All'),
+    cs.map((c) => pick(c.name, c.displayName + ': ' + (c.task ? copyTask(c) : c.status === 'working' ? 'working' : 'idle'),
+      [h('span', { class: 'chat-dot' + (c.status === 'working' ? ' on' : ''), 'aria-hidden': 'true' }), (/-(\d+)$/.exec(c.name) || [0, c.displayName])[1]])));
+}
+// holdLine is the one extra line of a member's chat: a copy cannot start.
+// Work that only waits shows in Settings and in the line, not here.
+function holdLine(mem) {
+  return mem.hold && mem.hold.kind === 'failing' ? h('div', { class: 'seat-hold', role: 'status' }, mem.hold.wait) : null;
 }
 // openSeatCopies opens Settings, Members with a seat's Copies window open,
 // its row in view and its first field focused (after the list has loaded).
@@ -4462,10 +4777,10 @@ function ctxMeter(mem) {
   const figures = c.window ? k(c.tokens) + ' of ' + k(c.window) : 'No context figures yet';
   const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '') : figures;
   return h('span', { class: 'ctx-meter', style: 'display: inline-flex; align-items: center; gap: 8px; flex: none' },
-    h('span', { role: 'img', 'aria-label': label, title: label, class: 'bul', style: 'width: 64px; overflow: visible' },
+    h('span', { role: 'img', 'aria-label': label, title: label, class: 'bul', style: 'width: 56px; overflow: visible' },
       h('i', { style: 'width: ' + (c.window ? Math.min(100, c.percent || 0) : 0) + '%; background: ' + col }),
       c.window && at ? h('span', { style: 'position: absolute; top: -2px; bottom: -2px; width: 2px; left: ' + Math.min(100, at / c.window * 100) + '%; background: var(--thumb)' }) : null),
-    h('span', { class: 'mono panel-ctx', style: 'font-size: 12px; color: ' + (col === 'var(--soft)' ? 'var(--mute)' : col) }, figures));
+    h('span', { class: 'panel-ctx', style: 'font-size: 12px; color: ' + (col === 'var(--soft)' ? 'var(--mute)' : col) }, figures));
 }
 // memberAction runs compact or fresh for a member, or for one copy by its
 // own name (builder-2); a member's name alone means its first copy.
@@ -4477,7 +4792,7 @@ async function memberAction(name, what, busyText) {
 }
 // chatPane is a member's live chat, under one row that says who it is with
 // (panelWho): full is the Chat view, one centred column; board is the
-// Board's task panel, whose own two rows stand above it, so no row or chips
+// Board's task panel, whose own two rows stand above it, so no row or strip
 // here, and the feed shows only the copy on the task.
 function chatPane(mem, lk, full, board) {
   const pad = full ? 'max(16px, calc(50% - 360px))' : '16px';
@@ -4494,7 +4809,8 @@ function chatPane(mem, lk, full, board) {
     board ? null : panelWho(mem, lk, Date.now(), { pad: '16px', full }),
     board ? null : alsoLine(mem, pad),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid var(--line); background: var(--you-tint); font-size: 12px; color: var(--you)' }, mem.runsOn) : null,
-    board ? null : copyChips(mem, '24px'),
+    board ? null : holdLine(mem),
+    board ? null : copyStrip(mem),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 22px ' + pad + '; display: flex; flex-direction: column; gap: ' + (full ? 18 : 14) + 'px; min-height: 160px' },
       f.length > tail.length ? h('p', { style: 'margin: 0; font-size: 12px; color: var(--mute)' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
       tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: var(--mute)' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
@@ -4645,7 +4961,8 @@ function viewCrew() {
           p.folder ? para('rig-roll clones the project into ' + homePath(p.folder) + ', from the branch ' + p.branch + ' as last committed. Changes not committed are not in the clone, and neither are files git ignores.') : null,
           para('The crew has a daily limit of its own: ' + money((tpl && tpl.limit) || p.limit) + '. ' + (tpl && tpl.limit ? tpl.limitWhy + ' ' : '') + 'You can change it in the crew\'s settings.'),
           para('Both teams use the same model sign-in, so together they reach its usage limit sooner.'),
-          para('Before each hand-over a card asks you.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
+          para('The crew runs on auto mode: it goes on without asking, except when really blocked. You can switch that off on the crew\'s page.'),
+          para('Work goes to the crew without a card. You can switch Ask me first on for the link, on All factories.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
       cw.busy ? h('p', { role: 'status', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft)' }, 'Cloning the project and making the crew. A large repository can take some minutes.') : null,
       cw.error ? h('p', { id: 'cw-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; font-size: 13px; line-height: 1.5; color: var(--bad); white-space: pre-wrap; overflow-wrap: anywhere' }, cw.error) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
@@ -4688,6 +5005,7 @@ function seatPreview(req, of) {
       h('div', { style: 'flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere' },
         h('span', { style: 'color: var(--soft)' }, s.words),
         s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, s.model) : null))),
+    r.auto ? h('p', { id: 'nf-auto', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, 'Auto mode is on: the team goes on without asking, except when really blocked. You can switch it off on the team\'s page.') : null,
     r.limit ? h('p', { id: 'nf-limit', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, 'Daily limit: ' + money(r.limit) + '. ' + r.limitWhy) : null);
   // A research team cannot be launched until web search is installed.
   return r.web && !r.web.ready ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' }, nfWebBox(r.web), models) : models;
@@ -7249,6 +7567,7 @@ function keyRows() {
     [',', 'Settings'],
     ['G then H', 'Back to all factories'],
     ['N', 'New factory, on All factories'],
+    ['M', 'On All factories, on a chosen card: move it; the arrow keys pick the card to swap with, Enter places it'],
     ['?', 'Show this list of keys'],
     ['Esc', 'Close whatever is open'],
   ];
@@ -7298,6 +7617,7 @@ let queued = false;
 function render() { if (queued) return; queued = true; requestAnimationFrame(draw); }
 function draw() {
   queued = false;
+  if (S.drag && S.view !== 'home') dropDrag(); // the wall is gone, and the move with it
   // Settings may have gone to another member; the task behind it stays.
   if (!S.settings && S.setBack) { if (S.mode === 'tasks' && S.m !== S.setBack) { S.m = S.setBack; syncAddress(); } S.setBack = ''; }
   const feedEl = document.getElementById('feed');
