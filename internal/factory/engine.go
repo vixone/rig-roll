@@ -137,6 +137,8 @@ type Run struct {
 	// See together.go.
 	Together []string `json:"together,omitempty"`
 	Solo     string   `json:"solo,omitempty"`
+	// Lacked is the base merged in at the merge step (merged.go).
+	Lacked *Lacked `json:"lacked,omitempty"`
 	// GoneTold is the stage the task has said is no longer in the team
 	// (gone.go).
 	GoneTold string `json:"goneTold,omitempty"`
@@ -1586,9 +1588,22 @@ func (f *Factory) step(id string) (bool, error) {
 				f.changed()
 				return goOn, nil
 			}
+			// The check before the card runs on the newest base, whichever
+			// files it changed (merged.go).
+			if f.st.Config.Check != "" && f.syncBase(it, "merge") {
+				f.saveItem(it)
+				f.mu.Unlock()
+				return true, nil
+			}
 		}
 		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
+		var newest string // the base's commit the check is to hold
+		var lacked *Lacked
 		if shared == nil {
+			if f.st.Config.Check != "" && !f.onGoalRoad(it) {
+				newest, _ = worktree.Head(f.Project, base)
+				lacked = r.Lacked
+			}
 			f.checkWords(it, "merge card")
 		}
 		gen := it.Gen
@@ -1599,6 +1614,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if check == nil {
 			check, lost = f.checkBranch(conv, true)
 		}
+		withBaseOnly := f.failsWithBaseOnly(conv, lacked, check)
 		n, files, err := worktree.Ahead(f.Project, branch, base)
 		changes, _ := worktree.Numstat(f.Project, base, branch)
 		f.mu.Lock()
@@ -1624,6 +1640,11 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			return false, nil
 		}
+		if impl := f.implementStage(); withBaseOnly && impl != nil {
+			f.backWithMerged(it, impl, check)
+			f.saveItem(it)
+			return true, nil
+		}
 		ev := []string{fmt.Sprintf("%d commit%s on %s", n, plural(n), branch)}
 		shown := files
 		if len(shown) > 8 {
@@ -1639,6 +1660,10 @@ func (f *Factory) step(id string) (bool, error) {
 			ev = append(ev, fmt.Sprintf("Warning: the branch no longer contains %s as it was when %s started (%s). %s the branch's history; read the diff before you merge.", base, conv, baseCommit[:min(10, len(baseCommit))], f.named("A member rewrote")))
 		}
 		ev = append(ev, checkoutEvidence(r)...)
+		if newest != "" && !worktree.Contains(f.Project, branch, newest) {
+			// Auto mode leaves a card with a warning to the owner.
+			ev = append(ev, fmt.Sprintf("Warning: the check did not run with the newest %s in: rig-roll could not merge it into the task's branch. A Yes merges what was not checked.", base))
+		}
 		// The check's result is on the card itself (Decision.Check), where
 		// "Run the check again" keeps it current.
 		if check == nil && f.st.Config.Check == "" {
@@ -1654,7 +1679,7 @@ func (f *Factory) step(id string) (bool, error) {
 		ev = append(f.skippedEvidence(it), ev...)
 		ev = append(f.goalEvidence(it), ev...)
 		ev = append(criteriaEvidence(r), ev...)
-		r.Conflict = nil
+		r.Conflict, r.Lacked = nil, nil
 		if r.MergeFrom != "" {
 			r.MergeWaited += since(r.MergeFrom)
 			r.MergeFrom = ""
