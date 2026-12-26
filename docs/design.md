@@ -3186,6 +3186,25 @@ whether the members may go on talking count as his message. The tool takes no ke
 address that needs one the answer names the New factory window. Every other
 caller is refused, and these rows do not show in its settings or `team_read`.
 
+**A Lead sets up its crew (T-308).** The Lead of the team a crew was made for
+(`crewOf` in the registry), and no one else, passes the crew's name or id as
+`team` to `team_read`, `team_seat` (`set`: model, thinking, tools off, prompt
+sections, the crew Lead's too; `scale`; `bounds`) and `team_settings` (`set`:
+check, team cap, tasks at once, Scaling; `money`; `auto`; `send_to`;
+`delete_team`). It is done at once, the daily limit too, with the reason. The
+crew's activity names the Lead's team, and the crew's Lead gets a note for
+what concerns its work: all but a model, thinking or removal. Turning auto
+mode off, `send_to` and `delete_team` always raise a card in the parent team,
+whatever the parent's "may do without asking" says. Links to or from a crew
+are `team_links` as for any team (its id in `from` or `to`, no `team`), and ask
+as any link does, the parent's setting for links included. Every other action or
+field with `team` is refused (`task.hand` names a linked team), and so is any
+team that is not the caller's crew, a linked one included; a crew cannot reach
+its parent. The crew's own refusals hold, its members' Rules among them. Ids
+are used again, so a new or restored team that takes an id ends the crews of
+the team that had it before (`crewOf` becomes `removed:<id>`). An agent alone
+has none of these tools, so it cannot set up a crew of its own.
+
 **Guards.** Refused in plain words: the Lead stopping, fresh-starting,
 compacting or scaling itself; stopping a copy at work unless the call says
 `anyway` (fresh start and compact stop nothing: on a copy at work they come

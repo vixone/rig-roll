@@ -146,6 +146,7 @@ func (h *Hub) RestoreTeam(file, project string, goOn bool) (*RestoredTeam, error
 		return nil, err
 	}
 	h.mu.Lock()
+	h.orphanLocked(e.ID)
 	h.reg = append(h.reg, e)
 	if err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg); err != nil {
 		h.reg = h.reg[:len(h.reg)-1]
