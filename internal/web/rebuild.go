@@ -180,11 +180,13 @@ func (s *Server) start(p *pendingRebuild) {
 
 // saveNote leaves the note the new server reads after the restart.
 func (s *Server) saveNote(p *pendingRebuild) {
+	var err error
 	if p.auto {
-		s.Hub.SaveSelfNote(p.factory, p.newer)
+		err = s.Hub.SaveSelfNote(p.factory, p.newer)
 	} else {
-		s.Hub.SaveRebuildNote(p.factory)
+		err = s.Hub.SaveRebuildNote(p.factory)
 	}
+	logUnsaved("the note of this restart for the Lead", err)
 }
 
 // follow waits for the build. On success the server restarts and the new

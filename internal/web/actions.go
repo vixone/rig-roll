@@ -1053,11 +1053,8 @@ func (s *Server) patchConfigFor(f *factory.Factory, p factory.ConfigPatch) (stri
 	if len(configFields(p)) == 0 && p.Auto == nil && p.LeadFree == nil {
 		return "", errors.New("Say which setting to change.")
 	}
-	if err := f.PatchConfig(p); err != nil {
+	if err := s.patchTeam(f, p); err != nil {
 		return "", err
-	}
-	if p.Name != nil {
-		s.Hub.Rename(f.ID, strings.TrimSpace(*p.Name))
 	}
 	return "Changed.", nil
 }
