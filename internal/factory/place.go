@@ -285,7 +285,7 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 	case runCard(it) != nil:
 		d := it.pending()
 		switch {
-		case d.To == "parent" && it.ownerPending() == nil:
+		case d.To == "parent" && !d.Relayed && it.ownerPending() == nil:
 			p.Phase, p.Short, p.Text = PhaseWaitsLead, "Waits for "+leadOf(d.Up), "Waiting for "+leadOf(d.Up)+" to answer "+d.ID+"."
 		case d.To == "lead" && it.ownerPending() == nil:
 			p.Phase, p.Short, p.Text = PhaseWaitsLead, f.named("Waits for the Lead"), f.named("Waiting for the Lead to answer ")+d.ID+"."

@@ -634,7 +634,7 @@ func (f *Factory) oldPlace(it *Item) (string, string) {
 			who := "waits on you"
 			if c.To == "lead" {
 				who = f.named("waits on the Lead")
-			} else if c.To == "parent" {
+			} else if c.To == "parent" && !c.Relayed {
 				who = "waits on " + leadOf(c.Up)
 			}
 			return f.cardLane(c), "its card " + c.ID + " " + who

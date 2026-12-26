@@ -154,7 +154,7 @@ func (f *Factory) routeUp(it *Item, d *Decision) bool {
 func (f *Factory) waitsUp(task *Item) string {
 	for _, it := range f.items {
 		if it.ID == task.ID || it.Parent == task.ID {
-			if d := it.pending(); d != nil && d.To == "parent" {
+			if d := it.pending(); d != nil && d.To == "parent" && !d.Relayed {
 				return leadOf(d.Up)
 			}
 		}
@@ -239,6 +239,29 @@ func (f *Factory) UpCards() []UpCard {
 		}
 	}
 	return out
+}
+
+// Relayed says whether this team's copy of a card waits on the owner.
+func (f *Factory) Relayed(c CrewCard) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, d := f.mirrorOf(c)
+	return d != nil && d.To == "" && d.Answer == "" && !d.Withdrawn
+}
+
+// SetRelayed marks a card that went up as passed on to the owner.
+func (f *Factory) SetRelayed(card string, relayed bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it, d := f.findDecision(card)
+	if d == nil || d.To != "parent" || d.Relayed == relayed {
+		return
+	}
+	d.Relayed = relayed
+	if relayed {
+		it.Summary = d.Question // the owner's now, so the task names no Lead
+	}
+	f.saveItem(it)
 }
 
 // ReleaseUp gives a card that no parent can take to the owner, for good.

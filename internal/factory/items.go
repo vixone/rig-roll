@@ -223,10 +223,12 @@ type Decision struct {
 	// Routed: the card went to a parent once; Up names that team while To
 	// is "parent"; ByName is another team's Lead that answered; Crew the
 	// card a card of kind crew stands for (parentcards.go).
-	Routed bool      `json:"routed,omitempty"`
-	Up     string    `json:"up,omitempty"`
-	ByName string    `json:"byName,omitempty"`
-	Crew   *CrewCard `json:"crew,omitempty"`
+	Routed bool   `json:"routed,omitempty"`
+	Up     string `json:"up,omitempty"`
+	ByName string `json:"byName,omitempty"`
+	// Relayed: that Lead passed the card on, so the owner answers its copy.
+	Relayed bool      `json:"relayed,omitempty"`
+	Crew    *CrewCard `json:"crew,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.
@@ -279,7 +281,7 @@ type ItemSummary struct {
 
 func (it *Item) summary() *ItemSummary {
 	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended, Schedule: it.Schedule}
-	if d := it.pending(); d != nil && d.To != "" && it.ownerPending() == nil {
+	if d := it.pending(); d != nil && d.To != "" && !d.Relayed && it.ownerPending() == nil {
 		// Only when no card waits on the owner: "Waiting on you" wins.
 		s.Wait, s.Up = d.To, d.Up
 	}

@@ -80,6 +80,8 @@ func (h *Hub) cardsUp(teams []*factory.Factory) {
 			// Another error is a team that stops: the next round tries again.
 			if err := to.MirrorCard(u); errors.Is(err, factory.ErrMirrorClosed) {
 				f.ReleaseUp(u.Card.Card, "Its copy at "+u.Parent.Name+" is closed.")
+			} else if err == nil {
+				f.SetRelayed(u.Card.Card, to.Relayed(u.Card))
 			}
 		}
 	}

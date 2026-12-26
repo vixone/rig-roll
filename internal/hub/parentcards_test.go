@@ -180,6 +180,16 @@ func TestACardPassedOnReachesTheOwnerOnce(t *testing.T) {
 	if n := copies(t, a); n != 1 {
 		t.Fatalf("%d copies", n)
 	}
+	// The crew's own page says it was passed on.
+	waitFor(t, "B's card to say it was passed on", func() bool { return cardByID(t, b, card).Relayed })
+	if got := item(t, b, "T-1"); strings.Contains(got.LaneWhy, "Lead") {
+		t.Fatalf("B's task still says it waits on a Lead: %q", got.LaneWhy)
+	}
+	for _, s := range b.Items() {
+		if s.ID == "T-1" && (s.Wait != "" || strings.Contains(s.PlaceText, "Lead")) {
+			t.Fatalf("B's list: %+v", s)
+		}
+	}
 	if err := a.Answer(d.ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}

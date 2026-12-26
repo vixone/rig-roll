@@ -874,7 +874,7 @@ function slOf(it) {
   const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
   // A card may wait on the Lead of the team that gave the work.
-  const up = it.wait === 'parent' ? it.up : open.length && open.every((x) => x.to === 'parent') ? open[0].up : '';
+  const up = it.wait === 'parent' ? it.up : open.length && open.every((x) => x.to === 'parent' && !x.relayed) ? open[0].up : '';
   const at = it.atWork, busy = () => [workTag(at)].concat(SL.open.slice(1));
   if (it.goal && it.goal.ask && it.state !== 'done') return SL.waiting; // a piece of it may ask
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
@@ -3892,7 +3892,7 @@ function decisionCard(dec, it, pending) {
   return h('section', { id: pending ? 'decision-card' : null, class: 'askcard' + (pending && !dec.to ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
     h('div', { style: 'display: flex; flex-direction: column; gap: 5px' },
       h('h2', { style: 'margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere' }, linkify(cardQuestion(dec)), met ? h('span', { style: 'font-weight: 400; color: var(--mute)' }, ' ' + met) : null),
-      pending && dec.to ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, (dec.to === 'parent' ? dec.up + "'s Lead gave this team its work, so it answers this for you." : dec.crew ? dec.crew.name + ' works for this team, so ' + theLead() + ' answers this for you.' : 'Auto mode is on, so ' + theLead() + ' decides this for you.') + ' You can still answer it yourself.') : null),
+      pending && dec.to ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, (dec.relayed ? dec.up + "'s Lead passed this on to you, so it is on that team's page too." : dec.to === 'parent' ? dec.up + "'s Lead gave this team its work, so it answers this for you." : dec.crew ? dec.crew.name + ' works for this team, so ' + theLead() + ' answers this for you.' : 'Auto mode is on, so ' + theLead() + ' decides this for you.') + (dec.relayed ? ' Answer it in either place.' : ' You can still answer it yourself.')) : null),
     merge ? criteriaBox(dec.id, dec.criteria, true) : null,
     evidence.length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px' },
       evidence.map((t) => h('li', { style: 'display: flex; gap: 9px; align-items: flex-start; color: var(--soft)' }, h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 4px; height: 4px; margin: 8px 3px 0; border-radius: 50%; background: var(--thumb)' }), h('span', { style: (dec.kind === 'retro' ? 'min-width: 0; white-space: pre-wrap; ' : '') + 'overflow-wrap: anywhere' }, linkify(t))))) : null,
@@ -4035,11 +4035,12 @@ function criteriaBox(key, cs, marks) {
 // In auto mode a card the Lead holds waits on the Lead (T-124); one the
 // Lead handed on says so.
 function decHead(dec, pending, nameOf) {
-  const onLead = pending && !!dec.to;
+  const onLead = pending && !!dec.to && !dec.relayed;
   const lead = () => dec.to === 'parent' ? dec.up + "'s Lead" : theLead();
   if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on ' + lead() : '');
   const what = dec.crew ? dec.crew.name + ' asks' : dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'cap' ? 'Spending cap' + (pending ? ', for you to decide' : '') : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
   if (onLead) return (what || 'Decision') + ', waiting on ' + lead();
+  if (pending && dec.relayed) return (what || 'Decision for you') + ', handed on by ' + dec.up + "'s Lead";
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by ' + theLead();
   return what || 'Decision for you';
 }
