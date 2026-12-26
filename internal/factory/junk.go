@@ -534,7 +534,7 @@ func junkShort(l *junkList) string {
 	if len(removable) > 0 {
 		b.WriteString("\nBest first:\n\n")
 		for i, x := range removable[:min(5, len(removable))] {
-			fmt.Fprintf(&b, "%d. %s, %s: %s (%s)", i+1, x.ID, x.File, x.What, junkLinesOf(x.Lines))
+			fmt.Fprintf(&b, "%d. %s, %s: %s (%s).", i+1, x.ID, x.File, x.What, junkLinesOf(x.Lines))
 			if x.Win != "" {
 				b.WriteString(" Gets better: " + x.Win)
 			}

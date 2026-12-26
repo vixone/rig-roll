@@ -207,6 +207,12 @@ func TestJunkCheckTaskStartsOnceTheFindTaskIsListed(t *testing.T) {
 	}
 	check.Open()
 	waitFor(t, "T-2 listed", func() bool { return item(t, f, "T-2").Ended == EndListed })
+	f.mu.Lock()
+	needs := f.needsOf(f.items["T-2"])
+	f.mu.Unlock()
+	if len(needs) != 1 || !needs[0].Met || !needs[0].Listed {
+		t.Fatalf("the page is not told the need ended as Listed: %+v", needs)
+	}
 }
 
 func TestJunkStaysUntilThePlaceChanges(t *testing.T) {
@@ -330,7 +336,7 @@ func TestJunkWordsForTheOwner(t *testing.T) {
 		{ID: "F4", Type: "dead-code", File: "a.go", From: 4, To: 4, Action: "keep"},
 	}}
 	short := junkShort(l)
-	for _, want := range []string{"1 finding can be removed, about 1 line. 1 needs your word. 0 wait for a second look. 2 look like junk and stay.", "Types: dead-code (1 line).", "Where most of it is: the top folder (1 line).", "(1 line)\n"} {
+	for _, want := range []string{"1 finding can be removed, about 1 line. 1 needs your word. 0 wait for a second look. 2 look like junk and stay.", "Types: dead-code (1 line).", "Where most of it is: the top folder (1 line).", "(1 line).\n"} {
 		if !strings.Contains(short, want) {
 			t.Errorf("no %q in %s", want, short)
 		}

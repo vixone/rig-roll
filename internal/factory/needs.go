@@ -26,6 +26,8 @@ type Need struct {
 	Lost bool `json:"lost,omitempty"`
 	// OnGoal says it is a piece whose goal is not merged yet.
 	OnGoal bool `json:"onGoal,omitempty"`
+	// Listed says it ended with a list and nothing to merge.
+	Listed bool `json:"listed,omitempty"`
 }
 
 // needMet says whether a needed task is done with its work in the owner's
@@ -97,7 +99,7 @@ func (f *Factory) needsOf(it *Item) []Need {
 	for _, id := range it.Needs {
 		x := f.find(id)
 		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMetBy(it, x), Lost: !stoppedGoal && f.needLost(id) != "",
-			OnGoal: x != nil && x.Ended == EndOnGoal && !f.needMet(x)})
+			OnGoal: x != nil && x.Ended == EndOnGoal && !f.needMet(x), Listed: x != nil && x.Ended == EndListed})
 	}
 	return out
 }
