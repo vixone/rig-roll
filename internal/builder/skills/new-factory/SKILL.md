@@ -38,7 +38,8 @@ Call `list_templates`. Take a template when it fits the work:
   which folder (step 1 gives one);
 - one big goal that many workers should build side by side ("a swarm", "a swarm
   crew"): Swarm crew (id `swarm`). Say that six workers cost about $40 an hour
-  at list prices with Claude Sonnet, and that its daily limit is $150;
+  at list prices with Claude Sonnet, that its daily limit is $150, and that it
+  runs on auto mode: it goes on without asking, except when really blocked;
 - chasing a fault: Debug and fix;
 - finding something out on the web and reporting it (the best offers for a
   thing, prices, news), once or again and again: Research;
