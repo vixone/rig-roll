@@ -5189,11 +5189,12 @@ function footPlace() {
 
 // footFollows says whether the draw ends at the page's end: where the page
 // flows it is the chat's scroll, so a chat read at its end stays there, and
-// what was just sent is shown wherever the page stood.
+// what was just sent is shown wherever the page stood. Not while the Tasks
+// list or a menu is open: they stand at the top.
 function footFollows() {
   const p = document.scrollingElement, sent = S.toEnd;
   S.toEnd = false;
-  return !!p && S.mode === 'chat' && innerWidth <= 1125 && (!!sent || p.scrollHeight - p.scrollTop - p.clientHeight < 80);
+  return !!p && S.mode === 'chat' && !S.sideOpen && !S.moreOpen && innerWidth <= 1125 && (!!sent || p.scrollHeight - p.scrollTop - p.clientHeight < 80);
 }
 
 // ---------- the new factory dialog ----------

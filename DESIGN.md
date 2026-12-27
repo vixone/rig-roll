@@ -319,7 +319,7 @@ A thin line down the left with a point for each step: the request, the criteria,
 Ask fill and a warm line round it until it is answered. The question comes first, then what speaks for it (the criteria, the check, the changed files), then Yes, No and Other.
 
 ### Message box
-One box with the text on top and its controls inside at the bottom: Attach, what else applies, and the main button. Its line turns Accent while you write in it.
+One box with the text on top and its controls inside at the bottom: Attach, what else applies, and the main button. In the bar under a team's page it starts one line high, with the controls beside the text. Its line turns Accent while you write in it.
 
 ### Steps
 Finished steps in a row fold into one line, for example *12 steps · read 5, bash 4*. A step that runs or that failed stays in sight.
