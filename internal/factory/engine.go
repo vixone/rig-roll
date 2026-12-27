@@ -363,7 +363,7 @@ func (f *Factory) drive(id string) {
 			merged = it.Result.Merged
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
-			if f.opt.OnDone != nil && it.Summary != notMerged && it.Ended != EndHandedBack && !f.isClosed() {
+			if f.opt.OnDone != nil && it.Summary != notMerged && it.Ended != EndHandedBack && !(handedIn(it) && it.Ended == EndListed) && !f.isClosed() {
 				done = &Done{ID: it.ID, Title: it.Title, Report: f.reportOf(it, it.MergeCommit != ""), Branch: it.Branch, MergeCommit: it.MergeCommit}
 				done.Nothing = it.Run.Nothing
 				if it.Origin != nil {

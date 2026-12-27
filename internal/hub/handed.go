@@ -347,6 +347,10 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 	}
 	theirs := a.Name + " " + a.Task
 	t, ok := to.TheirTask(a.Task, a.Key)
+	comeBack := func() {
+		from.GoalMoved(id, a.Key, t.Goal, true)
+		from.SetAway(id, a.Key, func(x *factory.Away) { x.Status, x.Trouble, x.Told = factory.AwayReturning, "", "" })
+	}
 	switch {
 	case !ok:
 		trouble(theirs + " is not there any more.")
@@ -362,11 +366,10 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 		case err != nil:
 			trouble("Could not read the work of " + theirs + ": " + err.Error())
 		default:
-			from.GoalMoved(id, a.Key, t.Goal, true)
-			from.SetAway(id, a.Key, func(x *factory.Away) { x.Status, x.Trouble, x.Told = factory.AwayReturning, "", "" })
+			comeBack()
 		}
 	case t.Ended == factory.EndListed:
-		trouble(theirs + " changed nothing: it listed junk code there. " + t.Summary)
+		comeBack() // a list and no branch
 	case t.Ended == factory.EndNothingBuilt:
 		trouble(theirs + " had nothing to do. " + t.Summary)
 	case t.At == factory.LaneStopped:
@@ -414,7 +417,8 @@ func goalWords(t factory.Theirs, card string) string {
 	return words
 }
 
-// handReturn fetches their branch and lets the task go on here.
+// handReturn fetches their branch and lets the task go on here, or takes the
+// list of a clean-up.
 func (h *Hub) handReturn(from *factory.Factory, id string, a factory.Away, trouble func(string)) {
 	to, why := h.running(a.Team)
 	if to == nil {
@@ -425,6 +429,15 @@ func (h *Hub) handReturn(from *factory.Factory, id string, a factory.Away, troub
 	t, ok := to.TheirTask(a.Task, a.Key)
 	if !ok {
 		fail(errors.New(a.Task + " is not there any more."))
+		return
+	}
+	if t.Ended == factory.EndListed {
+		if err := from.HandListed(id, a.Key, t.List, t.Summary); err != nil {
+			fail(err)
+			return
+		}
+		worktree.DeleteUnmerged(to.Project, a.Base, a.Commit)
+		h.notify()
 		return
 	}
 	branch := a.Branch
