@@ -168,6 +168,46 @@ func (f *Factory) sends(schedule string) (bool, string) {
 	return s.Send, s.words()
 }
 
+// endNews fills how a task that is done or stopped ended, and its report.
+func (f *Factory) endNews(n *PhoneNews, it *Item) {
+	n.How = "done"
+	switch {
+	case it.Lane == LaneStopped && it.Failed:
+		n.How = "failed"
+	case it.Lane == LaneStopped:
+		n.How = "stopped"
+	case it.Ended == EndClosed:
+		n.How = "closed"
+	case it.Ended == EndNotMerged || it.Ended == EndKept:
+		n.How = "done (not merged)"
+	}
+	n.Report = it.Summary
+	if it.Lane == LaneDone && n.How != "closed" {
+		var criteria []Criterion
+		work := cmp.Or(it.Report, it.Summary)
+		if r := it.Run; r != nil {
+			criteria, work = r.Criteria, cmp.Or(r.Work, r.Handover, it.Report, it.Summary)
+		}
+		n.Report = cmp.Or(forOthers(it.Report, len(criteria) > 0, it.MergeCommit != ""), it.Summary)
+		n.Result = work
+	}
+}
+
+// EndOf is what a task that is done or stopped says of its end, with the
+// sentence and what the owner must do, for its line in the page's news.
+func (f *Factory) EndOf(id string) (PhoneNews, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[id]
+	if !isTask(it) || it.Lane != LaneDone && it.Lane != LaneStopped {
+		return PhoneNews{}, false
+	}
+	n := PhoneNews{Item: it.ID}
+	f.endNews(&n, it)
+	f.phoneShort(&n, it)
+	return n, true
+}
+
 // PhoneNews are the ends and waits not yet told, by task number.
 func (f *Factory) PhoneNews() []PhoneNews {
 	f.mu.Lock()
@@ -185,27 +225,8 @@ func (f *Factory) PhoneNews() []PhoneNews {
 			continue
 		}
 		n := news(it)
-		n.Key, n.How = it.LaneAt, "done"
-		switch {
-		case it.Lane == LaneStopped && it.Failed:
-			n.How = "failed"
-		case it.Lane == LaneStopped:
-			n.How = "stopped"
-		case it.Ended == EndClosed:
-			n.How = "closed"
-		case it.Ended == EndNotMerged || it.Ended == EndKept:
-			n.How = "done (not merged)"
-		}
-		n.Report = it.Summary
-		if it.Lane == LaneDone && n.How != "closed" {
-			var criteria []Criterion
-			work := cmp.Or(it.Report, it.Summary)
-			if r := it.Run; r != nil {
-				criteria, work = r.Criteria, cmp.Or(r.Work, r.Handover, it.Report, it.Summary)
-			}
-			n.Report = cmp.Or(forOthers(it.Report, len(criteria) > 0, it.MergeCommit != ""), it.Summary)
-			n.Result = work
-		}
+		n.Key = it.LaneAt
+		f.endNews(&n, it)
 		if !n.Send {
 			f.phoneShort(&n, it)
 		}

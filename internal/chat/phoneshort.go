@@ -30,10 +30,7 @@ func endText(n News, most int) Text {
 	if n.How == "done" && n.Merged {
 		head = "Done and merged"
 	}
-	said := clip(formatted(n.Sentence), sentenceMost)
-	if n.Sentence == "" {
-		said = startOf(n.Report)
-	}
+	said := firstSaid(n.Sentence, n.Report)
 	t := join(marked(n.TeamName+" · "+head, Bold), plain("\n"+strings.TrimSpace(n.Task)))
 	if said.Text != "" {
 		t = join(t, plain("\n\n"), said)
@@ -54,6 +51,21 @@ func endText(n News, most int) Text {
 	}
 	d.Marks = append(d.Marks, Mark{0, len(d.Text), Details})
 	return join(t, plain("\n\n"), d)
+}
+
+// firstSaid is what shows first of a task's end: the report's sentence, else
+// its start.
+func firstSaid(sentence, report string) Text {
+	if sentence == "" {
+		return startOf(report)
+	}
+	return clip(formatted(sentence), sentenceMost)
+}
+
+// EndWords is the plain text the phone shows first of a task's end, and what
+// the owner must do: the page's news says the same.
+func EndWords(sentence, report, need string) (said, needed string) {
+	return firstSaid(sentence, report).Text, clip(formatted(need), sentenceMost).Text
 }
 
 // startOf is the start of a report that has no sentence of its own for the
