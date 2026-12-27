@@ -134,6 +134,15 @@ func SwitchOffSchedules(project string) (off []string, err error) {
 	return off, store.WriteJSON(schedulePath(dir), file)
 }
 
+// daily is the cron line of a daily or weekdays schedule that runs at t.
+func (s *Schedule) daily(t time.Time) string {
+	days := "*"
+	if s.Kind == Weekdays {
+		days = "1-5"
+	}
+	return fmt.Sprintf("%d %d * * %s", t.Minute(), t.Hour(), days)
+}
+
 // line is the schedule's times as a cron line; nil for "all the time".
 func (s *Schedule) line() (*cronLine, error) {
 	switch s.Kind {
@@ -142,11 +151,7 @@ func (s *Schedule) line() (*cronLine, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%q is not a time of day. Write it as 08:00.", s.At)
 		}
-		days := "*"
-		if s.Kind == Weekdays {
-			days = "1-5"
-		}
-		return parseCron(fmt.Sprintf("%d %d * * %s", t.Minute(), t.Hour(), days))
+		return parseCron(s.daily(t))
 	case EveryHours:
 		if s.Every < 1 || s.Every > 24*366 {
 			return nil, errors.New("Say every how many hours, 1 or more.")
@@ -340,7 +345,7 @@ func (f *Factory) RunSchedule(id string) (string, error) {
 		return "", err
 	}
 	if f.shut || f.isClosed() {
-		return "", errors.New("the factory is stopping")
+		return "", errClosed
 	}
 	f.settle(s)
 	if it := f.openRun(s.ID); it != nil {
@@ -646,10 +651,7 @@ func ExportSchedules(project, dir string) error {
 		switch s.Kind {
 		case EveryDay, Weekdays:
 			t, _ := time.Parse("15:04", s.At)
-			c.Line = fmt.Sprintf("%d %d * * *", t.Minute(), t.Hour())
-			if s.Kind == Weekdays {
-				c.Line = fmt.Sprintf("%d %d * * 1-5", t.Minute(), t.Hour())
-			}
+			c.Line = s.daily(t)
 		case EveryHours:
 			c.Line = fmt.Sprintf("@every %dh", s.Every)
 		case AllTheTime:

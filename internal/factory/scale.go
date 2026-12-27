@@ -238,9 +238,8 @@ func Scale(in ScaleInput) ScaleOutput {
 		}
 		if back := startBackoff(r.Fails); back > 0 && in.Now.Before(r.FailAt.Add(back)) {
 			left := r.FailAt.Add(back).Sub(in.Now)
-			hold("failing", fmt.Sprintf("%s cannot start: %s.", r.Label, strings.TrimSuffix(r.FailErr, ".")),
-				fmt.Sprintf("it cannot start (%s). Fix it in Models; rig-roll tries again in %s.", strings.TrimSuffix(r.FailErr, "."), durWords(left)),
-				"it cannot start", fmt.Sprintf("it cannot start (%s). Fix it in Models; rig-roll tries again in %s.", strings.TrimSuffix(r.FailErr, "."), durWords(left)))
+			wait := fmt.Sprintf("it cannot start (%s). Fix it in Models; rig-roll tries again in %s.", strings.TrimSuffix(r.FailErr, "."), durWords(left))
+			hold("failing", fmt.Sprintf("%s cannot start: %s.", r.Label, strings.TrimSuffix(r.FailErr, ".")), wait, "it cannot start", wait)
 			continue
 		}
 		if !below {
@@ -252,10 +251,8 @@ func Scale(in ScaleInput) ScaleOutput {
 					fmt.Sprintf("the team is at its cap of %d copies. Raise the team cap in Settings, Scaling.", in.TeamCap))
 				continue
 			case atLimit:
-				hold("limit", "today's spend limit is reached.",
-					"today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend.",
-					"the daily spend limit",
-					"today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend.")
+				wait := "today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend."
+				hold("limit", "today's spend limit is reached.", wait, "the daily spend limit", wait)
 				continue
 			case slow:
 				hold("slow", fmt.Sprintf("today's spend is %s of %s, past the slow-down point of %d%%.", Dollars(in.Spend), Dollars(in.Limit), in.SlowAt),
@@ -336,8 +333,7 @@ func idleWords(d time.Duration) string {
 // durWords says a duration plainly: "10 minutes", "1 minute", "30 seconds".
 func durWords(d time.Duration) string {
 	if d >= time.Minute {
-		m := int(d.Round(time.Minute) / time.Minute)
-		return fmt.Sprintf("%d %s", m, plural2(m, "minute", "minutes"))
+		return minutes(d.Round(time.Minute))
 	}
 	s := d.Seconds()
 	if s == float64(int(s)) {

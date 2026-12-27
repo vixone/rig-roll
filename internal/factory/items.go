@@ -807,7 +807,7 @@ func (f *Factory) OpenLinked(text, title string, o Origin, lane string) (string,
 	}
 	select {
 	case <-f.closed:
-		return "", errors.New("the factory is stopping")
+		return "", errClosed
 	default:
 	}
 	o.Chain = append([]string(nil), o.Chain...)
