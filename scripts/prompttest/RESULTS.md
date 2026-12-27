@@ -106,7 +106,7 @@ files of its own.
 The old arm is rig-roll as built from `1e11d481`, the new one as built from the
 branch, where each rule stands once across the prompt, the role file and the
 tool descriptions. The Lead ran Claude Opus 5.6 at medium. All runs are in
-`t356ledger.json`; they cost $6.23.
+`t356ledger.json`; they cost $7.08.
 
 Jobs run to the merge (`-teams solo,starter -jobs rounding,search -rounds 2`):
 
@@ -126,6 +126,10 @@ independent,groundwork -arms old,new -rounds 2`):
 - swarm, groundwork: old 5 pieces both times (1, 3, 1 side by side); new 5
   (1, 3, 1) and 6 (1, 4, 1).
 - No split was refused.
+- swarm again after the swarm Lead's one-owner rule moved from its role file
+  into goal_split's description (arm `new2`): independent 3 pieces side by
+  side both times (once with a last README piece), groundwork 6 (1, 4, 1) and
+  5 (1, 3, 1). No split was refused.
 
 The new text did no worse in any of these. It is a small sample, and it tries
 neither the debug and research teams, nor the factory/ team, a goal in
