@@ -81,7 +81,7 @@ func TestSetSizeSavesTheRangeAndTheChoiceTogether(t *testing.T) {
 		n      *int
 		want   string
 	}{
-		{1, 3, new(6), "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Settings, Scaling first."},
+		{1, 3, new(6), "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Settings, Members, under Scaling first."},
 		{3, 2, nil, "Builder: highest must be at least lowest."},
 		{-1, 2, nil, "Builder: lowest must be 0 or more."},
 		{0, 0, nil, "Builder: highest must be at least 1."},

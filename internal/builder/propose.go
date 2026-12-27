@@ -216,7 +216,7 @@ func (b *Builder) ConfirmFrom(chat, name, folder string, from hub.GitSource, pro
 			if on {
 				said = "on"
 			}
-			out.Notes = append(out.Notes, "Scaling is "+said+" for the team in this folder, not as the card said. Change it in Settings, Scaling.")
+			out.Notes = append(out.Notes, "Scaling is "+said+" for the team in this folder, not as the card said. Change it in Settings, Members, under Scaling.")
 		}
 	}
 	b.addSchedule(c, out, p.Schedule)

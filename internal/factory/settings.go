@@ -396,8 +396,8 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 				if !d.open() || d.Kind != "spend" || it.Run == nil {
 					continue
 				}
-				d.Answer, d.Text, d.AnsweredAt, d.Used = "other", "The limit was changed in Settings, Spend.", now(), true
-				it.tell("The spend limit was changed in Settings, Spend, so the run goes on.")
+				d.Answer, d.Text, d.AnsweredAt, d.Used = "other", "The limit was changed in Settings, Members, under Spend.", now(), true
+				it.tell("The spend limit was changed in Settings, Members, under Spend, so the run goes on.")
 				it.Summary = "Going on under the new spend limit."
 				f.seatCard(it)
 				f.saveItem(it)

@@ -568,7 +568,7 @@ func (f *Factory) checkPin(r *role, n *int, lowest, highest int, by, why string,
 		return errors.New("A fixed number is 0 or more.")
 	}
 	if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
-		hint := "Raise the team cap in Settings, Scaling first."
+		hint := "Raise the team cap in Settings, Members, under Scaling first."
 		if by == "lead" {
 			hint = "Raise the cap first (team_settings, action set, teamCap)."
 		}
@@ -895,7 +895,7 @@ func (f *Factory) leadTeamLine() string {
 // ScalingSign is the top bar's sign of whether scaling is on, worked out
 // from the real state (autoscaling design, section 16).
 type ScalingSign struct {
-	Enabled bool   `json:"enabled"` // the switch in Settings, Scaling
+	Enabled bool   `json:"enabled"` // the switch in Settings, Members, under Scaling
 	State   string `json:"state"`   // off | noroom | fixed | held | on
 	Text    string `json:"text"`    // the sign
 	Hint    string `json:"hint"`    // what to change, or what it means
@@ -953,7 +953,7 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 	case !enabled:
 		s.State = "off"
 		s.Text = "Scaling: off · " + count
-		s.Hint = "Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Settings, Scaling to let rig-roll add copies when work waits."
+		s.Hint = "Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Settings, Members, under Scaling to let rig-roll add copies when work waits."
 	case len(room) == 0:
 		s.State = "noroom"
 		s.Text = "Scaling: on · no role has room to grow: each has the same lowest and highest"
@@ -1026,7 +1026,7 @@ func (f *Factory) scalingSign() ScalingSign {
 		s.Waiting = n
 		wait := fmt.Sprintf("%d %s", n, plural2(n, "task waits", "tasks wait"))
 		s.Text = "Scaling: off · " + wait
-		s.Hint = wait + " because Scaling is off. Switch it on in Settings, Scaling, and rig-roll adds copies while work waits."
+		s.Hint = wait + " because Scaling is off. Switch it on in Settings, Members, under Scaling, and rig-roll adds copies while work waits."
 	}
 	return s
 }

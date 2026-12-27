@@ -219,7 +219,7 @@ func (f *Factory) limitWhy(r *role) string {
 			return ""
 		}
 		if r.Highest > f.floorOf(r) {
-			return "scaling is switched off in Settings, Scaling"
+			return "scaling is switched off in Settings, Members, under Scaling"
 		}
 	}
 	if n < r.Highest {

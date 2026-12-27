@@ -119,7 +119,7 @@ console.log(text(cls(draw(seat({ copies: busy(10) })), 'scale-status')[0]));
 		"3 busy, 1 idle. 2 tasks wait.",
 		"Fixed by the Lead: more work is coming.",
 		"The one Worker is busy. No task waits.",
-		"Scaling is switched off for the team, so it stays at Lowest (1). The Scaling switch is at the top of Settings, Scaling. 2 tasks wait for a free Worker.",
+		"Scaling is switched off for the team, so it stays at Lowest (1). The Scaling switch is in Settings, Members, under Scaling. 2 tasks wait for a free Worker.",
 		"All 10 are busy, and 1 task waits.",
 		"New tasks wait for the Reviewer.",
 		"2 new tasks wait in line.",
@@ -213,7 +213,7 @@ const btn = (label) => all(draw(m), (n) => n.props['aria-label'] === label)[0];
 		"The Lead is busy with it.",
 		"[]",
 		"true",
-		"The team cap is 4 copies, the Lead included, so at most 3 here. Raise the team cap in Settings, Scaling.",
+		"The team cap is 4 copies, the Lead included, so at most 3 here. Raise the team cap in Settings, Members, under Scaling.",
 		"Fixed at 9 by you, which is above Highest (4). A number you fix can go past the range; the Lead's cannot.",
 		"Off: fixed at 0 copies by you. No work goes to this seat.",
 	}, "\n")
