@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"rigroll/internal/factory"
+	"rigroll/internal/platform"
 )
 
 // TeamMessage sends a Lead's words to the Lead of a team it shares handed
@@ -77,7 +78,7 @@ func (h *Hub) TeamMessage(f *factory.Factory, copyName, to, text, about string) 
 		}
 		return "", true, fmt.Errorf("Not sent: the limit of %d messages a day for each handed task, both ways together, is reached. It opens again tomorrow.", factory.TeamDayLimit)
 	}
-	key := randomHex(8)
+	key := platform.RandomHex(8)
 	f.AddTeamWord(o.Task, text, factory.TeamWord{Key: key, Hand: o.Key, From: mine, To: name})
 	h.deliverWords(f)
 	for _, w := range f.TeamWordsWaiting() {

@@ -16,19 +16,10 @@ type CopySpec struct {
 	Highest *int   `json:"highest,omitempty"`
 }
 
-// manyCopies says whether the proposal lets some member run as more than one.
-func manyCopies(copies []CopySpec) bool {
-	for _, c := range copies {
-		if c.Highest != nil && *c.Highest > 1 {
-			return true
-		}
-	}
-	return false
-}
-
 // setCopies writes the proposed numbers into the spec folder dir, under the
-// rules of the factory format, and gives the definition as it then is.
-func setCopies(dir string, def *ofs.Factory, copies []CopySpec) (*ofs.Factory, error) {
+// rules of the factory format, and gives the definition as it then is and
+// whether some member may run as more than one.
+func setCopies(dir string, def *ofs.Factory, copies []CopySpec) (*ofs.Factory, bool, error) {
 	var bad []string
 	several := false // the owner asked for copies, so he asked for Scaling
 	seen := map[string]bool{}
@@ -62,14 +53,15 @@ func setCopies(dir string, def *ofs.Factory, copies []CopySpec) (*ofs.Factory, e
 		}
 	}
 	if len(bad) > 0 {
-		return nil, errors.New("Fix these and propose again:\n- " + strings.Join(bad, "\n- "))
+		return nil, false, errors.New("Fix these and propose again:\n- " + strings.Join(bad, "\n- "))
 	}
 	if several {
 		if err := ofs.SetScaling(dir, true); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
-	return ofs.Load(dir)
+	def, err := ofs.Load(dir)
+	return def, several, err
 }
 
 // sameCopies says whether a team's definition has the card's members, each

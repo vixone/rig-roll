@@ -370,7 +370,7 @@ func TestARestoreIntoACloneOverwritesNoBranch(t *testing.T) {
 	}
 
 	// The team id is taken now.
-	if _, err := h2.RestoreTeam(file, filepath.Join(t.TempDir(), "again"), false); err == nil || !strings.Contains(err.Error(), "already") && !strings.Contains(err.Error(), "here already") {
+	if _, err := h2.RestoreTeam(file, filepath.Join(t.TempDir(), "again"), false); err == nil || !strings.Contains(err.Error(), "here already") {
 		t.Errorf("a second restore: %v", err)
 	}
 }

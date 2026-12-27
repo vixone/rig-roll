@@ -116,5 +116,5 @@ func (h *Hub) forget(id string) error {
 	if i := h.entryLocked(id); i >= 0 {
 		h.reg = append(h.reg[:i:i], h.reg[i+1:]...)
 	}
-	return store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	return store.WriteJSON(h.registryPath(), h.reg)
 }

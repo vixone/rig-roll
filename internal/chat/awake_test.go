@@ -2,10 +2,7 @@ package chat_test
 
 import (
 	"testing"
-	"time"
 
-	"rigroll/internal/chat"
-	"rigroll/internal/chat/telegram"
 	"rigroll/internal/chat/telegram/standin"
 )
 
@@ -14,13 +11,8 @@ import (
 func awake(r *rig, can bool) {
 	r.t.Helper()
 	r.b.Close()
-	b, err := chat.New(chat.Options{Home: r.home, Service: telegram.New(r.url), Teams: r.hub, Retry: 5 * time.Millisecond, CanAwake: can, Log: func(string) {}})
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	b.Start()
-	r.b = b
-	r.t.Cleanup(b.Close)
+	r.canAwake = can
+	r.start()
 }
 
 // The switch is off until turned on, stays as it was left, and counts only

@@ -17,7 +17,7 @@ func TestTheImageInstallsTheTestedPi(t *testing.T) {
 	if m == nil {
 		t.Fatal("the Dockerfile has no ARG PI_VERSION=... line")
 	}
-	if string(m[1]) != TestedPi {
-		t.Fatalf("the Dockerfile installs Pi %s, TestedPi is %s", m[1], TestedPi)
+	if string(m[1]) != testedPi {
+		t.Fatalf("the Dockerfile installs Pi %s, testedPi is %s", m[1], testedPi)
 	}
 }

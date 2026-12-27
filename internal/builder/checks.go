@@ -6,6 +6,7 @@ package builder
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -92,8 +93,8 @@ func checkMember(m MemberSpec, p Proposal) []string {
 	if !nameRe.MatchString(m.Name) {
 		say("needs a name of lower-case letters, digits and dashes, starting with a letter (for example tester).")
 	}
-	if !slices.Contains(Roles, m.Role) {
-		say("has the role %q: give it role: one of %s.", m.Role, strings.Join(Roles, ", "))
+	if !slices.Contains(specRoles, m.Role) {
+		say("has the role %q: give it role: one of %s.", m.Role, strings.Join(specRoles, ", "))
 	}
 	for _, s := range [][2]string{
 		{m.Job, "job: one line saying what this member does"},
@@ -114,7 +115,7 @@ func checkMember(m MemberSpec, p Proposal) []string {
 	}
 	for _, e := range m.Extras {
 		if _, ok := factory.ExtraTools[e]; !ok {
-			say("has no extra %q: extras are browser, checks, git, design, writing, web and shell.", e)
+			say("has no extra %q: extras are %s.", e, strings.Join(slices.Sorted(maps.Keys(factory.ExtraTools)), ", "))
 		}
 	}
 	switch {

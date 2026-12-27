@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"rigroll/internal/platform"
 	"rigroll/internal/sshlink"
 	"rigroll/internal/store"
 )
@@ -96,7 +97,7 @@ type remotes struct {
 	mu     sync.Mutex
 	list   []*remote
 	broken error // the file could not be read: it is not written over
-	subs   map[chan struct{}]bool
+	bell   platform.Bell
 	ctx    context.Context // ends at Close
 	end    context.CancelFunc
 	closed bool
@@ -216,26 +217,10 @@ func (s *Server) serverViews() []ServerView {
 
 // watchServers signals when anything a server shows changes.
 func (s *Server) watchServers() (chan struct{}, func()) {
-	c := make(chan struct{}, 1)
-	s.remotes.mu.Lock()
-	defer s.remotes.mu.Unlock()
-	if s.remotes.subs == nil {
-		s.remotes.subs = map[chan struct{}]bool{}
-	}
-	s.remotes.subs[c] = true
-	return c, func() { s.remotes.mu.Lock(); delete(s.remotes.subs, c); s.remotes.mu.Unlock() }
+	return s.remotes.bell.Subscribe()
 }
 
-func (s *Server) wakeServers() {
-	s.remotes.mu.Lock()
-	defer s.remotes.mu.Unlock()
-	for c := range s.remotes.subs {
-		select {
-		case c <- struct{}{}:
-		default:
-		}
-	}
-}
+func (s *Server) wakeServers() { s.remotes.bell.Ring() }
 
 func (rm *remote) conf() serverEntry {
 	rm.mu.Lock()

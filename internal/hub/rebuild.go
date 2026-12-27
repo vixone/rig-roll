@@ -116,11 +116,7 @@ func (h *Hub) AfterRestart(commit string) {
 // selfLine is the activity's line after a self-update: "rig-roll updated
 // itself: 3 new commits, now at 0123456."
 func selfLine(newer int, commit string) string {
-	n := "1 new commit"
-	if newer != 1 {
-		n = strconv.Itoa(newer) + " new commits"
-	}
-	return "rig-roll updated itself: " + n + ", now at " + commit + "."
+	return "rig-roll updated itself: " + plural(newer, "new commit") + ", now at " + commit + "."
 }
 
 // selfUpdate is selfupdate.json: when auto mode last set a self-update. It
@@ -264,20 +260,22 @@ func (h *Hub) StopWords() string {
 	return stopWords(h.WorkingMembers(), checks)
 }
 
-func stopWords(members, checks int) string {
-	count := func(n int, one string) string {
-		if n == 1 {
-			return "1 " + one
-		}
-		return strconv.Itoa(n) + " " + one + "s"
+// plural says n of one: "1 check", "0 checks".
+func plural(n int, one string) string {
+	if n == 1 {
+		return "1 " + one
 	}
+	return strconv.Itoa(n) + " " + one + "s"
+}
+
+func stopWords(members, checks int) string {
 	switch {
 	case members > 0 && checks > 0:
-		return "Stopping " + count(members, "member") + " and " + count(checks, "check")
+		return "Stopping " + plural(members, "member") + " and " + plural(checks, "check")
 	case members > 0:
-		return "Stopping " + count(members, "member")
+		return "Stopping " + plural(members, "member")
 	case checks > 0:
-		return "Stopping " + count(checks, "check")
+		return "Stopping " + plural(checks, "check")
 	}
 	return "Stopping"
 }

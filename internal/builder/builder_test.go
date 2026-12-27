@@ -15,14 +15,17 @@ import (
 
 func TestMain(m *testing.M) { pitest.Main(m) }
 
-func newBuilder(t *testing.T) (*Builder, *hub.Hub) {
+// newBuilder is a hub with one template, starter unless another is named, and
+// its builder.
+func newBuilder(t *testing.T, template ...string) (*Builder, *hub.Hub) {
 	t.Helper()
+	id := append(template, "starter")[0]
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	pitest.Use(t)
-	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"}})
+	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{id: os.DirFS("../../templates/" + id)}, Order: []string{id}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -65,17 +65,7 @@ type press struct {
 
 // SetCards turns cards on the phone on or off.
 func (b *Bridge) SetCards(on bool) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	was := b.st.NoCards
-	b.st.NoCards = !on
-	if err := b.save(); err != nil {
-		b.st.NoCards = was
-		return err
-	}
-	kick(b.wakeTx)
-	b.opt.Teams.Changed()
-	return nil
+	return b.change(func(st *state) { st.NoCards = !on }, func() { kick(b.wakeTx) })
 }
 
 // card is the record of a card. Call with b.mu held.

@@ -4,7 +4,6 @@ package hub
 // design 4.2 and 8.3).
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,7 +21,7 @@ func crewOwner(t *testing.T, project string, rules ...pitest.Rule) (*Hub, string
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	opt := crewOptions(t.TempDir())
 	opt.Order = []string{"workers", "research"}
-	opt.Templates["research"] = fs.FS(os.DirFS("../../templates/research"))
+	opt.Templates["research"] = os.DirFS("../../templates/research")
 	opt.Projects = filepath.Join(t.TempDir(), "projects")
 	h := startHub(t, opt)
 	if _, err := h.Create(CreateRequest{Name: "A", Project: project}); err != nil {
