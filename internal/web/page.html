@@ -43,6 +43,9 @@
   --scale:1; /* 1.25 where the browser can draw the page larger, below */
   --veil:rgba(8,7,10,.66);--shade:rgba(0,0,0,.45);--on-ink:rgba(17,16,20,.35);
   --mono:'Geist Mono',ui-monospace,monospace;
+  /* The chat's column, and the padding that centres it in the middle of a team's
+     page: the conversation and the bar under it use both. */
+  --column:720px;--column-pad:max(16px, calc(50% - var(--column) / 2));
 }
 /* The page is drawn a quarter larger than its measures, so it reads from a
    distance. A height or width of the window (vh, vw) is divided by --scale,
@@ -224,7 +227,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .fbody{grid-area:body;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* The bar under a team's page (T-399): what is under way, the box in one line
    that grows, and the week's limit. */
-.footbar{grid-area:foot;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px 16px;border-top:1px solid var(--line);background:var(--bg)}
+.footbar{grid-area:foot;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px var(--column-pad);border-top:1px solid var(--line);background:var(--bg)}
 .footbar .cbox{display:flex;align-items:flex-end}
 .footbar .cbox textarea{flex:1;min-width:0;padding:11px 14px}
 .footbar .cbox-foot{flex:none;flex-wrap:nowrap;padding:6px}
@@ -5427,7 +5430,7 @@ function liveLine(mem, cp, name) {
 // here, and the feed shows only the copy on the task.
 function chatPane(mem, lk, full) {
   const board = !full;
-  const pad = full ? 'max(16px, calc(50% - 360px))' : '16px';
+  const pad = full ? 'var(--column-pad)' : '16px';
   const cp = board ? panelCopy(mem, S.boardOpen) : chatCopy(mem);
   const liveName = cp ? cp.displayName : mem.displayName, live = cp ? cp.status === 'working' : mem.status === 'working';
   // A seat's only copy shows the whole feed, what earlier copies did too.
@@ -5435,18 +5438,22 @@ function chatPane(mem, lk, full) {
   const f = (S.feeds[S.m] || []).filter((e) => !sel || !e.copy || e.copy === sel);
   const partial = Object.keys(S.partial).filter((k) => k.startsWith(S.m + '\u0000') && (!sel || k === S.m + '\u0000' + sel)).map((k) => S.partial[k]).join('\n\n');
   const tail = f.length > 400 ? f.slice(-400) : f;
-  return h('section', { class: 'pane', 'aria-label': 'Chat with ' + mem.displayName, style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0' },
+  const rows = [
+    f.length > tail.length ? h('p', { class: 'quiet', style: 'margin: 0' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
+    tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: var(--mute)' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
+    feedRows(tail, mem, lk),
+    partial ? h('div', { class: 'said md' }, md(partial)) : null,
+    live ? liveLine(mem, cp, liveName) : null];
+  // In the Chat view the rows' width is measured against the pane, not the
+  // feed: a scrollbar then leaves them in line with the box in the bar.
+  return h('section', { class: 'pane', 'aria-label': 'Chat with ' + mem.displayName, style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0' + (full ? '; container-type: inline-size' : '') },
     board ? null : panelWho(mem, Date.now(), true),
     board ? null : alsoLine(mem, pad),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid var(--line); background: var(--you-tint); font-size: 12px; color: var(--you)' }, mem.runsOn) : null,
     board ? null : holdLine(mem),
     board ? null : copyStrip(mem),
-    h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 22px ' + pad + '; display: flex; flex-direction: column; gap: ' + (full ? 18 : 14) + 'px; min-height: 160px' },
-      f.length > tail.length ? h('p', { class: 'quiet', style: 'margin: 0' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
-      tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: var(--mute)' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
-      feedRows(tail, mem, lk),
-      partial ? h('div', { class: 'said md' }, md(partial)) : null,
-      live ? liveLine(mem, cp, liveName) : null),
+    h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 22px ' + (full ? '0 22px ' : '') + pad + '; display: flex; flex-direction: column; gap: 14px; min-height: 160px' },
+      full ? h('div', { style: 'flex: none; width: min(var(--column), calc(100cqw - 32px)); display: flex; flex-direction: column; gap: 18px' }, rows) : rows),
     // The Chat view's box stands in the bar below (footbar).
     board ? chatBox(mem, false) : null);
 }
