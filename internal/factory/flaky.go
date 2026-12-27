@@ -68,7 +68,7 @@ func runCommand(ctx context.Context, dir, command string) commandRun {
 		r.ok = true
 	case ctx.Err() != nil:
 		r.code = -1
-		r.err = fmt.Sprintf("The check took longer than %s and was stopped.", CheckTimeout)
+		r.err = fmt.Sprintf("%s%s and was stopped.", tookTooLong, CheckTimeout)
 	case errors.As(err, &exit):
 		r.code, r.exited = exit.ExitCode(), true
 	default:
