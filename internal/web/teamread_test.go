@@ -61,27 +61,17 @@ func TestTeamRead(t *testing.T) {
 	}
 }
 
-// readSizes is the size in characters of each part of team_read.
-func readSizes(e *leadEnv) map[string]int {
-	out := map[string]int{}
-	for _, what := range teamReadParts {
-		out[what] = len(e.lead("team_read", map[string]any{"what": what}))
-	}
-	return out
-}
-
 // Every part of team_read is safe to call at any time: short enough that
 // the Lead never has to stay away from one.
 func teamReadPartsStayShort(t *testing.T, e *leadEnv) {
-	sizes := readSizes(e)
 	for _, what := range teamReadParts {
-		t.Logf("team_read %s: %d characters", what, sizes[what])
+		n := len(e.lead("team_read", map[string]any{"what": what}))
 		max := 6000
 		if what == "all" {
 			max = 20000
 		}
-		if sizes[what] > max {
-			t.Errorf("team_read %s is %d characters, over %d", what, sizes[what], max)
+		if n > max {
+			t.Errorf("team_read %s is %d characters, over %d", what, n, max)
 		}
 	}
 }
