@@ -310,7 +310,7 @@ func parseServe(name string, args []string) (*serveFlags, error) {
 	}
 	for _, m := range []string{sf.model, sf.strong, sf.review} {
 		if m != "" && !strings.Contains(m, "/") {
-			return nil, fmt.Errorf("Give each model as provider/id, for example anthropic/claude-haiku-4-5.")
+			return nil, errors.New("Give each model as provider/id, for example anthropic/claude-haiku-4-5.")
 		}
 	}
 	return sf, nil

@@ -8,6 +8,7 @@
 package plan
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"math"
@@ -234,18 +235,14 @@ func (s *Store) viewLocked(id string, in signIn) Provider {
 		}
 	}
 	slices.SortFunc(labels, func(a, b string) int {
-		if d := rank(a) - rank(b); d != 0 {
-			return d
-		}
-		return strings.Compare(a, b)
+		return cmp.Or(rank(a)-rank(b), strings.Compare(a, b))
 	})
 	for _, label := range labels {
 		l := Limit{Label: label}
 		if f := k.Limits[label]; f != nil {
 			l.ResetAt, l.Seen = f.ResetAt, f.Seen
 			if reset, err := time.Parse(time.RFC3339, f.ResetAt); err != nil || now.Before(reset) {
-				v := f.Percent
-				l.Percent = &v
+				l.Percent = new(f.Percent)
 				if p.Seen == "" || f.Seen < p.Seen {
 					p.Seen = f.Seen
 				}

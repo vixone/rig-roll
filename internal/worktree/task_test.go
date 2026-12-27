@@ -1,7 +1,9 @@
 package worktree
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,7 +59,7 @@ func TestRemoveTaskKeepsBranchAndWork(t *testing.T) {
 	if err := RemoveTask(project, dir, "T-1: leftovers"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("folder still there: %v", err)
 	}
 	if !BranchExists(project, "rig-roll/T-1-x") {
@@ -164,7 +166,7 @@ func TestAddTaskRefusesABranchCheckedOutElsewhere(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "already checked out in") || !strings.Contains(err.Error(), "work") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
 		t.Error("a second worktree was made")
 	}
 }

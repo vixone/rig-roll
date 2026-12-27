@@ -147,7 +147,7 @@ var scheduleActions = []*action{
 	{Name: "schedule.switch", Tool: "team_schedule", Verb: "switch", Route: "PATCH /api/f/{id}/schedules/{sid}", Say: "switch a schedule, or its \"Send me the result\", on or off",
 		run: func(c *actCtx) (string, error) {
 			if c.a.Enabled == nil && c.a.Send == nil {
-				return "", fmt.Errorf("Say enabled or send, true or false.")
+				return "", errors.New("Say enabled or send, true or false.")
 			}
 			if err := c.s.maySend(c.a.Send); err != nil {
 				return "", err

@@ -18,12 +18,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -424,12 +426,7 @@ func (g *repo) fetch(ref string) error {
 // failed says in plain words why git did not do it.
 func (g *repo) failed(ref, said string, err error) error {
 	has := func(words ...string) bool {
-		for _, w := range words {
-			if strings.Contains(said, w) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(said, w) })
 	}
 	switch {
 	case errors.Is(err, errTooBig) || context.Cause(g.ctx) == errTooBig:
@@ -907,13 +904,8 @@ func hashDir(dir string) (string, error) {
 // hashOf is the hash over a skill's files: SHA-256 over one line per file,
 // by path, with the file's own SHA-256.
 func hashOf(sums map[string][32]byte) string {
-	var names []string
-	for n := range sums {
-		names = append(names, n)
-	}
-	sort.Strings(names)
 	h := sha256.New()
-	for _, n := range names {
+	for _, n := range slices.Sorted(maps.Keys(sums)) {
 		sum := sums[n]
 		fmt.Fprintf(h, "%s  %s\n", hex.EncodeToString(sum[:]), n)
 	}

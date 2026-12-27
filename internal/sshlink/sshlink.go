@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -408,12 +409,7 @@ func changedWords(d Dest, name string) string {
 // explain turns what ssh said as it failed into the part that failed.
 func (c Client) explain(ctx context.Context, d Dest, conf map[string][]string, said string) *Error {
 	has := func(words ...string) bool {
-		for _, w := range words {
-			if strings.Contains(said, w) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(said, w) })
 	}
 	port := first(conf, "port")
 	switch {

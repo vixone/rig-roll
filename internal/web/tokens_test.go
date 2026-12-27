@@ -3,6 +3,7 @@ package web
 import (
 	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -68,12 +69,9 @@ func TestTheInksAreReadable(t *testing.T) {
 }
 
 func rgb(hex string) (c [3]float64) {
+	n, _ := strconv.ParseUint(hex, 16, 32)
 	for i := range c {
-		n := 0
-		for _, r := range strings.ToLower(hex[i*2 : i*2+2]) {
-			n = n*16 + strings.IndexRune("0123456789abcdef", r)
-		}
-		c[i] = float64(n) / 255
+		c[i] = float64(n>>(16-8*i)&255) / 255
 	}
 	return c
 }

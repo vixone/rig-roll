@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"time"
 
 	"rigroll/internal/update"
@@ -34,7 +35,7 @@ func (s *Server) now() time.Time {
 }
 
 func (s *Server) selfPoll() time.Duration {
-	return orElse(s.SelfPoll, 10*time.Second)
+	return cmp.Or(s.SelfPoll, 10*time.Second)
 }
 
 // selfAuto says whether the team on rig-roll's own checkout has auto mode

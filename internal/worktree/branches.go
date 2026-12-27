@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -120,7 +120,7 @@ func trees(project string) ([]tree, error) {
 		}
 	}
 	if len(all) > 1 {
-		sort.Slice(all[1:], func(i, j int) bool { return all[i+1].path < all[j+1].path })
+		slices.SortFunc(all[1:], func(a, b tree) int { return strings.Compare(a.path, b.path) })
 	}
 	return all, nil
 }

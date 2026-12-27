@@ -12,9 +12,6 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-//go:fix inline
-func num(n int) *int { return new(n) }
-
 // tenWorkers is "a lead and 10 workers": one member that runs as copies. Its
 // role is not implement, which alone used to set the tasks run at once.
 func tenWorkers(folder string, highest int) Proposal {

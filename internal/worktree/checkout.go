@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -122,15 +122,8 @@ func (c Checkout) Changes(project string, now Checkout) []string {
 		d, _ := git(project, "diff", "--name-only", "-z", "--no-renames", c.head, now.head)
 		files = append(files, nulList(d)...)
 	}
-	sort.Strings(files)
-	n := 0
-	for i, f := range files {
-		if i == 0 || f != files[i-1] {
-			files[n] = f
-			n++
-		}
-	}
-	files = files[:n]
+	slices.Sort(files)
+	files = slices.Compact(files)
 	if len(files) > 8 {
 		files = append(files[:8], fmt.Sprintf("and %d more", len(files)-8))
 	}

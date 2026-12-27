@@ -3,6 +3,7 @@ package web
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -16,6 +17,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -395,15 +397,7 @@ func nonNil(a []json.RawMessage) []json.RawMessage {
 }
 
 func equalRaw(a, b []json.RawMessage) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if !bytes.Equal(a[i], b[i]) {
-			return false
-		}
-	}
-	return true
+	return slices.EqualFunc(a, b, func(x, y json.RawMessage) bool { return bytes.Equal(x, y) })
 }
 
 // versionNote says which side to update, or nothing when both run the same
@@ -449,7 +443,7 @@ func (s *Server) hold(rm *remote) error {
 	ctx, cancel := context.WithCancel(rm.ctx)
 	defer cancel()
 	// The server says something every 20 seconds.
-	silence := orElse(s.RemoteSilence, 45*time.Second)
+	silence := cmp.Or(s.RemoteSilence, 45*time.Second)
 	quiet := time.AfterFunc(silence, cancel)
 	defer quiet.Stop()
 	resp, err := rm.get(ctx, "/api/events")
@@ -484,13 +478,6 @@ func (s *Server) hold(rm *remote) error {
 	return rm.lost(sc.Err())
 }
 
-func orElse(d, def time.Duration) time.Duration {
-	if d > 0 {
-		return d
-	}
-	return def
-}
-
 // follower keeps one server's state up to date until it is forgotten.
 func (s *Server) follower(rm *remote) {
 	defer func() { // a tunnel its test left open, never used
@@ -510,7 +497,7 @@ func (s *Server) follower(rm *remote) {
 		if rm.setDown(far.state, far.words) {
 			s.wakeServers()
 		}
-		wait := orElse(s.RemoteRetry, 5*time.Second)
+		wait := cmp.Or(s.RemoteRetry, 5*time.Second)
 		if far.state != "unreachable" {
 			wait *= 12 // a wrong key or fingerprint does not come right by itself
 		}
