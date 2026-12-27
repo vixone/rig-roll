@@ -709,19 +709,26 @@ func parseFront(b []byte) (front, error) {
 	return f, nil
 }
 
-// About is the description of the skill at path, its SKILL.md or the folder
-// of it; "" when it cannot be read.
-func About(path string) string {
-	if !strings.HasSuffix(path, ".md") {
-		path = filepath.Join(path, "SKILL.md")
+// PromptTokens is what a skill on this computer adds to every turn, counted
+// as an added one is. path is its SKILL.md or the folder of it; one that
+// cannot be read counts without a description.
+func PromptTokens(name, path string) int {
+	file := path
+	if !strings.HasSuffix(file, ".md") {
+		file = filepath.Join(file, "SKILL.md")
 	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return ""
+	var f front
+	if b, err := os.ReadFile(file); err == nil {
+		f, _ = parseFront(b)
 	}
-	f, _ := parseFront(b)
-	return f.description
+	if f.hidden {
+		return 0
+	}
+	return Tokens(listing(name, about(f.description), path))
 }
+
+// about is a description as it is kept: on one line, nothing hidden.
+func about(text string) string { return shown(strings.Join(strings.Fields(text), " ")) }
 
 // finish reads the SKILL.md, and fills what follows from the files.
 func (s *Skill) finish() (front, error) {
@@ -760,7 +767,7 @@ func (s *Skill) finish() (front, error) {
 	case f.description == "":
 		return f, errors.New("it gives no description, and Pi does not load a skill without one.")
 	}
-	s.Name, s.Description = f.name, shown(strings.Join(strings.Fields(f.description), " "))
+	s.Name, s.Description = f.name, about(f.description)
 	s.hidden = f.hidden
 	return f, nil
 }
@@ -790,14 +797,20 @@ func shown(text string) string {
 // into the prompt of every turn, and the SKILL.md itself.
 func (s *Skill) weigh(home string) {
 	if !s.hidden {
-		xml := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
-		s.Tokens = tokens(fmt.Sprintf("  <skill>\n    <name>%s</name>\n    <description>%s</description>\n    <location>%s</location>\n  </skill>\n",
-			xml.Replace(s.Name), xml.Replace(s.Description), xml.Replace(Main(home, s.folder()))))
+		s.Tokens = Tokens(listing(s.Name, s.Description, Main(home, s.folder())))
 	}
-	s.BodyTokens = tokens(string(s.Files[0].data))
+	s.BodyTokens = Tokens(string(s.Files[0].data))
 }
 
-func tokens(s string) int { return (utf8.RuneCountInString(s) + 3) / 4 }
+// listing is what Pi writes into the prompt for one skill.
+func listing(name, about, location string) string {
+	xml := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
+	return fmt.Sprintf("  <skill>\n    <name>%s</name>\n    <description>%s</description>\n    <location>%s</location>\n  </skill>\n",
+		xml.Replace(name), xml.Replace(about), xml.Replace(location))
+}
+
+// Tokens is a text's size in estimated tokens.
+func Tokens(s string) int { return (utf8.RuneCountInString(s) + 3) / 4 }
 
 func sizeText(n int64) string {
 	if n >= 1<<20 {

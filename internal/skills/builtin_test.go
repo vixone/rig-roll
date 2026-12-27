@@ -32,7 +32,7 @@ func TestTheBuiltInTaskWritingSkill(t *testing.T) {
 	// skill, with a path of 80 characters. The description is the design's
 	// word for word, which puts it at 70.
 	pointer := fmt.Sprintf("  <skill>\n    <name>%s</name>\n    <description>%s</description>\n    <location>%s</location>\n  </skill>\n", front.name, description, strings.Repeat("p", 80))
-	if n := tokens(pointer); n > 70 {
+	if n := Tokens(pointer); n > 70 {
 		t.Fatalf("a pointer of %d tokens", n)
 	}
 }

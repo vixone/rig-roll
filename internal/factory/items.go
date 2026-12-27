@@ -279,6 +279,10 @@ type ItemSummary struct {
 	// line and nothing will run it.
 	Ended string `json:"ended,omitempty"`
 	Stuck bool   `json:"stuck,omitempty"`
+	// EndedAt is when a task that is done or stopped got there, Failed
+	// that it stopped on an error: the page's news.
+	EndedAt string `json:"endedAt,omitempty"`
+	Failed  bool   `json:"failed,omitempty"`
 	// AtWork is who works on the task now (atwork.go).
 	AtWork *AtWork `json:"atWork,omitempty"`
 	// Needs are the tasks it needs, each with where it is; Held the task
@@ -297,6 +301,9 @@ type ItemSummary struct {
 
 func (it *Item) summary() *ItemSummary {
 	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended, Schedule: it.Schedule, TaskLane: it.Lane}
+	if it.Lane == LaneDone || it.Lane == LaneStopped {
+		s.EndedAt, s.Failed = it.LaneAt, it.Lane == LaneStopped && it.Failed
+	}
 	if d := it.pending(); d != nil && d.To != "" && !d.Relayed && it.ownerPending() == nil {
 		// Only when no card waits on the owner: "Waiting on you" wins.
 		s.Wait, s.Up = d.To, d.Up

@@ -447,7 +447,21 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request, f *factory.Factory
 		fail(w, http.StatusNotFound, fmt.Errorf("There is no item %s.", r.PathValue("item")))
 		return
 	}
-	reply(w, 200, it)
+	n, ended := f.EndOf(it.ID)
+	if !ended {
+		reply(w, 200, it)
+		return
+	}
+	// An ended task also says its end in the phone's words, for the news.
+	said, need := chat.EndWords(n.Sentence, n.Report, n.Need)
+	type end struct {
+		Sentence string `json:"sentence"`
+		Need     string `json:"need,omitempty"`
+	}
+	reply(w, 200, struct {
+		*factory.Item
+		End end `json:"end"`
+	}{it, end{said, need}})
 }
 
 func (s *Server) say(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
