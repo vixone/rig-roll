@@ -304,9 +304,6 @@ func (f *Factory) PutBackSeat(by, folder, why string) (string, error) {
 		text = fmt.Sprintf("The Lead put %s back: %s", s.DisplayName, strings.TrimSuffix(strings.TrimSpace(why), ".")+".")
 	}
 	f.mu.Lock()
-	if f.st.Folds == nil {
-		f.st.Folds = map[string]string{}
-	}
 	if f.st.Folds[s.Name] == "" {
 		f.st.Folds[s.Name] = "removed" // the fold card does not ask about it again
 	}

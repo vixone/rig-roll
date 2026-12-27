@@ -121,9 +121,6 @@ func (f *Factory) hasLane(id string) bool { return hasLane(teamLanes(f.def, f.gi
 // when there is none.
 func (f *Factory) laneNamed(typed string) string {
 	typed = strings.TrimSpace(typed)
-	if f.hasLane(typed) {
-		return typed
-	}
 	for _, l := range f.lanes() {
 		if strings.EqualFold(l.ID, typed) {
 			return l.ID

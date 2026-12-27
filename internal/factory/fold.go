@@ -80,9 +80,6 @@ func (f *Factory) offerFolds() {
 // answer is recorded.
 func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), error) {
 	near, into := d.From, d.Into
-	if f.st.Folds == nil {
-		f.st.Folds = map[string]string{}
-	}
 	if d.Used {
 		return nil, fmt.Errorf("%s is being made a copy of %s now.", f.memberName(near), f.memberName(into))
 	}
@@ -229,9 +226,6 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	delete(f.st.Members, name)
 	delete(f.st.Pins, name)
 	f.st.Order = without(f.st.Order, name)
-	if f.st.Folds == nil {
-		f.st.Folds = map[string]string{}
-	}
 	if f.st.Folds[name] != "yes" {
 		// Put back by hand, it is not asked about again.
 		f.st.Folds[name] = "removed"

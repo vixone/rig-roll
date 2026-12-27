@@ -612,12 +612,11 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.leftOut = importLeftOut(f.dir)
 	f.work = opt.Project
-	if repo && !f.git {
+	if repo {
 		worktree.Exclude(opt.Project, "/.rig-roll/")
 	}
 	if f.git {
 		f.work = filepath.Join(f.dir, "work")
-		worktree.Exclude(opt.Project, "/.rig-roll/")
 		if err := worktree.Ensure(opt.Project, f.work); err != nil {
 			return nil, err
 		}
