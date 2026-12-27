@@ -113,6 +113,9 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 /* A short desktop window with notices: the list stays low, the chat's feed
    gives way and a long message scrolls in its box, so Send stays above the strip. */
 @media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
+/* Beside the Board the feed gives way down to nothing, so the box stays in its
+   panel at any height. Where the page flows it keeps its 160px. */
+@media (min-width: 1126px){#board-panel [id=feed]{min-height:0 !important}}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
@@ -1432,20 +1435,19 @@ function planAsk() {
   S.planAsked = Date.now();
   api('POST', '/api/limits').then((plan) => { if (S.hub) { S.hub.plan = plan; render(); } }).catch(() => { });
 }
-// planPlace hangs the panel from the spend's right edge (from the bar's row,
-// the left one), moved as far as it takes to stay on the screen: the top bar
-// wraps, so CSS cannot say it. A redraw writes the style anew, so draw calls
-// this again.
+// planPlace hangs the top bar's panel from the spend's right edge, moved as far
+// as it takes to stay on the screen: that bar wraps, so CSS cannot say it. A
+// redraw writes the style anew, so draw calls this again.
 function planPlace() {
   const w = document.querySelector('.planwrap');
-  if (!w) return;
+  if (!w || /\bup\b/.test(w.className)) return;
   const r = w.getBoundingClientRect(), left = pg(r.left), vw = pg(document.documentElement.clientWidth);
-  const from = /\bup\b/.test(w.className) ? pg(r.left) : pg(r.right) - 320;
-  const x = Math.max(16, Math.min(from, vw - 16 - Math.min(320, vw - 32)));
+  const x = Math.max(16, Math.min(pg(r.right) - 320, vw - 16 - Math.min(320, vw - 32)));
   w.lastChild.style.left = x - left + 'px';
 }
 addEventListener('resize', planPlace);
-// planBox puts the panel under the spend, or with up above it.
+// planBox puts the panel under the spend, or with up above it, right edges
+// together: the spend line ends where its row does.
 function planBox(button, up) {
   const opened = (ev, el) => {
     if (el.contains(ev.relatedTarget)) return;
@@ -1454,7 +1456,7 @@ function planBox(button, up) {
     planAsk();
   };
   return h('div', { class: 'planwrap' + (up ? ' up' : '') + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
-    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; left: 0; ' + (up ? 'bottom: 100%; padding-bottom: 8px' : 'top: 100%; padding-top: 8px') + '; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
+    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; ' + (up ? 'right: 0; bottom: 100%; padding-bottom: 8px' : 'left: 0; top: 100%; padding-top: 8px') + '; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px var(--shade); max-height: calc(70vh / var(--scale)); overflow: auto' }, planPanel(S.hub && S.hub.plan))));
 }
 function planEscape() {

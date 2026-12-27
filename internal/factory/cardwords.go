@@ -11,7 +11,8 @@ import (
 
 // What a card says in short (8.11): one line that Yes and No both answer,
 // why it is asked, and what Yes and No each bring about. The facts under
-// them are its details. Every card rig-roll raises gets its words here.
+// them are its details. The cards rig-roll raises get their words here, except
+// raiseCuts (slim.go) and askOwnerOn (watch.go), which write their own.
 
 // The most characters of each part.
 const (

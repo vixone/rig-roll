@@ -441,6 +441,17 @@ func sectionKey(name string) string {
 	return ""
 }
 
+// sectionHeading is the heading of the section with that key; the key itself
+// when there is none.
+func sectionHeading(key string) string {
+	for _, s := range Sections {
+		if s.Key == key {
+			return s.Heading
+		}
+	}
+	return key
+}
+
 // mergeSections puts the sections sent into a prompt's body: a section that
 // was not sent stays, and one sent with empty text goes. It returns the new
 // body and the headings of the sections whose text differs. who is the

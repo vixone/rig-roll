@@ -289,7 +289,7 @@ const app = { state: 'idle', newer: 0 };
 const plan = () => !!$('plan-panel') && $('plan-panel').style.left;
 show({ view: 'home', app }); say('home', plan(), !!$('app-button'));
 show({ app }, { heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '', enabled: true } });
-say('team', plan(), ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
+say('team', plan() || 'by CSS', ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
 say('spend', $('spend-open').textContent);
 click($('spend-open')); say('opens', S.settings);
 show({}, { scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true } }); say('no sign', !$('scale-sign'));
@@ -300,7 +300,7 @@ say('sign', !!$('owner-sign'));
 skill true
 skill card true
 home 16px true
-team 16px all
+team by CSS all
 spend $0.00 today
 opens spend
 no sign true

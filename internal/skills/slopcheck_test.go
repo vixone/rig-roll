@@ -16,7 +16,7 @@ func TestTheBuiltInSlopCheckSkill(t *testing.T) {
 	if front.name != "slop-check" || front.hidden {
 		t.Fatalf("name %q, hidden %v", front.name, front.hidden)
 	}
-	if !strings.Contains(description, "find or clean up junk") || tokens(description) > 30 {
+	if !strings.Contains(description, "find or clean up junk") || Tokens(description) > 30 {
 		t.Fatalf("description %q", description)
 	}
 	_, body, _ := strings.Cut(string(text[3:]), "\n---")
