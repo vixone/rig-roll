@@ -18,9 +18,11 @@ import (
 )
 
 // The page is drawn in a real browser, on the test hub's team with the stand-in Pi,
-// and four layout rules hold in every view and window: nothing scrolls
+// and five layout rules hold in every view and window: nothing scrolls
 // sideways, nothing is drawn over an open window, the headings in a row are
-// equally high, and a message box stays inside what holds it. Each width is split into parts, so no test takes too long.
+// equally high, a message box stays inside what holds it, and the bar under a
+// team's page is one centred column, a chat's as wide as its conversation.
+// Each width is split into parts, so no test takes too long.
 // A window covers the page, which the pages' and the chat's tests draw at all
 // three widths, so the windows take only the widest and the narrowest.
 
