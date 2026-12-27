@@ -761,7 +761,9 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
   select, confirm, input, editor) is cancelled at once.
 - If a member's Pi exits unexpectedly: the member shows "Ended", the last
   lines of its stderr log are shown, and the next message starts it again
-  with the same session.
+  with the same session. Where the member may run more than one copy, the
+  line says instead to write to the member, which reaches this copy or
+  another: an extra copy is dropped and not started again.
 
 `pirun` must read stdout continuously, split records only on LF, and give
 every command a unique `id` so responses can be matched (Pi answers out of
