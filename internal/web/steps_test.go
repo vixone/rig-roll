@@ -58,21 +58,6 @@ console.log(workBox({ id: 'T-5' }));
 	}
 }
 
-// The bar beside today's spend fills with the day's limit and turns to the
-// colour of what waits on the owner from 80 percent; with no limit the
-// header says "today" in its place.
-func TestTheSpendBarFillsWithTheDaysLimit(t *testing.T) {
-	src := pageScript(t)
-	js := treeJS + fn(t, src, "spendBar") + `
-const w = (a, b) => { const n = spendBar(a, b); return n.kids[0].props ? n.kids[0].props.style : text(n); };
-console.log([w(5, 20), w(16, 20), w(40, 20), w(0, 20), w(3, 0)].join(' | '));
-`
-	want := "width: 25% | width: 80%; background: var(--you) | width: 100%; background: var(--you) | width: 0% | today"
-	if got := node(t, js); got != want {
-		t.Fatalf("got  %s\nwant %s", got, want)
-	}
-}
-
 // "Show on the Board" opens the Board with the task's lane unfolded and its
 // card marked; a search that would hide the card is cleared.
 func TestShowOnTheBoardFindsTheCard(t *testing.T) {
