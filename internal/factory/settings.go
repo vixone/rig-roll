@@ -66,7 +66,7 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		return fmt.Errorf("Thinking is one of %s.", strings.Join(thinkingLevels, ", "))
 	}
 	if p.HandoverAt != nil && *p.HandoverAt < 0 {
-		return errors.New("Fresh start or compaction at is a number of tokens, or 0 for never.")
+		return errors.New("When full takes a number of tokens, or 0 for never.")
 	}
 	// A prompt that would be refused changes nothing else in the same call.
 	if len(p.Sections) > 0 {

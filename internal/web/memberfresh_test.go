@@ -20,7 +20,7 @@ func TestTheLeadSetsAMembersFreshStart(t *testing.T) {
 			t.Errorf("team_read lacks %s: %s", want, out)
 		}
 	}
-	e.refused("team_seat", map[string]any{"action": "set", "member": "builder", "handoverTokens": -1, "reason": "x"}, "compaction at is a number of tokens")
+	e.refused("team_seat", map[string]any{"action": "set", "member": "builder", "handoverTokens": -1, "reason": "x"}, "When full takes a number of tokens")
 	e.refused("team_settings", map[string]any{"action": "set", "handoverTokens": 5, "reason": "x"}, "Say which setting to change.")
 }
 

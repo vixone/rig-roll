@@ -54,9 +54,9 @@ const label = (mem) => find(bar(draw(mem)), (n) => n.props.role === 'img').props
 console.log(label(with_(144000)) + ' | ' + label(seat(1, { context: {} })));
 `
 	btns := ", ctx-compact=Compact ctx-fresh=Fresh start\n"
-	want := "bar 10% var(--soft), mark 17.5%, 100k of 1M var(--mute)" + btns +
-		"bar 15% var(--you), mark 17.5%, 150k of 1M var(--you)" + btns +
-		"bar 18% var(--bad), mark 17.5%, 180k of 1M var(--bad)" + btns +
+	want := "bar 10% var(--soft), mark 17.5%, 100k of 1M · fresh at 175k var(--mute)" + btns +
+		"bar 15% var(--you), mark 17.5%, 150k of 1M · fresh at 175k var(--you)" + btns +
+		"bar 18% var(--bad), mark 17.5%, 180k of 1M · fresh at 175k var(--bad)" + btns +
 		"bar 0% var(--mute), mark -, No context figures yet var(--mute)" + btns +
 		"bar 0% var(--mute), mark -, No context figures yet var(--mute)" + btns +
 		"bar 18% var(--soft), mark -, 180k of 1M var(--mute)" + btns +

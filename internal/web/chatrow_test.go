@@ -68,7 +68,7 @@ console.log(ctx(12000) + ', ' + ctx(150000) + ', ' + ctx(175000));
 const q = cls(panelWho(seat(1), NOW), 'panel-quiet');
 console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.props.style.split(';')[0]).join(' | '));
 `
-	const acts = "|12k of 1MCompactFresh start"
+	const acts = "|12k of 1M · fresh at 175kCompactFresh start"
 	const task = "T-5 Make the parser <b>fast</b>· opus-5-5" + acts
 	const all = "All 2 Builders2 at work. Everything they do, in one chat.· opus-5-5 / All|1|2\n"
 	want := "lead: Leadidle· opus-5-5" + acts + "\n" +
