@@ -2165,6 +2165,14 @@ stands at the page's end, so it does not lie over the menu); a chat read at its 
 stays there, except while a menu is open, and what was just sent
 is scrolled into view.
 
+**The arrow back to the newest** (T-422). While the reader is 80 px or more from
+the end of a conversation, the distance at which the page stops following it,
+a round button with a down arrow ("Go to the newest message") floats just above
+the box, centred on the conversation: in Chat, on a task's page and in the
+Board's panel, over a chat or a task's story. A press glides to the end, also when text arrives on the way
+(with reduced motion it jumps), puts the keyboard on the conversation and
+follows again. Where the page flows, a task's page read at its end follows too.
+
 - **What is under way:** "8 under way. Next: <title>", counted as on the
   Board, and first in line. With nothing under way or nothing next it says so;
   while the team is paused or held it says "on hold". A click opens the Board.
