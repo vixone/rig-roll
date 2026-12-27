@@ -3458,6 +3458,46 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
     always kept, whatever backups of an upgrade are newer.
   - A member keeps at most 100 notes. Rules are not notes, so a full list never
     refuses the owner's Yes on a rule.
+- **The look at junk code (T-324; `internal/factory/retrolook.go`).** Before
+  the Lead's turn, a session of its own, `<lead>-look`, reads for junk code
+  with the Lead's skill `slop-check`. The retro's turn waits until it is done.
+  - There is none in a research team, without git, or with the skill switched
+    off for the Lead. The retro is then as described above.
+  - rig-roll picks the lines (`internal/worktree/standing.go`): of the tasks
+    merged since the last look (the first time, since the last retro), the
+    lines of HEAD that `git blame` gives to their merges, renames followed.
+    Binary, generated, vendored, `testdata/`, `.rig-roll/` and lock files are
+    left out. The files with the most such lines come first, up to 2,000
+    lines: that much cost $1.71 on Opus 5.6, on rig-roll's own last 20
+    merged tasks. The rest, and a task with no merge commit, is named as not
+    read.
+  - The session runs on the Lead's model, in a detached checkout of that
+    commit (`.rig-roll/look`), with `read`, `grep`, `find`, `ls` and
+    `log_search`: it changes nothing. It gets files and line ranges, no diff,
+    and ends with one json block: `findings` (type, file, lines, what, proof,
+    action) and `notRead`. A file named there counts as not read, unless it
+    has a finding in it.
+  - rig-roll drops a finding without proof, outside the lines given, or in a
+    place an earlier clean-up judged "looks like junk, stays"
+    (`.rig-roll/cleanup/stays.jsonl`; an entry holds while its text stands in
+    the file).
+  - The Lead's turn gets the findings with the task that wrote each, what was
+    not read, this figure and the one before. Within its three proposals it
+    may file at most one task that cleans up the places, or give a member a
+    rule for a type that keeps coming back, and it says in `junk` what
+    follows. Nothing is fixed during the retro.
+  - The retro's entry holds the findings per 1,000 lines read, the three
+    types that came up most, how much was read and not read, and that
+    sentence. With nothing to look at, or a look that failed (an error, no
+    readable block, stopped, longer than 30 minutes, none of the lines read),
+    it says so and gives no figure; the next retro looks at a failed period
+    again.
+  - `state.json` keeps the look under `retro.look`. After a restart a finished
+    one is used and not run again, and a cut one goes on in its session. After
+    a Lead turn that failed, the finished look waits for the next retro. None
+    starts while the team is held or paused, or rig-roll is stopping. A pause
+    holds a look under way before its next model call, the paused time is not
+    in its 30 minutes, and Resume goes on.
 
 ### 8.11 The owner's phone (T-206)
 
