@@ -178,7 +178,7 @@ drawn = ['say']; console.log(boxOf('lead'));
 // weekJS is the third row's code, with plans to show in it.
 func weekJS(t *testing.T) string {
 	t.Helper()
-	return barJS(t, "weekRow", "weekOf", "fullAgain", "planKnown", "money") + `
+	return barJS(t, "weekRow", "weekOf", "resetWhen", "fullAgain", "planKnown", "money") + `
 let opened = '';
 const openSettings = (p) => { opened = p; }, planBox = (b, up) => Object.assign(b, { up });
 const at = '2999-01-02T12:00:00Z', past = new Date(Date.now() - 3600e3).toISOString();
@@ -224,7 +224,7 @@ say({});
 }
 
 // The row is the button that opens the panel of all limits upwards; it says
-// its words to a screen reader and a click opens Settings, Members, under Spend.
+// its words to a screen reader and a click opens Settings, Members, under Limits.
 func TestTheWeekRowOpensThePanelAndSettings(t *testing.T) {
 	want(t, weekJS(t)+`
 const r = row({ spendLimit: 200 }, claude(lim('Weekly', 74)));
@@ -233,7 +233,7 @@ console.log(r.props['aria-label'].split(day).join('DAY'));
 r.props.onclick(); console.log(opened);
 `,
 		"spend-open button true plan-panel",
-		"This week: 26% left, full again on DAY. The team pauses with 10% left. $178.00 of $200.00 today. Open Settings, Members, under Spend",
+		"This week: 26% left, full again on DAY. The team pauses with 10% left. $178.00 of $200.00 today. Open Settings, Members, under Limits",
 		"spend")
 }
 

@@ -563,12 +563,20 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .mfresh>span{min-width:0;max-width:100%}.mfresh input{min-width:0}.mfresh input+span{flex-basis:auto !important}
 .mopt{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--soft);text-align:left}
 .mopt[aria-selected=true]{background:var(--lit);color:var(--ink)}
-/* Scaling and Spend, under Members: a setting's name and its value a line,
-   which wraps where a member's value is cut short. */
-.mrow.mset{grid-template-columns:min(190px,45%) minmax(0,1fr);align-items:baseline}
-.mname{min-width:0;padding:6px 0;line-height:20px;font-weight:500}
-.mset .mval{height:auto;min-height:32px;white-space:normal}
-.mset .mhint{margin:0}
+/* Scaling and Limits, under Members: tables of the same columns, whose
+   values wrap where a member's value is cut short. */
+.shead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}
+.mrow.mlim{grid-template-columns:180px minmax(0,1fr) 260px}
+.mlim .mono{font-size:13px;font-weight:500}
+.shead .swbtn{margin-right:-4px}
+.mlim .mval{height:auto;min-height:32px;white-space:normal}
+.mhint.wide{grid-column:1/-1}
+.mfield{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;min-height:32px}
+.mfield>label{color:var(--soft)}
+.luse{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;min-height:32px;font-size:13px;font-variant-numeric:tabular-nums}
+.lbarline{flex:none;position:relative;width:96px;height:4px;border-radius:2px;background:var(--track)}
+.lbarline i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--bar)}
+.lbarline u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--soft)}
 /* Too narrow for one line: each member's values in two named columns, and a
    window as wide as the row. The second range is where the side list still
    takes its room. */
@@ -577,13 +585,14 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .mhead{display:none}.mhead+.seat-card{border-top:0}.mcap{display:block}.mwho{grid-column:1/-1}
 .mcell{position:static}
 .mhint{grid-column:1/-1;margin:0}
+.mrow.mlim{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.mhead+.mlim{border-top:0}.shead{position:relative}
 [id^=mfb-]{height:auto;min-height:32px}[id^=mfb-] .ellip{white-space:normal}
 .mwin,.mwin.right{top:auto;left:14px;right:14px;width:auto !important;margin-top:4px}
 }
 @media (max-width: 360px){
 .mwin,.mwin.right{left:4px;right:4px}.mwin:not(.set-pick-list){padding-left:10px;padding-right:10px}
 .mcell:has([id^=mfb-]){grid-column:1/-1}
-.mrow.mset{grid-template-columns:minmax(0,1fr);gap:0}
+.mrow.mlim{grid-template-columns:minmax(0,1fr);gap:4px}
 }
 /* The Copies window (T-318): a box for each copy, one status line, then the
    two choices, a row each. Minus, number and plus are one box. */
@@ -5624,15 +5633,16 @@ function weekOf(plan) {
   const week = known.find((x) => x.l.label === 'Weekly');
   return all.length ? { week, other: known.find((x) => x !== week && x.l.percent >= plan.warnAt), several: all.length > 1 } : null;
 }
-// fullAgain says when a limit starts over: the day, or the time today.
-function fullAgain(at) {
+// resetWhen says when a limit starts over: the day, or the time today.
+function resetWhen(at) {
   const d = new Date(at || '');
   if (isNaN(d)) return '';
-  return ', full again ' + (d.toDateString() === new Date().toDateString() ? 'at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'on ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }));
+  return d.toDateString() === new Date().toDateString() ? 'at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'on ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
+function fullAgain(at) { const when = resetWhen(at); return when && ', full again ' + when; }
 // weekRow is what is left of the week's plan limit, with a mark where the
 // team pauses, and today's spend; a server's limits are not known here.
-// Pointing at it shows all the limits, a click opens Settings, Members, under Spend.
+// Pointing at it shows all the limits, a click opens Settings, Members, under Limits.
 function weekRow(f) {
   const w = f.far ? null : weekOf(S.hub && S.hub.plan), week = w && w.week, other = w && w.other;
   const leftOf = (x) => Math.max(0, 100 - Math.floor(x.l.percent));
@@ -5644,7 +5654,7 @@ function weekRow(f) {
   const short = other ? (w.several ? other.p.name + ' ' : '') + other.l.label + ' limit: ' + leftOf(other) + '% left' : '';
   const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + ' today';
   return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: () => openSettings('spend'),
-    'aria-label': [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ') + '. Open Settings, Members, under Spend' },
+    'aria-label': [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ') + '. Open Settings, Members, under Limits' },
     w ? h('span', null, name) : null,
     week ? h('span', { class: 'wk-bar', 'aria-hidden': 'true', title: mark }, h('i', { style: 'width: ' + leftOf(week) + '%' + (high ? '; background: var(--you)' : '') }),
       pauseAt > 0 ? h('u', { style: 'left: ' + (100 - pauseAt) + '%' }) : null) : null,
@@ -6265,8 +6275,8 @@ function pageBody(page, mem, f) {
     case 'prompt': return { body: setPrompt(mem), footer: promptSave(mem) };
     case 'tools': return { body: setTools(mem) };
     case 'members': {
-      const part = (id, title, body) => h('div', { id, style: 'scroll-margin-top: 20px' }, setPart(title, '', body));
-      return { body: h('div', { style: 'display: flex; flex-direction: column; gap: 28px' }, setMembers(), part('part-scale', 'Scaling', setScale()), part('part-spend', 'Spend', setSpend(f))) };
+      const part = (id, head, body) => h('div', { id, style: 'scroll-margin-top: 20px; display: flex; flex-direction: column; gap: 8px; min-width: 0' }, head, body);
+      return { body: h('div', { style: 'display: flex; flex-direction: column; gap: 28px' }, setMembers(), part('part-scale', scaleHead(f), setScale()), part('part-spend', setHead('Limits'), setLimits(f))) };
     }
     case 'work': return { body: setWork(f) };
     case 'schedules': return { body: setSchedules() };
@@ -6889,8 +6899,7 @@ function setMembers() {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
     h('div', { class: 'sgrp' },
       h('div', { class: 'mrow mhead' }, ['Member', 'Model', 'Thinking', 'Copies', 'When full'].map((x) => h('span', null, x))),
-      ms.map(row)),
-    fallbackRows());
+      ms.map(row)));
 }
 // memberClose closes the open window of Members; focus puts the focus back
 // on its value.
@@ -6922,39 +6931,6 @@ function memberOutside(ev) {
   memberClose();
 }
 document.addEventListener('pointerdown', memberOutside, true);
-// fallbackUse is what rig-roll last learned of a model's own usage limit,
-// in words.
-function fallbackUse(r) {
-  if (!r || r.used == null || r.used < 0) return 'No reading yet: rig-roll learns it from the next answer on this model.';
-  return 'Now at ' + Math.floor(r.used) + '% of its own limit' + (r.resetAt ? ', resets ' + scaleTime(r.resetAt) : '') + '.';
-}
-// fallbackRows is Members' "Near a usage limit": one row per rule, for
-// the Anthropic models with a usage limit of their own (Fable). Each field
-// saves on its own.
-function fallbackRows() {
-  const fb = (S.fac && S.fac.fallbacks) || [];
-  if (!fb.length) return null;
-  S.fbPct = S.fbPct || {};
-  const anth = (S.models || []).filter((mo) => mo.provider === 'anthropic').map((mo) => mo.provider + '/' + mo.id);
-  const save = (r, patch) => patchConfig({ modelFallback: Object.assign({ model: r.model }, patch) });
-  const word = (t) => h('span', { style: 'font-size: 13px; color: var(--soft); white-space: nowrap' }, t);
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-    setHead('Near a usage limit', 'Anthropic sets a usage limit of its own on some models. When one reaches the percent, its members take their next turn on the fallback, in the same session, and go back when the limit resets.'),
-    h('div', { class: 'sgrp' }, fb.map((r, i) => {
-      const to = !anth.includes(r.fallback) ? [r.fallback].concat(anth) : anth;
-      const draft = S.fbPct[r.model], val = draft != null ? draft : String(r.percent);
-      const n = Number(val), bad = !(Number.isInteger(n) && n >= 1 && n <= 100);
-      return setRow({ label: h('span', { class: 'mono', style: 'font-size: 13px' }, shortModel(r.model)),
-        help: h('span', null, fallbackUse(r) + (r.fromSpec ? ' From the team\'s definition.' : '')),
-        ctl: [word('falls back to'),
-          setPicker({ id: 'fb-to-' + i, value: r.fallback, options: to.map((id) => [id, shortModel(id)]), label: 'Fallback for ' + shortModel(r.model), width: '190px', mono: true, disabled: !r.on, onPick: (id) => save(r, { fallback: id }) }),
-          word('at'),
-          numField({ id: 'fb-pct-' + i, value: val, label: 'Percent of ' + shortModel(r.model) + '\'s limit', min: 1, max: 100, size: 36, width: '56px', on: r.on, bad,
-            onSet: (v) => { S.fbPct[r.model] = v; render(); const k = Number(v); if (Number.isInteger(k) && k >= 1 && k <= 100) soon('fb-' + r.model, async () => { await save(r, { percent: k }); delete S.fbPct[r.model]; render(); }, 600); } }),
-          word('%'),
-          setSwitch({ id: 'fb-on-' + i, on: !!r.on, label: 'Fall back near ' + shortModel(r.model) + '\'s limit', onSet: (on) => save(r, { on }) })] });
-    })));
-}
 // scaleTime shows a scaling line's time in local time: today as 12:04,
 // another day with its date.
 function scaleTime(at) {
@@ -6962,56 +6938,63 @@ function scaleTime(at) {
   if (isNaN(d)) return at || '';
   return whenWords(d, ' ');
 }
-// setLine is one setting on a line of its own, as a member's line is: the
-// value as plain text, changed in a small window under it that also holds
-// the longer help. o: id, name, face, color, field (the id of what the
-// window changes), ctl() (that field or switch), help, why (what must be
-// known without a click, on the line).
-function setLine(o) {
-  const open = S.cell === o.id;
-  return h('div', { class: 'mrow mset' },
-    h('span', { class: 'mname' }, o.name),
-    h('div', { class: 'mcell' },
-      h('button', { class: 'mval', type: 'button', id: o.id, 'aria-haspopup': 'true', 'aria-expanded': String(open), 'aria-label': o.name + ': ' + o.face + '. Change it',
-        onclick: () => { if (open) S.cell = ''; else { S.cell = o.id; S.cellShow = true; S.focusNext = o.field; } render(); }, style: o.color ? 'color: ' + o.color : null },
-        h('span', null, o.face), icon(I.down, 11, { sw: '2.4' })),
-      open ? h('div', { class: 'mwin', style: 'width: 400px', role: 'dialog', 'aria-label': o.name, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') memberClose(true); } },
-        h('div', { class: 'mfresh', style: 'display: flex; align-items: center; flex-wrap: wrap; gap: 8px' }, h('label', { for: o.field, style: 'color: var(--soft)' }, o.name), o.ctl()),
-        h('p', null, o.help)) : null),
-    o.why ? h('p', { class: 'mhint' }, o.why) : null);
+// setCell is one value of Scaling or Limits: plain text, changed in a small
+// window under it that also holds the longer help. o: id, name (its column),
+// what (the setting, for screen readers and the window), face, field (what
+// the window puts the focus on), right (the window hangs from the right
+// edge), rows (label, field id and control of each), help.
+function setCell(o) {
+  const open = S.cell === o.id, what = o.what || o.name;
+  return h('div', { class: 'mcell' }, h('span', { class: 'mcap' }, o.name),
+    h('button', { class: 'mval', type: 'button', id: o.id, 'aria-haspopup': 'true', 'aria-expanded': String(open), 'aria-label': what + ': ' + o.face + '. Change it',
+      onclick: () => { if (open) S.cell = ''; else { S.cell = o.id; S.cellShow = true; S.focusNext = o.field; } render(); } },
+      h('span', null, o.face), icon(I.down, 11, { sw: '2.4' })),
+    open ? h('div', { class: 'mwin' + (o.right ? ' right' : ''), style: 'width: 360px', role: 'dialog', 'aria-label': what, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') memberClose(true); } },
+      o.rows().map((r) => r && h('div', { class: 'mfield' }, h('label', { for: r[1] }, r[0]), r[2])),
+      h('p', null, o.help)) : null);
+}
+// scaleHead is the heading of Scaling: how many copies run or what holds
+// them, how it works, and the switch.
+function scaleHead(f) {
+  const sg = f.scaling, open = S.cell === 'set-how';
+  let words = sg ? sg.text.replace(/^Scaling: /, '').replace(/^(on|off)( · |, )/, '') : '';
+  if (sg && sg.state === 'off') words = 'Off: each seat stays at its lowest' + (words ? ' · ' + words : '');
+  else if (sg && sg.state === 'on') words += ' running';
+  return h('div', { class: 'shead' },
+    h('h3', { class: 'para soft', style: 'font-weight: 600' }, 'Scaling'),
+    h('span', { id: 'scale-now', style: SET_HELP + (sg && (sg.state === 'held' || sg.waiting) ? '; color: var(--you)' : '') }, words.charAt(0).toUpperCase() + words.slice(1)),
+    h('div', { class: 'mcell', style: 'margin-left: auto' },
+      h('button', { class: 'mval', type: 'button', id: 'set-how', 'aria-haspopup': 'true', 'aria-expanded': String(open), style: 'margin: 0; color: var(--mute)', onclick: () => { S.cell = open ? '' : 'set-how'; S.cellShow = !open; render(); } }, 'How it works'),
+      open ? h('div', { class: 'mwin right', style: 'width: 440px', role: 'dialog', 'aria-label': 'How scaling works' },
+        sg && sg.hint ? h('p', { style: 'color: var(--soft)' }, sg.hint) : null,
+        h('ul', { id: 'scale-help' }, scaleHelp(f).map((x) => h('li', null, x)))) : null),
+    sg ? setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) }) : null);
 }
 // setScale is the Scaling part of Settings → Members: what holds for the
-// whole team. The seats' own controls are in the members' table, so no
-// control is in two places.
+// whole team, in one line. The seats' own controls are in the members'
+// table, so no control is in two places.
 function setScale() {
   const v = S.scale || { holds: [] }, f = S.fac || {};
-  const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: var(--soft); ' + (extra || '') }, txt);
-  const sg = f.scaling, words = sg ? sg.text.replace(/^Scaling: /, '') : '';
   const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
-    h('div', { class: 'sgrp' },
-      sg ? setLine({ id: 'set-scaling', name: 'Scaling', face: words.charAt(0).toUpperCase() + words.slice(1), color: sg.state === 'held' || sg.waiting ? 'var(--you)' : '',
-        field: 'scale-switch', ctl: () => setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) }),
-        help: sg.hint || 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest.' }) : null,
-      setLine({ id: 'set-cap', name: 'Team cap', face: count(f.teamCap, 'copy', 'copies'), field: 'cfg-cap',
-        ctl: () => cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }),
+  const once = f.git ? '' : f.report ? 'A research team runs one task at a time.' : 'This folder has no git, so tasks run one at a time.';
+  const line = (x, color, cls) => h('p', { class: 'mhint wide' + (cls || ''), style: color ? 'color: ' + color : null }, x);
+  return h('div', { class: 'sgrp' },
+    h('div', { class: 'mrow mlim mhead' }, ['Team cap', 'Idle copies', 'Tasks at once'].map((x) => h('span', null, x))),
+    h('div', { class: 'mrow mlim' },
+      setCell({ id: 'set-cap', name: 'Team cap', face: count(f.teamCap, 'copy', 'copies'), field: 'cfg-cap',
+        rows: () => [['Team cap', 'cfg-cap', cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) })]],
         help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.' }),
-      setLine({ id: 'set-idle', name: 'Stop idle copies after', face: count(f.idleMinutes, 'minute', 'minutes'), field: 'cfg-idle',
-        ctl: () => cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: f.idleMinutes, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }),
+      setCell({ id: 'set-idle', name: 'Idle copies', what: 'Stop idle copies after', face: 'Stop after ' + f.idleMinutes + ' min', field: 'cfg-idle',
+        rows: () => [['Stop after', 'cfg-idle', cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: f.idleMinutes, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) })]],
         help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.' }),
-      setLine({ id: 'set-atonce', name: 'Tasks started at once', face: f.tasksAtOnce ? count(f.tasksAtOnce, 'task', 'tasks') : 'Auto', field: 'cfg-atonce',
-        ctl: () => cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }),
-        help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.',
-        why: f.git ? '' : f.report ? 'A research team runs one task at a time.' : 'This folder has no git, so it is always one.' })),
-    (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: var(--you)' }, x)),
-    v.holds.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      setHead('Held now'),
-      h('div', { class: 'sgrp' }, v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? 'var(--bad)' : 'var(--you)')))))) : null,
-    h('details', { id: 'scale-help', style: 'padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; color: var(--soft)' },
-      h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How this works'),
-      h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, scaleHelp(f).map((x) => h('li', null, x)))));
+      setCell({ id: 'set-atonce', name: 'Tasks at once', what: 'Tasks started at once', face: f.tasksAtOnce ? count(f.tasksAtOnce, 'task', 'tasks') : 'Auto', field: 'cfg-atonce', right: true,
+        rows: () => [['Started at once', 'cfg-atonce', cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) })]],
+        help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' }),
+      once ? line(once) : null,
+      v.holds.map((x) => line(x.wait, x.kind === 'failing' ? 'var(--bad)' : '')),
+      (v.notes || []).map((x) => line(x, '', ' scale-note'))));
 }
-// scaleHelp is the few lines of How this works on Scaling.
+// scaleHelp is the few lines of How it works on Scaling.
 function scaleHelp(f) {
   const idle = f.idleMinutes, slow = f.slowAtPercent;
   return [
@@ -7120,41 +7103,74 @@ function schedForm() {
       ctl: setPicker({ id: 'sch-kind', value: k, label: 'When', width: '220px', right: true, options: SCHED_KINDS, onPick: (v) => { f.kind = v; f.error = ''; } }) }),
     k === 'daily' || k === 'weekdays' ? setRow({ label: 'Time', forId: 'sch-at', help: 'Hours and minutes, such as 08:00.', ctl: text('sch-at', 'at', '96px') }) : null,
     k === 'every' ? setRow({ label: 'Hours between two tasks', forId: 'sch-every', help: 'Counted from when you save.', ctl: num('sch-every', 'every', 'Hours between two tasks', 'hours') }) : null,
-    k === 'always' ? setRow({ label: 'Pause after a task ends', forId: 'sch-pause', help: ['The next task starts this long after the last one ended. It needs a daily spend limit, set in ', setLink('Members, under Spend', 'spend'), '.'], ctl: num('sch-pause', 'pause', 'Pause after a task ends', 'minutes') }) : null,
+    k === 'always' ? setRow({ label: 'Pause after a task ends', forId: 'sch-pause', help: ['The next task starts this long after the last one ended. It needs a daily spend limit, set in ', setLink('Members, under Limits', 'spend'), '.'], ctl: num('sch-pause', 'pause', 'Pause after a task ends', 'minutes') }) : null,
     k === 'cron' ? setRow({ label: 'Cron line', forId: 'sch-cron', help: 'Minute, hour, day, month, weekday. 30 7 * * 1,4 is Mondays and Thursdays at 07:30.', ctl: text('sch-cron', 'cron', '220px') }) : null,
     f.error ? h('div', { role: 'alert', style: 'padding: 12px 16px; font-size: 13px; color: var(--bad); overflow-wrap: anywhere' }, f.error) : null,
     h('div', { class: 'foot pad' },
       h('button', { class: 'gbtn', id: 'sch-cancel', onclick: close }, 'Cancel'),
       h('button', { class: 'gbtn ink', id: 'sch-save', onclick: save, style: 'flex: none' }, f.id ? 'Save' : 'Add schedule')));
 }
-// setSpend is the Spend part of Settings → Members: what the team spent today against today's
-// limit, then the limit and the slow-down point. The week's row in the bar
-// below opens it.
-function setSpend(f) {
-  const spent = f.spend || 0, limit = f.spendLimit || 0, base = f.baseLimit, slow = f.slowAtPercent;
+// limitUse is how much of a limit is used: a bar with a mark where the
+// action comes, the figure, and the words beside it. o: label, share (in
+// percent; null shows no bar), at (the mark; 0 for none), over (the limit
+// itself is reached), text (the figure), words, warn (said in the bar's
+// colour).
+function limitUse(o) {
+  const color = o.over ? 'var(--bad)' : o.at > 0 && o.share >= o.at ? 'var(--you)' : '';
+  return h('div', { class: 'mcell' }, h('span', { class: 'mcap' }, 'Used now'),
+    h('div', { class: 'luse' },
+      o.share == null ? null : h('span', { class: 'lbarline', role: 'meter', 'aria-label': o.label, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.min(100, Math.floor(o.share))), 'aria-valuetext': o.text + ' ' + o.words },
+        h('i', { style: 'width: ' + Math.min(100, o.share) + '%' + (color ? '; background: ' + color : '') }), o.at > 0 ? h('u', { style: 'left: ' + o.at + '%' }) : null),
+      o.text ? h('span', null, o.text) : null,
+      h('span', { class: 'quiet' }, o.words, color && o.warn ? h('span', { style: 'color: ' + color }, (o.words ? ', ' : '') + o.warn) : null)));
+}
+// planLimit is the plan limit nearest to pausing the team: the fullest
+// 5-hour or weekly one of the plans its members run on.
+function planLimit(f) {
+  if (f.far) return { name: 'Your plan', words: 'not known here' };
+  const runs = new Set(members().map((m) => (m.model || '').split('/')[0]).filter(Boolean));
+  const plans = ((S.hub && S.hub.plan && S.hub.plan.providers) || []).filter((p) => p.kind === 'plan' && (!runs.size || runs.has(p.id)));
+  const name = plans.length > 1 ? 'Your plans' : plans.length ? plans[0].name + ' plan' : 'Your plan';
+  const top = plans.flatMap((p) => p.limits.filter((l) => planKnown(l) && (l.label === 'Weekly' || l.label === '5-hour')).map((l) => ({ p, l }))).sort((a, b) => b.l.percent - a.l.percent)[0];
+  if (!top) return { name, words: 'not known yet' };
+  return { name, share: top.l.percent, words: 'of ' + (plans.length > 1 ? top.p.name + '\'s ' : 'the ') + (top.l.label === 'Weekly' ? 'week' : '5 hours') + (top.l.resetAt ? ', resets ' + resetWhen(top.l.resetAt) : '') };
+}
+// setLimits is the Limits part of Settings → Members: today's spend, the
+// plan, and each model with a usage limit of its own (Fable): what is used
+// now and what happens when it runs low. The week's row in the bar below
+// opens it.
+function setLimits(f) {
+  const spent = f.spend || 0, limit = f.spendLimit || 0, base = f.baseLimit || 0, slow = f.slowAtPercent;
   const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
-  const share = limit ? Math.min(100, spent / limit * 100) : 0, at = limit > 0 && spent >= limit, past = limit > 0 && !at && share >= slow;
-  const now = !limit ? 'No limit is set.' : at ? 'The limit is reached: the factory pauses and asks you.' : past ? 'Past the slow-down point: no extra copies start.' : 'No extra copies start past ' + money(limit * slow / 100) + '.';
+  const usd = (n) => money(n).replace(/\.00$/, ''), near = 'When it is near', plan = planLimit(f), pct = (n) => n == null ? '' : Math.floor(n) + '%';
+  const anth = (S.models || []).filter((mo) => mo.provider === 'anthropic').map((mo) => mo.provider + '/' + mo.id);
+  const model = (r, i) => {
+    const name = shortModel(r.model), to = anth.includes(r.fallback) ? anth : [r.fallback].concat(anth), known = r.used != null && r.used >= 0;
+    const save = (patch) => patchConfig({ modelFallback: Object.assign({ model: r.model }, patch) });
+    return h('div', { class: 'mrow mlim' }, h('span', { class: 'mwho mono' }, name),
+      limitUse({ label: name + '\'s own limit', share: known ? r.used : null, at: r.on ? r.percent : 0, text: known ? pct(r.used) : '', words: !known ? 'not known yet' : r.resetAt ? 'resets ' + resetWhen(r.resetAt) : 'of its own limit', warn: 'near it' }),
+      setCell({ id: 'set-fb-' + i, name: near, what: 'Near ' + name + '\'s limit', face: r.on ? 'Moves to ' + shortModel(r.fallback) + ' at ' + r.percent + '%' : 'Stays on it', field: 'fb-on-' + i, right: true,
+        rows: () => [['Change the model', 'fb-on-' + i, setSwitch({ id: 'fb-on-' + i, on: !!r.on, label: 'Fall back near ' + name + '\'s limit', onSet: (on) => save({ on }) })],
+          r.on ? ['Move to', 'fb-to-' + i, setPicker({ id: 'fb-to-' + i, value: r.fallback, options: to.map((id) => [id, shortModel(id)]), label: 'Fallback for ' + name, width: '204px', mono: true, right: true, onPick: (id) => save({ fallback: id }) })] : null,
+          r.on ? ['At', 'fb-pct-' + i, cfgStep({ id: 'fb-pct-' + i, key: 'fb:' + S.fid + ':' + r.model, saved: r.percent, label: 'Percent of ' + name + '\'s limit', unit: '%', min: 1, max: 100, range: 'a whole number from 1 to 100', save: (n) => save({ percent: n }) })] : null],
+        help: 'Anthropic sets a usage limit of its own on this model. At the percent, its members take their next turn on the fallback, in the same session, and go back when the limit resets.' + (known ? '' : ' rig-roll learns what is used from the next answer on this model.') + (r.fromSpec ? ' From the team\'s definition.' : '') }));
+  };
   return h('div', { class: 'sgrp' },
-    h('div', { style: 'display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px' },
-      h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap' },
-        h('span', null, h('span', { class: 'mono', style: 'font-size: 18px; font-weight: 600' }, money(spent)), h('span', { style: SET_HELP }, limit ? ' of ' + money(limit) + ' today' : ' today')),
-        h('span', { style: 'font-size: 13px; color: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--mute)') }, now)),
-      limit ? h('div', { role: 'meter', 'aria-label': 'Spent today', 'aria-valuemin': '0', 'aria-valuemax': String(limit), 'aria-valuenow': String(spent), 'aria-valuetext': money(spent) + ' of ' + money(limit),
-        style: 'position: relative; height: 8px; border-radius: 4px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line)' },
-        h('span', { style: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + share + '%; border-radius: 4px; background: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--ok)') }),
-        h('span', { title: 'Slow-down point, ' + slow + '%', style: 'position: absolute; top: -3px; bottom: -3px; left: calc(' + slow + '% - 1px); width: 2px; border-radius: 1px; background: var(--soft)' })) : null,
-      limit > base && base > 0 ? h('span', { style: SET_HELP }, 'Today\'s limit is the spend limit of ' + money(base) + ' and ' + money(limit - base) + ' more that you allowed on a card.') : null),
-    setLine({ id: 'set-limit', name: 'Spend limit', face: base ? money(base) + ' a day' : 'No limit', field: 'cfg-limit',
-      ctl: () => cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) }),
-      help: 'For one day. 0 means no limit. At the limit the factory pauses and asks you.' }),
-    setLine({ id: 'set-slow', name: 'Slow down at', face: slow + '%', field: 'cfg-slow',
-      ctl: () => cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }),
-      help: 'A share of the spend limit. Past it no extra copies start; the ones running go on.',
-      why: limit ? '' : 'No effect without a spend limit' }),
-    setLine({ id: 'set-pauseat', name: 'Pause at account limit', face: pauseAt ? pauseAt + '%' : 'Off', field: 'cfg-pauseat',
-      ctl: () => cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', unitWidth: '72px', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) }),
-      help: 'When the 5-hour or weekly limit of your Claude or ChatGPT plan reaches this, the team pauses until it resets. 0 switches it off.' }));
+    h('div', { class: 'mrow mlim mhead' }, ['Limit', 'Used now', near].map((x) => h('span', null, x))),
+    h('div', { class: 'mrow mlim' }, h('span', { class: 'mwho' }, 'Spend today'),
+      limitUse({ label: 'Spent today', share: limit ? spent / limit * 100 : null, at: slow, over: limit > 0 && spent >= limit, text: money(spent), words: limit ? 'of ' + usd(limit) : '', warn: spent >= limit ? 'the limit is reached' : 'no extra copies start' }),
+      setCell({ id: 'set-limit', name: near, what: 'Spend limit', face: base ? 'Slows at ' + slow + '%, pauses at ' + usd(base) : 'No limit', field: 'cfg-limit', right: true,
+        rows: () => [['Spend limit', 'cfg-limit', cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: '$ a day', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) })],
+          base ? ['Slow down at', 'cfg-slow', cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) })] : null],
+        help: base ? 'For one day; 0 means no limit. Past the slow-down point no extra copies start, and the ones running go on. At the limit the team pauses and asks you.'
+          : '0 means no limit. With one, the team pauses there for the day and asks you, and you can set where it slows down first.' }),
+      limit > base && base > 0 ? h('p', { class: 'mhint wide', style: 'color: var(--mute)' }, 'Today\'s limit is the spend limit of ' + usd(base) + ' and ' + usd(limit - base) + ' more that you allowed on a card.') : null),
+    h('div', { class: 'mrow mlim' }, h('span', { class: 'mwho' }, plan.name),
+      limitUse({ label: plan.name, share: plan.share, at: pauseAt, text: pct(plan.share), words: plan.words, warn: 'near it' }),
+      setCell({ id: 'set-pauseat', name: near, what: 'Pause at account limit', face: pauseAt ? 'Pauses at ' + pauseAt + '%' : 'Goes on', field: 'cfg-pauseat', right: true,
+        rows: () => [['Pause at', 'cfg-pauseat', cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) })]],
+        help: 'When the 5-hour or weekly limit of your Claude or ChatGPT plan reaches this, the team pauses until it resets. 0 switches it off.' })),
+    (f.fallbacks || []).map(model));
 }
 // stageLine is a stage in one line: "build (builder), gate check".
 function stageLine(s) { return s.name + ' (' + s.worker + ')' + (s.gates ? ', gate ' + s.gates : ''); }
@@ -8575,8 +8591,9 @@ function draw() {
   if (S.findNext) { const el = document.querySelector('[data-stop="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
-  // A picker that just opened puts the focus on its chosen line.
-  if (S.pickFocus) { const el = document.querySelector('.set-pick-list [aria-selected="true"]') || document.querySelector('.set-pick-list [role="option"]'); if (el) { el.focus(); el.scrollIntoView({ block: 'nearest' }); } S.pickFocus = false; }
+  // A picker that just opened shows all its list and puts the focus on its
+  // chosen line.
+  if (S.pickFocus) { const el = document.querySelector('.set-pick-list [aria-selected="true"]') || document.querySelector('.set-pick-list [role="option"]'); if (el) { el.focus(); el.closest('.set-pick-list').scrollIntoView({ block: 'nearest' }); el.scrollIntoView({ block: 'nearest' }); } S.pickFocus = false; }
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
   // A window just opened on a member's line is brought into view.
   if (S.cellShow) { const el = document.querySelector('.mwin'); if (el) el.scrollIntoView({ block: 'nearest' }); S.cellShow = false; }

@@ -309,8 +309,8 @@ async (page, { url, team, long, width, part }) => {
     for (const [cell, label] of [['mm', 'Model'], ['mt', 'Thinking'], ['ms', 'Copies'], ['mfb', 'Fresh start']]) {
       await window_(label + ' of a member', run((cell) => { openSettings('members'); S.cell = cell + '-builder'; S.cellShow = true; render(); }, cell), '.mwin');
     }
-    // Members' Scaling and Spend: a window of each.
-    for (const [cell, label] of [['set-atonce', 'Tasks started at once'], ['set-pauseat', 'Pause at account limit']]) {
+    // Members' Scaling and Limits: a window of each.
+    for (const [cell, label] of [['set-how', 'How scaling works'], ['set-atonce', 'Tasks started at once'], ['set-limit', 'Spend limit'], ['set-pauseat', 'Pause at account limit']]) {
       // The page is opened first: it starts at its top, and these lines are lower.
       await window_(label, async () => { await run(() => openSettings('members'))(); await settle(); await run((cell) => { S.cell = cell; S.cellShow = true; render(); }, cell)(); }, '.mwin');
     }

@@ -251,7 +251,7 @@ func (f *Factory) apply(s Schedule, in ScheduleChange) (*Schedule, error) {
 	}
 	on := s.Enabled && !old.Enabled
 	if s.Kind == AllTheTime && s.Enabled && (on || old.Kind != AllTheTime) && f.st.Config.spendLimit() == 0 {
-		return nil, errors.New("\"All the time\" needs a daily spend limit, or it spends without end. Set one in Settings, Members, under Spend, then switch it on.")
+		return nil, errors.New("\"All the time\" needs a daily spend limit, or it spends without end. Set one in Settings, Members, under Limits, then switch it on.")
 	}
 	if on {
 		s.Failed, s.Restored = nil, false
@@ -537,7 +537,7 @@ func (f *Factory) viewSchedule(s *Schedule) ScheduleView {
 		v.Note = open.ID + " is still open, so no second task starts."
 	case !s.Enabled:
 	case s.Kind == AllTheTime && f.st.Config.spendLimit() == 0:
-		v.Note = "Held: there is no daily spend limit. Set one in Settings, Members, under Spend."
+		v.Note = "Held: there is no daily spend limit. Set one in Settings, Members, under Limits."
 	case s.Kind == AllTheTime && f.overLimit():
 		v.Note = "Held: today's spend limit is reached."
 	}

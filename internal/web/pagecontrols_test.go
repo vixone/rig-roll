@@ -98,11 +98,11 @@ say($('scale-sign').textContent, $('scale-sign').getAttribute('title'));
 click($('scale-sign')); say(S.settings);
 const on = [];
 for (const page of ['agent', 'members', 'work', 'definition']) {
-  show({ settings: page, cell: 'set-scaling', scale: { roles: [], holds: [], tasks: [] } });
+  show({ settings: page, scale: { roles: [], holds: [], tasks: [] } });
   if ($('scale-switch')) on.push(page);
 }
 say(on.join());
-show({ settings: 'members' }); say(!!$('set-scaling'));
+show({ settings: 'members' }); say(!!$('scale-now'));
 `, `Held back Spend is high
 members
 members
@@ -124,7 +124,7 @@ say(q('.scale-note').textContent);
 for (const id of ['cfg-cap', 'cfg-idle']) {
   show({ settings: 'members', cell: id.replace('cfg', 'set') }, { teamCap: 6, idleMinutes: 10 }); calls.length = 0; click($(id).parentNode.querySelectorAll('button').pop()); await due(); say(sent());
 }
-show({ settings: 'members', cell: 'set-slow' }, { slowAtPercent: 80 }); calls.length = 0; click($('cfg-slow').parentNode.querySelectorAll('button').pop()); await due(); say(sent());
+show({ settings: 'members', cell: 'set-limit' }, { slowAtPercent: 80, baseLimit: 10 }); calls.length = 0; click($('cfg-slow').parentNode.querySelectorAll('button').pop()); await due(); say(sent());
 
 // A held team says so in the top bar, and the line opens what holds it.
 show({ settings: null }, { heldLine: 'Held <b>', heldItem: 'T-9' });
@@ -184,7 +184,7 @@ for (const [page, ids] of Object.entries(pages)) {
   say(page, ids.filter((id) => !($(id) && q('label[for="' + id + '"]'))).join() || 'labelled');
 }
 for (const name of ['cap', 'idle', 'atonce', 'limit', 'slow', 'pauseat']) {
-  show({ settings: 'members', cell: 'set-' + name, scale: { roles: [], holds: [], tasks: [] } });
+  show({ settings: 'members', cell: 'set-' + (name === 'slow' ? 'limit' : name), scale: { roles: [], holds: [], tasks: [] } }, { baseLimit: 10 });
   if (!($('cfg-' + name) && q('label[for="cfg-' + name + '"]'))) say('no label', name);
 }
 `, `work labelled

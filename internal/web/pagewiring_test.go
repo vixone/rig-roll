@@ -426,10 +426,10 @@ seat(); S.moreOpen = true; S.settings = null; S.mode = 'chat'; S.m = 'builder'; 
 say('strip', !!$('copy-all'));
 click(app.querySelectorAll('[role="menuitem"]').find((b) => b.textContent.startsWith('How many copies'))); say('copies', S.settings, S.cell);
 
-show({ settings: 'members', cell: 'set-scaling', scale: { roles: [], holds: [], tasks: [{ id: 'T-9', short: 'Door', text: 'waits' }] } });
+show({ settings: 'members', cell: 'set-how', scale: { roles: [], holds: [], tasks: [{ id: 'T-9', short: 'Door', text: 'waits' }] } });
 say('team', ['set-cap', 'set-idle', 'set-atonce', 'scale-help', 'scale-switch'].filter((id) => !$(id)).join() || 'all', !!q('.scale-task'));
 calls.length = 0; click($('scale-switch')); say('switch', sent());
-show({ settings: 'members' }); say('limits', !!$('set-slow'), !!$('set-limit'));
+show({ settings: 'members' }); say('limits', !!$('set-pauseat'), !!$('set-limit'));
 
 modelDetails = () => h('small', { id: 'marker-model' });
 show({ settings: 'agent', models: [{ provider: 'anthropic', id: 'claude-opus', name: 'Opus' }] }); say('model details', !!$('marker-model'));
@@ -477,7 +477,7 @@ S.nf.seats = null; say('code proposal', off(), card().textContent.includes('More
 calls.length = 0; click(button('Launch this factory', card())); await settle(); say('confirm', posted().includes('"provider":"chatgpt"'));
 S.modal = null;
 
-const scale = (more) => { show({ settings: 'members', scale: { roles: [], holds: [], tasks: [] } }, Object.assign({ git: false }, more)); return $('set-atonce').closest('.mset').textContent; };
+const scale = (more) => { show({ settings: 'members', scale: { roles: [], holds: [], tasks: [] } }, Object.assign({ git: false }, more)); return $('set-atonce').closest('.mlim').textContent; };
 say('no git', scale({ report: true }).includes('A research team runs one task'), scale().includes('This folder has no git'));
 for (const report of [true, false]) {
   show({ open: {} }, { report }); const task = app.textContent.includes('find out');
@@ -487,7 +487,7 @@ open({ blocks: [{ who: 'rig-roll', result: true, text: 'Found' }] }); say('resul
 
 const members = [member('lead'), member('builder', { latest: 'Latest Opus', runsOn: 'Now on the fallback' })];
 show({ settings: 'members', scale: { roles: [], holds: [], tasks: [] } }, { members, fallbacks: [{ model: 'a/b', fallback: 'a/c', percent: 95, on: true }] });
-say('members', $('mm-builder').textContent.includes('Latest Opus'), !!$('fb-pct-0'));
+say('members', $('mm-builder').textContent.includes('Latest Opus'), !!$('set-fb-0'));
 show({ mode: 'chat', m: 'builder' }, { members }); say('tab', q('.runs-on').textContent);
 `)
 	want := `launch true false
