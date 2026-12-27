@@ -196,7 +196,7 @@ func (h *Hub) FarServe(team, op string, req FarRequest) (FarAnswer, int, error) 
 		if f.Held() {
 			return FarAnswer{Refused: "Not sent to " + name + ". " + factory.HeldSaid(team)}, http.StatusOK, nil
 		}
-		if contains(req.From.Chain, team) {
+		if slices.Contains(req.From.Chain, team) {
 			return FarAnswer{Refused: cameFromThere(name)}, http.StatusOK, nil
 		}
 		req.From.Project = ""
@@ -770,7 +770,7 @@ func (h *Hub) farTake(ref string, at farEnd, e factory.Passed) error {
 	if !far {
 		team = ref
 	}
-	if self := rebase([]string{team}, srcHub, me)[0]; !contains(chain, self) {
+	if self := rebase([]string{team}, srcHub, me)[0]; !slices.Contains(chain, self) {
 		chain = append(chain, self)
 	}
 	for _, l := range h.farLinks() {
@@ -809,7 +809,7 @@ func (h *Hub) farPass(l Link, at farEnd, e factory.Passed, chain []string) error
 	if toHub != me {
 		destKey = toHub + ":" + toTeam
 	}
-	if contains(chain, destKey) {
+	if slices.Contains(chain, destKey) {
 		h.note(key, it, cameFromThere(toName))
 		return nil
 	}

@@ -72,7 +72,7 @@ func (f *Factory) endNothing(it *Item, why string) {
 	r := it.Run
 	r.Nothing = why
 	line := "Nothing to do: " + why
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
+	it.tell(line)
 	how := ""
 	if f.git {
 		how = EndNothingBuilt

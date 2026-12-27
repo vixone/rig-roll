@@ -249,20 +249,12 @@ func logSearch(entries []LogEntry, q LogQuery) LogPage {
 			(q.Now && id == "" && e.ReplacedBy != "") {
 			continue
 		}
-		hay := strings.ToLower(e.ID + "\n" + e.Title + "\n" + e.Why + "\n" + e.Task)
-		ok := true
-		for _, w := range words {
-			if !strings.Contains(hay, w) {
-				ok = false
-				break
-			}
-		}
-		if ok {
+		if hasAll(e.ID+"\n"+e.Title+"\n"+e.Why+"\n"+e.Task, words) {
 			hits = append(hits, e)
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool {
-		a, b := logTime(hits[i].At), logTime(hits[j].At)
+		a, b := atTime(hits[i].At), atTime(hits[j].At)
 		if !a.Equal(b) {
 			return a.After(b)
 		}
@@ -276,14 +268,6 @@ func logSearch(entries []LogEntry, q LogQuery) LogPage {
 		p.Entries = hits
 	}
 	return p
-}
-
-func logTime(s string) time.Time {
-	t, err := time.Parse(time.RFC3339, s)
-	if err != nil {
-		return time.Time{}
-	}
-	return t
 }
 
 // LogAddTool is log_add: the Lead adds, anyone else is refused.

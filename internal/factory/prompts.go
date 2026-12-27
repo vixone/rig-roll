@@ -36,11 +36,11 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	// What follows never says how many copies run: the prompt would change
 	// with each one, and go into the session once more at the next restart.
+	who, as := m.displayName(), "a member of"
 	if m.copyLabel() != m.displayName() && (m.role.Highest > 1 || m.N > 1) {
-		fmt.Fprintf(&b, "You are %s, a copy of %s, in the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.copyLabel(), m.displayName(), f.Name, f.Project)
-	} else {
-		fmt.Fprintf(&b, "You are %s, a member of the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.displayName(), f.Name, f.Project)
+		who, as = m.copyLabel(), "a copy of "+m.displayName()+", in"
 	}
+	fmt.Fprintf(&b, "You are %s, %s the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", who, as, f.Name, f.Project)
 	b.WriteString("The members:\n")
 	several := m.N > 1
 	for _, r := range f.roles {

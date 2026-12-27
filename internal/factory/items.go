@@ -293,7 +293,7 @@ func (it *Item) summary() *ItemSummary {
 
 func (it *Item) pending() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
+		if d.open() {
 			return d
 		}
 	}
@@ -303,7 +303,7 @@ func (it *Item) pending() *Decision {
 // ownerPending is the first open card that waits on the owner.
 func (it *Item) ownerPending() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn && d.To == "" {
+		if d.open() && d.To == "" {
 			return d
 		}
 	}
@@ -768,7 +768,7 @@ func (f *Factory) ContinueBy(by, id string) error {
 		return errNothingToRun(id)
 	}
 	if it.Ended != "" {
-		it.Run.Notes = append(it.Run.Notes, "This task was stopped earlier and has now been continued. Go on from where the work stopped; what was done before is on the branch.")
+		it.Run.Notes = append(it.Run.Notes, continuedNote)
 	}
 	f.carryOn(it)
 	f.saveItem(it)
@@ -779,13 +779,19 @@ func (f *Factory) ContinueBy(by, id string) error {
 	return nil
 }
 
+// continuedNote tells the next turn of a task that was stopped and goes on.
+const continuedNote = "This task was stopped earlier and has now been continued. Go on from where the work stopped; what was done before is on the branch."
+
+// nothingSaid is what lastFrom gives when who has said nothing on the task.
+const nothingSaid = "(none)"
+
 func lastFrom(it *Item, who string) string {
 	for i := len(it.Blocks) - 1; i >= 0; i-- {
 		if it.Blocks[i].Who == who {
 			return it.Blocks[i].Text
 		}
 	}
-	return "(none)"
+	return nothingSaid
 }
 
 func (f *Factory) newConversation(text, titleText, who string, pictures []string) string {
@@ -801,7 +807,7 @@ func (f *Factory) OpenLinked(text, title string, o Origin, lane string) (string,
 	}
 	select {
 	case <-f.closed:
-		return "", errors.New("the factory is stopping")
+		return "", errClosed
 	default:
 	}
 	o.Chain = append([]string(nil), o.Chain...)
@@ -871,8 +877,8 @@ func (f *Factory) openTask(lane, text, titleText, who string, pictures []string,
 	} else if lane == LaneBlocked {
 		it.Summary = f.blockedText(it)
 		f.tellLost(it)
-	} else if it.Summary = f.queuedText(it); it.Summary == "" {
-		it.Summary = "Starting."
+	} else {
+		it.Summary = f.startLine(it)
 	}
 	if mark != nil {
 		mark(it)
@@ -1240,7 +1246,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	if up {
 		d.By, d.ByName = "you", upName
 	}
-	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
+	said := answerWord(answer, text)
 	if d.Kind == "retro" && answer == "no" && text != "" {
 		said = "No. " + text
 	}
@@ -1280,7 +1286,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		f.setState(it, "done")
 		d.Used = true
 		it.Summary = d.Result
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Result, At: now()})
+		it.tell(d.Result)
 	case "damaged", "schedule", "crew":
 		f.setState(it, "done") // any answer closes it (damaged.go)
 		d.Used = true
@@ -1349,7 +1355,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			case answer == "no":
 				f.park(it, LaneStopped, "")
 				it.Summary = "Stopped: " + whoName + " said No on " + d.ID + ". Press Continue to go on."
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+				it.tell(it.Summary)
 			case answer == "yes" && d.Resume == "start":
 				f.freshStart(it, "The owner started this task again after its folder or branch was lost.")
 			case answer == "other":
@@ -1364,7 +1370,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			d.Used = true
 			f.park(it, LaneStopped, "")
 			it.Summary = "Stopped at today's spend limit. Press Continue to be asked again."
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Settings, Spend, or press Continue to be asked again.", At: now()})
+			it.tell("Stopped at today's spend limit. Raise the limit in Settings, Spend, or press Continue to be asked again.")
 			break
 		}
 		if d.Kind == "spend" && answer == "yes" {
@@ -1384,7 +1390,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 				next = "Queued behind " + ahead + ". Going back to the team with your answer."
 			}
 			it.Summary = next
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: next, At: now()})
+			it.tell(next)
 		}
 	}
 	f.saveItem(it)

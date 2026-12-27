@@ -134,7 +134,7 @@ func (f *Factory) readyPieces(command string, group []*waitingPiece) (need []*wa
 			w.release(false, err)
 		case nothing:
 			if !f.junkPiece(it, w.goal) {
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})
+				it.tell(noCommits)
 				f.finish(it, EndNothingBuilt)
 				f.dropWork(it)
 				f.saveItem(it)
@@ -147,7 +147,7 @@ func (f *Factory) readyPieces(command string, group []*waitingPiece) (need []*wa
 		default:
 			if why != "" && !w.told {
 				w.told = true
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: why, At: now()})
+				it.tell(why)
 				f.saveItem(it)
 			}
 			need = append(need, w)
@@ -321,12 +321,12 @@ func (f *Factory) piecesChecked(goal *Item, r *CheckResult, c *worktree.Candidat
 		}
 		if mine := owned[w.it.ID]; mine != nil { // back to its worker, not checked again
 			w.it.Check = mine
-			w.it.Blocks = append(w.it.Blocks, Block{Who: "rig-roll", To: "you", Text: mine.Note, At: now()})
+			w.it.tell(mine.Note)
 			w.release(f.pieceFailed(w.it, mine), nil)
 			continue
 		}
 		alone = append(alone, w)
-		w.it.Blocks = append(w.it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The shared check of %s %s. Each is checked on its own now, one at a time, so a failing one is found and the others still go onto %s.", strings.Join(ids, ", "), why, goal.Branch), At: now()})
+		w.it.tell(fmt.Sprintf("The shared check of %s %s. Each is checked on its own now, one at a time, so a failing one is found and the others still go onto %s.", strings.Join(ids, ", "), why, goal.Branch))
 		w.it.Summary = waitsOnto(goal.Branch)
 		f.saveItem(w.it)
 	}

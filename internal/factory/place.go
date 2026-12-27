@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 )
 
@@ -313,6 +312,9 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 				p.Short = "Running: " + f.named(runWord(r))
 			}
 		}
+	case !started(it) && line == 0:
+		// Not started, not in line and not driven: stuck.
+		p.Phase, p.Short = PhaseStopped, "Stuck"
 	case !started(it):
 		p.Phase, p.Line = PhaseNotStarted, line
 		p.Short = fmt.Sprintf("In line %d", line)
@@ -332,7 +334,7 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 			p.Short, p.Text = "Paused", pauseSummary
 		case f.drain:
 			p.Short, p.Text = "Waits for the rebuild", drainWait+" no new stage starts."
-		case !strings.HasPrefix(p.Text, "Going back") && !strings.HasPrefix(p.Text, "Held"):
+		case !strings.HasPrefix(p.Text, "Going back") && !strings.HasPrefix(p.Text, heldWord):
 			p.Text = "Started: it goes on (" + f.named(runWord(r)) + ") before any task that has not started."
 		}
 	}
@@ -349,23 +351,10 @@ func (f *Factory) places() []TaskPlace {
 		seen[it.ID] = true
 		line = append(line, f.taskPlace(it, i+1))
 	}
-	var rest []string
-	for id, it := range f.items {
-		if openTask(it) && !seen[id] {
-			rest = append(rest, id)
-		}
-	}
-	sort.Slice(rest, func(i, j int) bool { return idNum(rest[i]) < idNum(rest[j]) })
-	for _, id := range rest {
-		p := f.taskPlace(f.items[id], 0)
-		switch p.Phase {
-		case PhaseRunning:
+	for _, id := range f.itemIDs(func(it *Item) bool { return openTask(it) && !seen[it.ID] }) {
+		if p := f.taskPlace(f.items[id], 0); p.Phase == PhaseRunning {
 			run = append(run, p)
-		case PhaseNotStarted:
-			// Not started, not in line and not driven: stuck, said below.
-			p.Phase, p.Short, p.Line = PhaseStopped, "Stuck", 0
-			wait = append(wait, p)
-		default:
+		} else {
 			wait = append(wait, p)
 		}
 	}

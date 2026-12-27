@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 )
@@ -54,6 +53,12 @@ func parseAt(s string) (time.Time, bool) {
 	return t, err == nil
 }
 
+// atTime is a saved time, or zero.
+func atTime(s string) time.Time {
+	t, _ := parseAt(s)
+	return t
+}
+
 // stoodFor is how long since a saved time, at the watchdog's clock.
 func stoodFor(at string, t time.Time) time.Duration {
 	if a, ok := parseAt(at); ok {
@@ -85,13 +90,9 @@ func (f *Factory) watchMerging() {
 		f.mu.Unlock()
 		return
 	}
-	var ids []string
-	for id, it := range f.items {
-		if it.Kind == "conversation" && it.Run != nil && it.Lane == LaneMerging && it.State != "done" && f.goalOf(it) == nil {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
+	ids := f.itemIDs(func(it *Item) bool {
+		return it.Kind == "conversation" && it.Run != nil && it.Lane == LaneMerging && it.State != "done" && f.goalOf(it) == nil
+	})
 	auto := f.st.Config.Auto
 	for _, id := range ids {
 		it := f.items[id]

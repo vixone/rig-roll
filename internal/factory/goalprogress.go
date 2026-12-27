@@ -392,7 +392,7 @@ func (f *Factory) GoalMoved(id, key string, far *GoalFar, finished bool) {
 		return
 	}
 	for _, l := range lines {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: l, At: now()})
+		it.tell(l)
 	}
 	f.saveItem(it)
 	f.saveState()

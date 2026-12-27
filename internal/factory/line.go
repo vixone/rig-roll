@@ -170,7 +170,7 @@ func (f *Factory) mergeFirst(ids []string) {
 		}
 	}
 	for _, it := range line {
-		if !inList(ids, it.ID) {
+		if !contains(ids, it.ID) {
 			want = append(want, it)
 		}
 	}

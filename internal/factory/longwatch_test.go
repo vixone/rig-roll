@@ -510,7 +510,7 @@ func TestTheLooksTextHoldsWhatTheLeadNeeds(t *testing.T) {
 	for _, want := range []string{
 		"Fix the tests that fail by luck", "2. The whole suite passes ten times in a row.", "brief.md",
 		"Stage build, worked by ", "30 minutes of work so far", "half take up to 13 minutes, nine in ten up to 40 minutes (5 runs)",
-		"understand 8 minutes", "11.40 USD", "Now the ten full runs", "bash: go test ./internal/factory -run TestTidy -count=50 (2 minutes)",
+		"understand 8 minutes", "$11.40", "Now the ten full runs", "bash: go test ./internal/factory -run TestTidy -count=50 (2 minutes)",
 		"for i in $(seq 10); do go test -count=1 ./...; done, since ", "Give the slow test 5 more seconds", "an earlier look's line", "LOOK: stop:",
 	} {
 		if !strings.Contains(text, want) {

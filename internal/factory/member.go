@@ -268,10 +268,8 @@ func (m *Member) setBusy(b bool) {
 func (m *Member) ensure() error {
 	m.startMu.Lock()
 	defer m.startMu.Unlock()
-	select {
-	case <-m.f.closed:
+	if m.f.isClosed() {
 		return errClosed
-	default:
 	}
 	m.mu.Lock()
 	p, restart, busy, gone := m.proc, m.needRestart || m.unsigned, m.busy, m.gone

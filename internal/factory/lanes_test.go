@@ -142,7 +142,7 @@ func TestEveryMoveInTheTableWorksAndNoOther(t *testing.T) {
 			err := f.move(it, to, "test", "the table")
 			after, _ := json.Marshal(it)
 			f.mu.Unlock()
-			want := inList(f.movesFrom(from), to)
+			want := contains(f.movesFrom(from), to)
 			switch {
 			case want && err != nil:
 				t.Errorf("%s → %s refused: %v", from, to, err)
@@ -184,7 +184,7 @@ func TestEveryHandMoveInTheTableWorks(t *testing.T) {
 	for _, from := range Lanes {
 		still := reach("Refused from "+from, from)
 		for _, to := range Lanes {
-			if !inList(f.movesFrom(from), to) || to == LaneHanded || from == LaneHanded && !outOfHanded(to) {
+			if !contains(f.movesFrom(from), to) || to == LaneHanded || from == LaneHanded && !outOfHanded(to) {
 				before := snapshot(f)
 				_, err := f.MoveLaneByOwner(still, to, HandMove{Seen: from, Sure: true, Need: need})
 				if err == nil {

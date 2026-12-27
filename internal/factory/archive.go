@@ -121,7 +121,7 @@ func (f *Factory) archivedIDs() []string {
 	var out []string
 	for _, e := range entries {
 		id, ok := strings.CutSuffix(e.Name(), ".json")
-		if ok && itemIDRE.MatchString(id) && taskName(id) && !inList(f.st.WorkOld, id) {
+		if ok && itemIDRE.MatchString(id) && taskName(id) && !contains(f.st.WorkOld, id) {
 			out = append(out, id)
 		}
 	}
@@ -230,13 +230,7 @@ func holds(it *Item, want []string) bool {
 	for _, x := range it.Blocks {
 		b.WriteString(x.Text + "\n")
 	}
-	text := strings.ToLower(b.String())
-	for _, w := range want {
-		if !strings.Contains(text, w) {
-			return false
-		}
-	}
-	return true
+	return hasAll(b.String(), want)
 }
 
 // archiveShown is how many archived tasks the Lead reads at once.
@@ -251,7 +245,7 @@ func (f *Factory) ArchiveList(words string) string {
 		if words != "" {
 			return fmt.Sprintf("No archived task holds %q.", words)
 		}
-		return "No task is in the archive. A task moves there 30 days after it was done."
+		return "No task is in the archive. A task moves there " + daysWords(archiveAge) + " after it was done."
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d archived %s", n, plural2(n, "task", "tasks"))
@@ -294,7 +288,7 @@ func (f *Factory) young(id string, a aside) bool {
 // "". Call with f.mu held.
 func (f *Factory) archiveHeld(id string, a aside) string {
 	if f.young(id, a) {
-		return id + " is not done, or not for 30 days"
+		return id + " is not done, or not for " + daysWords(archiveAge)
 	}
 	for _, x := range append(f.workItems(id), id) {
 		if d := f.items[x].pending(); d != nil {
@@ -302,7 +296,7 @@ func (f *Factory) archiveHeld(id string, a aside) string {
 		}
 	}
 	for _, it := range f.items {
-		if it.Kind == "conversation" && it.Lane != LaneDone && inList(it.Needs, id) {
+		if it.Kind == "conversation" && it.Lane != LaneDone && contains(it.Needs, id) {
 			return it.ID + " names it as a task it needs"
 		}
 	}
@@ -370,7 +364,7 @@ func (f *Factory) archive(id string) error {
 	if it.Kind != "conversation" {
 		list = &f.st.WorkOld
 	}
-	if (it.Kind == "conversation" && it.Result != nil && it.Result.Merged || it.Kind != "conversation" && taskName(id)) && !inList(*list, id) {
+	if (it.Kind == "conversation" && it.Result != nil && it.Result.Merged || it.Kind != "conversation" && taskName(id)) && !contains(*list, id) {
 		*list = append(*list, id)
 		if err := f.writeState(); err != nil {
 			return err

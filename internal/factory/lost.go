@@ -33,7 +33,7 @@ func (f *Factory) runStopped(it *Item, err error) {
 	f.park(it, LaneStopped, "")
 	it.Failed = true
 	it.Summary = "Stopped: " + err.Error()
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Press Continue to go on, or send a message about this task.", At: now()})
+	it.tell("The run stopped: " + err.Error() + " Press Continue to go on, or send a message about this task.")
 	f.saveItem(it)
 }
 
@@ -75,7 +75,7 @@ func (f *Factory) recheckBranch(id string) *CheckResult {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if it := f.items[id]; it != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The check did not run. " + sentence(err.Error()), At: now()})
+		it.tell("The check did not run. " + sentence(err.Error()))
 	}
 	return &CheckResult{Command: f.st.Config.Check, At: now(), Code: -1, Error: err.Error()}
 }
@@ -84,6 +84,6 @@ func (f *Factory) recheckBranch(id string) *CheckResult {
 // written. Call with f.mu held; the caller saves the item.
 func (f *Factory) notWritten(it *Item, path string, err error) {
 	text := fmt.Sprintf("rig-roll could not write %s: %s If a file of that name is there, it is old.", path, sentence(err.Error()))
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+	it.tell(text)
 	f.emit(Event{Kind: "error", Text: it.ID + ": " + text})
 }

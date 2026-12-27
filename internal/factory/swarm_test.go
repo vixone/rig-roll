@@ -11,7 +11,7 @@ import (
 // A goal handed over by a linked team is split, built and checked as any
 // goal, and goes back as one branch with no merge card.
 
-var fromA = Origin{Factory: "a", FactoryName: "A", Task: "T-7", Handed: true, Key: "k", Base: "sent"}
+var fromA = Origin{Factory: "a", FactoryName: "A", Task: "T-7", Handed: true, Key: "0123456789abcdef", Base: "sent"}
 
 // handedGoal hands a goal of two pieces to a new goals team and answers its
 // plan card.
@@ -36,7 +36,7 @@ func handedGoal(t *testing.T, check string, rules ...pitest.Rule) *Factory {
 	}
 	sg.Next()
 	d := cardShown(t, f, "T-1", "plan")
-	if got, _ := f.TheirTask("T-1", "k"); !got.Asks {
+	if got, _ := f.TheirTask("T-1", "0123456789abcdef"); !got.Asks {
 		t.Errorf("with the plan card open, the giving team reads %+v", got)
 	}
 	if err := f.AnswerWith(d.ID, "yes", "", false); err != nil {
@@ -54,7 +54,7 @@ func TestAHandedGoalGoesBackAsOneBranchWithNoMergeCard(t *testing.T) {
 			t.Errorf("a merge card: %q", d.Question)
 		}
 	}
-	theirs, ok := f.TheirTask("T-1", "k")
+	theirs, ok := f.TheirTask("T-1", "0123456789abcdef")
 	if !ok || theirs.Branch != "rig-roll/goal-T-1" || theirs.Asks || !strings.Contains(theirs.Report, "Built and checked.") {
 		t.Fatalf("the giving team reads %+v", theirs)
 	}
@@ -88,7 +88,7 @@ func TestAHandedGoalThatDidNotPassSaysSoInItsReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "it to be handed back", func() bool { return item(t, f, "T-1").Ended == EndHandedBack })
-	if theirs, _ := f.TheirTask("T-1", "k"); !strings.Contains(theirs.Report, "Not reviewed") {
+	if theirs, _ := f.TheirTask("T-1", "0123456789abcdef"); !strings.Contains(theirs.Report, "Not reviewed") {
 		t.Errorf("the report is %q", theirs.Report)
 	}
 }

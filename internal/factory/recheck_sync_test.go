@@ -245,7 +245,7 @@ func TestARecheckOnAClashGoesBackToTheBuilder(t *testing.T) {
 	look := func(when string) {
 		t.Helper()
 		it := item(t, f, "T-1")
-		if it.Run.Stage != "build" || it.Run.Conflict == nil || !inList(it.Run.Conflict.Files, "list.txt") {
+		if it.Run.Stage != "build" || it.Run.Conflict == nil || !contains(it.Run.Conflict.Files, "list.txt") {
 			t.Fatalf("%s: stage %q, conflict %+v", when, it.Run.Stage, it.Run.Conflict)
 		}
 		if it.Lane != LaneBuilding {
@@ -288,7 +288,7 @@ func TestARestartOnAClashGoesBackToTheBuilder(t *testing.T) {
 	f = open(t, dir)
 	waitFor(t, "the task in build", func() bool {
 		it := item(t, f, "T-1")
-		return it.Run.Stage == "build" && it.Run.Conflict != nil && inList(it.Run.Conflict.Files, "list.txt")
+		return it.Run.Stage == "build" && it.Run.Conflict != nil && contains(it.Run.Conflict.Files, "list.txt")
 	})
 	if it := item(t, f, "T-1"); openMergeCard(it) != nil || it.Checking || it.CheckStopped || runs(count) != 2 {
 		t.Fatalf("card %+v, checking %v, stopped %v, runs %d", openMergeCard(it), it.Checking, it.CheckStopped, runs(count))

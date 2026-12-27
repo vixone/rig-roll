@@ -40,13 +40,12 @@ func (f *Factory) copiesSeat(build []*Role, most func(*Role) int) []*Role {
 			}
 		}
 		for i, s := range stages {
-			for _, r := range f.roles {
-				if r.Name != s.Worker || r.Kind == "implement" || r.Name == f.def.Foreman || most(r) <= floor {
-					continue
-				}
-				if (r.Kind == "custom" || lastBuild < 0 || i < lastBuild) && (best == nil || most(r) >= most(best)) {
-					best = r
-				}
+			r := f.role(s.Worker)
+			if r == nil || r.Kind == "implement" || r.Name == f.def.Foreman || most(r) <= floor {
+				continue
+			}
+			if (r.Kind == "custom" || lastBuild < 0 || i < lastBuild) && (best == nil || most(r) >= most(best)) {
+				best = r
 			}
 		}
 	}

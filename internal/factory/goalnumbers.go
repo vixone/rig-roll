@@ -117,7 +117,7 @@ var numberNames = strings.Fields("one two three four five six seven eight nine t
 func checkSaid(texts []string, isCap bool, s SaidNumber) error {
 	field, without := "workers", fmt.Sprintf("%d workers", goalWorkers)
 	if isCap {
-		field, without = "cap", "a cap of "+dollars(goalCap)
+		field, without = "cap", "a cap of "+Dollars(goalCap)
 	}
 	words := flatWords(s.Words)
 	refuse := func(why string) error {

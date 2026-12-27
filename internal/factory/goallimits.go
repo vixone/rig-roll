@@ -98,22 +98,14 @@ func (f *Factory) goalStop(g *Item) string {
 		return fmt.Sprintf("Resting until %s: the account is at its usage limit. %s goes on by itself then.", f.restWords(t), g.ID)
 	}
 	if overCap(g) {
-		return fmt.Sprintf("%s is held at its spending cap: it spent %s of %s. No new turn starts until you raise it.", g.ID, dollars(cents(g.GoalSpent)), dollars(g.Goal.Cap))
+		return fmt.Sprintf("%s is held at its spending cap: it spent %s of %s. No new turn starts until you raise it.", g.ID, Dollars(cents(g.GoalSpent)), Dollars(g.Goal.Cap))
 	}
 	return ""
 }
 
 // restWords is a time on the owner's clock: 14:00 today, else with the day.
 func (f *Factory) restWords(t time.Time) string {
-	loc, err := time.LoadLocation(f.ownerZone())
-	if err != nil {
-		loc = time.Local
-	}
-	t, now := t.In(loc), limitClock().In(loc)
-	if t.Year() == now.Year() && t.YearDay() == now.YearDay() {
-		return t.Format("15:04")
-	}
-	return t.Format("Jan 2 15:04")
+	return clockWords(t.In(f.ownerLoc()), limitClock())
 }
 
 func cents(v float64) float64 { return math.Round(v*100) / 100 }
@@ -244,7 +236,7 @@ func (f *Factory) restTurn(task string, m *Member, msg string) bool {
 	g.RestUntil = until.UTC().Format(time.RFC3339)
 	g.Summary = f.goalStop(g)
 	if !on {
-		g.Blocks = append(g.Blocks, Block{Who: "rig-roll", To: "you", Text: g.Summary, At: now()})
+		g.tell(g.Summary)
 	}
 	g.LimitSaid = true
 	f.saveItem(g)
@@ -342,7 +334,7 @@ func (f *Factory) workerGiven(it *Item) {
 func (f *Factory) shortWords(g *Item) string {
 	for _, id := range f.active {
 		why := f.limits.short[id]
-		if x := f.items[id]; why != "" && x != nil && x.PartOf == g.ID && !f.holdsWorker(id) {
+		if x := f.items[id]; why != "" && x != nil && x.PartOf == g.ID && f.holder(id) == nil {
 			return fmt.Sprintf("%s starts no more workers for now: %s.", g.ID, why)
 		}
 	}
@@ -353,15 +345,6 @@ func (f *Factory) shortWords(g *Item) string {
 // lost. Call with f.mu held.
 func (f *Factory) atLimit(it *Item) bool {
 	return f.limits.short[it.ID] != "" || f.goalStop(f.limitGoal(it)) != ""
-}
-
-func (f *Factory) holdsWorker(id string) bool {
-	for _, on := range f.busy {
-		if on == id {
-			return true
-		}
-	}
-	return false
 }
 
 // limitWords is the sentence a goal's or a piece's page shows while the goal
@@ -437,10 +420,7 @@ func (f *Factory) lookAtLimits() {
 			}
 		case g.LimitSaid:
 			g.LimitSaid = false
-			g.Summary = "Going on."
-			if g.Run != nil && g.Run.Step == "goal" {
-				g.Summary = f.blockedText(g)
-			}
+			f.goingOn(g)
 			changed = true
 			f.saveItem(g)
 		}
@@ -480,9 +460,9 @@ func (f *Factory) capCard(g *Item) *Decision {
 		pieces = "Pieces left: " + strings.Join(left, ", ") + "."
 	}
 	return &Decision{Kind: "cap", Plan: &PlanNumbers{Workers: g.Goal.Workers, Cap: cents(next)},
-		Question: fmt.Sprintf("%s has spent %s of its %s spending cap, so no new turn starts. Raise the cap to %s?", g.ID, dollars(spent), dollars(g.Goal.Cap), dollars(cents(next))),
+		Question: fmt.Sprintf("%s has spent %s of its %s spending cap, so no new turn starts. Raise the cap to %s?", g.ID, Dollars(spent), Dollars(g.Goal.Cap), Dollars(cents(next))),
 		Evidence: []string{
-			fmt.Sprintf("Spent on the goal: %s. Its cap: %s.", dollars(spent), dollars(g.Goal.Cap)),
+			fmt.Sprintf("Spent on the goal: %s. Its cap: %s.", Dollars(spent), Dollars(g.Goal.Cap)),
 			pieces,
 			"Yes raises the cap to the number shown, which you can change on the page, and the goal goes on. No stops the goal; all work is kept.",
 		}}
@@ -516,7 +496,7 @@ func (f *Factory) dropCap(g *Item) bool {
 		return false
 	}
 	for _, d := range g.Decisions {
-		if d.Kind != "cap" || d.Answer != "" || d.Withdrawn {
+		if d.Kind != "cap" || !d.open() {
 			continue
 		}
 		d.Withdrawn, d.By, d.Text = true, "rig-roll", "the cap holds nothing back any more"
@@ -546,12 +526,12 @@ func takeCap(it *Item, d *Decision, in []PlanAnswer) error {
 		}
 	}
 	if n.Cap != 0 && !(n.Cap > it.GoalSpent) || math.IsInf(n.Cap, 0) { // 0 lifts the cap
-		return fmt.Errorf("The new cap must be more than the %s spent, or 0 for no limit.", dollars(cents(it.GoalSpent)))
+		return fmt.Errorf("The new cap must be more than the %s spent, or 0 for no limit.", Dollars(cents(it.GoalSpent)))
 	}
 	it.Goal.Cap, d.Plan = n.Cap, &n
-	d.Question = fmt.Sprintf("%s has spent %s. Raise its spending cap to %s?", it.ID, dollars(cents(it.GoalSpent)), dollars(n.Cap))
+	d.Question = fmt.Sprintf("%s has spent %s. Raise its spending cap to %s?", it.ID, Dollars(cents(it.GoalSpent)), Dollars(n.Cap))
 	if n.Cap == 0 {
-		d.Question = fmt.Sprintf("%s has spent %s. Go on with no spending cap?", it.ID, dollars(cents(it.GoalSpent)))
+		d.Question = fmt.Sprintf("%s has spent %s. Go on with no spending cap?", it.ID, Dollars(cents(it.GoalSpent)))
 	}
 	return nil
 }
@@ -563,11 +543,16 @@ func (f *Factory) capAnswer(g *Item, answer string) func() {
 		return f.piecesAnswer(g, "no", "")
 	}
 	f.seatCard(g)
+	f.goingOn(g)
+	f.free.Broadcast()
+	f.kickLead()
+	return f.wakeEngine
+}
+
+// goingOn words a goal that goes on. Call with f.mu held.
+func (f *Factory) goingOn(g *Item) {
 	g.Summary = "Going on."
 	if g.Run != nil && g.Run.Step == "goal" {
 		g.Summary = f.blockedText(g)
 	}
-	f.free.Broadcast()
-	f.kickLead()
-	return f.wakeEngine
 }

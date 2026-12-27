@@ -356,8 +356,5 @@ func (l *eventLog) addOld(member string, old []Event) {
 		e.Seq = l.seq
 		l.events = append(l.events, e)
 	}
-	if len(l.events) > keepEvents {
-		l.events = append([]Event(nil), l.events[len(l.events)-keepEvents/2:]...)
-	}
-	l.bell.Ring()
+	l.trimAndWake()
 }

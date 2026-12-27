@@ -137,7 +137,7 @@ func (f *Factory) sendUp(it *Item, d *Decision, p Parent) {
 // parent, after the team's own Lead had its turn at it (holdForLead). It
 // says whether it did. Call with f.mu held.
 func (f *Factory) routeUp(it *Item, d *Decision) bool {
-	if f.shut || d.To != "" || d.Answer != "" || d.Withdrawn {
+	if f.shut || d.To != "" || !d.open() {
 		return false
 	}
 	p := f.upFor(it, d)
@@ -145,7 +145,7 @@ func (f *Factory) routeUp(it *Item, d *Decision) bool {
 		return false
 	}
 	f.sendUp(it, d, p)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.ID + " goes to " + leadOf(p.Name) + ": " + d.Question, At: now()})
+	it.tell(d.ID + " goes to " + leadOf(p.Name) + ": " + d.Question)
 	return true
 }
 
@@ -220,9 +220,9 @@ func (f *Factory) upCard(it *Item, d *Decision) UpCard {
 	}
 	if moneyCard(d.Kind, d.Action) {
 		if root.Goal != nil && root.Goal.Cap > 0 {
-			u.Evidence = append(u.Evidence, fmt.Sprintf("The goal has spent %s of its cap of %s.", dollars(cents(root.GoalSpent)), dollars(root.Goal.Cap)))
+			u.Evidence = append(u.Evidence, fmt.Sprintf("The goal has spent %s of its cap of %s.", Dollars(cents(root.GoalSpent)), Dollars(root.Goal.Cap)))
 		}
-		u.Evidence = append(u.Evidence, fmt.Sprintf("%s has spent %s today; its daily limit is %s.", f.Name, dollars(cents(f.st.Spend[today()])), dollars(f.st.Config.spendLimit())))
+		u.Evidence = append(u.Evidence, fmt.Sprintf("%s has spent %s today; its daily limit is %s.", f.Name, Dollars(cents(f.st.Spend[today()])), Dollars(f.st.Config.spendLimit())))
 	}
 	return u
 }
@@ -246,7 +246,7 @@ func (f *Factory) Relayed(c CrewCard) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	_, d := f.mirrorOf(c)
-	return d != nil && d.To == "" && d.Answer == "" && !d.Withdrawn
+	return d != nil && d.To == "" && d.open()
 }
 
 // SetRelayed marks a card that went up as passed on to the owner.
@@ -269,11 +269,11 @@ func (f *Factory) ReleaseUp(card, why string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it, d := f.findDecision(card)
-	if d == nil || d.To != "parent" || d.Answer != "" || d.Withdrawn {
+	if d == nil || d.To != "parent" || !d.open() {
 		return
 	}
 	d.To, d.Up = "", ""
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: why + " So " + d.ID + " waits on you: " + d.Question, At: now()})
+	it.tell(why + " So " + d.ID + " waits on you: " + d.Question)
 	it.Summary = d.Question
 	if s, _ := askWait(it); s != "" {
 		it.Summary = s // a stage waits for it (asking.go)
@@ -329,7 +329,7 @@ func (f *Factory) MirrorCard(u UpCard) error {
 	}
 	it, d := f.mirrorOf(u.Card)
 	if d != nil {
-		if d.Answer != "" || d.Withdrawn {
+		if !d.open() {
 			return ErrMirrorClosed
 		}
 		if d.To != "lead" {
@@ -391,7 +391,7 @@ func (f *Factory) CloseMirror(card string, s CrewState) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it, d := f.findDecision(card)
-	if d == nil || d.Crew == nil || d.Answer != "" || d.Withdrawn || d.doing {
+	if d == nil || d.Crew == nil || !d.open() || d.doing {
 		return
 	}
 	d.To = ""
@@ -411,7 +411,7 @@ func (f *Factory) CloseMirror(card string, s CrewState) {
 	}
 	f.setState(it, "done")
 	it.Summary = said
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
+	it.tell(said)
 	f.saveItem(it)
 	f.pruneLeadQueue()
 	f.saveState()
@@ -455,7 +455,7 @@ func (f *Factory) crewTurnEnded(card string) {
 	}
 	d.To, d.Passed, d.Reason = "", true, f.named("The Lead's turns on it ended with no answer")
 	d.Evidence = append([]string{d.Reason + "."}, d.Evidence...)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Reason + ", so " + d.ID + " waits on you: " + d.Question, At: now()})
+	it.tell(d.Reason + ", so " + d.ID + " waits on you: " + d.Question)
 	it.Summary = d.Question
 	f.saveItem(it)
 }
@@ -493,7 +493,7 @@ func (f *Factory) crewPrompt(it *Item, d *Decision) string {
 		b.WriteString("Yes merges it in their folder; past a failed check add confirm true.\n")
 	}
 	if d.Plan != nil {
-		fmt.Fprintf(&b, "The card's numbers: %d workers, cap %s.\n", d.Plan.Workers, dollars(d.Plan.Cap))
+		fmt.Fprintf(&b, "The card's numbers: %d workers, cap %s.\n", d.Plan.Workers, Dollars(d.Plan.Cap))
 	}
 	if moneyCard(c.Kind, "") || c.Kind == "approve" {
 		b.WriteString("This may spend the owner's money. Say Yes only within what the owner said about this work; if it would go beyond that, pass it on.\n")

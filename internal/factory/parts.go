@@ -263,10 +263,10 @@ The criteria of the whole task:
 %s
 Say no when the parts are small, under about 20 minutes of work each: every part has its own review, check and merge. You take all the parts or none.
 
-Answer with the one line SPLIT: no, or else in exactly this form. Every criterion of the task is covered by at least one part, and each part has 1 to 5 criteria of its own that someone can check in that part alone.
+Answer with the one line SPLIT: no, or else in exactly this form. Every criterion of the task is covered by at least one part, and each part has 1 to %d criteria of its own that someone can check in that part alone.
 
 SPLIT: yes
-%s`, it.ID, it.Title, strings.TrimSpace(it.Run.Handover), rows.String(), crit.String(), form.String())
+%s`, it.ID, it.Title, strings.TrimSpace(it.Run.Handover), rows.String(), crit.String(), MaxCriteria, form.String())
 }
 
 var (
@@ -333,12 +333,9 @@ func readSplit(reply string, parts []Part, criteria int) (yes bool, why string) 
 // partsStep asks the Lead whether to split the plan, and keeps the answer.
 // Call with f.mu held; it unlocks.
 func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
-	say := func(text string) {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
-	}
 	if bad != "" {
 		it.Split = &Split{One: true}
-		say("The parts at the end of the plan cannot be built side by side, so it is built as one task. " + bad)
+		it.tell("The parts at the end of the plan cannot be built side by side, so it is built as one task. " + bad)
 		f.saveItem(it)
 		f.mu.Unlock()
 		return true, nil
@@ -384,10 +381,10 @@ func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
 	switch {
 	case why != "":
 		it.Split = &Split{One: true}
-		say("The Lead's answer on the split could not be used (" + why + "), so the plan is built as one task.")
+		it.tell("The Lead's answer on the split could not be used (" + why + "), so the plan is built as one task.")
 	case !yes:
 		it.Split = &Split{One: true}
-		say("The Lead kept the plan as one task.")
+		it.tell("The Lead kept the plan as one task.")
 	default:
 		keep := slices.IndexFunc(parts, func(p Part) bool { return len(p.Needs) == 0 })
 		parts[keep].Task = it.ID
@@ -515,20 +512,20 @@ func (f *Factory) fileParts(it *Item) {
 	// What waited for the whole task waits for all its parts. Saved before
 	// this task says Filed, so a restart does it again.
 	for _, x := range f.items {
-		if x == it || !isTask(x) || !inList(x.Needs, it.ID) || x.SplitFrom != nil && x.SplitFrom.Task == it.ID ||
+		if x == it || !isTask(x) || !contains(x.Needs, it.ID) || x.SplitFrom != nil && x.SplitFrom.Task == it.ID ||
 			x.Lane == LaneDone || !unstarted(x) && x.Lane != LaneBlocked {
 			continue
 		}
 		needs := slices.Clone(x.Needs)
 		for _, id := range others {
-			if !inList(needs, id) {
+			if !contains(needs, id) {
 				needs = append(needs, id)
 			}
 		}
 		f.setNeeds(x, needs, "lead")
 		f.saveItem(x)
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Split into %s. This task keeps part %s, %s, and its criteria now cover that part only.", strings.Join(said, " and "), keep.Key, keep.Title)})
+	it.tell(fmt.Sprintf("Split into %s. This task keeps part %s, %s, and its criteria now cover that part only.", strings.Join(said, " and "), keep.Key, keep.Title))
 	f.saveItem(it)
 	f.saveState()
 	f.wakeEngine()
@@ -547,7 +544,7 @@ func (f *Factory) startPart(it *Item) bool {
 	r.Handover, r.From, r.Answers = from.Plan, from.From, slices.Clone(from.Answers)
 	f.keepHandover(it, from.Stage, from.From, from.Plan)
 	f.advance(it, "work", st.Name)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s, part %s of the plan of %s. %s builds it (%s).%s", it.ID, from.Key, from.Task, f.memberName(st.Worker), st.Name, branchLine(it, f))})
+	it.tell(fmt.Sprintf("Started %s, part %s of the plan of %s. %s builds it (%s).%s", it.ID, from.Key, from.Task, f.memberName(st.Worker), st.Name, branchLine(it, f)))
 	f.saveItem(it)
 	return true
 }
@@ -651,11 +648,11 @@ func (f *Factory) withParts(id string, needs []string) ([]string, error) {
 	for _, n := range needs {
 		x := f.find(n)
 		if x == nil || x.Split == nil || !x.Split.Filed ||
-			self != nil && (inList(self.Needs, n) || self.SplitFrom != nil && self.SplitFrom.Task == n) {
+			self != nil && (contains(self.Needs, n) || self.SplitFrom != nil && self.SplitFrom.Task == n) {
 			continue
 		}
 		for _, p := range x.Split.Parts {
-			if p.Task == id || inList(out, p.Task) || f.find(p.Task) == nil {
+			if p.Task == id || contains(out, p.Task) || f.find(p.Task) == nil {
 				continue
 			}
 			if err := f.needCircle(id, p.Task); err != nil {

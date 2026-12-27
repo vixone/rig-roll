@@ -243,8 +243,7 @@ func (s *Server) reveal(w http.ResponseWriter, r *http.Request, f *factory.Facto
 // uploaded serves an attached picture back to the page for its preview.
 func (s *Server) uploaded(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	p := f.UploadPath(r.PathValue("name"))
-	types := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
-	ct := types[strings.ToLower(filepath.Ext(p))]
+	ct := factory.PictureTypes[strings.ToLower(filepath.Ext(p))]
 	if p == "" || ct == "" {
 		fail(w, http.StatusNotFound, errors.New("There is no such picture."))
 		return

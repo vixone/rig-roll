@@ -213,10 +213,10 @@ func (f *Factory) runLook() {
 func (f *Factory) pickLook(l *junkLook) error {
 	f.loadArchive()
 	f.mu.Lock()
-	until := logTime(l.Until)
+	until := atTime(l.Until)
 	var merges []worktree.TaskMerge
 	var noMerge []string
-	for _, it := range f.mergedAfter(logTime(l.Since)) {
+	for _, it := range f.mergedAfter(atTime(l.Since)) {
 		if at, _ := parseAt(it.Result.Ended); at.After(until) {
 			continue // the next look's
 		}

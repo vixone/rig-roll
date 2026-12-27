@@ -299,12 +299,7 @@ func (f *Factory) AddSkill(ctx context.Context, r skills.Request, members []stri
 		f.mu.Unlock()
 		return "", err
 	}
-	var a *AddedSkill
-	for _, x := range f.st.AddedSkills {
-		if x.Folder == folder && x.Hash == s.Hash {
-			a = x
-		}
-	}
+	a := f.addedSkill(folder, s.Hash)
 	if a == nil {
 		a = &AddedSkill{SkillRow: SkillRow{Name: s.Name, Description: s.Description, Source: s.Source(), Commit: s.Commit, Licence: s.Licence, Tokens: s.Tokens},
 			Folder: folder, Hash: s.Hash, Added: now()}
@@ -369,12 +364,7 @@ func (f *Factory) UndoSkill(member, name string) error {
 			return fmt.Errorf("%s has a skill called %s again, so the removed one is not put back.", f.memberName(role), name)
 		}
 	}
-	var a *AddedSkill
-	for _, x := range f.st.AddedSkills {
-		if x.Folder == was.skill.Folder && x.Hash == was.skill.Hash {
-			a = x
-		}
-	}
+	a := f.addedSkill(was.skill.Folder, was.skill.Hash)
 	if a == nil {
 		a = &was.skill
 		a.Roles = nil
@@ -391,6 +381,17 @@ func (f *Factory) UndoSkill(member, name string) error {
 	f.restartIdle(role)
 	f.saveState()
 	f.changed()
+	return nil
+}
+
+// addedSkill is the added skill of this folder and commit, or nil. Needs f.mu
+// held.
+func (f *Factory) addedSkill(folder, hash string) *AddedSkill {
+	for _, a := range f.st.AddedSkills {
+		if a.Folder == folder && a.Hash == hash {
+			return a
+		}
+	}
 	return nil
 }
 

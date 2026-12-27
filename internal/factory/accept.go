@@ -29,6 +29,9 @@ const noMark = "No line says whether it is met."
 // SendBackLimit is how often the Lead may send one task back at the end.
 const SendBackLimit = 2
 
+// markForms are the three criterion lines as a prompt asks for them.
+const markForms = "1: met – <why>\n2: not met – <why>\n3: could not verify – <why>"
+
 var (
 	// "2: not met – why", also bold, as a list item, or "Criterion 2: …".
 	// After the mark comes the end of the line or a separator, so "met only
@@ -156,9 +159,7 @@ func (f *Factory) criteriaAsked(it *Item, s *ofs.Stage) string {
 	return "## Judge each criterion\n\n" + criteriaList(it.Run.Criteria) + `
 Right before your VERDICT line, write one line for each criterion above, by its number, in one of these forms:
 
-1: met – <why>
-2: not met – <why>
-3: could not verify – <why>
+` + markForms + `
 
 Say met only for what you saw yourself. A criterion the builder can still meet and did not means VERDICT: changes needed.
 
@@ -202,12 +203,12 @@ func (f *Factory) acceptPrompt(it *Item) string {
 		}
 		b.WriteString("- the whole change: " + filepath.Join(f.convDir(it.ID), "diff.patch") + "\n")
 	}
-	b.WriteString("\nAfter the report, end with one line for each criterion, by its number, in one of these forms, and then one VERDICT line:\n\n1: met – <why>\n2: not met – <why>\n3: could not verify – <why>\nVERDICT: accept\n\n")
+	b.WriteString("\nAfter the report, end with one line for each criterion, by its number, in one of these forms, and then one VERDICT line:\n\n" + markForms + "\nVERDICT: accept\n\n")
 	stages := f.backStages(it)
 	if len(stages) == 0 {
 		why := f.noOneElse()
 		if it.Run.SentBack >= SendBackLimit {
-			why = "it was sent back " + times(it.Run.SentBack) + " already"
+			why = sentBackAlready(it.Run.SentBack)
 		}
 		b.WriteString("This task cannot be sent back: " + why + ". The merge card names each criterion that is not met.")
 		return b.String()
@@ -261,7 +262,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 		no := "the task has not been through that stage"
 		switch {
 		case r.SentBack >= SendBackLimit:
-			no = "it was sent back " + times(r.SentBack) + " already"
+			no = sentBackAlready(r.SentBack)
 		case len(f.backStages(it)) == 0:
 			no = f.noOneElse()
 			if f.alone() {
@@ -270,7 +271,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 		}
 		r.Criteria = marks
 		r.Refused = fmt.Sprintf("Warning: %s wanted to send this back to %s because criterion %d was not met. rig-roll did not: %s.", f.named("the Lead"), back, n, no)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: strings.TrimPrefix(r.Refused, "Warning: "), At: now()})
+		it.tell(strings.TrimPrefix(r.Refused, "Warning: "))
 		return false
 	}
 	r.SentBack++
@@ -282,7 +283,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 	}
 	r.Notes = append(r.Notes, note)
 	r.clearMarks()
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Lead sent it back to %s (%s): criterion %d not met: %s.", f.memberName(to.Worker), to.Name, n, why), At: now()})
+	it.tell(fmt.Sprintf("Lead sent it back to %s (%s): criterion %d not met: %s.", f.memberName(to.Worker), to.Name, n, why))
 	it.Summary = fmt.Sprintf("Sent back to %s: criterion %d was not met.", to.Name, n)
 	f.goTo(it, to.Name)
 	return true
@@ -333,3 +334,5 @@ func criteriaEvidence(r *Run) []string {
 	}
 	return ev
 }
+
+func sentBackAlready(n int) string { return "it was sent back " + times(n) + " already" }

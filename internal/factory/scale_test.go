@@ -142,7 +142,7 @@ func TestTheScalingLoop(t *testing.T) {
 			"Started Builder-2: Builder's lowest is 2."},
 		{"past the slow-down point: no copy above lowest",
 			spend(input(t0, sRole("builder", 1, 2, 1, true)), 8.1),
-			"Held Builder-2: today's spend is 8.10 of 10.00 USD, past the slow-down point of 80%. | Waiting for Builder: today's spend is 8.10 of 10.00 USD, so no extra copies start. Raise the limit in Settings, Spend."},
+			"Held Builder-2: today's spend is $8.10 of $10, past the slow-down point of 80%. | Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Spend."},
 		{"under the slow-down point: starts",
 			spend(input(t0, sRole("builder", 1, 2, 1, true)), 7.9),
 			"Started Builder-2: 1 stage waiting for Builder."},

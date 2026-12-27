@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -94,7 +95,7 @@ func (f *Factory) Guard(copyName, tool, path, command string) string {
 
 const (
 	onlyByMerge = "rig-roll did not allow this: the owner's checkout changes only by the owner's merge."
-	readOnly    = "rig-roll did not allow this: %s is another team's project folder, which your team may read but not change."
+	readOnly    = "rig-roll did not allow this: %s is another team's project folder, which your team may read but not change. Your own work goes in your worktree: %s"
 )
 
 // file judges the path of an edit or a write, read as Pi reads it.
@@ -107,7 +108,7 @@ func (fc fence) file(path string) string {
 		return ""
 	}
 	if dir := fc.linkedOver(p); dir != "" {
-		return strings.Replace(readOnly, "%s", dir, 1) + " Your own work goes in your worktree: " + fc.work
+		return fmt.Sprintf(readOnly, dir, fc.work)
 	}
 	if fc.root == "" || !inside(fc.root, p) {
 		return ""

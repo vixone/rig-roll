@@ -67,7 +67,7 @@ func stageAsks(it *Item) []*Decision {
 func newAsks(it *Item) []*Decision {
 	var out []*Decision
 	for _, d := range stageAsks(it) {
-		if !inList(it.Run.Told, d.ID) {
+		if !contains(it.Run.Told, d.ID) {
 			out = append(out, d)
 		}
 	}
@@ -137,7 +137,7 @@ func askWait(it *Item) (words, who string) {
 	var lead, you, up []string
 	for _, d := range stageAsks(it) {
 		switch {
-		case d.Answer != "" || d.Withdrawn:
+		case !d.open():
 		case d.To == "lead":
 			lead = append(lead, d.ID)
 		case d.To == "parent":
@@ -209,11 +209,7 @@ func askAnswer(d *Decision, lead string) string {
 	if d.By == "lead" {
 		who = lead
 	}
-	said := map[string]string{"yes": "Yes", "no": "No"}[d.Answer]
-	if said == "" {
-		said = d.Text
-	}
-	return fmt.Sprintf("%s answered your question %s (%q): %s", who, d.ID, d.Question, said)
+	return fmt.Sprintf("%s answered your question %s (%q): %s", who, d.ID, d.Question, answerWord(d.Answer, d.Text))
 }
 
 // tellAnswers gives the closed questions of a stage to the turn about to
@@ -224,7 +220,7 @@ func tellAnswers(it *Item, lead string) []string {
 	it.Run.Told = nil
 	var told, lines []string
 	for _, d := range stageAsks(it) {
-		if d.Answer == "" && !d.Withdrawn {
+		if d.open() {
 			continue // still open: the stage waits for it after this turn
 		}
 		told = append(told, d.ID)
@@ -241,7 +237,7 @@ func tellAnswers(it *Item, lead string) []string {
 // with f.mu held.
 func toldAnswers(it *Item) {
 	for _, d := range it.Decisions {
-		if d.Kind == "ask" && inList(it.Run.Told, d.ID) {
+		if d.Kind == "ask" && contains(it.Run.Told, d.ID) {
 			d.Used = true
 		}
 	}
@@ -289,4 +285,15 @@ func (f *Factory) heldCopy(it *Item, stage *ofs.Stage) *Member {
 		return m
 	}
 	return nil
+}
+
+// answerWord is a card's answer as it reads: Yes, No, or the free text.
+func answerWord(answer, text string) string {
+	switch answer {
+	case "yes":
+		return "Yes"
+	case "no":
+		return "No"
+	}
+	return text
 }

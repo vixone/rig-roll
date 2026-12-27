@@ -189,7 +189,7 @@ func TestWhatTheBacklogRefuses(t *testing.T) {
 	hand(t, f, b, LaneWaiting, HandMove{})
 	_, err = f.MoveLaneByOwner(b, LaneBacklog, HandMove{Seen: LaneWaiting})
 	refused("a started task", "has started, so it cannot go to the Backlog. Stop it first", err)
-	if c := boardCard(t, f.Board(), b); inList(c.MayGo, LaneBacklog) {
+	if c := boardCard(t, f.Board(), b); contains(c.MayGo, LaneBacklog) {
 		t.Fatalf("the card offers %v", c.MayGo)
 	}
 

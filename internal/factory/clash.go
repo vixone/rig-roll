@@ -119,7 +119,7 @@ func (f *Factory) clashWarning(it *Item) {
 		if hasBlockText(it, text) {
 			continue
 		}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		it.tell(text)
 	}
 	if changed {
 		f.saveState()
@@ -247,14 +247,9 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	if err != nil {
 		return false
 	}
-	next := "the review"
-	switch {
-	case again:
+	next := (&ConflictFix{When: when, Resume: r.Stage}).nextStep()
+	if again {
 		next = "the check runs again"
-	case when == "card":
-		next = "the merge card"
-	case when == "stage":
-		next = "the stage " + r.Stage
 	}
 	did := "changed " + fileList(both) + " meanwhile, as this task does"
 	switch {
@@ -271,16 +266,16 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 		if err := worktree.FastForward(work, r.Base); err != nil {
 			text = fmt.Sprintf("%s %s. rig-roll could not move the task's branch up to it before %s: %s", r.Base, did, next, err.Error())
 		}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		it.tell(text)
 		return false
 	}
 	files, err := worktree.BeginMerge(work, r.Base)
 	if err != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s %s. rig-roll could not merge it into the task's branch before %s: %s", r.Base, did, next, err.Error()), At: now()})
+		it.tell(fmt.Sprintf("%s %s. rig-roll could not merge it into the task's branch before %s: %s", r.Base, did, next, err.Error()))
 		return false
 	}
 	if len(files) == 0 {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s %s. rig-roll merged %s into the task's branch before %s, with no conflict. Nothing was changed in your checkout.", r.Base, did, r.Base, next), At: now()})
+		it.tell(fmt.Sprintf("%s %s. rig-roll merged %s into the task's branch before %s, with no conflict. Nothing was changed in your checkout.", r.Base, did, r.Base, next))
 		f.carryOwnFailure(it, before)
 		if when == "card" && !again {
 			f.tookBase(it, before)
@@ -292,7 +287,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 		if err := worktree.AbortMerge(work); err != nil {
 			text += " Undoing the merge failed: " + err.Error()
 		}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		it.tell(text)
 		return false
 	}
 	r.Fixes++
@@ -302,7 +297,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 		r.Conflict.Handover, r.Conflict.From = r.Handover, r.From
 	}
 	who := f.heldName(it, impl)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Clash with work merged meanwhile: %s %s, and merging it into the task's branch conflicts in %s. Sending it back to %s to resolve before %s, so the clash does not reach your merge. Nothing was changed in your checkout.", r.Base, did, fileList(files), who, next), At: now()})
+	it.tell(fmt.Sprintf("Clash with work merged meanwhile: %s %s, and merging it into the task's branch conflicts in %s. Sending it back to %s to resolve before %s, so the clash does not reach your merge. Nothing was changed in your checkout.", r.Base, did, fileList(files), who, next))
 	f.advance(it, "work", impl.Name)
 	it.Summary = "Fixing a clash with " + r.Base + " in " + fileList(files) + "."
 	return true
@@ -354,7 +349,7 @@ func (r *Run) keepNotes() {
 		return
 	}
 	for _, n := range r.Notes {
-		if n != interrupted && !inList(c.Notes, n) {
+		if n != interrupted && !contains(c.Notes, n) {
 			c.Notes = append(c.Notes, n)
 		}
 	}

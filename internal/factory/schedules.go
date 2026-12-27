@@ -134,6 +134,15 @@ func SwitchOffSchedules(project string) (off []string, err error) {
 	return off, store.WriteJSON(schedulePath(dir), file)
 }
 
+// daily is the cron line of a daily or weekdays schedule that runs at t.
+func (s *Schedule) daily(t time.Time) string {
+	days := "*"
+	if s.Kind == Weekdays {
+		days = "1-5"
+	}
+	return fmt.Sprintf("%d %d * * %s", t.Minute(), t.Hour(), days)
+}
+
 // line is the schedule's times as a cron line; nil for "all the time".
 func (s *Schedule) line() (*cronLine, error) {
 	switch s.Kind {
@@ -142,11 +151,7 @@ func (s *Schedule) line() (*cronLine, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%q is not a time of day. Write it as 08:00.", s.At)
 		}
-		days := "*"
-		if s.Kind == Weekdays {
-			days = "1-5"
-		}
-		return parseCron(fmt.Sprintf("%d %d * * %s", t.Minute(), t.Hour(), days))
+		return parseCron(s.daily(t))
 	case EveryHours:
 		if s.Every < 1 || s.Every > 24*366 {
 			return nil, errors.New("Say every how many hours, 1 or more.")
@@ -187,11 +192,6 @@ func (s *Schedule) nextAfter(prev, now time.Time) string {
 }
 
 func utcText(t time.Time) string { return t.UTC().Format(time.RFC3339) }
-
-func parsed(at string) time.Time {
-	t, _ := time.Parse(time.RFC3339, at)
-	return t
-}
 
 // words says when the schedule runs.
 func (s *Schedule) words() string {
@@ -345,7 +345,7 @@ func (f *Factory) RunSchedule(id string) (string, error) {
 		return "", err
 	}
 	if f.shut || f.isClosed() {
-		return "", errors.New("the factory is stopping")
+		return "", errClosed
 	}
 	f.settle(s)
 	if it := f.openRun(s.ID); it != nil {
@@ -394,7 +394,7 @@ func (f *Factory) settle(s *Schedule) bool {
 			s.Failed = nil
 			return true
 		}
-	case it.Lane == LaneStopped && it.Failed && !inList(s.Failed, it.ID):
+	case it.Lane == LaneStopped && it.Failed && !contains(s.Failed, it.ID):
 		s.Failed = append(s.Failed, it.ID)
 		if len(s.Failed) >= failsForOff && s.Enabled {
 			s.Enabled = false
@@ -416,7 +416,7 @@ func (f *Factory) scheduleCard(s *Schedule) {
 		}
 	}
 	d.Evidence = append(d.Evidence, "The task: "+ClipRunes(s.Text, 200), "Yes switches it on again. No leaves it off; you can switch it on in Settings, Schedules.")
-	it.Blocks = []Block{{Who: "rig-roll", To: "you", Text: d.Question, At: now()}}
+	it.tell(d.Question)
 	f.items[id] = it
 	f.raiseCard(it, d)
 }
@@ -453,9 +453,9 @@ func (f *Factory) scheduleAnswer(id, answer string) error {
 // runsAlways is when an "all the time" schedule opens its next task, once
 // none is open: the pause after the last one ended, not before it was on.
 func (f *Factory) runsAlways(s *Schedule) time.Time {
-	due := parsed(s.Next)
+	due := atTime(s.Next)
 	if it := f.find(s.Last); it != nil {
-		if end := parsed(it.LaneAt).Add(time.Duration(s.Pause) * time.Minute); end.After(due) {
+		if end := atTime(it.LaneAt).Add(time.Duration(s.Pause) * time.Minute); end.After(due) {
 			return end
 		}
 	}
@@ -474,7 +474,7 @@ func (f *Factory) tickSchedules() {
 		if !s.Enabled {
 			continue
 		}
-		due := parsed(s.Next)
+		due := atTime(s.Next)
 		if s.Kind == AllTheTime {
 			if f.openRun(s.ID) != nil || f.st.Config.spendLimit() == 0 || f.overLimit() {
 				continue
@@ -634,7 +634,7 @@ func ImportSchedules(project string, crons []ofs.Cron) []string {
 	if err := store.WriteJSON(schedulePath(f.dir), f.sched); err != nil {
 		return append(notes, fmt.Sprintf("The folder's schedules could not be saved: %v.", err))
 	}
-	return append(notes, fmt.Sprintf("%d schedule%s came with the folder, switched off. Switch on the ones you want in Settings, Schedules.", n, plural(n)))
+	return append(notes, fmt.Sprintf("%d schedule%s came with the folder, switched off. Switch on the ones you want in Settings, Schedules.", n, plural2(n, "", "s")))
 }
 
 // ExportSchedules writes the project's schedules into the exported folder
@@ -651,10 +651,7 @@ func ExportSchedules(project, dir string) error {
 		switch s.Kind {
 		case EveryDay, Weekdays:
 			t, _ := time.Parse("15:04", s.At)
-			c.Line = fmt.Sprintf("%d %d * * *", t.Minute(), t.Hour())
-			if s.Kind == Weekdays {
-				c.Line = fmt.Sprintf("%d %d * * 1-5", t.Minute(), t.Hour())
-			}
+			c.Line = s.daily(t)
 		case EveryHours:
 			c.Line = fmt.Sprintf("@every %dh", s.Every)
 		case AllTheTime:
