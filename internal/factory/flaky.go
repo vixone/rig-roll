@@ -25,7 +25,8 @@ import (
 )
 
 // A check that runs and fails is run once more before its result counts,
-// so a test that fails by luck does not send its task back.
+// so a test that fails by luck does not send its task back. In that second
+// run the test time limit fails no test (slow.go).
 
 // commandRun is one run of the check command.
 type commandRun struct {
@@ -35,18 +36,21 @@ type commandRun struct {
 	out    string   // the end of its output
 	err    string   // it could not be run to its end
 	failed []string // the tests its whole output names as failed
+	// slow are the tests a second run found over the time limit, with their
+	// seconds (slow.go).
+	slow map[string]float64
 }
 
-// runCommand runs command once in dir, for at most checkTimeout. ctx stops it
-// earlier.
-func runCommand(ctx context.Context, dir, command string) commandRun {
+// runCommand runs command once in dir, for at most checkTimeout, with env
+// added to rig-roll's environment. ctx stops it earlier.
+func runCommand(ctx context.Context, dir, command string, env ...string) commandRun {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = dir
 	// The check's test run goes before the Builders' own runs for the
 	// machine's test places (internal/pirun/pitest/slots.go).
-	cmd.Env = append(os.Environ(), firstEnv+"=1")
+	cmd.Env = append(append(os.Environ(), firstEnv+"=1"), env...)
 	// The check's own children (go test starts many) are stopped with it,
 	// and a child that keeps the output open cannot hold the check. A stop
 	// is an interrupt first, so that go test removes its work folder, and
@@ -113,12 +117,13 @@ func (l *failLog) scan() {
 }
 
 // secondPassed deals with a check whose first run failed and whose second,
-// whose result r holds, passed. A failed test that the work at r.Commit adds
-// or changes makes the check count as failed. The first run's output is kept
-// in every folder of convs, their tasks say what happened, and the Lead is
-// told of a test that failed by luck, once. id is the task whose base the
-// work started from. Called without f.mu.
-func (f *Factory) secondPassed(r *CheckResult, id string, convs []string, first commandRun) {
+// whose result r holds, passed. slow are the tests that second run found over
+// the time limit, which failed nothing there. A test that failed or was over
+// the limit, and that the work at r.Commit adds or changes, makes the check
+// count as failed. The first run's output is kept in every folder of convs,
+// their tasks say what happened, and the Lead is told of the others, once
+// each. id is the task whose base the work started from. Called without f.mu.
+func (f *Factory) secondPassed(r *CheckResult, id string, convs []string, first commandRun, slow map[string]float64) {
 	f.mu.Lock()
 	base := ""
 	if it := f.items[id]; it != nil && it.Run != nil {
@@ -130,14 +135,37 @@ func (f *Factory) secondPassed(r *CheckResult, id string, convs []string, first 
 	for _, c := range convs {
 		store.WriteFile(filepath.Join(f.convDir(c), name), []byte(fmt.Sprintf("$ %s\n# on %s, the first run, FAILED (exit %d)\n%s", r.Command, r.Commit, first.code, first.out)))
 	}
-	var own, lucky []string
-	var err error
-	if len(first.failed) > 0 {
-		own, err = f.ownTests(base, r.Commit, first.failed)
+	names := slices.Clone(first.failed)
+	for _, t := range slowestFirst(slow) {
+		if !slices.Contains(names, t) {
+			names = append(names, t)
+		}
 	}
-	for _, t := range first.failed {
-		if err == nil && !slices.Contains(own, t) {
+	var mine []string
+	var err error
+	if len(names) > 0 {
+		mine, err = f.ownTests(base, r.Commit, names)
+	}
+	if err != nil {
+		mine = names // it cannot be seen, so each counts
+	}
+	// own failed by name in the first run; ownSlow were only too slow.
+	var own, lucky []string
+	ownSlow, othersSlow := map[string]float64{}, map[string]float64{}
+	for _, t := range names {
+		s, over := slow[t]
+		failed, isMine := slices.Contains(first.failed, t), slices.Contains(mine, t)
+		switch {
+		case failed && isMine:
+			own = append(own, t)
+		case failed:
 			lucky = append(lucky, t)
+		}
+		switch {
+		case over && !isMine:
+			othersSlow[t] = s
+		case over && !failed:
+			ownSlow[t] = s
 		}
 	}
 	whose := "this branch"
@@ -146,25 +174,38 @@ func (f *Factory) secondPassed(r *CheckResult, id string, convs []string, first 
 	}
 	switch {
 	case err != nil:
-		own = first.failed
-		r.Note = fmt.Sprintf("rig-roll's check passed on its second run but counts as failed: rig-roll could not see whether %s changes what failed the first time, %s (%s).", whose, strings.Join(own, ", "), strings.TrimSuffix(err.Error(), "."))
-	case len(own) > 0:
-		r.Note = fmt.Sprintf("rig-roll's check passed on its second run but counts as failed: %s failed the first time, and %s adds or changes it, so it has to pass every time.", strings.Join(own, ", "), whose)
+		r.Note = fmt.Sprintf("rig-roll's check passed on its second run but counts as failed: rig-roll could not see whether %s changes these tests: %s (%s).", whose, strings.Join(names, ", "), strings.TrimSuffix(err.Error(), "."))
+		if len(slow) > 0 {
+			r.Note += " Over the time limit in the second run: " + overList(slow) + "."
+		}
+	case len(own)+len(ownSlow) > 0:
+		r.Note = ownNote("rig-roll's check", whose, own, ownSlow)
+		if len(othersSlow) > 0 {
+			r.Note += " Also over the time limit, in tests that are not changed there: " + overList(othersSlow) + "."
+		}
 		if len(lucky) > 0 {
 			r.Note += " Also failed the first time, by luck: " + strings.Join(lucky, ", ") + "."
 		}
 	default:
-		r.Note = "rig-roll's check failed on its first run and passed on its second, so it passed."
+		if len(slow) > 0 {
+			r.Note = "rig-roll's check failed on its first run. In its second run the time limit was the only thing wrong, so it passed. Over the time limit: " + overList(slow) + "."
+		} else {
+			r.Note = "rig-roll's check failed on its first run and passed on its second, so it passed."
+		}
 		if len(lucky) > 0 {
 			r.Note += " Failed the first time: " + strings.Join(lucky, ", ") + "."
-		} else {
+		} else if len(slow) == 0 {
 			r.Note += " The first run's output names no test."
 		}
 	}
 	r.Note += " The first run's output is in " + file
-	if len(own) > 0 {
-		r.OK, r.Own, r.Code = false, own, first.code
-		r.Output = first.out + "\n" + r.Note
+	if len(own)+len(ownSlow) > 0 {
+		r.OK, r.Code = false, first.code
+		r.Own, r.Slow = append(slices.Clone(own), slowestFirst(ownSlow)...), ownSlow
+		if len(own) > 0 {
+			r.Output = first.out
+		}
+		r.Output += "\n" + r.Note
 	}
 	f.mu.Lock()
 	for _, c := range convs {
@@ -176,13 +217,22 @@ func (f *Factory) secondPassed(r *CheckResult, id string, convs []string, first 
 	f.mu.Unlock()
 	f.changed()
 	f.tellLucky(lucky, r.Commit, convs, file)
+	f.tellSlow(othersSlow, r.Commit, convs, file)
 }
 
 // tellLucky tells the Lead of the tests that failed by luck and it has not
-// heard of. A test counts as new again when its source changed.
+// heard of.
 func (f *Factory) tellLucky(names []string, commit string, convs []string, file string) {
+	if news := f.untold("", names, commit); len(news) > 0 {
+		f.queueLeadNote("", "note", fmt.Sprintf("rig-roll: these tests failed in rig-roll's check and passed when it was run again, on commit %s for %s, which does not change them: %s. The first run's output is in %s\nHave them fixed in a task of their own. You are told of each only once.", short(commit), strings.Join(convs, ", "), strings.Join(news, ", "), file), "", false, nil)
+	}
+}
+
+// untold keeps the names the Lead has not been told of as kind, and marks
+// them told. A test counts as new again when its source changed.
+func (f *Factory) untold(kind string, names []string, commit string) []string {
 	if len(names) == 0 {
-		return
+		return nil
 	}
 	// Where each is, for its source; without it the name alone counts.
 	source := map[string]string{}
@@ -195,8 +245,9 @@ func (f *Factory) tellLucky(names []string, commit string, convs []string, file 
 	}
 	var news []string
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, name := range names {
-		key := fmt.Sprintf("%s@%x", name, sha256.Sum256([]byte(source[name])))[:len(name)+13]
+		key := kind + fmt.Sprintf("%s@%x", name, sha256.Sum256([]byte(source[name])))[:len(name)+13]
 		if f.st.FlakyTold[key] {
 			continue
 		}
@@ -206,10 +257,7 @@ func (f *Factory) tellLucky(names []string, commit string, convs []string, file 
 		f.st.FlakyTold[key] = true
 		news = append(news, name)
 	}
-	f.mu.Unlock()
-	if len(news) > 0 {
-		f.queueLeadNote("", "note", fmt.Sprintf("rig-roll: these tests failed in rig-roll's check and passed when it was run again, on commit %s for %s, which does not change them: %s. The first run's output is in %s\nHave them fixed in a task of their own. You are told of each only once.", short(commit), strings.Join(convs, ", "), strings.Join(news, ", "), file), "", false, nil)
-	}
+	return news
 }
 
 // ownTests are the names among failed whose test function the work at commit
@@ -295,8 +343,16 @@ func (f *Factory) ownersOf(r *CheckResult, c *worktree.Candidate, base string, b
 			continue
 		}
 		mine := *r
-		mine.Commit, mine.Own = s.Head, own
-		mine.Note = fmt.Sprintf("rig-roll's shared check passed on its second run but counts as failed: %s failed the first time, and this branch (%s) adds or changes it, so it has to pass every time. The first run's output is in %s", strings.Join(own, ", "), id, filepath.Join(f.convDir(id), "check-first-"+short(r.Commit)+".txt"))
+		mine.Commit, mine.Own, mine.Slow = s.Head, own, map[string]float64{}
+		var failed []string
+		for _, t := range own {
+			if secs, ok := r.Slow[t]; ok {
+				mine.Slow[t] = secs
+			} else {
+				failed = append(failed, t)
+			}
+		}
+		mine.Note = ownNote("rig-roll's shared check", "this branch ("+id+")", failed, mine.Slow) + " The first run's output is in " + filepath.Join(f.convDir(id), "check-first-"+short(r.Commit)+".txt")
 		mine.Output = strings.Replace(r.Output, r.Note, mine.Note, 1)
 		out[id] = &mine
 	}
