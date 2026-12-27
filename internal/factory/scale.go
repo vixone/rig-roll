@@ -234,19 +234,19 @@ func scale(in scaleInput) scaleOutput {
 			switch {
 			case in.teamCap > 0 && total >= in.teamCap:
 				hold("cap", fmt.Sprintf("the team is at its cap of %d.", in.teamCap),
-					fmt.Sprintf("the team is at its cap of %d copies. Raise it in Settings, Scaling, or it goes on when a copy is free.", in.teamCap),
+					fmt.Sprintf("the team is at its cap of %d copies. Raise it in Settings, Members, under Scaling, or it goes on when a copy is free.", in.teamCap),
 					fmt.Sprintf("the team cap of %d", in.teamCap),
-					fmt.Sprintf("the team is at its cap of %d copies. Raise the team cap in Settings, Scaling.", in.teamCap))
+					fmt.Sprintf("the team is at its cap of %d copies. Raise the team cap in Settings, Members, under Scaling.", in.teamCap))
 				continue
 			case atLimit:
-				wait := "today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend."
+				wait := "today's spend limit is reached, so no extra copies start. Raise it in Settings, Members, under Spend."
 				hold("limit", "today's spend limit is reached.", wait, "the daily spend limit", wait)
 				continue
 			case slow:
 				hold("slow", fmt.Sprintf("today's spend is %s of %s, past the slow-down point of %d%%.", Dollars(in.spend), Dollars(in.limit), in.slowAt),
-					fmt.Sprintf("today's spend is %s of %s, so no extra copies start. Raise the limit in Settings, Spend.", Dollars(in.spend), Dollars(in.limit)),
+					fmt.Sprintf("today's spend is %s of %s, so no extra copies start. Raise the limit in Settings, Members, under Spend.", Dollars(in.spend), Dollars(in.limit)),
 					"the daily limit is near",
-					fmt.Sprintf("today's spend is %s of %s, past the slow-down point, so no extra copies start. Raise the limit in Settings, Spend.", Dollars(in.spend), Dollars(in.limit)))
+					fmt.Sprintf("today's spend is %s of %s, past the slow-down point, so no extra copies start. Raise the limit in Settings, Members, under Spend.", Dollars(in.spend), Dollars(in.limit)))
 				continue
 			}
 		}
