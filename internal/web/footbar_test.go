@@ -84,15 +84,15 @@ see('new task', LEAD, { mode: 'tasks' });
 see('open task', LEAD, { mode: 'tasks', open: { lead: 'T-1' } });
 see('member, nothing open', B, { mode: 'tasks' });
 `,
-		"chat: to-end say-builder facts footer.footbar",
+		"chat: to-end say-builder barfacts footer.footbar",
 		"alone: to-end say-lead footer.footbar",
-		"board: tell facts footer.footbar",
-		"board, lead panel: tell facts footer.footbar",
-		"board, builder panel: tell facts footer.footbar",
-		"analytics: tell facts footer.footbar",
-		"new task: to-end facts footer.footbar",
-		"open task: to-end tell facts footer.footbar",
-		"member, nothing open: to-end tell facts footer.footbar")
+		"board: tell barfacts footer.footbar",
+		"board, lead panel: tell barfacts footer.footbar",
+		"board, builder panel: tell barfacts footer.footbar",
+		"analytics: tell barfacts footer.footbar",
+		"new task: to-end barfacts footer.footbar",
+		"open task: to-end tell barfacts footer.footbar",
+		"member, nothing open: to-end tell barfacts footer.footbar")
 }
 
 // The box to the Lead has Attach and Send and the Lead's own draft, so what

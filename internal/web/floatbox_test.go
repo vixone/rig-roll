@@ -25,12 +25,12 @@ const chatBox = () => h('i', { id: 'say' }), tellBox = () => h('i', { id: 'tell'
 let S;
 for (const [mode, alone] of [['chat', false], ['chat', true], ['board', false]]) {
   S = { mode, m: 'lead', open: {}, chatAlone: alone };
-  console.log(footBar({}, { name: 'lead', lead: true }).kids.map((k) => k.props.id + (k.props.class === 'facts' ? '(' + k.kids.map((c) => c.props.id) + ')' : '')).join(' '));
+  console.log(footBar({}, { name: 'lead', lead: true }).kids.map((k) => k.props.id + (k.props.class === 'barfacts' ? '(' + k.kids.map((c) => c.props.id) + ')' : '')).join(' '));
 }
 `,
-		"to-end say facts(under,week)",
+		"to-end say barfacts(under,week)",
 		"to-end say",
-		"tell facts(under,week)")
+		"tell barfacts(under,week)")
 }
 
 // Only the day the week starts over is in its own part, which a narrow line

@@ -256,18 +256,18 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wk-bar i{display:block;height:100%;background:var(--accent)}
 .wk-bar u{position:absolute;top:0;width:2px;height:100%;background:var(--you)}
 /* The small line (T-430). A narrow one cuts the next task's name, then leaves
-   out the day the week starts over; a warning wraps to a line of its own. It
-   holds the panel of limits, so it is over the Board's panel while that is open. */
-.facts{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:0 14px;font-size:12px;container-type:inline-size;position:relative}
-.facts:has(.planwrap:hover,.planwrap :focus-visible){z-index:var(--z-topbar)}
-.facts .under,.facts .week{color:var(--mute);font-size:12px}
-.facts .under{flex:1 1 0;min-width:min(100%,180px)}
-.facts .under:hover{color:var(--ink)}
-.facts>.planwrap{flex:0 1 auto !important;min-width:0;margin-left:auto}
-.facts .week{justify-content:flex-end}
-.facts .spent{margin-left:0}
-.facts .wk-bar{flex:0 0 60px}
-@container (max-width:640px){.facts .again{display:none}}
+   out the day the week starts over; a warning wraps to a line of its own.
+   While its panel of limits is open it is over the Board's side panel. */
+.barfacts{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:0 14px;font-size:12px;container-type:inline-size;position:relative}
+.barfacts:has(.planwrap:hover,.planwrap :focus-visible){z-index:var(--z-topbar)}
+.barfacts .under,.barfacts .week{color:var(--mute);font-size:12px}
+.barfacts .under{flex:1 1 0;min-width:min(100%,180px)}
+.barfacts .under:hover{color:var(--ink)}
+.barfacts>.planwrap{flex:0 1 auto !important;min-width:0;margin-left:auto}
+.barfacts .week{justify-content:flex-end}
+.barfacts .spent{margin-left:0}
+.barfacts .wk-bar{flex:0 0 60px}
+@container (max-width:640px){.barfacts .again{display:none}}
 .tm{box-sizing:border-box;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:12px 12px 16px;font-size:13px}
 .tm h2{margin:0;font-size:13px;font-weight:600;color:var(--soft)}
 .tm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
@@ -5610,7 +5610,7 @@ function footBar(f, mem) {
   const box = S.mode === 'chat' ? (mem.name ? chatBox(mem) : null) : !own && lead() ? tellBox() : null;
   return h('footer', { class: 'footbar', 'aria-label': 'Under way, message box and limits' },
     S.mode === 'chat' || S.mode === 'tasks' ? toEndButton() : null,
-    box, alone ? null : h('div', { class: 'facts', id: 'facts' }, underRow(f), weekRow(f)));
+    box, alone ? null : h('div', { class: 'barfacts', id: 'barfacts' }, underRow(f), weekRow(f)));
 }
 // tellBox writes to the Lead from a view that is not a chat. Its draft is the
 // Lead's chat's own, and sending opens that chat (send's 'tell').

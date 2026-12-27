@@ -2152,13 +2152,17 @@ cards for the owner.
   With the chat alone there is no bar.
 
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
-Chat, Board, Analytics and Tasks, in three rows. The rows are one column, 720 px
-wide and centred under the view, or in a narrower window all but 16 px at each
-side; in Chat its edges are the conversation's, also when that scrolls. In a
-window of 900 px and less,
-where the page flows, it sticks to the bottom, above the notices (while a menu is open it
-stands at the page's end, so it does not lie over the menu); a chat read at its end
-stays there, except while a menu is open, and what was just sent
+Chat, Board, Analytics and Tasks, in two rows: the box, and under it one small
+line of facts. It does not look like a bar (T-430): it has no line of its own
+and no other colour, and the box floats, raised and rounded, so that the text
+of a conversation goes away behind its top edge. On the Board and in Analytics
+the view ends a little above the box, so no card is under it. Box and line are
+one column, 720 px wide and centred under the view, or in a narrower window all
+but 16 px at each side; in Chat its edges are the conversation's, also when
+that scrolls. In a window of 900 px and less, where the page flows, it sticks
+to the bottom, above the notices (while a menu is open it stands at the page's
+end, so it does not lie over the menu); a chat read at its end stays there,
+also while the box grows, except while a menu is open, and what was just sent
 is scrolled into view.
 
 **The arrow back to the newest** (T-422). While the reader is 80 px or more from
@@ -2169,24 +2173,29 @@ Board's panel, over a chat or a task's story. A press glides to the end, also wh
 (with reduced motion it jumps), puts the keyboard on the conversation and
 follows again. Where the page flows, a task's page read at its end follows too.
 
-- **What is under way:** "8 under way. Next: <title>", counted as on the
-  Board, and first in line. With nothing under way or nothing next it says so;
-  while the team is paused or held it says "on hold". A click opens the Board.
 - **The box.** In Chat it is the box of the open chat, the only one there. On
   Board, Analytics and an open task it writes to the Lead ("Tell the Lead what
   you want"), with Attach and Send, and sending opens the Lead's chat. It keeps
   the same draft and files as the Lead's chat. It is one line high and grows
-  with its text. The New task page has a box already, so the bar leaves its own
-  out. A Board panel changes nothing in the bar: the panel's box stands beside
-  the bar's, with a draft of its own.
-- **The week's limit:** a bar of what is left, a mark where the team pauses,
-  "26% left, full again on Jan 2", and today's spend, of the daily limit if
-  there is one, in the warm colour from 80% of it. With several plans it shows
-  the one with the least left of its week; another limit past its warning point
-  is said too. With no plan limit, and for a team on a server, whose limits
-  this computer does not know, it shows only the spend. Pointing at the row, or
-  reaching it by keyboard, opens the panel of all limits (8.6) upwards; a click
-  opens Settings, Members, under Spend.
+  with its text; attached files stand inside it, above the text. The New task
+  page has a box already, so the bar leaves its own out. A Board panel changes
+  nothing in the bar: the panel's box, which floats in the same way, stands
+  beside the bar's, with a draft of its own.
+- **What is under way,** at the left of the line: "8 under way. Next: <title>",
+  counted as on the Board, and first in line. With nothing under way or nothing
+  next it says so; while the team is paused or held it says "on hold". A click
+  opens the Board.
+- **The week's limit,** at the right of the line: a bar of what is left, a mark
+  where the team pauses, "26% left, full again on Jan 2", and today's spend, of
+  the daily limit if there is one, in the warm colour from 80% of it. With
+  several plans it shows the one with the least left of its week; another limit
+  past its warning point is said too. With no plan limit, and for a team on a
+  server, whose limits this computer does not know, it shows only the spend.
+  Pointing at it, or reaching it by keyboard, opens the panel of all limits
+  (8.6) upwards; a click opens Settings, Members, under Spend.
+- **A narrow line** cuts the next task's name first, then leaves out the day
+  the week starts over (the panel has it). A warning is never cut: the line
+  wraps for it.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
@@ -2253,8 +2262,8 @@ Steer and Stop, and Attach. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
 `F`, or the button at the end of the line, shows the chat alone: the left bar,
-the right bar and the bar's two other rows go, and the sign for what waits on the owner moves into the header
-(`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
+the right bar and the small line under the box go, and the sign for what waits
+on the owner moves into the header (`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
 opens *Jump to a task* over it.
 

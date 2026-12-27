@@ -90,7 +90,7 @@ async (page, { url, team, long, width, part }) => {
       const c = box.getBoundingClientRect(), p = bar.getBoundingClientRect();
       const wide = Math.round(c.width / k), left = Math.round((c.left - p.left) / k), right = Math.round((p.right - c.right) / k);
       if (wide > 721 || Math.abs(left - right) > 1) out.push({ rule: 'is not a centred column', element: 'message box', detail: wide + ' wide, ' + left + ' px left of it, ' + right + ' right' });
-      const others = [...bar.querySelectorAll('.facts')];
+      const others = [...bar.querySelectorAll('.barfacts')];
       if (S.mode === 'chat') others.push(document.querySelector('#feed > :first-child'));
       for (const e of others) {
         if (!e) { out.push({ rule: 'is missing', element: 'the conversation', detail: 'no row in #feed' }); continue; }
