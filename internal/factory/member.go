@@ -1249,7 +1249,8 @@ func (m *Member) answerAbout() string {
 	if m.midNote {
 		return "" // its note is no answer (midstage.go)
 	}
-	return m.replyTo
+	id, _ := replyTask(m.replyTo)
+	return id
 }
 
 // say gives the owner's words to the member: as a steer while it works, as

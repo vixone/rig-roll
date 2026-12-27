@@ -471,6 +471,7 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request, f *factory.Factory)
 		Marks               []int // [image-N] per file, 0 for none; nil from an older page
 		New                 bool
 		Later               bool   // a new task goes to the Backlog, not in line
+		Only                bool   // words about a task that move nothing
 		Zone                string // the browser's time zone, for schedules
 	}
 	if !read(w, r, &in) {
@@ -481,6 +482,8 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request, f *factory.Factory)
 	var err error
 	if in.Later && in.New && in.About == "" && in.Member == f.Lead() {
 		id, err = f.SayForLater(in.Text, in.Files, in.Marks)
+	} else if in.Only {
+		err = f.SayOnly(in.Member, in.Text, in.About, in.Files, in.Marks)
 	} else {
 		id, err = f.SayWithMarks(in.Member, in.Text, in.About, in.Files, in.Marks, in.New)
 	}
