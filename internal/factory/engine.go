@@ -44,6 +44,9 @@ type Run struct {
 	// (reviewcheck.go).
 	ReviewCommit string `json:"reviewCommit,omitempty"`
 	BriefPending bool   `json:"briefPending,omitempty"`
+	// Unchecked: the run came on from a "ready" review whose check never
+	// ran, so it runs before the merge.
+	Unchecked bool `json:"unchecked,omitempty"`
 	// Log is one line per stage worked, for Results; Route is the Lead's
 	// size call (small or normal), empty when it was not asked.
 	Log   []StageRun `json:"log,omitempty"`
@@ -769,6 +772,9 @@ func (f *Factory) step(id string) (bool, error) {
 		if !reviews {
 			r.ReviewCommit, r.BriefPending = "", false
 		}
+		if wm != nil && wm.Kind == "implement" {
+			r.Unchecked = false // the code changes, so its check is no longer owed to the merge
+		}
 		if r.TakeGoal {
 			f.takeGoal(it) // a piece that starts again (trouble.go)
 		}
@@ -1031,7 +1037,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if r.BriefPending {
 			// The verdict waits for the check of its commit (reviewcheck.go).
-			if !f.holdVerdict(it, sendsBack(r, m.Kind, reply)) {
+			if !f.holdVerdict(it, f.dropsOn(it, m.Kind, reply)) {
 				return false, nil
 			}
 			if it.reviewVoid() {
@@ -1372,10 +1378,18 @@ func (f *Factory) step(id string) (bool, error) {
 		if judge && f.git {
 			// The criteria are judged with rig-roll's check and the diff; a
 			// check of the same commit is not run again.
-			g := it.Gen
-			f.checkWords(it, "report")
+			// Unless the check waits for the merge (T-376).
+			g, later := it.Gen, r.Unchecked
+			if !later {
+				f.checkWords(it, "report")
+			}
 			f.mu.Unlock()
-			_, err := f.checkBranch(id, false)
+			var err error
+			if later {
+				_, _, _, err = f.readyBranch(id)
+			} else {
+				_, err = f.checkBranch(id, false)
+			}
 			f.mu.Lock()
 			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the report") {
 				f.mu.Unlock()
@@ -1602,7 +1616,9 @@ func (f *Factory) step(id string) (bool, error) {
 		if shared == nil {
 			if f.st.Config.Check != "" && !f.onGoalRoad(it) {
 				newest, _ = worktree.Head(f.Project, base)
-				lacked = r.Lacked
+				if !r.Unchecked { // it goes back either way
+					lacked = r.Lacked
+				}
 			}
 			f.checkWords(it, "merge card")
 		}
@@ -1644,6 +1660,14 @@ func (f *Factory) step(id string) (bool, error) {
 			f.backWithMerged(it, impl, check)
 			f.saveItem(it)
 			return true, nil
+		}
+		if impl := f.implementStage(); r.Unchecked && impl != nil && check != nil && !check.OK && checkRan(check) {
+			f.backUnchecked(it, impl, check)
+			f.saveItem(it)
+			return true, nil
+		}
+		if check != nil {
+			r.Unchecked = false
 		}
 		ev := []string{fmt.Sprintf("%d commit%s on %s", n, plural(n), branch)}
 		shown := files
