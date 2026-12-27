@@ -2115,7 +2115,10 @@ address (`?view=`), so a reload and the browser's Back keep it.
   builds or reviews, the newest six first). Then what was merged today. The
   list stands at the top of the right bar.
 - **Strip** (`seatStrip`, T-413): in Chat and Tasks, while the right bar is
-  folded, a 48 px strip at the right edge under the header, at every width. One
+  folded, a 48 px strip at the right edge (T-429): over 900 px from the top of
+  the page to the bottom, the Lead's ring in the header's row and the line under
+  it at the header's line; the header ends at the strip and keeps one row, its
+  signs cut short when they must. At 900 px and less it is under the header. One
   ring for each member, or for each copy, the Lead first; the ring of the open
   chat is marked (every copy's when the chat shows all of a role's). A green
   dot says the seat works, a warm one that a card waits on the owner from it:
@@ -2147,8 +2150,9 @@ cards for the owner.
   the details, the changed files and an answer in the owner's own words. With
   none it says "Nothing waits for you."
 - **Folding.** The browser keeps the choice. In a window of 1180 px and less
-  the bar is away and the button slides it over the page, the strip too;
-  *Close*, Escape or leaving through it closes it, and this is not kept.
+  the bar is away and the button slides it over the page from top to bottom,
+  the strip and that button too; *Close*, Escape or leaving through it closes
+  it, and this is not kept.
   With the chat alone there is no bar.
 
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
