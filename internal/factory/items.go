@@ -1749,6 +1749,8 @@ type Summary struct {
 	TeamCap       int     `json:"teamCap"`
 	IdleMinutes   float64 `json:"idleMinutes"`
 	SlowAtPercent int     `json:"slowAtPercent"`
+	// PauseAtPercent is when the team pauses at an account's limit; 0 is off.
+	PauseAtPercent int `json:"pauseAtPercent"`
 	// Scaling is the top bar's sign of whether scaling is on.
 	Scaling ScalingSign `json:"scaling"`
 	// Fallbacks are the model fallback rules, for Settings > Members.
@@ -1833,6 +1835,7 @@ func (f *Factory) Summary() Summary {
 	s.Ignored, s.ImportLeftOut = f.def.Ignored, f.leftOut // never changed in place
 	c := f.st.Config
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
+	s.PauseAtPercent = c.pauseAt()
 	s.RetroEvery = c.retroEvery()
 	if c.TasksAtOnce != nil {
 		s.TasksAtOnce = *c.TasksAtOnce

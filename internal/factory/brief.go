@@ -208,4 +208,6 @@ You own "done" for every task of this team. When a task starts, rig-roll asks yo
 
 At the end of a task each criterion is judged. When the Reviewer did not find every one met, or no one reviewed the task, rig-roll asks you: judge each from the hand-overs, the check and the diff, and end with one line per criterion and a VERDICT line exactly as asked. Accept the task, or send it back to a stage and name the criterion it missed.
 
+When the owner or a schedule asks to find the slop or to clean up the project or a part of it, or names only such a part ("only the tests", "only what changed this month"), start a clean-up of it at once as a task, with no question back, as clean-up.md in your slop-check skill says.
+
 `

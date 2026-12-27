@@ -344,6 +344,31 @@ export default function (pi: any) {
 		},
 	});
 
+	// A team that works on code (junk.go). The guide is a skill's, so it loads
+	// only when a clean-up runs.
+	if (process.env.RIGROLL_JUNK === "1") registerTool({
+		name: "junk_list",
+		label: "Clean-up list",
+		description: "The list of a clean-up of junk code; use it only as clean-up.md of your slop-check skill says.",
+		parameters: {
+			type: "object",
+			properties: {
+				action: { type: "string", enum: ["size", "show", "add", "check", "keep", "file"] },
+				list: opt("The clean-up's name"),
+				paths: needs("size, show: only these files or folders"),
+				since: opt("size: only files changed since, as git reads a date"),
+				findings: { type: "array", items: { type: "object" }, description: "add" },
+				verdicts: { type: "array", items: { type: "object" }, description: "check; keep: [{id, why}]" },
+				groups: { type: "array", items: { type: "object" }, description: "file: [{title, ids}]" },
+				card: opt("file: the owner's Yes; keep: his No"),
+			},
+			required: ["action"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("junk_list", p));
+		},
+	});
+
 	// Only a team whose blueprint asks for goals has this one.
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_split",
@@ -684,6 +709,7 @@ export default function (pi: any) {
 			scaling: bool("set: Scaling on or off, only when the owner asks; on, rig-roll adds copies while work waits"),
 			spendLimit: num("money: USD a day, 0 for none"),
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
+			pauseAtPercent: num("money: percent of the account's 5-hour or weekly limit at which the team pauses until it resets, 0 for off"),
 			auto: bool("auto: auto mode on or off"),
 			sendTo: opt('send_to: the branch at the project\'s git address that rig-roll sends merged work to after each merge, "" for off'),
 			leadFree: { type: "object", additionalProperties: { type: "boolean" }, description: "lead_free: action → true to do it without asking" },

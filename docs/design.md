@@ -2227,7 +2227,7 @@ that name is loaded in its place.
   merged. Reopen and a message on a stopped task do the same. On a task that
   a hand or the watchdog moved to the owner, Continue is the Yes of its card.
 - A finished task records how it ended (`Item.ended`: merged,
-  not-merged, nothing-built, stopped, closed; `refused` only on tasks
+  not-merged, nothing-built, listed (8.13), stopped, closed; `refused` only on tasks
   from before T-130, when a merge git refused ended the task). The page says
   Merged in grey, and Not merged, Nothing built, Stopped or Closed in the warm
   colour.
@@ -3172,7 +3172,7 @@ the same id), so rig-roll records the folder of each member's session
   others, and goes back to its worker to take in the goal's branch only if it
   clashes with that. A failed check of a piece alone sends it back once with
   the output; the second time it goes to the Lead as a piece in trouble
-  (5.1; Continue allows one more round). A piece with no commits ends as nothing built. A fix piece
+  (5.1; Continue allows one more round). A piece with no commits ends as nothing built (one that only listed junk code lands on its goal, 8.13). A fix piece
   and a team without a check command run no check.
 - A marked piece (5.1) that changed only files it owns runs no check either,
   and does not stand in that line: it is merged as soon as it is finished,
@@ -3234,8 +3234,8 @@ call) on a team item; Yes runs it and tells the Lead, No or Other runs
 nothing and tells the Lead, the same call while its card is open gives the
 same card, and neither auto mode nor the Lead answers it:
 
-- the daily limit and the slow-down point, and spend cards: the money is
-  the owner's hold on the team;
+- the daily limit, the slow-down point and the pause at an account's limit,
+  and spend cards: the money is the owner's hold on the team;
 - auto mode on or off: it decides what the owner is asked at all;
 - removing the whole team, and links to other teams and their cards: they
   reach past this team;
@@ -3730,7 +3730,7 @@ cards through its own bot.
 ### 8.12 Pause and resume (T-331)
 
 The owner stops all work for a while, mostly ahead of an account's limit, and
-takes it up later.
+takes it up later. rig-roll does it by itself at that limit (T-380).
 
 - **Who.** *Pause* on the team's page (no end, the reset of the 5-hour limit,
   or a time), or the Lead's `team_pause`, on the owner's word only. It takes
@@ -3750,6 +3750,29 @@ takes it up later.
 - **Resume** goes on in the same session and folder. The paused time counts in
   no work time and no visit, and the time limits of Merging start again. A task
   stopped by hand before stays stopped. A scheduled time missed runs once.
+- **At an account's limit** (T-380) the team pauses by itself, by `rig-roll`,
+  when the 5-hour or the weekly window of an account its members' models run
+  on reaches the team's percent. It goes on by itself at that window's reset,
+  the later one if both are over. An unknown percent or reset, a past reset,
+  no such window or an API key pauses nothing, and a model's own limit does
+  not count.
+  - The percent is `pauseAtPercent`, beside the daily limit in Settings,
+    Spend: 90 unless set, 0 for off. The Lead changes it with `money`, on the
+    owner's Yes. Changing it ends no running pause.
+  - The owner is told once, on the page and the phone: which limit, its
+    percent and when work goes on; for the weekly window also that Resume uses
+    up what is left.
+  - A window pauses a team once (`limitPaused` in its state; reset times
+    within 30 minutes are one window), so the owner's Resume wins, also after
+    a restart. The next window pauses again. A crew counts its team's windows
+    as its own.
+  - A crew keeps its own percent: with the team's off or set higher, a crew
+    can still pause alone, and Resume on the team does not wake it.
+  - The hub looks every 5 seconds, a team before its crews
+    (`internal/hub/limitpause.go`), at the figures it has; nothing more is
+    asked of the providers. Crews are paused with the team. A pause by the
+    owner or the Lead is left as it is; their pause of a team takes along a
+    crew that a limit had paused, unless that crew's pause ends later.
 - **Saved** in the team's state (`pause`), so it survives a restart, a
   rebuild, a rebuild called off and midnight. It is separate from the held
   state of a restored team and from the drain of a rebuild.
@@ -3759,6 +3782,53 @@ takes it up later.
   the owner is told in one line, on the page and the phone.
 - **Shown** with since when and by whom, and *Resume* beside it: the team's
   header, its card on the wall, `/status` and the phone's notice.
+
+### 8.13 Cleaning up junk code (T-323)
+
+One sentence to the Lead ("find the slop", "only the tests", "only what
+changed this month"), or the same words in a schedule, starts a clean-up as
+ordinary tasks. How to run one is in the slop-check skill's `clean-up.md`,
+which loads only then; rig-roll keeps the list and holds its rules
+(`internal/factory/junk.go`). A research team has neither: it says it has no
+code to clean.
+
+- **The list** is `.rig-roll/cleanup/<name>.json` with a readable `<name>.md`,
+  beside `stays.jsonl`. Nothing of it is in the project's git. Every member of
+  a team that works on code has the tool `junk_list`: `size`, `show`, `add`,
+  `check`, `keep`, `file`.
+- **Size.** Up to 10,000 tracked text lines in scope is one part: one member
+  finds in one go. More is cut into parts of up to 10,000 lines that run side
+  by side, and the owner is told in the Lead's chat what finding will cost, at
+  $5 per 10,000 lines, fixing extra. A trial of T-323 cost $0.74 for 1,650
+  lines; T-305, with web research, about $10 per 10,000.
+- **A second look.** A finding is removable only after someone who did not
+  write it checked it: another member, or in a team of one a fresh session.
+  rig-roll refuses a check by the copy that wrote it, in the task it wrote it
+  or in the Pi session it wrote it in. Only the Lead keeps one session from
+  task to task, so on such a refusal rig-roll starts it on a fresh one, with
+  a handover note, after the step under way.
+- **Stays.** What is kept on purpose, proved wrong, or declined by the owner
+  is saved with its reason and its text. The Lead records his No with `keep`,
+  naming the card he answered. A later run cannot add it again while that text still
+  stands in the file, wherever in it.
+- **Listed.** A task that found or checked and made no commits ends as
+  `listed`, not as nothing built: its empty branch goes, needs on it are met,
+  and the list is its result. A goal's piece like that lands on its goal. Once
+  nothing waits for a check, rig-roll tells the Lead to go on.
+- **Fixing.** `file` turns groups of checked findings into tasks, in the order
+  given; groups that share a file need each other in that order, also across
+  clean-ups, so they never run side by side. A feature, something users see or
+  something other programs may use is filed only with the card on which the
+  owner himself said Yes, naming the finding and the clean-up: auto mode's
+  answer does not count. With auto mode off the Lead asks which groups to
+  file. A fix whose findings prove wrong and that commits nothing ends as
+  `listed`: what needs it goes on, it counts as nothing removed, and what it
+  left can be filed again.
+- **The report.** When the last fix ends, rig-roll posts found, proved wrong,
+  removed, lines gone, the cost of the clean-up's tasks and what is left, on
+  that task and in the Lead's chat. A fix that is only paused (Stopped with no
+  end word) has not ended: it holds back the report, and the others on its
+  files. One that was stopped and goes on again gets a new report.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

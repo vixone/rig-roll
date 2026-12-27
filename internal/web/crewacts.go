@@ -61,7 +61,7 @@ func (c *actCtx) onCrew(a *action) error {
 		rest := c.a.ConfigPatch
 		rest.Check, rest.TeamCap, rest.TasksAtOnce, rest.Scaling = nil, nil, nil, nil
 		// The action itself says where these are changed.
-		rest.SpendLimit, rest.SlowAtPercent, rest.Auto, rest.LeadFree = nil, nil, nil, nil
+		rest.SpendLimit, rest.SlowAtPercent, rest.PauseAtPercent, rest.Auto, rest.LeadFree = nil, nil, nil, nil, nil
 		if !reflect.ValueOf(rest).IsZero() {
 			return errCrewOnly
 		}
