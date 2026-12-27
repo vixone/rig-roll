@@ -199,7 +199,7 @@ func TestTheReportsSetting(t *testing.T) {
 	if got := r.b.Status().Reports; got != "phone" {
 		t.Fatalf("at first: %q", got)
 	}
-	has(t, round("phone", 1)[0], "Alpha: T-4 From the phone", "Done", "Found three.")
+	has(t, round("phone", 1)[0], "Alpha · Done", "T-4 From the phone", "Found three.")
 	round("all", 2)
 	round("none", 0)
 	if err := r.b.SetReports("some"); err == nil {

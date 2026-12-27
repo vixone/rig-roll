@@ -131,6 +131,10 @@ type PhoneNews struct {
 	// Report is the short report, or why the run failed or what it asks.
 	// Result is the whole result of a run that is done.
 	Report, Result string
+	// Of an end with Send off (phoneshort.go): whether its branch was
+	// merged, the sentence that shows first and what the owner must do.
+	Merged         bool
+	Sentence, Need string
 }
 
 // markNews notes a task's end for the phone as it moves from one lane to
@@ -201,6 +205,9 @@ func (f *Factory) PhoneNews() []PhoneNews {
 			}
 			n.Report = cmp.Or(forOthers(it.Report, len(criteria) > 0, it.MergeCommit != ""), it.Summary)
 			n.Result = work
+		}
+		if !n.Send {
+			f.phoneShort(&n, it)
 		}
 		out = append(out, n)
 	}

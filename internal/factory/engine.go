@@ -1064,7 +1064,7 @@ func (f *Factory) step(id string) (bool, error) {
 			}
 			r.Notes = []string{shotMissing + " Take one with the browser on your test hub, look at it, and list it in your hand-over."}
 			r.WorkItem = ""
-			wi.Summary = firstLine(reply)
+			wi.Summary = summaryLine(reply)
 			f.setState(wi, "done")
 			wi.Blocks = append(wi.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
 			it.Blocks = append(it.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
@@ -1087,7 +1087,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if m.Kind == "implement" && f.git && r.Conflict == nil {
 			f.clashWarning(it)
 		}
-		wi.Summary = firstLine(reply)
+		wi.Summary = summaryLine(reply)
 		f.setState(wi, "done")
 		// The stage is over: its member no longer has the task. The next
 		// step (gates, route, the next stage's wait) says who has it.
@@ -1454,7 +1454,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
-		it.Report, it.Summary = reply, firstLine(reply)
+		it.Report, it.Summary = reply, summaryLine(reply)
 		r.KeptReported = kept
 		if !judge || !f.accept(it, reply) {
 			f.advance(it, "merge", r.Stage)
