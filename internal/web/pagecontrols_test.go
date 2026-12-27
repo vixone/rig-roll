@@ -37,35 +37,6 @@ show({ mode: 'board', board: { fid: 'team', lanes: [], tasks: [] } }); say(!!$('
 false true`)
 }
 
-func TestThePageLinksTwoTeamsFromTheirCards(t *testing.T) {
-	wantSaid(t, `
-const sent = () => calls.filter((c) => !c.startsWith('GET')).join(' ; ');
-const card = (id) => ({ id, name: id.toUpperCase(), project: '/' + id, status: 'idle', open: 0, done: 0, members: [] });
-const home = (links) => show({ view: 'home', hub: { factories: [card('a'), card('b')], waiting: [], links, templates: [] } });
-const dot = (id) => q('[data-conn="' + id + '"]');
-
-home([]); click(dot('a')); paint(); click(dot('b')); paint();
-say(q('label[for="lk-prompt"]').textContent);
-$('lk-prompt').value = 'pass it on'; fire('input', $('lk-prompt'));
-calls.length = 0; click(button('Link')); say(sent());
-dropWire();
-
-const links = [{ id: 'l1', from: 'a', to: 'b', prompt: 'old', ask: true, into: '' }];
-home(links); click(dot('a')); paint();
-for (const label of ['Ask me first', 'Automatic']) { calls.length = 0; click(button(label)); say(sent()); }
-say(!!button('Save'));
-$('lp-l1').value = 'new'; fire('input', $('lp-l1')); paint();
-calls.length = 0; click(button('Save')); say(sent());
-calls.length = 0; click(button('Remove')); say(sent());
-`, `What should happen between these two?
-POST /api/links {"from":"a","to":"b","prompt":"pass it on","ask":true,"into":"","when":"done"}
-PATCH /api/links/l1 {"ask":true}
-PATCH /api/links/l1 {"ask":false}
-false
-PATCH /api/links/l1 {"prompt":"new"}
-DELETE /api/links/l1`)
-}
-
 // The settings window scrolls inside: the page behind stays still, and a
 // newly picked page starts at its top.
 func TestThePageKeepsStillBehindSettings(t *testing.T) {

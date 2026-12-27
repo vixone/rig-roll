@@ -32,12 +32,12 @@ async (page, { url, team, long, width, part }) => {
     const words = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
     // 1. Nothing scrolls sideways, except what is meant to: the board's row
-    // of lanes, the thin bar's squares in a narrow window, code blocks, a
+    // of lanes, the folded bar where it lies along the top, code blocks, a
     // message's table and a chart.
     for (const e of document.querySelectorAll('html, body, body *')) {
       const x = getComputedStyle(e).overflowX;
       if (e !== document.documentElement && e !== document.body && x !== 'auto' && x !== 'scroll') continue;
-      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, .lbar-teams, pre, .mdtable, .an-chart')) continue;
+      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, .folded .side-tree, pre, .mdtable, .an-chart')) continue;
       const edge = e.getBoundingClientRect().right;
       const out1 = [...e.querySelectorAll('*')].filter((c) => shown(c) && c.getBoundingClientRect().right > edge + 2).pop();
       out.push({ rule: 'scrolls sideways', element: name(e), detail: (e.scrollWidth - e.clientWidth) + ' px' + (out1 ? ', by ' + name(out1) + ' "' + words(out1) + '"' : '') });
@@ -103,7 +103,7 @@ async (page, { url, team, long, width, part }) => {
 
     // 6. In a low window (part low) the page does not scroll, the bottom bar
     // is on the screen above the notices, what stands above the bar ends there,
-    // and the thin bar holds its buttons or scrolls.
+    // and the bar at the left is no higher than the window.
     if (lowWindow) {
       const off = (element, px) => { if (px > 1) out.push({ rule: 'runs off a low window', element, detail: Math.round(px) + ' px' }); };
       const rect = (q) => { const e = [...document.querySelectorAll(q)].find(shown); return e && e.getBoundingClientRect(); };
@@ -112,8 +112,8 @@ async (page, { url, team, long, width, part }) => {
       off('footer.footbar', rect('.footbar').bottom - (strip ? strip.top : innerHeight));
       for (const q of ['#board', '#board-panel', '#feed', '#centre-scroll']) if (rect(q)) off(q, rect(q).bottom - rect('.fbody').bottom);
       if (rect('#board-panel')) off('Send in the panel', rect('#board-panel .cbox .gbtn.ink').bottom - rect('#board-panel').bottom);
-      const bar = document.querySelector('.lbar');
-      if (getComputedStyle(bar).overflowY !== 'auto') off('div.lbar', bar.scrollHeight - bar.clientHeight);
+      const side = document.querySelector('.side');
+      if (innerWidth > 900) off('nav.side', Math.max(side.scrollHeight - side.clientHeight, rect('.side').bottom - innerHeight));
     }
     return out;
   }, [win, part === 'low']);
@@ -150,19 +150,47 @@ async (page, { url, team, long, width, part }) => {
   // parts.
   // shut closes every window, so the next one opens on a plain page.
   const shut = () => page.evaluate(() => {
-    Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null, jump: '' });
+    Object.assign(S, { modal: null, settings: null, tag: null, linkPop: null, you: false, barOver: false, cell: '', moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null, jump: '' });
     render();
   });
   const window_ = async (view, open, win, see = win) => { await show(view, open, see, win); await shut(); await settle(); };
+  // factories puts made-up factories in the bar, and own gives back the real ones.
+  const factories = (n) => run((n) => {
+    window.realHub = window.realHub || loadHub; loadHub = async () => {};
+    const f = S.hub.factories[0], more = [...Array(Math.max(0, n)).keys()].map((i) => ({ ...f, id: 'more-' + i, name: 'More ' + i }));
+    S.hub = { ...S.hub, factories: n < 0 ? [] : [f, ...more], links: n > 0 ? [{ id: 'l1', from: f.id, to: 'more-0', prompt: 'Build it', ask: true }] : [] };
+    if (n < 0) { S.view = 'home'; S.fid = ''; }
+    render();
+  }, n);
+  const own = () => page.evaluate(async () => { loadHub = window.realHub; await loadHub(); });
+  // tall says what is wrong with the frame: over 900px the bar runs from the
+  // top of the window to its bottom, with its logo in the header's row, and the
+  // page starts where it ends, or under it when it lies over the page; in a
+  // narrower window the folded bar lies along the top.
+  const frame = async (view) => {
+    for (const o of await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect(), out = [];
+      const side = box('.side'), logo = box('#app-logo'), hd = box('.hd'), over = !!document.querySelector('.side.over'), tree = box('.side-tree');
+      if (innerWidth <= 900 && !over) { if (hd.top < side.bottom - 1) out.push('the header is not under the folded bar'); return out; }
+      if (Math.abs(side.top) > 1 || Math.abs(side.bottom - innerHeight) > 1) out.push('the bar does not run from top to bottom');
+      if (!over && !document.querySelector('.you-pane') && Math.abs(hd.left - side.right) > 2) out.push('the header does not start at the bar');
+      if (innerWidth > 900 && Math.abs((logo.top + logo.bottom) / 2 - (hd.top + hd.bottom) / 2) > 2) out.push('the logo is not in the header’s row');
+      const on = document.querySelector('.side-tree [aria-current="page"]'), r = on && on.getBoundingClientRect();
+      if (r && (r.top < tree.top - 1 || r.bottom > tree.bottom + 1)) out.push('the open line is out of sight');
+      return out;
+    })) missing.push(view + ': ' + o);
+  };
   if (part === 'pages') {
-    await show('Home', go(url + '/'), '[data-card]');
+    await show('No factory', factories(-1), '.start h1');
+    await own();
+    await show('The page without an address', go(url + '/'), '.chat-id');
     await show('New task', async () => { await go(home)(); await settle(); await run(() => newConversation())(); }, '#reply');
     for (const [view, id] of [['A waiting task', ids.waiting], ['A done task', ids.done], ['A task with a long word', ids.long]]) {
       await show(view, go(home + '?m=lead&open=' + id), '#item-title');
     }
     await show('Board', go(home + '?view=board'), '#board .blane');
     // The Board's header is one row in every window from 800px up, with the
-    // right bar open (above 1180px) or away, searching or not. One part tries
+    // bar open (above 1180px) or folded, searching or not. One part tries
     // the widths, so the others do not repeat it.
     const oneRow = async (words, at) => {
       await page.evaluate((w) => { S.jump = w; render(); }, words);
@@ -182,97 +210,62 @@ async (page, { url, team, long, width, part }) => {
       const folded = page.locator('#board .bfold');
       for (let n = await folded.count(); n > 0; n--) { await folded.first().click(); await settle(); }
     }, '#board .blane[data-lane="done"]');
-    // More teams than the thin bar has room for: its squares scroll.
-    await show('Board with many teams', run(() => {
-      S.hub.factories = S.hub.factories.concat([...Array(30).keys()].map((i) => ({ ...S.hub.factories[0], id: 'more-' + i, name: 'More ' + i })));
-      render();
-    }), '#rail-more-29');
+    // More factories than the bar has room for: they scroll.
+    await show('Board with many factories', factories(30), '#rail-more-29');
+    await own();
     // Stop shows only while the member works: then the box stands under its feed.
     // The questions below take the panel's height, so the notices the views above
-    // closed are brought back; wider, the right bar holds the questions.
+    // closed are brought back.
     await show("A card's chat on the Board", run((id) => {
       localStorage.setItem('rigroll.closedCards', '[]');
       openBoardChat(S.board.tasks.find((t) => t.id === id));
     }, ids.build), '#board-panel .cbox .gbtn.bad');
     const notices = await page.locator('.nlist>.notice').count(), need = width > 900 ? 3 : 1;
-    if (width <= 1180 && notices < need) missing.push("A card's chat on the Board: " + notices + ' notices, not ' + need);
+    if (notices < need) missing.push("A card's chat on the Board: " + notices + ' notices, not ' + need);
   } else if (part === 'chat') {
     await show('Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id');
     await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
     await show('Chat in full screen', run(() => { setAlone(true); render(); }), '.shell.alone .chat-id');
     await page.evaluate(() => setAlone(false));
-    // The folded bar is a strip of seats, with more copies than it has room for;
-    // then the bar open. Above 1180px the bar folds, else it slides over.
-    const wide = width > 1180, fold = (shut) => page.evaluate((shut) => { setPref('barShut', shut); render(); }, shut);
-    // Over 900px the strip is a column of the page from top to bottom, the
-    // Lead's ring in the header's row and the line under it the header's line
-    // gone on; where the page stacks it starts under the header (T-429).
-    const shape = () => page.evaluate(() => {
-      const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const hd = box('.hd'), strip = box('.strip'), grid = box('.fgrid'), out = [];
-      if (innerWidth <= 900) return Math.abs(strip.top - hd.bottom) > 1 ? ['the strip does not start under the header'] : out;
-      const list = box('.strip-list'), ring = box('.strip-in>.strip-seat'), fold = box('#bar-toggle');
-      if (Math.abs(strip.top - grid.top) > 1 || Math.abs(strip.bottom - grid.bottom) > 1) out.push('the strip does not run from top to bottom');
-      if (Math.abs(hd.right - strip.left) > 1) out.push('the header does not end at the strip');
-      if (fold.right > strip.left || fold.top < hd.top || fold.bottom > hd.bottom) out.push('the fold button is not in the header');
-      if (ring.top < hd.top || ring.bottom > hd.bottom) out.push('the Lead’s ring is not in the header’s row');
-      if (Math.abs(list.top + 1 - hd.bottom) > 1) out.push('the line under the Lead’s ring is ' + Math.round(list.top + 1 - hd.bottom) + ' px off the header’s');
-      return out;
-    });
-    // Slid over the page, the bar too runs from top to bottom.
-    const tall = async (view) => {
-      const out = await page.evaluate(() => {
-        const a = document.querySelector('#rbar').getBoundingClientRect(), b = document.querySelector('.fgrid').getBoundingClientRect();
-        return Math.abs(a.top - b.top) > 1 || Math.abs(a.bottom - b.bottom) > 1;
-      });
-      if (out) missing.push(view + ' with the bar open: it does not run from top to bottom');
-    };
-    const slides = width > 900 && !wide, open = () => page.locator('#bar-toggle').click();
+    // The bar with more copies than it has room for, folded and open. Above
+    // 1180px it folds, else the open one slides over the page.
+    const wide = width > 1180, slides = width > 900 && !wide;
+    const fold = (shut) => page.evaluate((shut) => { if (barWide()) setPref('sideShut', shut); else S.barOver = !shut; render(); }, shut);
     for (const [view, address, see] of [['Chat', home + '?m=builder&view=chat', '.chat-id'], ['A task', home + '?m=lead&open=' + ids.waiting, '#item-title']]) {
       await go(address)();
       await page.locator(see).waitFor();
       await settle();
-      await show(view + ' with the strip', async () => {
-        if (wide) await fold(true);
-        await page.evaluate(() => {
-          const b = S.fac.members.find((m) => m.name === 'builder');
-          b.copies = [...Array(20).keys()].map((i) => ({ ...(b.copies || [])[0], name: 'builder-' + (i + 1), displayName: 'Builder-' + (i + 1) }));
-          S.copySel.builder = 'builder-20'; render();
-        });
-      }, '.strip-list [data-seat="builder-20"]');
-      const out = await page.evaluate(() => {
-        const list = document.querySelector('.strip-list'), ring = list && (list.querySelector('[aria-pressed="true"]') || list.firstElementChild);
-        if (!ring) return 'no rings';
-        if (list.scrollHeight <= list.clientHeight) return 'the rings do not scroll';
-        const a = list.getBoundingClientRect(), b = ring.getBoundingClientRect();
-        return ring.getAttribute('aria-pressed') === 'true' && (b.top < a.top - 1 || b.bottom > a.bottom + 1) ? 'the open chat’s ring is out of sight' : '';
-      });
-      if (out) missing.push(view + ' with the strip: ' + out);
-      for (const o of await shape()) missing.push(view + ' with the strip: ' + o);
-      await show(view + ' with the bar open', () => wide ? fold(false) : open(), '#rbar .tm-list');
-      if (slides) {
-        // It lies over the fold button: its own Close and Escape close it.
-        await tall(view);
-        for (const [how, close] of [['Close', () => page.locator('#bar-close').click()], ['Escape', () => page.keyboard.press('Escape')]]) {
-          await close();
-          await settle();
-          if (await page.locator('#rbar').count()) missing.push(view + ': ' + how + ' left the bar open');
-          await open();
-          await settle();
-        }
+      for (const shut of [true, false]) {
+        const name = view + (shut ? ' with the bar folded' : ' with the bar open');
+        await show(name, async () => {
+          await fold(shut);
+          await page.evaluate(() => {
+            const b = S.fac.members.find((m) => m.name === 'builder');
+            b.copies = [...Array(20).keys()].map((i) => ({ ...(b.copies || [])[0], name: 'builder-' + (i + 1), displayName: 'Builder-' + (i + 1) }));
+            S.copySel.builder = 'builder-20'; S.sideShown = ''; render(); // as on coming to it
+          });
+        }, shut ? '.side.folded [data-seat="builder-20"]' : '.side:not(.folded) [data-key$="/m/builder-20"]');
+        await frame(name);
       }
-      await page.evaluate(() => { S.barOver = false; render(); });
+      if (slides) for (const [how, close] of [['The fold button', () => page.locator('#side-fold').click()], ['Escape', () => page.keyboard.press('Escape')]]) {
+        await fold(false); await settle(); await close(); await settle();
+        if (await page.locator('.side.over').count()) missing.push(view + ': ' + how + ' left the bar open');
+      }
+      await shut();
+      await show(view + ' with For you', run(() => openYou()), '#you-pane .askcard', width > 1180 ? undefined : '#you-pane');
+      await frame(view + ' with For you');
+      await shut();
     }
     if (slides) {
       for (const [view, address, see] of [['Board', home + '?view=board', '#board .blane'], ['Analytics', home + '?view=analytics', '.an-tbl']]) {
         await go(address)();
         await page.locator(see).first().waitFor();
-        await show(view + ' with the bar open', open, '#rbar .rnews');
-        await tall(view);
+        await show(view + ' with the bar open', () => fold(false), '.side.over .side-tree');
+        await frame(view + ' with the bar open');
         await page.evaluate(() => { S.barOver = false; render(); });
       }
-      // Beside the strip the header is 48px narrower: at its narrowest, with a
-      // long team name, a waiting count and the other signs, it keeps one row,
+      // The header at its narrowest, beside the folded bar: with a
+      // long factory name, a waiting count and the other signs, it keeps one row,
       // with a short member name and with a long one, in Chat and on a task.
       await page.setViewportSize({ width: 901, height: 680 });
       const signs = {
@@ -313,7 +306,7 @@ async (page, { url, team, long, width, part }) => {
             }
             return out;
           }, { m, who, data: { long, pause: null, teamHeld: false, ...signs, ...more } });
-          for (const o of out.concat(await shape())) missing.push(where + ' at 901 with ' + view + (who === long ? ', a long member name' : '') + ': ' + o);
+          for (const o of out) missing.push(where + ' at 901 with ' + view + (who === long ? ', a long member name' : '') + ': ' + o);
         }
       }
       await page.setViewportSize({ width, height: 680 });
@@ -325,7 +318,7 @@ async (page, { url, team, long, width, part }) => {
     await show('Analytics, spend as a table', () => page.locator('.an-two').getByRole('button', { name: 'Table' }).click(), '.an-two section:first-child .an-tbl');
     await show('Analytics, one seat', go(home + '?view=analytics&seat=builder'), '#an-main');
     // The bar's column is tried once more in a chat long enough to scroll, at
-    // the widths where the column is squeezed and free, the right bar open and
+    // the widths where the column is squeezed and free, the bar open and
     // folded. Headless Chrome draws no scrollbar: a clear border stands in.
     if (width === 800) {
       await go(home + '?m=lead&view=chat')();
@@ -335,8 +328,8 @@ async (page, { url, team, long, width, part }) => {
       await page.addStyleTag({ content: '#feed{border-right:15px solid transparent}' });
       for (const [w, folded] of [[800], [1152], [1382], [1382, true]]) {
         await page.setViewportSize({ width: w, height: 680 });
-        await page.evaluate((folded) => setPref('barShut', folded), !!folded);
-        const at = ' at ' + w + (folded ? ', the right bar folded' : '');
+        await page.evaluate((folded) => setPref('sideShut', folded), !!folded);
+        const at = ' at ' + w + (folded ? ', the bar folded' : '');
         await show('A long chat' + at, run(() => { setAlone(false); render(); }), '.shell:not(.alone) .chat-id');
         await show('A long chat in full screen' + at, run(() => { setAlone(true); render(); }), '.shell.alone .chat-id');
       }
@@ -392,7 +385,6 @@ async (page, { url, team, long, width, part }) => {
   } else if (part === 'windows') {
     const titled = (id) => '[aria-labelledby="' + id + '"]';
     await window_('The list of keys', run(() => { S.modal = 'keys'; render(); }), titled('keys-title'));
-    await window_('The switcher', run(() => { S.switcher = true; S.swFid = S.fid; render(); }), titled('sw-title'));
     await window_('New factory', run(() => openNewFactory()), titled('nf-title'));
     await window_('Connect a server', run(() => openConnect()), titled('sv-title'));
     await window_('Phone', run(() => openPhone()), titled('phone-title'));
@@ -412,6 +404,14 @@ async (page, { url, team, long, width, part }) => {
       await run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build)();
       await page.locator('#board-panel #more-btn').click();
     }, '#more-menu');
+    await factories(3)();
+    // What opens from the bar: over 900px or not, the open bar is there.
+    const bar = (open) => async () => { await run(() => { if (!barWide()) S.barOver = true; else setPref('sideShut', false); S.unfold[S.fid] = true; render(); })(); await settle(); await open(); };
+    await window_('The rig-roll menu', bar(() => page.locator('#app-logo').click()), '#more-menu');
+    await window_("A factory's menu", bar(async () => { await page.locator('#rail-more-1').hover(); await page.locator('#more-fac-more-1').click(); }), '#more-menu');
+    await window_('A new link', bar(() => page.evaluate(() => openTag('more-1', 'more-2'))), '#link-tag');
+    await window_('A link', bar(() => page.locator('.side-link').first().click()), '#link-pop');
+    await own();
     await window_("The Board's question", run((id) => boardMove(S.board.tasks.find((t) => t.id === id), 'blocked'), ids.waiting), '#board-ask');
     await window_('Jump to a task, with results', run(() => { openJump(); S.jump = 'a'; render(); }), titled('jump-title'), '.jumpwin [data-item]');
     // The pop-up shows while the pointer is on the day's spend.
@@ -420,15 +420,6 @@ async (page, { url, team, long, width, part }) => {
       await page.mouse.move(0, 0);
     };
     await plan('The plan pop-up', '#spend-open');
-    await go(url + '/')();
-    await page.locator('[data-card]').first().waitFor();
-    await plan('The plan pop-up on Home', '#spend-open');
-    // Where Home's right bar is away, its button lays it over the page.
-    if (width <= 1180) {
-      await show("Home's right bar", () => page.locator('#bar-toggle').click(), '#rbar .foryou');
-      await page.evaluate(() => { S.barOver = false; render(); });
-    }
-    await window_('Settings of which team', () => page.evaluate(() => { S.modal = 'settings-of'; render(); }), '#so-title');
   }
   return { browser, faults, missing };
 }

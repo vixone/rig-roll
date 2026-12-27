@@ -14,6 +14,7 @@ func planJS(t *testing.T) string {
 		code += fn(t, src, name)
 	}
 	return code + `
+const allTeams = () => TEAMS, spentToday = () => 7; let TEAMS = [{}];
 const S = { hub: null, planShut: false, planAsked: 0 };
 let draws = 0; const posts = [];
 function render() { draws++; }

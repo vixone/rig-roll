@@ -232,46 +232,21 @@ null null ok One was removed.
 	}
 }
 
-// Remove is in every card's ⋯ menu, one that cannot start too, and neither the
-// ⋯ nor the entry opens the factory: not by the mouse, whose click goes to the
-// nearest handler, nor by the keyboard, whose keys the card takes only for
-// itself.
-func TestRemoveIsOnTheCardAndInDefinition(t *testing.T) {
-	src := pageScript(t)
-	js := `
-const document = {}; const I = {}; let opened = '', removing = '';
-const S = {};
-function icon() { return null; } function connector() { return null; } function linkMarks() { return []; }
-function linkable() { return false; } function cardQuiet() { return null; } function money() { return ''; }
-function memberLook() { return { color: '', tint: '' }; } function statusOf() { return 'Idle'; }
-function seatRing() { return null; } function glyph() { return null; } function homePath(p) { return p; }
-function openFactory(id) { opened += id; } function openRemove(f, from) { removing += f.id + ' ' + from + ';'; }
-function render() {} function focusAfterDraw() {} function moreKey() {} function openCrew() {} function keyPick() {}
-function h(tag, props, ...kids) {
-  const n = { tag, props: props || {}, __on: {}, kids: [], parentNode: null, getAttribute(k) { return this.props[k]; } };
-  for (const k in n.props) if (k.startsWith('on')) n.__on[k.slice(2)] = n.props[k];
-  const add = (x) => { if (Array.isArray(x)) x.forEach(add); else if (x && x.tag) { x.parentNode = n; n.kids.push(x); } else if (x != null) n.kids.push(x); };
-  add(kids); return n;
+// Remove is in every factory's ⋯ menu in the bar, one that cannot start too,
+// and neither the ⋯ nor the entry opens the factory.
+func TestRemoveIsInTheBarAndInDefinition(t *testing.T) {
+	wantSaid(t, `
+const f = (id, more) => Object.assign({ id, name: id, project: '/' + id, status: 'idle', members: [] }, more);
+show({ hub: { factories: [f('team'), f('ok'), f('bad', { error: 'broken' })], waiting: [], links: [] } });
+for (const id of ['ok', 'bad']) {
+  click($('more-fac-' + id)); paint(); const b = app.querySelectorAll('[role="menuitem"]').pop(); say(b.textContent, S.fid);
+  click(b); paint(); say(S.modal, S.rm.fid, S.rm.from, S.fid, S.moreOpen);
+  press('Escape'); paint();
 }
-function find(n, ok) { if (!n || !n.tag) return null; if (ok(n)) return n; for (const k of n.kids) { const f = find(k, ok); if (f) return f; } return null; }
-const handlers = {};
-` + fn(t, src, "onEvent") + fn(t, src, "statusSign") + fn(t, src, "factoryCard") + fn(t, src, "cardMore") + fn(t, src, "menuBox") + fn(t, src, "morePick") + `
-const use = (b) => { let stopped = false; onEvent('click')({ target: b }); for (const key of ['Enter', ' ']) onEvent('keydown')({ target: b, key, preventDefault() { stopped = true; } }); return stopped; };
-for (const f of [{ id: 'ok', name: 'Ok', open: 0, done: 0 }, { id: 'bad', name: 'Bad', open: 0, done: 0, error: 'broken' }]) {
-  S.moreOpen = false;
-  const dots = (card) => find(card, (n) => n.props.id === 'more-card-' + f.id);
-  let stopped = use(dots(factoryCard(f)));
-  S.moreOpen = f.id;
-  const card = factoryCard(f), b = find(card, (n) => n.props.role === 'menuitem' && find(n, (s) => s.kids.includes('Remove')));
-  stopped = use(b) || stopped;
-  console.log(b.tag + ' [' + opened + '] ' + removing + ' ' + stopped);
-  removing = '';
-  onEvent('click')({ target: card }); console.log(opened); opened = '';
-}`
-	want := "button [] ok more-card-ok; false\nok\nbutton [] bad more-card-bad; false\nbad"
-	if got := node(t, js); got != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
+`, `Remove team
+remove ok more-fac-ok team false
+Remove team
+remove bad more-fac-bad team false`)
 	// In Definition, Remove comes last; its window holds Settings still, and
 	// Escape closes only that window.
 	got := wired(t, `
@@ -284,7 +259,7 @@ say('open', S.modal, held());
 press('Escape'); paint();
 say('closed', !S.modal, S.settings, held());
 `)
-	want = "last cfg-remove\nopen remove true\nclosed true definition false"
+	want := "last cfg-remove\nopen remove true\nclosed true definition false"
 	if strings.TrimSpace(got) != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

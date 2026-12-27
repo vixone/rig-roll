@@ -39,28 +39,6 @@ console.log(/\bellip\b/.test(title.props.class), /min-width: 0/.test(style(title
 	}
 }
 
-// A team card on the home page wraps a long word in its activity line and
-// cannot widen its grid column.
-func TestALongTitleWrapsOnATeamCard(t *testing.T) {
-	src := pageScript(t)
-	js := wrapJS + fn(t, src, "statusSign") + fn(t, src, "factoryCard") + `
-const S = {};
-const statusOf = () => 'Working', openFactory = () => {}, connector = () => null, linkMarks = () => null, cardMore = () => null, money = () => "$0", memberLook = () => ({ color: '#fff', tint: '#000' }), homePath = (p) => p;
-const card = factoryCard({ id: 'a', name: 'A', project: '/p', open: 1, done: 0, status: 'working', activity: 'Builder works on T-9 ' + long, members: [] });
-const act = find(card, hasText('Builder works on T-9 ' + long));
-console.log(act.props.class, card.props.class.split(' ')[0]);
-`
-	if got := node(t, js); got != "fact2 fcard" {
-		t.Errorf("got %q", got)
-	}
-	page, _ := os.ReadFile("page.html")
-	for _, rule := range []string{`\n\.fcard\{[^}]*min-width:0`, `\n\.fact2\{[^}]*overflow-wrap:anywhere`} {
-		if !regexp.MustCompile(rule).Match(page) {
-			t.Errorf("a team card can widen its column: %s", rule)
-		}
-	}
-}
-
 // A question in the right bar and the task's header in the centre wrap a long
 // word too.
 func TestALongTitleWrapsInTheQuestionAndTheHeader(t *testing.T) {

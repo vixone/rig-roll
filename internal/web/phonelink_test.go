@@ -54,32 +54,3 @@ console.log(JSON.stringify({
 		}
 	}
 }
-
-// TestThePhoneButtonSaysWhatIsLeft: grey with no bot, warm while the bot is
-// not paired, green once it is, red on a problem.
-func TestThePhoneButtonSaysWhatIsLeft(t *testing.T) {
-	src := pageScript(t)
-	js := `
-` + treeJS + `
-function openPhone() {}
-const S = {};
-` + fn(t, src, "phoneButton") + `
-const show = (p) => { S.phone = p; const b = phoneButton(); return [all(b, (n) => /background: /.test(n.props.style || ''))[0].props.style.split('background: ')[1], b.kids.map(text).join(': '), b.props.title].join(' | '); };
-console.log(JSON.stringify([show({}), show({ set: true }), show({ set: true, paired: true }),
-  show({ set: true, problem: 'Telegram refused it.' }), show({ set: true, paired: true, problem: 'Telegram refused it.' })]));
-`
-	var got []string
-	if err := json.Unmarshal([]byte(node(t, js)), &got); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{
-		"var(--mute) | Phone: not set up | Talk to a team's Lead from your phone",
-		"var(--you) | Phone: not paired yet | One step is left: pair it with your Telegram account",
-		"var(--ok) | Phone: paired | A phone is paired",
-		"var(--bad) | Phone: problem | Telegram refused it.",
-		"var(--bad) | Phone: problem | Telegram refused it.",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}

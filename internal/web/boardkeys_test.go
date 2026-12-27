@@ -43,9 +43,8 @@ document.activeElement = document.body;
 document.addEventListener = (_, f) => { keydown = f; };
 document.querySelectorAll = () => columns().map((c) => Object.assign(wrap(c, 0), { querySelectorAll: () => stops(c), querySelector: () => wrap(find(c, (n) => is(n, 'blane')), 0) }));
 document.querySelector = (q) => drawn().flat().find((e) => q.includes('"' + e.id + '"')) || null;
-let swKeys = [];
 const walkRows = () => [{ member: 'lead', id: 'T-1' }, { member: 'lead', id: 'T-2' }], curOpenId = () => 'T-1';
-const planEscape = () => false, pickEscape = () => false, memberEscape = () => false, navKey = () => false, swKey = (k) => { swKeys.push(k); return true; };
+const planEscape = () => false, pickEscape = () => false, memberEscape = () => false, navKey = () => false;
 ` + keys + `
 S.view = 'factory'; S.boardSel = '';
 const press = (key, more) => {
@@ -117,7 +116,6 @@ for (const k of ['ArrowUp', 'ArrowDown']) if (press(k, { shiftKey: true }) || S.
 console.log(took.join(', ') || 'none');
 // Enter on a focused button is the button's own.
 console.log('button', press('Enter', { target: { tagName: 'BUTTON' } }), S.boardOpen || '-');
-S.switcher = true; press('ArrowDown'); console.log('switcher', swKeys.join(), S.boardSel === was); S.switcher = false;
 S.mode = 'tasks'; press('j'); console.log('tasks', opened.join(), press('ArrowDown')); S.mode = 'board';
 
 // A folded lane opened by key has one of its cards chosen; by mouse, not.
@@ -136,7 +134,6 @@ console.log(calls.length);
 		"beside true T-3 T-2\n" +
 		"none\n" +
 		"button false -\n" +
-		"switcher ArrowDown true\n" +
 		"tasks lead T-2 false\n" +
 		"unfold true true T-7\n" +
 		"holds T-8\n" +

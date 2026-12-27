@@ -2679,7 +2679,7 @@ async function saveTag() {
     toast('Linked ' + factoryName(tg.from) + ' to ' + factoryName(tg.to) + '.', true);
   } catch (e) { tg.busy = false; tg.error = e.message; render(); }
 }
-const popBox = 'position: fixed; z-index: var(--z-pop); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--pop); box-shadow: 0 12px 32px var(--shade)';
+const popBox = 'position: fixed; z-index: var(--z-topbar); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--pop); box-shadow: 0 12px 32px var(--shade)';
 // intoGroup picks the lane of the other team that passed-on work lands in:
 // Waiting, where it starts by itself, or the Backlog, where it is kept.
 function intoGroup(name, into, pick) {
@@ -2763,7 +2763,7 @@ function viewOverBar() {
 document.addEventListener('pointerdown', (ev) => {
   const t = ev.target, off = t && t.closest && !t.closest('#link-pop,.side-link');
   if (S.linkPop && off) { S.linkPop = null; render(); }
-  if ((S.barOver || S.you) && !barWide() && t && t.closest && !t.closest('.side,.you-pane,.veil,[role=dialog],[role=menu]')) { barsAway(); render(); }
+  if ((S.barOver || S.you) && !barWide() && t && t.closest && !t.closest('.side,.you-pane,.veil,[role="dialog"],[role="menu"]')) { barsAway(); render(); }
 }, true);
 // They stand beside their line: they follow it when the bar scrolls or the window changes.
 function followLine() { if (S.tag || S.linkPop || /^(app$|fac:)/.test(S.moreOpen)) render(); }
@@ -4407,7 +4407,7 @@ function atTime(at) { return at && !isNaN(new Date(at)) ? scaleTime(at) : ''; }
 function menuBox(label, entries, right, at) {
   let k = 0;
   return h('div', { id: 'more-menu', role: 'menu', 'aria-label': label, onkeydown: moreKey,
-    style: (at ? 'position: fixed; left: ' + at.left + 'px; top: ' + at.top + 'px; z-index: var(--z-pop); width: 220px' : 'position: absolute; right: ' + right + '; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px') + '; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid var(--edge); background: var(--pop); box-shadow: 0 10px 30px var(--shade)' },
+    style: (at ? 'position: fixed; left: ' + at.left + 'px; top: ' + at.top + 'px; z-index: var(--z-topbar); width: 220px' : 'position: absolute; right: ' + right + '; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px') + '; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid var(--edge); background: var(--pop); box-shadow: 0 10px 30px var(--shade)' },
     entries.map((e) => e === '-' ? h('div', { role: 'separator', style: 'height: 1px; margin: 5px 4px; background: var(--line2)' })
       : h('button', { class: 'hv', role: 'menuitem', id: 'more-' + (k++), type: 'button', tabindex: '-1', 'aria-disabled': e.off ? 'true' : null, title: e.title || null, onclick: () => morePick(e),
         style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 9px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; color: ' + (e.off ? 'var(--off)' : e.bad ? 'var(--bad)' : 'var(--ink)') + '; cursor: ' + (e.off ? 'default' : 'pointer') },
