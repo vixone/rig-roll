@@ -83,9 +83,9 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		// guard: the call Pi asks about before it runs (guard.go).
 		Tool, Command string
 		// task_move by lane (lanes.go): the lane, the lane the Lead saw it
-		// in, the stage, the task it needs, and sure.
-		Lane, Seen, Stage, Need string
-		Sure                    bool
+		// in, the task it needs, and sure.
+		Lane, Seen, Need string
+		Sure             bool
 		// task_create and task_edit: the tasks it waits for; nil leaves them.
 		Needs  *[]string
 		Pieces []factory.Piece // goal_split, with Reason
@@ -98,7 +98,6 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Args     []string
 		// limit_seen: one model response's rate-limit headers.
 		Provider, Model string
-		Status          int
 		Headers         map[string]string
 		// The decisions log.
 		Kind, Task, Replaces, Words string
@@ -150,7 +149,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			out = "Removed " + in.ID + "."
 		}
 	case "limit_seen":
-		out, err = f.LimitSeen(copyName, factory.LimitHeaders{Provider: in.Provider, Model: in.Model, Status: in.Status, Headers: in.Headers})
+		out, err = f.LimitSeen(copyName, factory.LimitHeaders{Provider: in.Provider, Model: in.Model, Headers: in.Headers})
 	case "testhub":
 		out, err = f.TestHub(copyName, in.Action)
 	case "browser":
@@ -177,7 +176,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.EditTaskWith(member, in.ID, factory.TaskEdit{Title: in.Title, Text: in.Text, Add: in.Add, Needs: in.Needs, Criteria: in.Criteria, Reason: in.Reason})
 	case "task_move":
 		if strings.TrimSpace(in.Lane) != "" {
-			out, err = f.MoveLane(member, in.ID, in.Lane, factory.HandMove{Seen: in.Seen, Stage: in.Stage, Need: in.Need, Sure: in.Sure})
+			out, err = f.MoveLane(member, in.ID, in.Lane, factory.HandMove{Seen: in.Seen, Need: in.Need, Sure: in.Sure})
 		} else {
 			out, err = f.MoveTask(member, in.ID, in.Where, in.Ref)
 		}

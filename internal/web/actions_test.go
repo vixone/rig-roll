@@ -235,7 +235,7 @@ func TestTheLeadCanDoWhatTheOwnerCan(t *testing.T) {
 	e.activity("The Lead set Builder's lowest to 1 and highest to 3: three tasks wait. To undo: Settings, Members sets them back.")
 	e.lead("team_seat", map[string]any{"action": "scale", "member": "builder", "count": 4, "anyway": true, "reason": "a big day"})
 	e.activity("The Lead fixed Builder at 4 copies: a big day. To undo: Automatic on its tab gives it back.")
-	if p := e.f().Scale().Pins["builder"]; p == nil || p.N != 4 || p.By != "lead" {
+	if p := pinOf(e.f().Scale(), "builder"); p == nil || p.N != 4 || p.By != "lead" {
 		t.Fatalf("pin %+v", p)
 	}
 	e.lead("team_settings", map[string]any{"action": "set", "teamCap": 8, "idleMinutes": 3, "reason": "more room"})
@@ -341,10 +341,10 @@ func TestApproveCards(t *testing.T) {
 
 	// The owner lets the Lead change the money without asking.
 	list := func() []ActionInfo {
-		_, b := e.do("GET", "/api/f/"+e.id+"/actions", "", nil, nil)
-		var v struct{ Ask []ActionInfo }
+		_, b := e.do("GET", "/api/f/"+e.id, "", nil, nil)
+		var v struct{ LeadAsk []ActionInfo }
 		json.Unmarshal(b, &v)
-		return v.Ask
+		return v.LeadAsk
 	}
 	if l := list(); len(l) != 6 || l[0].Key != factory.ActMoney || l[0].Free {
 		t.Fatalf("the list: %+v", l)
@@ -391,4 +391,14 @@ func TestTheLeadStopsAWorkingCopyOnlyWithAnyway(t *testing.T) {
 	e.refused("team_seat", map[string]any{"action": "stop", "member": "builder", "reason": "wrong task"}, "Builder is working now, and stopping it would cut that work short. Send it again with anyway true")
 	e.lead("team_seat", map[string]any{"action": "stop", "member": "builder", "anyway": true, "reason": "wrong task"})
 	e.activity("The Lead stopped Builder's turn: wrong task. To undo: Continue on the task goes on from there.")
+}
+
+// pinOf is the fixed number of a role in the Scaling list, nil for none.
+func pinOf(v factory.ScaleView, role string) *factory.Pin {
+	for _, r := range v.Roles {
+		if r.Name == role {
+			return r.Pin
+		}
+	}
+	return nil
 }

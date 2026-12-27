@@ -143,7 +143,7 @@ func CloneLocal(ctx context.Context, src, branch, dir string) error {
 	platform.Detach(cmd)
 	cmd.Cancel = func() error { return platform.Kill(cmd) }
 	cmd.WaitDelay = 5 * time.Second
-	cmd.Env = gitEnv()
+	cmd.Env = Env()
 	said, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		return errors.New("The clone was stopped because rig-roll is stopping.")
@@ -154,9 +154,6 @@ func CloneLocal(ctx context.Context, src, branch, dir string) error {
 	_, err = git(dir, "remote", "remove", "origin")
 	return err
 }
-
-// OnBranch is the branch the folder dir is on, "" on none.
-func OnBranch(dir string) string { return onBranch(dir) }
 
 // Tracks says whether the commit checked out in project holds path.
 func Tracks(project, path string) bool {

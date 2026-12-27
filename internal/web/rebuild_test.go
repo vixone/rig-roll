@@ -228,7 +228,7 @@ func TestARebuildDrainsTheTeamsAndACancelEndsIt(t *testing.T) {
 		}
 	}
 	_, b := e.do("GET", "/api/app", "", nil, nil)
-	if !strings.Contains(string(b), `"waitingStages":`) || !strings.Contains(string(b), `"waits":"Rebuild`) {
+	if !strings.Contains(string(b), `"waitingStages":`) {
 		t.Fatalf("app: %s", b)
 	}
 	if e.tool("self", "lead", "hub_rebuild", map[string]bool{"cancel": true}); other.Draining() || e.hub.Draining() {

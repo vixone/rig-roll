@@ -525,7 +525,7 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that (task_edit). The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, the name of a stage of the blueprint such as build, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, which may be left out: it has one. The Backlog is only for ideas still to be decided: agreed work goes to waiting, or to blocked behind the task it needs. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it.",
+			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that (task_edit). The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, the name of a stage of the blueprint such as build, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for. The Backlog is only for ideas still to be decided: agreed work goes to waiting, or to blocked behind the task it needs. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",
@@ -535,7 +535,6 @@ export default function (pi: any) {
 				ref: opt("The other task, with before or after, e.g. T-5"),
 				lane: opt("Move the task to this lane by hand instead: backlog, waiting, blocked, a stage's name such as build, lead, owner, merging, done or stopped"),
 				seen: opt("With lane: the lane you saw the task in; a task that moved meanwhile is not moved"),
-				stage: opt("With a stage's lane: that stage (may be left out)"),
 				need: opt("With lane blocked: the task it waits for, e.g. T-5"),
 				sure: { type: "boolean", description: "With lane: go on although a member's stage on the task stops" },
 			},
@@ -1105,9 +1104,9 @@ export default function (pi: any) {
 		anthropic: /^anthropic-ratelimit-unified-/,
 		"openai-codex": /^x-codex(-[a-z0-9_-]+)?-((primary|secondary)-(used-percent|window-minutes|reset-at)|limit-name)$/,
 	};
-	const limitSeen = (provider: string, model: string, status: number, headers: Record<string, string>) => {
+	const limitSeen = (provider: string, model: string, headers: Record<string, string>) => {
 		if (!URL || !TOKEN || !Object.keys(headers).length) return;
-		call("limit_seen", { provider, model, status, headers }).catch(() => {});
+		call("limit_seen", { provider, model, headers }).catch(() => {});
 	};
 	pi.on("after_provider_response", (event: any, ctx: any) => {
 		const model = ctx?.model;
@@ -1117,7 +1116,7 @@ export default function (pi: any) {
 		for (const [k, v] of Object.entries(event?.headers ?? {})) {
 			if (want.test(k.toLowerCase())) headers[k] = String(v);
 		}
-		limitSeen(model.provider, model.id, event?.status ?? 0, headers);
+		limitSeen(model.provider, model.id, headers);
 	});
 	// ChatGPT over a WebSocket sends no headers: its limits come as an event,
 	// passed on in the headers' names. Pi waits for this handler, so it
@@ -1137,7 +1136,7 @@ export default function (pi: any) {
 			const reset = Number(w.reset_at) || (w.reset_after_seconds > 0 ? Math.round(Date.now() / 1000 + Number(w.reset_after_seconds)) : 0);
 			headers[`${base}-${which}-reset-at`] = String(reset);
 		}
-		limitSeen(event.provider, String(event.model ?? ""), 200, headers);
+		limitSeen(event.provider, String(event.model ?? ""), headers);
 	});
 
 	// With extensions of the owner's own (ownext.go), none of them may put

@@ -41,7 +41,7 @@ exec "` + real + `" "$@"
 	if err == nil || !strings.Contains(err.Error(), "Nothing was changed") || !strings.Contains(err.Error(), "Unable to write index") {
 		t.Fatalf("Merge = %v", err)
 	}
-	if merging(project) {
+	if Merging(project) {
 		t.Fatal("the checkout is left mid-merge")
 	}
 	if got, _ := os.ReadFile(filepath.Join(project, "README.md")); string(got) != "owner's unsaved\n" {

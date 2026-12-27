@@ -19,8 +19,8 @@ func answers(project, dir string, names []string) map[string]string {
 		"Root":          Root(dir),
 		"CheckoutError": fmt.Sprint(CheckoutError(dir) == nil),
 		"isWorktreeOf":  fmt.Sprint(isWorktreeOf(project, dir)),
-		"onBranch":      onBranch(dir),
-		"merging":       fmt.Sprint(merging(dir)),
+		"onBranch":      OnBranch(dir),
+		"merging":       fmt.Sprint(Merging(dir)),
 	}
 	cur, err := Current(dir)
 	a["Current"] = fmt.Sprint(cur, err == nil)
@@ -35,7 +35,7 @@ func answers(project, dir string, names []string) map[string]string {
 	for _, n := range names {
 		id, err := Head(dir, n)
 		a["Head "+n] = fmt.Sprint(id, err == nil)
-		a["branchExists "+n] = fmt.Sprint(branchExists(dir, n))
+		a["branchExists "+n] = fmt.Sprint(BranchExists(dir, n))
 	}
 	return a
 }
@@ -153,7 +153,7 @@ func TestAnswersWithoutGitAreGits(t *testing.T) {
 	write(t, filepath.Join(project, "README.md"), "ours\n")
 	run(t, project, "commit", "-q", "-am", "ours")
 	gitRaw(project, "merge", "rig-roll/T-1-x")
-	if !merging(project) {
+	if !Merging(project) {
 		t.Fatal("the merge did not stop half done")
 	}
 	sameAsGit(t, "in a merge", project, project, "MERGE_HEAD", "main")

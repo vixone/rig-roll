@@ -237,7 +237,7 @@ func (s *laneSim) do(op string) {
 		it := f.items[st.task]
 		f.releaseMember(st.copy, st.task)
 		if f.moved(it, st.gen, "stage hand-over") {
-			s.late()
+			s.lates++
 		} else {
 			f.advance(it, "gates", it.Run.Stage)
 			f.saveItem(it)
@@ -276,7 +276,7 @@ func (s *laneSim) do(op string) {
 		delete(f.leadWait, tu.id)
 		switch {
 		case ch == nil || f.moved(it, tu.gen, "Lead answer"):
-			s.late()
+			s.lates++
 		case it.Run.Step == "work": // a stage the Lead worked
 			f.advance(it, "gates", it.Run.Stage)
 			f.saveItem(it)
@@ -389,8 +389,6 @@ func (s *laneSim) do(op string) {
 		s.f = heldOpen(t, s.dir)
 	}
 }
-
-func (s *laneSim) late() { s.lates++ }
 
 // same checks that a refused move changed nothing.
 func (s *laneSim) same(before string, err error) {

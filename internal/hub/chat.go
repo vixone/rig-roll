@@ -23,14 +23,13 @@ func (h *Hub) ChatTeams() []chat.Team {
 }
 
 // SayOutside gives a team's Lead the owner's words from the phone, with the
-// message they answer, quoted.
-func (h *Hub) SayOutside(team, text, quote, ref string) (bool, error) {
+// message they answer, quoted, and any pictures.
+func (h *Hub) SayOutside(team, text, quote, ref string, pictures [][]byte) (bool, bool, error) {
 	f := h.Factory(team)
 	if f == nil {
-		return false, errNoTeam
+		return false, false, errNoTeam
 	}
-	waits, _, err := f.SayQuoted(text, quote, ref, nil)
-	return waits, err
+	return f.SayOutside(text, quote, ref, pictures)
 }
 
 // OutsideReplies are a team's answers that have not gone back to the phone.

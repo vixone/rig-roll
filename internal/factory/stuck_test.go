@@ -375,7 +375,7 @@ func TestALeadTurnAtAnotherStepIsDropped(t *testing.T) {
 		{ID: "L-3", Task: "T-1", Kind: "stage"},
 		{ID: "L-4", Task: "T-1", Kind: "note"},
 	}
-	f.dropOrphanTurns()
+	f.pruneLeadQueue()
 	var ids []string
 	for _, t := range f.st.LeadQueue {
 		ids = append(ids, t.ID)

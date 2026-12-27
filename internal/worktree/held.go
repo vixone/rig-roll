@@ -22,9 +22,7 @@ const heldMost = 4096
 // CommitOf reads the commit name stands for when that takes no git: a full
 // commit id, or HEAD or a branch of a plain checkout. Otherwise ok is false,
 // and Head asks git.
-func CommitOf(repo, name string) (id string, ok bool) { return commitOf(repo, name) }
-
-func commitOf(repo, name string) (string, bool) {
+func CommitOf(repo, name string) (string, bool) {
 	if !quick {
 		return "", false
 	}
@@ -48,8 +46,8 @@ func sameCommit(a, b string) bool { return a == b && fullID.MatchString(a) }
 // answer is about those very commits, and the answer is kept under what.
 // A failure is not kept.
 func ofCommits[T any](what, repo, a, b string, ask func(a, b string) (T, error)) (T, error) {
-	ida, ok1 := commitOf(repo, a)
-	idb, ok2 := commitOf(repo, b)
+	ida, ok1 := CommitOf(repo, a)
+	idb, ok2 := CommitOf(repo, b)
 	if !ok1 || !ok2 {
 		return ask(a, b)
 	}

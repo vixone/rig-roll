@@ -33,9 +33,7 @@ import (
 // UpdatePlan is what an update would change.
 type UpdatePlan struct {
 	Source, Live string
-	// Prompts: the source's prompt text replaces the live one.
-	Prompts bool
-	Files   []FileUpdate
+	Files        []FileUpdate
 	// NotTouched says, one line each, what differs but is left alone.
 	NotTouched []string
 }
@@ -81,7 +79,7 @@ func PlanUpdate(src, live string, prompts bool) (*UpdatePlan, error) {
 	if err != nil {
 		return nil, fmt.Errorf("The team's definition in %s cannot be read: %s\n%s", live, problemsText(err), NothingChanged)
 	}
-	p := &UpdatePlan{Source: src, Live: live, Prompts: prompts}
+	p := &UpdatePlan{Source: src, Live: live}
 	var names []string
 	for n := range sdef.Workers {
 		names = append(names, n)

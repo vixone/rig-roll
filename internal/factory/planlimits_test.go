@@ -80,7 +80,7 @@ func TestAMembersAnswerGivesChatGPTsLimits(t *testing.T) {
 	f, s := planTeam(t)
 	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
 	// The store reads the sign-in itself; without one, nothing is shown.
-	in := LimitHeaders{Provider: plan.Codex, Model: "gpt-6", Status: 200, Headers: map[string]string{
+	in := LimitHeaders{Provider: plan.Codex, Model: "gpt-6", Headers: map[string]string{
 		"x-codex-primary-used-percent": "12", "x-codex-primary-window-minutes": "300", "x-codex-primary-reset-at": "1797892800",
 		"X-Codex-Secondary-Used-Percent": "44.5", "x-codex-secondary-window-minutes": "10080", "x-codex-secondary-reset-at": "1798286400",
 		"x-codex-bengal-primary-used-percent": "3", "x-codex-bengal-primary-window-minutes": "10080", "x-codex-bengal-limit-name": "Spark",

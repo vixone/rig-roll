@@ -136,14 +136,7 @@ func (b *Bridge) deliver(p *message, pictures [][]byte, left []string) (string, 
 		more = leftOut(left)
 	}
 	if p.Kind == "task" {
-		var id string
-		var blind bool
-		var err error
-		if len(pictures) > 0 {
-			id, blind, err = b.opt.Teams.AddPictureTask(t.ID, p.Text, p.Ref, pictures)
-		} else {
-			id, err = b.opt.Teams.AddTask(t.ID, p.Text, p.Ref)
-		}
+		id, blind, err := b.opt.Teams.AddTask(t.ID, p.Text, p.Ref, pictures)
 		if err != nil {
 			return "The task was not added" + to + ". " + err.Error(), false
 		}
@@ -152,13 +145,7 @@ func (b *Bridge) deliver(p *message, pictures [][]byte, left []string) (string, 
 		}
 		return strings.TrimSpace(id + " is in line for " + name + ". " + more), true
 	}
-	var waits, blind bool
-	var err error
-	if len(pictures) > 0 {
-		waits, blind, err = b.opt.Teams.SayPictures(t.ID, p.Text, p.Quote, p.Ref, pictures)
-	} else {
-		waits, err = b.opt.Teams.SayOutside(t.ID, p.Text, p.Quote, p.Ref)
-	}
+	waits, blind, err := b.opt.Teams.SayOutside(t.ID, p.Text, p.Quote, p.Ref, pictures)
 	switch {
 	case err != nil && several:
 		return settled + "Not sent" + to + ". " + err.Error(), false

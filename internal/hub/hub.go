@@ -121,7 +121,6 @@ type Hub struct {
 	templates []Template
 
 	smu  sync.Mutex
-	seq  int64
 	subs map[chan struct{}]struct{}
 
 	mmu    sync.Mutex
@@ -823,7 +822,6 @@ func (h *Hub) Close() {
 
 func (h *Hub) notify() {
 	h.smu.Lock()
-	h.seq++
 	for c := range h.subs {
 		select {
 		case c <- struct{}{}:
@@ -840,13 +838,6 @@ func (h *Hub) Subscribe() (chan struct{}, func()) {
 	h.subs[c] = struct{}{}
 	h.smu.Unlock()
 	return c, func() { h.smu.Lock(); delete(h.subs, c); h.smu.Unlock() }
-}
-
-// Seq counts hub changes.
-func (h *Hub) Seq() int64 {
-	h.smu.Lock()
-	defer h.smu.Unlock()
-	return h.seq
 }
 
 // Models lists the models Pi can reach, asked once per server life unless

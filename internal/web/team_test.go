@@ -286,7 +286,7 @@ func TestScaleRouteIsOriginCheckedAndPlain(t *testing.T) {
 	_, b := e.do("GET", "/api/f/"+id+"/scale", "", nil, nil)
 	var v factory.ScaleView
 	json.Unmarshal(b, &v)
-	if v.Pins["builder"] == nil || v.Pins["builder"].N != 4 || v.TeamCap != 6 || !strings.HasPrefix(v.Summary, "Team: ") || len(v.Entries) < 2 {
+	if pinOf(v, "builder") == nil || pinOf(v, "builder").N != 4 || v.TeamCap != 6 || !strings.HasPrefix(v.Summary, "Team: ") || len(v.Entries) < 2 {
 		t.Fatalf("the list: %s", b)
 	}
 	for _, r := range v.Roles {

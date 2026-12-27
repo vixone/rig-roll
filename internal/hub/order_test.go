@@ -25,12 +25,13 @@ func TestTwoFactoriesSwapPlacesAndKeepThem(t *testing.T) {
 	}
 	add("C")
 	add("D")
-	seq := h.Seq()
+	changed, stop := h.Subscribe()
+	defer stop()
 	if err := h.SwapFactories("a", "c"); err != nil {
 		t.Fatal(err)
 	}
-	if got := ids(h); got != "c b a d" || h.Seq() == seq {
-		t.Fatal(got, h.Seq() == seq)
+	if got := ids(h); got != "c b a d" || len(changed) == 0 {
+		t.Fatal(got, len(changed))
 	}
 	again := reopen(t, h.opt.Home)
 	var kept []string

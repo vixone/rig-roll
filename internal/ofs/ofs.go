@@ -128,8 +128,7 @@ type Worker struct {
 
 // Blueprint is a workflow driven by the foreman.
 type Blueprint struct {
-	Worker string
-	Root   *Scope
+	Root *Scope
 }
 
 // Scope contains entry edges and stages in declaration order.

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"os"
@@ -270,7 +271,10 @@ func TestOnlyTheTeamOnRigRollMakesTeams(t *testing.T) {
 		shows bool
 	}{{e.self, true}, {e.other, false}} {
 		_, actions := e.tool(c.id, "lead", "team_read", map[string]any{"what": "actions"})
-		_, settings := e.do("GET", "/api/f/"+c.id+"/actions", "", nil, nil)
+		_, team := e.do("GET", "/api/f/"+c.id, "", nil, nil)
+		var v struct{ LeadAsk json.RawMessage }
+		json.Unmarshal(team, &v)
+		settings := v.LeadAsk
 		if strings.Contains(actions, "team_new") != c.shows || strings.Contains(string(settings), "hub.teams") != c.shows {
 			t.Errorf("%s shows it %v: %s\n%s", c.id, c.shows, actions, settings)
 		}

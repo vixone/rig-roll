@@ -141,13 +141,6 @@ func (f *Factory) foldDone(it *Item, d *Decision, err error) error {
 	return nil
 }
 
-// fold makes near another copy of into: its notes join into's, its files
-// move to .rig-roll/retired/<near>/, and into's highest goes up by one.
-func (f *Factory) fold(near, into string) error {
-	_, err := f.retireSeat(near, into, true)
-	return err
-}
-
 // retireSeat takes a seat out of the team, for the fold card and for
 // Remove this seat alike: its copies stop; when into is set its notes join
 // into's (and with raise into's highest goes up by one); its folder, notes,

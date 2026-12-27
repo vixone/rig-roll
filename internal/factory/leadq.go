@@ -194,10 +194,6 @@ func (f *Factory) forgetImages(id string) {
 	}
 }
 
-// dropOrphanTurns drops the turns nothing will ever answer, so they do not
-// wait for ever. Call with f.mu held, after resumeRuns.
-func (f *Factory) dropOrphanTurns() { f.pruneLeadQueue() }
-
 // pruneLeadQueue drops the mail nothing will ever answer: a task's turn no
 // run waits for, when its task is gone, done, closed, paused, out of line,
 // or goes on at another step (which asks the Lead something else); and a
@@ -693,18 +689,14 @@ func (f *Factory) leadTasks() []string {
 
 // LeadTurnInfo is one piece of the Lead's mail, for the page.
 type LeadTurnInfo struct {
-	Turn    string `json:"turn"`
+	Turn    string `json:"-"`
 	Task    string `json:"task,omitempty"`
 	Kind    string `json:"kind"`
 	Words   string `json:"words"` // the kind in words: "route choice"
 	Owner   bool   `json:"owner,omitempty"`
 	Running bool   `json:"running,omitempty"`
 	At      string `json:"at,omitempty"` // when it came in
-	// Held is a task's turn kept from before a restart: it waits for its
-	// task to come back to that step, not for the Lead.
-	Held   bool `json:"held,omitempty"`
-	Cut    bool `json:"cut,omitempty"`
-	Images bool `json:"images,omitempty"`
+	Images  bool   `json:"images,omitempty"`
 }
 
 // leadQueueInfo is the mailbox in order, and the line that says what waits
@@ -717,7 +709,7 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 	for _, t := range f.leadOrder() {
 		held := !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t))
 		out = append(out, LeadTurnInfo{Turn: t.ID, Task: t.Task, Kind: t.Kind, Words: turnWords(t.Kind), Owner: t.Owner, Running: t.Running,
-			At: t.At, Held: held, Cut: t.Cut, Images: t.Images || len(f.leadImgs[t.ID]) > 0})
+			At: t.At, Images: t.Images || len(f.leadImgs[t.ID]) > 0})
 		if t.Running || held {
 			continue
 		}

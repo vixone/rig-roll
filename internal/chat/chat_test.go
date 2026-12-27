@@ -53,21 +53,24 @@ func (s *hubStub) ChatTeams() []chat.Team {
 	return slices.Clone(s.teams)
 }
 
-func (s *hubStub) SayOutside(team, text, quote, ref string) (bool, error) {
+func (s *hubStub) SayOutside(team, text, quote, ref string, pictures [][]byte) (bool, bool, error) {
 	if s.onSay != nil {
 		s.onSay()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
-		return false, s.err
+		return false, false, s.err
 	}
 	if !slices.Contains(s.refs, ref) {
 		s.refs = append(s.refs, ref)
 		s.said = append(s.said, team+": "+text)
 		s.quotes = append(s.quotes, quote)
+		if len(pictures) > 0 {
+			s.taken = append(s.taken, joined(pictures))
+		}
 	}
-	return s.waits, nil
+	return s.waits, s.blind && len(pictures) > 0, nil
 }
 
 func (s *hubStub) OutsideReplies(team string) []chat.Reply {

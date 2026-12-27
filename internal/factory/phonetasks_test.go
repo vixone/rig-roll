@@ -9,7 +9,7 @@ import (
 
 func phoneTask(t *testing.T, f *Factory, text, ref string) string {
 	t.Helper()
-	id, err := f.NewOutsideTask(text, ref)
+	id, _, err := f.NewOutsideTask(text, ref, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,13 +57,13 @@ func TestATaskFromThePhoneIsMadeOnceAndNeedsNoTurnOfTheLead(t *testing.T) {
 	if again := phoneTask(t, f, "Fix the typo", "7:1:1"); again != id || len(f.Items()) != 1 {
 		t.Fatalf("after a restart: %s, %d items", again, len(f.Items()))
 	}
-	if _, err := f.NewOutsideTask("  \n ", "7:1:2"); err == nil {
+	if _, _, err := f.NewOutsideTask("  \n ", "7:1:2", nil); err == nil {
 		t.Fatal("an empty task was taken")
 	}
 	f.mu.Lock()
 	f.st.Held = true
 	f.mu.Unlock()
-	if _, err := f.NewOutsideTask("More", "7:1:3"); err == nil || !strings.Contains(err.Error(), "held") {
+	if _, _, err := f.NewOutsideTask("More", "7:1:3", nil); err == nil || !strings.Contains(err.Error(), "held") {
 		t.Fatalf("a held team: %v", err)
 	}
 	if s := f.PhoneStanding(); !s.Held {
@@ -87,7 +87,7 @@ func TestThePhoneSeesHowTheTeamStandsWhileTheLeadIsBusy(t *testing.T) {
 	if !strings.HasPrefix(s.Running[0], a+" First thing") || !strings.Contains(s.Running[0], "understand, Analyst") {
 		t.Fatalf("running: %q", s.Running)
 	}
-	if _, err := f.SayOutside("slow one", "7:1:1"); err != nil {
+	if _, _, err := f.SayOutside("slow one", "", "7:1:1", nil); err != nil {
 		t.Fatal(err)
 	}
 	b := phoneTask(t, f, "Second thing", "7:1:3")

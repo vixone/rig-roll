@@ -626,7 +626,6 @@ func (f *Factory) seatLanes() {
 // HandMove is what a move by hand says besides the lane.
 type HandMove struct {
 	Seen  string // the lane the mover saw the task in (required)
-	Stage string // into a work lane: its stage (may be left out)
 	Need  string // into blocked: the task it waits for
 	Sure  bool   // go on although a copy's stage stops
 	quiet bool   // no line in the Lead's chat: the caller writes one
@@ -798,10 +797,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	stage := ""
 	if workLane(to) {
-		var err error
-		if stage, err = f.laneStage(to, o.Stage); err != nil {
-			return "", nil, err
-		}
+		stage = f.laneStage(to)
 	}
 	runs := workLane(to) || to == LaneLead || to == LaneMerging
 	if runs && f.shared(it) && !f.isActive(id) && len(f.active) > 0 {
@@ -863,23 +859,14 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	return said, stop, nil
 }
 
-// laneStage is the stage a move into a work lane starts; name, when it is
-// given, must be that lane's stage. Call with f.mu held.
-func (f *Factory) laneStage(lane, name string) (string, error) {
-	lanes, stage := f.lanes(), ""
-	for _, l := range lanes {
+// laneStage is the stage a move into a work lane starts. Call with f.mu held.
+func (f *Factory) laneStage(lane string) string {
+	for _, l := range f.lanes() {
 		if l.ID == lane {
-			stage = l.Stage
+			return l.Stage
 		}
 	}
-	if name = strings.TrimSpace(name); name == "" || name == stage {
-		return stage, nil
-	}
-	of := stageLane(lanes, name)
-	if of == "" {
-		return "", fmt.Errorf("The blueprint has no stage %q.", name)
-	}
-	return "", fmt.Errorf("%s is a stage of %s, not of %s.", name, f.laneName(of), f.laneName(lane))
+	return ""
 }
 
 // begin gives a task that has not started its branch and worktree, as the

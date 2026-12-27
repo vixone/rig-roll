@@ -168,7 +168,6 @@ func (f *Factory) patchFallbackLocked(p FallbackPatch) ([]ModelFallback, error) 
 type LimitHeaders struct {
 	Provider string            `json:"provider"`
 	Model    string            `json:"model"`
-	Status   int               `json:"status"`
 	Headers  map[string]string `json:"headers"`
 }
 

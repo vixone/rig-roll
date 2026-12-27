@@ -46,7 +46,7 @@ func (s Snap) Objects() []string {
 func gitIn(dir string, env []string, stdin io.Reader, stdout io.Writer, args ...string) error {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	cmd.Env = append(gitEnv(), env...)
+	cmd.Env = append(Env(), env...)
 	var said bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, &said
 	if err := cmd.Run(); err != nil {
@@ -104,7 +104,7 @@ func HeadOf(dir string) (branch, head string, err error) {
 	if head, err = Head(dir, "HEAD"); err != nil {
 		return "", "", err
 	}
-	return onBranch(dir), head, nil
+	return OnBranch(dir), head, nil
 }
 
 // Snapshot reads the worktree at dir without writing its index or a ref. A

@@ -34,13 +34,6 @@ func (s *Server) farServe(w http.ResponseWriter, r *http.Request) {
 	reply(w, status, a)
 }
 
-// farKick has waiting work tried: a server changed or is back.
-func (s *Server) farKick() {
-	if s.Hub != nil {
-		s.Hub.FarKick()
-	}
-}
-
 // ServerName is the name of a connected server, or "" (hub.FarCaller).
 func (s *Server) ServerName(server string) string {
 	if rm := s.findServer(server); rm != nil {

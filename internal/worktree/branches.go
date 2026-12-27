@@ -178,9 +178,6 @@ func OtherTeams(project, dir string) (bool, error) {
 	return false, nil
 }
 
-// Merging says whether a merge is half done in the worktree at dir.
-func Merging(dir string) bool { return merging(dir) }
-
 // Gone lists git's records of worktrees inside dir whose folders are gone.
 func Gone(project, dir string) []string {
 	var out []string
@@ -196,7 +193,7 @@ func Gone(project, dir string) []string {
 // uncommitted is committed there first, then the folder is put on commit,
 // on no branch.
 func Detach(work, commit, message string) error {
-	if merging(work) {
+	if Merging(work) {
 		return fmt.Errorf("a merge is half done in %s", work)
 	}
 	if _, err := CommitAll(work, message); err != nil {
@@ -210,7 +207,7 @@ func Detach(work, commit, message string) error {
 // none and holds something no branch has: a change not committed, or a
 // commit made there. Without it that work would go with the folder.
 func keepLoose(dir string) error {
-	if onBranch(dir) != "" {
+	if OnBranch(dir) != "" {
 		return nil
 	}
 	dirty, err := isDirty(dir)
@@ -225,7 +222,7 @@ func keepLoose(dir string) error {
 	}
 	base := "rig-roll/saved-" + strconv.FormatInt(time.Now().Unix(), 10)
 	name := base
-	for n := 2; branchExists(dir, name); n++ {
+	for n := 2; BranchExists(dir, name); n++ {
 		name = fmt.Sprintf("%s-%d", base, n)
 	}
 	_, err = git(dir, "checkout", "--quiet", "-b", name)

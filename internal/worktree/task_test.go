@@ -60,7 +60,7 @@ func TestRemoveTaskKeepsBranchAndWork(t *testing.T) {
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Errorf("folder still there: %v", err)
 	}
-	if !branchExists(project, "rig-roll/T-1-x") {
+	if !BranchExists(project, "rig-roll/T-1-x") {
 		t.Fatal("branch was deleted")
 	}
 	if got := run(t, project, "show", "rig-roll/T-1-x:left.txt"); got != "left behind" {
@@ -146,7 +146,7 @@ func TestAddTaskSaysWhenTheBaseIsNotThere(t *testing.T) {
 		if _, err := os.Stat(dir); err == nil {
 			t.Errorf("from the base %q a folder was left at %s", base, dir)
 		}
-		if branchExists(project, "rig-roll/T-1-x") {
+		if BranchExists(project, "rig-roll/T-1-x") {
 			t.Errorf("from the base %q the branch was made", base)
 		}
 		if out := run(t, project, "worktree", "list", "--porcelain"); strings.Count(out, "worktree ") != 1 {
@@ -180,7 +180,7 @@ func TestRemoveTaskOfALockedFolderFailsPlainly(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "could not remove the worktree at") {
 		t.Fatalf("err = %v", err)
 	}
-	if !branchExists(project, "rig-roll/T-5-x") {
+	if !BranchExists(project, "rig-roll/T-5-x") {
 		t.Fatal("branch was deleted")
 	}
 }

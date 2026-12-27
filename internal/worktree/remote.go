@@ -31,7 +31,7 @@ func remoteGit(ctx context.Context, dir string, a Address, acc Access, args ...s
 	// A transfer that stands still for a minute is given up.
 	opts := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60"}
 	var env []string
-	for _, kv := range gitEnv() {
+	for _, kv := range Env() {
 		// A trace would write the token or the key's use to a log.
 		if k, _, _ := strings.Cut(kv, "="); !strings.HasPrefix(k, "GIT_TRACE") && k != "GIT_CURL_VERBOSE" {
 			env = append(env, kv)
@@ -163,7 +163,7 @@ func Forward(project, commit string) error {
 	if err := CheckoutError(project); err != nil {
 		return err
 	}
-	if merging(project) {
+	if Merging(project) {
 		return errors.New("your checkout is already in the middle of a merge; finish or abort it first")
 	}
 	_, err := git(project, "merge", "--ff-only", "--no-autostash", "--quiet", commit)

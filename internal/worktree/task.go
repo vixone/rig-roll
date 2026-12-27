@@ -49,7 +49,7 @@ func AddTask(project, dir, branch, base string) error {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return fmt.Errorf("could not create %s: %w", filepath.Dir(dir), err)
 	}
-	if branchExists(project, branch) {
+	if BranchExists(project, branch) {
 		if at := checkedOutAt(project, branch); at != "" {
 			return fmt.Errorf("the branch %s is already checked out in %s, and git allows a branch in only one folder at a time. Switch that folder to another branch, then try again", branch, at)
 		}
@@ -100,7 +100,7 @@ func RemoveTask(project, dir, message string) error {
 	if !isWorktreeOf(project, dir) {
 		return fmt.Errorf("the folder %s is not a worktree of this repository, so rig-roll left it alone", dir)
 	}
-	if merging(dir) {
+	if Merging(dir) {
 		return fmt.Errorf("a merge is still under way in %s, so rig-roll kept the worktree", dir)
 	}
 	if message == "" {

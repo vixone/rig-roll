@@ -73,7 +73,7 @@ func gitRawEnv(dir string, env []string, args ...string) (string, string, error)
 	}
 	cmd := exec.Command(path, args...)
 	cmd.Dir = dir
-	cmd.Env = append(gitEnv(), env...)
+	cmd.Env = append(Env(), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb
@@ -81,10 +81,14 @@ func gitRawEnv(dir string, env []string, args ...string) (string, string, error)
 	return out.String(), errb.String(), err
 }
 
-// gitEnv is the environment without variables that would point git at some
-// other repository (they are set when rig-roll is started from a git hook),
-// and with prompts turned off.
-func gitEnv() []string {
+// Env is the environment rig-roll runs git with: none of the variables that
+// point git at another repository (they are set when rig-roll is started from
+// a git hook), and prompts turned off. Code outside this package that runs
+// git itself uses it, so a GIT_DIR left in the environment (a git hook, a
+// worktree's shell) cannot make git write to another repository's config:
+// `git init` with GIT_DIR set to a worktree's git folder sets
+// core.bare = true in the shared .git/config.
+func Env() []string {
 	drop := map[string]bool{
 		"GIT_DIR": true, "GIT_WORK_TREE": true, "GIT_INDEX_FILE": true,
 		"GIT_OBJECT_DIRECTORY": true, "GIT_COMMON_DIR": true, "GIT_PREFIX": true,
@@ -102,14 +106,6 @@ func gitEnv() []string {
 }
 
 func trim(s string) string { return strings.TrimSpace(s) }
-
-// Env is the environment rig-roll runs git with: none of the variables
-// that point git at another repository. Code outside this package that
-// runs git itself uses it, so a GIT_DIR left in the environment (a git
-// hook, a worktree's shell) cannot make git write to another repository's
-// config: `git init` with GIT_DIR set to a worktree's git folder sets
-// core.bare = true in the shared .git/config.
-func Env() []string { return gitEnv() }
 
 // Init makes dir a git repository of its own, with git's environment
 // cleaned (Env).
@@ -282,7 +278,7 @@ func Ensure(project, work string) error {
 // Current returns the branch the checkout at project is on, or the commit id
 // when it is detached.
 func Current(project string) (string, error) {
-	if branch := onBranch(project); branch != "" {
+	if branch := OnBranch(project); branch != "" {
 		return branch, nil
 	}
 	id, err := Head(project, "HEAD")
@@ -292,8 +288,8 @@ func Current(project string) (string, error) {
 	return id, nil
 }
 
-// onBranch is the branch the checkout at dir is on, or "" on a detached HEAD.
-func onBranch(dir string) string {
+// OnBranch is the branch the checkout at dir is on, "" on none.
+func OnBranch(dir string) string {
 	if p, ok := placeOf(dir); ok {
 		if branch, _, ok := p.head(); ok {
 			return branch
@@ -321,9 +317,7 @@ func checkBranch(dir, name string) error {
 }
 
 // BranchExists says whether a branch is in the repository.
-func BranchExists(dir, branch string) bool { return branchExists(dir, branch) }
-
-func branchExists(dir, branch string) bool {
+func BranchExists(dir, branch string) bool {
 	if p, ok := placeOf(dir); ok {
 		if _, _, found, ok := p.find(headsPrefix + branch); ok {
 			return found
@@ -358,7 +352,7 @@ func Start(work, branch, from string) error {
 		}
 		// On a detached HEAD a commit would be left on no branch once we
 		// switch away, so put the leftovers on a branch of their own.
-		if onBranch(work) == "" {
+		if OnBranch(work) == "" {
 			saved := "rig-roll/saved-" + strconv.FormatInt(time.Now().Unix(), 10)
 			if _, err := git(work, "checkout", "-b", saved); err != nil {
 				return fmt.Errorf("could not save the changes left in the worktree on branch %s: %w", saved, err)
@@ -368,7 +362,7 @@ func Start(work, branch, from string) error {
 			return fmt.Errorf("could not save the changes left in the worktree: %w", err)
 		}
 	}
-	if branchExists(work, branch) {
+	if BranchExists(work, branch) {
 		if cur, err := Current(work); err == nil && cur == branch {
 			return nil
 		}
@@ -419,7 +413,7 @@ func CommitAll(work, message string) (bool, error) {
 	_, _, err := gitRaw(work, "diff", "--cached", "--quiet")
 	// A merge in progress is finished even when its result equals one
 	// side, so it never stays half done.
-	if err == nil && !merging(work) {
+	if err == nil && !Merging(work) {
 		return false, nil
 	}
 	var exit *exec.ExitError
@@ -503,7 +497,7 @@ func Merge(project, branch string) error {
 	if err := checkBranch(project, branch); err != nil {
 		return err
 	}
-	if !branchExists(project, branch) {
+	if !BranchExists(project, branch) {
 		return fmt.Errorf("there is no branch %s to merge", branch)
 	}
 	return merge(project, branch, branch, "--no-edit")
@@ -511,11 +505,11 @@ func Merge(project, branch string) error {
 
 // merge merges rev, called name, into the branch checked out at project.
 func merge(project, rev, name string, message ...string) error {
-	target := onBranch(project)
+	target := OnBranch(project)
 	if target == "" {
 		return errors.New("your checkout is not on a branch (detached HEAD), so there is nothing to merge into; check out a branch and try again")
 	}
-	if merging(project) {
+	if Merging(project) {
 		return errors.New("your checkout is already in the middle of a merge; finish or abort it first")
 	}
 	before, err := Head(project, "HEAD")
@@ -538,7 +532,7 @@ func merge(project, rev, name string, message ...string) error {
 		said = trim(s + "\n" + said)
 	}
 
-	if merging(project) {
+	if Merging(project) {
 		files := unmerged(project)
 		_, abortErr := git(project, "merge", "--abort")
 		ce := &ConflictError{Branch: name, Target: target, Files: files, Said: said}
@@ -600,8 +594,8 @@ func (e *ConflictError) Error() string {
 	return fmt.Sprintf("%s. Nothing was changed. Git said: %s", e.why(), e.Said)
 }
 
-// merging reports whether a merge is in progress in dir.
-func merging(dir string) bool {
+// Merging says whether a merge is half done in the worktree at dir.
+func Merging(dir string) bool {
 	if p, ok := placeOf(dir); ok {
 		if _, _, found, ok := p.find("MERGE_HEAD"); ok {
 			return found
@@ -628,7 +622,7 @@ func unmerged(dir string) []string {
 // member to resolve and the conflicted files are returned; a clean merge
 // returns none. History is never rewritten.
 func BeginMerge(work, base string) ([]string, error) {
-	if merging(work) {
+	if Merging(work) {
 		return nil, errors.New("the worktree is already in the middle of a merge")
 	}
 	args := append(identity(work), "merge", "--no-ff", "--no-edit", base)
@@ -637,7 +631,7 @@ func BeginMerge(work, base string) ([]string, error) {
 		return nil, nil
 	}
 	said := trim(trim(stdout) + "\n" + trim(stderr))
-	if merging(work) {
+	if Merging(work) {
 		if files := unmerged(work); len(files) > 0 {
 			return files, nil
 		}
@@ -649,7 +643,7 @@ func BeginMerge(work, base string) ([]string, error) {
 // AbortMerge undoes a merge in progress in work, leaving the branch as it
 // was before. It does nothing when no merge is open.
 func AbortMerge(work string) error {
-	if !merging(work) {
+	if !Merging(work) {
 		return nil
 	}
 	_, err := git(work, "merge", "--abort")
@@ -660,7 +654,7 @@ func AbortMerge(work string) error {
 // head, with nothing in it resolved: rig-roll was cut off between starting
 // it and saving that it did, so committing it would commit the markers.
 func AbortUntouched(work, head string) {
-	if head != "" && merging(work) && Contains(work, "HEAD", head) && len(Markers(work, unmerged(work))) > 0 {
+	if head != "" && Merging(work) && Contains(work, "HEAD", head) && len(Markers(work, unmerged(work))) > 0 {
 		AbortMerge(work)
 	}
 }
@@ -694,7 +688,7 @@ func Markers(work string, files []string) []string {
 // finished properly: committed, no conflict markers left in files, base
 // merged in, and the branch's old tip before still in its history.
 func CheckResolved(work, base, before string, files []string) error {
-	if merging(work) {
+	if Merging(work) {
 		return errors.New("the merge is still open: it was not committed")
 	}
 	if u := unmerged(work); len(u) > 0 {

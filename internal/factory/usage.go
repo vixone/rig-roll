@@ -82,17 +82,15 @@ type UsageTool struct {
 
 // UsageConv is one conversation in a seat's list.
 type UsageConv struct {
-	ID       string  `json:"id"`
-	Task     string  `json:"task,omitempty"`
-	Title    string  `json:"title,omitempty"`
-	N        int     `json:"n"` // how many fresh starts came before it
-	From     int64   `json:"from"`
-	To       int64   `json:"to"`
-	Cost     float64 `json:"cost"`
-	Requests int     `json:"requests"`
-	Context  int     `json:"context"`        // at its last request
-	Peak     int     `json:"peak"`           // the most it held
-	Copy     string  `json:"copy,omitempty"` // the copy that is on it now
+	ID    string  `json:"id"`
+	Task  string  `json:"task,omitempty"`
+	Title string  `json:"title,omitempty"`
+	N     int     `json:"n"` // how many fresh starts came before it
+	From  int64   `json:"from"`
+	To    int64   `json:"to"`
+	Cost  float64 `json:"cost"`
+	Peak  int     `json:"peak"`           // the most it held
+	Copy  string  `json:"copy,omitempty"` // the copy that is on it now
 }
 
 // usageWait is how long a page waits for files that are new or changed. The
@@ -426,7 +424,7 @@ func (f *Factory) UsageConvs(seat string) []UsageConv {
 		if name != seat || s.Requests == 0 {
 			continue
 		}
-		c := UsageConv{ID: s.ID, Task: task, N: n, From: s.First.UnixMilli(), To: s.Last.UnixMilli(), Cost: s.Cost, Requests: s.Requests, Context: s.Context, Peak: s.Peak, Copy: on[s.ID]}
+		c := UsageConv{ID: s.ID, Task: task, N: n, From: s.First.UnixMilli(), To: s.Last.UnixMilli(), Cost: s.Cost, Peak: s.Peak, Copy: on[s.ID]}
 		if it := f.find(task); it != nil {
 			c.Title = it.Title
 		}

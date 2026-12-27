@@ -55,7 +55,7 @@ func Look(project, skip string) (Checkout, error) {
 		}
 		c.Files[e[3:]] = e[:2] + content(filepath.Join(root, filepath.FromSlash(e[3:])))
 	}
-	c.Branch = onBranch(project)
+	c.Branch = OnBranch(project)
 	c.Head, _ = Head(project, "HEAD")
 	return c, nil
 }

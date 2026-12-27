@@ -13,8 +13,6 @@ var lookPath = exec.LookPath
 
 var errNotFound = errors.New("not found")
 
-func goos() string { return runtime.GOOS }
-
 func have(name string) bool {
 	_, err := lookPath(name)
 	return err == nil
@@ -58,7 +56,7 @@ func labelFor(goos string, have func(string) bool) string {
 // OpenURL opens an address in the default browser. With no browser to open
 // (a server with no desktop), it says so in plain words.
 func OpenURL(url string) error {
-	cmd, args, ok := chooseOpener(goos(), have, url)
+	cmd, args, ok := chooseOpener(runtime.GOOS, have, url)
 	if !ok {
 		return fmt.Errorf("No desktop here: open %s yourself.", url)
 	}
@@ -67,7 +65,7 @@ func OpenURL(url string) error {
 
 // Reveal shows a file in the system's file manager.
 func Reveal(path string) error {
-	cmd, args, ok := chooseReveal(goos(), have, path)
+	cmd, args, ok := chooseReveal(runtime.GOOS, have, path)
 	if !ok {
 		return errors.New("No desktop here: this computer has no way to show a folder.")
 	}
@@ -89,5 +87,5 @@ func startAndReap(name string, args ...string) error {
 // system, or "" when nothing here can show a folder (the page then hides
 // the button).
 func RevealLabel() string {
-	return labelFor(goos(), have)
+	return labelFor(runtime.GOOS, have)
 }

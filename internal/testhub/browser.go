@@ -217,12 +217,8 @@ func WriteConfig(path, outDir string, allowed []string) error {
 	return os.WriteFile(path, b, 0o644)
 }
 
-// Run runs playwright-cli in dir and returns what it said.
-func Run(dir string, args []string) (string, error) {
-	return RunContext(context.Background(), dir, args)
-}
-
-// RunContext is Run that also gives up when parent is done.
+// RunContext runs playwright-cli in dir and returns what it said. It gives up
+// when parent is done.
 func RunContext(parent context.Context, dir string, args []string) (string, error) {
 	if _, err := exec.LookPath(Command); err != nil {
 		return "", errors.New("The browser needs Playwright's command line, which is not installed here. The owner can install it with: npm install -g @playwright/cli, then: playwright-cli install-browser")

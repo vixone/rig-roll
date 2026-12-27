@@ -59,7 +59,7 @@ func TestPicturesFromThePhoneReachTheLeadOnce(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "look here", Reply: "I see."})
 	dir := project(t, linear, "lead:foreman", "analyst:spec", "builder:implement")
 	f := open(t, dir)
-	waits, blind, err := f.SayOutsidePictures("look here", "7:1:1", phonePics)
+	waits, blind, err := f.SayOutside("look here", "", "7:1:1", phonePics)
 	if err != nil || waits || blind {
 		t.Fatalf("say: waits %v, blind %v, %v", waits, blind, err)
 	}
@@ -79,7 +79,7 @@ func TestPicturesFromThePhoneReachTheLeadOnce(t *testing.T) {
 	// Handed in again, after a restart too: one turn, and no new files.
 	f.Close()
 	f = open(t, dir)
-	if _, _, err := f.SayOutsidePictures("look here", "7:1:1", phonePics); err != nil {
+	if _, _, err := f.SayOutside("look here", "", "7:1:1", phonePics); err != nil {
 		t.Fatal(err)
 	}
 	if n := sentWith(t, log, "look here"); n != 1 {
@@ -90,7 +90,7 @@ func TestPicturesFromThePhoneReachTheLeadOnce(t *testing.T) {
 	}
 
 	// A picture with no words goes too.
-	if _, _, err := f.SayOutsidePictures("", "7:1:2", phonePics[:1]); err != nil {
+	if _, _, err := f.SayOutside("", "", "7:1:2", phonePics[:1]); err != nil {
 		t.Fatal(err)
 	}
 	replies(t, f, 2)
@@ -100,7 +100,7 @@ func TestPicturesFromThePhoneWaitForTheLeadAcrossARestart(t *testing.T) {
 	log := pitest.Use(t)
 	dir := project(t, linear, "lead:foreman", "analyst:spec", "builder:implement")
 	f := heldOpen(t, dir)
-	if _, _, err := f.SayOutsidePictures("later", "7:1:1", phonePics); err != nil {
+	if _, _, err := f.SayOutside("later", "", "7:1:1", phonePics); err != nil {
 		t.Fatal(err)
 	}
 	f.Close()
@@ -125,12 +125,12 @@ func TestALeadThatTakesNoImagesGetsThePath(t *testing.T) {
 	lead.mu.Lock()
 	lead.images = false
 	lead.mu.Unlock()
-	_, blind, err := f.SayOutsidePictures("see?", "7:1:1", phonePics)
+	_, blind, err := f.SayOutside("see?", "", "7:1:1", phonePics)
 	if err != nil || !blind {
 		t.Fatalf("blind %v, %v", blind, err)
 	}
 	kept(t, listed(t, phoneSaid(t, f)))
-	_, blind, err = f.NewOutsidePictureTask("Fix this", "7:1:2", phonePics)
+	_, blind, err = f.NewOutsideTask("Fix this", "7:1:2", phonePics)
 	if err != nil || !blind {
 		t.Fatalf("a task: blind %v, %v", blind, err)
 	}
@@ -141,7 +141,7 @@ func TestALeadThatTakesNoImagesGetsThePath(t *testing.T) {
 
 func TestATaskFromThePhoneKeepsItsPictures(t *testing.T) {
 	f, dir := held(t, linear, "analyst:spec", "builder:implement")
-	id, blind, err := f.NewOutsidePictureTask("Fix this", "7:1:1", phonePics)
+	id, blind, err := f.NewOutsideTask("Fix this", "7:1:1", phonePics)
 	if err != nil || blind {
 		t.Fatalf("blind %v, %v", blind, err)
 	}
@@ -157,7 +157,7 @@ func TestATaskFromThePhoneKeepsItsPictures(t *testing.T) {
 	}
 	f.Close()
 	f = heldOpen(t, dir)
-	if again, _, err := f.NewOutsidePictureTask("Fix this", "7:1:1", phonePics); err != nil || again != id {
+	if again, _, err := f.NewOutsideTask("Fix this", "7:1:1", phonePics); err != nil || again != id {
 		t.Fatalf("again: %s %v", again, err)
 	}
 	if up, _ := os.ReadDir(filepath.Join(f.dir, "uploads")); len(up) != 2 {
@@ -168,7 +168,7 @@ func TestATaskFromThePhoneKeepsItsPictures(t *testing.T) {
 func TestTheMemberWhoWorksOnAPhoneTaskIsToldTheFile(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, project(t, linear, "lead:foreman", "analyst:spec", "builder:implement"))
-	id, _, err := f.NewOutsidePictureTask("Fix this", "7:1:1", phonePics)
+	id, _, err := f.NewOutsideTask("Fix this", "7:1:1", phonePics)
 	if err != nil {
 		t.Fatal(err)
 	}

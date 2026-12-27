@@ -186,7 +186,7 @@ func TestARestartWithTwoStagesRunning(t *testing.T) {
 	}
 	f.Close()
 	f = open(t, dir)
-	if p := f.Scale().Pins["builder"]; p == nil || p.N != 2 || p.By != "owner" {
+	if p := pinOf(f, "builder"); p == nil || p.N != 2 || p.By != "owner" {
 		t.Fatalf("the pin after the restart: %+v", p)
 	}
 	if !hasLine(f, "Started Builder-2: 1 stage waiting for Builder.") || !hasLine(f, "Fixed Builder at 2, by you.") {

@@ -117,7 +117,7 @@ func (f *Factory) scaleOnce() {
 	var gone []*Member
 	for _, s := range out.Stops {
 		m := f.copyNamed(s.Copy)
-		if m == nil || m.Name == f.def.Foreman || f.stageOrTurn(m) || f.ownCardOpen(m) {
+		if m == nil || m.Name == f.def.Foreman || f.copyBusy(m) || f.ownCardOpen(m) {
 			continue // it took work, or asked a question, since the pass looked
 		}
 		f.dropCopy(m)
@@ -414,7 +414,7 @@ func (f *Factory) scaleInput(t time.Time) ScaleInput {
 		}
 		sr.LastDemand = f.lastDemand[r.Name]
 		for _, m := range r.copies {
-			working := f.stageOrTurn(m)
+			working := f.copyBusy(m)
 			if working {
 				sr.Running++
 			}
@@ -434,10 +434,6 @@ func (f *Factory) scaleInput(t time.Time) ScaleInput {
 	}
 	return in
 }
-
-// stageOrTurn says whether a copy is in a stage or in a turn of its Pi.
-// Call with f.mu held.
-func (f *Factory) stageOrTurn(m *Member) bool { return f.copyBusy(m) }
 
 // ownCardOpen says whether a copy asked a question that is still open, in
 // a task that is running: it is not stopped then. Call with f.mu held.
@@ -796,7 +792,6 @@ type ScaleView struct {
 	Roles         []ScaleRoleView `json:"roles"`
 	Holds         []ScaleHold     `json:"holds"`
 	Entries       []ScaleEntry    `json:"entries"` // newest first
-	Pins          map[string]*Pin `json:"pins"`
 	// Notes are standing reasons why copies would not help now: a folder
 	// without git, or work waiting for the Lead, who runs as one.
 	Notes []string `json:"notes"`
@@ -807,14 +802,12 @@ type ScaleView struct {
 
 // ScaleRoleView is one role's size.
 type ScaleRoleView struct {
-	Name        string   `json:"name"`
-	DisplayName string   `json:"displayName"`
-	Lead        bool     `json:"lead,omitempty"`
-	Copies      []string `json:"copies"`
-	Lowest      int      `json:"lowest"`
-	Highest     int      `json:"highest"`
-	Pin         *Pin     `json:"pin,omitempty"`
-	Waiting     int      `json:"waiting"`
+	Name    string   `json:"name"`
+	Copies  []string `json:"copies"`
+	Lowest  int      `json:"lowest"`
+	Highest int      `json:"highest"`
+	Pin     *Pin     `json:"pin,omitempty"`
+	Waiting int      `json:"waiting"`
 }
 
 // Scale returns the Scaling list with the roles, pins and holds.
@@ -823,7 +816,7 @@ func (f *Factory) Scale() ScaleView {
 	defer f.mu.Unlock()
 	c := f.st.Config
 	v := ScaleView{Summary: f.teamLine(0), TeamCap: c.teamCap(), IdleMinutes: c.idleWait().Minutes(), SlowAtPercent: c.slowAt(),
-		Roles: []ScaleRoleView{}, Holds: []ScaleHold{}, Entries: []ScaleEntry{}, Pins: map[string]*Pin{}, Notes: []string{}}
+		Roles: []ScaleRoleView{}, Holds: []ScaleHold{}, Entries: []ScaleEntry{}, Notes: []string{}}
 	if !f.git {
 		v.Notes = append(v.Notes, f.oneByOneNote())
 	}
@@ -831,7 +824,7 @@ func (f *Factory) Scale() ScaleView {
 		v.Notes = append(v.Notes, "The Lead always runs as one, so more copies do not help with this: "+line+".")
 	}
 	for _, r := range f.roles {
-		rv := ScaleRoleView{Name: r.Name, DisplayName: f.memberName(r.Name), Lead: r.Name == f.def.Foreman, Copies: []string{},
+		rv := ScaleRoleView{Name: r.Name, Copies: []string{},
 			Lowest: r.Lowest, Highest: r.Highest, Waiting: len(f.roleLine(r.Name)) + f.msgWait[r.Name]}
 		for _, m := range r.copies {
 			rv.Copies = append(rv.Copies, m.Copy)
@@ -839,7 +832,6 @@ func (f *Factory) Scale() ScaleView {
 		if p := f.st.Pins[r.Name]; p != nil {
 			cp := *p
 			rv.Pin = &cp
-			v.Pins[r.Name] = &cp
 		}
 		v.Roles = append(v.Roles, rv)
 		if h, ok := f.holds[r.Name]; ok {
@@ -926,8 +918,6 @@ type ScalingSign struct {
 	State   string `json:"state"`   // off | noroom | fixed | held | on
 	Text    string `json:"text"`    // the sign
 	Hint    string `json:"hint"`    // what to change, or what it means
-	Copies  int    `json:"copies"`  // copies running, the Lead included
-	TeamCap int    `json:"teamCap"` // 0 is no cap
 	Waiting int    `json:"waiting"` // tasks that wait because Scaling is off
 }
 
@@ -951,7 +941,7 @@ const (
 // says "off" only when the switch is off: with the switch on, no room and
 // fixed are on with nothing to grow, and the text says why.
 func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, teamCap int) ScalingSign {
-	s := ScalingSign{Enabled: enabled, Copies: copies, TeamCap: teamCap}
+	s := ScalingSign{Enabled: enabled}
 	count := fmt.Sprintf("%d %s", copies, plural2(copies, "copy", "copies"))
 	if teamCap > 0 {
 		count = fmt.Sprintf("%d of %d copies", copies, teamCap)

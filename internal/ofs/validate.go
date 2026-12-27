@@ -170,7 +170,7 @@ func (l *loader) loadBlueprint(raw map[string]any, node *yaml.Node) {
 		l.problem(manifest, "Set blueprint.worker to the foreman; %q is not the foreman.", worker)
 	}
 	contains := make(map[string][]string)
-	l.f.Blueprint = &Blueprint{Worker: worker, Root: l.loadScope(raw, node, worker, "blueprint", false, contains)}
+	l.f.Blueprint = &Blueprint{Root: l.loadScope(raw, node, worker, "blueprint", false, contains)}
 	visiting := make(map[string]bool)
 	done := make(map[string]bool)
 	var visit func(string)

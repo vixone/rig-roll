@@ -69,11 +69,6 @@ type Run struct {
 	Started string  `json:"started,omitempty"`
 	Worked  float64 `json:"worked,omitempty"`
 	Waited  float64 `json:"waited,omitempty"`
-	// MergeFrom is when the run reached its merge step; MergeWaited how
-	// many seconds it then waited for its merge card (another task's merge
-	// and rig-roll's check), for reviews of how the team scales.
-	MergeFrom   string  `json:"mergeFrom,omitempty"`
-	MergeWaited float64 `json:"mergeWaited,omitempty"`
 	// BaseCommit is the commit the branch started from.
 	BaseCommit string `json:"baseCommit,omitempty"`
 	// ReadyAt is when the run last reached its merge step (clashhold.go).
@@ -1461,9 +1456,6 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
-		if r.MergeFrom == "" {
-			r.MergeFrom = now()
-		}
 		// One merge at a time: a task that finished second waits for the
 		// first one's card to be answered and its merge to end.
 		if ahead := f.mergeAhead(it); ahead != "" {
@@ -1680,10 +1672,6 @@ func (f *Factory) step(id string) (bool, error) {
 		ev = append(f.goalEvidence(it), ev...)
 		ev = append(criteriaEvidence(r), ev...)
 		r.Conflict, r.Lacked = nil, nil
-		if r.MergeFrom != "" {
-			r.MergeWaited += since(r.MergeFrom)
-			r.MergeFrom = ""
-		}
 		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev, Check: check, Files: changes, Criteria: r.Criteria})
 		return false, nil
 	}

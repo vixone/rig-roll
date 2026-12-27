@@ -293,10 +293,10 @@ func (f *Factory) mockSayHTTP(w http.ResponseWriter, r *http.Request, dir, port,
 func mockPage(dir, name string) (string, error) {
 	bad := errors.New("The message names no page of the mocks folder.")
 	p, err := mockPath(name)
-	if err != nil || !isPage(name) || insideMocks(dir, filepath.ToSlash(p)) != nil || !isFile(filepath.Join(dir, p)) {
+	if err != nil || !isPage(name) || insideMocks(dir, p) != nil || !isFile(filepath.Join(dir, p)) {
 		return "", bad
 	}
-	return filepath.ToSlash(p), nil
+	return p, nil
 }
 
 // mockMessage is the owner's message for the Lead about a page.
