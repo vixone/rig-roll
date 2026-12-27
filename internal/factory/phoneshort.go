@@ -31,8 +31,9 @@ var (
 	// mergeOnly is a need that a task's end has answered.
 	mergeOnly = regexp.MustCompile(`(?i)^(please )?((answer|approve|accept|say yes (on|to)|decide (on|about|whether to)|say whether to) )?(the )?merge( card| it| this| the (branch|change|changes|work))?( into \S+| in rig-roll| if you want it)?[.!]?$`)
 	// summaryNeed is a sentence of a task's summary that says what to do.
-	summaryNeed = regexp.MustCompile(`^Fix\b|^(Then )?Press (Continue|Reopen)\b|\bpress (Continue|Reopen)\b`)
+	summaryNeed = regexp.MustCompile(`^To sign in\b|^Fix\b|^(Then )?Press (Continue|Reopen)\b|\bpress (Continue|Reopen)\b`)
 	sentenceGap = regexp.MustCompile(`[.!?]["')]*\s+`)
+	listMark    = regexp.MustCompile(`^(?:[-+*]|\d+[.)])\s+`)
 )
 
 // labelled is what stands after a label, without the bold around the line.
@@ -42,6 +43,27 @@ func labelled(s string) string {
 		s = strings.TrimSpace(strings.TrimSuffix(s, "**"))
 	}
 	return s
+}
+
+// labelAt reads what stands after the label of lines[i], or under it on a
+// line or a list, and gives the last line it used.
+func labelAt(lines []string, i int, after string) (string, int) {
+	if v := labelled(after); v != "" {
+		return v, i
+	}
+	var list []string
+	for ; i+1 < len(lines); i++ {
+		next := strings.TrimSpace(lines[i+1])
+		mark := listMark.FindString(next)
+		if mark == "" {
+			if next != "" && list == nil {
+				return labelled(next), i + 1
+			}
+			break
+		}
+		list = append(list, sentence(labelled(next[len(mark):])))
+	}
+	return strings.Join(list, " "), i
 }
 
 // splitShort takes the two lines out of a report: the sentence, what the
@@ -58,12 +80,8 @@ func splitShort(report string) (said, need, rest string) {
 			keep = append(keep, lines[i])
 			continue
 		}
-		v := labelled(m[1])
-		if v == "" && i+1 < len(lines) {
-			if next := strings.TrimSpace(lines[i+1]); next != "" {
-				v, i = labelled(strings.TrimPrefix(next, "- ")), i+1
-			}
-		}
+		var v string
+		v, i = labelAt(lines, i, m[1])
 		if *into == "" {
 			*into = v
 		}
@@ -77,11 +95,14 @@ func splitShort(report string) (said, need, rest string) {
 // dropNeed is a report without what the owner must do: it is not for another
 // team to read.
 func dropNeed(report string) string {
+	lines := strings.Split(report, "\n")
 	var keep []string
-	for _, line := range strings.Split(report, "\n") {
-		if !needLine.MatchString(line) {
-			keep = append(keep, line)
+	for i := 0; i < len(lines); i++ {
+		if m := needLine.FindStringSubmatch(lines[i]); m != nil {
+			_, i = labelAt(lines, i, m[1])
+			continue
 		}
+		keep = append(keep, lines[i])
 	}
 	return strings.Join(keep, "\n")
 }

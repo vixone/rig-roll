@@ -16,11 +16,15 @@ func TestPhoneShortReadsTheTwoLinesOfAReport(t *testing.T) {
 		{"## Report\n\n**In short: it is **very** fast.**\n\nYou need to: None\nDone.", "it is **very** fast.", "", "## Report\n\nDone."},
 		{"In short:\nIt is fast.\n\nDone.", "It is fast.", "", "Done."},
 		{"Done. In short, it is fast: yes.", "", "", "Done. In short, it is fast: yes."},
+		{"You need to:\n- Restart it.\n2. Pick a model\n\nDone.", "", "Restart it. Pick a model.", "Done."},
 	} {
 		said, need, rest := splitShort(c.report)
 		if said != c.said || need != c.need || rest != c.rest {
 			t.Errorf("%q: %q, %q, %q", c.report, said, need, rest)
 		}
+	}
+	if got := dropNeed("**You need to:**\n- Restart it.\n- Pick a model.\nDone."); got != "Done." {
+		t.Errorf("for another team: %q", got)
 	}
 	if got := summaryLine("**In short:** It is fast.\n\nDone."); got != "It is fast." {
 		t.Errorf("summary: %q", got)
@@ -47,6 +51,11 @@ func TestPhoneShortOfEachEnd(t *testing.T) {
 		{LaneStopped, "", "", "Stopped at build. Press Continue to go on.", false, "Stopped at build.", "press Continue to go on.", "", false},
 		{LaneStopped, EndStopped, "", "Stopped by the Lead: replaced (E-1). It was old.", false, "Stopped by the Lead: replaced (E-1).", "", "Stopped by the Lead: replaced (E-1). It was old.", false},
 		{LaneDone, EndClosed, "", "Closed by you.", false, "Closed by you.", "", "", false},
+		// The sign-in command shows: pressing Continue alone would fail again.
+		{LaneStopped, "", "", "Ann cannot work: " + signInWhy("No model selected", "pi (then type /login)") + " Then press Continue.", true,
+			"Ann cannot work: Pi is not signed in.", "to sign in, run: pi (then type /login). Then press Continue.", "", false},
+		{LaneStopped, "", "", "Stopped: Ann cannot work: " + signInWhy("401 refused", "pi (then type /login)"), true,
+			"Ann cannot work: the sign-in has expired or was refused.", "to sign in again, run: pi (then type /login).", "", false},
 	} {
 		id := newTask(f, "one")
 		f.mu.Lock()
@@ -122,8 +131,8 @@ func TestPhoneShortInRigRollsOwnReport(t *testing.T) {
 	r, b := f.memberName("reviewer"), f.memberName("builder")
 	for got, want := range map[string]string{
 		own(review, "", "In short: The page is fast.\nYou need to: restart.\nT-9 review: ready.\nVERDICT: ready"): "In short: The page is fast.\nYou need to: restart.\nDone: " + r + "'s verdict is ready. " + r + "'s hand-over starts: T-9 review: ready.",
-		own(review, "", "All good.\nVERDICT: ready"):                                                             "In short: It is built, and " + r + " found it ready.\nDone: " + r + "'s verdict is ready. " + r + "'s hand-over starts: All good.",
-		own(build, "small", "Built it."):                                                                         "In short: " + b + " built it, with no review.\nDone: a small task, built by " + b + " with no plan and no review. " + b + "'s hand-over starts: Built it.",
+		own(review, "", "All good.\nVERDICT: ready"):                                                              "In short: It is built, and " + r + " found it ready.\nDone: " + r + "'s verdict is ready. " + r + "'s hand-over starts: All good.",
+		own(build, "small", "Built it."):                                                                          "In short: " + b + " built it, with no review.\nDone: a small task, built by " + b + " with no plan and no review. " + b + "'s hand-over starts: Built it.",
 	} {
 		if got != want {
 			t.Errorf("got %q\nwant %q", got, want)
