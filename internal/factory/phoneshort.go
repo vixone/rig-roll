@@ -13,7 +13,7 @@ import (
 // shortAsk asks a report for the two lines the phone shows first, and
 // stageShortAsk a hand-over that rig-roll may write its report from.
 const (
-	shortAsk      = ` Start it with a line "In short: " and one sentence that says what is different now, or why it did not work. Then, only when the owner must do something, a line "You need to: " and what that is; leave out the merge, which rig-roll asks about itself.`
+	shortAsk      = ` Start it with a line "In short: " and one sentence that says what is different now, or why it did not work. Then, only when the owner must do something, a line "You need to: " and what that is; leave out the merge.`
 	stageShortAsk = "The owner reads a few lines of the end on their phone, so start your hand-over with a line \"In short: \" and one sentence that says what is different now, or why it did not work. Add a line \"You need to: \" only when the owner must do something; leave out the merge.\n\n"
 )
 

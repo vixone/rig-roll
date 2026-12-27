@@ -437,7 +437,7 @@ func (f *Factory) BusyWith() map[string]string {
 // turn from the moment it reaches the merge until it leaves that step. The
 // caller holds f.mu.
 func (f *Factory) mergeAhead(it *Item) string {
-	if !f.git || it.Run == nil || it.Run.Step != "merge" || f.goalOf(it) != nil {
+	if !f.git || it.Run == nil || it.Run.Step != "merge" || keptOnly(it) || f.goalOf(it) != nil {
 		return ""
 	}
 	if a := f.clashAhead(it); a != "" {

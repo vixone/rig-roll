@@ -80,8 +80,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Lane, Seen, Need string
 		Sure             bool
 		// task_create and task_edit: the tasks it waits for; nil leaves them.
-		Needs  *[]string
-		Pieces []factory.Piece // goal_split, with Reason
+		Needs *[]string
+		// task_create and task_edit: "not for merging"; nil leaves it.
+		NoMerge *bool
+		Pieces  []factory.Piece // goal_split, with Reason
 		// goal_split: the numbers the goal's words name.
 		Workers, Cap *factory.SaidNumber
 		Backlog      bool // task_list: name the tasks in the Backlog too
@@ -160,7 +162,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "item_update":
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":
-		out, err = f.CreateTaskIn(member, in.Title, in.Text, in.About, in.Lane, deref(in.Needs)...)
+		out, err = f.CreateTaskMarked(member, in.Title, in.Text, in.About, in.Lane, in.NoMerge != nil && *in.NoMerge, deref(in.Needs)...)
 	case "junk_list":
 		out, err = f.JunkList(copyName, raw)
 	case "goal_split":
@@ -168,7 +170,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "task_stop":
 		out, err = f.StopTask(member, in.ID, in.Reason)
 	case "task_edit":
-		out, err = f.EditTaskWith(member, in.ID, factory.TaskEdit{Title: in.Title, Text: in.Text, Add: in.Add, Needs: in.Needs, Criteria: in.Criteria, Reason: in.Reason})
+		out, err = f.EditTaskWith(member, in.ID, factory.TaskEdit{Title: in.Title, Text: in.Text, Add: in.Add, Needs: in.Needs, NoMerge: in.NoMerge, Criteria: in.Criteria, Reason: in.Reason})
 	case "task_move":
 		if strings.TrimSpace(in.Lane) != "" {
 			out, err = f.MoveLane(member, in.ID, in.Lane, factory.HandMove{Seen: in.Seen, Need: in.Need, Sure: in.Sure})
