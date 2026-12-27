@@ -48,6 +48,10 @@ func (f *Factory) goalAfter(it *Item) (goOn, yes, then string) {
 		return "Hand it back to " + to + " as it is?", "Yes hands it back as it is.",
 			"rig-roll then hands the goal's branch back to " + to + ", which " + does + " it; nothing is merged here."
 	}
+	if keptOnly(it) {
+		return "Keep it as it is?", "Yes keeps it as it is, on its branch.",
+			"The goal is not for merging: its work stays on the branch " + it.Branch + ", there is no merge card and nothing is merged."
+	}
 	return "Go on to the merge card as it is?", "Yes asks you to merge it as it is.",
 		"rig-roll then asks the owner whether to merge the goal; the merge is theirs."
 }

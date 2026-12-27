@@ -59,7 +59,7 @@ func (h *Hub) linkByID(id string) (Link, bool) {
 
 // Hand gives tasks of a team, or a new goal that first becomes a task there,
 // to a team it has a "hand" link to, and says where each one is.
-func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (string, error) {
+func (h *Hub) Hand(fromID, team string, ids []string, title, goal string, noMerge ...bool) (string, error) {
 	h.handMu.Lock()
 	defer h.handMu.Unlock()
 	from, why := h.running(fromID)
@@ -112,6 +112,16 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 		if slices.Contains(chain, link.To) {
 			return "", fmt.Errorf("%s came from %s, so it cannot go back there.", id, name)
 		}
+		if len(noMerge) > 0 {
+			if err := from.CanMark(id, noMerge[0]); err != nil {
+				return "", err
+			}
+		}
+	}
+	if len(noMerge) > 0 && goal != "" {
+		if err := from.CanMark("", noMerge[0]); err != nil {
+			return "", err
+		}
 	}
 	newAway := func() factory.Away {
 		a := factory.Away{Key: platform.RandomHex(8), Link: link.ID, Team: link.To, Name: name, Status: factory.AwaySending}
@@ -138,6 +148,11 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 	}
 	var said []string
 	for _, id := range ids {
+		if len(noMerge) > 0 { // it goes along (handSend) and holds here
+			if _, err := from.Mark(from.Named("the Lead"), id, noMerge[0]); err != nil {
+				return "", err
+			}
+		}
 		h.handStep(from, id)
 		a, ok := from.AwayOf(id)
 		switch {
@@ -332,10 +347,13 @@ func (h *Hub) handSend(from *factory.Factory, id string, a factory.Away, trouble
 	if a.Note != "" {
 		text += "\n\nThe owner adds: " + a.Note
 	}
+	if it.NoMerge {
+		text += "\n\nIt is not for merging: they keep it on its branch and never merge it."
+	}
 	text += "\n\nWhat was asked:\n" + req
 	h.tellParents(to.ID) // its first card finds us
 	task, err := to.OpenHanded(text, fmt.Sprintf("From %s %s: %s", fromName, id, title),
-		factory.Origin{Factory: from.ID, FactoryName: fromName, Task: id, Chain: append(chain, from.ID), Project: from.Project, Key: a.Key, Handed: true, Base: base})
+		factory.Origin{Factory: from.ID, FactoryName: fromName, Task: id, Chain: append(chain, from.ID), Project: from.Project, Key: a.Key, Handed: true, Base: base, NoMerge: it.NoMerge})
 	if err != nil {
 		fail(err)
 		return

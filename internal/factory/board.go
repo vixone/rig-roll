@@ -158,6 +158,9 @@ func (f *Factory) boardOwner(it *Item) (string, string) {
 			if it.Ended == EndMerged {
 				return "Merged", ""
 			}
+			if it.Ended == EndKept {
+				return "Not merged", ""
+			}
 			if it.Ended == endOnGoal {
 				return "On the goal's branch", ""
 			}

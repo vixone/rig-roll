@@ -386,7 +386,7 @@ func (f *Factory) HandedRequest(id string) (title, text string) {
 			b.WriteString("\n\nThe owner added later: " + bl.Text)
 		}
 	}
-	return it.Title, b.String()
+	return it.Title, b.String() + f.keptNeeds(it)
 }
 
 // OpenHanded opens the task for work handed to this team, once for its key.
