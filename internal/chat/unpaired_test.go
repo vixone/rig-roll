@@ -47,7 +47,7 @@ func TestAnUnpairedBotSaysHowToPair(t *testing.T) {
 	r.tg.Say(standin.From{Text: "hello", Group: true, Chat: -5})
 	r.tg.Say(standin.From{Text: "123456", Group: true, Chat: -5})
 	r.tg.Press(standin.From{User: 9}, 1, "yes")
-	for i, m := range []standin.From{{Text: "/start", User: 1}, {Text: "how are my rigs?", User: 2}, {Photo: true, User: 3}} {
+	for i, m := range []standin.From{{Text: "/start", User: 1}, {Text: "how are my rigs?", User: 2}, {User: 3}} {
 		r.tg.Say(m)
 		r.answers(i+1, notPaired...)
 		if to := r.tg.Sent()[i].Chat; to != m.User {
@@ -86,18 +86,12 @@ func TestABadCodeIsAnsweredAndARightOneAlwaysPairs(t *testing.T) {
 	bad("/start " + code)
 
 	// Too old.
-	if err := r.b.NewCode(); err != nil {
-		t.Fatal(err)
-	}
-	old := r.b.Status().Code
+	old := r.newCode()
 	r.forward(10 * time.Minute)
 	bad(old)
 
 	// A right code, just after both answers.
-	if err := r.b.NewCode(); err != nil {
-		t.Fatal(err)
-	}
-	code = r.b.Status().Code
+	code = r.newCode()
 	r.tg.Say(standin.From{Text: "hello"})
 	r.answers(n+1, notPaired...)
 	r.tg.Say(standin.From{Text: wrongCode(code)})
@@ -147,9 +141,7 @@ func TestAChatIsAnsweredOnceAMinute(t *testing.T) {
 	// Many chats: rig-roll counts 100 at most, and answers no more than it
 	// counts.
 	r.forward(time.Minute)
-	if err := r.b.NewCode(); err != nil {
-		t.Fatal(err)
-	}
+	r.newCode()
 	for i := range 150 {
 		r.tg.Say(standin.From{Text: "hello", User: int64(i + 1)})
 	}

@@ -10,8 +10,8 @@ package hub
 // to go out, one file each in <home>/far.
 
 import (
+	"cmp"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"rigroll/internal/factory"
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 )
 
@@ -144,15 +145,9 @@ func (h *Hub) loadFar() error {
 		st.Sent = map[string]farSent{}
 	}
 	if st.Hub == "" {
-		st.Hub = randomHex(8) // written with the first link
+		st.Hub = platform.RandomHex(8) // written with the first link
 	}
 	return nil
-}
-
-func randomHex(n int) string {
-	b := make([]byte, n)
-	rand.Read(b)
-	return hex.EncodeToString(b)
 }
 
 // saveFar writes the state. Call with far.mu held.
@@ -165,29 +160,11 @@ func (h *Hub) saveFar() error {
 func (h *Hub) SetFar(c FarCaller) {
 	h.far.caller = c
 	h.far.done.Add(1)
-	go func() {
-		defer h.far.done.Done()
-		t := time.NewTicker(10 * time.Second)
-		defer t.Stop()
-		for {
-			h.farRound()
-			select {
-			case <-h.far.kick:
-			case <-t.C:
-			case <-h.ctx.Done():
-				return
-			}
-		}
-	}()
+	go func() { defer h.far.done.Done(); h.loop(10*time.Second, h.far.kick, h.farRound) }()
 }
 
 // FarKick has waiting work tried now: something happened that may move it.
-func (h *Hub) FarKick() {
-	select {
-	case h.far.kick <- struct{}{}:
-	default:
-	}
-}
+func (h *Hub) FarKick() { poke(h.far.kick) }
 
 // FarServe does one thing another rig-roll, or this one, asks of a team here.
 func (h *Hub) FarServe(team, op string, req FarRequest) (FarAnswer, int, error) {
@@ -214,17 +191,13 @@ func (h *Hub) FarServe(team, op string, req FarRequest) (FarAnswer, int, error) 
 	case "work":
 		name := h.nameOf(team, team)
 		if f == nil {
-			msg := "Could not send this to " + name + ": that factory is missing or could not start."
-			if why != "" {
-				msg += " " + why
-			}
-			return FarAnswer{Refused: msg}, http.StatusOK, nil
+			return FarAnswer{Refused: notRunning(name, why)}, http.StatusOK, nil
 		}
 		if f.Held() {
 			return FarAnswer{Refused: "Not sent to " + name + ". " + factory.HeldSaid(team)}, http.StatusOK, nil
 		}
 		if contains(req.From.Chain, team) {
-			return FarAnswer{Refused: "Not sent to " + name + ": the work came from there."}, http.StatusOK, nil
+			return FarAnswer{Refused: cameFromThere(name)}, http.StatusOK, nil
 		}
 		req.From.Project = ""
 		id, err := f.OpenPassed(req.Key, req.Text, req.Title, req.From, req.Into, req.Files, req.Left)
@@ -256,7 +229,7 @@ func (h *Hub) running(id string) (*factory.Factory, string) {
 	}
 	for _, e := range h.Entries() {
 		if e.ID == id {
-			f, err := h.open(e)
+			f, err := h.open(e, "")
 			if err != nil {
 				return nil, firstLine(err.Error())
 			}
@@ -274,10 +247,13 @@ func (h *Hub) farOp(ctx context.Context, ref, op string, req FarRequest) (FarAns
 		return a, err
 	}
 	var a FarAnswer
-	if h.far.caller == nil || h.far.caller.ServerName(server) == "" {
+	name := ""
+	if h.far.caller != nil {
+		name = h.far.caller.ServerName(server)
+	}
+	if name == "" {
 		return a, errNotConnected
 	}
-	name := h.far.caller.ServerName(server)
 	body, err := json.Marshal(req)
 	if err != nil {
 		return a, err
@@ -333,8 +309,8 @@ func (h *Hub) endName(ref string) string {
 		team = e.Name
 	}
 	h.far.mu.Unlock()
-	if h.far.caller != nil && h.far.caller.ServerName(server) != "" {
-		server = h.far.caller.ServerName(server)
+	if h.far.caller != nil {
+		server = cmp.Or(h.far.caller.ServerName(server), server)
 	}
 	return team + " on " + server
 }
@@ -628,9 +604,9 @@ func mapsEqual(a, b map[string]string) bool {
 
 // farForget stops reading the teams no link reaches any more.
 func (h *Hub) farForget(links []Link) {
-	used, live := map[string]bool{}, map[string]bool{}
+	used := map[string]bool{}
 	for _, l := range links {
-		used[l.From], used[l.To], live[l.ID] = true, true, true
+		used[l.From], used[l.To] = true, true
 	}
 	var gone []string
 	h.far.mu.Lock()
@@ -641,7 +617,7 @@ func (h *Hub) farForget(links []Link) {
 		}
 	}
 	for id := range h.far.st.Since {
-		if _, ok := h.linkByID(id); !live[id] && !ok {
+		if _, ok := h.linkByID(id); !ok {
 			delete(h.far.st.Since, id)
 			delete(h.far.st.Feeds, id)
 			changed = true
@@ -816,9 +792,9 @@ func (h *Hub) farPass(l Link, at farEnd, e factory.Passed, chain []string) error
 	h.far.mu.Lock()
 	me := h.far.st.Hub
 	toHub, toTeam := me, l.To
-	if server, team, far := strings.Cut(l.To, "~"); far {
+	if _, team, far := strings.Cut(l.To, "~"); far {
 		end := h.far.st.Ends[l.To]
-		if end == nil || server == "" {
+		if end == nil {
 			h.far.mu.Unlock()
 			return nil
 		}
@@ -834,7 +810,7 @@ func (h *Hub) farPass(l Link, at farEnd, e factory.Passed, chain []string) error
 		destKey = toHub + ":" + toTeam
 	}
 	if contains(chain, destKey) {
-		h.note(key, it, "Not sent to "+toName+": the work came from there.")
+		h.note(key, it, cameFromThere(toName))
 		return nil
 	}
 	origin := factory.Origin{Factory: l.From, FactoryName: fromName, Task: e.Task, Chain: rebase(chain, me, toHub)}

@@ -39,8 +39,8 @@ const MaxSteps = 30
 // most, for a page that never is), then until two frames are drawn.
 const Settle = `() => new Promise(done => { let quiet; const end = () => { seen.disconnect(); clearTimeout(quiet); clearTimeout(most); requestAnimationFrame(() => requestAnimationFrame(() => done())); }; const wait = () => { clearTimeout(quiet); quiet = setTimeout(end, 250); }; const seen = new MutationObserver(wait); const most = setTimeout(end, 3000); seen.observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); wait(); })`
 
-// Actions are the browser actions a member may use; nothing else runs.
-var Actions = []string{"open", "goto", "snapshot", "click", "fill", "type", "press", "hover", "select", "check", "uncheck", "screenshot", "eval", "resize", "reload", "back", "console", "close", "steps"}
+// actions are the browser actions a member may use; nothing else runs.
+var actions = []string{"open", "goto", "snapshot", "click", "fill", "type", "press", "hover", "select", "check", "uncheck", "screenshot", "eval", "resize", "reload", "back", "console", "close", "steps"}
 
 // Command is the program that drives the browser; a variable for tests.
 var Command = "playwright-cli"
@@ -69,9 +69,9 @@ func Origin(u *url.URL) string {
 	return u.Scheme + "://" + net.JoinHostPort(u.Hostname(), port)
 }
 
-// CheckURL lets a URL through only when it is on this computer and its
+// checkURL lets a URL through only when it is on this computer and its
 // origin is one of allowed (the test hub's, and what the owner added).
-func CheckURL(raw string, allowed []string) error {
+func checkURL(raw string, allowed []string) error {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("%q is not a web address the browser may open; give a full http:// address of the test hub.", raw)
@@ -119,7 +119,7 @@ func Args(session, config, shots string, c Call, allowed []string) ([]string, er
 		if u == "" && c.Action == "open" {
 			u = allowed[0] + "/"
 		}
-		if err := CheckURL(u, allowed); err != nil {
+		if err := checkURL(u, allowed); err != nil {
 			return nil, err
 		}
 		a = append(a, c.Action, u)
@@ -192,7 +192,7 @@ func Args(session, config, shots string, c Call, allowed []string) ([]string, er
 			a = append(a, c.Target)
 		}
 	default:
-		return nil, fmt.Errorf("The browser has no action %q. It has: %s.", c.Action, strings.Join(Actions, ", "))
+		return nil, fmt.Errorf("The browser has no action %q. It has: %s.", c.Action, strings.Join(actions, ", "))
 	}
 	return a, nil
 }

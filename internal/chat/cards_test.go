@@ -394,9 +394,6 @@ func TestTheSwitchTurnsCardsOff(t *testing.T) {
 	if err := r.b.Unpair(); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.b.NewCode(); err != nil {
-		t.Fatal(err)
-	}
-	r.tg.Say(standin.From{Text: r.b.Status().Code})
+	r.tg.Say(standin.From{Text: r.newCode()})
 	waitFor(t, "the card again", func() bool { return r.count("Go on with D-2?") == 2 })
 }

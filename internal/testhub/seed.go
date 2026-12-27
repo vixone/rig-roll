@@ -218,23 +218,15 @@ func (a *seedAPI) say(text string) (string, error) {
 	return out.Item, nil
 }
 
-// seedScalingAt switches Scaling on: the seed tasks run side by side, and a
+// switchScaling switches Scaling on: the seed tasks run side by side, and a
 // new Starter team starts with it off.
-func seedScalingAt(url string) error {
-	a, err := seedAPIAt(url)
-	if err != nil {
-		return err
-	}
+func (a *seedAPI) switchScaling() error {
 	return a.call("PATCH", a.team+"/config", map[string]any{"scaling": true}, nil)
 }
 
-// seedTasksAt gives the test hub at url its seed tasks over the page's API,
-// as the owner would by writing to the Lead.
-func seedTasksAt(url string) error {
-	a, err := seedAPIAt(url)
-	if err != nil {
-		return err
-	}
+// giveTasks gives the test hub its seed tasks over the page's API, as the
+// owner would by writing to the Lead.
+func (a *seedAPI) giveTasks() error {
 	for _, t := range seedTasks {
 		if _, err := a.say(t); err != nil {
 			return err
@@ -311,14 +303,10 @@ func (a *seedAPI) merge(task string) error {
 	return fmt.Errorf("the seed task %s has no open merge card", task)
 }
 
-// seedLanesAt gives the test hub at url the lane seeds and waits until each
+// giveLanes gives the test hub the lane seeds and waits until each
 // is in its lane and the seed tasks wait at their plan cards, so every new
 // test hub starts with the same board.
-func seedLanesAt(url string) error {
-	a, err := seedAPIAt(url)
-	if err != nil {
-		return err
-	}
+func (a *seedAPI) giveLanes() error {
 	until := time.Now().Add(seedTimeout)
 	first, last := laneSeeds[0], laneSeeds[len(laneSeeds)-1]
 	id, err := a.say(first.title)

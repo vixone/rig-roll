@@ -430,9 +430,6 @@ func (m *Member) startWith(own bool) error {
 		load = f.loadOwn(m, dir, args)
 		args = load.add(args)
 	}
-	if f.opt.ExtraArgs != nil {
-		args = append(args, f.opt.ExtraArgs(m.Copy)...)
-	}
 	env := f.memberEnv(m)
 	if drops != nil {
 		// The extension registers none of these.

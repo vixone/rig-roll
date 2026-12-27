@@ -6,7 +6,6 @@ package chat
 // turn starts before the message has its team.
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -236,15 +235,6 @@ type piece struct {
 	Edit    int64    `json:"edit,omitempty"` // rewrites this message instead
 	// File is sent instead, with Text under it (files.go).
 	File *outFile `json:"file,omitempty"`
-}
-
-// UnmarshalJSON also reads the plain text a piece was before.
-func (p *piece) UnmarshalJSON(data []byte) error {
-	if len(data) > 0 && data[0] == '"' {
-		return json.Unmarshal(data, &p.Text)
-	}
-	type plain piece
-	return json.Unmarshal(data, (*plain)(p))
 }
 
 // sentFrom is the team of a message on the phone.

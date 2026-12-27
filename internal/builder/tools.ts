@@ -14,7 +14,7 @@ async function call(tool: string, body: unknown): Promise<string> {
 	});
 	const data: any = await res.json().catch(() => ({}));
 	if (!res.ok) throw new Error(data.error || `rig-roll answered ${res.status}`);
-	return typeof data.result === "string" ? data.result : JSON.stringify(data.result ?? data, null, 2);
+	return data.result;
 }
 
 const text = (s: string) => ({ content: [{ type: "text" as const, text: s }], details: {} });

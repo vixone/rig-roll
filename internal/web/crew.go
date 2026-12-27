@@ -11,11 +11,7 @@ import (
 // one, for the window that makes it. It changes nothing.
 func (s *Server) crewPreview(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Hub.CrewPreview(r.PathValue("id"), r.URL.Query().Get("name"))
-	if err != nil {
-		fail(w, http.StatusNotFound, err)
-		return
-	}
-	reply(w, 200, p)
+	answer(w, http.StatusNotFound, p, err)
 }
 
 // makeCrew makes the crew: a clone, a team on it and the link.

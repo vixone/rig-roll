@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
 
@@ -38,18 +39,9 @@ func (h *Hub) SetGitKey(id string, from GitSource) error {
 			return err
 		}
 		os.Chmod(keys, 0o700)
-		// The file is made readable only by the owner, and takes the old
-		// one's place in one step.
-		tmp, err := os.CreateTemp(dir, ".new-*")
-		if err != nil {
-			return err
-		}
-		defer os.Remove(tmp.Name()) // nothing is there once it has its place
-		_, err = tmp.Write(data)
-		if err = errors.Join(err, tmp.Close()); err != nil {
-			return err
-		}
-		return os.Rename(tmp.Name(), filepath.Join(dir, name))
+		// The file is readable only by the owner, and takes the old one's
+		// place in one step.
+		return store.WriteFile(filepath.Join(dir, name), data)
 	}
 	if err := keep(); err != nil {
 		return fmt.Errorf("The key could not be kept: %v.", err)

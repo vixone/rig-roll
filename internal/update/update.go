@@ -94,7 +94,7 @@ func SourceDir(sourceFile string) string {
 	if sourceFile == "" || !filepath.IsAbs(sourceFile) {
 		return ""
 	}
-	if dir := filepath.Dir(sourceFile); isRigRoll(dir) {
+	if dir := filepath.Dir(sourceFile); IsRigRoll(dir) {
 		return dir
 	}
 	return ""
@@ -116,13 +116,18 @@ func SourceFrom(dir, sourceFile string) string {
 // ImageUpdate is how rig-roll is updated in its Docker image.
 const ImageUpdate = "git pull, then docker compose up --build"
 
-func isRigRoll(dir string) bool {
+// IsRigRoll says whether a folder is a checkout of rig-roll.
+func IsRigRoll(dir string) bool {
 	b, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 	if err != nil {
 		return false
 	}
-	first, _, _ := strings.Cut(string(b), "\n")
-	return strings.TrimSpace(first) == "module rigroll"
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.TrimSpace(l) == "module rigroll" {
+			return true
+		}
+	}
+	return false
 }
 
 // State is idle, building, waiting, failed or restarting.
@@ -150,7 +155,7 @@ func (u *Updater) Status() Status {
 		st.Error = "rig-roll does not know where its source is. Build it once by hand from its checkout: go build -o " + u.Exe + " ."
 		return st
 	}
-	if !isRigRoll(u.Source) {
+	if !IsRigRoll(u.Source) {
 		st.Error = "rig-roll's checkout is no longer at " + u.Source + "."
 		return st
 	}
@@ -182,7 +187,7 @@ var ErrBusy = errors.New("rig-roll is already being built.")
 // running binary as <exe>.prev, puts the new one in its place and restarts;
 // on failure nothing is replaced and Status carries the output.
 func (u *Updater) Rebuild() error {
-	if u.Source == "" || !isRigRoll(u.Source) {
+	if u.Source == "" || !IsRigRoll(u.Source) {
 		return errors.New(u.Status().Error)
 	}
 	goBin, err := exec.LookPath("go")

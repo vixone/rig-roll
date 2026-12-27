@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"rigroll/internal/factory"
 	"rigroll/internal/pirun/pitest"
@@ -88,7 +87,6 @@ func twoComputers(t *testing.T, rules ...pitest.Rule) *farPair {
 		pitest.Rule{Match: "Write a short report", Reply: "Report: see `research/notes.md`, and .env and /etc/hosts."},
 	)
 	laptop, la, lb := twoFactories(t, false, rules...)
-	pitest.Use(t, rules...)
 	server, _ := newHub(t)
 	for _, name := range []string{"A", "B"} {
 		dir := defined(t, false)
@@ -242,7 +240,7 @@ func TestLaptopWorkReachesTheServerOnce(t *testing.T) {
 		t.Fatalf("sent twice (%d replies lost)", p.w.lost)
 	}
 	got := item(t, p.sb, "T-1")
-	if o := got.Origin; o == nil || o.FactoryName != "A on the owner's computer" || !strings.Contains(got.Blocks[0].Text, "what was found") && !strings.Contains(got.Blocks[0].Text, "notes.md") {
+	if o := got.Origin; o == nil || o.FactoryName != "A on the owner's computer" || !strings.Contains(got.Blocks[0].Text, "notes.md") {
 		t.Fatalf("the server's task: %+v\n%s", got.Origin, got.Blocks[0].Text)
 	}
 }
@@ -420,7 +418,6 @@ func TestALyingServer(t *testing.T) {
 		}
 	})
 	p.wait("the task", func() bool { _, ok := p.lb.Item("T-1"); return ok })
-	time.Sleep(100 * time.Millisecond)
 	p.rounds()
 	got := item(t, p.lb, "T-1")
 	dir := filepath.Join(p.lb.Project, ".rig-roll", "passed", "in", got.Origin.Key)

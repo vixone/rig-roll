@@ -59,11 +59,7 @@ func (s *Server) saveTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := s.Hub.SaveTeam(in.ID, in.File, in.Move)
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, out)
+	answer(w, http.StatusConflict, out, err)
 }
 
 func (s *Server) restoreTeam(w http.ResponseWriter, r *http.Request) {
@@ -75,11 +71,7 @@ func (s *Server) restoreTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := s.Hub.RestoreTeam(in.File, in.Project, in.Go)
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, out)
+	answer(w, http.StatusConflict, out, err)
 }
 
 func (s *Server) releaseTeam(w http.ResponseWriter, r *http.Request) {
@@ -87,9 +79,5 @@ func (s *Server) releaseTeam(w http.ResponseWriter, r *http.Request) {
 	if !s.ownCommand(w, r, "release a team") || !read(w, r, &in) {
 		return
 	}
-	if err := s.Hub.Release(in.ID); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusConflict, map[string]string{}, s.Hub.Release(in.ID))
 }

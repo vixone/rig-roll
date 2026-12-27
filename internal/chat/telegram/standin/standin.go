@@ -57,7 +57,6 @@ type From struct {
 	User  int64  `json:"user"`
 	Chat  int64  `json:"chat"`
 	Group bool   `json:"group"`
-	Photo bool   `json:"photo"` // a message with no text
 	// Kind makes a message with a file: photo, document, video, voice,
 	// animation, sticker, audio or video_note. File is what it holds, Size
 	// what it says it holds (0: that of File), Mime what a document says it
@@ -122,8 +121,6 @@ func (s *Server) Say(f From) int64 {
 	switch {
 	case f.Kind != "":
 		s.attach(m, f)
-	case f.Photo:
-		m["photo"] = []any{}
 	default:
 		m["text"] = f.Text
 	}

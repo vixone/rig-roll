@@ -14,23 +14,20 @@ import (
 )
 
 func (s *Server) scheduleRoutes(m *http.ServeMux) {
-	m.HandleFunc("GET /api/f/{id}/schedules", s.schedules)
-	m.HandleFunc("POST /api/f/{id}/schedules", s.addSchedule)
-	m.HandleFunc("PATCH /api/f/{id}/schedules/{sid}", s.changeSchedule)
-	m.HandleFunc("DELETE /api/f/{id}/schedules/{sid}", s.removeSchedule)
-	m.HandleFunc("POST /api/f/{id}/schedules/{sid}/run", s.runSchedule)
+	m.HandleFunc("GET /api/f/{id}/schedules", s.onTeam(s.schedules))
+	m.HandleFunc("POST /api/f/{id}/schedules", s.onTeam(s.addSchedule))
+	m.HandleFunc("PATCH /api/f/{id}/schedules/{sid}", s.onTeam(s.changeSchedule))
+	m.HandleFunc("DELETE /api/f/{id}/schedules/{sid}", s.onTeam(s.removeSchedule))
+	m.HandleFunc("POST /api/f/{id}/schedules/{sid}/run", s.onTeam(s.runSchedule))
 }
 
-func (s *Server) schedules(w http.ResponseWriter, r *http.Request) {
-	if f := s.fac(w, r); f != nil {
-		reply(w, 200, map[string]any{"schedules": f.Schedules(), "paired": s.paired()})
-	}
+func (s *Server) schedules(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	reply(w, 200, map[string]any{"schedules": f.Schedules(), "paired": s.paired()})
 }
 
-func (s *Server) addSchedule(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
+func (s *Server) addSchedule(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in factory.ScheduleChange
-	if f == nil || !read(w, r, &in) {
+	if !read(w, r, &in) {
 		return
 	}
 	if err := s.maySend(in.Send); err != nil {
@@ -38,17 +35,12 @@ func (s *Server) addSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := f.AddSchedule(in)
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, v)
+	answer(w, http.StatusBadRequest, v, err)
 }
 
-func (s *Server) changeSchedule(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
+func (s *Server) changeSchedule(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in factory.ScheduleChange
-	if f == nil || !read(w, r, &in) {
+	if !read(w, r, &in) {
 		return
 	}
 	if err := s.maySend(in.Send); err != nil {
@@ -56,36 +48,16 @@ func (s *Server) changeSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := f.ChangeSchedule(r.PathValue("sid"), in)
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, v)
+	answer(w, http.StatusBadRequest, v, err)
 }
 
-func (s *Server) removeSchedule(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	if err := f.RemoveSchedule(r.PathValue("sid")); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+func (s *Server) removeSchedule(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	answer(w, http.StatusConflict, map[string]string{}, f.RemoveSchedule(r.PathValue("sid")))
 }
 
-func (s *Server) runSchedule(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) runSchedule(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	id, err := f.RunSchedule(r.PathValue("sid"))
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{"item": id})
+	answer(w, http.StatusConflict, map[string]string{"item": id}, err)
 }
 
 // paired says whether this rig-roll has a phone to send a result to.

@@ -164,7 +164,7 @@ func TestALinkNeedsAPrompt(t *testing.T) {
 			t.Fatalf("prompt %q: %v", p, err)
 		}
 	}
-	if _, err := h.AddLink("a", "b", strings.Repeat("x", MaxLinkPrompt+1), true); err == nil {
+	if _, err := h.AddLink("a", "b", strings.Repeat("x", maxLinkPrompt+1), true); err == nil {
 		t.Fatal("a prompt past the limit was taken")
 	}
 	if len(h.Links()) != 0 {
