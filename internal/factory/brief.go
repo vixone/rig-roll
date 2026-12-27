@@ -73,13 +73,6 @@ TITLE: <title>`,
 		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), f.criteriaAsk(), nothingAsk(it), titleAsk(it.Title))
 }
 
-// askLeadBrief asks the Lead for a task's criteria when no size turn is
-// asked.
-func (f *Factory) askLeadBrief(task, prompt string, images []Image) (string, error) {
-	text, _, err := f.leadTurn(task, "brief", prompt, images, false)
-	return text, err
-}
-
 var (
 	criteriaHead = regexp.MustCompile(`(?im)^[\s*#_]*CRITERIA[*_]*:`)
 	criterionRow = regexp.MustCompile(`^\s*(?:\d+[.)]|[-*])\s+(.+)$`)

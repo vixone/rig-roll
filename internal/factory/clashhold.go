@@ -28,10 +28,9 @@ import (
 
 // clashHold is how long a clashed task holds others back; clashNow is the
 // clock of that.
-var (
-	clashHold = 60 * time.Minute
-	clashNow  = time.Now
-)
+const clashHold = 60 * time.Minute
+
+var clashNow = time.Now
 
 // clashed notes that the task went back to its Builder for a clash. A later
 // clash keeps its place and does not start the time again, unless a review

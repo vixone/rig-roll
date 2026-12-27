@@ -471,7 +471,7 @@ func times(n int) string {
 // takeMember reserved for the task in the stage's role (side.go), which
 // stays the task's for every try. Giving a try to another copy of the role
 // is a change here and in takeMember only. Call with f.mu held.
-func (f *Factory) memberFor(it *Item, stage *ofs.Stage, try int) *Member {
+func (f *Factory) memberFor(it *Item, stage *ofs.Stage) *Member {
 	if it.Run != nil && stage.Worker != f.def.Foreman {
 		if m := f.copyNamed(it.Run.Members[stage.Worker]); m != nil && m.Name == stage.Worker && f.busy[m.Copy] == it.ID {
 			return m
@@ -503,7 +503,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 	tries := stageTries()
 	run := it.Run
 	for try := 1; ; try++ {
-		m = f.memberFor(it, stage, try)
+		m = f.memberFor(it, stage)
 		work := ""
 		if f.git {
 			work = it.Work
@@ -1221,7 +1221,7 @@ func (f *Factory) step(id string) (bool, error) {
 		var route, reply string
 		var err error
 		if brief {
-			reply, err = f.askLeadBrief(it.ID, prompt, f.leadImages(r.Images))
+			reply, _, err = f.leadTurn(it.ID, "brief", prompt, f.leadImages(r.Images), false)
 		} else {
 			route, reply, err = f.askLeadSize(it.ID, prompt, f.leadImages(r.Images))
 		}
@@ -1732,10 +1732,6 @@ func branchLine(it *Item, f *Factory) string {
 		return " The team works in the project folder itself: it is not a git repository."
 	}
 	return " The work goes on the branch " + it.Branch + " in " + f.workOf(it) + "."
-}
-
-func stageTitle(s *ofs.Stage, it *Item) string {
-	return fmt.Sprintf("%s for %s", Title(s.Name), it.Title)
 }
 
 func conditional(edges []ofs.Edge) bool {

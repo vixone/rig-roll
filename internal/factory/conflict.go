@@ -255,7 +255,7 @@ func workTitle(s *ofs.Stage, it *Item) string {
 		}
 		return "Fix the merge conflict for " + it.Title
 	}
-	return stageTitle(s, it)
+	return fmt.Sprintf("%s for %s", Title(s.Name), it.Title)
 }
 
 // conflictPrompt is the Builder's brief for a merge conflict. The caller

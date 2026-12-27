@@ -1051,7 +1051,7 @@ func (f *Factory) Since(seq int64) []Event { return f.log.since(seq) }
 // Subscribe returns a channel that is signalled when events are added.
 func (f *Factory) Subscribe() (chan struct{}, func()) { return f.log.bell.Subscribe() }
 
-func (f *Factory) emit(e Event) Event { return f.log.add(e) }
+func (f *Factory) emit(e Event) { f.log.add(e) }
 
 // loadEvents reads the last 2,000 events of every member so the live
 // session pane has its history after a restart.

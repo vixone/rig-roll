@@ -13,7 +13,7 @@ import (
 
 // stepsTimeout is the time one steps call has, under the 5 minutes the
 // member's Pi waits for an answer.
-var stepsTimeout = 4 * time.Minute
+const stepsTimeout = 4 * time.Minute
 
 // stepsMost is how much of what eval, snapshot and console gave back one
 // answer holds; a variable for tests.
