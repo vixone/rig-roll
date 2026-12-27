@@ -27,7 +27,7 @@ async function api() { return { makers: [], seats: [], web }; }
 	if got, want := node(t, js), "true|true|false"; got != want {
 		t.Fatalf("got %s, want %s", got, want)
 	}
-	if want := "zone: Intl.DateTimeFormat().resolvedOptions().timeZone"; !strings.Contains(src, want) {
+	if want := "zone: browserZone()"; !strings.Contains(src, want) {
 		t.Errorf("the page lacks %q", want)
 	}
 }

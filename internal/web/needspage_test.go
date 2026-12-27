@@ -12,7 +12,7 @@ import (
 // refusal keeps the form and its words. A title-only edit sends no needs.
 func TestTheEditFormHasNeeds(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + fn(t, src, "canEditTask") + fn(t, src, "editItem") + fn(t, src, "needIds") + fn(t, src, "saveEdit") + fn(t, src, "editForm") + `
+	js := treeJS + fn(t, src, "facPath") + fn(t, src, "canEditTask") + fn(t, src, "editItem") + fn(t, src, "needIds") + fn(t, src, "saveEdit") + fn(t, src, "editForm") + `
 const it = { id: 'T-3', kind: 'conversation', state: 'open', title: 'Waits', lane: 'blocked', needs: ['T-1', 'T-2'], run: { step: 'start', paused: 'blocked', request: 'Do it' } };
 const S = { fid: 'f', edit: null, items: { 'T-3': it }, fac: { items: [] } };
 const calls = [], toasts = []; let refuse = '';

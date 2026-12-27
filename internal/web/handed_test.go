@@ -22,7 +22,8 @@ console.log(JSON.stringify([
 // the longer words of a link that hands work over.
 func TestTheNewLinkWindowFitsANarrowScreen(t *testing.T) {
 	js := fn(t, pageScript(t), "viewTag")
-	if !strings.Contains(js, "width: min(340px, calc(100vw / var(--scale) - 16px)); max-height: calc(100vh / var(--scale) - 16px); overflow: auto") {
+	box := fn(t, pageScript(t), "popStyle")
+	if !strings.Contains(js, "style: popStyle(340, at)") || !strings.Contains(box, "width: min(' + w + 'px, calc(100vw / var(--scale) - 16px)); max-height: calc(100vh / var(--scale) - 16px); overflow: auto") {
 		t.Fatal("the window of a new link can be larger than the screen")
 	}
 	if !strings.Contains(js, "popAt(end.x, end.y, 340, 470,") {

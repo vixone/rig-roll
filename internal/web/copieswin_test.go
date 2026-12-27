@@ -15,7 +15,7 @@ func copiesJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	js := treeJS
-	for _, name := range []string{"isOff", "offText", "scaleMost", "scaleStatus", "scaleBase", "draftChanged", "scaleDraftOf", "scaleChecks", "scaleBody", "scaleBad", "saveScale", "undoScale", "copyBoxes", "scaleEditor", "scaleChoice", "stepTo", "stepEnds", "numField"} {
+	for _, name := range []string{"isOff", "offText", "scaleMost", "scaleStatus", "scaleBase", "draftChanged", "scaleDraftOf", "scaleChecks", "scaleBody", "scaleBad", "saveScale", "undoScale", "copyBoxes", "scaleEditor", "scaleChoice", "stepTo", "stepEnds", "numField", "facPath", "flashSaved"} {
 		js += fn(t, src, name)
 	}
 	return js + `

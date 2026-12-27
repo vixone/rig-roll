@@ -19,7 +19,7 @@ func navKeysJS(t *testing.T) string {
 	js := treeJS + strings.Replace(viewsJS(t, src), viewStubs, "\nconst itemsOf = (m) => (S.fac && S.fac.items || []).filter((x) => x.member === m);\n", 1)
 	for _, name := range []string{"keyRows", "viewKeys", "navKey", "openNextWaiting", "teamStep", "swKey", "swPick",
 		"homeAll", "hubFactory", "hubLead", "serverOf", "teamSwitched", "forgetTeam", "readAddress", "enter", "openFactory", "openItem", "showColumns",
-		"pickMember", "loadFactory", "members", "lead", "anTeam", "loadFailed", "waitsOnYou", "theLead", "slOf"} {
+		"pickMember", "loadFactory", "members", "lead", "anTeam", "loadFailed", "waitsOnYou", "theLead", "slOf", "facPath", "closeButton", "showItem"} {
 		js += fn(t, src, name)
 	}
 	return js + `

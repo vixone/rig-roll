@@ -121,7 +121,7 @@ func flowJS(t *testing.T) string {
 	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (AN_CATS|AN_MARKS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
 	for _, name := range []string{"money", "dur", "shortModel", "loadFlow", "flowTime", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam", "loadFailed",
 		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatSlot", "anSeatFill", "anSeatName", "anConvName", "anKV", "anStep",
-		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anOver", "anHints", "anConvs", "anSeat"} {
+		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anOver", "anHints", "anConvs", "anSeat", "facPath"} {
 		js += fn(t, src, name)
 	}
 	if !strings.Contains(src, "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];") {
@@ -148,7 +148,7 @@ const document = { documentElement: {}, getElementById() { return null; }, hidde
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
 	js := flowJS(t) + `
-const S = { flowPeriod: 'all', fid: 'f', flow: null };
+const S = { flowPeriod: 'all', fid: 'f', flow: null, fac: { retroEvery: 20 } };
 anTeam();
 const lane = (lane, name, x) => Object.assign({ lane, name, now: 0, median: 0, under90: 0, total: 0 }, x);
 S.flow = { fid: 'f', period: '7d', a: { spend: 512.5, requests: 1234, perMerged: 12.5, cached: 0.93, read: 3, total: 9, hourly: false,

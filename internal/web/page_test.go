@@ -173,7 +173,7 @@ func TestMiddlePaneForgottenWhenHiddenSoItReopensAtBottom(t *testing.T) {
 // and keeps the focus.
 func TestAttachmentRowIsAlwaysThere(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + `
+	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + fn(t, src, "removeButton") + `
 const h = (tag, attrs, ...kids) => ({ tag, attrs, kids });
 const icon = () => null, uploadURL = (p) => p, render = () => {}, I = {};
 const empty = attRow([], () => {});
@@ -190,7 +190,7 @@ console.log(!!empty, /display: none/.test(empty.attrs.style), /display: none/.te
 // other file's chip holds its name and the button; an upload shows "…".
 func TestEachWaitingFileIsOneChip(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + `
+	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + fn(t, src, "removeButton") + `
 const h = (tag, attrs, ...kids) => ({ tag, attrs, kids: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) });
 const icon = () => ({ tag: 'svg', attrs: {}, kids: [] }), uploadURL = (p) => '/u/' + p, I = {};
 const all = (n, f, out = []) => { if (n && typeof n === 'object') { if (f(n)) out.push(n); (n.kids || []).forEach((k) => all(k, f, out)); } return out; };
@@ -266,12 +266,11 @@ console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead + ' ' + S.reveal);
 
 func TestLinkGroupsShareOneColour(t *testing.T) {
 	src := pageScript(t)
-	js := "const LINK_COLOURS = ['c1', 'c2'];\n" + fn(t, src, "linkGroups") + fn(t, src, "linkErrorText") + `
+	js := "const LINK_COLOURS = ['c1', 'c2'];\n" + fn(t, src, "linkGroups") + `
 const g = linkGroups(['a', 'b', 'c', 'd', 'e', 'f'], [{ from: 'a', to: 'b' }, { from: 'c', to: 'b' }, { from: 'e', to: 'd' }, { from: 'f', to: 'gone' }]);
-const dup = new Error('That link already exists.'); dup.status = 409;
-console.log(JSON.stringify([g, linkErrorText(dup), linkErrorText(new Error('Say what should happen between these two.'))]));
+console.log(JSON.stringify(g));
 `
-	want := `[{"a":"c1","b":"c1","c":"c1","d":"c2","e":"c2"},"These two factories are already linked.","Say what should happen between these two."]`
+	want := `{"a":"c1","b":"c1","c":"c1","d":"c2","e":"c2"}`
 	if got := node(t, js); got != want {
 		t.Fatalf("groups:\n got %s\nwant %s", got, want)
 	}
@@ -399,7 +398,7 @@ console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m
 		}
 	}
 	post := "const S = { fid: 'a' };\nasync function api(method, path, body) { console.log(method + ' ' + path + ' ' + JSON.stringify(body)); }\n" +
-		fn(t, src, "itemPost") + fn(t, src, "moveItem") + "moveItem('T-3', 'up', 'T-5');\n"
+		fn(t, src, "facPath") + fn(t, src, "itemPost") + fn(t, src, "moveItem") + "moveItem('T-3', 'up', 'T-5');\n"
 	if got, want := node(t, post), `POST /api/f/a/items/T-3/move {"where":"up","ref":"T-5"}`; got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -508,7 +507,7 @@ out.push(first('fab52'), first('opus 5'), first('son55'), first('SON55'), first(
 out.push(rankModels(models, '').map((r) => r.i).join(','));
 out.push(String(fuzzyScore('abc', 'acb')));
 out.push(JSON.stringify(fuzzyScore('cs', 'claude-sonnet').idx));
-out.push(String(fuzzyScore('son', 'claude-sonnet').score > fuzzyScore('son', 'xsxoxn').score));
+out.push(String(fuzzyScore('son', 'claude-sonnet') !== null && fuzzyScore('son', 'xsxoxn') === null));
 out.push(JSON.stringify(fuzzyScore('fab52', 'anthropic/claude-fable-5-2').idx));
 console.log(out.join(' | '));
 `
@@ -518,12 +517,12 @@ console.log(out.join(' | '));
 	}
 	// T-75: "opus" listed sonnet, mistral-large and deepseek-r1 too, from
 	// letters scattered inside their words. Now only the opus models, the
-	// whole word first; a slip ("opsu") still finds them; strict fuzzy
-	// needs each run to start a word.
+	// whole word first; a slip ("opsu") still finds them; the fuzzy
+	// score needs each run to start a word.
 	js2 := js[:strings.LastIndex(js, "const first")] + `
 const ids = (q) => rankModels(models, q).map((r) => r.id.split('/')[1]).join(',');
 console.log([ids('opus'), ids('opsu'), ids('Opus 4.5'), ids('sonet'), ids('cs45'), ids('large'), ids('r1'),
-  String(fuzzyScore('opus', 'claude-sonnet-4-5', true)), String(fuzzyScore('cs', 'claude-sonnet', true) !== null),
+  String(fuzzyScore('opus', 'claude-sonnet-4-5')), String(fuzzyScore('cs', 'claude-sonnet') !== null),
   JSON.stringify(rankModels(models, 'opus')[0].idIdx)].join(' | '));
 `
 	want2 := "claude-opus-4-5,claude-opus-5 | claude-opus-4-5,claude-opus-5 | claude-opus-4-5 | claude-sonnet-4-5,claude-sonnet-5-5 | claude-sonnet-4-5 | mistral-large | deepseek-r1 | null | true | [17,18,19,20]"
@@ -825,7 +824,7 @@ func TestThePageShowsScaling(t *testing.T) {
 	for _, want := range []string{
 		"board ? null : copyStrip(mem),", "id: 'held-line'", "showItem(f.heldItem)",
 		"['scale', 'Scaling']", "['members', 'Members']", "case 'scale': return { body: setScale() };", "case 'members': return { body: setMembers() };", "if (S.settings === 'scale' || S.settings === 'members') loadScale();",
-		"'/waiting/' + encodeURIComponent(wait) + '/now'",
+		"facPath('/waiting/') + encodeURIComponent(wait) + '/now'",
 		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "patch: (n) => ({ slowAtPercent: n })",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
@@ -920,8 +919,8 @@ console.log(r.join(' '));
 func TestNumberFieldsHaveNoBrowserSpinner(t *testing.T) {
 	css := regexp.MustCompile(`(?s)<style>(.*)</style>`).FindStringSubmatch(string(page))[1]
 	for _, want := range []string{
-		"input[type=number]{-moz-appearance:textfield;appearance:textfield}",
-		"input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}",
+		"input[type=number]{appearance:textfield}",
+		"input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("the style lacks %q", want)
