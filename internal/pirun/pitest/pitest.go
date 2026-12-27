@@ -34,6 +34,10 @@ func Main(m *testing.M) {
 		fake.Main(os.Args[2:])
 		os.Exit(0)
 	}
+	if len(os.Args) > 2 && os.Args[1] == watchArg {
+		watch(os.Args[2])
+		os.Exit(0)
+	}
 	exe, err := os.Executable()
 	if err == nil && strings.ContainsAny(exe, " \t") {
 		err = fmt.Errorf("the test program's path %q has a space: RIGROLL_PI cannot name it", exe)
@@ -51,7 +55,10 @@ func Main(m *testing.M) {
 		// tests: what Main sets is in its environment already.
 		os.Exit(m.Run())
 	}
-	dir, err := os.MkdirTemp("", "rigroll-test-")
+	if !flag.Parsed() {
+		flag.Parse()
+	}
+	dir, end, err := startRun(exe)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -66,9 +73,6 @@ func Main(m *testing.M) {
 	// Saves skip the flush to disk in tests: see store.NoSyncEnv. The copies
 	// started below and any hub a test starts inherit it.
 	os.Setenv(noSyncEnv, "1")
-	if !flag.Parsed() {
-		flag.Parse()
-	}
 	usualLimit()
 	code, split := runSplit(over)
 	if !split {
@@ -76,7 +80,7 @@ func Main(m *testing.M) {
 		// copy that runs at once, under the place taken here.
 		code = runSolo(m)
 	}
-	os.RemoveAll(dir)
+	end()
 	os.Exit(code)
 }
 

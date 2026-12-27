@@ -113,9 +113,26 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 /* A short desktop window with notices: the list stays low, the chat's feed
    gives way and a long message scrolls in its box, so Send stays above the strip. */
 @media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
+/* The page fills the window, down to 600px of it (480px drawn a quarter
+   larger). Below 1126px with no notices it stays 800px high, as before. */
+.root{min-height:480px}
+@media (max-width: 1125px){.root:not(:has(>.notices)){min-height:640px}}
 /* Beside the Board the feed gives way down to nothing, so the box stays in its
    panel at any height. Where the page flows it keeps its 160px. */
 @media (min-width: 1126px){#board-panel [id=feed]{min-height:0 !important}}
+/* A low desktop window (under 800px): the chat's feed gives way, a long draft
+   scrolls in a low box and the Board's panel closes up, so nothing runs under
+   the bottom bar. */
+@media (min-width: 1126px) and (max-height: 799px){
+[id=feed]{min-height:0 !important}
+#tell,#say{max-height:max(44px, calc(50vh / var(--scale) - 180px)) !important;overflow-y:auto !important}
+#board-panel .panel-row{padding-block:4px !important}
+#board-panel [data-row=task]>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#board-panel [id=feed]{padding-block:4px !important}
+#board-panel .pane>div:last-child{padding-bottom:8px !important}
+#board-panel #say{padding-block:6px 0}
+#board-panel .cbox-foot{padding-block:2px 6px}
+}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
@@ -142,6 +159,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .shell.alone>.lbar{display:none}
 /* The thin bar: a square for each team, which alone scroll, then the views. */
 .lbar{flex:0 0 68px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0 8px;background:var(--side);border-right:1px solid var(--line)}
+@media (min-width: 1126px){.lbar{overflow:hidden auto;scrollbar-width:none}} /* a very low window: its buttons scroll */
 .lbar-teams{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;gap:6px;padding:3px 4px;overflow:hidden auto;scrollbar-width:none}
 .team{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--line2);border-radius:10px;background:transparent;font-size:12px;font-weight:600;color:var(--soft)}
 .team:hover{border-color:var(--edge2);color:var(--ink)}
@@ -4481,7 +4499,7 @@ function boardView(mem, lk) {
       // Two rows, then the chat (T-112): the task, and the copy on it.
       h('div', { class: 'panel-row', 'data-row': 'task', style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line)' },
         h('span', { class: 'mono quiet', style: 'flex: 0 0 auto; padding-top: 7px' }, S.boardOpen),
-        h('span', { style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
+        h('span', { title: panelTask() ? panelTask().title : '', style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
         h('button', { class: 'gbtn small', id: 'panel-open', type: 'button', title: 'Open ' + S.boardOpen + ' in Tasks', onclick: () => openItem(lead(), S.boardOpen) }, 'Open'),
         closeButton(closeBoardChat, { id: 'board-close', 'aria-label': 'Close the chat' })),
       panelWho(mem, now),
@@ -8267,8 +8285,7 @@ function draw() {
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
   const notices = viewNotices(), follow = footFollows();
-  // Drawn a quarter larger, 640px is 800 of the window: less with notices, so the strip stays in sight.
-  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); min-height: ' + (notices ? '480px' : '640px') + '; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
+  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
     S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
