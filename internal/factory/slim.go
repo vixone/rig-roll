@@ -72,8 +72,9 @@ type slimState struct {
 	Cuts  []promptCut    `json:"cuts,omitempty"`
 	Sizes map[string]int `json:"sizes,omitempty"`
 	// CardDone is the last card written, for a Yes that a restart kept from
-	// being recorded.
+	// being recorded, and CardSaid what to answer it when a write failed.
 	CardDone string `json:"cardDone,omitempty"`
+	CardSaid string `json:"cardSaid,omitempty"`
 }
 
 // cutsCard is the Action of the card, and its Args a slimPlan with the cuts.
@@ -634,12 +635,20 @@ func (f *Factory) memberCuts(role string, raw json.RawMessage, sums map[string]s
 		}
 		out = append(out, c)
 	}
+	var back []int // in last
 	for _, id := range in.Back {
 		id = strings.ToUpper(strings.TrimSpace(id))
 		k := slices.IndexFunc(last, func(c promptCut) bool { return c.ID == id && c.Role == role && c.Done })
 		if k < 0 {
 			return nil, fmt.Errorf("%q is no cut of the last retro that was made for it", ClipRunes(id, 40))
 		}
+		back = append(back, k)
+	}
+	// Undone newest first, whatever order the answer lists them: each then
+	// finds the line it stood after, and the lines keep their order.
+	slices.Sort(back)
+	slices.Reverse(back)
+	for _, k := range back {
 		c := last[k]
 		b := promptCut{Role: role, Section: c.Section, Old: c.New, New: c.Old, After: c.After, Tool: c.Tool, Skill: c.Skill, On: !c.On && c.Section == "", Back: c.ID, Why: "put back " + c.ID}
 		if b.Section != "" {
@@ -989,7 +998,10 @@ func (f *Factory) applySlim() (said string, ended bool) {
 		}
 	}
 	if p.Card != "" {
-		r.CardDone = p.Card
+		r.CardDone, r.CardSaid = p.Card, ""
+		if len(failed) > 0 {
+			r.CardSaid = said
+		}
 	} else if len(failed) > 0 && r.Clean != nil {
 		r.Clean.Prompts = "Not made: " + ClipRunes(oneLine(strings.Join(lines, " ")), 600)
 	}
@@ -1003,10 +1015,10 @@ func (f *Factory) applySlim() (said string, ended bool) {
 func (f *Factory) slimDo(card string, asked slimPlan, answer, reason string) (string, error) {
 	const done = "Written as the card shows. Each member has it from its next fresh session."
 	f.mu.Lock()
-	written := f.st.Retro.CardDone == card
+	written, said := f.st.Retro.CardDone == card, f.st.Retro.CardSaid
 	f.mu.Unlock()
 	if written {
-		return done, nil // a restart came between the writing and the record
+		return cmp.Or(said, done), nil // a restart came between the writing and the record
 	}
 	if answer != "yes" {
 		why := "The owner gave no reason."

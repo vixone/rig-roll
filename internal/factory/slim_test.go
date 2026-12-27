@@ -445,6 +445,67 @@ func TestAPromptCutIsPutBack(t *testing.T) {
 	}
 }
 
+// Lines cut next to each other come back in their order, whatever order the
+// answer names them.
+func TestCutsPutBackTogetherKeepTheLinesOrder(t *testing.T) {
+	const a, b, c, d = "- First step.", "- Second step.", "- Third step.", "- Fourth step."
+	for name, cuts := range map[string][2]string{
+		"the one below next":   {b, c},
+		"the one above next":   {b, a},
+		"the two from the top": {a, b},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := slimProject(t)
+			body := "---\nworkerRole: implement\n---\n## Role\n\nYou are builder.\n\n## What it does\n\n" + strings.Join([]string{a, b, c, d}, "\n") + "\n"
+			if err := os.WriteFile(filepath.Join(DefDir(dir), "workers", "builder", "worker.md"), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			pitest.Use(t,
+				pitest.Rule{Match: "Retro 2.", Reply: slimReply(`{"builder": {"back": ["K-1-1", "K-1-2"]}}`)},
+				pitest.Rule{Match: retroMatch, Reply: slimReply(builderCuts(cut("does", cuts[0], ""), cut("does", cuts[1], "")))})
+			f := open(t, dir)
+			before := ParseSections(prompt(t, f, "builder"))["does"]
+			f.RetroNow()
+			slimmed(t, f, 1)
+			if _, err := f.RetroNow(); err != nil {
+				t.Fatal(err)
+			}
+			e := slimmed(t, f, 2)
+			if got := ParseSections(prompt(t, f, "builder"))["does"]; got != before {
+				t.Errorf("got %q, want %q, entry %q", got, before, e.Why)
+			}
+		})
+	}
+}
+
+// A Yes that a restart kept from being recorded still says what was not
+// written.
+func TestAFailedCardWriteIsSaidAfterARestart(t *testing.T) {
+	dir := slimProject(t)
+	pitest.Use(t, pitest.Rule{Match: retroMatch, Reply: slimReply(builderCuts(cut("rules", rule1, "")))})
+	f := open(t, dir)
+	f.RetroNow()
+	slimmed(t, f, 1)
+	d := cutsDecision(t, f)
+	if err := os.WriteFile(filepath.Join(f.dir, "backups"), []byte("in the way"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cleanCut = func(s string) bool { return s == "prompts say" }
+	t.Cleanup(func() { cleanCut = nil })
+	if err := f.Answer(d.ID, "yes", ""); err == nil {
+		t.Fatal("the Yes was recorded")
+	}
+	f.Close()
+	cleanCut = nil
+	g := heldOpen(t, dir)
+	if err := g.Answer(d.ID, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := decisionNow(g, d.ID).Result; !strings.Contains(got, "nothing changed, because") || strings.Contains(got, "Written as the card shows") {
+		t.Errorf("result %q", got)
+	}
+}
+
 func TestAnAgentAloneGetsEveryCutOnTheCard(t *testing.T) {
 	dir := soloTeam(t, "")
 	path := filepath.Join(DefDir(dir), "workers", "solo", "worker.md")
