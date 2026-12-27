@@ -39,7 +39,7 @@ const sent = () => calls.filter((c) => c.startsWith('POST')).map((c) => c.replac
 func TestTheBarMovesLastLookedOnAfterHalfAnHour(t *testing.T) {
 	got := wired(t, `
 let clock = 1000000; Date.now = () => clock;
-const look = (fid, min, leaving) => { S.fid = fid; clock += min * 60000; return seeTeam(leaving); };
+const look = (fid, min, leaving) => { S.view = 'factory'; S.fid = fid; clock += min * 60000; return seeTeam(leaving); };
 const at = (t) => t ? (t - 1000000) / 60000 : 0;
 say('first', at(look('a', 0)));
 say('29 min', at(look('a', 29)));

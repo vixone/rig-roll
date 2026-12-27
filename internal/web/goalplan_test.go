@@ -7,7 +7,7 @@ import "testing"
 func TestThePlanCardsNumbersGoWithItsYes(t *testing.T) {
 	src := pageScript(t)
 	js := treeJS + paneJS(t, src) + fn(t, src, "planDraft") + fn(t, src, "planNumbers") + fn(t, src, "planSent") + fn(t, src, "mergeAsk") + fn(t, src, "cardButtons") + `
-const S = { critOpen: {}, items: {}, otherText: '' };
+const S = { fid: 'a', critOpen: {}, items: {}, otherText: '' };
 const sent = [];
 function answer(...a) { sent.push(a); } function render() {}
 function numField(o) { return h('input', { id: o.id, value: o.value, min: o.min, max: o.max, onSet: o.onSet }); }
@@ -30,10 +30,10 @@ console.log(fields().join(' '));
 console.log(all(decisionCard({ id: 'D-2', kind: 'gate', question: 'Go?' }, { id: 'T-1' }, true), (n) => n.tag === 'input').length);
 `
 	want := `plan-workers=6 plan-cap=100
-["D-1","yes","",false,{"workers":6,"cap":100}]
+["D-1","yes","",false,{"workers":6,"cap":100},"a"]
 plan-workers=3 plan-cap=12.5
-["D-1","yes","",false,{"workers":3,"cap":12.5}]
-["D-1","yes","",false,{"workers":0,"cap":-1}]
+["D-1","yes","",false,{"workers":3,"cap":12.5},"a"]
+["D-1","yes","",false,{"workers":0,"cap":-1},"a"]
 plan-workers=6 plan-cap=100
 0`
 	if got := node(t, js); got != want {

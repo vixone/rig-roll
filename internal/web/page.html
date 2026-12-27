@@ -62,6 +62,9 @@ button:disabled{cursor:default;opacity:.55}
 .hv:hover{background-color:var(--hover) !important}
 .pri{transition:background-color .15s ease}
 .card:focus{outline:none}
+.conn{opacity:0;transition:opacity .12s ease} /* a card's dot shows while the card is used, and all of them while a link is made */
+.fcard:hover>.conn,.fcard:focus-within>.conn,.fcard:has([aria-haspopup=menu][aria-expanded=true])>.conn,.conn[aria-expanded=true],.home:has(.conn[aria-pressed=true]) .conn{opacity:1}
+@media (hover: none){.conn{opacity:1}}
 .conn:hover>span{transform:scale(1.25)}.conn>span{transition:transform .12s ease}
 .pri:hover{background-color:var(--white) !important}
 .no:hover{background-color:var(--bad-tint) !important}
@@ -149,15 +152,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .appwrap{position:relative}
 .apppop{position:absolute;right:0;top:40px;z-index:var(--z-topbar);width:400px;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--edge);border-radius:10px;background:var(--pop);box-shadow:0 12px 32px var(--shade);text-align:left;font-weight:400;color:var(--ink)}
 @media (max-width: 900px){
-.root{height:auto !important;overflow:visible !important}
-.pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid var(--line)}
-.addr{display:none !important}
+.root{height:auto !important;min-height:calc(100vh / var(--scale));overflow:visible !important}
+.pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important}
 /* The top bar wraps, so the button under Rebuild's panels can sit at the left. */
 .appwrap{position:static}
 .apppop{top:auto;left:12px;right:auto;box-sizing:border-box;width:min(400px,calc(100% - 24px))}
 }
 .setnav>*{flex:none}
-/* The shell (DESIGN.md, Layout): the thin bar (.sb on All factories), the
+/* The shell (DESIGN.md, Layout): the thin bar, the
    header, the page's own column and the right bar. */
 .shell{display:flex;flex:1;min-height:0}
 /* The chat alone (F): no thin bar, no right bar. */
@@ -176,29 +178,23 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .lbar-views:last-child{margin-top:auto}
 .view{display:flex;flex-direction:column;align-items:center;gap:3px;width:60px;padding:6px 0 5px;border:0;border-radius:8px;background:transparent;font-size:11px;line-height:1.2;text-align:center;color:var(--mute)}
 .view:hover{background:var(--hover);color:var(--ink)}
-.view[aria-pressed=true]{background:var(--lit);color:var(--ink)}
-.sb{flex:0 0 256px;min-width:0;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;gap:1px;padding:12px 10px 10px;background:var(--side);border-right:1px solid var(--line)}
-.sb-fac{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;text-align:left}
-.sb-fac:hover,.sb-row:hover{background:var(--hover);color:var(--ink)}
-.sb-top{display:flex;align-items:center;gap:6px}.sb-top>.sb-fac{flex:1 1 0;min-width:0}
+.view[aria-pressed=true],.view[aria-current]{background:var(--lit);color:var(--ink)}
+.view .sb-end{flex-wrap:wrap;justify-content:center;gap:4px;font-size:10px;white-space:normal}
+.sb-row:hover{background:var(--hover);color:var(--ink)}
 .sb-jump{display:flex;align-items:center;gap:8px;flex:none;margin:8px 0;height:32px;padding:0 6px 0 9px;border:1px solid var(--line2);border-radius:7px;background:var(--card);color:var(--mute)}
 .sb-jump:focus-within{border-color:var(--accent)}
 .sb-jump input{flex:1;min-width:0;height:28px;padding:0;border:0;background:transparent;color:var(--ink);font-size:13px;outline:none}
-.sb-views{display:flex;flex-direction:column;gap:1px;flex:none}
 .sb-row{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;text-align:left;flex:none}
 .sb-row[aria-current],.sb-row[aria-pressed=true]{background:var(--lit);color:var(--ink)}
 .sb-row>.kbd,.sb-row>.sb-end{margin-left:auto}
 .sb-end{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--mute);white-space:nowrap}
 .sb-id{flex:none;min-width:33px;font-size:11px;color:var(--mute)}
-.sb-head{display:flex;align-items:center;justify-content:space-between;flex:none;margin:12px 0 0;padding:0 2px 0 0}
-.sb-head h2{margin:0;height:26px;padding:0 8px;display:inline-flex;align-items:center;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .sb-icon{width:28px;height:28px;padding:0;display:inline-grid;place-items:center;flex:none;border:0;border-radius:6px;background:transparent;color:var(--soft)}
 .sb-icon:hover{background:var(--hover);color:var(--ink)}
 .sb-list{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:1px;margin:0 -4px;padding:0 4px 8px}
 .sb-grp{display:flex;align-items:center;gap:7px;box-sizing:border-box;width:100%;margin:0;padding:11px 8px 4px;border:0;border-radius:6px;background:transparent;font-size:12px;font-weight:500;color:var(--mute);text-align:left;flex:none}
 .sb-grp .n{margin-left:auto;font-family:var(--mono);font-size:11px;font-weight:400}
 .sb-note{margin:2px 8px 4px;font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
-.sb-foot{flex:none;display:flex;flex-direction:column;gap:1px;padding-top:8px;border-top:1px solid var(--line)}
 .ring{display:inline-grid;place-items:center;flex:none;box-sizing:border-box;border-radius:50%;border:1px solid currentColor;font-weight:600;line-height:1;letter-spacing:-.02em}
 .fgrid{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head" "body" "foot"}
 .fgrid.withbar{grid-template-columns:minmax(0,1fr) 312px;grid-template-areas:"head bar" "body bar" "foot bar"}
@@ -208,7 +204,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .hd .here{color:var(--ink);font-weight:500}
 /* The team and its folder or server, first in the header. */
 /* The header keeps one row from 800 up, whatever the window: with the right bar open it is narrower at 1181
-   than at 1152. So a crumb the thin bar says is left out, and the team's name and the count give way. */
+   than at 1152, and beside the strip by 48px. So a crumb the thin bar says is left out, and the team's name
+   and the count give way. */
 .hd nav:has(>.here:only-child){display:none}
 .hd-team{flex:99 1 120px;min-width:0;max-width:max-content;display:flex;align-items:center;gap:8px;margin:-2px 0 -2px -8px;padding:2px 8px;border:0;border-radius:8px;background:transparent;text-align:left;line-height:1.3;color:var(--ink)}
 .hd-team:hover{background:var(--hover)}
@@ -227,10 +224,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .bul{position:relative;flex:none;width:44px;height:4px;border-radius:2px;background:var(--track);overflow:hidden}
 .bul i{display:block;height:100%;border-radius:2px;background:var(--soft)}
 .fbody{grid-area:body;min-width:0;min-height:0;display:flex;flex-direction:column}
-/* The bar under a team's page (T-399): what is under way, the box in one line
-   that grows, and the week's limit. */
-.footbar{grid-area:foot;position:relative;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px var(--column-pad);border-top:1px solid var(--line);background:var(--bg)}
-.footbar .cbox{display:flex;align-items:flex-end}
+/* The bar under a team's page (T-399): the box in one line that grows, and the
+   small line of facts under it. It has no line of its own (T-430): the text
+   above ends at the box's top edge. Without a conversation over it (Board,
+   Analytics) the view ends a little above the box. */
+.footbar{grid-area:foot;position:relative;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 var(--column-pad) 8px;background:var(--bg)}
+.footbar:not(:has(>.toend)){padding-top:8px}
+.footbar .cbox{display:flex;flex-wrap:wrap;align-items:flex-end}
+.cbox>.att-row{width:100%;box-sizing:border-box;padding:10px 12px 0}
 .footbar .cbox textarea{flex:1;min-width:0;padding:11px 14px}
 .footbar .cbox-foot{flex:none;flex-wrap:nowrap;padding:6px}
 /* The arrow back to the newest (T-422) floats just above the box, over the
@@ -251,6 +252,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wk-bar{position:relative;flex:0 1 200px;min-width:60px;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
 .wk-bar i{display:block;height:100%;background:var(--accent)}
 .wk-bar u{position:absolute;top:0;width:2px;height:100%;background:var(--you)}
+/* The small line (T-430). A narrow one cuts the next task's name, then leaves
+   out the day the week starts over; a warning wraps to a line of its own.
+   While its panel of limits is open it is over the Board's side panel. */
+.barfacts{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:0 14px;font-size:12px;container-type:inline-size;position:relative}
+.barfacts:has(.planwrap:hover,.planwrap :focus-visible){z-index:var(--z-topbar)}
+.barfacts .under,.barfacts .week{color:var(--mute);font-size:12px}
+.barfacts .under{flex:1 1 0;min-width:min(100%,180px)}
+.barfacts .under:hover{color:var(--ink)}
+.barfacts>.planwrap{flex:0 1 auto !important;min-width:0;margin-left:auto}
+.barfacts .week{justify-content:flex-end}
+.barfacts .spent{margin-left:0}
+.barfacts .wk-bar{flex:0 0 60px}
+@container (max-width:640px){.barfacts .again{display:none}}
 .tm{box-sizing:border-box;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:12px 12px 16px;font-size:13px}
 .tm h2{margin:0;font-size:13px;font-weight:600;color:var(--soft)}
 .tm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
@@ -270,36 +284,48 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .gbtn.small{height:32px;padding:0 12px;font-size:13px}
 .gbtn.tiny{height:28px;padding:0 10px;font-size:12px}
 .gbtn:disabled{opacity:.5;cursor:default}
-/* All factories: what waits on the owner as a list, then the wall. */
-.home{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:20px 24px 40px;display:flex;flex-direction:column;gap:26px}
+/* All factories: the filters, then the wall. */
+.home{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:16px 24px 32px;display:flex;flex-direction:column;gap:26px}
+.footbar.all{padding-left:24px;padding-right:24px}
 .home h2{margin:0;font-size:14px;font-weight:600}
 .home-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px;min-height:28px}
-.home-head .n{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-.hwaits{list-style:none;margin:0;padding:0;border:1px solid var(--you-edge);border-radius:10px;overflow:hidden}
-.hwaits li+li{border-top:1px solid var(--line)}
-.hwait{display:grid;grid-template-columns:14px 44px minmax(0,1fr) auto auto;align-items:center;gap:10px;box-sizing:border-box;width:100%;padding:10px 14px;border:0;background:transparent;text-align:left;font-size:13px}
-.hwait:hover{background:var(--hover)}
-.hwait .go{color:var(--you);font-weight:500;display:inline-flex;align-items:center;gap:5px}
-.wall{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
-.fcard{position:relative;box-sizing:border-box;min-width:0;min-height:184px;display:flex;flex-direction:column;gap:12px;padding:15px 16px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;transition:border-color .15s ease-out;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sb-jump.hfind{box-sizing:border-box;width:190px;margin:0}
+.hshow{display:inline-flex;gap:2px;margin-bottom:16px;padding:2px;border:1px solid var(--line2);border-radius:8px}
+.hshow button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:13px}
+.hshow button:hover{color:var(--ink)}
+.hshow button[aria-pressed=true]{background:var(--lit);color:var(--ink)}
+.hshow span{margin-left:5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.wall{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:14px}
+.fcard{position:relative;box-sizing:border-box;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px;line-height:1.45;cursor:pointer;transition:border-color .15s ease-out;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .fcard:hover,.fcard:focus-within{border-color:var(--edge2)}
 .fcard.you{border-color:var(--you-edge)}.fcard.you:hover,.fcard.you:focus-within{border-color:var(--you)}.fcard.err{border-color:var(--bad-edge)}
 .fcard h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.005em}
 /* A card being moved: its free place, the copy that follows the pointer, and the one picked up with M. */
 .fcard.gone{visibility:hidden}
-.fcard.lifted{position:fixed;z-index:var(--z-wire);margin:0;min-height:0;pointer-events:none;transition:none;font-family:Geist,system-ui,sans-serif;font-size:14px;line-height:1.45;color:var(--ink)}
-.fcard.lifted .kbd{visibility:hidden}
+.fcard.lifted{position:fixed;z-index:var(--z-wire);margin:0;min-height:0;pointer-events:none;transition:none;font-family:Geist,system-ui,sans-serif;color:var(--ink)}
 .fcard.held,.fcard.held:focus-within{border-color:var(--accent);box-shadow:0 16px 40px var(--shade)}
 .moving,.moving *{cursor:grabbing !important}
+.fcard header{display:flex;align-items:flex-start;gap:8px;padding:10px 8px 0 14px}
+.fhead{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;min-height:28px}
+.fhead h3{flex:1 1 60px;min-width:0}
+.fmore{position:relative;display:flex;flex:none}.fmore>.sb-icon{color:var(--mute)}.fmore>.sb-icon:hover,.fmore>.sb-icon[aria-expanded=true]{background:var(--hover);color:var(--ink)}
+.fpath{display:block;padding:0 14px 10px;font-size:11.5px;color:var(--mute)}
+.ftasks{flex:1;min-height:100px;border-top:1px solid var(--line);padding:6px}
+.ftasks .t{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:start;line-height:19px;gap:8px;box-sizing:border-box;width:100%;padding:5px 8px;border:0;border-radius:6px;background:transparent;text-align:left;font-size:13px;cursor:pointer}
+.ftasks .t:hover{background:var(--hover)}
+.ftasks .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.ftasks .t .mono{min-width:6ch;font-size:11.5px;color:var(--mute)}
+.ftasks .t .ask{font-size:12px;font-weight:500;color:var(--you)}
+.ftasks .t .age{min-width:48px;text-align:right;font-size:12px;color:var(--mute)}
+.ftasks .paused{margin:0 0 4px}
+.fquiet{margin:0;padding:5px 8px;color:var(--mute)}.fquiet b{display:block;font-weight:400;color:var(--soft);overflow-wrap:anywhere}
+.flink{display:flex;align-items:center;gap:6px;margin:0;padding:0 14px 9px;font-size:12px;color:var(--accent)}.flink span{min-width:0;overflow-wrap:anywhere}.flink.warm{color:var(--you)}
 .fstate{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;line-height:20px}
 .paused{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;box-sizing:border-box;min-width:0;padding:5px 6px 5px 10px;border-radius:7px;font-size:13px;line-height:18px;color:var(--you);background:var(--you-tint)}
 .paused span{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
-.fact2{margin:0;min-height:38px;font-size:13px;line-height:1.45;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.fteam{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--mute)}
-.ffoot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
-.fnew{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:184px;padding:16px;border:1px dashed var(--edge);border-radius:10px;background:transparent;color:var(--mute);font-size:12px}
-.fnew:hover{border-color:var(--edge2);color:var(--soft)}
-.sb-tpl{padding:7px 8px;align-items:flex-start}
+.fact2{margin:5px 8px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.ffoot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;border-top:1px solid var(--line);padding:9px 14px;font-size:12px;color:var(--mute)}
+.ffoot .rings{display:flex;flex-wrap:wrap;gap:4px}.ffoot .num{margin-left:auto;font-variant-numeric:tabular-nums}
 .cap{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .set-band{position:sticky;top:0;z-index:var(--z-stick);margin:0 -4px;padding:6px 4px;background:var(--pop)}
 .set-caps{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
@@ -309,7 +335,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .swbtn .tgl{width:36px;height:20px;border-radius:10px}.swbtn .tgl i{left:3px;top:3px;width:14px;height:14px}
 .swbtn[aria-checked=true] .tgl{background:var(--accent)}.swbtn[aria-checked=true] .tgl i{left:19px;background:var(--bg)}
 .setwin .gbtn{font-size:13px}
-.sb-open{display:none !important}
 /* A task: one centred column, its story on a line. */
 .col{box-sizing:border-box;width:100%;max-width:784px;margin:0 auto;padding:28px 32px 56px}
 .props{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 0;font-size:13px}
@@ -335,6 +360,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cbox.busy{border-color:var(--ok-edge)}
 .cbox textarea{display:block;width:100%;box-sizing:border-box;resize:none;border:0;background:transparent;line-height:1.5;padding:12px 14px 4px;outline:none}
 .cbox-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px}
+/* The box under a conversation floats (T-430): a raised, rounded surface. */
+:where(.footbar,#board-panel) .cbox{background:var(--raised);border-color:var(--line2);border-radius:14px}
 .cbtn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;cursor:pointer}.cbtn:hover{background:var(--hover);color:var(--ink)}
 .cbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 /* A member's chat row (T-319): two lines beside the ring, then the context
@@ -414,9 +441,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .steps>div{display:flex;flex-direction:column;gap:6px;padding:0 8px 8px}
 details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev{transform:rotate(90deg)}
 /* The right bar (T-400): the news, the cards for the owner and, in Chat and
-   Tasks, the team. At 1180px and less it lies over the page, under the header. */
+   Tasks, the team. At 1180px and less it lies over the page, from top to bottom (T-429). */
 .rbar{grid-area:bar;box-sizing:border-box;min-width:0;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:18px;padding:16px 12px;border-left:1px solid var(--line);background:var(--side);font-size:13px}
-.rbar.over{grid-area:auto;grid-column:1;grid-row:2 / -1;justify-self:end;z-index:var(--z-panel);width:312px;max-width:100%;box-shadow:-16px 0 32px var(--shade)}
+.rbar.over{grid-area:auto;grid-column:1;grid-row:1 / -1;justify-self:end;z-index:var(--z-panel);width:312px;max-width:100%;box-shadow:-16px 0 32px var(--shade)}
 .rbar>*{flex:none}
 /* Close stays in sight however far the bar is scrolled. */
 .rbar>.rtop{position:sticky;top:-16px;display:flex;justify-content:flex-end;margin:-16px -12px -12px;padding:8px 12px 4px;background:var(--side)}
@@ -427,6 +454,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .rbar .rh.you{color:var(--you)}
 .rnone{margin:0;padding:0 8px;color:var(--mute)}
 .rnews>.lnk{align-self:flex-start;padding:4px 8px}
+.news small{display:block;font-size:12px;color:var(--mute)}
 .news{display:flex;gap:8px;align-items:flex-start;width:100%;box-sizing:border-box;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--ink);font-size:13px;line-height:1.4;text-align:left}
 .news:hover{background:var(--hover)}
 .news>svg{flex:none;margin-top:3px;color:var(--mute)}.news[aria-expanded=true]>svg{transform:rotate(90deg)}
@@ -436,13 +464,14 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .nmore p,.foryou p{margin:0}
 .rbar .askcard{padding:12px;gap:8px;line-height:1.5;color:var(--soft);overflow-wrap:anywhere}
 .rbar .askcard p b{color:var(--ink);font-weight:600}
-.askq{display:flex;flex-direction:column;gap:3px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mute);font-size:12px;text-align:left}
+.askq{display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mute);font-size:12px;text-align:left}
 .askq b{font-size:14px;font-weight:600;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 .askq:hover b{text-decoration:underline;text-underline-offset:2px}
 .askbtns{display:flex;flex-wrap:wrap;gap:8px}
 .askbtns>.gbtn{flex:1 1 auto;justify-content:center;height:auto;min-height:36px;padding:6px 10px;white-space:normal;overflow-wrap:anywhere}
-/* The folded bar in Chat and Tasks: a strip with one ring for each seat (T-413). */
-.fgrid.withstrip{grid-template-columns:minmax(0,1fr) 48px;grid-template-areas:"head head" "body strip" "foot strip"}
+/* The folded bar in Chat and Tasks: a strip with one ring for each seat (T-413),
+   from top to bottom as the open bar (T-429). */
+.fgrid.withstrip{grid-template-columns:minmax(0,1fr) 48px;grid-template-areas:"head strip" "body strip" "foot strip"}
 .withstrip>.rbar.over{grid-column:1 / -1}
 .strip{grid-area:strip;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--side)}
 .strip-in{flex:1;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
@@ -451,28 +480,52 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .strip-seat:hover{background:var(--hover)}.strip-seat[aria-pressed=true]{border-color:var(--accent);background:var(--lit)}
 .strip-seat:focus-visible{outline-offset:-2px}
 .sdot{position:absolute;top:1px;right:1px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--ok)}.sdot.you{background:var(--you)}
+/* The Lead's ring stands in the header's row, whatever its height, and the list's
+   top line is the header's line gone on. */
+@media (min-width: 901px){
+.strip{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
+.strip-in{display:contents}
+.strip-in>.strip-seat{grid-row:1;place-self:center}
+.strip-list{grid-row:2 / -1;margin:-1px 0 8px}
+/* 48px narrower, the header still keeps one row: the signs give way. */
+.withstrip>.hd{flex-wrap:nowrap}
+/* The path keeps 176px or its own width, and only the member's name in it is cut. */
+.withstrip>.hd nav{flex:99 0 176px;min-width:0;max-width:max-content}
+.withstrip>.hd nav>*{flex:none}
+.withstrip>.hd nav>:is(button:not(:first-child),.here:not(.mono)){flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.withstrip>.hd>.hd-team{flex-shrink:.6}
+.withstrip>.hd>.hv{flex:99 1 96px !important;max-width:max-content !important;padding-inline:6px !important}
+.withstrip>.hd>div#held-line{min-width:150px !important} /* wraps, never cut */
+.withstrip>.hd:has(>.paused){column-gap:4px}
+.withstrip>.hd>.paused{flex:99 1 134px;flex-wrap:nowrap;gap:6px;padding-inline:6px;min-width:min-content;max-width:max-content}
+.withstrip>.hd>.paused>span{flex:1 1 0;min-width:48px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}
+/* Three signs or more in a narrow window: a task's path leaves out Board, which
+   the thin bar says, and keeps less. */
+@media (min-width: 901px) and (max-width: 1023px){
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)){column-gap:4px}
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav{flex-basis:104px}
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav>button:first-child,
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav>button:first-child+span{display:none}
+}
 @media (max-width: 900px){
 .shell{flex-direction:column}
-.sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
-.sb-open{display:inline-flex !important}
 .lbar{flex:none;flex-direction:row;padding:4px 8px;border-right:0;border-bottom:1px solid var(--line)}
 .lbar-teams{flex-direction:row;min-width:44px;min-height:0;overflow:auto hidden}
 .lbar hr{width:0;height:28px;margin:0 2px;border-top:0;border-left:1px solid var(--line2)}
 .lbar-views{flex-direction:row}.lbar-views:last-child{margin:0 0 0 auto}.view{width:auto;min-width:44px;padding:4px 6px}
-.sb-views{flex-direction:row;flex-wrap:wrap}.sb-views .sb-row{width:auto}.sb-views .kbd{display:none}
-.sb .sb-list,.sb .sb-jump,.sb .sb-foot,.sb .sb-head{display:none}
-.home{padding:16px 14px 32px}.hwait{grid-template-columns:14px 40px minmax(0,1fr) auto}.hwait .hw-from{display:none}
-.sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
-.fgrid,.fgrid.withstrip{grid-template-rows:none}
+.home{padding:16px 14px 32px}.footbar.all{padding-left:14px;padding-right:14px}
+.fgrid,.fgrid.withstrip{grid-template-rows:auto 1fr auto}
+.fgrid.withstrip{grid-template-areas:"head head" "body strip" "foot strip"}
 .strip-in{position:sticky;top:0;flex:none;max-height:calc(100vh / var(--scale))}
 .rbar.over{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-topbar)}
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .root:has(#more-menu) .footbar .toend{display:none} /* a static bar holds it no longer */
+.root:has(.fmore #more-menu) .notices{position:static} /* nor the notices over a card's menu */
 .hd{padding:8px 12px}
 .col{padding:20px 16px 40px}
 }
-@media (max-width: 560px){.sb-fac .mono{display:none !important}}
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
    Two short lanes share a column, and an empty lane is only its header. */
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
@@ -799,10 +852,6 @@ const GLYPH = {
   done: [['dot:12,12,10', 'cut:M7.6 12.2l3 3 5.8-6'], 'var(--ok)'], ended: [['circle:12,12,9', 'M8 12h8'], 'var(--mute)']
 };
 function glyph(kind, size) { const g = GLYPH[kind] || GLYPH.next; return icon(g[0], size || 12, { sw: '3', stroke: g[1], style: 'flex: none; color: ' + g[1] }); }
-// logo is the mark: a ring and, off its centre, the one who steers.
-function logo(size) {
-  return icon(['circle:12,12,10.4', 'dot:15.2,12,4.6'], size || 22, { sw: '1.5', stroke: 'var(--ink)', style: 'flex: none; color: var(--accent)' });
-}
 function onEvent(type) {
   return function (ev) {
     let n = ev.target;
@@ -1076,7 +1125,7 @@ function applyValue(n) {
 const S = {
   view: 'home', fid: '', m: '', open: {},
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null, planShut: false, planAsked: 0, phone: null, phoneToken: '', phoneErr: '', phoneBusy: false,
-  homeFilter: 'all', homeQuery: '', mode: 'tasks', flowPeriod: 'all',
+  homeFilter: 'all', homeQuery: '', homeFind: false, mode: 'tasks', flowPeriod: 'all',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
@@ -1085,7 +1134,7 @@ const S = {
   lastFid: '', boxes: {}, keptPrompts: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
-  jumpAll: false, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
+  jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), teamItems: {}, partsAll: false, setBack: '',
   barOver: false, newsOpen: {}, newsAll: false,
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
@@ -1167,10 +1216,11 @@ function teamLine(f) {
   return f.activity + (min ? ' ' + { checking: 'Running', merging: 'Merging', waiting: 'Waiting' }[f.busy.kind] + ' for ' + min + '.' : f.busy.kind === 'waiting' ? ' Waiting for less than a minute.' : ' Just started.');
 }
 // A check's minutes go up on the open page: on a listed task, and on a team
-// that says its check.
+// that says its check. So do the times of the tasks on the cards.
 function tickChecks() {
   const fac = S.view === 'factory' && S.fac;
-  if (fac && (fac.busy || (fac.items || []).some((it) => it.atWork && it.atWork.since)) || (S.view === 'home' || S.switcher) && ((S.hub && S.hub.factories) || []).some((f) => f.busy)) render();
+  if (fac && (fac.busy || (fac.items || []).some((it) => it.atWork && it.atWork.since)) || (S.view === 'home' || S.switcher) && ((S.hub && S.hub.factories) || []).some((f) => f.busy)
+    || S.view === 'home' && S.hub && homeAll().some((f) => f.card && f.card.tasks.length)) render();
 }
 setInterval(tickChecks, 10000);
 const STATUS = { waiting: 'Waiting on you', working: 'Working', idle: 'Idle' };
@@ -1206,11 +1256,12 @@ function serverOf(fid) { const i = (fid || '').indexOf('~'); return i < 0 ? '' :
 // mergeServers puts each server's teams, waiting cards and links with this
 // computer's, their ids prefixed.
 function mergeServers(hub) {
-  const teams = hub.factories || (hub.factories = []), waiting = hub.waiting || (hub.waiting = []), links = hub.links || (hub.links = []);
+  const teams = hub.factories || (hub.factories = []), waiting = hub.waiting || (hub.waiting = []), links = hub.links || (hub.links = []), news = hub.news || (hub.news = []);
   (hub.servers || []).forEach((s) => {
     const id = (x) => s.id + '~' + x;
     (s.factories || []).forEach((f) => teams.push(Object.assign({}, f, { id: id(f.id), server: s })));
     (s.waiting || []).forEach((w) => waiting.push(Object.assign({}, w, { factory: id(w.factory), factoryName: w.factoryName + ' (' + s.name + ')' })));
+    (s.news || []).forEach((n) => news.push(Object.assign({}, n, { factory: id(n.factory), factoryName: n.factoryName + ' (' + s.name + ')' })));
     (s.links || []).forEach((l) => links.push(Object.assign({}, l, { id: id(l.id), from: id(l.from), to: id(l.to) })));
   });
 }
@@ -1265,8 +1316,8 @@ function betaMark() {
 }
 // serverSection is one server's part of the hub page: its state, Change and
 // its teams' cards.
-function serverSection(s, shown, groups) {
-  const cards = shown.map((f, i) => f.server && f.server.id === s.id ? factoryCard(f, i, groups) : null).filter(Boolean);
+function serverSection(s, shown) {
+  const cards = shown.filter((f) => f.server && f.server.id === s.id).map(factoryCard);
   const line = (words, colour) => h('p', { class: 'para wrap', style: 'color: ' + colour }, words);
   return h('section', { class: 'server', 'data-server': s.id, 'aria-label': 'Remote server ' + s.name, style: 'display: flex; flex-direction: column; gap: 8px' },
     h('div', { class: 'home-head', style: 'margin-bottom: 2px' }, icon(I.server, 15, { sw: '1.8', stroke: 'var(--mute)' }),
@@ -1464,10 +1515,29 @@ function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn,
 function flashSaved(text, ms) { S.saved = text; soon('saved', () => { S.saved = ''; render(); }, ms); }
 
 setInterval(loadApp, 60000);
-async function loadHub() { try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
+async function loadHub() { try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); if (S.view === 'home') readTeamItems(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
+// All factories reads the task of each waiting card, and of each ended one
+// that is open in the news, from its own team (S.teamItems, by team and task): a
+// card not read yet at once, else at most every 5 seconds.
+let teamItemsAt = 0;
+function readTeamItems() {
+  const again = Date.now() - teamItemsAt >= 5000;
+  if (again) teamItemsAt = Date.now();
+  else soon('team-items', () => { if (S.view === 'home') readTeamItems(); }, teamItemsAt + 5000 - Date.now()); // a change that came meanwhile
+  for (const w of S.hub.waiting || []) {
+    const it = S.teamItems[w.factory + '/' + w.item];
+    if (again || !it || (!it.failed && !openCardOf(w, it))) loadTeamItem(w.factory, w.item);
+  }
+  if (again) for (const n of S.hub.news || []) if (S.newsOpen[n.factory + '/' + n.id]) loadTeamItem(n.factory, n.id);
+}
+async function loadTeamItem(fid, id) {
+  const key = fid + '/' + id;
+  try { S.teamItems[key] = await api('GET', facPath('/items/', fid) + encodeURIComponent(id)); render(); }
+  catch { S.teamItems[key] = S.teamItems[key] || { failed: true }; } // the card shows its question alone
+}
 // ---------- plan limits (T-229) ----------
 // How much of the owner's subscription limits is used, in a panel under the
-// spend in both top bars. The hub's overview holds the figures; opening the
+// spend in the bar at the foot. The hub's overview holds the figures; opening the
 // panel asks the server to get what is old.
 function homeSpend() { return homeAll().reduce((a, f) => a + (f.spend || 0), 0); }
 // planKnown says whether a limit's percent still holds: it is not known, or
@@ -1487,15 +1557,6 @@ function planWarn(plan) {
     const high = Math.max(-1, ...p.limits.filter(planKnown).map((l) => l.percent));
     return high >= plan.warnAt ? p.name + ' ' + Math.floor(high) + '%' : '';
   }).filter(Boolean).join(', ');
-}
-// planSign is the fullest plan limit beside All factories' money: "Claude
-// 38%", amber from the warning point on.
-function planSign() {
-  const plan = S.hub && S.hub.plan, warn = planWarn(plan);
-  if (warn) return h('span', { style: 'color: var(--you)' }, warn);
-  let top = null;
-  ((plan && plan.providers) || []).forEach((p) => p.limits.filter(planKnown).forEach((l) => { if (!top || l.percent > top.at) top = { name: p.name, at: l.percent }; }));
-  return top ? h('span', null, top.name + ' ' + Math.floor(top.at) + '%') : null;
 }
 function planRow(p, l, warnAt) {
   const known = planKnown(l), v = known ? Math.floor(l.percent) : 0, high = known && l.percent >= warnAt;
@@ -1532,28 +1593,16 @@ function planAsk() {
   S.planAsked = Date.now();
   api('POST', '/api/limits').then((plan) => { if (S.hub) { S.hub.plan = plan; render(); } }).catch(() => { });
 }
-// planPlace hangs the top bar's panel from the spend's right edge, moved as far
-// as it takes to stay on the screen: that bar wraps, so CSS cannot say it. A
-// redraw writes the style anew, so draw calls this again.
-function planPlace() {
-  const w = document.querySelector('.planwrap');
-  if (!w || /\bup\b/.test(w.className)) return;
-  const r = w.getBoundingClientRect(), left = pg(r.left), vw = pg(document.documentElement.clientWidth);
-  const x = Math.max(16, Math.min(pg(r.right) - 320, vw - 16 - Math.min(320, vw - 32)));
-  w.lastChild.style.left = x - left + 'px';
-}
-addEventListener('resize', planPlace);
-// planBox puts the panel under the spend, or with up above it, right edges
-// together: the spend line ends where its row does.
-function planBox(button, up) {
+// planBox puts the panel above the spend, right edges together: the spend line
+// ends where its row does.
+function planBox(button) {
   const opened = (ev, el) => {
     if (el.contains(ev.relatedTarget)) return;
-    planPlace();
     if (S.planShut) { S.planShut = false; render(); }
     planAsk();
   };
-  return h('div', { class: 'planwrap' + (up ? ' up' : '') + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
-    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; ' + (up ? 'right: 0; bottom: 100%; padding-bottom: 8px' : 'left: 0; top: 100%; padding-top: 8px') + '; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
+  return h('div', { class: 'planwrap up' + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
+    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; right: 0; bottom: 100%; padding-bottom: 8px; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px var(--shade); max-height: calc(70vh / var(--scale)); overflow: auto' }, planPanel(S.hub && S.hub.plan))));
 }
 function planEscape() {
@@ -1612,7 +1661,9 @@ function waitingNotices() {
 function openNotice(w) { closeNotice(cardKey(w)); openFactory(w.factory, '', w.item); }
 // A clicked button is let go: it becomes the next card's, and Enter would press it.
 function viewNotices() {
-  // The open bar shows this team's cards, so they need no notice.
+  // The open bar shows this team's cards, so they need no notice; on All
+  // factories it shows every team's.
+  if (S.view === 'home' && barUp()) return null;
   const inBar = S.view === 'factory' && barUp() ? ((S.fac && S.fac.waiting) || []).map((w) => w.decision) : [];
   const ws = waitingNotices().filter((w) => w.factory !== S.fid || !inBar.includes(w.decision)), most = innerWidth <= 900 ? 1 : 3; // one where the page flows
   if (!ws.length) return null;
@@ -1691,7 +1742,7 @@ async function loadFactory() {
     if (fid.indexOf('~') >= 0) Object.assign(f, { id: fid, far: fid.split('~')[0], revealLabel: '', address: location.host + '/f/' + fid });
     S.fac = f;
     // The right bar shows each waiting card as its task holds it.
-    for (const w of f.waiting || []) if (!openCardOf(w)) loadItem(w.item);
+    for (const w of f.waiting || []) if (!openCardOf(w, S.items[w.item])) loadItem(w.item);
     if (!S.m || !f.members.some((x) => x.name === S.m)) S.m = (f.members.find((x) => x.lead) || f.members[0] || {}).name || '';
     if (S.open[S.m] === undefined) {
       const first = firstShown(S.m);
@@ -1847,10 +1898,10 @@ function enter() {
   else { connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
 }
-function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
+function goHome() { if (promptKeep()) return; S.view = 'home'; S.barOver = false; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) forgetTeam();
-  S.view = 'factory'; S.fid = id; S.sideOpen = false; S.barOver = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
+  S.view = 'factory'; S.fid = id; S.barOver = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows its page,
   // so its card can be answered; a factory alone keeps the view.
   if (open) { showColumns(); if (!m) m = hubLead(id); }
@@ -2033,9 +2084,11 @@ async function send(mode, box) {
 async function stopMember(name) {
   try { await api('POST', facPath('/stop'), { member: name || S.m }); } catch (e) { toast(e.message); }
 }
-async function answer(d, ans, text, confirm, more) {
+// answer answers a card of the open team, or from All factories of fid's.
+async function answer(d, ans, text, confirm, more, fid = S.fid) {
   try {
-    await api('POST', facPath('/decisions/') + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more));
+    await api('POST', facPath('/decisions/', fid) + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more));
+    if (S.view === 'home') return await loadHub();
     const o = curOpenId(), it = o && S.items[o];
     if (!it || (it.decisions || []).some((x) => x.id === d)) { S.otherOpen = false; S.otherText = ''; }
     if (o) loadItem(o);
@@ -2153,7 +2206,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(name) { const page = name === 'scale' || name === 'spend' ? 'members' : name; if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.sideOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'members') loadScale(); S.part = page === name ? '' : 'part-' + name; S.partAt = null; S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
+function openSettings(name) { const page = name === 'scale' || name === 'spend' ? 'members' : name; if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'members') loadScale(); S.part = page === name ? '' : 'part-' + name; S.partAt = null; S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
 // file button and a drop, which have no cursor, put it at the end. Marker
@@ -2447,7 +2500,6 @@ document.addEventListener('keydown', (ev) => {
     else if (S.modal === 'new' && S.nf.browse) { ev.preventDefault(); closeBrowse(); }
     else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
     else if (S.jump && S.mode === 'board' && !typing) { ev.preventDefault(); jumpClear(); render(); }
-    else if (S.sideOpen) { ev.preventDefault(); S.sideOpen = false; if (typing) ev.target.blur(); render(); }
     else if (typing) ev.target.blur();
     else if (chatAlone()) { ev.preventDefault(); setAlone(false); }
     return;
@@ -2466,7 +2518,7 @@ document.addEventListener('keydown', (ev) => {
   if (S.view === 'home') {
     const cards = homeShown();
     if (k === 'n') openNewFactory();
-    else if (k === '/') { const el = document.getElementById('home-find'); if (el) el.focus(); }
+    else if (k === '/') { S.homeFind = true; focusAfterDraw('home-find'); }
     else if (k >= '1' && k <= '9' && cards[Number(k) - 1]) openFactory(cards[Number(k) - 1].id, '', '');
     else hit = false;
     if (hit) ev.preventDefault();
@@ -2648,72 +2700,70 @@ function onWall(f) {
   return (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0);
 }
 function homeShown() { return homeAll().filter(onWall); }
-// HOME_SHOW are the four ways to look at the wall, each with its sign.
-const HOME_SHOW = [['all', 'All factories', null], ['waiting', 'Waiting on you', 'wait'], ['working', 'Working', 'going'], ['idle', 'Idle', 'next']];
-// homeSide is the hub page's left column: find, what the wall shows, the
-// templates, then the phone and the servers.
-function homeSide(all) {
-  const count = (k) => all.filter((f) => f.status === k).length, tpls = (S.hub && S.hub.templates) || [], down = hubServers().filter((s) => s.state !== 'ok' && s.state !== 'connecting').length;
-  return h('div', { class: 'sb' + (S.sideOpen ? ' open' : '') },
-    h('div', { class: 'sb-top' },
-      h('div', { class: 'sb-fac', style: 'cursor: default; background: transparent' }, logo(22),
-        h('span', { style: 'flex: 1; min-width: 0; line-height: 1.3' }, h('span', { style: 'display: block; font-weight: 600' }, 'rig-roll'),
-          h('span', { class: 'addr mono ellip', style: 'display: block; font-size: 11px; color: var(--mute)' }, location.host))),
-      h('button', { class: 'hbtn sb-open', id: 'side-open', type: 'button', 'aria-expanded': String(!!S.sideOpen), onclick: () => { S.sideOpen = !S.sideOpen; render(); } }, 'Menu', icon(I.down, 13))),
-    h('label', { class: 'sb-jump' }, icon(I.find, 13, { sw: '2' }),
-      h('input', { id: 'home-find', value: S.homeQuery, oninput: (ev) => { S.homeQuery = ev.target.value; render(); }, 'aria-label': 'Find a factory', placeholder: 'Find a factory or folder' }),
-      h('span', { class: 'kbd', 'aria-hidden': 'true' }, '/')),
-    h('div', { class: 'sb-views', role: 'group', 'aria-label': 'Show' }, HOME_SHOW.map(([id, label, sign]) =>
-      h('button', { class: 'sb-row', type: 'button', onclick: () => { S.homeFilter = id; render(); }, 'aria-pressed': String(S.homeFilter === id) },
-        h('span', { style: 'display: grid; place-items: center; width: 15px' }, sign ? glyph(sign) : icon(I.grid, 15, { sw: '1.8' })), h('span', null, label),
-        h('span', { class: 'sb-end mono' }, String(id === 'all' ? all.length : count(id)))))),
-    h('div', { class: 'sb-head' }, h('h2', null, 'Templates')),
-    h('div', { class: 'sb-list' }, tpls.map((t) => h('button', { class: 'sb-row sb-tpl', type: 'button', onclick: () => openNewFactory(t.id), title: t.blurb || null, 'aria-label': 'New factory from ' + t.name },
-      h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px' }, h('span', { class: 'ellip', style: 'color: var(--ink)' }, t.name),
-        h('span', { style: 'display: flex; flex-wrap: wrap; gap: 4px' }, t.roles.map((r, i) => h('span', { title: r, style: 'display: inline-grid' }, ring(r.charAt(0).toUpperCase(), look(r, '', i).color, 16))))),
-      icon(I.plus, 13, { sw: '2', stroke: 'var(--mute)' })))),
-    h('div', { class: 'sb-foot' }, phoneButton(),
-      h('button', { class: 'sb-row', type: 'button', id: 'connect-server', onclick: openConnect }, icon(I.server, 15, { sw: '1.8' }), h('span', null, hubServers().length ? 'Servers' : 'Connect a server'),
-        hubServers().length ? h('span', { class: 'sb-end', style: down ? 'color: var(--you)' : null }, down ? down + ' not reached' : String(hubServers().length)) : null)));
+// Up to HOME_FEW teams are seen at a glance: the filters and the find box, which
+// `/` still opens, come with more.
+const HOME_FEW = 6;
+// HOME_SHOW are the four ways to look at the wall.
+const HOME_SHOW = [['all', 'All'], ['waiting', 'For you'], ['working', 'At work'], ['idle', 'Idle']];
+function homeFilters(all) {
+  return h('div', { class: 'hshow', role: 'group', 'aria-label': 'Show' }, HOME_SHOW.map(([id, label]) =>
+    h('button', { type: 'button', id: 'show-' + id, 'aria-pressed': String(S.homeFilter === id), onclick: () => { S.homeFilter = id; render(); } },
+      label, h('span', null, String(id === 'all' ? all.length : all.filter((f) => f.status === id).length)))));
 }
-// homeWaits lists what waits on the owner in every factory, the first few;
-// a line opens that task.
-function homeWaits(waiting) {
-  if (!waiting.length) return null;
-  const shown = S.allWaits ? waiting : waiting.slice(0, 5);
-  return h('section', { 'aria-label': 'Waiting for you' },
-    h('div', { class: 'home-head' }, h('h2', null, 'Waiting on you'), h('span', { class: 'n' }, String(waiting.length))),
-    h('ul', { class: 'hwaits' }, shown.map((w) => h('li', null, h('button', { class: 'hwait', type: 'button', onclick: () => openFactory(w.factory, hubLead(w.factory), w.item) },
-      glyph('wait'), h('span', { class: 'mono quiet' }, w.item),
-      h('span', { class: 'wait-question', title: w.question, style: 'min-width: 0; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden' }, w.question),
-      h('span', { class: 'hw-from ellip quiet', style: 'max-width: 260px' }, w.factoryName + ' · ' + w.kind),
-      h('span', { class: 'go' }, 'Answer', icon(I.chev, 12, { sw: '2.2' })))))),
-    waiting.length > shown.length ? h('button', { class: 'lnk', type: 'button', id: 'all-waits', style: 'margin-top: 8px; font-size: 13px', onclick: () => { S.allWaits = true; render(); } }, 'Show all ' + waiting.length) : null);
+// homeFoot is the bar at the foot of All factories: the week's limit, marked
+// where the teams pause when all of this computer's pause at one point, and
+// today's money of all teams.
+function homeFoot() {
+  const at = homeAll().filter((f) => !f.server).map((f) => f.pauseAtPercent);
+  return h('footer', { class: 'footbar all', 'aria-label': 'Limits' },
+    weekRow({ all: true, spend: homeSpend(), pauseAtPercent: at.every((x) => x === at[0]) ? at[0] : 0 }));
+}
+// Settings are a team's: All factories asks which one, or goes to the only one.
+function askSettings() {
+  const teams = homeAll().filter((f) => !f.error);
+  if (teams.length === 1) return settingsOf(teams[0].id);
+  if (!teams.length) return toast('No team has settings yet.');
+  S.modal = 'settings-of'; render();
+}
+async function settingsOf(id) {
+  S.modal = null; openFactory(id, '', '');
+  await loadFactory();
+  if (S.view === 'factory' && S.fid === id && S.fac && !S.fac.error) openSettings('agent');
+}
+function viewSettingsOf() {
+  return h('div', { class: 'veil abs' },
+    h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'so-title', style: 'width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 4px; padding: 18px' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px' },
+        h('h2', { id: 'so-title', style: 'margin: 0; font-size: 16px; font-weight: 600' }, 'Settings of which team?'),
+        closeButton(() => { S.modal = null; focusAfterDraw('open-settings'); render(); })),
+      homeAll().filter((f) => !f.error).map((f) => h('button', { class: 'sb-row', type: 'button', id: 'so-' + f.id, onclick: () => settingsOf(f.id) },
+        h('span', { class: 'ellip' }, f.name), f.server ? h('span', { class: 'sb-end' }, 'on ' + f.server.name) : null))));
 }
 function viewHome() {
-  const all = homeAll(), shown = homeShown(), waiting = (S.hub && S.hub.waiting) || [];
-  const groups = linkGroups(all.map((f) => f.id), liveLinks()), plain = S.homeFilter === 'all' && !S.homeQuery.trim();
-  const here = shown.map((f, i) => f.server ? null : factoryCard(f, i, groups)).filter(Boolean), title = HOME_SHOW.find((x) => x[0] === S.homeFilter)[1];
-  return h('div', { class: 'shell' }, homeSide(all),
-    h('div', { class: 'fgrid' },
+  const all = homeAll(), shown = homeShown(), working = all.filter((f) => f.status === 'working').length;
+  const plain = S.homeFilter === 'all' && !S.homeQuery.trim(), many = all.length > HOME_FEW || !plain;
+  const here = shown.filter((f) => !f.server).map(factoryCard);
+  const since = S.since = seeTeam(), wide = barWide();
+  return h('div', { class: 'shell' }, railBar(),
+    h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') },
       h('header', { class: 'hd' },
         h('h1', { class: 'here para' }, 'All factories'),
+        S.hub ? h('span', { class: 'hd-count' }, all.length + (all.length === 1 ? ' team, ' : ' teams, ') + working + ' at work') : null,
         h('div', { style: 'flex: 1' }),
-        h('div', null, planBox(h('button', { class: 'hbtn', id: 'spend-all', type: 'button', 'aria-describedby': 'plan-panel', 'aria-label': money(homeSpend()) + ' spent today by all factories. ' + planWarn(S.hub && S.hub.plan), style: 'cursor: default' },
-          h('span', { class: 'mono', style: 'font-size: 12.5px; color: var(--ink)' }, money(homeSpend())), h('span', null, 'today'), planSign()))),
+        !many && !S.homeFind ? null : h('label', { class: 'sb-jump hfind', title: 'Find a team (/)' }, icon(I.find, 13, { sw: '2' }),
+          h('input', { id: 'home-find', value: S.homeQuery, oninput: (ev) => { S.homeQuery = ev.target.value; render(); }, 'aria-label': 'Find a team', 'aria-keyshortcuts': '/', placeholder: 'Find a team' })),
         appButton(),
-        h('button', { class: 'hbtn ink', id: 'new-factory', type: 'button', onclick: () => openNewFactory() }, icon(I.plus, 14, { sw: '2.4' }), 'New factory', h('span', { class: 'kbd', 'aria-hidden': 'true', style: 'border-color: var(--on-ink); color: inherit' }, 'N'))),
+        h('button', { class: 'hbtn ink', id: 'new-factory', type: 'button', title: 'New factory (N)', 'aria-keyshortcuts': 'N', onclick: () => openNewFactory() }, icon(I.plus, 14, { sw: '2.4' }), 'New factory'),
+        barButton()),
       h('main', { class: 'fbody' }, setupBanner(),
         h('div', { class: 'home' },
-          homeWaits(waiting),
           h('section', { 'aria-label': 'Factories' },
-            h('div', { class: 'home-head' }, h('h2', null, plain ? 'Factories' : title), h('span', { class: 'n' }, plain ? String(here.length) : shown.length + ' of ' + all.length),
-              plain ? null : h('button', { class: 'lnk', type: 'button', style: 'font-size: 13px', onclick: () => { S.homeFilter = 'all'; S.homeQuery = ''; render(); } }, 'Show all')),
-            h('div', { class: 'wall', 'data-wall': '' }, here,
-              plain ? h('button', { class: 'fnew', type: 'button', onclick: () => openNewFactory() }, icon(I.plus, 18), h('span', { style: 'font-size: 14px; font-weight: 500; color: var(--ink)' }, 'New factory'),
-                h('span', { style: 'text-align: center; max-width: 220px' }, 'Pick a template and the folder it works in.')) : null),
-            S.hub && shown.length === 0 && !plain ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'No factory matches.') : null),
-          hubServers().map((s) => serverSection(s, shown, groups))))),
+            many ? homeFilters(all) : null,
+            h('div', { class: 'wall', 'data-wall': '' }, here),
+            !S.hub || shown.length ? null : h('p', { style: 'margin: 0; color: var(--mute)' }, plain ? 'No team yet. New factory makes one.' : 'No team matches.')),
+          hubServers().map((s) => serverSection(s, shown)))),
+      homeFoot(),
+      rightBar(null, since)),
     S.drag && S.drag.how === 'key' ? viewMoveHint() : null);
 }
 // Links whose factories are on the page, and links made here with a server's
@@ -2732,13 +2782,13 @@ function factoryName(id) {
   const on = serverOf(id), s = on && ((S.hub && S.hub.servers) || []).find((x) => x.id === on);
   return s ? id.slice(on.length + 1) + ' on ' + s.name : id;
 }
+// linkMarks says in words what a team sends and takes, warm when the link has
+// trouble. A team without links says nothing.
 function linkMarks(f) {
   const ls = liveLinks();
-  const mark = (l, other, words, path) => ({ text: factoryName(other), title: words + factoryName(other) + (l.trouble ? '. ' + l.trouble : ''), path, colour: l.trouble ? 'var(--you)' : 'var(--accent)' });
-  const marks = ls.filter((l) => l.from === f.id).map((l) => mark(l, l.to, 'Sends work to ', I.right))
-    .concat(ls.filter((l) => l.to === f.id).map((l) => mark(l, l.from, 'Receives work from ', 'M20 12H5M11 6l-6 6 6 6')));
-  if (!marks.length) return [h('span', null, 'Works on its own')];
-  return marks.map((m) => h('span', { title: m.title, style: 'display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; color: ' + m.colour }, icon(m.path, 13, { sw: '2.2' }), m.text));
+  const mark = (l, other, words, path) => h('p', { class: l.trouble ? 'flink warm' : 'flink', title: l.trouble || null }, icon(path, 13), h('span', null, words + factoryName(other)));
+  return ls.filter((l) => l.from === f.id).map((l) => mark(l, l.to, 'Sends work to ', I.right))
+    .concat(ls.filter((l) => l.to === f.id).map((l) => mark(l, l.from, 'Takes work from ', 'M20 12H5M11 6l-6 6 6 6')));
 }
 async function changeLink(method, path, body) {
   try { await api(method, path, body); await loadHub(); } catch (e) { toast(e.message); }
@@ -2763,26 +2813,7 @@ function awayBox(it) {
 }
 // originText says where a task that came in through a link came from.
 function originText(o) { return o && o.task ? 'From ' + (o.factoryName || o.factory) + ' ' + o.task : ''; }
-const LINK_COLOURS = ['#93B4F0', '#B69CFF', '#6CCFBF', '#E79BC6', '#C3CC7A'];
 const CONN_ON = 'var(--accent)';
-// linkGroups gives each factory in a linked group the group's outline
-// colour: factories joined by links, either way, are one group. Groups
-// take colours in the order of the links, so moving a card changes none.
-function linkGroups(ids, links) {
-  const up = {};
-  const top = (x) => { while (up[x] !== x) x = up[x] = up[up[x]]; return x; };
-  ids.forEach((id) => { up[id] = id; });
-  const here = links.filter((l) => l.from in up && l.to in up);
-  here.forEach((l) => { up[top(l.from)] = top(l.to); });
-  const colourOf = {}, out = {};
-  let n = 0;
-  here.forEach((l) => {
-    const g = top(l.from);
-    if (!(g in colourOf)) colourOf[g] = LINK_COLOURS[n++ % LINK_COLOURS.length];
-  });
-  ids.forEach((id) => { if (top(id) in colourOf) out[id] = colourOf[top(id)]; });
-  return out;
-}
 // pg turns a place on the screen into the page's own pixels: the page is drawn
 // at --scale, and the browser gives the pointer, the window and the place of a
 // part as they are on the screen.
@@ -2842,6 +2873,10 @@ function viewWire() {
 function moveWire() { const p = document.getElementById('wire-line'); const d = wireD(); if (p && d) p.setAttribute('d', d); else render(); }
 function armWire(fid, how) { S.linkPop = null; S.tag = null; S.wire = { from: fid, how, over: '' }; render(); }
 function dropWire() { S.wire = null; S.tag = null; render(); }
+// linkFrom starts a line at a team's connector, for a menu or a popover.
+function linkFrom(fid) { const c = connEl(fid); armWire(fid, 'click'); if (c) c.focus(); }
+// linkable says whether a link from this team has another end to go to.
+function linkable(fid) { return homeAll().some((f) => f.id !== fid && !(serverOf(f.id) && serverOf(fid))); }
 function connDown(ev, fid) {
   if (ev.button !== 0 || S.tag) return;
   const x0 = ev.clientX, y0 = ev.clientY;
@@ -3010,7 +3045,7 @@ function viewLinkPop() {
           h('button', { class: 'gbtn tiny', onclick: () => removeLink(l) }, icon(I.trash, 13), 'Remove'))]);
     }),
     lp.error ? h('p', { class: 'para', role: 'alert', style: 'color: var(--bad)' }, lp.error) : null,
-    homeAll().some((f) => f.id !== lp.fid && !(serverOf(f.id) && serverOf(lp.fid))) ? h('button', { class: 'gbtn tiny', onclick: () => { const c = connEl(lp.fid); armWire(lp.fid, 'click'); if (c) c.focus(); }, style: 'align-self: flex-start' },
+    linkable(lp.fid) ? h('button', { class: 'gbtn tiny', onclick: () => linkFrom(lp.fid), style: 'align-self: flex-start' },
       icon(I.plus, 13, { sw: '2.4' }), 'Link to another factory') : null);
 }
 // viewWireHint says what to do while a line waits for its other end.
@@ -3030,7 +3065,7 @@ document.addEventListener('pointerdown', (ev) => {
 // The popovers sit next to their connector: they follow it when the page scrolls or is resized.
 addEventListener('scroll', () => { if (S.wire || S.tag || S.linkPop) render(); }, true);
 addEventListener('resize', () => { if (S.wire || S.tag || S.linkPop) render(); });
-function connector(f, colour) {
+function connector(f) {
   const has = linksOf(f.id).length > 0, w = S.wire;
   const src = w && w.from === f.id, over = w && (w.over === f.id || (S.tag && S.tag.to === f.id));
   const label = w && !src ? 'Link ' + factoryName(w.from) + ' to ' + f.name : has ? 'Links of ' + f.name : 'Link from ' + f.name;
@@ -3040,46 +3075,87 @@ function connector(f, colour) {
     'aria-pressed': src ? 'true' : null, 'aria-haspopup': has && !w ? 'dialog' : null, 'aria-expanded': has && !w ? String(!!(S.linkPop && S.linkPop.fid === f.id)) : null,
     onpointerdown: (ev) => connDown(ev, f.id), onclick: (ev) => connClick(ev, f.id), onkeydown: (ev) => connKey(ev, f.id),
     style: 'position: absolute; right: -11px; top: 50%; transform: translateY(-50%); z-index: var(--z-head); width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; background: transparent; touch-action: none; cursor: crosshair' },
-    h('span', { 'aria-hidden': 'true', style: 'width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid ' + ring + '; background: ' + fill + (over ? '; box-shadow: 0 0 0 4px var(--accent-tint)' : '') + (colour && !src && !over ? '; box-shadow: 0 0 0 3px ' + colour + '33' : '') }));
+    h('span', { 'aria-hidden': 'true', style: 'width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid ' + ring + '; background: ' + fill + (over ? '; box-shadow: 0 0 0 4px var(--accent-tint)' : '') }));
 }
 function hubLead(fid) { const f = hubFactory(fid); const l = f && (f.members || []).find((m) => m.lead); return l ? l.name : ''; }
-function factoryCard(f, i, groups) {
-  const counts = f.open + f.done === 0 ? 'No task yet' : f.open + ' open · ' + f.done + ' done';
+// factoryCard is a team's card on All factories (T-426): its tasks under way,
+// its links and the day's figures. f.card holds what the hub says of the tasks;
+// a server with an older rig-roll sends none, and its card says the line and
+// the counts it said before.
+function factoryCard(f) {
   // A card is a button in all but tag, so its connector can sit on its edge.
   const open = () => openFactory(f.id, '', '');
-  const colour = groups && groups[f.id];
   // A server's team that cannot be reached keeps what was last heard of it.
   const away = f.server && f.server.state !== 'ok' ? serverState(f.server) : '';
   const still = f.pause && !away && !f.error && f.status !== 'waiting';
-  const word = away ? 'Not reached' : f.error ? 'Cannot start' : still ? 'Paused' : f.busy ? f.pill : statusOf(f), sign = away || f.error || still ? 'stop' : statusSign(f);
+  const word = away ? 'Not reached' : f.error ? 'Cannot start' : still ? 'Paused' : f.busy ? f.pill : { working: 'At work', waiting: 'Waits on you' }[f.status] || 'Idle';
+  const sign = away || f.error || still ? 'stop' : statusSign(f);
   const moved = S.drag && S.drag.id === f.id ? (S.drag.how === 'key' ? ' held' : ' gone') : '';
+  const c = f.card;
+  // What the rows cannot say. A check's line is shown whole: it ends in who
+  // waits and for how long.
+  const line = away ? away + '. This is what was last heard.' : f.busy ? teamLine(f) : f.error || f.teamHeld || !c ? f.activity : '';
+  const figures = c ? [c.under ? c.under + (f.pause || f.teamHeld ? ' on hold' : ' under way') : '', c.done ? c.done + ' done today' : '', f.spend >= .005 ? money(f.spend) : ''].filter(Boolean).join(' · ')
+    : f.error ? '' : f.open + f.done === 0 ? 'No task yet' : f.open + ' open · ' + f.done + ' done';
   return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : '') + moved, role: 'button', tabindex: '0', id: 'card-' + f.id, 'data-card': f.id, 'aria-label': f.name + ', ' + word, 'aria-keyshortcuts': 'M', onclick: open,
     onpointerdown: (ev) => cardDown(ev, f.id),
     onkeydown: (ev) => {
       if (S.drag || ev.target.getAttribute('data-card') !== f.id) return;
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); }
       else if ((ev.key === 'm' || ev.key === 'M') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); keyPick(f.id); }
-    },
-    style: colour ? 'box-shadow: 0 0 0 1.5px ' + colour + '80' : null },
-    connector(f, colour),
-    // A check's longer word goes under the name when both do not fit.
-    h('div', { style: 'display: flex; align-items: flex-start; gap: 10px' + (f.busy ? '; flex-wrap: wrap' : '') },
-      h('div', { style: 'flex: ' + (f.busy ? '1 1 150px' : '1') + '; min-width: 0; display: flex; flex-direction: column; gap: 2px' },
-        h('h3', { class: 'ellip' }, f.name),
-        h('span', { class: 'mono ellip', title: f.project, style: 'font-size: 11.5px; color: var(--mute)' }, f.server ? f.server.name + ' · ' + f.project : homePath(f.project))),
-      h('span', { class: 'fstate', style: 'color: ' + (away ? 'var(--you)' : f.error ? 'var(--bad)' : f.status === 'waiting' ? 'var(--you)' : 'var(--soft)') }, glyph(sign), word)),
-    // A check's line is shown whole: it ends in who waits and for how long.
-    h('p', { class: 'fact2', style: 'overflow-wrap: anywhere' + (away ? '; color: var(--you)' : f.busy ? '; -webkit-line-clamp: none' : '') }, away ? away + '. This is what was last heard.' : f.busy ? teamLine(f) : f.activity),
-    f.pause && !away ? pauseLine(f, 'paused-' + f.id, 'tiny') : null,
-    f.leadLine ? h('span', { class: 'ellip', style: 'font-size: 12px; color: var(--accent)' }, f.leadLine) : null,
-    h('div', { class: 'fteam' }, (f.members || []).map((m) => h('span', { title: m.displayName + (m.status === 'working' ? ', at work' : ''), style: 'display: inline-grid' }, seatRing(m, '', 22, m.status !== 'working'))),
-      h('span', { style: 'margin-left: auto' }, counts)),
-    h('div', { class: 'ffoot' },
-      linkMarks(f), h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; margin-left: auto' },
-      i < 9 ? h('span', { 'aria-hidden': 'true', class: 'kbd' }, String(i + 1)) : null,
-      f.server ? null : h('button', { class: 'gbtn tiny', type: 'button', id: 'crew-card-' + f.id, 'aria-label': 'Make a crew for ' + f.name, title: 'Make a second team that takes work from this one', onclick: () => openCrew(f.id, 'crew-card-' + f.id) }, 'Make a crew'),
-      // The nearest handler takes a click, so this never opens the card.
-      h('button', { class: 'no sb-icon', id: 'rm-card-' + f.id, 'aria-label': 'Remove ' + f.name, title: 'Remove this factory', onclick: () => openRemove(f, 'rm-card-' + f.id) }, icon(I.trash, 14)))));
+    } },
+    connector(f),
+    h('header', null,
+      // A check's longer word goes under the name when both do not fit.
+      h('div', { class: 'fhead' },
+        h('h3', { class: 'ellip', style: f.busy ? 'flex-basis: 150px' : null }, f.name),
+        h('span', { class: 'fstate', style: 'color: ' + (away ? 'var(--you)' : f.error ? 'var(--bad)' : f.status === 'waiting' ? 'var(--you)' : 'var(--soft)') }, glyph(sign), word)),
+      cardMore(f)),
+    h('span', { class: 'mono ellip fpath', title: f.project }, f.server ? f.server.name + ' · ' + f.project : homePath(f.project)),
+    h('div', { class: 'ftasks' },
+      line ? h('p', { class: 'fact2', style: away ? 'color: var(--you)' : f.busy || f.error ? '-webkit-line-clamp: none' : null }, line) : null,
+      f.pause && !away ? pauseLine(f, 'paused-' + f.id, 'tiny') : null,
+      !c ? null : !c.tasks.length ? cardQuiet(c) : [c.tasks.map((t) => cardTask(f, t, away)), c.more ? h('p', { class: 'fquiet' }, 'and ' + c.more + ' more') : null]),
+    linkMarks(f),
+    // A team that cannot start may have neither seats nor figures.
+    (f.members || []).length || figures ? h('div', { class: 'ffoot' },
+      h('span', { class: 'rings' }, (f.members || []).map((m) => h('span', { title: m.displayName + (m.status === 'working' ? ', at work' : ''), style: 'display: inline-grid' }, seatRing(m, '', 22, m.status !== 'working', f.members)))),
+      h('span', { class: 'num' }, figures)) : null);
+}
+// cardTask is one task on a team's card: it opens that task. A waiting one
+// says what it asks. No time is told of a team that cannot be reached.
+function cardTask(f, t, away) {
+  const mem = (f.members || []).find((m) => m.name === t.member), lead = (f.members || []).find((m) => m.lead);
+  const age = away || !t.since ? '' : ageSpan(Date.now() - Date.parse(t.since));
+  const key = 'ft-' + f.id + '-' + t.id; // a redraw keeps the focus on this task's row
+  return h('button', { class: 't', type: 'button', id: key, 'data-key': key, 'data-task': t.id, title: t.title + (mem ? '\n' + (t.copy || mem.displayName) + ' works on it' : ''), onclick: () => openFactory(f.id, lead ? lead.name : '', t.id) },
+    h('span', { class: 'mono' }, t.id), h('span', { class: 'name' }, t.title),
+    t.ask ? h('span', { class: 'ask' }, ({ merge: 'Merge?', 'merge failed': 'The merge failed' })[t.ask.toLowerCase()] || 'Your reply') : mem ? seatRing(mem, t.copy, 18, false, f.members) : h('span'),
+    h('span', { class: 'age' }, age));
+}
+// cardQuiet is the card's middle with no task to list.
+function cardQuiet(c) {
+  if (!c.any) return h('p', { class: 'fquiet' }, 'No task yet.');
+  if (!c.last) return h('p', { class: 'fquiet' }, 'Nothing under way.');
+  const at = new Date(c.last.at), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
+  const when = days <= 0 ? 'today' : days === 1 ? 'yesterday' : 'on ' + at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return h('p', { class: 'fquiet' }, 'Nothing under way. Last done ' + when + ':', h('b', null, c.last.title));
+}
+// cardMore is the ⋯ of a team's card and its menu (S.moreOpen is the team).
+function cardMore(f) {
+  const open = S.moreOpen === f.id, id = 'more-card-' + f.id;
+  const entries = [
+    f.server ? null : { label: 'Make a crew', title: 'Make a second team that takes work from this one', act: () => openCrew(f.id, id) },
+    linkable(f.id) ? { label: 'Link to another team', title: 'Then click the dot of the team to pass work to', act: () => linkFrom(f.id) } : null,
+    { label: 'Move', small: 'M', title: 'Swap places with another card', act: () => keyPick(f.id) },
+    '-',
+    { label: 'Remove', bad: true, title: 'Remove this factory', act: () => openRemove(f, id) },
+  ].filter(Boolean);
+  // A press in the menu, also between its entries, is not one on the card.
+  return h('span', { class: 'fmore', onclick: () => {}, onpointerdown: () => {} },
+    h('button', { class: 'sb-icon', id, type: 'button', 'aria-label': 'More for ' + f.name, title: 'More', 'aria-haspopup': 'menu', 'aria-expanded': String(open),
+      onclick: () => { S.moreOpen = open ? false : f.id; if (S.moreOpen) { S.menuShow = true; focusAfterDraw('more-0'); } else render(); } }, icon(I.dots, 16)),
+    open ? menuBox('More for ' + f.name, entries, '0') : null);
 }
 
 // ---------- moving a card: two cards of a section swap places ----------
@@ -3156,8 +3232,7 @@ function floating(card, r) {
   c.setAttribute('aria-hidden', 'true'); c.setAttribute('inert', '');
   c.classList.add('lifted');
   Object.assign(c.style, { left: pg(r.left) + 'px', top: pg(r.top) + 'px', width: pg(r.width) + 'px', height: pg(r.height) + 'px' });
-  // A linked team's outline stays, with the shadow under it.
-  c.style.boxShadow = (c.style.boxShadow ? c.style.boxShadow + ', ' : '') + '0 16px 40px var(--shade)';
+  c.style.boxShadow = '0 16px 40px var(--shade)';
   document.body.appendChild(c);
   return c;
 }
@@ -3315,7 +3390,7 @@ document.addEventListener('pointerdown', () => {
 addEventListener('blur', () => { if (S.drag && S.drag.how === 'key') dragEnd(false); });
 function viewMoveHint() {
   const d = S.drag;
-  return h('div', { role: 'status', style: 'position: fixed; z-index: var(--z-hint); left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--you-edge); background: var(--pop); font-size: 13px; color: var(--ink); box-shadow: 0 8px 24px var(--shade)' },
+  return h('div', { role: 'status', style: 'position: fixed; z-index: var(--z-hint); left: 50%; bottom: 54px; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--you-edge); background: var(--pop); font-size: 13px; color: var(--ink); box-shadow: 0 8px 24px var(--shade)' },
     'Moving ' + factoryName(d.id) + (d.over ? ': Enter swaps it with ' + factoryName(d.over) : ': choose the card to swap places with, using the arrow keys') + '. Escape cancels.');
 }
 
@@ -3426,9 +3501,17 @@ function phoneButton() {
   const left = !p.problem && p.set && !p.paired;
   const col = p.problem ? 'var(--bad)' : p.paired ? 'var(--ok)' : left ? 'var(--you)' : 'var(--mute)';
   const title = p.problem || (p.paired ? 'A phone is paired' : left ? 'One step is left: pair it with your Telegram account' : 'Talk to a team\'s Lead from your phone');
-  return h('button', { class: 'sb-row', type: 'button', id: 'phone-button', onclick: openPhone, title },
-    icon(I.phone, 15, { sw: '1.8' }), h('span', null, 'Phone'),
+  return h('button', { class: 'view', type: 'button', id: 'phone-button', onclick: openPhone, title },
+    icon(I.phone, 17, { sw: '1.8' }), h('span', null, 'Phone'),
     h('span', { class: 'sb-end', style: 'color: ' + col }, h('span', { style: 'width: 6px; height: 6px; border-radius: 50%; background: ' + col }), p.problem ? 'problem' : p.paired ? 'paired' : left ? 'not paired yet' : 'not set up'));
+}
+// serversButton says how many servers are connected, and how many of them are
+// not reached.
+function serversButton() {
+  const n = hubServers().length, down = hubServers().filter((s) => s.state !== 'ok' && s.state !== 'connecting').length;
+  return h('button', { class: 'view', type: 'button', id: 'connect-server', title: n ? 'Remote servers' : 'Connect a server', onclick: openConnect },
+    icon(I.server, 17, { sw: '1.8' }), h('span', null, 'Servers'),
+    n ? h('span', { class: 'sb-end', style: down ? 'color: var(--you)' : null }, down ? down + ' not reached' : String(n)) : null);
 }
 function openPhone() { S.modal = 'phone'; S.phoneToken = ''; S.phoneErr = ''; loadPhone(); focusAfterDraw('phone-close'); }
 function closePhone() { S.modal = null; S.phoneToken = ''; focusAfterDraw('phone-button'); }
@@ -3661,25 +3744,28 @@ function teamLetters(teams) {
   }
   return signs;
 }
-// railBar is the thin bar at the left of a team's page: a square for each
-// team, a plus, the views, and at the foot the way out and Settings.
+// railBar is the thin bar at the left: a square for each team, a plus, a
+// team's views (on All factories the phone and the servers), and at the foot
+// All factories and Settings.
 function railBar() {
+  const home = S.view === 'home';
   const teams = homeAll(), signs = teamLetters(teams), waiting = (S.hub && S.hub.waiting) || [];
   const square = (t) => {
-    const on = t.id === S.fid, n = waiting.filter((w) => w.factory === t.id).length;
+    const on = !home && t.id === S.fid, n = waiting.filter((w) => w.factory === t.id).length;
     const says = [t.name, t.server ? 'on ' + t.server.name : homePath(t.project), n ? n + (n === 1 ? ' card waits' : ' cards wait') + ' on you' : 'No card waits on you'];
     return h('button', { class: 'team', type: 'button', id: 'rail-' + t.id, title: says.join('\n'), 'aria-label': says.join(', '), 'aria-current': on ? 'page' : null, onclick: () => { if (!on) openFactory(t.id, '', ''); } },
       signs[t.id], n ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null);
   };
-  const foot = (id, title, sign, word, onclick) => h('button', { class: 'view', type: 'button', id, title, onclick }, icon(sign, 17, { sw: '1.8' }), h('span', null, word));
+  const foot = (id, title, sign, word, onclick, here) => h('button', { class: 'view', type: 'button', id, title, onclick, 'aria-current': here ? 'page' : null }, icon(sign, 17, { sw: '1.8' }), h('span', null, word));
   return h('nav', { class: 'lbar', 'aria-label': 'Teams and views' },
     h('div', { class: 'lbar-teams' }, teams.map(square)),
     h('button', { class: 'team add', type: 'button', id: 'rail-new', title: 'New factory', 'aria-label': 'New factory', onclick: () => openNewFactory() }, icon(I.plus, 15, { sw: '2' })),
     h('hr'),
-    viewSwitch(),
+    home ? h('div', { class: 'lbar-views' }, phoneButton(), serversButton()) : viewSwitch(),
     h('div', { class: 'lbar-views' },
-      foot('go-home', 'All factories (G, then H)', I.grid, 'All factories', goHome),
-      foot('open-settings', 'Settings (,)', I.sliders, 'Settings', () => openSettings('agent'))));
+      foot('go-home', 'All factories (G, then H)', I.grid, 'All factories', goHome, home),
+      home ? foot('open-settings', 'Settings', I.sliders, 'Settings', askSettings)
+        : foot('open-settings', 'Settings (,)', I.sliders, 'Settings', () => openSettings('agent'))));
 }
 // jumpClear empties the Jump box; the box itself may be the one in use, which
 // a redraw leaves as it is.
@@ -3718,16 +3804,17 @@ function seatOf(name) {
 }
 // seatLetters is a seat's short sign: its first letter, two when another
 // seat starts with the same one, and the number of a copy among several.
-function seatLetters(mem, copy) {
+// team is the members it is among: the open team's, unless a card gives its own.
+function seatLetters(mem, copy, team) {
   const name = mem.displayName || mem.name || '?', first = name.charAt(0).toUpperCase();
-  const same = members().some((m) => m.name !== mem.name && (m.displayName || m.name || '').charAt(0).toUpperCase() === first);
+  const same = (team || members()).some((m) => m.name !== mem.name && (m.displayName || m.name || '').charAt(0).toUpperCase() === first);
   const num = (mem.copies || []).length > 1 ? /-(\d+)$/.exec(copy || '') : null;
   return first + (same ? name.charAt(1).toLowerCase() : '') + (num ? num[1] : '');
 }
 function ring(letters, colour, size, dim) {
   return h('span', { class: 'ring', 'aria-hidden': 'true', style: 'width: ' + size + 'px; height: ' + size + 'px; font-size: ' + Math.max(8, Math.round(size * (letters.length > 1 ? .38 : .44))) + 'px; color: ' + colour + (dim ? '; opacity: .6' : '') }, letters);
 }
-function seatRing(mem, copy, size, dim) { return ring(seatLetters(mem, copy), memberLook(mem).color, size, dim); }
+function seatRing(mem, copy, size, dim, team) { return ring(seatLetters(mem, copy, team), memberLook(mem).color, size, dim); }
 // rowEnd is the short word or sign at the end of a task's row.
 function rowEnd(it, group) {
   const words = (w, colour) => w ? h('span', { class: 'sb-end', style: colour ? 'color: ' + colour : null }, w) : null;
@@ -3784,15 +3871,15 @@ function headBar(f, where, extra, end) {
     teamName(f),
     h('nav', { 'aria-label': 'Where you are' }, where.map(([text, act, mono], i) => [
       i ? h('span', { 'aria-hidden': 'true', style: 'color: var(--dim)' }, '/') : null,
-      act ? h('button', { type: 'button', onclick: act }, text)
+      act ? h('button', { type: 'button', title: text, onclick: act }, text)
         : i < where.length - 1 ? h('span', null, text)
-        : h('span', { class: 'here ellip' + (mono ? ' mono' : ''), 'aria-current': 'page' }, text)])),
+        : h('span', { class: 'here ellip' + (mono ? ' mono' : ''), title: text, 'aria-current': 'page' }, text)])),
     extra || null,
     h('div', { style: 'flex: 1' }),
     pauseSign(f),
     lateSign(f),
     busySign(f),
-    scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
+    scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.text + ' ' + f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
     // A held team's line is never cut: it holds the command to type.
     f.teamHeld ? h('div', { id: 'held-line', style: 'flex: 0 1 auto; min-width: min(100%, 280px); max-width: 420px; padding: 6px 10px; border-radius: 7px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; color: var(--you); background: var(--you-tint)' }, f.heldLine)
       : f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => showItem(f.heldItem) : null, style: SIGN + 'color: var(--you); background: transparent; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
@@ -3822,7 +3909,7 @@ function findButton() {
 function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.' + (p.why ? ' ' + p.why : ''); }
 // pauseLine stands on the team's page and on its card.
 function pauseLine(f, id, btn) {
-  return h('div', { class: 'paused', id }, h('span', null, pauseWords(f.pause)),
+  return h('div', { class: 'paused', id }, h('span', { title: pauseWords(f.pause) }, pauseWords(f.pause)),
     h('button', { class: 'gbtn ' + btn, type: 'button', id: id + '-resume', onclick: () => setPause(f.id, 'resume') }, 'Resume'));
 }
 function pauseSign(f) {
@@ -3913,7 +4000,7 @@ function teamPane(mem) {
 function waitingSeats() {
   const out = new Set();
   for (const w of S.fac.waiting || []) {
-    const dec = openCardOf(w), it = (S.fac.items || []).find((x) => x.id === w.item);
+    const dec = openCardOf(w, S.items[w.item]), it = (S.fac.items || []).find((x) => x.id === w.item);
     const who = seatOf((dec && dec.kind === 'ask' && dec.from) || (it && it.member) || lead()) || seatOf(lead());
     if (!who) continue;
     const cs = who.mem.copies || [];
@@ -3949,11 +4036,11 @@ function stripPlace() {
 // until its button slides it over.
 const AWAY = 30 * 60 * 1000, NEWS_SHOWN = 4;
 const lookedHeld = {}; // for a browser that keeps nothing
-// seeTeam notes that this team's page is on screen, or with leaving that it
+// seeTeam notes that this team's page, or All factories, is on screen, or with leaving that it
 // goes now, and gives when the owner last left it for half an hour or more
 // (0: never). A hidden tab notes nothing else.
 function seeTeam(leaving) {
-  const key = 'rigroll.looked.' + S.fid, now = Date.now();
+  const key = 'rigroll.looked.' + (S.view === 'home' ? '*' : S.fid), now = Date.now();
   let v; try { v = JSON.parse(localStorage.getItem(key)); } catch { /* private mode */ }
   v = v || lookedHeld[key] || {};
   if (document.hidden && !leaving) return v.since || 0;
@@ -3965,23 +4052,26 @@ function seeTeam(leaving) {
 }
 // Each draw looks; a page that stands still looks each minute and on coming back.
 function lookNow() {
-  if (S.view !== 'factory' || !S.fac || S.fac.error) return;
+  if (S.view === 'factory' && (!S.fac || S.fac.error)) return;
   if (document.hidden) seeTeam(true); else if (seeTeam() !== S.since) render();
 }
 setInterval(() => { if (!document.hidden) lookNow(); }, 60000);
 document.addEventListener('visibilitychange', lookNow);
 function barWide() { return innerWidth > 1180; }
-function barUp() { return !chatAlone() && (barWide() ? !pref('barShut', false) : !!S.barOver); }
+function barUp() { return (S.view === 'home' || !chatAlone()) && (barWide() ? !pref('barShut', false) : !!S.barOver); }
 function closeBar() { S.barOver = false; focusAfterDraw('bar-toggle'); }
 function toggleBar() {
   if (barWide()) setPref('barShut', barUp());
   else if (S.barOver) closeBar();
   else { S.barOver = true; focusAfterDraw('bar-close'); }
 }
+// barCards are the cards the bar shows: the open team's, or on All factories
+// every team's.
+function barCards() { return ((S.view === 'home' ? S.hub : S.fac) || {}).waiting || []; }
 // barButton ends the header: while the bar is away it says how many wait.
 function barButton() {
-  if (chatAlone()) return null;
-  const up = barUp(), n = up ? 0 : ((S.fac && S.fac.waiting) || []).length;
+  if (S.view !== 'home' && chatAlone()) return null;
+  const up = barUp(), n = up ? 0 : barCards().length;
   const label = (up ? 'Hide' : 'Show') + ' news and questions' + (n ? ', ' + n + ' waiting' : '');
   return h('button', { class: 'hbtn', id: 'bar-toggle', type: 'button', 'aria-expanded': String(up), 'aria-label': label, title: label, onclick: toggleBar },
     icon(I.side, 15, { sw: '1.8' }), n ? h('span', { class: 'mono', style: 'color: var(--you)' }, String(n)) : null);
@@ -3989,55 +4079,64 @@ function barButton() {
 // newsTitle is a task's title without its area, as in "Top bar: …": an area is
 // what titleStart in internal/factory/title.go takes for one.
 function newsTitle(t) { const s = t.replace(/^\p{Lu}[\p{L}\p{N}'-]*(?: [\p{L}\p{N}'-]+){0,3}: (?=\S)/u, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
-// newsLine is one ended task; a click opens its end in place.
+// newsLine is one ended task; a click opens its end in place. On All
+// factories it names its team, and ids repeat between teams.
 function newsLine(it) {
-  const on = !!S.newsOpen[it.id], end = (S.items[it.id] || {}).end;
+  const home = S.view === 'home', key = home ? it.factory + '/' + it.id : it.id;
+  const on = !!S.newsOpen[key], end = ((home ? S.teamItems[key] : S.items[it.id]) || {}).end;
   const how = it.lane !== 'stopped' ? '' : it.failed ? 'failed' : 'stopped';
-  return h('div', { 'data-news': it.id, 'data-key': it.id },
-    h('button', { class: 'news', type: 'button', id: 'news-' + it.id, 'aria-expanded': String(on), title: it.title, onclick: () => { S.newsOpen[it.id] = !on; if (!on) loadItem(it.id); render(); } },
+  return h('div', { 'data-news': key, 'data-key': key },
+    h('button', { class: 'news', type: 'button', id: 'news-' + key, 'aria-expanded': String(on), title: it.title, onclick: () => { S.newsOpen[key] = !on; if (!on) { if (home) loadTeamItem(it.factory, it.id); else loadItem(it.id); } render(); } },
       icon(I.chev, 12, { sw: '2.4' }),
-      h('span', null, newsTitle(it.title), how ? h('span', { style: 'color: var(' + (it.failed ? '--bad' : '--you') + ')' }, ' · ' + how) : null),
+      h('span', null, newsTitle(it.title), how ? h('span', { style: 'color: var(' + (it.failed ? '--bad' : '--you') + ')' }, ' · ' + how) : null, home ? h('small', null, it.factoryName) : null),
       h('time', null, scaleTime(it.endedAt))),
     on ? h('div', { class: 'nmore' },
       end ? [h('p', null, end.sentence || it.summary), end.need ? h('p', null, 'You need to: ' + end.need) : null] : h('p', null, 'Loading…'),
-      h('button', { class: 'lnk', type: 'button', id: 'news-open-' + it.id, onclick: () => openItem(it.member, it.id) }, 'Open ' + it.id)) : null);
+      h('button', { class: 'lnk', type: 'button', id: 'news-open-' + key, onclick: () => home ? openFactory(it.factory, it.member, it.id) : openItem(it.member, it.id) }, 'Open ' + it.id)) : null);
 }
 // newsPart lists what ended since the owner last looked, the newest first; when
-// nothing did, the newest few.
+// nothing did, the newest few. All factories has no Board to show the rest.
 function newsPart(since) {
-  const all = ((S.fac && S.fac.items) || []).filter((it) => it.kind === 'conversation' && !it.partOf && it.endedAt).sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt));
+  const home = S.view === 'home';
+  const ended = home ? (S.hub && S.hub.news) || [] : ((S.fac && S.fac.items) || []).filter((it) => it.kind === 'conversation' && !it.partOf && it.endedAt);
+  const all = [...ended].sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt));
   const fresh = since ? all.filter((it) => Date.parse(it.endedAt) > since) : [];
   const list = fresh.length ? (S.newsAll ? fresh : fresh.slice(0, NEWS_SHOWN)) : all.slice(0, NEWS_SHOWN);
   return h('section', { class: 'rnews', 'aria-label': 'News' },
     h('h2', { class: 'rh' }, fresh.length ? 'Since ' + scaleTime(since) : 'Last done'),
     list.length ? list.map(newsLine) : h('p', { class: 'rnone' }, 'No task has ended yet.'),
     fresh.length > NEWS_SHOWN ? h('button', { class: 'lnk', type: 'button', id: 'news-more', 'aria-expanded': String(!!S.newsAll), onclick: () => { S.newsAll = !S.newsAll; render(); } }, S.newsAll ? 'Show fewer' : (fresh.length - NEWS_SHOWN) + ' more') : null,
-    h('button', { class: 'lnk', type: 'button', id: 'news-all', onclick: () => { S.boardUnfold.done = true; setMode('board'); } }, 'All that is done'));
+    home ? null : h('button', { class: 'lnk', type: 'button', id: 'news-all', onclick: () => { S.boardUnfold.done = true; setMode('board'); } }, 'All that is done'));
 }
 // openCardOf is a waiting card as its task holds it, once that is read.
-function openCardOf(w) { return ((S.items[w.item] || {}).decisions || []).find((d) => d.id === w.decision && !d.answer && !d.withdrawn) || null; }
+function openCardOf(w, it) { return ((it || {}).decisions || []).find((d) => d.id === w.decision && !d.answer && !d.withdrawn) || null; }
 // choiceButtons answer a card that offers stages: the first is its Yes, the
 // others are written as the owner's own answer.
-function choiceButtons(dec, at) {
-  return dec.choices.map((c, i) => h('button', { class: i ? 'gbtn' : 'gbtn ink', type: 'button', id: at + '-' + i, 'data-choice': c, onclick: () => answer(dec.id, i ? 'other' : 'yes', i ? c : '') }, c === 'end' ? 'End here' : c.charAt(0).toUpperCase() + c.slice(1)))
-    .concat(h('button', { class: 'gbtn', type: 'button', id: at + '-no', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', '') }, 'No'));
+function choiceButtons(dec, at, fid = S.fid) {
+  return dec.choices.map((c, i) => h('button', { class: i ? 'gbtn' : 'gbtn ink', type: 'button', id: at + '-' + i, 'data-choice': c, onclick: () => answer(dec.id, i ? 'other' : 'yes', i ? c : '', false, undefined, fid) }, c === 'end' ? 'End here' : c.charAt(0).toUpperCase() + c.slice(1)))
+    .concat(h('button', { class: 'gbtn', type: 'button', id: at + '-no', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', '', false, undefined, fid) }, 'No'));
 }
-// barCard is one waiting card: its question opens it on its task.
+// barCard is one waiting card: its question opens it on its task. On All
+// factories it names its team, and card ids repeat between teams.
 function barCard(w) {
-  const it = S.items[w.item], dec = openCardOf(w), at = 'ask-' + w.decision;
+  const home = S.view === 'home', fid = home ? w.factory : S.fid;
+  const it = home ? S.teamItems[fid + '/' + w.item] : S.items[w.item], dec = openCardOf(w, it);
+  const key = home ? cardKey(w) : w.decision, at = 'ask-' + (home ? fid + '-' : '') + w.decision;
   const kind = dec && (dec.crew ? dec.crew.kind : dec.kind), choices = !!(dec && (dec.choices || []).length);
-  return h('div', { class: 'askcard open', 'data-ask': w.decision, 'data-key': w.decision },
-    h('button', { class: 'askq', type: 'button', id: at + '-q', title: 'Open the card on ' + w.item, onclick: () => showItem(w.item) },
-      h('span', { class: 'mono' }, w.item), h('b', null, dec ? dec.question : w.question)),
+  // A server's own 127.0.0.1 is not this computer's: its cards get no links here.
+  const words = home && serverOf(fid) ? (v) => v : linkify;
+  return h('div', { class: 'askcard open', 'data-ask': key, 'data-key': key },
+    h('button', { class: 'askq', type: 'button', id: at + '-q', title: 'Open the card on ' + w.item, onclick: () => home ? openFactory(fid, it && it.member, w.item) : showItem(w.item) },
+      home ? h('span', null, w.factoryName + ' · ', h('span', { class: 'mono' }, w.item)) : h('span', { class: 'mono' }, w.item), h('b', null, dec ? dec.question : w.question)),
     dec ? [
-      [['Yes', choices ? '' : dec.yes], ['No', dec.no]].filter((p) => p[1]).map(([k, v]) => h('p', null, h('b', null, k + ': '), linkify(v))),
-      mergeAsk(dec, at),
-      dec.action === 'skill.propose' ? h('button', { class: 'gbtn small', type: 'button', id: at + '-read', style: 'align-self: flex-start', onclick: () => openSkillCard(dec) }, 'Read it first') : null,
-      kind === 'plan' || kind === 'cap' ? planNumbers(dec, at) : null,
-      h('div', { class: 'askbtns' }, choices ? choiceButtons(dec, at) : cardButtons(dec, it, null, at))] : null);
+      [['Yes', choices ? '' : dec.yes], ['No', dec.no]].filter((p) => p[1]).map(([k, v]) => h('p', null, h('b', null, k + ': '), words(v))),
+      mergeAsk(dec, at, fid),
+      dec.action === 'skill.propose' ? h('button', { class: 'gbtn small', type: 'button', id: at + '-read', style: 'align-self: flex-start', onclick: () => home ? openFactory(fid, it.member, w.item) : openSkillCard(dec) }, 'Read it first') : null,
+      kind === 'plan' || kind === 'cap' ? planNumbers(dec, at, fid) : null,
+      h('div', { class: 'askbtns' }, choices ? choiceButtons(dec, at, fid) : cardButtons(dec, it, null, at, fid))] : null);
 }
 function forYou() {
-  const ws = (S.fac && S.fac.waiting) || [];
+  const ws = barCards();
   return h('section', { class: 'foryou', 'aria-label': 'For you' },
     h('h2', { class: ws.length ? 'rh you' : 'rh' }, 'For you (' + ws.length + ')'),
     ws.length ? ws.map(barCard) : h('p', { class: 'rnone' }, 'Nothing waits for you.'));
@@ -4047,9 +4146,9 @@ function rightBar(mem, since) {
   const over = !barWide();
   return h('aside', { class: over ? 'rbar over' : 'rbar', id: 'rbar', 'aria-label': 'News and questions' },
     over ? h('div', { class: 'rtop' }, closeButton(closeBar, { id: 'bar-close' })) : null,
-    S.mode === 'chat' || S.mode === 'tasks' ? teamPane(mem) : null,
-    newsPart(since),
-    forYou());
+    S.view === 'factory' && (S.mode === 'chat' || S.mode === 'tasks') ? teamPane(mem) : null,
+    // All factories is where the owner looks for what needs them: it comes first.
+    S.view === 'home' ? [forYou(), newsPart(since)] : [newsPart(since), forYou()]);
 }
 function viewFactory() {
   const f = S.fac;
@@ -4571,7 +4670,7 @@ function moreKey(ev, box) { listKey(ev, box, 'menuitem', () => { S.moreOpen = fa
 function moreMenu(mem, cp, own) { return menuBox('More for ' + (cp || mem).displayName, moreEntries(mem, own, cp), '16px'); }
 // moreOutside closes the More menu on a press outside it and its button.
 function moreOutside(ev) {
-  if (!S.moreOpen || (ev.target && ev.target.closest && ev.target.closest('#more-menu,#more-btn'))) return;
+  if (!S.moreOpen || (ev.target && ev.target.closest && ev.target.closest('#more-menu,#more-btn,.fmore'))) return;
   S.moreOpen = false; render();
 }
 document.addEventListener('pointerdown', moreOutside, true);
@@ -4579,8 +4678,10 @@ document.addEventListener('pointerdown', moreOutside, true);
 // button; it says whether it did, so Escape closes only the menu, not the
 // panel too.
 function moreEscape() {
-  if (!S.moreOpen || (S.mode === 'board' && !S.boardOpen) || S.settings || S.switcher || S.modal) return false;
-  S.moreOpen = false; focusAfterDraw('more-btn');
+  const home = S.view === 'home'; // a card's menu: S.mode is the last team's view
+  if (!S.moreOpen || (!home && S.mode === 'board' && !S.boardOpen) || S.settings || S.switcher || S.modal) return false;
+  const back = home ? 'more-card-' + S.moreOpen : 'more-btn';
+  S.moreOpen = false; focusAfterDraw(back);
   return true;
 }
 function boardView(mem, lk) {
@@ -4679,7 +4780,7 @@ function panelBox(mem, w) {
   const name = w ? w.m.lead ? w.m.displayName : w.c.displayName : theLead();
   const box = { key: 'p:' + id, to: w ? w.m.lead ? w.m.name : w.c.name : lead(), about: w ? '' : id };
   const act = box.key + ' ' + box.to;
-  return composer({ key: box.key, id: 'say', rows: '2', label: 'Message', placeholder: w ? 'Steer ' + name : 'Tell ' + name + ' about ' + id, mode: 'panel', box, busy: !!w, padding: '6px 16px 16px' },
+  return composer({ key: box.key, id: 'say', rows: '2', label: 'Message', placeholder: w ? 'Steer ' + name : 'Tell ' + name + ' about ' + id, mode: 'panel', box, busy: !!w, padding: '0 16px 16px' },
     h('span', { class: 'quiet ellip', id: 'say-to', style: 'flex: 1; min-width: 0' }, 'To ' + name + (w ? '' : ', about ' + id)),
     w ? h('button', { class: 'gbtn bad small', 'data-key': 'stop ' + act, onclick: () => stopMember(box.to) }, icon(I.stop, 11), 'Stop') : null,
     h('button', { class: 'gbtn ink small', 'data-key': 'send ' + act, onclick: () => send('panel', box), disabled: S.sending }, w ? 'Steer' : 'Send'));
@@ -4837,20 +4938,21 @@ function cardWords(dec, it) {
 function cardQuestion(dec) { const m = dec.kind === 'merge' && /^Merge \S+ into (\S+?)\?$/.exec(dec.question); return m ? 'Merge into ' + m[1] + '?' : dec.question; }
 // planDraft is what the fields of a goal's plan card or cap card show: the
 // card's numbers until the owner types others.
-function planDraft(dec) {
-  const id = S.fid + ' ' + dec.id + ' ' + dec.plan.cap; // card ids repeat between teams
+function planDraft(dec, fid = S.fid) {
+  const id = fid + ' ' + dec.id + ' ' + dec.plan.cap; // card ids repeat between teams
   const all = S.plan || (S.plan = {}); // by card: the right bar shows several
   return all[id] || (all[id] = { workers: String(dec.plan.workers), cap: String(dec.plan.cap) });
 }
 // planNumbers are those fields; at keeps the ids of the right bar's apart.
-function planNumbers(dec, at) {
-  const d = planDraft(dec), pre = (at || 'plan') + '-';
+function planNumbers(dec, at, fid = S.fid) {
+  const d = planDraft(dec, fid), pre = (at || 'plan') + '-';
   const field = (key, label, o, help) => h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
     h('label', { for: pre + key, style: 'color: var(--soft)' }, label),
     numField(Object.assign({ id: pre + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)),
     help ? h('span', { style: 'color: var(--mute)' }, help) : null);
   // Another team's card carries its own numbers; this team's limit is not theirs.
-  const raise = (dec.crew || dec).kind === 'cap', limit = (!raise && !dec.crew && S.fac && S.fac.spendLimit) || 0;
+  const team = S.view === 'home' ? hubFactory(fid) : S.fac;
+  const raise = (dec.crew || dec).kind === 'cap', limit = (!raise && !dec.crew && team && team.spendLimit) || 0;
   const none = d.cap.trim() !== '' && Number(d.cap) === 0;
   return h('div', { style: 'display: flex; gap: 10px 24px; flex-wrap: wrap; font-size: 13px' },
     raise ? null : field('workers', 'Workers at once', { min: 1, max: 10, width: '56px' }),
@@ -4859,8 +4961,8 @@ function planNumbers(dec, at) {
 }
 // planSent is what a Yes sends; a field that holds no number goes as 0 workers
 // or a cap of -1, which the server refuses in plain words. A cap of 0 is none.
-function planSent(dec) {
-  const d = planDraft(dec), w = Number(d.workers), c = d.cap.trim() === '' ? -1 : Number(d.cap);
+function planSent(dec, fid = S.fid) {
+  const d = planDraft(dec, fid), w = Number(d.workers), c = d.cap.trim() === '' ? -1 : Number(d.cap);
   return { workers: Number.isInteger(w) ? w : 0, cap: Number.isFinite(c) ? c : -1 };
 }
 // cardParts are why the card is asked and what Yes and No each bring about,
@@ -4871,30 +4973,30 @@ function cardParts(dec) {
     [['Why', dec.why], ['Yes', dec.yes], ['No', dec.no]].filter((p) => p[1]).map((p) => [h('dt', { style: 'font-weight: 600' }, p[0]), h('dd', { style: 'margin: 0' }, linkify(p[1]))]));
 }
 // mergeAsk is the second question before a merge whose check failed.
-function mergeAsk(dec, at) {
-  if (S.confirmMerge !== dec.id) return null;
+function mergeAsk(dec, at, fid = S.fid) {
+  if (S.confirmMerge !== fid + ' ' + dec.id) return null;
   return h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 8px; border: 1px solid var(--bad-edge); background: var(--bad-tint)' },
     h('span', { style: 'flex: 1 1 240px; color: var(--bad); font-weight: 500' }, 'The check failed. Merge anyway?'),
-    h('button', { class: 'gbtn bad', id: at ? at + '-anyway' : null, onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true); } }, 'Merge anyway'),
+    h('button', { class: 'gbtn bad', id: at ? at + '-anyway' : null, onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true, undefined, fid); } }, 'Merge anyway'),
     h('button', { class: 'gbtn', id: at ? at + '-cancel' : null, onclick: () => { S.confirmMerge = ''; render(); } }, 'Cancel'));
 }
 // cardButtons are a card's answers, on its task's page and, with at (the start
 // of their ids), in the right bar, which gives no other: an answer in the
 // owner's words is written on the task.
-function cardButtons(dec, it, other, at) {
+function cardButtons(dec, it, other, at, fid = S.fid) {
   const [yes, no] = cardWords(dec, it), merge = dec.kind === 'merge';
   const kind = dec.crew ? dec.crew.kind : dec.kind, numbers = kind === 'plan' || kind === 'cap';
   const id = (s) => at ? at + '-' + s : null;
   return [
     h('button', { class: 'gbtn ink', id: id('yes'), 'data-answer': 'yes', onclick: () => {
-      if (kind !== 'merge' || !dec.check || dec.check.ok) return answer(dec.id, 'yes', '', false, numbers ? planSent(dec) : undefined);
-      S.confirmMerge = dec.id;
+      if (kind !== 'merge' || !dec.check || dec.check.ok) return answer(dec.id, 'yes', '', false, numbers ? planSent(dec, fid) : undefined, fid);
+      S.confirmMerge = fid + ' ' + dec.id;
       if (at) focusAfterDraw(at + '-cancel'); else render();
     } }, yes),
-    merge ? null : h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '') }, no),
-    dec.kind === 'refused' ? h('button', { class: 'gbtn', id: at ? at + '-key' : 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
+    merge ? null : h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' && S.view !== 'home' ? noReason(dec.id) : '', false, undefined, fid) }, no),
+    dec.kind === 'refused' ? h('button', { class: 'gbtn', id: at ? at + '-key' : 'card-new-key', onclick: () => { if (S.view === 'home') return openFactory(fid, it.member, it.id); if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
     other || null,
-    merge ? h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', style: at ? null : 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null];
+    merge ? h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', style: at ? null : 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '', false, undefined, fid) }, no) : null];
 }
 // decisionCard is the task's card: the question, why, Yes and No, the
 // details under them, and the answers, or how it was answered.
@@ -5089,9 +5191,9 @@ function replyBox() {
 // draft and files; foot is what stands after Attach.
 function composer(o, ...foot) {
   const key = o.key;
-  return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'display: flex; flex-direction: column; gap: 8px' + (o.padding ? '; padding: ' + o.padding : '') },
-    attRow(S.atts[key] || [], (i) => { syncBox(key, S.atts[key][i]); render(); }),
+  return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'display: flex; flex-direction: column' + (o.padding ? '; padding: ' + o.padding : '') },
     h('div', { class: 'cbox' + (o.busy ? ' busy' : '') },
+      attRow(S.atts[key] || [], (i) => { syncBox(key, S.atts[key][i]); render(); }),
       h('label', { for: o.id, class: 'sr' }, o.label),
       h('textarea', { id: o.id, 'data-key': o.box ? key : null, rows: o.rows, value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(o.mode, o.box); } },
@@ -5590,8 +5692,9 @@ function chatBox(mem) {
 }
 
 // ---------- the bar under a team's page (T-399) ----------
-// footBar is under the middle of a team's page: what is under way, the box
-// and the week's limit. With the chat alone only the box stays. The New task
+// footBar is under the middle of a team's page: the box, and under it one line
+// with what is under way and the week's limit. With the chat alone only the box
+// stays. The New task
 // page has a box of its own.
 function footBar(f, mem) {
   const alone = chatAlone();
@@ -5599,7 +5702,7 @@ function footBar(f, mem) {
   const box = S.mode === 'chat' ? (mem.name ? chatBox(mem) : null) : !own && lead() ? tellBox() : null;
   return h('footer', { class: 'footbar', 'aria-label': 'Under way, message box and limits' },
     S.mode === 'chat' || S.mode === 'tasks' ? toEndButton() : null,
-    alone ? null : underRow(f), box, alone ? null : weekRow(f));
+    box, alone ? null : h('div', { class: 'barfacts', id: 'barfacts' }, underRow(f), weekRow(f)));
 }
 // tellBox writes to the Lead from a view that is not a chat. Its draft is the
 // Lead's chat's own, and sending opens that chat (send's 'tell').
@@ -5642,25 +5745,28 @@ function resetWhen(at) {
 function fullAgain(at) { const when = resetWhen(at); return when && ', full again ' + when; }
 // weekRow is what is left of the week's plan limit, with a mark where the
 // team pauses, and today's spend; a server's limits are not known here.
-// Pointing at it shows all the limits, a click opens Settings, Members, under Limits.
+// Pointing at it shows all the limits, a click opens Settings, Members, under
+// Limits. On All factories (f.all) it stands for all teams, and a click opens
+// no one team's Settings.
 function weekRow(f) {
   const w = f.far ? null : weekOf(S.hub && S.hub.plan), week = w && w.week, other = w && w.other;
   const leftOf = (x) => Math.max(0, 100 - Math.floor(x.l.percent));
   const high = !!week && week.l.percent >= S.hub.plan.warnAt;
   const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
-  const mark = week && pauseAt > 0 ? 'The team pauses with ' + (100 - pauseAt) + '% left' : '';
+  const mark = week && pauseAt > 0 ? (f.all ? 'The teams pause with ' : 'The team pauses with ') + (100 - pauseAt) + '% left' : '';
   const name = !w ? '' : w.several && week ? week.p.name + ' this week' : 'This week';
   const left = !w ? '' : week ? leftOf(week) + '% left' + fullAgain(week.l.resetAt) : 'not known yet';
   const short = other ? (w.several ? other.p.name + ' ' : '') + other.l.label + ' limit: ' + leftOf(other) + '% left' : '';
-  const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + ' today';
-  return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: () => openSettings('spend'),
-    'aria-label': [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ') + '. Open Settings, Members, under Limits' },
+  const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + (f.all ? ' today, all teams' : ' today');
+  const says = [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ');
+  return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: f.all ? null : () => openSettings('spend'),
+    style: f.all ? 'cursor: default' : null, 'aria-label': says + (f.all ? '' : '. Open Settings, Members, under Limits') },
     w ? h('span', null, name) : null,
     week ? h('span', { class: 'wk-bar', 'aria-hidden': 'true', title: mark }, h('i', { style: 'width: ' + leftOf(week) + '%' + (high ? '; background: var(--you)' : '') }),
       pauseAt > 0 ? h('u', { style: 'left: ' + (100 - pauseAt) + '%' }) : null) : null,
-    w ? h('span', { style: high ? 'color: var(--you)' : null }, left) : null,
+    w ? h('span', { style: high ? 'color: var(--you)' : null }, week ? [leftOf(week) + '% left', h('span', { class: 'again' }, fullAgain(week.l.resetAt))] : left) : null,
     short ? h('span', { style: 'color: var(--you)' }, short) : null,
-    h('span', { class: 'spent mono', style: f.spendLimit > 0 && f.spend >= f.spendLimit * 0.8 ? 'color: var(--you)' : null }, spent)), true);
+    h('span', { class: 'spent mono', style: f.spendLimit > 0 && f.spend >= f.spendLimit * 0.8 ? 'color: var(--you)' : null }, spent)));
 }
 // footPlace keeps the bar above the notices where the page flows: both stick
 // to the bottom there. A redraw takes the style away, so draw calls this.
@@ -8484,11 +8590,12 @@ function growTo(content, line, pad, win, rows) {
 }
 // GROW_BOXES names each growing box and the thread above it, which stays at
 // its bottom when the box grows, if it was there.
-const GROW_BOXES = { say: 'feed', tell: '', reply: 'centre-scroll', 'bd-say': 'bd-feed' };
+const GROW_BOXES = { say: 'feed', tell: 'centre-scroll', reply: 'centre-scroll', 'bd-say': 'bd-feed' };
 function fitBox(el) {
   if (!el || GROW_BOXES[el.id] === undefined) return;
-  const sc = document.getElementById(GROW_BOXES[el.id]);
-  const atEnd = !!sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 4;
+  // Where the page flows it is the page that follows (chatScroll).
+  const sc = chatScroll(document.getElementById(GROW_BOXES[el.id]));
+  const top = sc ? sc.scrollTop : 0, atEnd = !!sc && sc.scrollHeight - top - sc.clientHeight < 4;
   const key = el.value + '\u0000' + el.clientWidth + '\u0000' + window.innerHeight;
   let g = el.__fit && el.__fit.key === key ? el.__fit.g : null;
   if (!g) {
@@ -8503,7 +8610,8 @@ function fitBox(el) {
   }
   el.style.height = g.height + 'px';
   el.style.overflowY = g.scroll ? 'auto' : 'hidden';
-  if (atEnd) sc.scrollTop = sc.scrollHeight;
+  // Measuring makes the box short for a moment, which can move the thread.
+  if (sc) sc.scrollTop = atEnd ? sc.scrollHeight : top;
 }
 function fitBoxes() { for (const id in GROW_BOXES) fitBox(document.getElementById(id)); }
 addEventListener('resize', fitBoxes);
@@ -8534,6 +8642,9 @@ function draw() {
   if (!S.settings && S.setBack) { if (S.mode === 'tasks' && S.m !== S.setBack) { S.m = S.setBack; syncAddress(); } S.setBack = ''; }
   const feedEl = document.getElementById('feed');
   const stick = !feedEl || nearEnd(feedEl);
+  // A redraw takes a grown box's height away until fitBoxes, which can move
+  // a conversation read further up: its place is kept.
+  const text = chatText(), reader = chatScroll(text), readAt = reader && !nearEnd(reader) ? reader.scrollTop : null;
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && nearEnd(ceOld);
   const notices = viewNotices(), follow = footFollows();
@@ -8551,6 +8662,7 @@ function draw() {
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
     S.modal === 'keys' ? viewKeys() : null,
+    S.modal === 'settings-of' && S.view === 'home' ? viewSettingsOf() : null,
     S.modal === 'pause' ? viewPause() : null,
     notices ? behind(notices) : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
@@ -8558,13 +8670,13 @@ function draw() {
   keepChosen(() => keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); }));
   fitBoxes();
   evenHeads();
-  planPlace();
   footPlace();
   stripPlace();
   anAfter();
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
   if (follow) document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight;
+  else if (readAt !== null && chatText() === text) reader.scrollTop = readAt;
   // An item opens at its latest point (its decision card, when it has one)
   // and stays there as blocks arrive, unless the owner has scrolled up.
   const ce = document.getElementById('centre-scroll');
@@ -8595,6 +8707,8 @@ function draw() {
   // chosen line.
   if (S.pickFocus) { const el = document.querySelector('.set-pick-list [aria-selected="true"]') || document.querySelector('.set-pick-list [role="option"]'); if (el) { el.focus(); el.closest('.set-pick-list').scrollIntoView({ block: 'nearest' }); el.scrollIntoView({ block: 'nearest' }); } S.pickFocus = false; }
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
+  // A card low on the wall opens its ⋯ menu below the window: all of it is shown.
+  if (S.menuShow) { const el = document.getElementById('more-menu'); if (el) el.scrollIntoView({ block: 'nearest' }); S.menuShow = false; }
   // A window just opened on a member's line is brought into view.
   if (S.cellShow) { const el = document.querySelector('.mwin'); if (el) el.scrollIntoView({ block: 'nearest' }); S.cellShow = false; }
   // The settings window scrolls inside; the page behind it stays still, and

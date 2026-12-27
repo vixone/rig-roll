@@ -80,14 +80,11 @@ true`)
 
 func TestThePageSaysWhatWaitsOnTheLead(t *testing.T) {
 	wantSaid(t, `
-show({ view: 'home', hub: { factories: [{ id: 'a', name: 'A', project: '/a', status: 'idle', open: 0, done: 0, members: [], leadLine: '<b>2 wait</b>' }], waiting: [], links: [] } });
-say($('card-a').textContent.includes('<b>2 wait</b>'), !q('#card-a b'));
 open({ leadWait: 'Waits for the <Lead>' });
 say(q('.lead-wait').textContent);
 S.modal = 'jump'; S.jump = 'door'; paint();
 say(q('[data-item="T-1"]').getAttribute('title').includes('Waits for the <Lead>'));
-`, `true true
-Waits for the <Lead>
+`, `Waits for the <Lead>
 true`)
 }
 
@@ -103,7 +100,7 @@ for (const page of ['agent', 'members', 'work', 'definition']) {
 }
 say(on.join());
 show({ settings: 'members' }); say(!!$('scale-now'));
-`, `Held back Spend is high
+`, `Held back Held back Spend is high
 members
 members
 true`)

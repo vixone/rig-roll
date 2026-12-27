@@ -116,6 +116,9 @@ components:
   message-box:
     backgroundColor: "{colors.card}"
     rounded: "{rounded.group}"
+  message-box-floating:
+    backgroundColor: "{colors.raised}"
+    rounded: "14px"
   switch-on:
     backgroundColor: "{colors.accent}"
     rounded: "10px"
@@ -137,8 +140,8 @@ components:
     textColor: "{colors.ink}"
   factory-card:
     backgroundColor: "{colors.card}"
-    rounded: "{rounded.group}"
-    padding: "15px 16px 12px"
+    rounded: "{rounded.card}"
+    padding: "10px 14px"
   decision-card:
     backgroundColor: "{colors.ask}"
     rounded: "9px"
@@ -179,11 +182,11 @@ The page is `internal/web/page.html`. Its colours are CSS variables with the nam
 ## Colors
 
 ### Surfaces, darkest first
-- **Side** (#0D0C10): the left bar, the sidebar of All factories and the list in Settings.
+- **Side** (#0D0C10): the left bar, the right bar and the list in Settings.
 - **Bg** (#111014): the page, and the inside of a field.
-- **Card** (#17161B): cards, groups of settings, the message box.
+- **Card** (#17161B): cards, groups of settings, a message box in the page.
 - **Ask** (#19171D): a card that asks you something.
-- **Pop** (#1A1920): menus and windows. **Raised** (#1D1C22) is a card that was found or picked, **Tip** (#1E1C24) the figures over a chart.
+- **Pop** (#1A1920): menus and windows. **Raised** (#1D1C22) is a card that was found or picked and the box that floats under a view or in the Board's panel, **Tip** (#1E1C24) the figures over a chart.
 - **Lit** and **Hover** are 7% and 5% white over any of them: the current row, and the row under the pointer.
 
 ### Lines
@@ -224,7 +227,7 @@ What fills a member's context has six parts. The three that every request carrie
 
 **A colour never speaks alone.** The word beside it says the same.
 
-**A colour is a token.** Only the roles, the links between factories and the charts keep theirs in the script, as data.
+**A colour is a token.** Only the roles and the charts keep theirs in the script, as data.
 
 ## Typography
 
@@ -250,26 +253,26 @@ The page is made for a computer's screen. It fills the window, and each part scr
 
 | Part | Width | Holds |
 |---|---|---|
-| Left bar | 68px | a square for each team, a plus for a new factory, Chat, Board and Analytics, and at the foot All factories and Settings |
+| Left bar | 68px | a square for each team, a plus for a new factory, Chat, Board and Analytics (Phone and Servers on All factories), and at the foot All factories and Settings |
 | Header | 48px high | the team's name and folder or server, where you are (not repeated when the left bar says it), then the signs, Jump to a task, New task on the Board, Auto, Rebuild and the button that folds the right bar |
-| Bar | under the view, its rows in the column | what is under way and next, the box, what is left of the week's limit and today's spend |
-| Column | 720px, centred | the open task, a chat, and the rows of the bar |
+| Bar | under the view, in the column | the box and, under it, one small line: at the left what is under way and next, at the right what is left of the week's limit and today's spend |
+| Column | 720px, centred | the open task, a chat, and the bar's box and line |
 | Right bar | 312px | in Chat and Tasks, every member and what it does, what the chosen member did and today's figures; then the news since you last looked and the cards that wait on you |
 | Strip | 48px | the right bar folded, in Chat and Tasks: one ring for each member and each running copy, the Lead first |
 
 - **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box of its own; the bar's writes to the Lead, and *Board* in the header leads back. You make a task in the Lead's chat or with *New task* on the Board.
 - **The left bar** is Side with a Line at its right. A team's square is 38px with its letters, never the same for two teams; the open one has an Accent line, and a warm dot says a card waits on you. With more teams than fit, only the squares scroll. A view is its icon over its word.
 - **The chat alone** (`F`, or the button at the end of its line) has no left bar and no right bar, only the header, the chat's line, the column and the box. What waits on you then stands in the header. The other views always keep the left bar.
-- **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. Its rows are one column, the same shape in every view, centred under the view; in a chat their edges are the conversation's. A window too narrow for the column is used up to 16px at each side. At 900px and less, where the page stacks, it stays at the bottom of the window.
-- **The right bar** stands beside the header, the view and the bar, on Side with a Line at its left. The fold button puts it away, and while it is away the button shows how many cards wait. In Chat and Tasks it then leaves the strip at the right edge, under the header: a ring is 28px in a 38px square, the open chat's has an Accent line, a green dot says the seat works and a warm one that it waits on you. The rings under the Lead's scroll. News are plain rows; a card that waits is an ask card with its buttons sharing the width.
+- **The bar** stands under the view of a team's page, never over its end, and shows no bar: no line across the view and no band of another colour. Its box floats, and in a chat or on a task's page the text runs up to the box and goes away behind its top edge; on the Board and in Analytics the view ends a little above it. The box is the only one for its member: the chat has none of its own. Under it, on the page's own background, one small quiet line. A narrow line cuts the next task's name first, then leaves out the day the week starts over; a warning is never cut, and the line wraps for it. Box and line are one column, the same shape in every view, centred under the view; in a chat their edges are the conversation's. A window too narrow for the column is used up to 16px at each side. At 900px and less, where the page stacks, it stays at the bottom of the window.
+- **The right bar** stands beside the header, the view and the bar, on Side with a Line at its left. The fold button puts it away, and while it is away the button shows how many cards wait. In Chat and Tasks it then leaves the strip at the right edge, from the top of the page to the bottom as the bar was: the header ends at its left line, the Lead's ring stands in the header's row and the line under that ring is the header's line gone on. The header beside the strip keeps one row, its signs and a long member name cut short with "…" when they must. Under 1024px, with three signs or more, a task's path leaves out *Board*, which the thin bar says. At 900px and less the strip starts under the header. A ring is 28px in a 38px square, the open chat's has an Accent line, a green dot says the seat works and a warm one that it waits on you. The rings under the Lead's scroll. News are plain rows; a card that waits is an ask card with its buttons sharing the width.
 - **The Board** takes all the width the right bar leaves. A card opens its task in a 420px panel over the right side of the Board, beside the right bar. The panel has the same four parts on every card: the task's number and title with Open and Close, one row for who has it, the middle, and a message box at the bottom. The middle is the chat of the copy at work, or else the task's own story as a short timeline. The bar under the page does not change with the card.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and one thing takes the warm colour: the small arrow and figure of a conversation that went past the handover limit, in the list and at the fact that says when.
-- **All factories** has a 256px sidebar of its own with what the wall shows and the templates, then what waits on you as a list, then the wall: cards of at least 320px, 14px apart.
+- **All factories** has a team page's left bar, right bar and bottom row. Its header says how many teams there are and how many are at work, then Rebuild, *New factory* and the button that folds the right bar. The wall is cards of at least 400px, 14px apart. Only with more than six teams, when a glance is not enough, do *Find a team* and the filters *All*, *For you*, *At work* and *Idle*, each with its count, stand there too. The right bar holds the cards of every team and under them the news, each with its team's name: what needs you comes first. It folds, slides and stacks at a team page's widths; there is no strip and no message box.
 - **Settings** is a window of at most 1120 by 820px with a 228px list. A row has its words at the left and its control at the right edge.
 
-Space is 4, 6, 8, 10, 12 and 14px inside things, 16px in cards and 24px at the edge of the page. A row of the sidebar is 30px high, a button in the header 32px, any other control 36px, a field on a card that asks 40px. In a dense row a control is 28px.
+Space is 4, 6, 8, 10, 12 and 14px inside things, 16px in cards and 24px at the edge of the page. A row of the switcher is 30px high, a button in the header 32px, any other control 36px, a field on a card that asks 40px. In a dense row a control is 28px.
 
-At 1180px and less the right bar is away until its button slides it over the page, and the strip stands in its place in Chat and Tasks. At 900px and less the page stacks, the left bar lying across the top, so that it can be used in a small window; that layout gets no design of its own.
+At 1180px and less the right bar is away until its button slides it over the page, from top to bottom and so over that button, with its own Close and Escape to close it, and the strip stands in its place in Chat and Tasks. At 900px and less the page stacks, the left bar lying across the top, so that it can be used in a small window; that layout gets no design of its own.
 
 ## Depth
 
@@ -279,7 +282,7 @@ Every z-index is one of the `--z-` names in `page.html`, never a number. `layers
 
 ## Shapes
 
-Corners: 4px on tags and key hints, 6px on rows, 7px on controls, 8px on cards in the page, 10px on groups and the message box, 14px on windows. Lines are 1px. A dashed line marks an empty place, such as the card for a new factory.
+Corners: 4px on tags and key hints, 6px on rows, 7px on controls, 8px on cards in the page, 10px on groups and a message box in the page, 14px on windows and the floating box. Lines are 1px. A dashed line marks an empty place, such as the card for a new factory.
 
 Icons are line drawings on a 24 grid with a stroke of about 2, in the colour of the words beside them. Nothing is an emoji.
 
@@ -315,7 +318,7 @@ The label says what happens.
 - Focus is a 2px Accent outline, 2px outside. A button that cannot be used is at half strength.
 
 ### Sidebar rows
-The rows of All factories, the switcher and Jump to a task, 30px high. A task found is a sign, the id in mono, the title cut to one line, then one short word at the end (*merge*, *reply*, *next*, *2*) or the ring of who works on it. The current row is Lit.
+The rows of the switcher and Jump to a task, 30px high. A task found is a sign, the id in mono, the title cut to one line, then one short word at the end (*merge*, *reply*, *next*, *2*) or the ring of who works on it. The current row is Lit.
 
 ### The story of a task
 A thin line down the left with a point for each step: the request, the criteria, who worked on it and for how long, what they said, the check, the card. A card that waits on you is the last point, filled with the warm colour. Older or finished detail folds into one line that says what is in it.
@@ -323,8 +326,11 @@ A thin line down the left with a point for each step: the request, the criteria,
 ### Decision card
 Ask fill and a warm line round it until it is answered. The question comes first, then what speaks for it (the criteria, the check, the changed files), then Yes, No and Other.
 
+### Team card
+A team on All factories is a card with the look of a Board card, in three parts parted by a Line. At the top the name, the state as a sign and a word, and a ⋯ menu with what can be done; under them the folder in mono, or the server and the folder. In the middle up to three tasks, a row each: id, title on up to two lines, what it asks in the warm colour (*Merge?*) or the ring of who works on it, and how long the present stage has run; then *and 2 more*, or a muted sentence when nothing is under way. A link is a line in words (*Sends work to …*, *Takes work from …*) with an arrow, Accent, warm when it has trouble. At the foot the members' rings, faint when not at work, and the figures that are not nought. The line round it is warm while the team waits on you and Bad when it cannot start. The dot on its right edge starts a link; it shows while the card is pointed at or has the focus, on every card while a link is made, and always on a touch screen.
+
 ### Message box
-One box with the text on top and its controls inside at the bottom: Attach, what else applies, and the main button. In the bar under a team's page it starts one line high, with the controls beside the text. Its line turns Accent while you write in it.
+One box with the text on top and its controls inside at the bottom: Attach, what else applies, and the main button. In the bar under a team's page it starts one line high, with the controls beside the text. There and in the Board's panel it floats: Raised, a Line2 edge, 14px corners. Attached files are inside it, above the text. Its line turns Accent while you write in it.
 
 ### Steps
 Finished steps in a row fold into one line, for example *12 steps · read 5, bash 4*. A step that runs or that failed stays in sight.

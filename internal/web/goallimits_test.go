@@ -31,7 +31,7 @@ console.log('[' + warning(plan) + ']');
 `
 	want := `plan-cap=200
 Raise the cap, Stop the goal
-["D-2","yes","",false,{"workers":6,"cap":200}]
+["D-2","yes","",false,{"workers":6,"cap":200},null]
 []
 Today's spend limit is $50.00, lower than this cap: rig-roll asks you about that limit first.
 []

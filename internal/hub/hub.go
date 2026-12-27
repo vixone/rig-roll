@@ -379,6 +379,14 @@ type Overview struct {
 	Waiting   []WaitingCard     `json:"waiting"`
 	Links     []Link            `json:"links"`
 	Plan      plan.View         `json:"plan"`
+	News      []NewsItem        `json:"news"`
+}
+
+// NewsItem is one ended task, across factories.
+type NewsItem struct {
+	Factory     string `json:"factory"`
+	FactoryName string `json:"factoryName"`
+	factory.News
 }
 
 // WaitingCard is one decision waiting for the owner, across factories.
@@ -395,7 +403,7 @@ func (h *Hub) Overview() Overview {
 	fs := maps.Clone(h.factories)
 	broken := maps.Clone(h.broken)
 	h.mu.Unlock()
-	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links(), Plan: h.plan.View()}
+	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links(), Plan: h.plan.View(), News: []NewsItem{}}
 	for _, e := range reg {
 		f := fs[e.ID]
 		if f == nil {
@@ -404,9 +412,13 @@ func (h *Hub) Overview() Overview {
 			continue
 		}
 		s := f.Summary()
+		s.Card = f.TeamCard()
 		o.Factories = append(o.Factories, s)
 		for _, w := range s.Waiting {
 			o.Waiting = append(o.Waiting, WaitingCard{e.ID, s.Name, w})
+		}
+		for _, n := range f.News() {
+			o.News = append(o.News, NewsItem{e.ID, s.Name, n})
 		}
 	}
 	return o

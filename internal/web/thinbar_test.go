@@ -66,7 +66,7 @@ key('j'); const down = S.open.lead; key('k'); say('j', down, 'k', S.open.lead);
 key('/'); say('/', S.modal, document.activeElement === $('jump'));
 key('Escape'); say('Esc', S.modal);
 key(','); say(',', S.settings); key('Escape');
-key('` + "`" + `'); say('switcher', S.switcher); key('Escape');
+key('`+"`"+`'); say('switcher', S.switcher); key('Escape');
 on({ mode: 'chat', chatAlone: false });
 key('f'); say('f', q('.shell').classList.contains('alone')); key('f'); say('f', q('.shell').classList.contains('alone'));
 key('g'); key('h'); say('g h', S.view);

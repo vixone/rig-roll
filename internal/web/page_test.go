@@ -231,18 +231,6 @@ console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead);
 	}
 }
 
-func TestLinkGroupsShareOneColour(t *testing.T) {
-	src := pageScript(t)
-	js := "const LINK_COLOURS = ['c1', 'c2'];\n" + fn(t, src, "linkGroups") + `
-const g = linkGroups(['a', 'b', 'c', 'd', 'e', 'f'], [{ from: 'a', to: 'b' }, { from: 'c', to: 'b' }, { from: 'e', to: 'd' }, { from: 'f', to: 'gone' }]);
-console.log(JSON.stringify(g));
-`
-	want := `{"a":"c1","b":"c1","c":"c1","d":"c2","e":"c2"}`
-	if got := node(t, js); got != want {
-		t.Fatalf("groups:\n got %s\nwant %s", got, want)
-	}
-}
-
 func TestTheWireAndPopoverPlaces(t *testing.T) {
 	src := pageScript(t)
 	js := fn(t, src, "wirePath") + fn(t, src, "popAt") + `
@@ -1004,7 +992,7 @@ func TestEachMessageBoxFitsItsText(t *testing.T) {
 	src := pageScript(t)
 	for _, id := range []string{"say", "reply", "bd-say"} {
 		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "pg") + fn(t, src, "fitBox") + `
-const window = { innerHeight: 1000 };
+const window = { innerHeight: 1000 }, chatScroll = (x) => x;
 const thread = { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 };
 const box = { id: '` + id + `', value: '', clientWidth: 600, style: {},
   get scrollHeight() { return this.style.height === 'auto' ? 20 + 20 * Math.max(1, this.value.split('\n').length) : parseFloat(this.style.height); } };
