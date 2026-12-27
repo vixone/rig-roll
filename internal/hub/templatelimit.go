@@ -24,6 +24,9 @@ type dailyLimit struct {
 // usd says a limit's amount as the owner reads it.
 func (l dailyLimit) usd() string { return "$" + strconv.FormatFloat(l.USD, 'f', -1, 64) }
 
+// DefaultTemplate is the template of a team that names none.
+const DefaultTemplate = "starter"
+
 // ownTemplate is the built-in template req's new team on project comes from,
 // or "": a folder of the owner's, a team folder already there and a folder
 // whose team kept its settings bring their own.
@@ -36,5 +39,5 @@ func (h *Hub) ownTemplate(req CreateRequest, project string) string {
 	if req.SpecDir != "" {
 		return req.Builtin
 	}
-	return cmp.Or(req.Template, "starter")
+	return cmp.Or(req.Template, DefaultTemplate)
 }

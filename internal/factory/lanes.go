@@ -1086,7 +1086,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 	}
 }
 
-func capital(s string) string { return capitalFirst(s) }
+func capital(s string) string { return CapitalFirst(s) }
 
 func dropName(list []string, s string) []string {
 	out := list[:0]

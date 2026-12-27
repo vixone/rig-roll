@@ -21,6 +21,7 @@ import (
 
 	"rigroll/internal/sshlink"
 	"rigroll/internal/store"
+	"rigroll/internal/testhub"
 )
 
 // A server's teams on this rig-roll (design §6.1, §6.2). The browser talks
@@ -48,8 +49,8 @@ type serversFile struct {
 	Servers []serverEntry `json:"servers"`
 }
 
-// ServerView is a server in GET /api/hub.
-type ServerView struct {
+// serverView is a server in GET /api/hub.
+type serverView struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Address string `json:"address"`
@@ -84,7 +85,7 @@ type remote struct {
 
 	mu      sync.Mutex
 	entry   serverEntry
-	view    ServerView
+	view    serverView
 	up      context.Context // alive while the server answers; nil otherwise
 	drop    context.CancelFunc
 	changed chan struct{}   // closed when State changes
@@ -109,12 +110,15 @@ var farClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request)
 
 var onlyAt = regexp.MustCompile(`^This server only answers at (\S+)\.$`)
 
-func (s *Server) serversPath() string { return filepath.Join(s.KeyDir, "servers.json") }
+// serversName is the file that keeps the list of servers.
+const serversName = "servers.json"
+
+func (s *Server) serversPath() string { return filepath.Join(s.KeyDir, serversName) }
 
 func newRemote(parent context.Context, e serverEntry) *remote {
 	now := time.Now()
 	rm := &remote{entry: e, changed: make(chan struct{}), kick: make(chan struct{}, 1),
-		view: ServerView{ID: e.ID, Name: e.Name, Address: e.URL, State: "connecting", Since: &now, SSH: e.SSH, HasKey: e.Key != "",
+		view: serverView{ID: e.ID, Name: e.Name, Address: e.URL, State: "connecting", Since: &now, SSH: e.SSH, HasKey: e.Key != "",
 			Factories: []json.RawMessage{}, Waiting: []json.RawMessage{}, Links: []json.RawMessage{}, Templates: []json.RawMessage{}}}
 	if e.SSH != nil {
 		rm.view.Address = "SSH " + e.SSH.String()
@@ -200,10 +204,10 @@ func (s *Server) findServer(id string) *remote {
 	return nil
 }
 
-func (s *Server) serverViews() []ServerView {
+func (s *Server) serverViews() []serverView {
 	s.remotes.mu.Lock()
 	defer s.remotes.mu.Unlock()
-	var out []ServerView
+	var out []serverView
 	for _, rm := range s.remotes.list {
 		rm.mu.Lock()
 		v := rm.view
@@ -438,7 +442,7 @@ func (s *Server) versionNote(ctx context.Context, rm *remote) string {
 	if resp.StatusCode == http.StatusNotFound {
 		return older
 	}
-	var there AppStatus
+	var there appStatus
 	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&there) != nil {
 		return ""
 	}
@@ -536,11 +540,6 @@ func (s *Server) follower(rm *remote) {
 	}
 }
 
-func loopbackName(host string) bool {
-	ip := net.ParseIP(host)
-	return host == "localhost" || (ip != nil && ip.IsLoopback())
-}
-
 // serverAddress checks the address the owner gave: https, or http to this
 // computer, which an SSH tunnel gives.
 func serverAddress(text string) (*url.URL, error) {
@@ -548,7 +547,7 @@ func serverAddress(text string) (*url.URL, error) {
 	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
 		return nil, errors.New("Give the address as https://name, or as http://127.0.0.1:port for an SSH tunnel.")
 	}
-	if u.Scheme == "http" && !loopbackName(u.Hostname()) {
+	if u.Scheme == "http" && !testhub.Local(u.Hostname()) {
 		return nil, errors.New("rig-roll does not use plain http to another computer: the key would be readable on the way. Use https, or an SSH tunnel and http://127.0.0.1:port.")
 	}
 	if u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
@@ -561,7 +560,7 @@ func serverAddress(text string) (*url.URL, error) {
 func (s *Server) itself(u *url.URL) bool {
 	for _, own := range []string{s.Host, s.AllowHost} {
 		host, port, _ := net.SplitHostPort(own)
-		if own != "" && (u.Host == own || (port != "" && u.Port() == port && loopbackName(u.Hostname()) && loopbackName(host))) {
+		if own != "" && (u.Host == own || (port != "" && u.Port() == port && testhub.Local(u.Hostname()) && testhub.Local(host))) {
 			return true
 		}
 	}
@@ -570,7 +569,7 @@ func (s *Server) itself(u *url.URL) bool {
 
 // removeServer forgets a server here; nothing on the server changes.
 func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
-	if s.Hub != nil && s.findServer(r.PathValue("server")) != nil {
+	if s.findServer(r.PathValue("server")) != nil {
 		s.Hub.LeaveServer(r.PathValue("server")) // while it can still be called
 	}
 	s.remotes.mu.Lock()
@@ -592,9 +591,7 @@ func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
 	}
 	s.remotes.mu.Unlock()
 	if gone != nil && err == nil {
-		if gone.gone != nil {
-			<-gone.gone // its ssh has ended when the page hears of it
-		}
+		<-gone.gone // its ssh has ended when the page hears of it
 		err = s.Hub.DropServer(gone.entry.ID, gone.entry.Name)
 	}
 	switch {
@@ -659,8 +656,8 @@ func unsent(err error) bool {
 var passed = map[string]bool{"application/json": true, "text/event-stream": true, "image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
 // away answers a call for a server that cannot be reached.
-func away(w http.ResponseWriter, code int, words string) {
-	reply(w, code, map[string]any{"error": words, "unreachable": true})
+func away(w http.ResponseWriter, words string) {
+	reply(w, http.StatusBadGateway, map[string]any{"error": words, "unreachable": true})
 }
 
 // relay passes one call of a server's team on, under /api/s/{server}/.
@@ -681,7 +678,7 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 			s.waitFor(w, r, rm, changed)
 			return
 		}
-		away(w, http.StatusBadGateway, view.Name+" cannot be reached. "+view.Error)
+		away(w, view.Name+" cannot be reached. "+view.Error)
 		return
 	}
 	ctx, cancel := context.WithCancel(r.Context())
@@ -709,7 +706,7 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 		if making {
 			words = view.Name + " did not answer. The team may still be made there: before you try again, look for it under Remote server · " + view.Name + "."
 		}
-		away(w, http.StatusBadGateway, words)
+		away(w, words)
 	}
 	var kind string
 	if err == nil {
@@ -725,7 +722,7 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		words := view.Name + " cannot be reached. " + rm.lost(err).words
 		if unsent(err) {
-			away(w, http.StatusBadGateway, words)
+			away(w, words)
 		} else {
 			lost(words)
 		}
@@ -733,10 +730,10 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
-		away(w, http.StatusBadGateway, rm.keyRefused().words)
+		away(w, rm.keyRefused().words)
 		return
 	case resp.StatusCode >= 300 && resp.StatusCode < 400:
-		away(w, http.StatusBadGateway, view.Name+" sends this call on to another address; rig-roll does not follow it.")
+		away(w, view.Name+" sends this call on to another address; rig-roll does not follow it.")
 		return
 	case (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed) && kind != "application/json":
 		fail(w, http.StatusNotFound, errors.New(view.Name+" runs an older rig-roll that cannot do this. Update rig-roll on "+view.Name+"."))
@@ -745,7 +742,7 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 		lost("")
 		return
 	case !passed[kind]:
-		away(w, http.StatusBadGateway, view.Name+" answered with something rig-roll does not pass on ("+resp.Status+").")
+		away(w, view.Name+" answered with something rig-roll does not pass on ("+resp.Status+").")
 		return
 	}
 	stream := kind == "text/event-stream"
@@ -789,10 +786,7 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 // be reached, and ends it when the server is back: the browser then asks
 // again and reads the team anew.
 func (s *Server) waitFor(w http.ResponseWriter, r *http.Request, rm *remote, changed chan struct{}) {
-	fl, ok := sse(w)
-	if !ok {
-		return
-	}
+	fl := sse(w)
 	for {
 		fl.Flush()
 		select {
@@ -804,8 +798,8 @@ func (s *Server) waitFor(w http.ResponseWriter, r *http.Request, rm *remote, cha
 			if up != nil {
 				return
 			}
-		case <-time.After(20 * time.Second):
-			io.WriteString(w, ": still here\n\n")
+		case <-time.After(heartbeat):
+			io.WriteString(w, stillHere)
 		case <-rm.ctx.Done():
 			return
 		case <-r.Context().Done():

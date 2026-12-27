@@ -182,7 +182,7 @@ func TestTheRebuildWindowCountsEveryTeam(t *testing.T) {
 	for _, id := range []string{"self", "other"} {
 		e.hub.Factory(id).SayWith("builder", "slow", "", nil, false)
 	}
-	var st AppStatus
+	var st appStatus
 	wait(t, "two members at work, one in each team", func() bool {
 		_, b := e.do("GET", "/api/app", e.origin(), nil, nil)
 		if err := json.Unmarshal([]byte(b), &st); err != nil {

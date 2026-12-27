@@ -16,6 +16,7 @@ import (
 
 	"rigroll/internal/factory"
 	"rigroll/internal/store"
+	"rigroll/internal/testhub"
 )
 
 // The key that guards a rig-roll others can reach (design §6.1). Only its
@@ -80,8 +81,7 @@ func Reachable(listen, allow string, docker bool) bool {
 
 func loopback(hostport string) bool {
 	host, _, _ := net.SplitHostPort(hostport)
-	ip := net.ParseIP(host)
-	return host == "localhost" || (ip != nil && ip.IsLoopback())
+	return testhub.Local(host)
 }
 
 // admit lets a request into a server others can reach: with the key, or

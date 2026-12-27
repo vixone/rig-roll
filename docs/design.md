@@ -2293,7 +2293,7 @@ that name is loaded in its place.
   note written in idle time is not held, and Stop still works on a held
   member. rig-roll restarts once nothing is at work, and each member goes on
   from its session, with the finished command's result in it.
-  - It waits at most 5 minutes (`RestartLimit`), both steps together: of
+  - It waits at most 5 minutes (`restartLimit`), both steps together: of
     commands running at a random moment, 89% had ended within 5 minutes and
     72% within 3. Past that the button and `hub_rebuild` restart anyway and
     name what they cut (a toast, the Lead's line), the members' commands too
@@ -2315,8 +2315,8 @@ that name is loaded in its place.
   binary lacks, rig-roll builds them at once and restarts as above, so it
   gets through while stages still run: at once when no stage, check or
   merge runs or waits in any team; while teams work, only once no check or
-  merge runs or waits, and at most one in 30 minutes (`SelfUpdateGap`). An
-  update that gave up is tried again `SelfUpdateGap` later, or at once when
+  merge runs or waits, and at most one in 30 minutes (`selfUpdateGap`). An
+  update that gave up is tried again `selfUpdateGap` later, or at once when
   every team is quiet. Switching auto mode off while it waits ends it. A
   rebuild the Lead set drains first: it waits for every team to be idle, as
   long as it takes, and starts only when no check and no merge runs.
@@ -2558,8 +2558,7 @@ the card where the owner starts to the card where he ends.
   always works too). Escape or a click outside closes it. There is no
   Links panel and no link form.
 - Routes: `POST /api/links {from, to, prompt, ask, into, when}` (ask defaults
-  to true, into to waiting, when to done;
-  `why` is still read as the prompt), `PATCH
+  to true, into to waiting, when to done), `PATCH
   /api/links/{id} {ask?, prompt?, into?}` (400 when none is given),
   `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt,
   into and when), ask, prompt, into and remove.

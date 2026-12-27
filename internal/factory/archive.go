@@ -23,6 +23,10 @@ import (
 
 const archiveAge = 30 * 24 * time.Hour
 
+// GroupArchive is the tidy-up's group of what moves to the archive rather
+// than being removed.
+const GroupArchive = "archive"
+
 func archiveDir(dir string) string { return filepath.Join(dir, "items", "archive") }
 
 // readArchived reads one archived item in full, or gives nil.
@@ -332,11 +336,11 @@ func (f *Factory) planArchive(p *tidyPlan, id, why string, a aside) bool {
 		return false
 	}
 	if held != "" {
-		p.stay("archive", "items/"+id+".json", id, held, 0)
+		p.stay(GroupArchive, "items/"+id+".json", id, held, 0)
 		return false
 	}
 	for _, x := range ids {
-		p.drop("archive", "items/"+x+".json", id, why, 0, func() string {
+		p.drop(GroupArchive, "items/"+x+".json", id, why, 0, func() string {
 			if f.items[x] == nil {
 				return "it is not there"
 			}

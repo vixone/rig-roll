@@ -23,7 +23,7 @@ const farBytes = 24 << 20
 func (s *Server) farServe(w http.ResponseWriter, r *http.Request) {
 	var in hub.FarRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, farBytes)).Decode(&in); err != nil {
-		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+		fail(w, http.StatusBadRequest, errUnread)
 		return
 	}
 	a, status, err := s.Hub.FarServe(r.PathValue("id"), r.PathValue("op"), in)

@@ -668,7 +668,7 @@ func (h *Hub) source(req CreateRequest) (string, error) {
 	}
 	id := req.Template
 	if id == "" {
-		id = "starter"
+		id = DefaultTemplate
 	}
 	for _, t := range h.templates {
 		if t.ID == id {

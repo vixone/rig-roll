@@ -81,7 +81,7 @@ func TestTheAllowedHostIsServedAndNoOtherIs(t *testing.T) {
 	}
 	// The address the page shows is the one the browser uses.
 	_, b = e.hostDo("GET", "/api/f/"+out.ID, "127.0.0.1:4600", "", nil)
-	var v FactoryView
+	var v factoryView
 	json.Unmarshal(b, &v)
 	if v.Address != "127.0.0.1:4600/f/"+out.ID {
 		t.Errorf("address %q", v.Address)
@@ -107,7 +107,7 @@ func TestAContainerWithoutSourceSaysHowToUpdate(t *testing.T) {
 		t.Fatalf("rebuild: %d %s", resp.StatusCode, b)
 	}
 	_, b = e.do("GET", "/api/app", "", nil, nil)
-	var a AppStatus
+	var a appStatus
 	json.Unmarshal(b, &a)
 	if !a.Container || a.Source != "" || a.Error != want {
 		t.Fatalf("app: %s", b)

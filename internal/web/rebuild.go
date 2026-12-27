@@ -84,13 +84,13 @@ func (s *Server) hubRebuild(f *factory.Factory, member string, cancel bool) (str
 		return "The rebuild set for later is cancelled. rig-roll keeps running as it is.", nil
 	}
 	st := s.Update.Status()
-	if st.State == "building" || st.State == "waiting" || st.State == "restarting" {
+	if update.Busy(st.State) {
 		return "rig-roll is already being built. It restarts on its own when the build works; you will get a line when it runs on the new build.", nil
 	}
 	if st.Error != "" {
 		return "", errors.New(st.Error)
 	}
-	if s.setRebuild(f.ID, f.Named("the Lead")+" of "+f.Name) == nil {
+	if !s.setRebuild(f.ID, f.Named("the Lead")+" of "+f.Name) {
 		return "A rebuild is already set for when the team is idle. hub_rebuild with cancel stops it.", nil
 	}
 	msg := waitsFor(s.Hub.DrainStages()) + f.Named(" No new stage starts in any team until then; the stages running now finish first. It starts once no member of any team has worked for a few seconds, and rig-roll then restarts once and the line goes on by itself. Finish your reply now: your own turn counts as working. You get one line when rig-roll runs on the new build, or the build error if it fails. hub_rebuild with cancel stops it, and the line goes on at once.")
@@ -101,20 +101,20 @@ func (s *Server) hubRebuild(f *factory.Factory, member string, cancel bool) (str
 }
 
 // setRebuild sets a rebuild for later, drains the teams and watches for
-// the moment to start it. It returns nil, and does nothing, when a rebuild
+// the moment to start it. It returns false, and does nothing, when a rebuild
 // is already set.
-func (s *Server) setRebuild(fid, by string) *pendingRebuild {
+func (s *Server) setRebuild(fid, by string) bool {
 	s.rmu.Lock()
 	if s.pending != nil {
 		s.rmu.Unlock()
-		return nil
+		return false
 	}
 	p := &pendingRebuild{factory: fid, by: by, cancel: make(chan struct{})}
 	s.pending = p
 	s.rmu.Unlock()
 	s.Hub.SetDrain(true)
 	go s.watch(p)
-	return p
+	return true
 }
 
 // watch starts the rebuild once every team has been idle long enough.

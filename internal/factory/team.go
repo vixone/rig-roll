@@ -567,11 +567,14 @@ func (f *Factory) SetTools(member string, tools []ToolInfo) {
 // MaxUpload is the largest file the owner can attach.
 const MaxUpload = 20 << 20
 
+// ErrUploadTooLarge says so.
+var ErrUploadTooLarge = fmt.Errorf("The file is larger than %d MB.", MaxUpload>>20)
+
 // Upload keeps a file the owner attached in the factory's folder and
 // returns its path.
 func (f *Factory) Upload(name string, data []byte) (string, error) {
 	if len(data) > MaxUpload {
-		return "", errors.New("The file is larger than 20 MB.")
+		return "", ErrUploadTooLarge
 	}
 	base := filepath.Base(strings.ReplaceAll(name, "\\", "/"))
 	var clean strings.Builder

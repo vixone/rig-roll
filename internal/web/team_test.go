@@ -408,7 +408,7 @@ func TestScalingConfigRoundTrips(t *testing.T) {
 		t.Fatalf("patch: %d %s", resp.StatusCode, b)
 	}
 	_, b := e.do("GET", "/api/f/"+id, "", nil, nil)
-	var v FactoryView
+	var v factoryView
 	json.Unmarshal(b, &v)
 	if v.TeamCap != 4 || v.IdleMinutes != 3 || v.SlowAtPercent != 70 {
 		t.Fatalf("read back: %d %v %d", v.TeamCap, v.IdleMinutes, v.SlowAtPercent)
@@ -424,9 +424,9 @@ func TestScalingConfigRoundTrips(t *testing.T) {
 func TestTheScalingSwitchRoundTrips(t *testing.T) {
 	e := start(t)
 	id := e.create("Switch")
-	read := func() FactoryView {
+	read := func() factoryView {
 		_, b := e.do("GET", "/api/f/"+id, "", nil, nil)
-		var v FactoryView
+		var v factoryView
 		json.Unmarshal(b, &v)
 		return v
 	}

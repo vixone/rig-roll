@@ -80,20 +80,16 @@ func TestLinkRoutes(t *testing.T) {
 	}
 }
 
-// The prompt is the link: an empty one is refused in plain words, the old
-// field why still makes one, and PATCH changes it.
+// The prompt is the link: an empty one is refused in plain words, also when
+// only why is sent, and PATCH changes it.
 func TestALinkPromptOverHTTP(t *testing.T) {
 	e := start(t)
 	a, b := e.create("A"), e.create("B")
-	for _, body := range []map[string]any{{"from": a, "to": b}, {"from": a, "to": b, "prompt": "  "}} {
+	for _, body := range []map[string]any{{"from": a, "to": b}, {"from": a, "to": b, "prompt": "  "}, {"from": a, "to": b, "why": "the name before prompt"}} {
 		resp, out := e.do("POST", "/api/links", e.origin(), body, nil)
 		if resp.StatusCode != 400 || !strings.Contains(string(out), "Say what should happen between these two.") {
 			t.Fatalf("empty prompt: %d %s", resp.StatusCode, out)
 		}
-	}
-	resp, out := e.do("POST", "/api/links", e.origin(), map[string]any{"from": b, "to": a, "when": "done", "why": "old words"}, nil)
-	if resp.StatusCode != 200 || !strings.Contains(string(out), `"prompt":"old words"`) {
-		t.Fatalf("why as the prompt: %d %s", resp.StatusCode, out)
 	}
 	id := addLink(t, e, a, b)
 	if resp, _ := e.do("PATCH", "/api/links/"+id, e.origin(), map[string]any{"prompt": "new words"}, nil); resp.StatusCode != 200 {

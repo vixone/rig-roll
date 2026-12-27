@@ -340,9 +340,9 @@ func TestApproveCards(t *testing.T) {
 	}
 
 	// The owner lets the Lead change the money without asking.
-	list := func() []ActionInfo {
+	list := func() []actionInfo {
 		_, b := e.do("GET", "/api/f/"+e.id, "", nil, nil)
-		var v struct{ LeadAsk []ActionInfo }
+		var v struct{ LeadAsk []actionInfo }
 		json.Unmarshal(b, &v)
 		return v.LeadAsk
 	}

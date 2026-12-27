@@ -15,11 +15,11 @@ import (
 // while the members work, then every member finishes the command it is in and
 // waits before the next one (factory/restarthold.go).
 
-// RestartLimit is how long a restart waits for running work. Then the
+// restartLimit is how long a restart waits for running work. Then the
 // page's button, or a Lead's rebuild, restarts anyway and names what it
 // cuts; auto mode's own update lets the members go on and tries again
 // later. A merge is never cut.
-const RestartLimit = 5 * time.Minute
+const restartLimit = 5 * time.Minute
 
 // restartWait is the build under way: who asked for it, and the owner's
 // Restart now and Cancel.
@@ -43,10 +43,7 @@ func shut(ch chan struct{}) {
 }
 
 func (s *Server) restartLimit() time.Duration {
-	if s.RestartLimit > 0 {
-		return s.RestartLimit
-	}
-	return RestartLimit
+	return orElse(s.RestartLimit, restartLimit)
 }
 
 // build starts the build and keeps who asked for it.
@@ -133,9 +130,6 @@ func (s *Server) WaitForMembers() bool {
 	s.rmu.Lock()
 	r := s.restart
 	s.rmu.Unlock()
-	if r == nil {
-		r = newRestartWait(false, "")
-	}
 	select {
 	case <-r.cancel:
 		s.release()
@@ -189,7 +183,7 @@ func (s *Server) WaitForMembers() bool {
 	}
 }
 
-// giveUp ends a self-update that has waited RestartLimit. The gap to the
+// giveUp ends a self-update that has waited restartLimit. The gap to the
 // next one counts from now; one line in the team's activity says so, and
 // the Lead gets no turn for it.
 func (s *Server) giveUp(r *restartWait, what []string) {
@@ -201,7 +195,7 @@ func (s *Server) giveUp(r *restartWait, what []string) {
 	// read why.
 	if f := s.Hub.Factory(r.factory); f != nil {
 		f.ActivityNote("rig-roll put off its own update after waiting " + minutes(s.restartLimit()) + ": " + what[0] + more +
-			". It tries again in " + minutes(SelfUpdateGap) + ", or sooner once every team is quiet.")
+			". It tries again in " + minutes(selfUpdateGap) + ", or sooner once every team is quiet.")
 	}
 	logUnsaved("the time of the last self-update", s.Hub.SaveSelfUpdate(s.now()))
 	s.release()
@@ -212,13 +206,10 @@ func minutes(d time.Duration) string {
 }
 
 // waitingStatus fills in what the page says while a restart waits.
-func (s *Server) waitingStatus(a *AppStatus) {
+func (s *Server) waitingStatus(a *appStatus) {
 	s.rmu.Lock()
 	r := s.restart
 	s.rmu.Unlock()
-	if r == nil {
-		return
-	}
 	what, merging := s.Hub.AtWork()
 	a.WaitingOn = what
 	then := "it restarts anyway and names what it cut"

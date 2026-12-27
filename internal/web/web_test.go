@@ -164,8 +164,8 @@ func TestPageHasTheContentPolicy(t *testing.T) {
 		if resp.StatusCode != 200 {
 			t.Fatalf("%s: %d", p, resp.StatusCode)
 		}
-		if got := resp.Header.Get("Content-Security-Policy"); got != CSP {
-			t.Errorf("%s: CSP %q", p, got)
+		if got := resp.Header.Get("Content-Security-Policy"); got != csp {
+			t.Errorf("%s: csp %q", p, got)
 		}
 		if !bytes.Contains(b, []byte("<title>rig-roll</title>")) {
 			t.Errorf("%s: not the page", p)

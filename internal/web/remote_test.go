@@ -122,7 +122,7 @@ func (e *env) connect(name, address, key string) (int, string) {
 
 type farHub struct {
 	Factories []struct{ ID, Name string }
-	Servers   []ServerView
+	Servers   []serverView
 }
 
 func (e *env) hubView(key string) (farHub, string) {
@@ -138,9 +138,9 @@ func (e *env) hubView(key string) (farHub, string) {
 	return h, string(b)
 }
 
-func (e *env) waitServer(state string) ServerView {
+func (e *env) waitServer(state string) serverView {
 	e.t.Helper()
-	var last ServerView
+	var last serverView
 	for i := 0; i < 1000; i++ {
 		if h, _ := e.hubView(""); len(h.Servers) == 1 {
 			if last = h.Servers[0]; last.State == state {
@@ -519,7 +519,7 @@ func TestAServersAnswersCannotRunAndAreNotFollowed(t *testing.T) {
 		case "/api/hub":
 			reply(w, 200, map[string]any{"factories": []any{}})
 		case "/api/events":
-			fl, _ := sse(w)
+			fl := sse(w)
 			fl.Flush()
 			<-r.Context().Done()
 		case "/api/app":

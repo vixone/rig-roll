@@ -159,7 +159,7 @@ func (c *actCtx) handed() []string {
 	if len(ids) == 0 && strings.TrimSpace(c.a.ID) != "" {
 		ids = []string{c.a.ID}
 	}
-	return slices.Clone(ids)
+	return ids
 }
 
 // target is the member the action names: member, role or copy.
@@ -196,7 +196,7 @@ func (c *actCtx) needTarget() error {
 
 // notWhileWorking is the guard that keeps the Lead from breaking a running
 // stage without saying so.
-func (c *actCtx) notWhileWorking(what string) error {
+func (c *actCtx) notWhileWorking() error {
 	cp, task := c.f.WorkingOn(c.target())
 	if cp == "" || c.a.Anyway {
 		return nil
@@ -205,7 +205,7 @@ func (c *actCtx) notWhileWorking(what string) error {
 	if task != "" {
 		on = " on " + task
 	}
-	return fmt.Errorf("%s is working%s now, and %s would cut that work short. Send it again with anyway true only if you mean it, and tell the owner why.", cp, on, what)
+	return fmt.Errorf("%s is working%s now, and stopping it would cut that work short. Send it again with anyway true only if you mean it, and tell the owner why.", cp, on)
 }
 
 func done(s string) func(*actCtx) (string, error) {
@@ -321,7 +321,7 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
-				if err := c.notWhileWorking("stopping it"); err != nil {
+				if err := c.notWhileWorking(); err != nil {
 					return "", err
 				}
 				if err := c.f.StopBy(c.target(), "the Lead"); err != nil {
@@ -556,12 +556,8 @@ func init() {
 				}
 				return c.s.patchConfigFor(c.f, factory.ConfigPatch{SpendLimit: c.a.SpendLimit, SlowAtPercent: c.a.SlowAtPercent, PauseAtPercent: c.a.PauseAtPercent})
 			},
-			did: func(c *actCtx) string {
-				return "changed the money settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
-			},
-			want: func(c *actCtx) string {
-				return "change the money settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
-			}},
+			did:  func(c *actCtx) string { return "changed " + moneyWords(c) },
+			want: func(c *actCtx) string { return "change " + moneyWords(c) }},
 		{Name: "settings.auto", Tool: "team_settings", Verb: "auto", Route: "PATCH /api/f/{id}/config",
 			Say: "switch auto mode on or off", Ask: "Auto mode decides what you are asked at all.",
 			run: func(c *actCtx) (string, error) {
@@ -570,18 +566,8 @@ func init() {
 				}
 				return c.s.patchConfigFor(c.f, factory.ConfigPatch{Auto: c.a.Auto})
 			},
-			did: func(c *actCtx) string {
-				if c.a.Auto != nil && *c.a.Auto {
-					return "switched auto mode on"
-				}
-				return "switched auto mode off"
-			},
-			want: func(c *actCtx) string {
-				if c.a.Auto != nil && *c.a.Auto {
-					return "switch auto mode on"
-				}
-				return "switch auto mode off"
-			}},
+			did:  func(c *actCtx) string { return "switched " + autoWords(c) },
+			want: func(c *actCtx) string { return "switch " + autoWords(c) }},
 		sendToAction,
 		{Name: "settings.lead_free", Tool: "team_settings", Verb: "lead_free", Route: "PATCH /api/f/{id}/config", Always: true,
 			Say: "change what the Lead may do unasked", Ask: "It is your choice what the Lead does without you.",
@@ -621,18 +607,8 @@ func init() {
 			Say: "update the team from its source folder", Ask: "It changes what each member can do.",
 			Undo: "team_settings action definition_undo, or Undo the last update in Settings, Definition",
 			run:  func(c *actCtx) (string, error) { return c.f.DefinitionUpdate(c.a.Dir, c.a.Prompts) },
-			did: func(c *actCtx) string {
-				if c.a.Prompts {
-					return "updated the team's definition from " + firstOf(c.a.Dir, "factory/") + ", prompts included"
-				}
-				return "updated the team's definition from " + firstOf(c.a.Dir, "factory/")
-			},
-			want: func(c *actCtx) string {
-				if c.a.Prompts {
-					return "update the team's definition from " + firstOf(c.a.Dir, "factory/") + ", prompts included"
-				}
-				return "update the team's definition from " + firstOf(c.a.Dir, "factory/")
-			}},
+			did:  func(c *actCtx) string { return "updated " + definitionWords(c) },
+			want: func(c *actCtx) string { return "update " + definitionWords(c) }},
 		{Name: "settings.def_undo", Tool: "team_settings", Verb: "definition_undo", Route: "POST /api/f/{id}/definition/undo",
 			Say: "undo the last definition update", Undo: "update the team's definition again",
 			run: func(c *actCtx) (string, error) { return c.f.DefinitionUndo() },
@@ -900,7 +876,7 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 	}
 	verb := strings.TrimSpace(in.Action)
 	a := actionFor(tool, verb)
-	if a == nil || a.run == nil || (a.Verb != "" && verb == "") {
+	if a == nil || a.run == nil {
 		return "", fmt.Errorf("%s needs an action: one of %s.", tool, strings.Join(verbsOf(tool), ", "))
 	}
 	if err := a.refused(f); err != nil {
@@ -919,7 +895,7 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 	if a.self != "" && c.parent == nil && c.target() != "" && f.RoleOf(c.target()) == f.Lead() {
 		return "", fmt.Errorf("You are the Lead: you cannot %s.", a.self)
 	}
-	ask := a.Ask != "" && (a.Always || !f.LeadMay(a.key())) && !a.atOnce(f)
+	ask := a.Ask != "" && (a.Always || !f.LeadMay(a.key())) && !(a.makesTeams && f.OwnerTurn())
 	if c.parent != nil {
 		ask = crewAsks(a, &in)
 	}
@@ -931,10 +907,7 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 				return "", err
 			}
 		}
-		q := a.Say
-		if a.want != nil {
-			q = a.want(c)
-		}
+		q := a.want(c)
 		ev := append([]string{"Why it asks you: " + a.Ask}, facts...)
 		if a.Name == "settings.def_update" {
 			ev = append(ev, defEvidence(c)...)
@@ -945,7 +918,7 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 				return "", err
 			}
 		} else if !a.Always {
-			ev = append(ev, f.Named("To let the Lead do this without asking, turn on \""+capital(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings."))
+			ev = append(ev, f.Named("To let the Lead do this without asking, turn on \""+factory.CapitalFirst(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings."))
 		}
 		return f.AskApproval(a.Name, q, c.reason(), args, ev)
 	}
@@ -987,10 +960,7 @@ func (s *Server) runAction(c *actCtx, a *action) (string, error) {
 	if a.Read {
 		return out, nil
 	}
-	did := a.Say
-	if a.did != nil {
-		did = a.did(c)
-	}
+	did := a.did(c)
 	if c.parent != nil {
 		c.crewDid(a, did)
 		return "In the crew " + c.f.Summary().Name + ": " + out, nil
@@ -1024,25 +994,25 @@ func (s *Server) runApproved(f *factory.Factory, name, args string) (string, err
 	return s.runAction(c, a)
 }
 
-// ActionInfo is one action that asks the owner first, for the Settings
+// actionInfo is one action that asks the owner first, for the Settings
 // list "The Lead may do without asking".
-type ActionInfo struct {
+type actionInfo struct {
 	Key  string `json:"key"`
 	Say  string `json:"say"`
 	Ask  string `json:"ask"`
 	Free bool   `json:"free"`
 }
 
-func askList(f *factory.Factory) []ActionInfo {
+func askList(f *factory.Factory) []actionInfo {
 	free := f.Config().LeadFree
 	seen := map[string]bool{}
-	out := []ActionInfo{}
+	out := []actionInfo{}
 	for _, a := range actions {
 		if a.Ask == "" || a.Always || seen[a.key()] || a.refused(f) != nil {
 			continue
 		}
 		seen[a.key()] = true
-		out = append(out, ActionInfo{Key: a.key(), Say: capital(a.Say), Ask: a.Ask, Free: free[a.key()]})
+		out = append(out, actionInfo{Key: a.key(), Say: factory.CapitalFirst(a.Say), Ask: a.Ask, Free: free[a.key()]})
 	}
 	return out
 }
@@ -1076,6 +1046,27 @@ func countOf(raw json.RawMessage) (*int, error) {
 		return nil, errors.New("count is a whole number of copies, or \"auto\".")
 	}
 	return &v, nil
+}
+
+// moneyWords, autoWords and definitionWords say what a change is about, for
+// its activity line and its approve card.
+func moneyWords(c *actCtx) string {
+	return "the money settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
+}
+
+func autoWords(c *actCtx) string {
+	if c.a.Auto != nil && *c.a.Auto {
+		return "auto mode on"
+	}
+	return "auto mode off"
+}
+
+func definitionWords(c *actCtx) string {
+	words := "the team's definition from " + firstOf(c.a.Dir, "factory/")
+	if c.a.Prompts {
+		words += ", prompts included"
+	}
+	return words
 }
 
 // patched is what a change of a member's settings changes, for the activity
@@ -1193,13 +1184,6 @@ func firstOf(xs ...string) string {
 		}
 	}
 	return ""
-}
-
-func capital(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // readLimit is the most lines or rows one team_read gives: the Scaling

@@ -214,7 +214,7 @@ func (h *Hub) previewDef(req CreateRequest, project string) (*ofs.Factory, error
 	if req.SpecDir == "" {
 		id := req.Template
 		if id == "" {
-			id = "starter"
+			id = DefaultTemplate
 		}
 		if dir := h.TemplateDir(id); dir != "" {
 			return ofs.Load(dir)

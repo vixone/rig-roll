@@ -95,9 +95,9 @@ func (r *restartEnv) post(path string, body any) {
 	}
 }
 
-func (r *restartEnv) app() AppStatus {
+func (r *restartEnv) app() appStatus {
 	_, b := r.do("GET", "/api/app", "", nil, nil)
-	var a AppStatus
+	var a appStatus
 	json.Unmarshal(b, &a)
 	return a
 }
@@ -275,7 +275,7 @@ func TestPastTheLimitASelfUpdateGivesUpAndTriesLater(t *testing.T) {
 		t.Fatalf("the Lead got %d turns", q)
 	}
 	never(t, "tried again inside the gap", 400*time.Millisecond, func() bool { return r.u.count() > 1 })
-	r.clock.add(SelfUpdateGap)
+	r.clock.add(selfUpdateGap)
 	wait(t, "the next try", func() bool { return r.u.count() == 2 })
 	stuck.gate.Open()
 	wait(t, "the restart", func() bool { return r.u.State() == "restarting" })

@@ -125,6 +125,11 @@ func isRigRoll(dir string) bool {
 	return strings.TrimSpace(first) == "module rigroll"
 }
 
+// Busy says whether an Updater in state has a build or a restart under way.
+func Busy(state string) bool {
+	return state == "building" || state == "waiting" || state == "restarting"
+}
+
 // State is idle, building, waiting, failed or restarting.
 func (u *Updater) State() string {
 	u.mu.Lock()
@@ -190,7 +195,7 @@ func (u *Updater) Rebuild() error {
 		return errors.New("Go is not installed, or not on the server's PATH, so rig-roll cannot be built.")
 	}
 	u.mu.Lock()
-	if u.state == "building" || u.state == "waiting" || u.state == "restarting" {
+	if Busy(u.state) {
 		u.mu.Unlock()
 		return ErrBusy
 	}

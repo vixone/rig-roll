@@ -1,6 +1,10 @@
 package web
 
-import "time"
+import (
+	"time"
+
+	"rigroll/internal/update"
+)
 
 // Auto mode updates rig-roll by itself (T-125). While the team that works
 // on rig-roll's own checkout has auto mode on and the checkout has commits
@@ -9,15 +13,15 @@ import "time"
 //
 // When it builds: at once when every team is quiet (nothing runs or waits
 // to run); while teams work, only once no check or merge runs or waits to
-// run, and at most one self-update in SelfUpdateGap. A rebuild already set
+// run, and at most one self-update in selfUpdateGap. A rebuild already set
 // or building is left alone, and a head whose build failed is not tried
-// again. A self-update that waits RestartLimit for running work gives up
-// and is tried again SelfUpdateGap later, or at once when every team is
+// again. A self-update that waits restartLimit for running work gives up
+// and is tried again selfUpdateGap later, or at once when every team is
 // quiet.
 
-// SelfUpdateGap is the least time between two self-updates while the
+// selfUpdateGap is the least time between two self-updates while the
 // teams work.
-const SelfUpdateGap = 30 * time.Minute
+const selfUpdateGap = 30 * time.Minute
 
 // selfBy names auto mode where the page names the Lead who set a rebuild.
 const selfBy = "auto mode"
@@ -30,10 +34,7 @@ func (s *Server) now() time.Time {
 }
 
 func (s *Server) selfPoll() time.Duration {
-	if s.SelfPoll > 0 {
-		return s.SelfPoll
-	}
-	return 10 * time.Second
+	return orElse(s.SelfPoll, 10*time.Second)
 }
 
 // selfAuto says whether the team on rig-roll's own checkout has auto mode
@@ -65,36 +66,34 @@ func (s *Server) StartSelfUpdate() (stop func()) {
 	return func() { close(quit); <-done }
 }
 
-// selfUpdateOnce sets a self-update when it is due, and says whether it
-// did.
-func (s *Server) selfUpdateOnce() bool {
+// selfUpdateOnce sets a self-update when it is due.
+func (s *Server) selfUpdateOnce() {
 	if s.Update == nil || s.Hub.Draining() || s.pendingRebuild() != nil {
-		return false
+		return
 	}
 	f := s.Hub.SelfFactory()
 	if f == nil || !f.AutoMode() {
-		return false
+		return
 	}
 	st := s.Update.Status()
-	if st.Newer <= 0 || st.Error != "" || st.State == "building" || st.State == "waiting" || st.State == "restarting" {
-		return false
+	if st.Newer <= 0 || st.Error != "" || update.Busy(st.State) {
+		return
 	}
 	s.rmu.Lock()
 	skip := s.following > 0 || s.skipHead != "" && st.Head == s.skipHead
 	s.rmu.Unlock()
 	if skip {
-		return false
+		return
 	}
 	now := s.now()
 	if !s.Hub.Quiet() {
 		if s.Hub.MergeWaiting() {
-			return false
+			return
 		}
-		if last := s.Hub.LastSelfUpdate(); !last.IsZero() && now.Sub(last) < SelfUpdateGap {
-			return false
+		if last := s.Hub.LastSelfUpdate(); !last.IsZero() && now.Sub(last) < selfUpdateGap {
+			return
 		}
 	}
 	logUnsaved("the time of the last self-update", s.Hub.SaveSelfUpdate(now))
 	s.start(&pendingRebuild{factory: f.ID, by: selfBy, auto: true, newer: st.Newer})
-	return true
 }
