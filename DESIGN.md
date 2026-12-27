@@ -268,7 +268,7 @@ The page is made for a computer's screen. It fills the window, and each part scr
 
 Space is 4, 6, 8, 10, 12 and 14px inside things, 16px in cards and 24px at the edge of the page. A row of the sidebar is 30px high, a button in the header 32px, any other control 36px, a field on a card that asks 40px. In a dense row a control is 28px.
 
-At 1475px and less the team stands as one row under the header, and the right bar, with the news and the cards, is away until its button slides it over the page. At 1125px and less the page stacks, the left bar lying across the top, so that it can be used in a small window; that layout gets no design of its own.
+At 1475px and less the team stands as one row under the header, and the right bar, with the news and the cards, is away until its button slides it over the page. At 1125px and less the page stacks, the left bar lying across the top and the header not repeating the view it marks, so that it can be used in a small window; that layout gets no design of its own.
 
 ## Depth
 

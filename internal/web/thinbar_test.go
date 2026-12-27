@@ -125,3 +125,20 @@ const bar = app.querySelectorAll('nav').find((n) => n.getAttribute('aria-label')
 say(app.querySelectorAll('.bcol.rail').length, app.querySelectorAll('.bcol.' + bar).length);
 `, `1 0`)
 }
+
+// The open team's square is scrolled into sight again after the bar was gone,
+// as on All factories, or changed its shape, as at 1125px, and not on each draw.
+func TestTheOpenSquareComesBackIntoSight(t *testing.T) {
+	wantSaid(t, barTeams+`
+show({ hub });
+const at = (w, hgt) => { const bar = q('.lbar-teams'); bar.clientWidth = w; bar.clientHeight = hgt; const s = bar.querySelector('[aria-current]'); s.offsetTop = 883; s.offsetLeft = 700; paint(); return bar; };
+let bar = at(68, 400); say(bar.scrollTop);
+bar.scrollTop = 5; paint(); say(bar.scrollTop);
+S.view = 'home'; paint(); S.view = 'factory'; paint();
+bar = at(68, 400); say(bar.scrollTop);
+bar = at(900, 44); say(bar.scrollLeft);
+`, `683
+5
+683
+250`)
+}

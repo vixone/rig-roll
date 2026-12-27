@@ -2052,6 +2052,8 @@ address (`?view=`), so a reload and the browser's Back keep it.
   to search the older tasks too.
 - **Header** (`headBar`): the team's name with its folder or server, which
   opens the switcher, then where you are; on a task's page *Board* leads back.
+  At 1125 px and less a place of one word (*Board*, *Analytics*) is left to the
+  left bar and the team's name gives way, so the header keeps one row.
   At the right come the signs, only when they have something to say, then the
   search button, *New task* on the Board, Auto and the button of rig-roll itself
   (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while

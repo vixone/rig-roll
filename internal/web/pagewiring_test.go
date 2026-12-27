@@ -262,8 +262,8 @@ const stop = (id) => q('[data-stop="' + id + '"]');
 stop('T-1').focus(); S.boardSel = 'T-2'; paint();
 say('card', document.activeElement === stop('T-2'));
 
-S.hub = { factories: [{ id: 'team', name: 'Team' }], waiting: [], links: [] }; S.squareShown = ''; draw();
-say('square', S.squareShown);
+S.hub = { factories: [{ id: 'team', name: 'Team' }], waiting: [], links: [] }; S.squareShown = ''; draw(); q('.lbar-teams').clientHeight = 400; draw();
+say('square', S.squareShown.split(' ')[0]);
 
 show({ settings: 'members', seatNext: 'builder' });
 say('seat', $('seat-builder').scrolled, S.seatNext === '');

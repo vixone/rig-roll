@@ -412,9 +412,12 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .hd{padding:8px 12px}
-.hd-team{max-width:180px} /* so the Board's buttons keep one row at 1000 */
+/* The Board's buttons keep one row at 1000: a crumb the thin bar says goes, and the team's name gives way. */
+.hd nav:has(>.here:only-child){display:none}
+.hd-team{flex:999 1 120px;min-width:0;max-width:180px}
 .col{padding:20px 16px 40px}
 }
+@media (max-width: 700px){.sb-fac .mono{display:none !important}}
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
    Two short lanes share a column, and an empty lane is only its header. */
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
@@ -8269,9 +8272,12 @@ function draw() {
   }
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
-  // The open team's square is brought into sight, once for each team.
+  // The open team's square is brought into sight, once for each team and each
+  // size of the bar; a bar that is gone or hidden forgets it.
   const squares = document.querySelector('.lbar-teams'), square = squares && squares.querySelector('[aria-current]');
-  if (square && S.squareShown !== S.fid) { squares.scrollTop = square.offsetTop - squares.clientHeight / 2; squares.scrollLeft = square.offsetLeft - squares.clientWidth / 2; S.squareShown = S.fid; }
+  const seen = square && squares.clientHeight ? S.fid + ' ' + squares.clientWidth + 'x' + squares.clientHeight : '';
+  if (seen && S.squareShown !== seen) { squares.scrollTop = square.offsetTop - squares.clientHeight / 2; squares.scrollLeft = square.offsetLeft - squares.clientWidth / 2; }
+  S.squareShown = seen;
   // The card a checklist's number asked for, or the stop an arrow reached.
   if (S.findNext) { const el = document.querySelector('[data-stop="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;
