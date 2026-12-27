@@ -148,6 +148,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.Reset()
 		b.WriteString(s[:mine] + f.aloneText(m, s[mine:]))
 	}
+	b.WriteString(f.laterSection(m)) // later.go
 	if note := m.sess().Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
 	}
