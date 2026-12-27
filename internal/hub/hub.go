@@ -790,7 +790,7 @@ func Export(project, dir string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s already exists. Name a new folder.", dst)
 	}
-	if _, err = ofs.Write(factory.DefDir(project), dst, def.Revision); err != nil {
+	if err = ofs.Write(factory.DefDir(project), dst, def.Revision); err != nil {
 		return err
 	}
 	if err := factory.ExportSchedules(project, dst); err != nil {

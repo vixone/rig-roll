@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"rigroll/internal/offered"
+	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
 )
@@ -219,7 +220,7 @@ func (m *Member) displayName() string {
 
 // Title capitalises a worker name for display: "code-review" is "Code review".
 func Title(s string) string {
-	return capitalFirst(strings.ReplaceAll(strings.ReplaceAll(s, "-", " "), "_", " "))
+	return ofs.DisplayName(s)
 }
 
 func (m *Member) idleChan() chan struct{} {

@@ -65,7 +65,7 @@ func setCopies(dir string, def *ofs.Factory, copies []CopySpec) (*ofs.Factory, e
 		return nil, errors.New("Fix these and propose again:\n- " + strings.Join(bad, "\n- "))
 	}
 	if several {
-		if err := ofs.SetScaling(dir, true); err != nil {
+		if err := ofs.SetScaling(dir); err != nil {
 			return nil, err
 		}
 	}

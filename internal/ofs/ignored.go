@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// ignoredParts are the settings Advisories names, in the order they are
+// ignoredParts are the settings the advisories name, in the order they are
 // listed, each with its sentence around the names.
 var ignoredParts = []struct{ key, label, tail string }{
 	{"mcpServers", "MCP servers", "are not started."},
@@ -50,9 +50,9 @@ func (f *Factory) ignored() []string {
 
 	for _, p := range ignoredParts {
 		var names []string
-		for _, a := range f.Advisories {
-			if key, _, _ := strings.Cut(a.Feature, " "); key == p.key {
-				names = append(names, f.askedBy(a.Where, key)...)
+		for _, a := range f.advisories {
+			if a.key == p.key {
+				names = append(names, f.askedBy(a.where, a.key)...)
 			}
 		}
 		say(p.label, names, p.tail)

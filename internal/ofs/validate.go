@@ -72,7 +72,7 @@ func (l *loader) loadCore() {
 	}
 	l.checkRepositories()
 	if raw := object(f.Raw["blueprint"]); raw != nil {
-		l.loadBlueprint(raw, child(doc.node, "blueprint"))
+		l.loadBlueprint(raw, get(doc.node, "blueprint"))
 	}
 	if v, ok := object(f.Raw["x-rig-roll"])["leadRoutes"]; ok {
 		switch text(v) {
@@ -197,10 +197,9 @@ func (l *loader) loadBlueprint(raw map[string]any, node *yaml.Node) {
 func (l *loader) loadScope(raw map[string]any, node *yaml.Node, worker, where string, nested bool, contains map[string][]string) *Scope {
 	scope := &Scope{Start: edges(object(raw["start"])["to"])}
 	stages := object(raw["stages"])
-	items := entries(child(node, "stages"))
 	siblings := make(map[string]*Stage)
-	for i := 0; i < len(items); i += 2 {
-		name := keyName(items[i])
+	for _, kv := range pairs(get(node, "stages")) {
+		name := kv.key
 		m := object(stages[name])
 		if m == nil || siblings[name] != nil {
 			continue
@@ -225,11 +224,10 @@ func (l *loader) loadScope(raw map[string]any, node *yaml.Node, worker, where st
 		stage.Description = text(m["description"])
 		stage.Inputs = text(m["inputs"])
 		stage.Outputs = text(m["outputs"])
-		gateNode := entries(child(items[i+1], "gates"))
 		gates := object(m["gates"])
 		seen := make(map[string]bool)
-		for j := 0; j < len(gateNode); j += 2 {
-			key := keyName(gateNode[j])
+		for _, gate := range pairs(get(kv.value, "gates")) {
+			key := gate.key
 			if g := object(gates[key]); g != nil && !seen[key] {
 				seen[key] = true
 				stage.Gates = append(stage.Gates, Gate{key, text(g["when"]), text(g["prompt"]), text(g["outputs"])})
@@ -243,7 +241,7 @@ func (l *loader) loadScope(raw map[string]any, node *yaml.Node, worker, where st
 			if worker != "" && stage.Worker != "" {
 				contains[worker] = append(contains[worker], stage.Worker)
 			}
-			stage.Nested = l.loadScope(m, items[i+1], stage.Worker, stageWhere, true, contains)
+			stage.Nested = l.loadScope(m, kv.value, stage.Worker, stageWhere, true, contains)
 		}
 	}
 	checkEdges := func(from string, list []Edge, start bool) {
