@@ -300,10 +300,6 @@ func (f *Factory) lookCard() {
 		d.Evidence = append(d.Evidence, fmt.Sprintf("%s (%s): in the Backlog for %s.", it.ID, oneLine(it.Title), backlogAge(it)))
 	}
 	if n := len(old); n > 0 {
-		d.Question = fmt.Sprintf("Keep %d %s in the Backlog that %s there for over %s?", n, plural2(n, "task", "tasks"), plural2(n, "has been", "have been"), daysWords(backlogOld))
-		d.Evidence = append(d.Evidence,
-			"Yes keeps "+plural2(n, "it", "them")+"; you are asked again in "+daysWords(backlogOld)+".",
-			"No changes nothing now: start or close the ones you want on the board. You are asked again in a week about those still there.")
 		if n := len(still); n > 0 {
 			d.Evidence = append(d.Evidence, fmt.Sprintf("%s also stood still for long; Yes and No change nothing about %s:", plural2(n, "This task has", "These tasks have"), plural2(n, "it", "them")))
 		}
@@ -312,10 +308,7 @@ func (f *Factory) lookCard() {
 		ages[it.ID] = it.LaneAt
 		d.Evidence = append(d.Evidence, f.stillLine(it))
 	}
-	if n := len(still); len(old) == 0 {
-		d.Question = fmt.Sprintf("%d %s stood still for long. Close this card?", n, plural2(n, "task has", "tasks have"))
-		d.Evidence = append(d.Evidence, "Any answer closes this card and changes no task. Move a task by hand on the board if it needs it.")
-	}
+	d.say(lookWords(len(old), len(still)))
 	f.looked(ages)
 	id := f.nextID("C")
 	f.saveState() // so that a crash now does not give the id out twice

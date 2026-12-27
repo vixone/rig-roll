@@ -258,7 +258,7 @@ func TestThreeFailedRunsSwitchAScheduleOff(t *testing.T) {
 			card = w
 		}
 	}
-	if card.Decision == "" || !strings.Contains(card.Question, "failed 3 times in a row") {
+	if card.Decision == "" || !strings.Contains(card.Question, "on again?") || !strings.Contains(pending(item(t, f, card.Item)).Why, "failed 3 times in a row") {
 		t.Fatalf("no card: %+v", f.Summary().Waiting)
 	}
 	if err := f.Answer(card.Decision, "yes", ""); err != nil {

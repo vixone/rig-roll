@@ -50,7 +50,7 @@ func (f *Factory) removable(r *role) error {
 			}
 		}
 	}
-	if len(f.waitsFor(r.Name)) > 0 {
+	if f.mailWaits(r.Name) {
 		return fmt.Errorf("%s has a message waiting. Let it finish first.", label)
 	}
 	return nil

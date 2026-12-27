@@ -270,7 +270,7 @@ func TestAnArchivedTaskIsFoundAndNotReopened(t *testing.T) {
 		"edit":       func() error { _, err := f.EditTaskByOwner(merged, "New", ""); return err },
 		"item":       func() error { _, err := f.UpdateItem("lead", "S-71", "", "x"); return err },
 		"to member":  func() error { _, err := f.MessageMember("builder", "lead", "Hello", merged, false); return err },
-		"to owner":   func() error { _, err := f.AskOwner("builder", "What?", nil, merged); return err },
+		"to owner":   func() error { _, err := f.AskOwner("builder", askWords("What?"), nil, merged); return err },
 		"work item":  func() error { return f.SetItemState("S-71", "open") },
 		"note until": func() error { _, err := f.AddNoteWith("builder", "x", merged); return err },
 	} {

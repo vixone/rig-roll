@@ -49,7 +49,7 @@ func ask(t *testing.T, f *Factory, q string) string {
 			copyName = c
 		}
 	}
-	out, err := f.AskOwner(copyName, q, nil, "")
+	out, err := f.AskOwner(copyName, askWords(q), nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +431,7 @@ func leadStageAsks(t *testing.T, handover int) (f *Factory, log, card string) {
 		defer f.mu.Unlock()
 		return f.askStage(f.items["T-1"], f.member("lead")) == "decide"
 	})
-	if _, err := f.AskOwner("lead", "Which?", nil, "T-1"); err != nil {
+	if _, err := f.AskOwner("lead", askWords("Which?"), nil, "T-1"); err != nil {
 		t.Fatal(err)
 	}
 	turn.Open()

@@ -238,7 +238,7 @@ func TestAStageQuestionOfATeamOfOneNamesNoOneElse(t *testing.T) {
 	f.Say("solo", "Build it", "")
 	said := func(part string) bool { b, _ := os.ReadFile(log); return strings.Contains(string(b), part) }
 	waitFor(t, "the stage", func() bool { return said(`Stage \"work\" of the blueprint`) })
-	if _, err := f.AskOwner("solo", "Which name?", nil, ""); err != nil {
+	if _, err := f.AskOwner("solo", askWords("Which name?"), nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	d := askCard(t, f, "T-1")

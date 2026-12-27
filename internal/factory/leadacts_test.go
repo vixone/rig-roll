@@ -96,11 +96,11 @@ func TestApproveCardRunsOnlyOnTheOwnersYes(t *testing.T) {
 	}
 	t.Cleanup(f.Close)
 	setAuto(t, f, true)
-	out, err := f.AskApproval("team.delete", "remove the team", "the owner said so", `{"action":"delete_team"}`, nil)
+	out, err := f.AskApproval("team.delete", "remove the team", "the owner said so", `{"action":"delete_team"}`, "It is done.", nil)
 	if err != nil || !strings.Contains(out, "card D-1 (C-1)") {
 		t.Fatalf("%q %v", out, err)
 	}
-	if again, _ := f.AskApproval("team.delete", "remove the team", "again", `{"action":"delete_team"}`, nil); !strings.Contains(again, "on card D-1 (C-1)") {
+	if again, _ := f.AskApproval("team.delete", "remove the team", "again", `{"action":"delete_team"}`, "It is done.", nil); !strings.Contains(again, "on card D-1 (C-1)") {
 		t.Fatalf("second: %q", again)
 	}
 	if _, err := f.LeadAnswer("D-1", "yes", "", false); err == nil || !strings.Contains(err.Error(), "Only the owner answers it") {
@@ -126,7 +126,7 @@ func TestApproveCardRunsOnlyOnTheOwnersYes(t *testing.T) {
 		return strings.Contains(item(t, f, "C-1").Decisions[0].Result, "The owner said Yes to D-1 (The Lead asks: remove the team?). Done: done it")
 	})
 	// A new call after the answer is a new card; No runs nothing.
-	if out, _ := f.AskApproval("team.delete", "remove the team", "again", `{"action":"delete_team"}`, nil); !strings.Contains(out, "card D-2") {
+	if out, _ := f.AskApproval("team.delete", "remove the team", "again", `{"action":"delete_team"}`, "It is done.", nil); !strings.Contains(out, "card D-2") {
 		t.Fatalf("after: %q", out)
 	}
 	f.Answer("D-2", "no", "")

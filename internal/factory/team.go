@@ -191,8 +191,8 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand bool) (
 		}
 		conv.Talk++
 		if conv.Talk > talkLimit {
-			d := &Decision{Kind: "talk", Question: fmt.Sprintf("The team has sent %d messages to each other in %s without a word from you. Let them go on?", talkLimit, conv.ID),
-				Evidence: []string{"Yes lets them send another " + fmt.Sprint(talkLimit) + ".", "No keeps delivery paused until you write in this task."}}
+			d := &Decision{Kind: "talk"}
+			d.say(talkWords(conv))
 			if f.st.Config.Auto && autoAnswers(conv, "talk") < autoLimit {
 				d.ID = f.nextID("D")
 				f.saveState() // the id counter, so no later card reuses D-n
@@ -218,7 +218,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand bool) (
 	if direct != nil {
 		dstName = direct.copyLabel()
 	}
-	given := func() {}
+	var given func()
 	if endCommand && direct == nil && to != f.Lead() {
 		// The copy is picked here, so that its commands can be ended.
 		if direct = f.routeCopySkip(dstRole, idOf(conv), skip); direct != nil {
@@ -230,21 +230,37 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand bool) (
 			direct.mu.Unlock()
 		}
 	}
+	e := &mail{From: src.Copy, To: to, Task: idOf(conv), Skip: skip}
+	if direct != nil && given == nil {
+		e.Named, e.Session = direct.Copy, direct.sessKey()
+	}
 	f.mu.Unlock()
+	e.Text = fmt.Sprintf("From %s (%s)%s:\n\n%s\n\nIf %s needs an answer, reply with the message_member tool.", srcName, srcAddr, prefix, text, srcName)
+	if to != f.Lead() {
+		if err := f.keepMail(e, nil); err != nil {
+			if given != nil {
+				given()
+			}
+			return "", err
+		}
+	}
 	f.emit(Event{Kind: "msg", Member: to, Text: text, From: from, About: idOf(conv)})
 	f.emit(Event{Kind: "note", Member: from, Copy: src.Copy, Text: "Sent to " + dstName + ": " + ClipRunes(text, 300)})
-	msg := fmt.Sprintf("From %s (%s)%s:\n\n%s\n\nIf %s needs an answer, reply with the message_member tool.", srcName, srcAddr, prefix, text, srcName)
 	ended := ""
 	switch {
 	case to == f.Lead():
 		// The Lead takes it as a turn of its own, in order.
-		f.queueLeadNote(idOf(conv), "member", msg, "", false, nil)
+		f.queueLeadNote(idOf(conv), "member", e.Text, "", false, nil)
 	case direct != nil:
+		send := func() error {
+			_, err := f.dispatch(e, direct, given)
+			return err
+		}
 		var err error
 		if endCommand {
-			ended, err = direct.sayEnding(msg, given)
+			ended, err = direct.sayEnding(send)
 		} else {
-			err = direct.say(msg, "")
+			err = send()
 		}
 		if err != nil {
 			return "", err
@@ -257,7 +273,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand bool) (
 			direct.mu.Unlock()
 		}
 	default:
-		queued, err := f.deliverFrom(to, idOf(conv), msg, "", nil, skip)
+		queued, err := f.dispatch(e, nil, nil)
 		if err != nil {
 			return "", err
 		}
@@ -292,14 +308,14 @@ func (f *Factory) raiseCard(it *Item, d *Decision) {
 	f.saveState()
 }
 
-// AskOwner puts a member's question to the owner as a decision card. The
+// AskOwner puts a member's question to the owner as a decision card. A card
+// with a part missing or too long is refused, so the member asks again. The
 // answer is sent back to the member. In auto mode a question from a member
 // other than the Lead goes to the Lead first, who answers it with
 // CardAnswer or passes it on; the owner can still answer it themselves.
-func (f *Factory) AskOwner(member, question string, evidence []string, about string) (string, error) {
-	question = strings.TrimSpace(question)
-	if question == "" {
-		return "", errors.New("The question is empty.")
+func (f *Factory) AskOwner(member string, w CardWords, evidence []string, about string) (string, error) {
+	if err := w.check(); err != nil {
+		return "", err
 	}
 	m := f.Member(member)
 	if m == nil {
@@ -326,7 +342,9 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 			ev = append(ev, e)
 		}
 	}
-	d := &Decision{Kind: "ask", From: member, Question: question, Evidence: ev, Stage: f.askStage(target, m)}
+	d := &Decision{Kind: "ask", From: member, Evidence: ev, Stage: f.askStage(target, m)}
+	d.say(w)
+	question := d.Question
 	comes := "comes to you as a message"
 	if d.Stage != "" {
 		comes = "starts your next turn in this stage, which waits for it"
@@ -341,6 +359,7 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 		f.saveItem(target)
 		var b strings.Builder
 		fmt.Fprintf(&b, "[%s] %s asks (card %s): %s\n", target.ID, f.workerLabel(m), d.ID, question)
+		b.WriteString(d.partLines())
 		if len(ev) > 0 {
 			b.WriteString("Facts:\n")
 			for _, e := range ev {

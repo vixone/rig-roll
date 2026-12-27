@@ -16,8 +16,10 @@ type PhoneCard struct {
 	Task     string // the task it is about, with its title; "" for none
 	Kind     string // who asks, or what about
 	Question string
-	Facts    []string
-	Words    bool // it takes the owner's own words, besides Yes and No
+	// Why, Yes and No are "" on a card raised before they were.
+	Why, Yes, No string
+	Facts        []string
+	Words        bool // it takes the owner's own words, besides Yes and No
 }
 
 // PhoneCards are the cards that wait on the owner, oldest first: every open
@@ -36,7 +38,7 @@ func (f *Factory) PhoneCards() []PhoneCard {
 		if d.Crew != nil {
 			kind = d.Crew.Kind
 		}
-		p := PhoneCard{ID: d.ID, Item: it.ID, Kind: f.cardKind(d), Question: d.Question, Facts: slices.Clone(d.Evidence), Words: kind != "retro" && kind != "look" && kind != "schedule" && kind != "cap"}
+		p := PhoneCard{ID: d.ID, Item: it.ID, Kind: f.cardKind(d), Question: d.Question, Why: d.Why, Yes: d.Yes, No: d.No, Facts: slices.Clone(d.Evidence), Words: kind != "retro" && kind != "look" && kind != "schedule" && kind != "cap"}
 		if t := f.conversationOf(it.ID); t != nil {
 			p.Task = strings.TrimSpace(t.ID + " " + t.Title)
 		}

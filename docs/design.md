@@ -295,6 +295,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
   hash and members (6.5). `switchesInFolder` is always true, for older builds:
   without it they would write their own small route and auto mode into
   `factory.yaml`. It says nothing of where a task is.
+- `mail.json` and `mail/<id>.json`: the messages on their way to members
+  other than the Lead, and their pictures (5.3).
 - `items/<id>.json`: one task or work item (see 5.2), with the format
   number; a task's lane and its place in line (`rank`) are here and nowhere
   else. `items/damaged/`: item files that could not be read (below).
@@ -311,7 +313,14 @@ adds it to `.git/info/exclude` when the project is a git repository):
   that role, appended. The last 2,000 are loaded at start, from as many
   months as that takes, so the live session pane has history.
 - `logs/agents/<copy>-<year>-<month>-<day>.jsonl`, `….stderr.log`: raw Pi
-  output, one file per day (UTC), kept 7 days (4.9).
+  output, one file per day (UTC), kept 7 days (4.9). A message stands there
+  once, in `message_end`: `message_start` keeps only its role, and `turn_end`,
+  `agent_end` and the `tool_execution_*` records leave out their copies of
+  messages, arguments and output, but not what only `tool_execution_end` holds
+  (such as a fetched page's full text in `structuredContent`). A call another
+  tool made has no `message_end`, so its start and end records are whole.
+  Streamed pieces are not written; a line that cannot be read and a record of
+  an unknown kind are written whole.
 - `hub.lock`: the rig-roll that has the team open (below).
 - `backups/format-<n>-<UTC time>/`: the files before an upgrade (below).
 - `backups/notes-<UTC time>-<retro>/`: all members' notes before a retro's
@@ -910,8 +919,9 @@ order).
   Lead's split rules (T-280) still count a member fixed below its highest at
   its highest, so that fixing a number does not start the Lead's Pi again.
 - When a run ends with commits on its branch, rig-roll itself raises a
-  decision card: "Merge `<branch>` into `<current branch>`?" with the commit
-  count and changed files. Yes: rig-roll merges in the owner's checkout.
+  decision card: "Merge T-3 “its title” into `<current branch>`?", with the
+  count of changed files, the check and the criteria in *Why*, and the commit
+  count and changed files as details. Yes: rig-roll merges in the owner's checkout.
   No: the branch is kept and the task ends unmerged. Other: the text goes
   back to the Lead and the blueprint runs again on the same branch.
   rig-roll never forces a push, rebases or rewrites a branch's history. It
@@ -1229,7 +1239,7 @@ lock held. If anything cannot be read, nothing is removed.
 | A done task's file and its work items | Done more than 30 days ago: to `items/archive/` (4.10). |
 | The sessions of an archived task and their entries in state.json | With the archive (4.10). |
 | `uploads/` | Older than 30 days and named nowhere in `.rig-roll`. |
-| Raw output and stderr in `logs/agents/` | 7 days after the day of the file ended; a month file from before, 7 days after its last write. The chat's events and the moves are kept. |
+| Raw output and stderr in `logs/agents/` and, for removed seats, `retired/*/agents/` | 7 days after the day of the file ended; a month file from before, 7 days after its last write. The chat's events and the moves are kept. |
 | `run/<copy>.prompt.md` | The copy's Pi does not run; each start writes it again. |
 | `backups/format-…` and `backups/notes-…` | After 90 days, never the newest of each kind, and none while an upgrade is unfinished. |
 | Temporary files of a save | Older than a minute; when the team opens, all. |
@@ -1405,8 +1415,11 @@ about an existing item. The engine then walks the factory's blueprint:
    something, the hand-over is that text, a line from rig-roll saying that
    what follows counts, and all it said after.
 4. Gates of the stage, in order: the Lead is asked to write the question for
-   the owner from the gate's text and the hand-over, ending with the line
-   `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
+   the owner from the gate's text and the hand-over, as the lines `QUESTION:`,
+   `WHY:`, `YES:`, `NO:` and up to four facts, ending with the line
+   `ASK: yes` or `ASK: no` (no means the gate does not apply here). Without a
+   `QUESTION:` line the card asks the gate's text if that is a question, else
+   whether to pass the gate. On yes a
    decision card is created, the task becomes "Waiting on you" and the
    run pauses on disk. The owner's answer (Yes, No, or other text) resumes it.
    A gate's `outputs`, the form of the answer, go into the Lead's question
@@ -1726,6 +1739,7 @@ Every member has a list in the left pane:
  "blocks":[{"who":"You","to":"Lead","text":"...","at":"..."},
            {"who":"Lead","to":"you","text":"...","at":"..."}],
  "decisions":[{"id":"D-1","gate":"plan-approval","question":"Start building tags?",
+               "why":"...","yes":"...","no":"...",
                "evidence":["..."],"answer":"","answeredAt":""}],
  "run":{"stage":"understand","handover":"...","visits":{"understand":1},"paused":"decision"}}
 ```
@@ -1782,6 +1796,24 @@ under an open task.
   held for it until its Pi has the words (`internal/factory/reserve.go`): no
   other such message and no other task's stage takes it or moves it off the
   session, and it is not stopped.
+- A message to a member other than the Lead is saved in `mail.json` before
+  its sender is answered; when it cannot be saved, the sender gets an error.
+  One member's messages reach it in the order they were sent, also over a
+  restart. Each ends with a mark, `[m-xxxxxxxx]`, which the session view does
+  not show, and is in one of four states: *waiting* (in line), *handed*
+  (given to a Pi), *arrived* (a line of the user in a session file holds the
+  mark, its turn not over) and *held* (set aside).
+- A message leaves the file once it has arrived and its turn is over, when a
+  Stop drops it, when an extension deals with it in place of a turn, or when
+  its role is gone. At the hub's start, and when a member's Pi ends, what no
+  session holds is sent again, oldest first. One that arrived but whose turn
+  was cut becomes one "go on"; none where a stage asks that session again or
+  Resume goes on with it.
+- A message that fails three times is held: it stays in the file, later ones
+  go on, and the sender and the owner are told. A sign-in fault or a held
+  team is no try.
+- A turn of the Lead whose Pi ended stays in its queue, comes first and says
+  why, at most three times; then it is dropped and reported.
 - The owner's paired phone writes to a team's Lead in the same way (8.11).
 
 ## 6. The page and the server interface
@@ -1883,7 +1915,7 @@ under an open task.
 | `GET /fonts/...` | Fonts |
 | `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
 | `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
-| `POST /api/limits` | The panel under the spend was opened: asks the providers for plan limits that are missing or old, and answers `{providers, warnAt}`, the same as `plan` in `GET /api/hub` (T-229) |
+| `POST /api/limits` | The panel of all limits was opened: asks the providers for plan limits that are missing or old, and answers `{providers, warnAt}`, the same as `plan` in `GET /api/hub` (T-229) |
 | `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2). `{git, branch, token, deployKey}` in place of `project` clones first and answers when the factory is made |
 | `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders. `{git}` answers the folder that address would be cloned into (`new`), or why it cannot be (`bad`) |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
@@ -1962,7 +1994,7 @@ screen; phone widths get no design (the phone talks through Telegram, 8.11).
 reads from a distance (`--scale`). The browser's own zoom comes on top.
 
 **The frame.** The sidebar at the left, the header over the rest, the view in
-the middle, and in Tasks and Chat the team at the right. Every view has its own
+the middle with the bar under it, and in Tasks and Chat the team at the right. Every view has its own
 address (`?view=`), so a reload and the browser's Back keep it.
 
 - **Sidebar** (`sideBar`): the factory with its folder, which opens the
@@ -1975,8 +2007,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   copy at work, or the place in line. At the foot, All factories (with how many
   cards wait in other teams) and Settings.
 - **Header** (`headBar`): where you are. At the right come the signs, only
-  when they have something to say, then Auto, today's spend with a bar of the
-  daily limit and the plan limits (8.6), and the button of rig-roll itself
+  when they have something to say, then Auto and the button of rig-roll itself
   (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while
   a restart waits, 8.1).
 - **Signs in the header.** The tasks that waited too long (4.3). What is held:
@@ -1995,6 +2026,31 @@ address (`?view=`), so a reload and the browser's Back keep it.
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
   chat. Under it, in a member's chat, what that member did (its findings,
   builds or reviews, the newest six first). Then what was merged today.
+
+**The bar** (`footBar`, T-399) stands under the middle of a team's page in
+Chat, Board, Analytics and Tasks, in three rows. Under 900 px of the page's own,
+where it flows, it sticks to the bottom, above the notices; a chat read at its end
+stays there, except while the Tasks list or a menu is open, and what was just sent
+is scrolled into view.
+
+- **What is under way:** "8 under way. Next: <title>", counted as on the
+  Board, and first in line. With nothing under way or nothing next it says so;
+  while the team is paused or held it says "on hold". A click opens the Board.
+- **The box.** In Chat it is the box of the open chat, the only one there. On
+  Board, Analytics and an open task it writes to the Lead ("Tell the Lead what
+  you want"), with Attach and Send, and sending opens the Lead's chat. It keeps
+  the same draft and files as the Lead's chat. It is one line high and grows
+  with its text. The New task page and a Board panel that shows the Lead's chat
+  have a box already, so the bar leaves its own out; a panel with another
+  member's chat keeps its box beside the bar's.
+- **The week's limit:** a bar of what is left, a mark where the team pauses,
+  "26% left, full again on Jan 2", and today's spend, of the daily limit if
+  there is one, in the warm colour from 80% of it. With several plans it shows
+  the one with the least left of its week; another limit past its warning point
+  is said too. With no plan limit, and for a team on a server, whose limits
+  this computer does not know, it shows only the spend. Pointing at the row, or
+  reaching it by keyboard, opens the panel of all limits (8.6) upwards; a click
+  opens Settings, Spend.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
@@ -2015,13 +2071,22 @@ Phone and Servers.
 from top to bottom: the request, the criteria with their marks, what the Lead
 and rig-roll wrote, who worked on it and for how long (*Open S-4* shows what
 that member wrote), and the card. The story has no box to write in (T-134):
-anything else goes to the Lead in Chat. The buttons at the top are what the
+anything else goes to the Lead, in the bar's box or in Chat. The buttons at the top are what the
 task needs now (Move to Waiting, Run it, Continue, Reopen), *Show on the Board*, and
 More for the rest (Edit or Rename, Run next, Move up and down, Close or Stop).
 With no task open, the page is the box that starts one: Attach, *Later
 (Backlog)* and *Start it*. Most tasks start in the Lead's chat.
 
-**Decision card.** The question, how many criteria are met, what speaks for it,
+**Decision card.** Every card says four short parts (T-388,
+`cardwords.go`): a *question* that Yes and No both answer (at most 120
+characters), *Why* it is asked (200), what *Yes* brings about, with its cost
+and anything that cannot be undone (150), and what *No* does (150); a card
+with choices says in Yes and No what each does. The facts under them are its
+details. rig-roll writes the parts of its own cards, a member gives them with
+`ask_owner`, the Lead with a gate and a retro proposal. A title or name in
+them is shortened so the sentence stays whole, and a part that is still too
+long is cut with "…". A card from before has none and shows as it did: the
+question, how many criteria are met, what speaks for it. Then come
 the check (with *Run the check again* where there is one), the changed files
 with their diffs, then the answers. The buttons say what they do ("Merge into
 main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
@@ -2043,12 +2108,12 @@ buttons are only in More. A line of its own comes when a copy cannot start, in
 red, or when the member runs on another model; work that only waits says
 nothing here (Settings and the line show it).
 Finished steps in a row fold into one line; a
-step that runs or failed stays in sight. The box holds Send, Steer and Stop,
-and Attach. A message that waits for a free copy shows
+step that runs or failed stays in sight. The box, in the bar, holds Send,
+Steer and Stop, and Attach. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
-`F`, or the button at the end of the line, shows the chat alone: the sidebar
-and the team go, and the sign for what waits on the owner moves into the header
+`F`, or the button at the end of the line, shows the chat alone: the sidebar,
+the team and the bar's two other rows go, and the sign for what waits on the owner moves into the header
 (`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
 opens the sidebar to find a task, until `Esc`.
@@ -2202,7 +2267,10 @@ that name is loaded in its place.
   so there is no MCP fallback.
 - The tools, their parameters and who gets each are defined in
   `internal/factory/rigroll-tools.ts`. `ask_owner` makes a decision card
-  ("Question from <member>") whose answer goes back to that member as a message
+  ("Question from <member>") from its question, why, yes and no (6.3, all
+  required, with up to five facts); a missing or too long part raises no card
+  and the member is told in one sentence what to change. The answer goes back
+  to that member as a message
   and does not touch the run (a question asked inside a stage is different, see
   the next point). The files the Lead sends with `send_file` also go to the
   paired phone (8.11). `task_create`, the Lead's only, starts a new task, or
@@ -3340,7 +3408,8 @@ keeps its raised highest.
 It is refused in plain words, with nothing moved, when the team has a seat
 of that name, when `worker/worker.md`, `state.json` or a file in
 `removed.json` is missing (named in the message; seats removed before T-146
-have no `removed.json`, so only the first two are checked), or when a file
+have no `removed.json`, so only the first two are checked; raw output and
+stderr logs, which go after 7 days, may be missing), or when a file
 is already where one would go. When a move or reading the definition fails
 midway, every file goes back to the retired folder.
 
@@ -3425,7 +3494,12 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   retro; each seat's size and model and the check command; and the notes to
   clean up (below).
 - **The answer.** One json block: `{"proposals": [{"shows", "change",
-  "figure"}], "last", "notes"}`. A change has a `type`: `task` (title, text),
+  "figure", "question", "why", "yes", "no", "risk"}], "last", "notes"}`. The
+  last five are the card's words (6.3): the question asks for the change
+  itself, not for filing a task, and `risk` is what a Yes does that is risky
+  or cannot be undone, which stands first in *Yes*. A part left out is filled
+  by rig-roll and one too long is cut; so is a rule over 4,000 characters.
+  A change has a `type`: `task` (title, text),
   `setting` (`team_size` with role, lowest, highest; `model` with role,
   model; `check` with command) or `rule` (member, text). The first three
   count and a fourth is dropped; no proposal is a valid answer. A proposal
@@ -3433,7 +3507,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   no readable block, or with none of its proposals readable, makes no card,
   says so in the activity, and leaves its period and the earlier proposals
   to the next retro.
-- **The cards.** Kind `retro`, on a team item, with three lines: what the
+- **The cards.** Kind `retro`, on a team item, with the four parts (6.3)
+  and three lines of details: what the
   figures show, the change in full with what is there now, and the figure
   that should move. They wait on the owner in auto mode too, and hold up no
   task: neither auto mode nor the Lead answers them, and the Lead cannot
@@ -3746,9 +3821,9 @@ cards through its own bot.
 - **The message (T-387)** is always one, with *Yes* and *No* under it. In
   order: the team and the kind in bold; the task's number and title; the
   question in bold; *Why:*, *Yes:* and *No:*, each only when the card has it
-  (`chat.Card`); for a card that takes the owner's own words, a line that
+  (`chat.Card`, from the card's parts of 6.3); for a card that takes the owner's own words, a line that
   says so; then the facts in a quote that stays collapsed until tapped. What
-  shows without a tap is at most 500 UTF-16 units. A question, *Why*, *Yes* or
+  shows without a tap is at most 950 UTF-16 units, room for four full parts. A question, *Why*, *Yes* or
   *No* too long for that is cut with "…" and stands in full first in the
   quote. Facts that do not fit in the message are cut, and its last line says
   that the rest is on the card in rig-roll on his computer. A merge card also

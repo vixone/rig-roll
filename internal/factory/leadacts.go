@@ -139,11 +139,12 @@ func (f *Factory) LeadPass(card, reason string) (string, error) {
 }
 
 // AskApproval raises an approve card for an action the Lead asked for that
-// needs the owner's Yes. The same action with the same args while its card
+// needs the owner's Yes. yes says on the card what that does and how it is
+// taken back. The same action with the same args while its card
 // is open gives back that card. On Yes rig-roll runs the action
 // (Options.OnApprove) and tells the Lead what came of it; on No or Other it
 // runs nothing and tells the Lead. Auto mode never answers these cards.
-func (f *Factory) AskApproval(action, question, reason, args string, evidence []string) (string, error) {
+func (f *Factory) AskApproval(action, question, reason, args, yes string, evidence []string) (string, error) {
 	question, reason = strings.TrimSpace(question), strings.TrimSpace(reason)
 	f.mu.Lock()
 	for _, c := range f.openCards() {
@@ -154,11 +155,14 @@ func (f *Factory) AskApproval(action, question, reason, args string, evidence []
 		}
 	}
 	id := f.nextID("C")
-	ask := f.named("The Lead asks: ") + strings.TrimRight(question, ".?") + "?"
-	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: ask, State: "open", Created: now()}
-	ev := append([]string{f.named("The Lead's reason: ") + strings.TrimRight(reason, ".") + "."}, evidence...)
-	ev = append(ev, f.named("Yes: rig-roll does it now and tells the Lead. No: nothing is done."))
-	d := &Decision{Kind: "approve", Action: action, Args: args, Question: ask, Evidence: ev}
+	w := f.approveWords(question, reason, yes)
+	d := &Decision{Kind: "approve", Action: action, Args: args, Evidence: append([]string{f.named("The Lead's reason: ") + strings.TrimRight(reason, ".") + "."}, evidence...)}
+	d.say(w)
+	// The card's line may be cut; the question in full is then a detail.
+	if d.Question != w.Question {
+		d.Evidence = append([]string{w.Question}, d.Evidence...)
+	}
+	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: d.Question, State: "open", Created: now()}
 	f.items[id] = it
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: d.Question + " Reason: " + reason, At: now()})
 	f.raiseCard(it, d)

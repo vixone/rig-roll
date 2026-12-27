@@ -67,6 +67,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Tools                                                                                                      []factory.ToolInfo
 		Cancel                                                                                                     bool
 		Role, Why                                                                                                  string
+		Yes, No                                                                                                    string // ask_owner
 		Count                                                                                                      json.RawMessage
 		Criteria                                                                                                   []string
 		// The extra tools: testhub, browser, git_view and design.
@@ -121,7 +122,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		}
 		out, err = f.MessageMember(copyName, in.To, in.Text, in.About, in.EndCommand)
 	case "ask_owner":
-		out, err = f.AskOwner(copyName, in.Question, in.Evidence, in.About)
+		out, err = f.AskOwner(copyName, factory.CardWords{Question: in.Question, Why: in.Why, Yes: in.Yes, No: in.No}, in.Evidence, in.About)
 	case "note_add":
 		var n factory.Note
 		if n, err = f.AddNoteWith(member, in.Text, in.Until); err == nil {

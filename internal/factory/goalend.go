@@ -156,8 +156,7 @@ func (f *Factory) goalFailed(it *Item, p goalProblem) (bool, error) {
 			return false, nil
 		}
 	}
-	goOn, _, _ := f.goalAfter(it)
-	f.goalCard(it, fmt.Sprintf("%s: the goal's branch is still not clean after fix pieces and the Lead's try. %s", it.ID, goOn), what)
+	f.goalCard(it, what)
 	return false, nil
 }
 
@@ -213,7 +212,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	} else {
 		b.WriteString(". There were two rounds of such pieces already, so the owner is asked before any more is built: write your report all the same, saying what is left.")
 	}
-	goOn, _, then := f.goalAfter(it)
+	_, _, then := f.goalAfter(it)
 	b.WriteString("\n\nOtherwise write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain." + shortAsk + " " + then)
 	if f.judged(it) {
 		b.WriteString("\n\n## Then judge each criterion\n\n" + criteriaList(r.Criteria) + "\nAfter the report, one line for each criterion, by its number:\n\n" + markForms)
@@ -248,7 +247,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	}
 	r.KeptReported = kept
 	if len(found) > 0 {
-		f.goalCard(it, fmt.Sprintf("%s: after two rounds of fixes there is more to fix. %s", it.ID, goOn), "Still to fix: "+strings.Join(found, "; ")+".")
+		f.goalCard(it, "Two rounds of fixes did not finish it. Still to fix: "+strings.Join(found, "; ")+".")
 		return false, nil
 	}
 	f.advance(it, "merge", r.Stage)
@@ -256,15 +255,12 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	return true, nil
 }
 
-// goalCard asks the owner how a goal's end goes on.
+// goalCard asks the owner how a goal's end goes on; why is what is left.
 // Git cannot merge a clash, so then Yes is one more try.
-func (f *Factory) goalCard(it *Item, question, why string) {
-	_, yes, _ := f.goalAfter(it)
-	if it.Goal.Clashed != nil {
-		question = fmt.Sprintf("%s: %s still clashes with the goal's branch after fix pieces and the Lead's try. Try one more fix piece?", it.ID, it.Run.Base)
-		yes = "Yes has a worker try once more to take " + it.Run.Base + " in."
-	}
-	f.raise(it, &Decision{Kind: "goal", Question: question, Evidence: []string{why, yes + " No stops the goal; its branch is kept.", "Other: your words become one more piece, and the goal is checked again."}})
+func (f *Factory) goalCard(it *Item, why string) {
+	d := &Decision{Kind: "goal", Evidence: []string{why, "Other: your words become one more piece, and the goal is checked again."}}
+	d.say(f.goalWords(it, why))
+	f.raise(it, d)
 }
 
 // goalEvidence is what a goal's merge card says of an end that did not pass.

@@ -497,7 +497,7 @@ func (f *Factory) NotePassedCard(key, text string) {
 // RaisePassedCard asks the owner about work that waits on a server, on a
 // card of its own in the team it would go to, once per h.Key. holds is the
 // report and the files, for the owner to read before he answers.
-func (f *Factory) RaisePassedCard(title, question, holds string, evidence []string, h Handover) error {
+func (f *Factory) RaisePassedCard(title string, w CardWords, holds string, evidence []string, h Handover) error {
 	f.passMu.Lock()
 	defer f.passMu.Unlock()
 	f.mu.Lock()
@@ -518,10 +518,12 @@ func (f *Factory) RaisePassedCard(title, question, holds string, evidence []stri
 	id := f.nextID("C")
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: title, State: "open", Created: now()}
 	f.items[id] = it
-	it.tell(question)
+	d := &Decision{Kind: "link", Evidence: evidence, Handover: &h}
+	d.say(w)
+	it.tell(d.Question)
 	it.tell(holds)
 	h.Owner = true
-	f.raiseCard(it, &Decision{Kind: "link", Question: question, Evidence: evidence, Handover: &h})
+	f.raiseCard(it, d)
 	f.remember("card "+h.Key, id)
 	return nil
 }

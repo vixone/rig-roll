@@ -65,7 +65,7 @@ func copies(t *testing.T, f *factory.Factory) (n int) {
 // ask raises a question in a team and returns its card.
 func ask(t *testing.T, f *factory.Factory, member, about string) string {
 	t.Helper()
-	if _, err := f.AskOwner(member, "Which port?", []string{"The config has none."}, about); err != nil {
+	if _, err := f.AskOwner(member, factory.CardWords{Question: "Which port?", Why: "Only you know.", Yes: "It goes on.", No: "It stays."}, []string{"The config has none."}, about); err != nil {
 		t.Fatal(err)
 	}
 	_, d := findCard(t, f, func(d *factory.Decision) bool { return d.Question == "Which port?" })
@@ -141,7 +141,7 @@ func TestTheLeadThatGaveTheWorkAnswersItsCard(t *testing.T) {
 
 	// A card of B's own work stays the owner's.
 	own := keptTask(t, b, "Tidy up")
-	if _, err := b.AskOwner("lead", "Keep the old name?", nil, own); err != nil {
+	if _, err := b.AskOwner("lead", factory.CardWords{Question: "Keep the old name?", Why: "Only you know.", Yes: "It goes on.", No: "It stays."}, nil, own); err != nil {
 		t.Fatal(err)
 	}
 	if _, mine := findCard(t, b, func(d *factory.Decision) bool { return d.Question == "Keep the old name?" }); mine.To != "" {
@@ -302,7 +302,7 @@ func TestOnlyTheOwnerSaysYesPastTheCrew(t *testing.T) {
 	_, a, crew := crewAsks(t)
 	raise := func(action, question string) (string, *factory.Decision) {
 		t.Helper()
-		if _, err := crew.AskApproval(action, question, "It helps.", "{}", nil); err != nil {
+		if _, err := crew.AskApproval(action, question, "It helps.", "{}", "It is done.", nil); err != nil {
 			t.Fatal(err)
 		}
 		_, c := findCard(t, crew, func(d *factory.Decision) bool { return strings.HasSuffix(d.Question, question) })

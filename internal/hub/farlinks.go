@@ -817,16 +817,16 @@ func (h *Hub) farPass(l Link, at farEnd, e factory.Passed, chain []string) error
 		defer h.far.mu.Unlock()
 		return h.enqueue(key)
 	}
-	q := fmt.Sprintf("Send %s %s's result to %s's Lead?", fromName, e.Task, toName)
-	if !isFar(l.From) {
-		q = fmt.Sprintf("Send %s's result to %s's Lead?", e.Task, toName)
+	from := ""
+	if isFar(l.From) {
+		from = fromName
 	}
-	q += " Your instruction: " + l.Prompt
+	q := factory.LinkWords(from, e.Task, e.Title, toName, l.Prompt, true)
 	ev := []string{fmt.Sprintf("%s: %s", e.Task, e.Title), "Report: " + firstLine(e.Report)}
 	if n := len(e.Files); n > 0 {
 		ev = append(ev, fmt.Sprintf("%d of the files it names go with it.", n))
 	}
-	ev = append(ev, "The report may hold text from the web.", "Yes sends it now. No keeps it here. Your own words go along as a note.")
+	ev = append(ev, "The report may hold text from the web.", "Your instruction: "+l.Prompt, "Other: your own words go along as a note.")
 	ho := factory.Handover{Link: l.ID, To: l.To, ToName: toName, Key: key, Chain: origin.Chain}
 	if !isFar(l.From) {
 		f := h.Factory(l.From)

@@ -98,7 +98,7 @@ func TestAtTheCapNoNewTurnStartsAndTheOwnersYesGoesOn(t *testing.T) {
 	all := ""
 	waitFor(t, "the card without piece 1", func() bool {
 		d = r.card("cap")
-		all = d.Question + " " + strings.Join(d.Evidence, " ")
+		all = d.Question + " " + d.Why + " " + strings.Join(d.Evidence, " ")
 		return !strings.Contains(all, "p1 ·")
 	})
 	for _, want := range []string{"$2.50", "$2 ", "p2", "p3"} {

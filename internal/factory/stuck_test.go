@@ -91,7 +91,7 @@ func TestAnOpenTaskIsWhereItsLaneSays(t *testing.T) {
 		`- T-3 "Task T-3" (stopped: needs the owner's Continue)`,
 		`- T-6 "Task T-6" (stuck: nothing will run it. Close it with task_stop, or tell the owner to press Run it)`,
 		"Open cards:",
-		`on C-1 "Builder2 and Builder": Builder2 is never given work.`,
+		`on C-1 "Builder2 and Builder": Make Builder2 a second copy of Builder?`,
 		"(waits on the owner; you may answer it with team_card)",
 	} {
 		if !strings.Contains(list, want) {

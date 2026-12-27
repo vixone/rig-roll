@@ -303,7 +303,7 @@ func TestPiecesGoToWorkersUpToTheCardsNumberWithNoLeadTurn(t *testing.T) {
 	if err := f.AnswerWith(d.ID, "yes", "", false, PlanAnswer{Workers: &two}); err != nil {
 		t.Fatal(err)
 	}
-	if c := lastKind(item(t, f, "T-1"), "plan"); !strings.Contains(c.Question, "up to 2 workers") {
+	if c := lastKind(item(t, f, "T-1"), "plan"); !strings.Contains(c.Question, "2 workers") {
 		t.Errorf("the answered card: %s", c.Question)
 	}
 	waitFor(t, "five pieces", func() bool { return len(pieceTasks(t, f, "T-1")) == 5 })

@@ -235,7 +235,7 @@ func TestRaisingDuringADrainKeepsTheCopies(t *testing.T) {
 	newTasks(t, f, 3)
 	waitFor(t, "three at work", func() bool { return len(f.BusyWith()) == 3 })
 	asker := f.BusyWith()["builder-3"]
-	if _, err := f.AskOwner("builder-3", "Which name?", nil, ""); err != nil {
+	if _, err := f.AskOwner("builder-3", askWords("Which name?"), nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.SetBounds("builder", 1, 1); err != nil {
