@@ -8,3 +8,9 @@
 .env
 .superpowers/
 /docs/superpowers/
+# Records of our own work: trial ledgers, acceptance notes, research.
+/docs/acceptance/
+/docs/research/
+/scripts/prompttest/*ledger.json
+/scripts/prompttest/ledger.lock
+/scripts/prompttest/.*.tmp
