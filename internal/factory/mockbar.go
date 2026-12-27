@@ -175,12 +175,12 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
   bar.appendChild(st);
   root.appendChild(bar);
   // The space under the page is as high as the bar, so the bar covers none of it.
-  var space = document.getElementById("rigroll-bar-space");
-  if (space && window.ResizeObserver) new ResizeObserver(function () { space.style.height = bar.offsetHeight + "px"; }).observe(bar);
   // impeccable's toolbar sits at the bottom too: keep it above this bar.
+  var space = document.getElementById("rigroll-bar-space");
   if (window.ResizeObserver) {
     var lift = document.head.appendChild(document.createElement("style"));
     new ResizeObserver(function () {
+      if (space) space.style.height = bar.offsetHeight + "px";
       lift.textContent = "#impeccable-live-global-bar{bottom:" + (bar.offsetHeight + 14) + "px!important}";
     }).observe(bar);
   }

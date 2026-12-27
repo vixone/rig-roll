@@ -8,6 +8,7 @@ package hub
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -97,7 +98,7 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 	}
 	var once []string // a task named twice goes once
 	for _, id := range ids {
-		if id = strings.TrimSpace(id); !contains(once, id) {
+		if id = strings.TrimSpace(id); !slices.Contains(once, id) {
 			once = append(once, id)
 		}
 	}
@@ -108,7 +109,7 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 		if err != nil {
 			return "", err
 		}
-		if contains(chain, link.To) {
+		if slices.Contains(chain, link.To) {
 			return "", fmt.Errorf("%s came from %s, so it cannot go back there.", id, name)
 		}
 	}

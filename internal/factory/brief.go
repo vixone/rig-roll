@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"rigroll/internal/store"
@@ -45,7 +46,7 @@ func (f *Factory) briefAsked() bool {
 // criteriaAsk is the part of the size and brief prompts that asks for the
 // criteria. The caller holds f.mu.
 func (f *Factory) criteriaAsk() string {
-	s := "You own \"done\" for this task. Write 1 to 5 numbered acceptance criteria, each one a thing someone can check in the result. Fewer is better for small work."
+	s := fmt.Sprintf("You own \"done\" for this task. Write 1 to %d numbered acceptance criteria, each one a thing someone can check in the result. Fewer is better for small work.", MaxCriteria)
 	if f.st.Config.Auto {
 		s += " Auto mode is on, so the owner is not asked: before the criteria, state in a line or two the assumptions you made about what the owner wants."
 	}
@@ -202,9 +203,9 @@ func (f *Factory) briefLine(it *Item) string {
 
 // leadBlock is the fixed text rig-roll puts before the Lead's own prompt.
 // It is not part of worker.md, so editing the prompt cannot remove it.
-const leadBlock = `## Your role as Lead
+var leadBlock = `## Your role as Lead
 
-You own "done" for every task of this team. When a task starts, rig-roll asks you for its acceptance criteria: 1 to 5 numbered things someone can check in the result. They are kept in the task's brief.md, which every member works to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it. The one exception: when the turn offers NOTHING TO DO and that is your answer, end with that line instead, with no CRITERIA: block.
+You own "done" for every task of this team. When a task starts, rig-roll asks you for its acceptance criteria: 1 to ` + strconv.Itoa(MaxCriteria) + ` numbered things someone can check in the result. They are kept in the task's brief.md, which every member works to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it. The one exception: when the turn offers NOTHING TO DO and that is your answer, end with that line instead, with no CRITERIA: block.
 
 At the end of a task each criterion is judged. When the Reviewer did not find every one met, or no one reviewed the task, rig-roll asks you: judge each from the hand-overs, the check and the diff, and end with one line per criterion and a VERDICT line exactly as asked. Accept the task, or send it back to a stage and name the criterion it missed.
 

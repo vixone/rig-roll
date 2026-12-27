@@ -111,7 +111,7 @@ func sharedGroup(t *testing.T, f *Factory, want ...string) []string {
 		t.Fatalf("the shared check holds %v, want %v", group, want)
 	}
 	for _, id := range want {
-		if !inList(group, id) {
+		if !contains(group, id) {
 			t.Fatalf("the shared check holds %v, want %v", group, want)
 		}
 		it := item(t, f, id)

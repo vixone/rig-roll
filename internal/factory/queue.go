@@ -88,7 +88,7 @@ func (f *Factory) moveTask(who, id, where, ref string) (string, error) {
 	}
 	f.placeAt(it, others, at)
 	f.tidyStarting()
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: who + " moved this " + place + ".", At: now()})
+	it.tell(who + " moved this " + place + ".")
 	f.saveItem(it)
 	f.saveState()
 	list := f.queueList()
@@ -104,7 +104,7 @@ func (f *Factory) canMove(id string) error {
 	switch {
 	case it == nil || it.Kind != "conversation":
 		return f.noItem("task", id)
-	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
+	case it.ended():
 		return fmt.Errorf("%s is finished, so it cannot be moved.", id)
 	case inBacklog(it):
 		return errBacklog(id)
@@ -131,7 +131,7 @@ func (f *Factory) tidyStarting() {
 	}
 	moved := false
 	for _, it := range line {
-		if it != first && it.Summary == "Starting." {
+		if it != first && it.Summary == startingLine {
 			it.Summary = "Queued."
 			if s := f.queuedText(it); s != "" {
 				it.Summary = s
@@ -140,8 +140,8 @@ func (f *Factory) tidyStarting() {
 			moved = true
 		}
 	}
-	if moved && first != nil && first.Summary != "Starting." {
-		first.Summary = "Starting."
+	if moved && first != nil && first.Summary != startingLine {
+		first.Summary = startingLine
 		f.saveItem(first)
 	}
 }
@@ -265,9 +265,6 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 			}
 		}
 		p := f.taskPlace(it, line)
-		if p.Phase == PhaseNotStarted && line == 0 {
-			p.Phase, p.Short = PhaseStopped, "Stuck"
-		}
 		s.Phase, s.Place, s.PlaceText = p.Phase, p.Short, p.Text
 		s.Queue = p.Line
 	}

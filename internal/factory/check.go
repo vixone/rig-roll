@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -385,7 +384,8 @@ func (f *Factory) recheckAfterRestart() {
 		return
 	}
 	var ids []string
-	for id, it := range f.items {
+	for _, id := range f.itemIDs(nil) {
+		it := f.items[id]
 		if !it.CheckStopped || it.Checking || it.Run == nil || it.Branch == "" {
 			continue
 		}
@@ -395,14 +395,13 @@ func (f *Factory) recheckAfterRestart() {
 		}
 		it.Checking, it.Check = true, nil // CheckStopped stays: the page tells the second run apart
 		it.Summary = againWords
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "A restart cut the check on this merge card short. " + againWords, At: now()})
+		it.tell("A restart cut the check on this merge card short. " + againWords)
 		f.saveItem(it)
 		ids = append(ids, id)
 	}
 	if len(ids) == 0 {
 		return
 	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
 	f.engine.Add(1)
 	go func() {
 		defer f.engine.Done()
@@ -445,7 +444,7 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	if d != nil && d.Kind == "merge" {
 		d.Check = r
 	}
-	if again && r != nil && d != nil && d.Kind == "merge" && !d.Withdrawn && d.Answer == "" &&
+	if again && r != nil && d != nil && d.Kind == "merge" && d.open() &&
 		(d.Gen == 0 || d.Gen == it.Gen) {
 		// A card the Lead handed on is the owner's: auto mode leaves it.
 		if !d.Passed && f.autoAnswer(it, d) {
@@ -457,7 +456,7 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	} else if again && it.Summary == againWords && d != nil {
 		it.Summary = d.Question
 	}
-	if d != nil && d.Kind == "merge" && d.To == "lead" && !d.Withdrawn && d.Answer == "" {
+	if d != nil && d.Kind == "merge" && d.To == "lead" && d.open() {
 		// The Lead asked for it: the new result is a turn of its own,
 		// so the card does not sit unsettled.
 		f.queueCardTurn(it, d)

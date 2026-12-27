@@ -605,7 +605,7 @@ func (f *Factory) busyLine(r *Role) string {
 		if t != "" || f.copyBusy(m) {
 			n++
 		}
-		if t != "" && !inList(tasks, t) {
+		if t != "" && !contains(tasks, t) {
 			tasks = append(tasks, t)
 		}
 	}

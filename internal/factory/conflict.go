@@ -38,7 +38,7 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 	}
 	files, err := worktree.BeginMerge(work, ce.Target)
 	if err != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll tried to merge " + ce.Target + " into the task's branch in the team's worktree to fix the conflict, and could not: " + err.Error(), At: now()})
+		it.tell("rig-roll tried to merge " + ce.Target + " into the task's branch in the team's worktree to fix the conflict, and could not: " + err.Error())
 		return false
 	}
 	r.Fixes++
@@ -58,10 +58,10 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 		// only the result to check.
 		c.Solved = true
 		c.Account = fmt.Sprintf("rig-roll merged %s into the branch with no lines left to resolve.", ce.Target)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The merge was refused: both sides changed the same lines in %s. In the team's worktree %s merged into the task's branch without a conflict, so rig-roll checks that instead. Nothing was changed in your checkout.", where, ce.Target), At: now()})
+		it.tell(fmt.Sprintf("The merge was refused: both sides changed the same lines in %s. In the team's worktree %s merged into the task's branch without a conflict, so rig-roll checks that instead. Nothing was changed in your checkout.", where, ce.Target))
 		f.afterResolved(it)
 	} else {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The merge was refused: both sides changed the same lines in %s. Sending it back to %s to fix: rig-roll started merging %s into %s in the team's worktree. Nothing was changed in your checkout.", where, who, ce.Target, it.Branch), At: now()})
+		it.tell(fmt.Sprintf("The merge was refused: both sides changed the same lines in %s. Sending it back to %s to fix: rig-roll started merging %s into %s in the team's worktree. Nothing was changed in your checkout.", where, who, ce.Target, it.Branch))
 		f.advance(it, "work", impl.Name)
 	}
 	it.Summary = "Fixing a merge conflict in " + where + "."
@@ -70,14 +70,7 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 
 // reviewStage is the first stage worked by a member with the role review,
 // or nil. The caller holds f.mu.
-func (f *Factory) reviewStage() *ofs.Stage {
-	for _, s := range f.def.Blueprint.Root.Stages {
-		if m := f.member(s.Worker); m != nil && m.Kind == "review" {
-			return s
-		}
-	}
-	return nil
-}
+func (f *Factory) reviewStage() *ofs.Stage { return f.stageOfKind("review") }
 
 // afterResolved sends a resolved conflict to the Reviewer, or straight to
 // the merge card when no one reviews. The check runs again before either.
@@ -132,7 +125,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		c.Round++
 		c.Phase, c.Problem = "build", problem
 		f.advance(it, "work", impl.Name)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s Sending it back to %s (try %d of %d).", problem, who, c.Round, ConflictRounds), At: now()})
+		it.tell(fmt.Sprintf("%s Sending it back to %s (try %d of %d).", problem, who, c.Round, ConflictRounds))
 	}
 	if c.Phase == "review" {
 		v := verdict(r.Handover)
@@ -197,7 +190,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		if c.atStage() {
 			// Found before the review or another stage: the one that was
 			// due now sees the whole task with the merge in it.
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the clash with %s in %s and committed the merge. %s goes on as planned.", who, target, strings.Join(files, ", "), capital(c.nextStep())), At: now()})
+			it.tell(fmt.Sprintf("%s resolved the clash with %s in %s and committed the merge. %s goes on as planned.", who, target, strings.Join(files, ", "), CapitalFirst(c.nextStep())))
 			this, then := "review", "Judge the task with that merge in it."
 			if c.When == "stage" {
 				this, then = "stage", "Work with that merge in it."
@@ -209,7 +202,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		if f.goalOf(it) != nil {
 			then = "rig-roll puts it onto the goal's branch"
 		}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the merge conflict with %s in %s and committed the merge. %s.", who, target, strings.Join(files, ", "), then), At: now()})
+		it.tell(fmt.Sprintf("%s resolved the merge conflict with %s in %s and committed the merge. %s.", who, target, strings.Join(files, ", "), then))
 		f.afterResolved(it)
 	case !giveUp:
 		again("The merge conflict is not resolved yet: " + problem + ".")

@@ -108,7 +108,7 @@ func (f *Factory) backWithMerged(it *Item, impl *ofs.Stage, check *CheckResult) 
 		r.Base, r.Base, f.failedCheckWords(it.ID, check)))
 	r.clearMarks() // the code will change
 	r.Lacked = nil
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The check failed with work merged meanwhile: the task passes it without the newest %s and fails with it. Sending it back to %s before the merge card. Nothing was changed in your checkout.", r.Base, f.heldName(it, impl)), At: now()})
+	it.tell(fmt.Sprintf("The check failed with work merged meanwhile: the task passes it without the newest %s and fails with it. Sending it back to %s before the merge card. Nothing was changed in your checkout.", r.Base, f.heldName(it, impl)))
 	f.advance(it, "work", impl.Name)
 	it.Summary = "Fixing a check that failed with work merged meanwhile."
 }

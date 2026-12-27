@@ -48,7 +48,7 @@ func (f *Factory) landUnchecked(it, goal *Item) (bool, error) {
 	goOn, err := f.landPiece(it, goal, false)
 	if it.Ended == EndOnGoal { // a clash sends it back instead
 		it.Summary = "On the branch of its goal " + goal.ID + ", not checked by itself: the goal's end checks everything."
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "It was not checked by itself, since it changes nothing the check could test. The goal's end checks everything.", At: now()})
+		it.tell("It was not checked by itself, since it changes nothing the check could test. The goal's end checks everything.")
 		f.saveItem(it)
 	}
 	return goOn, err

@@ -100,13 +100,7 @@ const togetherPrefix = "Checked together with "
 
 // togetherWords is what a task in a shared check says: the others in it.
 func togetherWords(it *Item) string {
-	var others []string
-	for _, id := range it.Run.Together {
-		if id != it.ID {
-			others = append(others, id)
-		}
-	}
-	return togetherPrefix + strings.Join(others, ", ") + "."
+	return togetherPrefix + strings.Join(others(it.Run.Together, it.ID), ", ") + "."
 }
 
 // mergeWaitWords is the line of a task waiting at the merge step for
@@ -123,7 +117,7 @@ func (f *Factory) mergeWaitWords(it *Item, ahead string) string {
 		}
 		return ahead + why + " and both change " + fileList(files) + "."
 	}
-	if it.Run != nil && len(it.Run.Together) > 1 && inList(it.Run.Together, ahead) {
+	if it.Run != nil && len(it.Run.Together) > 1 && contains(it.Run.Together, ahead) {
 		return togetherWords(it)
 	}
 	return mergeWait(ahead)
@@ -167,7 +161,7 @@ func groupAhead(it *Item, line []string) string {
 		if id == it.ID {
 			break
 		}
-		if inList(it.Run.Together, id) {
+		if contains(it.Run.Together, id) {
 			return id
 		}
 	}
@@ -177,7 +171,7 @@ func groupAhead(it *Item, line []string) string {
 // sharedResult is the task's shared check result when it still counts for
 // its branch as it is now, else nil. The caller holds f.mu.
 func (f *Factory) sharedResult(it *Item) *CheckResult {
-	if !hasShared(it) || !inList(it.Run.Together, it.ID) || it.Check.Command != f.st.Config.Check {
+	if !hasShared(it) || !contains(it.Run.Together, it.ID) || it.Check.Command != f.st.Config.Check {
 		return nil
 	}
 	if head, err := worktree.Head(f.Project, it.Branch); err != nil || head != it.Check.Head {
@@ -341,6 +335,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		return true, f.lostTogether(it, all, lost, still)
 	}
 	var c *worktree.Candidate
+	var in []string    // the tasks in the candidate
 	f.checkJobs.Add(1) // a rebuild waits for the shared check too
 	defer f.checkJobs.Add(-1)
 	r := f.runCheckOn(ids, command, true, func(dir string) (string, []string, error) {
@@ -348,7 +343,6 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		if c, err = worktree.BuildCandidate(f.Project, dir, base, branches); err != nil {
 			return "", nil, fmt.Errorf("rig-roll could not build the candidate for the shared check: %w", err)
 		}
-		var in []string
 		for _, s := range c.Steps {
 			in = append(in, byBranch[s.Branch])
 		}
@@ -378,15 +372,11 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		for _, x := range all {
 			if still(x) {
 				f.goSolo(x)
-				x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The shared check of %s did not give a result (%s). Each is checked on its own now.", strings.Join(ids, ", "), strings.TrimSuffix(why, ".")), At: now()})
+				x.tell(fmt.Sprintf("The shared check of %s did not give a result (%s). Each is checked on its own now.", strings.Join(ids, ", "), strings.TrimSuffix(why, ".")))
 				f.saveItem(x)
 			}
 		}
 		return true, true
-	}
-	var in []string
-	for _, s := range c.Steps {
-		in = append(in, byBranch[s.Branch])
 	}
 	for _, b := range c.Clashed {
 		x := f.items[byBranch[b]]
@@ -400,7 +390,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		if f.alone() {
 			then = "a clash then comes to you as a card"
 		}
-		x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("This branch conflicts with %s in the shared check before the merge, so it was left out of it. It goes on its own once they merged: %s.", strings.Join(in, ", "), then), At: now()})
+		x.tell(fmt.Sprintf("This branch conflicts with %s in the shared check before the merge, so it was left out of it. It goes on its own once they merged: %s.", strings.Join(in, ", "), then))
 		f.saveItem(x)
 	}
 	if !r.OK {
@@ -411,7 +401,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 				if mine := owned[id]; mine != nil { // not checked again
 					x.Check, words = mine, mine.Note
 				}
-				x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: words, At: now()})
+				x.tell(words)
 				if x != it {
 					x.Summary = mergeWait(it.ID)
 				}

@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -376,6 +377,16 @@ func (r *shRun) expand(w string) (string, bool) {
 	return strings.Join(parts, ""), ok
 }
 
+// value is a word with its known variables put in, or unknownMark whole when
+// some part only the shell could know.
+func (r *shRun) value(w string) string {
+	v, known := r.expand(w)
+	if !known {
+		return unknownMark
+	}
+	return v
+}
+
 // dir is the folder a word names from base, "" when it cannot be known.
 func (r *shRun) dir(base, w string) string {
 	v, ok := r.expand(w)
@@ -400,11 +411,7 @@ func (r *shRun) cmd(c *shCmd) {
 prefix:
 	for len(words) > 0 {
 		if name, value, ok := assignment(words[0]); ok {
-			v, known := r.expand(value)
-			if !known {
-				v = unknownMark
-			}
-			env[name], words = v, words[1:]
+			env[name], words = r.value(value), words[1:]
 			continue
 		}
 		switch path.Base(words[0]) {
@@ -461,11 +468,7 @@ prefix:
 	case "export":
 		for _, a := range args {
 			if k, v, ok := assignment(a); ok {
-				if x, known := r.expand(v); known {
-					r.vars[k] = x
-				} else {
-					r.vars[k] = unknownMark
-				}
+				r.vars[k] = r.value(v)
 			}
 		}
 		return
@@ -610,12 +613,16 @@ func (r *shRun) git(args []string, env map[string]string) {
 		return
 	}
 	sub, rest := args[0], args[1:]
-	first := ""
+	// The arguments that are not flags.
+	var names []string
 	for _, a := range rest {
 		if !strings.HasPrefix(a, "-") {
-			first = a
-			break
+			names = append(names, a)
 		}
+	}
+	first := ""
+	if len(names) > 0 {
+		first = names[0]
 	}
 	has := func(flags ...string) bool {
 		for _, a := range rest {
@@ -631,12 +638,6 @@ func (r *shRun) git(args []string, env map[string]string) {
 	case "init", "clone":
 		to := first
 		if sub == "clone" {
-			var names []string
-			for _, a := range rest {
-				if !strings.HasPrefix(a, "-") {
-					names = append(names, a)
-				}
-			}
 			if n := len(names); n > 1 {
 				to = names[n-1]
 			} else if n == 1 {
@@ -717,13 +718,18 @@ const noPush = "rig-roll did not allow this: Members do not push. Commit your wo
 // checkout itself or one of its worktrees. A repository a member made of its
 // own is not.
 func (r *shRun) ownRepository(d string) bool {
+	root := r.fc.root
+	return !r.isMade(d) && root != "" && same(commonDir(d), commonDir(root))
+}
+
+// isMade says whether folder d is in a repository the command made itself.
+func (r *shRun) isMade(d string) bool {
 	for _, m := range r.made {
 		if inside(m, d) {
-			return false
+			return true
 		}
 	}
-	root := r.fc.root
-	return root != "" && same(commonDir(d), commonDir(root))
+	return false
 }
 
 // commonDir is the git folder a repository's worktrees share, for a folder
@@ -754,10 +760,8 @@ func commonDir(d string) string {
 
 // refusal is why git may not change the repository of folder d.
 func (r *shRun) refusal(d string) string {
-	for _, m := range r.made {
-		if inside(m, d) {
-			return ""
-		}
+	if r.isMade(d) {
+		return ""
 	}
 	if r.fc.root != "" && inside(r.fc.root, d) {
 		// The repository d belongs to: a worktree or a clone has a .git
@@ -775,7 +779,7 @@ func (r *shRun) refusal(d string) string {
 		}
 	}
 	if dir := r.fc.linkedOver(d); dir != "" && !r.fc.isOpen(d) {
-		return strings.Replace(readOnly, "%s", dir, 1) + " Your own work goes in your worktree: " + r.fc.work
+		return fmt.Sprintf(readOnly, dir, r.fc.work)
 	}
 	return ""
 }

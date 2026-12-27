@@ -148,12 +148,7 @@ func (f *Factory) watchLong() {
 			save = true
 		}
 	}
-	var ids []string
-	for id := range f.items {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
-	for _, id := range ids {
+	for _, id := range f.itemIDs(nil) {
 		it := f.items[id]
 		m := f.longWorker(it)
 		if m == nil {
@@ -301,7 +296,7 @@ func (f *Factory) longText(id string, l *LongLook) string {
 	if n := f.returns(it); n > 0 {
 		fmt.Fprintf(&b, "Sent back %d %s.\n", n, plural2(n, "time", "times"))
 	}
-	fmt.Fprintf(&b, "Cost of the task so far: %s.\n", usd(it.Cost))
+	fmt.Fprintf(&b, "Cost of the task so far: %s.\n", Dollars(it.Cost))
 	list := func(title, none string, lines []string) {
 		b.WriteString("\n## " + title + "\n")
 		if len(lines) == 0 {
@@ -398,7 +393,7 @@ func parseLook(reply string) (do string, after time.Duration, words string) {
 // next look. Call with f.mu held.
 func (f *Factory) noteLook(it *Item, line string) {
 	f.keepLook(it, line)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
+	it.tell(line)
 	f.saveItem(it)
 	f.saveState()
 }

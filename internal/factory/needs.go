@@ -196,7 +196,7 @@ func (f *Factory) blockedText(it *Item) string {
 func (f *Factory) checkNeeds(id string, needs []string) ([]string, error) {
 	var out []string
 	for _, n := range needs {
-		if n = taskID(n); n == "" || inList(out, n) {
+		if n = taskID(n); n == "" || contains(out, n) {
 			continue
 		}
 		if n == id {
@@ -252,7 +252,7 @@ func (f *Factory) setNeeds(it *Item, needs []string, who string) {
 	it.Needs = needs
 	var told []string
 	for _, id := range it.NeedTold {
-		if inList(needs, id) {
+		if contains(needs, id) {
 			told = append(told, id)
 		}
 	}
@@ -315,7 +315,7 @@ func (f *Factory) tellLost(it *Item) bool {
 	told := false
 	for _, id := range it.Needs {
 		w := f.needLost(id)
-		if w == "" || inList(it.NeedTold, id) || f.quietPiece(id) {
+		if w == "" || contains(it.NeedTold, id) || f.quietPiece(id) {
 			continue
 		}
 		it.NeedTold = append(it.NeedTold, id)

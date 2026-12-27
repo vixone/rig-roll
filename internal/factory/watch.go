@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 )
@@ -104,13 +103,9 @@ func (f *Factory) watchOnce() {
 		return // nothing is repaired or started until Resume
 	}
 	f.freeStale()
-	var ids []string
-	for id, it := range f.items {
-		if isTask(it) && it.Lane != "" && it.Lane != LaneDone && it.Lane != LaneStopped && it.Lane != LaneBacklog {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
+	ids := f.itemIDs(func(it *Item) bool {
+		return isTask(it) && it.Lane != "" && it.Lane != LaneDone && it.Lane != LaneStopped && it.Lane != LaneBacklog
+	})
 	woke := false
 	for _, id := range ids {
 		it := f.items[id]
@@ -135,7 +130,7 @@ func (f *Factory) watchOnce() {
 				continue
 			}
 			f.toOwner(it, fmt.Sprintf("%s Yes goes on at %s.", q, where(it.Run)),
-				[]string{"Yes goes on at " + where(it.Run) + ".", "No stops it; its branch is kept.", "Or move it by hand."}, "", "Nothing was asked of you.")
+				[]string{"Yes goes on at " + where(it.Run) + ".", noStops, "Or move it by hand."}, "", "Nothing was asked of you.")
 			f.logMove(MoveLine{Task: id, From: it.Lane, To: it.Lane, Who: "rig-roll", Why: "Repair: " + what + "; asked you on a card.", Gen: it.Gen})
 			continue
 		}
@@ -207,12 +202,7 @@ func (f *Factory) fixStep(it *Item) (over bool) {
 		f.park(it, LaneDone, it.Ended)
 		return true
 	}
-	stage := ""
-	for _, l := range f.lanes() {
-		if l.ID == it.Lane {
-			stage = l.Stage
-		}
-	}
+	stage := f.laneStage(it.Lane)
 	switch {
 	case it.Lane == LaneMerging:
 		if r.Step != "goalsync" {
@@ -257,21 +247,21 @@ func (f *Factory) askOwnerOn(it *Item, what string, late bool) {
 	case LaneMerging:
 		yes = "Yes tries the merge again."
 	}
-	why := capital(what) + ". Two repairs did not help."
+	why := CapitalFirst(what) + ". Two repairs did not help."
 	switch {
 	case it.Lane == LaneBlocked:
 		gone := f.needsGone(it)
 		q = fmt.Sprintf("%s waits for %s, which is gone. Start it anyway?", id, gone)
 		yes = "Yes starts it without waiting for " + strings.Join(it.Needs, ", ") + "."
-		why = capital(what) + "."
+		why = CapitalFirst(what) + "."
 	case late:
 		q = fmt.Sprintf("%s did not answer %s's %s twice. Go on (ask again)?", f.named("The Lead"), id, strings.TrimPrefix(what, f.named("the Lead did not answer the ")))
 		yes = "Yes asks again at " + at + "."
-		why = capital(what) + " twice. Continue, or move it by hand."
+		why = CapitalFirst(what) + " twice. Continue, or move it by hand."
 	case f.isActive(id):
 		f.letGo(it)
 	}
-	f.toOwner(it, q, []string{yes, "No stops it; its branch is kept.", "Or move it by hand."}, "", why)
+	f.toOwner(it, q, []string{yes, noStops, "Or move it by hand."}, "", why)
 	f.free.Broadcast()
 }
 
@@ -289,10 +279,8 @@ func (f *Factory) freeStale() {
 			now = "is in " + f.laneName(at)
 			if workLane(at) && m != nil {
 				worker := m.Name
-				for _, l := range lanes {
-					if l.ID == at {
-						worker = l.Worker
-					}
+				if l, ok := laneByID(lanes, at); ok {
+					worker = l.Worker
 				}
 				if worker == m.Name {
 					continue

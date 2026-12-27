@@ -227,7 +227,7 @@ func (f *Factory) voidReview(it *Item, stage *ofs.Stage, who string, notes []str
 	r.BriefPending = true // still reviewVoid: the next step keeps the commit
 	r.Notes = append(notes, r.Notes...)
 	it.Summary = "rig-roll's check failed. The review starts again with its result."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("rig-roll's check failed on commit %s while %s reviewed it, so that review does not count. It starts again with the check's result.", short(r.ReviewCommit), f.memberName(who)), At: now()})
+	it.tell(fmt.Sprintf("rig-roll's check failed on commit %s while %s reviewed it, so that review does not count. It starts again with the check's result.", short(r.ReviewCommit), f.memberName(who)))
 	f.saveItem(it)
 }
 
@@ -242,7 +242,7 @@ func (f *Factory) backUnchecked(it *Item, impl *ofs.Stage, check *CheckResult) {
 	r.Notes = append(r.Notes, "rig-roll's check before the merge card failed on your branch. Fix what fails and commit.\n\n"+f.failedCheckWords(it.ID, check))
 	r.clearMarks() // the code will change
 	r.Lacked, r.Unchecked = nil, false
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The check failed before the merge. Sending it back to %s. Nothing was changed in your checkout.", f.heldName(it, impl)), At: now()})
+	it.tell(fmt.Sprintf("The check failed before the merge. Sending it back to %s. Nothing was changed in your checkout.", f.heldName(it, impl)))
 	f.advance(it, "work", impl.Name)
 	it.Summary = "Fixing a check that failed before the merge."
 }

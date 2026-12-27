@@ -58,7 +58,7 @@ func (f *Factory) offerDamaged() {
 	if len(fresh) == 0 {
 		return
 	}
-	it, d := f.damagedCard()
+	it, d := f.openCard("damaged")
 	if d == nil {
 		id := f.nextID("C")
 		f.nextIDSaved()
@@ -67,7 +67,7 @@ func (f *Factory) offerDamaged() {
 	} else {
 		var files []string
 		for _, n := range here {
-			if inList(d.Listed, n) || inList(fresh, n) {
+			if contains(d.Listed, n) || contains(fresh, n) {
 				files = append(files, n)
 			}
 		}
@@ -89,7 +89,7 @@ func (f *Factory) offerDamaged() {
 		"These tasks are not in the lists now. Every other task is open as before, and a task's branch and folder are kept.",
 		"To bring one back: stop rig-roll, repair the file or take an older one from .rig-roll/backups/, put it in .rig-roll/items/ and start rig-roll.",
 		"Any answer closes this card. The files stay where they are.")
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
+	it.tell(d.Question)
 	if d.ID == "" {
 		f.items[it.ID] = it
 		f.raiseCard(it, d)
@@ -97,18 +97,6 @@ func (f *Factory) offerDamaged() {
 	}
 	it.Summary = d.Question
 	f.saveItem(it)
-}
-
-// damagedCard is the open card that lists damaged files, if there is one.
-func (f *Factory) damagedCard() (*Item, *Decision) {
-	for _, it := range f.items {
-		for _, d := range it.Decisions {
-			if d.Kind == "damaged" && d.Answer == "" && !d.Withdrawn {
-				return it, d
-			}
-		}
-	}
-	return nil, nil
 }
 
 // nextIDSaved saves the counters before an item with the new id is written,

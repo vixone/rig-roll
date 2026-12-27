@@ -206,7 +206,7 @@ func (f *Factory) GoalSplit(member, task string, pieces []Piece, said ...PlanSai
 	}
 	it.Goal = g
 	// In the chat too: a plan can start without a card.
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
+	it.tell(line)
 	f.saveItem(it)
 	next := "rig-roll asks about the plan when you end your turn."
 	if f.st.Config.Auto && !handedIn(it) {
@@ -368,7 +368,7 @@ A new goal starts. The owner asked:
 %s%s
 
 Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Set noCheck on a piece that changes nothing the check could test, such as notes, findings or a report: it goes onto the goal's branch without the check, so the pieces that need it start at once. Never set it on code, or on docs, prompts or templates that tests read. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. A narrow place is a step in which fewer than half of the workers (%d, or the number the goal names) have a piece while as many pieces as workers, or more, wait behind it; one piece that gathers everything at the end is none. Keep clear of one: %s. goal_split files a split that has one only with a reason. Where the goal's words name a number of workers or a spending cap ("10 workers", "no cap"), give it as workers or cap: the number (0 for no cap) and the words copied exactly from the goal. rig-roll refuses words the goal does not have. Leave them out otherwise: the plan then proposes %d workers and %s. rig-roll puts the plan on a card: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes. After the call, answer in a line or two.`,
-		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, wider, goalWorkers, dollars(goalCap))
+		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, wider, goalWorkers, Dollars(goalCap))
 }
 
 // startGoal begins a goal: no branch, straight to the split turn. Call with
@@ -406,7 +406,7 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 			it.Goal = nil
 			f.park(it, LaneStopped, EndStopped)
 			it.Summary = "You said No to the plan, so nothing was started. Press Reopen and the Lead plans again."
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+			it.tell(it.Summary)
 			f.saveItem(it)
 			f.saveState()
 			f.mu.Unlock()
@@ -469,16 +469,17 @@ func planCard(it *Item) *Decision {
 
 func planQuestion(it *Item) string {
 	g := it.Goal
-	cap := "a " + dollars(g.Cap) + " spending cap"
+	cap := "a " + Dollars(g.Cap) + " spending cap"
 	if g.Cap == 0 {
 		cap = "no spending cap"
 	}
-	return fmt.Sprintf("Start the %s of %s with up to %d worker%s and %s?", pieceCount(len(g.Pieces)), it.ID, g.Workers, plural(g.Workers), cap)
+	return fmt.Sprintf("Start the %s of %s with up to %d worker%s and %s?", pieceCount(len(g.Pieces)), it.ID, g.Workers, plural2(g.Workers, "", "s"), cap)
 }
 
-func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural(n)) }
+func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural2(n, "", "s")) }
 
-func dollars(v float64) string {
+// Dollars writes a sum of money as people read it: $6 or $6.50.
+func Dollars(v float64) string {
 	if v == math.Trunc(v) {
 		return fmt.Sprintf("$%.0f", v)
 	}
@@ -548,11 +549,11 @@ func (f *Factory) release(it *Item) {
 	}
 	f.awaitPieces(it)
 	it.Summary = fmt.Sprintf("Waits for its %s, at most %d at work at once.", pieceCount(len(all)), it.Goal.Workers)
-	capped := "the spending cap saved on the goal is " + dollars(it.Goal.Cap)
+	capped := "the spending cap saved on the goal is " + Dollars(it.Goal.Cap)
 	if it.Goal.Cap == 0 {
 		capped = "it has no spending cap"
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; %s.", pieceCount(len(fresh)), it.ID, strings.Join(fresh, ", "), it.Goal.Workers, capped)})
+	it.tell(fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; %s.", pieceCount(len(fresh)), it.ID, strings.Join(fresh, ", "), it.Goal.Workers, capped))
 	f.saveItem(it)
 	f.saveState()
 	f.wakeEngine()
@@ -587,7 +588,7 @@ func (f *Factory) startPiece(it *Item) bool {
 		}
 	}
 	f.advance(it, "work", st.Name)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s, a piece of %s. %s builds it (%s).%s", it.ID, goal.ID, f.memberName(st.Worker), st.Name, branchLine(it, f))})
+	it.tell(fmt.Sprintf("Started %s, a piece of %s. %s builds it (%s).%s", it.ID, goal.ID, f.memberName(st.Worker), st.Name, branchLine(it, f)))
 	f.saveItem(it)
 	return true
 }
@@ -619,7 +620,7 @@ func (f *Factory) goalHolds(it *Item) bool {
 	}
 	why := ""
 	if g.Lane == LaneStopped {
-		why = fmt.Sprintf("Held: its goal %s is stopped. Continue the goal to go on.", g.ID)
+		why = fmt.Sprintf(heldWord+": its goal %s is stopped. Continue the goal to go on.", g.ID)
 	} else if piecesPaused(g) {
 		why = pausedWait(g)
 	} else if stop := f.goalStop(g); stop != "" && !pastStages(it.Run.Step) {
@@ -682,7 +683,7 @@ func (f *Factory) goalFull(it *Item) string {
 }
 
 func goalWait(g *Item) string {
-	return fmt.Sprintf("Waits: %s has its %d worker%s at work.", g.ID, g.Goal.Workers, plural(g.Goal.Workers))
+	return fmt.Sprintf("Waits: %s has its %d worker%s at work.", g.ID, g.Goal.Workers, plural2(g.Goal.Workers, "", "s"))
 }
 
 // goalStep waits for a goal's pieces. Then a goal with a branch goes to its
@@ -698,7 +699,7 @@ func (f *Factory) goalStep(it *Item) {
 	}
 	if f.git && it.Branch != "" {
 		it.Summary = fmt.Sprintf("All %s are on %s.", pieceCount(len(it.Needs)), it.Branch)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+		it.tell(it.Summary)
 		f.startGoalEnd(it)
 		f.saveItem(it)
 		f.saveState()
@@ -717,7 +718,7 @@ func (f *Factory) goalStep(it *Item) {
 	if d := droppedLine(it); d != "" {
 		lines = append(lines, d)
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: done + ":\n" + strings.Join(lines, "\n"), At: now()})
+	it.tell(done + ":\n" + strings.Join(lines, "\n"))
 	it.Summary = done + "."
 	f.endGoal(it)
 	f.saveItem(it)
@@ -761,7 +762,7 @@ func (f *Factory) stopPieces(goal, who string) {
 func (f *Factory) resumePieces(goal *Item) {
 	for _, x := range f.piecesWhere(goal, func(x *Item) bool { return x.Lane == LaneStopped && x.Ended == EndStopped }) {
 		if started(x) {
-			x.Run.Notes = append(x.Run.Notes, "This task was stopped earlier and has now been continued. Go on from where the work stopped; what was done before is on the branch.")
+			x.Run.Notes = append(x.Run.Notes, continuedNote)
 		}
 		f.carryOn(x)
 		f.saveItem(x)

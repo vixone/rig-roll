@@ -97,20 +97,17 @@ func (f *Factory) HandOverAbout(copyName, about string) (HandOver, bool, error) 
 func (f *Factory) HandOvers(team string) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var ids []string
-	for id, it := range f.items {
+	return f.itemIDs(func(it *Item) bool {
 		h, ok := handOverOf(it)
 		if !ok || h.Team != team {
-			continue
+			return false
 		}
 		if a := it.Away; a != nil && a.Status != AwayThere && a.Status != AwayReturning ||
 			a == nil && (it.Lane == LaneDone || it.Lane == LaneStopped) {
-			continue
+			return false
 		}
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
-	return ids
+		return true
+	})
 }
 
 // MayWriteOut says why this team's Lead may not write now, or nil.
@@ -150,7 +147,7 @@ func (f *Factory) CountTeamWord(task, key string) (ok, first bool) {
 func (f *Factory) NoteTask(task, text string) {
 	f.mu.Lock()
 	if it := f.items[task]; it != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		it.tell(text)
 		f.saveItem(it)
 	}
 	f.mu.Unlock()

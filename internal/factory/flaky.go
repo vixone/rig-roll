@@ -170,7 +170,7 @@ func (f *Factory) secondPassed(r *CheckResult, id string, convs []string, first 
 	f.mu.Lock()
 	for _, c := range convs {
 		if it := f.items[c]; it != nil {
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: r.Note, At: now()})
+			it.tell(r.Note)
 			f.saveItem(it)
 		}
 	}

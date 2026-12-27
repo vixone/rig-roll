@@ -58,7 +58,7 @@ func (f *Factory) backInLine(it *Item, how string) error {
 	}
 	if it.Lane == LaneBlocked {
 		it.Summary = f.blockedText(it)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: how + " " + it.Summary, At: now()})
+		it.tell(how + " " + it.Summary)
 		f.saveItem(it)
 		f.saveState()
 		return nil
@@ -68,7 +68,7 @@ func (f *Factory) backInLine(it *Item, how string) error {
 	if r.Step != "restart" {
 		at = where(r)
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: how + " " + it.ID + " is back in the queue and goes on at " + at + ".", At: now()})
+	it.tell(how + " " + it.ID + " is back in the queue and goes on at " + at + ".")
 	f.saveItem(it)
 	f.saveState()
 	return nil
@@ -80,11 +80,7 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 	if it.Run != nil {
 		it.Run.noAsk()
 	}
-	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
-			d.Withdrawn = true
-		}
-	}
+	withdrawCards(it)
 	backlog := it.Lane == LaneBacklog
 	f.park(it, LaneDone, EndClosed)
 	f.setState(it, "done") // one with no run has no lane
@@ -101,7 +97,7 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 	if !backlog { // from there it goes to Done, which is final
 		kept += " Reopen it to put it back in line."
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept, At: now()})
+	it.tell(said + " " + kept)
 	f.dropWork(it)
 	f.dropLeadTurns(it.ID, true)
 	f.free.Broadcast()
@@ -113,14 +109,10 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 // for the Lead's task_list: stopped, blocked or stuck ones. The caller holds
 // f.mu.
 func (f *Factory) notInLine() []string {
-	var ids []string
-	for id, it := range f.items {
-		if it.Kind == "conversation" && it.State != "done" && !f.isActive(id) &&
-			(it.Lane == LaneStopped || it.Lane == LaneBlocked || f.stuckOf(it)) {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
+	ids := f.itemIDs(func(it *Item) bool {
+		return it.Kind == "conversation" && it.State != "done" && !f.isActive(it.ID) &&
+			(it.Lane == LaneStopped || it.Lane == LaneBlocked || f.stuckOf(it))
+	})
 	var out []string
 	for _, id := range ids {
 		it := f.items[id]
@@ -148,7 +140,7 @@ func (f *Factory) openCards() []openCard {
 	var out []openCard
 	for _, it := range f.items {
 		for _, d := range it.Decisions {
-			if d.Answer == "" && !d.Withdrawn {
+			if d.open() {
 				out = append(out, openCard{it, d})
 			}
 		}

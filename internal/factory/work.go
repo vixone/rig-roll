@@ -91,7 +91,7 @@ func (f *Factory) dropWork(it *Item) {
 	// A member still at work there keeps the folder until its turn ends:
 	// its Pi would lose the folder under its feet.
 	if m := f.inFolder(dir); m != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll kept this task's worktree at " + dir + " for now, because " + m.displayName() + " is still working there. It is removed when that turn ends.", At: now()})
+		it.tell("rig-roll kept this task's worktree at " + dir + " for now, because " + m.displayName() + " is still working there. It is removed when that turn ends.")
 		return
 	}
 	e := TidyEntry{Group: "folders", What: filepath.ToSlash(it.Work), Task: it.ID, Why: firstLine(it.Summary), Size: sizeOf(dir)}
@@ -101,7 +101,7 @@ func (f *Factory) dropWork(it *Item) {
 	err := f.removeFolder(it.ID)
 	f.tidied(e, err)
 	if err != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll could not remove this task's folder " + dir + ": " + err.Error() + ". Its work is safe on the branch " + it.Branch + ", and the merge or close went ahead. rig-roll tries again at the next tidy-up (when it starts, once a day, and on Tidy now in Settings), or you can remove the folder yourself with: git worktree remove --force " + dir, At: now()})
+		it.tell("rig-roll could not remove this task's folder " + dir + ": " + err.Error() + ". Its work is safe on the branch " + it.Branch + ", and the merge or close went ahead. rig-roll tries again at the next tidy-up (when it starts, once a day, and on Tidy now in Settings), or you can remove the folder yourself with: git worktree remove --force " + dir)
 	}
 }
 

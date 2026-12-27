@@ -90,7 +90,7 @@ func (f *Factory) checkCriteria(in criteriaArgs) (*Item, []string, error) {
 		return nil, nil, errors.New("Say why the criteria change (reason): the owner reads it in the task's chat.")
 	case it == nil || it.Kind != "conversation":
 		return nil, nil, f.noItem("task", in.ID)
-	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
+	case it.ended():
 		return nil, nil, fmt.Errorf("%s has ended, so what counts as done cannot change.", in.ID)
 	case len(it.Run.Criteria) == 0:
 		return nil, nil, fmt.Errorf("%s has no criteria yet: they are written when it starts. Until then you can change its request.", in.ID)
@@ -103,7 +103,7 @@ func (f *Factory) checkCriteria(in criteriaArgs) (*Item, []string, error) {
 	next := f.standingCriteria()
 	standing := len(next)
 	for _, c := range in.Criteria {
-		if c = strings.Join(strings.Fields(c), " "); c != "" && !inList(next[:standing], c) {
+		if c = strings.Join(strings.Fields(c), " "); c != "" && !contains(next[:standing], c) {
 			next = append(next, c)
 		}
 	}
@@ -135,10 +135,7 @@ func (f *Factory) applyCriteria(it *Item, next []string, reason string) string {
 			nums = append(nums, strconv.Itoa(i+1))
 		}
 	}
-	which := "criterion " + nums[0]
-	if n := len(nums); n > 1 {
-		which = "criteria " + strings.Join(nums[:n-1], ", ") + " and " + nums[n-1]
-	}
+	which := plural2(len(nums), "criterion ", "criteria ") + joinAnd(nums)
 	assumptions := f.assumptions(it.ID)
 	// New slices: copies of the item share the old ones.
 	r.Changes = append(slices.Clip(r.Changes), CriteriaChange{At: now(), Reason: reason, Old: old})
@@ -147,10 +144,7 @@ func (f *Factory) applyCriteria(it *Item, next []string, reason string) string {
 		r.Criteria = append(r.Criteria, Criterion{Text: t})
 	}
 	f.writeBrief(it, assumptions)
-	say := func(text string) {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
-	}
-	say(fmt.Sprintf("%s changed what counts as done (%s): %s.", f.named("The Lead"), which, strings.TrimRight(reason, ".")))
+	it.tell(fmt.Sprintf("%s changed what counts as done (%s): %s.", f.named("The Lead"), which, strings.TrimRight(reason, ".")))
 	out := fmt.Sprintf("Changed what counts as done for %s (%s). brief.md and every later stage use the new criteria.", it.ID, which)
 
 	if s := it.Split; s != nil && !s.Filed && !s.One {
@@ -161,7 +155,7 @@ func (f *Factory) applyCriteria(it *Item, next []string, reason string) string {
 		if d := lastGate(it, partsGate); d != nil && !d.Used {
 			d.Used, d.Withdrawn, d.By, d.Text = true, true, "rig-roll", "the criteria changed"
 		}
-		say("The criteria changed, so the plan is built as one task.")
+		it.tell("The criteria changed, so the plan is built as one task.")
 		out += " The proposed split is off: it is built as one task."
 	}
 
@@ -259,7 +253,7 @@ func (f *Factory) voidStale(it *Item, stage string, who string, notes []string) 
 	r.noAsk()
 	r.Notes = append(notes, r.Notes...)
 	it.Summary = "What counts as done changed. The review starts again."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("What counts as done changed while %s reviewed, and its verdict does not say it judged the new criteria, so that review does not count. It starts again.", f.memberName(who)), At: now()})
+	it.tell(fmt.Sprintf("What counts as done changed while %s reviewed, and its verdict does not say it judged the new criteria, so that review does not count. It starts again.", f.memberName(who)))
 	f.saveItem(it)
 }
 

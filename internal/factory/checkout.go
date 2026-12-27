@@ -94,7 +94,7 @@ func (f *Factory) sawCheckout(task, stage string, before *worktree.Checkout) {
 		return
 	}
 	it.Run.Checkout = append(it.Run.Checkout, said)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
+	it.tell(said)
 	f.saveItem(it)
 }
 

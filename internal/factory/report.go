@@ -45,7 +45,7 @@ func (f *Factory) oneByOneWhy() string {
 // oneByOneNote is the Scaling list's standing note for such a team.
 func (f *Factory) oneByOneNote() string {
 	if f.def.Report {
-		return "A research team runs one task at a time."
+		return CapitalFirst(reportOneByOne)
 	}
 	return noGitNote
 }
@@ -142,9 +142,7 @@ func reportMarks(cs []Criterion) string {
 	return "## Judge each criterion\n\n" + criteriaList(cs) + `
 After the result, at the very end of your hand-over, write one line for each criterion above, by its number, in one of these forms:
 
-1: met – <why>
-2: not met – <why>
-3: could not verify – <why>
+` + markForms + `
 
 Say met only for what you saw yourself. rig-roll cuts these lines from the result the owner reads.
 

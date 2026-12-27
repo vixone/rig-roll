@@ -117,7 +117,7 @@ func (f *Factory) backlogEnded(t *LeadTurn, res leadResult) func() {
 	switch {
 	case why != "":
 		f.backlogAgain = time.Now().Add(backlogRetry)
-		kind, text = "error", f.named("The Lead did not get through the Backlog: ")+f.named(why)+". It is asked again in 15 minutes."
+		kind, text = "error", f.named("The Lead did not get through the Backlog: ")+f.named(why)+". It is asked again in "+minutes(backlogRetry)+"."
 	case !f.st.Config.Auto:
 		text = f.named("Auto mode was switched off while the Lead went through the Backlog, so nothing was moved.")
 	default:
@@ -185,7 +185,7 @@ func (f *Factory) judgeAsk(tasks []*Item) string {
 		"T-n: start after T-m, T-k\n" +
 		"T-n: keep: the reason, in one short sentence\n" +
 		"T-n: close: the reason, in one short sentence\n\n" +
-		"start puts it in line. start after holds it in Blocked until those tasks are merged. keep leaves it in the Backlog; the owner reads your reason, and you are asked about it again when its request changes, or after 30 days. close ends it for good, for work nobody needs. A task with no such line stays and counts as kept. " +
+		"start puts it in line. start after holds it in Blocked until those tasks are merged. keep leaves it in the Backlog; the owner reads your reason, and you are asked about it again when its request changes, or after " + daysWords(backlogOld) + ". close ends it for good, for work nobody needs. A task with no such line stays and counts as kept. " +
 		"rig-roll refuses start and close for a task the owner put in the Backlog: when you think it should start or close, put that to the owner with ask_owner (about T-n), and keep it with that as the reason. The answer comes to you as a message.")
 	return b.String()
 }

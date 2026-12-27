@@ -141,7 +141,7 @@ func (f *Factory) landPiece(it, goal *Item, there bool) (bool, error) {
 // pieceOn ends a piece whose work is on its goal's branch. Call with f.mu
 // held.
 func (f *Factory) pieceOn(it, goal *Item) {
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Put %s onto %s, the branch of %s.", it.Branch, goal.Branch, goal.ID), At: now()})
+	it.tell(fmt.Sprintf("Put %s onto %s, the branch of %s.", it.Branch, goal.Branch, goal.ID))
 	it.Summary = "On the branch of its goal " + goal.ID + "."
 	f.finish(it, EndOnGoal)
 	f.dropWork(it)
@@ -161,7 +161,7 @@ func (f *Factory) pieceClash(it *Item, onto string, files []string) bool {
 	}
 	f.park(it, LaneStopped, "")
 	it.Summary = "Stopped: it still clashes with " + onto + " and rig-roll cannot send it back again."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+	it.tell(it.Summary)
 	f.saveItem(it)
 	return false
 }
@@ -171,20 +171,25 @@ func (f *Factory) pieceClash(it *Item, onto string, files []string) bool {
 func (f *Factory) pieceFailed(it *Item, check *CheckResult) bool {
 	r := it.Run
 	impl := f.implementStage()
-	r.Notes = append(r.Notes, fmt.Sprintf("rig-roll's check failed with your work merged into the goal's branch. Fix it.\n\n$ %s\n%s\n%s", check.Command, check.Error, strings.TrimSpace(check.Output)))
+	r.Notes = append(r.Notes, "rig-roll's check failed with your work merged into the goal's branch. Fix it.\n\n"+checkQuote(check))
 	r.PieceFails++
 	f.advance(it, "work", impl.Name)
 	it.Summary = "The check failed, so it goes back to its worker."
 	again := r.PieceFails < 2
 	if !again {
 		r.PieceFails = 0 // Continue gives it one more round
-		if f.pieceTrouble(it, fmt.Sprintf("rig-roll's check failed twice.\n$ %s\n%s\n%s", check.Command, check.Error, strings.TrimSpace(check.Output))) {
+		if f.pieceTrouble(it, "rig-roll's check failed twice.\n"+checkQuote(check)) {
 			return false
 		}
 		f.park(it, LaneStopped, "")
 		it.Summary = "Stopped: rig-roll's check failed twice. Press Continue to have it tried again."
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+	it.tell(it.Summary)
 	f.saveItem(it)
 	return again
+}
+
+// checkQuote is a failed check as a note quotes it.
+func checkQuote(c *CheckResult) string {
+	return fmt.Sprintf("$ %s\n%s\n%s", c.Command, c.Error, strings.TrimSpace(c.Output))
 }

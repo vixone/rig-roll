@@ -56,15 +56,7 @@ func (f *Factory) SearchNotes(member, words string) []Note {
 	want := strings.Fields(strings.ToLower(words))
 	var out []Note
 	for _, n := range f.Notes(member) {
-		text := strings.ToLower(n.ID + " " + n.Text + " " + n.Until)
-		ok := true
-		for _, w := range want {
-			if !strings.Contains(text, w) {
-				ok = false
-				break
-			}
-		}
-		if ok {
+		if hasAll(n.ID+" "+n.Text+" "+n.Until, want) {
 			out = append(out, n)
 		}
 	}
@@ -177,7 +169,7 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 		return Note{}, errors.New("The note is empty.")
 	}
 	if utf8.RuneCountInString(note.Text) > noteLen {
-		return Note{}, errors.New("A note is at most 4,000 characters. Keep notes short; name files instead of pasting them.")
+		return Note{}, fmt.Errorf("A note is at most %s characters. Keep notes short; name files instead of pasting them.", thousands(noteLen))
 	}
 	// Before notesMu: Named takes f.mu.
 	full := f.Named("This member already has 100 notes. Remove some (note_remove, or team_notes for another member).")

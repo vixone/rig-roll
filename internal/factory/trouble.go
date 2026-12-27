@@ -88,7 +88,7 @@ func (f *Factory) quietPiece(id string) bool {
 // piecesPaused says whether a goal waits for the owner about its pieces.
 func piecesPaused(goal *Item) bool {
 	d := lastKind(goal, "pieces")
-	return d != nil && d.Answer == "" && !d.Withdrawn
+	return d != nil && d.open()
 }
 
 func pausedWait(g *Item) string {
@@ -147,7 +147,7 @@ func (f *Factory) pieceTrouble(it *Item, why string) bool {
 	m := f.cutTurn(it)
 	f.park(it, LaneStopped, "")
 	it.Summary = "Stopped: " + sentence(firstLine(why)) + f.named(" The Lead decides what to do.")
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Stopped: %s\n\nIts work so far stays on the branch %s. %s decides what to do.", sentence(why), it.Branch, f.named("The Lead"))})
+	it.tell(fmt.Sprintf("Stopped: %s\n\nIts work so far stays on the branch %s. %s decides what to do.", sentence(why), it.Branch, f.named("The Lead")))
 	f.saveItem(it)
 	f.saveItem(goal)
 	f.saveState()
@@ -162,7 +162,7 @@ func (f *Factory) pieceTrouble(it *Item, why string) bool {
 // stops or starts anew.
 func withdrawCards(it *Item) {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
+		if d.open() {
 			d.Withdrawn = true
 		}
 	}
@@ -193,7 +193,7 @@ func overPiece(r *Run) string {
 	case r.Ran >= pieceLimits.ran.Seconds():
 		return fmt.Sprintf("it has run for %d minutes, the most a piece gets", int(pieceLimits.ran.Minutes()))
 	case r.Spent >= pieceLimits.cost:
-		return fmt.Sprintf("it has cost %s, and a piece gets %s", usd(r.Spent), dollars(pieceLimits.cost))
+		return fmt.Sprintf("it has cost %s, and a piece gets %s", Dollars(r.Spent), Dollars(pieceLimits.cost))
 	}
 	return ""
 }
@@ -371,7 +371,7 @@ func (f *Factory) piecesAnswer(goal *Item, answer, text string) func() {
 	if answer == "no" {
 		f.park(goal, LaneStopped, EndStopped)
 		goal.Summary = "You said No, so the goal stopped. All work is kept. Press Continue to go on."
-		goal.Blocks = append(goal.Blocks, Block{Who: "rig-roll", To: "you", Text: goal.Summary, At: now()})
+		goal.tell(goal.Summary)
 		f.dropLeadTurns(id, false)
 		return func() {
 			f.stopPieces(id, "you")
@@ -547,7 +547,7 @@ func (f *Factory) takeGoal(it *Item) {
 		r.Notes = append(r.Notes, "Merge "+goal.Branch+" into this branch yourself; rig-roll could not: "+err.Error())
 	case len(files) > 0:
 		r.Conflict = &ConflictFix{Target: goal.Branch, Head: head, Files: files, Before: before, Phase: "build", When: "stage", Resume: r.Stage, Handover: r.Handover, From: r.From}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Merging %s, the goal's branch, into this piece's branch clashes in %s. Its worker resolves that first.", goal.Branch, fileList(files))})
+		it.tell(fmt.Sprintf("Merging %s, the goal's branch, into this piece's branch clashes in %s. Its worker resolves that first.", goal.Branch, fileList(files)))
 	}
 }
 
@@ -870,7 +870,7 @@ func (f *Factory) applyPieces(goal *Item, next []Piece, retry map[string]bool) {
 		}
 	}
 	goal.Summary = fmt.Sprintf("Waits for its %s, at most %d at work at once.", pieceCount(len(goal.Needs)), g.Workers)
-	goal.Blocks = append(goal.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: "The Lead " + strings.Join(did, ", ") + "."})
+	goal.tell("The Lead " + strings.Join(did, ", ") + ".")
 	f.saveItem(goal)
 	if f.needsMet(goal) {
 		f.lookAtNeeds(goal)

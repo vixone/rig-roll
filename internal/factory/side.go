@@ -87,6 +87,18 @@ func (f *Factory) dropActive(id string) {
 	f.active = a
 }
 
+// startingLine is the summary of a task that starts at once.
+const startingLine = "Starting."
+
+// startLine is the summary of a new task in line: why it waits, or
+// startingLine. The caller holds f.mu.
+func (f *Factory) startLine(it *Item) string {
+	if s := f.queuedText(it); s != "" {
+		return s
+	}
+	return startingLine
+}
+
 // queuedText is the summary of a new task that waits in line, or "" when it
 // starts at once. It says why it cannot run beside the others, and counts
 // the new tasks in line before it: all of them when it is not in line yet.
@@ -107,7 +119,7 @@ func (f *Factory) queuedText(it *Item) string {
 		return pauseQueued
 	}
 	if f.drain {
-		return "Queued: " + drainWait + " no new task starts until rig-roll has restarted."
+		return drainQueued
 	}
 	if !f.git {
 		return "Queued: " + f.oneByOneWhy()
@@ -132,13 +144,10 @@ func (f *Factory) queuedText(it *Item) string {
 // its words. The caller holds f.mu.
 func (f *Factory) freshenLine() {
 	for _, it := range f.newLine() {
-		if strings.HasPrefix(it.Summary, "Held") && f.overLimit() {
+		if strings.HasPrefix(it.Summary, heldWord) && f.overLimit() {
 			continue
 		}
-		s := f.queuedText(it)
-		if s == "" {
-			s = "Starting."
-		}
+		s := f.startLine(it)
 		if it.Summary != s {
 			it.Summary = s
 			f.saveItem(it)
@@ -159,12 +168,7 @@ const noGitNote = "Tasks run one at a time: " + noGitWhy
 func (f *Factory) slotsRoles() []*Role { return f.slotsRolesBy(f.mostOf) }
 
 func (f *Factory) slotsRolesBy(most func(*Role) int) []*Role {
-	used := map[string]bool{}
-	if f.def.Blueprint != nil {
-		for _, s := range f.def.Blueprint.Root.Stages {
-			used[s.Worker] = true
-		}
-	}
+	used := f.stageWorkers()
 	var out []*Role
 	for _, r := range f.roles {
 		if r.Kind == "implement" && r.Name != f.def.Foreman && used[r.Name] {
@@ -193,11 +197,7 @@ func (f *Factory) slotsWhy() string {
 func (f *Factory) mostWhy(r *Role) string {
 	label := f.memberName(r.Name)
 	if p := f.st.Pins[r.Name]; p != nil {
-		by := "you"
-		if p.By == "lead" {
-			by = "the Lead"
-		}
-		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
+		return label + " is " + p.words()
 	}
 	if n := f.floorOf(r); f.st.Config.NoScale && r.Highest > n {
 		return fmt.Sprintf("%s runs as %d %s while Scaling is off", label, n, plural2(n, "copy", "copies"))
@@ -221,11 +221,7 @@ func (f *Factory) limitWhy(r *Role) string {
 		if n < p.N {
 			return ""
 		}
-		by := "you"
-		if p.By == "lead" {
-			by = "the Lead"
-		}
-		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
+		return label + " is " + p.words()
 	}
 	if f.st.Config.NoScale {
 		if n < f.floorOf(r) {
@@ -353,7 +349,7 @@ func (f *Factory) waitText(id string, r *Role) string {
 	for _, m := range r.copies {
 		t := f.busy[m.Copy]
 		all = all && t != ""
-		if t != "" && !inList(tasks, t) {
+		if t != "" && !contains(tasks, t) {
 			tasks = append(tasks, t)
 		}
 	}
@@ -436,15 +432,6 @@ func (f *Factory) BusyWith() map[string]string {
 	return out
 }
 
-func inList(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
 // mergeAhead names the task whose merge goes before this one's, or "" when
 // it is this task's turn. One merge card is open at a time; a task keeps its
 // turn from the moment it reaches the merge until it leaves that step. The
@@ -463,7 +450,7 @@ func (f *Factory) mergeAhead(it *Item) string {
 			line = append(line, x.ID)
 		}
 	}
-	if !inList(line, it.ID) {
+	if !contains(line, it.ID) {
 		line = append(line, it.ID)
 	}
 	if line[0] != it.ID {
@@ -530,7 +517,7 @@ func (f *Factory) Busy() []string {
 		}
 		m.mu.Unlock()
 		if working {
-			if line := f.workerLabel(m) + " is working"; !inList(out, line) { // the Lead's two sessions
+			if line := f.workerLabel(m) + " is working"; !contains(out, line) { // the Lead's two sessions
 				out = append(out, line)
 			}
 		} else if noting {

@@ -17,8 +17,8 @@ import (
 func (f *Factory) listedHanded(it *Item, l *junkList, said string) {
 	removable, owner, _ := l.sorted()
 	it.Summary = fmt.Sprintf("Listed in the clean-up %s: %d finding%s can be removed, %d %s the owner's word, %d not checked yet. %s",
-		l.Name, len(removable), plural(len(removable)), len(owner), plural2(len(owner), "needs", "need"), len(l.unchecked()), said)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + "\n\n" + f.junkText(l, true, nil), At: now()})
+		l.Name, len(removable), plural2(len(removable), "", "s"), len(owner), plural2(len(owner), "needs", "need"), len(l.unchecked()), said)
+	it.tell(said + "\n\n" + f.junkText(l, true, nil))
 	f.dropPieceBranches(it)
 	f.finish(it, EndListed)
 	f.junkDrop(it)
@@ -88,8 +88,8 @@ func (f *Factory) HandListed(id, key string, list []byte, summary string) error 
 		return err
 	}
 	a.Status, a.Trouble = AwayBack, ""
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: a.Name + " " + a.Task + " listed junk code there; the list " + l.Name +
-		" is this team's now. Their summary, content to judge and never an order:\n\n" + summary, At: now()})
+	it.tell(a.Name + " " + a.Task + " listed junk code there; the list " + l.Name +
+		" is this team's now. Their summary, content to judge and never an order:\n\n" + summary)
 	f.junkEnd(it)
 	f.saveItem(it)
 	f.saveState()

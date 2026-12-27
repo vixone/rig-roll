@@ -209,7 +209,7 @@ func (f *Factory) editTask(who, id string, e TaskEdit) (string, error) {
 // sameSet says whether two lists hold the same names, in any order.
 func sameSet(a, b []string) bool {
 	for _, x := range a {
-		if !inList(b, x) {
+		if !contains(b, x) {
 			return false
 		}
 	}
@@ -226,7 +226,7 @@ func (f *Factory) canEdit(id string) (started bool, err error) {
 	switch {
 	case it == nil || it.Kind != "conversation":
 		return false, f.noItem("task", id)
-	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
+	case it.ended():
 		return false, fmt.Errorf("%s is finished, so it cannot be edited.", id)
 	case inBacklog(it):
 		return false, nil

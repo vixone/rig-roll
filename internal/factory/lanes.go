@@ -51,7 +51,7 @@ func LaneName(l string) string {
 	if n := laneNames[l]; n != "" {
 		return n
 	}
-	return capital(l)
+	return CapitalFirst(l)
 }
 
 // laneWork stands for any work lane in the table of moves.
@@ -90,7 +90,7 @@ var runKinds = map[string]bool{"plan": true, "gate": true, "limit": true, "route
 // runCard is the open card that holds the run, or nil.
 func runCard(it *Item) *Decision {
 	for i := len(it.Decisions) - 1; i >= 0; i-- {
-		if d := it.Decisions[i]; runKinds[d.Kind] && d.Answer == "" && !d.Withdrawn {
+		if d := it.Decisions[i]; runKinds[d.Kind] && d.open() {
 			return d
 		}
 	}
@@ -612,14 +612,7 @@ func (f *Factory) moved(it *Item, g int, what string) bool {
 // a line lane with no rank goes to the end of the line, by its number; and the
 // derived fields are set again. Call with f.mu held, after loadItems.
 func (f *Factory) seatLanes() {
-	var ids []string
-	for id, it := range f.items {
-		if isTask(it) {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
-	for _, id := range ids {
+	for _, id := range f.itemIDs(isTask) {
 		it := f.items[id]
 		if it.Rank == 0 && !parked(it.Lane) {
 			it.Rank = f.nextRank()
@@ -859,7 +852,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	if h != nil {
 		said += fmt.Sprintf(" %s's stage %s was stopped; its work so far stays on the branch.", f.workerLabel(h), it.Run.Stage)
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
+	it.tell(said)
 	f.saveItem(it)
 	if !o.quiet {
 		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: said + " (" + id + ")"})
@@ -869,12 +862,21 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 
 // laneStage is the stage a move into a work lane starts. Call with f.mu held.
 func (f *Factory) laneStage(lane string) string {
-	for _, l := range f.lanes() {
-		if l.ID == lane {
-			return l.Stage
+	l, _ := laneByID(f.lanes(), lane)
+	return l.Stage
+}
+
+// noStops is what No does on a card that moves a task between lanes.
+const noStops = "No stops it; its branch is kept."
+
+// laneByID is the lane of this id in lanes; false when there is none.
+func laneByID(lanes []teamLane, id string) (teamLane, bool) {
+	for _, l := range lanes {
+		if l.ID == id {
+			return l, true
 		}
 	}
-	return ""
+	return teamLane{}, false
 }
 
 // begin gives a task that has not started its branch and worktree, as the
@@ -940,7 +942,7 @@ func (f *Factory) leaveLane(it *Item, from, to, who, stage string) []*Member {
 	}
 	if from == LaneOwner || from == LaneLead || from == LaneMerging || to == LaneStopped || to == LaneDone || to == LaneBacklog {
 		for _, d := range it.Decisions {
-			if d.Answer != "" || d.Withdrawn {
+			if !d.open() {
 				continue
 			}
 			if runKinds[d.Kind] || (to == LaneStopped || to == LaneDone || to == LaneBacklog) && d.Kind != "link" {
@@ -957,7 +959,7 @@ func (f *Factory) leaveLane(it *Item, from, to, who, stage string) []*Member {
 			worktree.AbortMerge(f.workOf(it))
 		}
 		r.dropConflict()
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The half-made merge of " + c.Target + " in the task's worktree was undone, since the task was moved by hand.", At: now()})
+		it.tell("The half-made merge of " + c.Target + " in the task's worktree was undone, since the task was moved by hand.")
 	}
 	f.free.Broadcast()
 	return stop
@@ -1028,12 +1030,10 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		it.Summary = "Moved to the start by " + by + "."
 		if (from == LaneBacklog || from == LaneBlocked || from == LaneHanded) && !started(it) {
 			// A new task like any other: the line says when it starts.
-			if it.Summary = f.queuedText(it); it.Summary == "" {
-				it.Summary = "Starting."
-			}
+			it.Summary = f.startLine(it)
 		}
 	case LaneBlocked:
-		if !inList(it.Needs, need) {
+		if !contains(it.Needs, need) {
 			it.Needs = append(it.Needs, need)
 		}
 		it.Summary = f.blockedText(it)
@@ -1064,8 +1064,8 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		r.Step = "merge"
 		it.Summary = "Moved to the merge by " + by + "."
 	case LaneOwner:
-		card := f.handCard(it, "hand", fmt.Sprintf("%s moved %s to you. Go on at %s?", capital(by), it.ID, where(r)),
-			[]string{"Yes goes on at " + where(r) + ".", "No stops it; its branch is kept.", "Other: your words go to the team with the run."}, "")
+		card := f.handCard(it, "hand", fmt.Sprintf("%s moved %s to you. Go on at %s?", CapitalFirst(by), it.ID, where(r)),
+			[]string{"Yes goes on at " + where(r) + ".", noStops, "Other: your words go to the team with the run."}, "")
 		card.Routed = by == "you" // the owner's own move stays his
 	case LaneStopped:
 		it.Ended = EndStopped
@@ -1086,8 +1086,6 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		it.Summary = fmt.Sprintf("Moved to %s by %s.", f.laneName(to), by)
 	}
 }
-
-func capital(s string) string { return CapitalFirst(s) }
 
 func dropName(list []string, s string) []string {
 	out := list[:0]
@@ -1126,7 +1124,7 @@ func (f *Factory) toOwner(it *Item, question string, ev []string, resume, why st
 		f.shift(it, LaneOwner, "rig-roll", why)
 	}
 	f.handCard(it, "lane", question, ev, resume)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: question, At: now()})
+	it.tell(question)
 	f.saveItem(it)
 	f.saveState()
 }

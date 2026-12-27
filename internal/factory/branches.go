@@ -49,28 +49,15 @@ func (b CardBranch) line() string {
 	}
 	ended := b.Ended
 	if ended != "" {
-		ended = capital(strings.TrimPrefix(ended, b.Task+" ")) + ". "
+		ended = CapitalFirst(strings.TrimPrefix(ended, b.Task+" ")) + ". "
 	}
 	return strings.TrimSpace(s) + ": " + n + ". " + ended + "Branch " + b.Name
-}
-
-// branchesCard is the open branches card, if there is one. Call with f.mu
-// held.
-func (f *Factory) branchesCard() (*Item, *Decision) {
-	for _, it := range f.items {
-		for _, d := range it.Decisions {
-			if d.Kind == "branches" && d.Answer == "" && !d.Withdrawn {
-				return it, d
-			}
-		}
-	}
-	return nil, nil
 }
 
 // askBranches raises the branches card, unless one is open: the next one
 // then names what came due meanwhile. Call with f.mu held.
 func (f *Factory) askBranches(due []CardBranch) {
-	if _, d := f.branchesCard(); d != nil || len(due) == 0 {
+	if _, d := f.openCard("branches"); d != nil || len(due) == 0 {
 		return
 	}
 	n := len(due)
@@ -81,12 +68,12 @@ func (f *Factory) askBranches(due []CardBranch) {
 	}
 	d.Evidence = append(d.Evidence,
 		"Yes deletes "+plural2(n, "it", "all of them")+" for good (git branch -D). The work on "+plural2(n, "it", "them")+" is then gone, and a stopped task among them can no longer go on.",
-		"No keeps "+plural2(n, "it", "all of them")+"; you are asked again in 30 days.",
+		"No keeps "+plural2(n, "it", "all of them")+"; you are asked again in "+daysWords(branchAge)+".",
 		"Other: write which to keep, for example \"keep "+due[0].Task+"\". The others are deleted.")
 	id := f.nextID("C")
 	f.saveState() // so that a crash now does not give the id out twice
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: "Branches that were never merged", State: "open", Created: now()}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
+	it.tell(d.Question)
 	f.items[id] = it
 	f.raiseCard(it, d)
 }
@@ -104,7 +91,7 @@ func keepOf(text string, on []CardBranch) (map[string]bool, error) {
 	}
 	keep := map[string]bool{}
 	for _, w := range words[1:] {
-		if inList([]string{"and", "only"}, strings.ToLower(w)) {
+		if contains([]string{"and", "only"}, strings.ToLower(w)) {
 			continue
 		}
 		found := false

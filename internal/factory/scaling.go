@@ -35,6 +35,15 @@ type Pin struct {
 	At  string `json:"at"`
 }
 
+// words says the fixed number and who fixed it.
+func (p *Pin) words() string {
+	by := "you"
+	if p.By == "lead" {
+		by = "the Lead"
+	}
+	return fmt.Sprintf("fixed at %d by %s", p.N, by)
+}
+
 // ScaleEntry is one line of the Scaling list.
 type ScaleEntry struct {
 	Seq  int    `json:"seq"`
@@ -238,15 +247,9 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 	next := min(len(r.copies), r.Highest) + 1 // the copy that is held
 	h := ScaleHold{Role: r.Name, Kind: "highest", Short: "at its highest",
 		Log: fmt.Sprintf("Held %s-%d: %d is %s's highest.", label, next, r.Highest, label)}
-	if line := f.roleLine(r.Name); atHighest && len(line) > 0 {
-		all := true
-		for _, m := range r.copies {
-			all = all && f.busy[m.Copy] != ""
-		}
-		if all {
-			h.Wait = f.waitText(line[0], r)
-			return h, true
-		}
+	if line := f.roleLine(r.Name); atHighest && len(line) > 0 && allBusy(f, r) {
+		h.Wait = f.waitText(line[0], r)
+		return h, true
 	}
 	if !f.git || f.sharedActive() {
 		return ScaleHold{}, false
@@ -446,7 +449,7 @@ func (f *Factory) ownCardOpen(m *Member) bool {
 		return false
 	}
 	for _, d := range it.Decisions {
-		if d.Kind == "ask" && d.From == m.Name && d.Answer == "" && !d.Withdrawn {
+		if d.Kind == "ask" && d.From == m.Name && d.open() {
 			return true
 		}
 	}
@@ -574,15 +577,6 @@ func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string,
 		if n != nil && (*n < lowest || *n > highest) && !anyway {
 			return fmt.Errorf("%s can be fixed between %d and %d copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.", label, lowest, highest)
 		}
-		if n != nil {
-			if *n < 0 {
-				return errors.New("A fixed number is 0 or more.")
-			}
-			if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
-				return fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be fixed at %d. Raise the cap first (team_settings, action set, teamCap).", c, label, *n)
-			}
-		}
-		return nil
 	}
 	if n == nil {
 		return nil
@@ -591,7 +585,11 @@ func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string,
 		return errors.New("A fixed number is 0 or more.")
 	}
 	if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
-		return fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be fixed at %d. Raise the team cap in Settings, Scaling first.", c, label, *n)
+		hint := "Raise the team cap in Settings, Scaling first."
+		if by == "lead" {
+			hint = "Raise the cap first (team_settings, action set, teamCap)."
+		}
+		return fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be fixed at %d. %s", c, label, *n, hint)
 	}
 	if *n > highest && !anyway {
 		return &PastHighest{Ask: fmt.Sprintf("%s's highest is %d. Fix it at %d anyway?", label, highest, *n)}
@@ -947,11 +945,7 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 		count = fmt.Sprintf("%d of %d copies", copies, teamCap)
 	}
 	fixed := func(r signRole) string {
-		by := "you"
-		if r.Pin.By == "lead" {
-			by = "the Lead"
-		}
-		return fmt.Sprintf("fixed at %d by %s", r.Pin.N, by)
+		return r.Pin.words()
 	}
 	var room, free, pinned []signRole
 	for _, r := range roles {

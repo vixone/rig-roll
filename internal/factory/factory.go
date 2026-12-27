@@ -1020,10 +1020,7 @@ func (l *eventLog) add(e Event) Event {
 		l.events = kept
 	}
 	l.events = append(l.events, e)
-	if len(l.events) > keepEvents {
-		l.events = append([]Event(nil), l.events[len(l.events)-keepEvents/2:]...)
-	}
-	l.bell.Ring()
+	l.trimAndWake()
 	dir := l.dir
 	l.mu.Unlock()
 	if e.kept() && dir != "" {

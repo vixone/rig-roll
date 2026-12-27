@@ -120,7 +120,7 @@ func TestI1I2I3DoneTasksGoToTheArchiveAfter30Days(t *testing.T) {
 	}
 	went := tidy(t, f)
 	for _, m := range moves {
-		if !inList(went, m) {
+		if !contains(went, m) {
 			t.Fatalf("%s did not go: %v", m, went)
 		}
 	}

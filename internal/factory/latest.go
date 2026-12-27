@@ -528,15 +528,7 @@ func (m *Member) goOnAfterRefusal(replyTo string) {
 	if waited || !m.takeMoved() {
 		return
 	}
-	go func() {
-		// Not sayWith: the message before this one may still be on its way,
-		// and waiting for it is not the handover note sayWith would name.
-		m.idleMu.Lock()
-		defer m.idleMu.Unlock()
-		if err := m.sayLocked(refusedGoOn, replyTo, nil, stops); err != nil {
-			m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given again: " + err.Error()})
-		}
-	}()
+	go m.sayAgain(refusedGoOn, replyTo, stops)
 }
 
 // sayPaidPick says in the activity that a line picked by hand starts on a

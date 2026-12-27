@@ -24,7 +24,7 @@ import (
 // turn. It says whether it did. Call with f.mu held, after d is on the item
 // with its id.
 func (f *Factory) holdForLead(it *Item, d *Decision) bool {
-	if !f.st.Config.Auto || f.shut || d.To != "" || d.Passed || d.Answer != "" || d.Withdrawn {
+	if !f.st.Config.Auto || f.shut || d.To != "" || d.Passed || !d.open() {
 		return false
 	}
 	if ownerKeeps(d.Kind) || f.member(f.def.Foreman) == nil || f.leadMayAnswer(d, settleWith(d.Kind), true) != nil {
@@ -61,7 +61,7 @@ func ownerKeeps(kind string) bool {
 // f.mu held.
 func (f *Factory) cardHeld(id string) bool {
 	_, d := f.findDecision(id)
-	return d != nil && d.Answer == "" && !d.Withdrawn && d.To == "lead"
+	return d != nil && d.open() && d.To == "lead"
 }
 
 // queueCardTurn puts a turn for a held card in the Lead's queue, unless one

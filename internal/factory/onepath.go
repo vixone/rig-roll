@@ -77,7 +77,7 @@ func (f *Factory) carryOut(it *Item, d *Decision, keepsOpen bool, do func() (str
 			return errors.New(sentence(err.Error()))
 		}
 		why := sentence(err.Error()) + " The card stays open."
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This did not work: " + why, At: now()})
+		it.tell("This did not work: " + why)
 		f.saveItem(it)
 		return errors.New(why)
 	}

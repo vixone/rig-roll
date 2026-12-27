@@ -49,7 +49,6 @@ type noteClean struct {
 type cleanSeat struct {
 	Role  string `json:"role"`
 	Was   int    `json:"was"`
-	Now   int    `json:"now"`
 	Write bool   `json:"write,omitempty"`
 	Notes []Note `json:"notes"` // the whole new list
 }
@@ -135,7 +134,7 @@ func (f *Factory) cleanWords() string {
 	return strings.NewReplacer("every member's notes, your own included", "your notes", "about 10 per member", "about 10", "team_notes lists", "note_list lists").Replace(cleanAsk)
 }
 
-const cleanForm = "\n\nnotes is the clean-up, by the seat names above: the ids to remove, and new notes that sum up what is worth keeping from them (at most 4,000 characters each). rig-roll saves a copy of all notes, then removes and adds. A note you do not name stays, and a member you do not name keeps all of them. If nothing is to go, leave notes out."
+var cleanForm = "\n\nnotes is the clean-up, by the seat names above: the ids to remove, and new notes that sum up what is worth keeping from them (at most " + thousands(noteLen) + " characters each). rig-roll saves a copy of all notes, then removes and adds. A note you do not name stays, and a member you do not name keeps all of them. If nothing is to go, leave notes out."
 
 // salvageRetro reads an answer that does not parse because of its notes: the
 // proposals still count.
@@ -206,7 +205,7 @@ func (f *Factory) planClean(n int, t *LeadTurn, ans retroAnswer) *noteClean {
 	for _, r := range f.roles {
 		var ns []Note
 		_, rerr := store.ReadJSON(f.notesPath(r.Name), &ns)
-		s := cleanSeat{Role: r.Name, Was: len(ns), Now: len(ns)}
+		s := cleanSeat{Role: r.Name, Was: len(ns)}
 		if raw, ok := by[r.Name]; ok {
 			delete(by, r.Name)
 			name := f.memberName(r.Name)
@@ -221,7 +220,7 @@ func (f *Factory) planClean(n int, t *LeadTurn, ans retroAnswer) *noteClean {
 					c.leave("%s: %s", name, strings.Join(stay, "; "))
 				}
 				if out != nil {
-					s.Now, s.Write, s.Notes = len(out), true, out
+					s.Write, s.Notes = true, out
 				}
 			}
 		}
@@ -287,7 +286,7 @@ func cleanNotes(ns []Note, part json.RawMessage, listed map[string]string, at st
 	for _, text := range in.Add {
 		text = strings.TrimSpace(text)
 		if text == "" || utf8.RuneCountInString(text) > noteLen {
-			return nil, nil, errors.New("a new note is empty or longer than 4,000 characters")
+			return nil, nil, fmt.Errorf("a new note is empty or longer than %s characters", thousands(noteLen))
 		}
 		top++
 		out = append(out, Note{ID: fmt.Sprintf("N-%d", top), Text: text, At: at})
@@ -316,7 +315,7 @@ func (f *Factory) cleanUp() {
 	}
 	cut := func(step string) bool { return cleanCut != nil && cleanCut(step) }
 	// undo leaves a member's notes as they are.
-	undo := func(s *cleanSeat) { s.Now, s.Write, s.Notes = s.Was, false, nil }
+	undo := func(s *cleanSeat) { s.Write, s.Notes = false, nil }
 	fail := func(text string, seats ...*cleanSeat) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -426,7 +425,7 @@ func (f *Factory) cleanFigures(c *noteClean) string {
 	}
 	var parts []string
 	for _, s := range c.Seats {
-		now := fmt.Sprintf("now %d", s.Now)
+		now := fmt.Sprintf("now %d", len(s.Notes))
 		if !s.Write {
 			now = "unchanged"
 		}
