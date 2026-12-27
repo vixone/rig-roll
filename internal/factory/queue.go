@@ -104,7 +104,7 @@ func (f *Factory) canMove(id string) error {
 	switch {
 	case it == nil || it.Kind != "conversation":
 		return f.noItem("task", id)
-	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
+	case it.ended():
 		return fmt.Errorf("%s is finished, so it cannot be moved.", id)
 	case inBacklog(it):
 		return errBacklog(id)

@@ -74,7 +74,7 @@ func sendBacks(lanes []teamLane, moves []MoveLine) []sendBack {
 func fromReview(ls []MoveLine, review map[string]bool) bool {
 	i := len(ls) - 1
 	if ls[i].From == LaneMerging {
-		return i > 0 && review[ls[i-1].From] && ls[i-1].To == LaneMerging && logTime(ls[i].At).Sub(logTime(ls[i-1].At)) <= 5*time.Second
+		return i > 0 && review[ls[i-1].From] && ls[i-1].To == LaneMerging && atTime(ls[i].At).Sub(atTime(ls[i-1].At)) <= 5*time.Second
 	}
 	for ; !strings.Contains(ls[i].Why, routeAsk); i-- {
 		if i == 0 || ls[i].From != LaneLead && ls[i].From != LaneOwner && ls[i].From != LaneStopped {
@@ -108,7 +108,7 @@ func sentBackRows(lanes []teamLane, moves []MoveLine, in func(string) bool) []Fl
 	}
 	for k := range rows {
 		for id, n := range count[k] {
-			if n > rows[k].Times || n == rows[k].Times && taskLess(id, rows[k].Worst) {
+			if n > rows[k].Times || n == rows[k].Times && idNum(id) < idNum(rows[k].Worst) {
 				rows[k].Worst, rows[k].Times = id, n
 			}
 		}

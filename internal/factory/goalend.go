@@ -34,7 +34,7 @@ func (p goalProblem) words(base string) string {
 	if p.clash != nil {
 		return fmt.Sprintf("%s clashes with the goal's branch in %s.", base, fileList(p.clash))
 	}
-	return fmt.Sprintf("rig-roll's check of the goal failed:\n$ %s\n%s\n%s", p.check.Command, p.check.Error, strings.TrimSpace(p.check.Output))
+	return "rig-roll's check of the goal failed:\n" + checkQuote(p.check)
 }
 
 // checkGoal brings the owner's branch into the goal's and runs the check.

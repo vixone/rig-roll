@@ -3,7 +3,6 @@ package factory
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -161,9 +160,9 @@ func (f *Factory) Flow(period string) FlowPage {
 	sort.Slice(tasks, func(i, j int) bool { return idNum(tasks[i].id) < idNum(tasks[j].id) })
 	p := f.flowSpent(flowOf(lanes, period, at, moves, tasks), flowSince(period, at), at)
 	for _, s := range seats {
-		row := FlowSeat{Seat: s.role, Name: s.name, Cost: round2(s.cost)}
+		row := FlowSeat{Seat: s.role, Name: s.name, Cost: cents(s.cost)}
 		if p.MergedEver > 0 {
-			row.PerMerged = round2(s.cost / float64(p.MergedEver))
+			row.PerMerged = cents(s.cost / float64(p.MergedEver))
 		}
 		p.Seats = append(p.Seats, row)
 	}
@@ -390,9 +389,9 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 	if allS > 0 {
 		p.WorkShare = math.Round(workS/allS*1000) / 1000
 	}
-	p.Spend = round2(p.Spend)
+	p.Spend = cents(p.Spend)
 	if p.Merged > 0 {
-		p.PerMerged = round2(p.Spend / float64(p.Merged))
+		p.PerMerged = cents(p.Spend / float64(p.Merged))
 	}
 
 	p.SentBack = sentBackRows(lanes, moves, in)
@@ -415,24 +414,4 @@ func ageOf(at string, now time.Time) float64 {
 		return 0
 	}
 	return math.Max(0, now.Sub(t).Round(time.Second).Seconds())
-}
-
-func round2(x float64) float64 { return math.Round(x*100) / 100 }
-
-// taskLess orders task ids by number (T-9 before T-10); "" is last.
-func taskLess(a, b string) bool {
-	if b == "" {
-		return true
-	}
-	if a == "" {
-		return false
-	}
-	var na, nb int
-	var pa, pb string
-	fmt.Sscanf(a, "%1s-%d", &pa, &na)
-	fmt.Sscanf(b, "%1s-%d", &pb, &nb)
-	if pa != pb || na == nb {
-		return a < b
-	}
-	return na < nb
 }

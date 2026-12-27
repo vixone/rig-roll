@@ -54,6 +54,12 @@ func parseAt(s string) (time.Time, bool) {
 	return t, err == nil
 }
 
+// atTime is a saved time, or zero.
+func atTime(s string) time.Time {
+	t, _ := parseAt(s)
+	return t
+}
+
 // stoodFor is how long since a saved time, at the watchdog's clock.
 func stoodFor(at string, t time.Time) time.Duration {
 	if a, ok := parseAt(at); ok {

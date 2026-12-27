@@ -247,14 +247,9 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	if err != nil {
 		return false
 	}
-	next := "the review"
-	switch {
-	case again:
+	next := (&ConflictFix{When: when, Resume: r.Stage}).nextStep()
+	if again {
 		next = "the check runs again"
-	case when == "card":
-		next = "the merge card"
-	case when == "stage":
-		next = "the stage " + r.Stage
 	}
 	did := "changed " + fileList(both) + " meanwhile, as this task does"
 	switch {

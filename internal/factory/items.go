@@ -768,7 +768,7 @@ func (f *Factory) ContinueBy(by, id string) error {
 		return errNothingToRun(id)
 	}
 	if it.Ended != "" {
-		it.Run.Notes = append(it.Run.Notes, "This task was stopped earlier and has now been continued. Go on from where the work stopped; what was done before is on the branch.")
+		it.Run.Notes = append(it.Run.Notes, continuedNote)
 	}
 	f.carryOn(it)
 	f.saveItem(it)
@@ -778,6 +778,9 @@ func (f *Factory) ContinueBy(by, id string) error {
 	f.changed()
 	return nil
 }
+
+// continuedNote tells the next turn of a task that was stopped and goes on.
+const continuedNote = "This task was stopped earlier and has now been continued. Go on from where the work stopped; what was done before is on the branch."
 
 // nothingSaid is what lastFrom gives when who has said nothing on the task.
 const nothingSaid = "(none)"

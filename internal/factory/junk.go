@@ -522,7 +522,7 @@ func junkStays(n int) string {
 	return plural2(n, "looks like junk and stays", "look like junk and stay")
 }
 
-func junkLinesOf(n int) string { return fmt.Sprintf("%d line%s", n, plural(n)) }
+func junkLinesOf(n int) string { return fmt.Sprintf("%d line%s", n, plural2(n, "", "s")) }
 
 // junkShort is the part of the list in plain words.
 func junkShort(l *junkList) string {
@@ -535,7 +535,7 @@ func junkShort(l *junkList) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d finding%s can be removed, about %s. %d %s your word. %d %s for a second look. %d %s.\n",
-		len(removable), plural(len(removable)), junkLinesOf(lines), len(owner), plural2(len(owner), "needs", "need"), len(l.unchecked()), plural2(len(l.unchecked()), "waits", "wait"), len(stays), junkStays(len(stays)))
+		len(removable), plural2(len(removable), "", "s"), junkLinesOf(lines), len(owner), plural2(len(owner), "needs", "need"), len(l.unchecked()), plural2(len(l.unchecked()), "waits", "wait"), len(stays), junkStays(len(stays)))
 	counted := func(title string, n map[string]int) {
 		var parts []string
 		for i, k := range byCount(n) {
@@ -832,7 +832,7 @@ func (f *Factory) junkEnd(it *Item) bool {
 	removable, owner, stays := l.sorted()
 	short := junkShort(l)
 	f.finish(it, EndListed)
-	it.Summary = fmt.Sprintf("Listed: %d finding%s can be removed, %d %s your word, %d not checked yet.", len(removable), plural(len(removable)), len(owner), plural2(len(owner), "needs", "need"), waiting)
+	it.Summary = fmt.Sprintf("Listed: %d finding%s can be removed, %d %s your word, %d not checked yet.", len(removable), plural2(len(removable), "", "s"), len(owner), plural2(len(owner), "needs", "need"), waiting)
 	it.Report = "# Clean-up " + l.Name + "\n\n" + short
 	it.Run.Work = it.Report // what the phone gets, not the finder's hand-over
 	text := it.Report
@@ -956,16 +956,16 @@ func (f *Factory) junkReport(l *junkList) string {
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "The clean-up %s is done.\n\n- Found: %d finding%s; %d proved wrong, %d %s", l.Name, len(l.Findings), plural(len(l.Findings)), wrong, len(stays)-wrong-declined, junkStays(len(stays)-wrong-declined))
+	fmt.Fprintf(&b, "The clean-up %s is done.\n\n- Found: %d finding%s; %d proved wrong, %d %s", l.Name, len(l.Findings), plural2(len(l.Findings), "", "s"), wrong, len(stays)-wrong-declined, junkStays(len(stays)-wrong-declined))
 	if declined > 0 {
 		fmt.Fprintf(&b, ", %d that needed your word %s", declined, plural2(declined, "stays", "stay"))
 	}
 	b.WriteString(".\n")
-	fmt.Fprintf(&b, "- Removed: %d finding%s, merged in %s.\n", len(went), plural(len(went)), cmp.Or(strings.Join(merged, ", "), "no task"))
+	fmt.Fprintf(&b, "- Removed: %d finding%s, merged in %s.\n", len(went), plural2(len(went), "", "s"), cmp.Or(strings.Join(merged, ", "), "no task"))
 	fmt.Fprintf(&b, "- Lines: %d gone, %d added: %d fewer.\n", gone, added, gone-added)
 	fmt.Fprintf(&b, "- Cost of its tasks: $%.2f at list prices.\n", f.junkCost(l))
 	if len(left) > 0 {
-		fmt.Fprintf(&b, "- Left: %d finding%s (%s).\n", len(left), plural(len(left)), strings.Join(left[:min(20, len(left))], ", "))
+		fmt.Fprintf(&b, "- Left: %d finding%s (%s).\n", len(left), plural2(len(left), "", "s"), strings.Join(left[:min(20, len(left))], ", "))
 	} else {
 		b.WriteString("- Left: nothing.\n")
 	}

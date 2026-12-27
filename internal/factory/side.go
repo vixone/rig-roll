@@ -168,12 +168,7 @@ const noGitNote = "Tasks run one at a time: " + noGitWhy
 func (f *Factory) slotsRoles() []*Role { return f.slotsRolesBy(f.mostOf) }
 
 func (f *Factory) slotsRolesBy(most func(*Role) int) []*Role {
-	used := map[string]bool{}
-	if f.def.Blueprint != nil {
-		for _, s := range f.def.Blueprint.Root.Stages {
-			used[s.Worker] = true
-		}
-	}
+	used := f.stageWorkers()
 	var out []*Role
 	for _, r := range f.roles {
 		if r.Kind == "implement" && r.Name != f.def.Foreman && used[r.Name] {

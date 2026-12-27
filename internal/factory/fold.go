@@ -21,12 +21,7 @@ import (
 
 // nearCopies maps each near-copy to its original. Call with f.mu held.
 func (f *Factory) nearCopies() map[string]string {
-	named := map[string]bool{}
-	if f.def.Blueprint != nil {
-		for _, s := range f.def.Blueprint.Root.Stages {
-			named[s.Worker] = true
-		}
-	}
+	named := f.stageWorkers()
 	byKind := map[string][]string{}
 	for n := range named {
 		if w := f.def.Workers[n]; w != nil && n != f.def.Foreman {
@@ -239,7 +234,7 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	f.mu.Lock()
 	delete(f.st.Members, name)
 	delete(f.st.Pins, name)
-	f.st.Order = removeName(f.st.Order, name)
+	f.st.Order = without(f.st.Order, name)
 	if f.st.Folds == nil {
 		f.st.Folds = map[string]string{}
 	}
@@ -271,16 +266,6 @@ func isSeatLog(file, role string) bool {
 	seat := logSeat(file)
 	r, _, ok := splitCopy(seat)
 	return seat == role || ok && r == role
-}
-
-func removeName(list []string, name string) []string {
-	var out []string
-	for _, x := range list {
-		if x != name {
-			out = append(out, x)
-		}
-	}
-	return out
 }
 
 // joinNotes adds near's notes to into's, each marked with where it came

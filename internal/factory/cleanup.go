@@ -49,7 +49,6 @@ type noteClean struct {
 type cleanSeat struct {
 	Role  string `json:"role"`
 	Was   int    `json:"was"`
-	Now   int    `json:"now"`
 	Write bool   `json:"write,omitempty"`
 	Notes []Note `json:"notes"` // the whole new list
 }
@@ -206,7 +205,7 @@ func (f *Factory) planClean(n int, t *LeadTurn, ans retroAnswer) *noteClean {
 	for _, r := range f.roles {
 		var ns []Note
 		_, rerr := store.ReadJSON(f.notesPath(r.Name), &ns)
-		s := cleanSeat{Role: r.Name, Was: len(ns), Now: len(ns)}
+		s := cleanSeat{Role: r.Name, Was: len(ns)}
 		if raw, ok := by[r.Name]; ok {
 			delete(by, r.Name)
 			name := f.memberName(r.Name)
@@ -221,7 +220,7 @@ func (f *Factory) planClean(n int, t *LeadTurn, ans retroAnswer) *noteClean {
 					c.leave("%s: %s", name, strings.Join(stay, "; "))
 				}
 				if out != nil {
-					s.Now, s.Write, s.Notes = len(out), true, out
+					s.Write, s.Notes = true, out
 				}
 			}
 		}
@@ -316,7 +315,7 @@ func (f *Factory) cleanUp() {
 	}
 	cut := func(step string) bool { return cleanCut != nil && cleanCut(step) }
 	// undo leaves a member's notes as they are.
-	undo := func(s *cleanSeat) { s.Now, s.Write, s.Notes = s.Was, false, nil }
+	undo := func(s *cleanSeat) { s.Write, s.Notes = false, nil }
 	fail := func(text string, seats ...*cleanSeat) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -426,7 +425,7 @@ func (f *Factory) cleanFigures(c *noteClean) string {
 	}
 	var parts []string
 	for _, s := range c.Seats {
-		now := fmt.Sprintf("now %d", s.Now)
+		now := fmt.Sprintf("now %d", len(s.Notes))
 		if !s.Write {
 			now = "unchanged"
 		}

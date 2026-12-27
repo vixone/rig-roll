@@ -199,7 +199,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 // members' notes.
 func (f *Factory) retroPrompt(r Retro, at, notes string) string {
 	lanes, moves, tasks := f.flowInputs()
-	end := logTime(at)
+	end := atTime(at)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Retro %d. Look back at how the team worked and propose at most three changes that would help most, each with the figure behind it. The owner answers each on a card; nothing changes without their Yes. In this turn change nothing yourself: no tasks, no settings, no notes. The notes are cleaned up from your answer.\n\n", r.N+1)
 
@@ -212,7 +212,7 @@ func (f *Factory) retroPrompt(r Retro, at, notes string) string {
 	b.WriteString(flowText(f.flowSpent(flowBetween(lanes, since, end, moves, tasks), since, end), true))
 	if r.At != "" {
 		fmt.Fprintf(&b, "\n## The same figures for the period before (%s to %s)\n\n", firstNonEmpty(r.Prev, "the beginning"), r.At)
-		b.WriteString(flowText(f.flowSpent(flowBetween(lanes, retroFrom(r.Prev), logTime(r.At), moves, tasks), retroFrom(r.Prev), logTime(r.At)), false))
+		b.WriteString(flowText(f.flowSpent(flowBetween(lanes, retroFrom(r.Prev), atTime(r.At), moves, tasks), retroFrom(r.Prev), atTime(r.At)), false))
 	}
 
 	b.WriteString("\n## Tasks sent back more than once\n\n")
@@ -255,7 +255,7 @@ func (f *Factory) retroPrompt(r Retro, at, notes string) string {
 // since at itself belongs to the period before (times are whole seconds).
 // "" is the beginning.
 func retroFrom(at string) time.Time {
-	t := logTime(at)
+	t := atTime(at)
 	if t.IsZero() {
 		return t
 	}
@@ -327,7 +327,7 @@ func flowDur(s float64) string {
 func sentBackOften(lanes []teamLane, moves []MoveLine, tasks []flowTask, since, end time.Time) []string {
 	count, clashes, inside := map[string]int{}, map[string]int{}, map[string]bool{}
 	for _, b := range sendBacks(lanes, moves) {
-		t := logTime(b.at)
+		t := atTime(b.at)
 		if t.IsZero() || t.After(end) {
 			continue
 		}
@@ -353,7 +353,7 @@ func sentBackOften(lanes []teamLane, moves []MoveLine, tasks []flowTask, since, 
 		if count[ids[i]] != count[ids[j]] {
 			return count[ids[i]] > count[ids[j]]
 		}
-		return taskLess(ids[i], ids[j])
+		return idNum(ids[i]) < idNum(ids[j])
 	})
 	var out []string
 	for _, id := range ids {

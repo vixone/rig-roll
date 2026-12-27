@@ -14,9 +14,13 @@ import (
 
 // implementStage is the first stage worked by a member with the role
 // implement, or nil. The caller holds f.mu.
-func (f *Factory) implementStage() *ofs.Stage {
+func (f *Factory) implementStage() *ofs.Stage { return f.stageOfKind("implement") }
+
+// stageOfKind is the first stage worked by a member with this role, or nil.
+// The caller holds f.mu.
+func (f *Factory) stageOfKind(kind string) *ofs.Stage {
 	for _, s := range f.def.Blueprint.Root.Stages {
-		if m := f.member(s.Worker); m != nil && m.Kind == "implement" {
+		if m := f.member(s.Worker); m != nil && m.Kind == kind {
 			return s
 		}
 	}

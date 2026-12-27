@@ -362,10 +362,8 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 	if err != nil {
 		return "", errors.New(f.Named(err.Error()))
 	}
-	select {
-	case <-f.closed:
+	if f.isClosed() {
 		return "", errors.New("This team is stopping; design does not run now.")
-	default:
 	}
 	dir, err := f.prepareMocks()
 	if err != nil {

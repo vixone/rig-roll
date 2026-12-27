@@ -1665,7 +1665,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if check != nil {
 			r.Unchecked = false
 		}
-		ev := []string{fmt.Sprintf("%d commit%s on %s", n, plural(n), branch)}
+		ev := []string{fmt.Sprintf("%d commit%s on %s", n, plural2(n, "", "s"), branch)}
 		shown := files
 		if len(shown) > 8 {
 			shown = shown[:8]
@@ -1723,13 +1723,6 @@ const (
 	EndClosed       = "closed"        // closed by the owner or the Lead
 	EndHandedBack   = "handed-back"   // handed to this team: its branch went back (away.go)
 )
-
-func plural(n int) string {
-	if n == 1 {
-		return ""
-	}
-	return "s"
-}
 
 func branchLine(it *Item, f *Factory) string {
 	if f.def.Report {

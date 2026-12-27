@@ -17,7 +17,7 @@ import (
 func (f *Factory) listedHanded(it *Item, l *junkList, said string) {
 	removable, owner, _ := l.sorted()
 	it.Summary = fmt.Sprintf("Listed in the clean-up %s: %d finding%s can be removed, %d %s the owner's word, %d not checked yet. %s",
-		l.Name, len(removable), plural(len(removable)), len(owner), plural2(len(owner), "needs", "need"), len(l.unchecked()), said)
+		l.Name, len(removable), plural2(len(removable), "", "s"), len(owner), plural2(len(owner), "needs", "need"), len(l.unchecked()), said)
 	it.tell(said + "\n\n" + f.junkText(l, true, nil))
 	f.dropPieceBranches(it)
 	f.finish(it, EndListed)

@@ -188,11 +188,6 @@ func (s *Schedule) nextAfter(prev, now time.Time) string {
 
 func utcText(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
-func parsed(at string) time.Time {
-	t, _ := time.Parse(time.RFC3339, at)
-	return t
-}
-
 // words says when the schedule runs.
 func (s *Schedule) words() string {
 	switch s.Kind {
@@ -453,9 +448,9 @@ func (f *Factory) scheduleAnswer(id, answer string) error {
 // runsAlways is when an "all the time" schedule opens its next task, once
 // none is open: the pause after the last one ended, not before it was on.
 func (f *Factory) runsAlways(s *Schedule) time.Time {
-	due := parsed(s.Next)
+	due := atTime(s.Next)
 	if it := f.find(s.Last); it != nil {
-		if end := parsed(it.LaneAt).Add(time.Duration(s.Pause) * time.Minute); end.After(due) {
+		if end := atTime(it.LaneAt).Add(time.Duration(s.Pause) * time.Minute); end.After(due) {
 			return end
 		}
 	}
@@ -474,7 +469,7 @@ func (f *Factory) tickSchedules() {
 		if !s.Enabled {
 			continue
 		}
-		due := parsed(s.Next)
+		due := atTime(s.Next)
 		if s.Kind == AllTheTime {
 			if f.openRun(s.ID) != nil || f.st.Config.spendLimit() == 0 || f.overLimit() {
 				continue
@@ -634,7 +629,7 @@ func ImportSchedules(project string, crons []ofs.Cron) []string {
 	if err := store.WriteJSON(schedulePath(f.dir), f.sched); err != nil {
 		return append(notes, fmt.Sprintf("The folder's schedules could not be saved: %v.", err))
 	}
-	return append(notes, fmt.Sprintf("%d schedule%s came with the folder, switched off. Switch on the ones you want in Settings, Schedules.", n, plural(n)))
+	return append(notes, fmt.Sprintf("%d schedule%s came with the folder, switched off. Switch on the ones you want in Settings, Schedules.", n, plural2(n, "", "s")))
 }
 
 // ExportSchedules writes the project's schedules into the exported folder

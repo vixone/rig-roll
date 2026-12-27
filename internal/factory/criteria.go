@@ -90,7 +90,7 @@ func (f *Factory) checkCriteria(in criteriaArgs) (*Item, []string, error) {
 		return nil, nil, errors.New("Say why the criteria change (reason): the owner reads it in the task's chat.")
 	case it == nil || it.Kind != "conversation":
 		return nil, nil, f.noItem("task", in.ID)
-	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
+	case it.ended():
 		return nil, nil, fmt.Errorf("%s has ended, so what counts as done cannot change.", in.ID)
 	case len(it.Run.Criteria) == 0:
 		return nil, nil, fmt.Errorf("%s has no criteria yet: they are written when it starts. Until then you can change its request.", in.ID)
@@ -135,10 +135,7 @@ func (f *Factory) applyCriteria(it *Item, next []string, reason string) string {
 			nums = append(nums, strconv.Itoa(i+1))
 		}
 	}
-	which := "criterion " + nums[0]
-	if n := len(nums); n > 1 {
-		which = "criteria " + strings.Join(nums[:n-1], ", ") + " and " + nums[n-1]
-	}
+	which := plural2(len(nums), "criterion ", "criteria ") + joinAnd(nums)
 	assumptions := f.assumptions(it.ID)
 	// New slices: copies of the item share the old ones.
 	r.Changes = append(slices.Clip(r.Changes), CriteriaChange{At: now(), Reason: reason, Old: old})

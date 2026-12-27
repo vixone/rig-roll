@@ -70,14 +70,7 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 
 // reviewStage is the first stage worked by a member with the role review,
 // or nil. The caller holds f.mu.
-func (f *Factory) reviewStage() *ofs.Stage {
-	for _, s := range f.def.Blueprint.Root.Stages {
-		if m := f.member(s.Worker); m != nil && m.Kind == "review" {
-			return s
-		}
-	}
-	return nil
-}
+func (f *Factory) reviewStage() *ofs.Stage { return f.stageOfKind("review") }
 
 // afterResolved sends a resolved conflict to the Reviewer, or straight to
 // the merge card when no one reviews. The check runs again before either.

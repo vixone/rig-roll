@@ -201,9 +201,9 @@ func (f *Factory) spendBetween(since, at time.Time) (spend float64, ok bool) {
 // flowSpent puts the team's real spend in a flow window's figures.
 func (f *Factory) flowSpent(p FlowPage, since, at time.Time) FlowPage {
 	if spend, ok := f.spendBetween(since, at); ok {
-		p.Spend, p.PerMerged = round2(spend), 0
+		p.Spend, p.PerMerged = cents(spend), 0
 		if p.Merged > 0 {
-			p.PerMerged = round2(spend / float64(p.Merged))
+			p.PerMerged = cents(spend / float64(p.Merged))
 		}
 	}
 	return p

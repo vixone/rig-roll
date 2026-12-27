@@ -45,3 +45,19 @@ func hasAll(text string, want []string) bool {
 	text = strings.ToLower(text)
 	return !slices.ContainsFunc(want, func(w string) bool { return !strings.Contains(text, w) })
 }
+
+// ended says whether the task is over: no criteria or edit reaches it now.
+func (it *Item) ended() bool {
+	return it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed"
+}
+
+// stageWorkers are the members the blueprint's stages name. Needs f.mu held.
+func (f *Factory) stageWorkers() map[string]bool {
+	named := map[string]bool{}
+	if f.def.Blueprint != nil {
+		for _, s := range f.def.Blueprint.Root.Stages {
+			named[s.Worker] = true
+		}
+	}
+	return named
+}

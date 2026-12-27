@@ -226,7 +226,7 @@ func (f *Factory) canEdit(id string) (started bool, err error) {
 	switch {
 	case it == nil || it.Kind != "conversation":
 		return false, f.noItem("task", id)
-	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
+	case it.ended():
 		return false, fmt.Errorf("%s is finished, so it cannot be edited.", id)
 	case inBacklog(it):
 		return false, nil

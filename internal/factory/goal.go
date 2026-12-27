@@ -473,10 +473,10 @@ func planQuestion(it *Item) string {
 	if g.Cap == 0 {
 		cap = "no spending cap"
 	}
-	return fmt.Sprintf("Start the %s of %s with up to %d worker%s and %s?", pieceCount(len(g.Pieces)), it.ID, g.Workers, plural(g.Workers), cap)
+	return fmt.Sprintf("Start the %s of %s with up to %d worker%s and %s?", pieceCount(len(g.Pieces)), it.ID, g.Workers, plural2(g.Workers, "", "s"), cap)
 }
 
-func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural(n)) }
+func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural2(n, "", "s")) }
 
 // Dollars writes a sum of money as people read it: $6 or $6.50.
 func Dollars(v float64) string {
@@ -683,7 +683,7 @@ func (f *Factory) goalFull(it *Item) string {
 }
 
 func goalWait(g *Item) string {
-	return fmt.Sprintf("Waits: %s has its %d worker%s at work.", g.ID, g.Goal.Workers, plural(g.Goal.Workers))
+	return fmt.Sprintf("Waits: %s has its %d worker%s at work.", g.ID, g.Goal.Workers, plural2(g.Goal.Workers, "", "s"))
 }
 
 // goalStep waits for a goal's pieces. Then a goal with a branch goes to its
@@ -762,7 +762,7 @@ func (f *Factory) stopPieces(goal, who string) {
 func (f *Factory) resumePieces(goal *Item) {
 	for _, x := range f.piecesWhere(goal, func(x *Item) bool { return x.Lane == LaneStopped && x.Ended == EndStopped }) {
 		if started(x) {
-			x.Run.Notes = append(x.Run.Notes, "This task was stopped earlier and has now been continued. Go on from where the work stopped; what was done before is on the branch.")
+			x.Run.Notes = append(x.Run.Notes, continuedNote)
 		}
 		f.carryOn(x)
 		f.saveItem(x)
