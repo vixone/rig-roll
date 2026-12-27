@@ -3,7 +3,6 @@ package web
 import (
 	"os"
 	"regexp"
-	"strings"
 	"testing"
 )
 
@@ -67,12 +66,14 @@ console.log(/overflow-wrap: anywhere/.test(style(act)), card.props.class.split('
 // title too.
 func TestALongTitleWrapsInTheStripAndTheHeader(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{
-		"h('span', { class: 'wait-question', title: w.question, style: 'min-width: 0; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden' }, w.question)",
-		"h('h1', { id: 'item-title', style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.28; overflow-wrap: anywhere; text-wrap: pretty' }, it.title)",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %s", want)
-		}
+	js := paneStubs + wrapJS + paneJS(t, src) + fn(t, src, "homeWaits") + `
+const wraps = (n) => /overflow-wrap: anywhere/.test(style(n));
+const line = find(homeWaits([{ item: 'T-1', factory: 'a', factoryName: 'A', kind: 'Merge', question: long }]), (n) => n.props.class === 'wait-question');
+S.items['T-1'] = { id: 'T-1', kind: 'conversation', member: 'lead', title: long, state: 'open', run: { step: 'start' }, blocks: [] };
+const title = find(centrePane(LEAD, { color: '' }), (n) => n.props.id === 'item-title');
+console.log(wraps(line), text(line) === long, wraps(title), text(title) === long);
+`
+	if got := node(t, js); got != "true true true true" {
+		t.Errorf("got %q", got)
 	}
 }
