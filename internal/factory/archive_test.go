@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -120,7 +121,7 @@ func TestI1I2I3DoneTasksGoToTheArchiveAfter30Days(t *testing.T) {
 	}
 	went := tidy(t, f)
 	for _, m := range moves {
-		if !contains(went, m) {
+		if !slices.Contains(went, m) {
 			t.Fatalf("%s did not go: %v", m, went)
 		}
 	}

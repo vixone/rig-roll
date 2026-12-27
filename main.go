@@ -310,7 +310,7 @@ func parseServe(name string, args []string) (*serveFlags, error) {
 	}
 	for _, m := range []string{sf.model, sf.strong, sf.review} {
 		if m != "" && !strings.Contains(m, "/") {
-			return nil, fmt.Errorf("Give each model as provider/id, for example anthropic/claude-haiku-4-5.")
+			return nil, errors.New("Give each model as provider/id, for example anthropic/claude-haiku-4-5.")
 		}
 	}
 	return sf, nil
@@ -440,8 +440,7 @@ func templates() (map[string]fs.FS, []string) {
 // the terminal and does not stop rig-roll.
 func tiersFor(strong, review string) (map[string]string, error) {
 	tiers, err := hub.SaveTiers(strong, review)
-	var damaged *hub.DamagedSettings
-	if errors.As(err, &damaged) {
+	if damaged, ok := errors.AsType[*hub.DamagedSettings](err); ok {
 		fmt.Fprintln(os.Stderr, "rig-roll:", damaged)
 		return tiers, nil
 	}

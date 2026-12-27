@@ -439,8 +439,7 @@ func TestMergeUntrackedInTheWay(t *testing.T) {
 	if !strings.Contains(err.Error(), "untracked") {
 		t.Errorf("error does not mention untracked files: %v", err)
 	}
-	var ce *ConflictError
-	if errors.As(err, &ce) {
+	if _, ok := errors.AsType[*ConflictError](err); ok {
 		t.Errorf("an untracked file in the way counted as a conflict: %v", err)
 	}
 	assertUnchanged(t, project, head, want)

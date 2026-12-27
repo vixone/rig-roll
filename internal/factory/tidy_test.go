@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -93,7 +94,7 @@ func tidyLog(t *testing.T, f *Factory) []TidyLine {
 	var out []TidyLine
 	for _, p := range files {
 		b, _ := os.ReadFile(p)
-		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
 			var l TidyLine
 			if err := json.Unmarshal([]byte(line), &l); err != nil {
 				t.Fatalf("%q: %v", line, err)
@@ -297,7 +298,7 @@ func TestI5HandOversStayWithTheirTaskAndGoWithoutOne(t *testing.T) {
 	}
 	lost := put(t, f, "conversations/T-52/brief.md", "a", 0)
 	got := tidy(t, f)
-	if !contains(got, "conversations/T-52") {
+	if !slices.Contains(got, "conversations/T-52") {
 		t.Fatalf("went: %v", got)
 	}
 	gone(t, filepath.Dir(lost))
@@ -753,7 +754,7 @@ func TestI13I14TheLeadsTurnsAndTheirPicturesGo(t *testing.T) {
 	one, two, three := put(t, f, "lead-mail/L-1.json", "[]", 0), put(t, f, "lead-mail/L-2.json", "[]", 0), put(t, f, "lead-mail/L-3.json", "[]", 0)
 	other := put(t, f, "lead-mail/notes.json", "[]", 0)
 	got := tidy(t, f)
-	if !contains(got, "the Lead's waiting turn L-1") || !contains(got, "lead-mail/L-3.json") {
+	if !slices.Contains(got, "the Lead's waiting turn L-1") || !slices.Contains(got, "lead-mail/L-3.json") {
 		t.Fatalf("went: %v", got)
 	}
 	gone(t, one)

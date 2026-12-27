@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -189,12 +190,7 @@ func (f *Factory) prepareMocks() (string, error) {
 
 // inGitDir says whether path lies inside a .git folder.
 func inGitDir(path string) bool {
-	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(path)), "/") {
-		if part == ".git" {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(strings.Split(filepath.ToSlash(filepath.Clean(path)), "/"), ".git")
 }
 
 // mockFiles are the kinds of file design writes.
@@ -207,7 +203,7 @@ func mockPath(name string) (string, error) {
 	if name == "" || strings.HasPrefix(name, "/") || strings.HasPrefix(name, "~") || filepath.IsAbs(name) || strings.Contains(name, "\\") {
 		return "", bad
 	}
-	for _, part := range strings.Split(name, "/") {
+	for part := range strings.SplitSeq(name, "/") {
 		if part == "" || part == "." || part == ".." || strings.HasPrefix(part, ".") {
 			return "", bad
 		}
@@ -255,10 +251,8 @@ func plainArg(a string) error {
 	if strings.HasPrefix(a, "/") || strings.HasPrefix(a, "~") || strings.HasPrefix(a, "\\") || filepath.IsAbs(a) {
 		return errors.New("Give paths relative to the mocks folder, such as index.html.")
 	}
-	for _, part := range strings.Split(strings.ReplaceAll(a, "\\", "/"), "/") {
-		if part == ".." {
-			return errors.New("Give paths inside the mocks folder, without ..")
-		}
+	if slices.Contains(strings.Split(strings.ReplaceAll(a, "\\", "/"), "/"), "..") {
+		return errors.New("Give paths inside the mocks folder, without ..")
 	}
 	return nil
 }
@@ -272,7 +266,7 @@ func insideMocks(dir, rel string) error {
 		return bad
 	}
 	p := dir
-	for _, part := range strings.Split(rel, "/") {
+	for part := range strings.SplitSeq(rel, "/") {
 		if part == "" || part == "." {
 			continue
 		}
@@ -566,7 +560,7 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 			http.Error(w, "Only reading.", http.StatusMethodNotAllowed)
 			return
 		}
-		for _, part := range strings.Split(r.URL.Path, "/") {
+		for part := range strings.SplitSeq(r.URL.Path, "/") {
 			if strings.HasPrefix(part, ".") {
 				http.NotFound(w, r)
 				return

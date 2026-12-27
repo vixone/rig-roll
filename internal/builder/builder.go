@@ -366,7 +366,7 @@ func (b *Builder) Close() {
 }
 
 func firstLine(prompt string) string {
-	for _, l := range strings.Split(prompt, "\n") {
+	for l := range strings.SplitSeq(prompt, "\n") {
 		l = strings.TrimSpace(l)
 		if l != "" && !strings.HasPrefix(l, "#") {
 			return factory.ClipRunes(l, 160)

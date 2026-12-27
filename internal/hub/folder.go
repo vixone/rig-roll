@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -59,14 +60,14 @@ func makeFolder(project string) (note string, undo func(), err error) {
 		if ours {
 			removeOwn(project)
 		}
-		for i := len(made) - 1; i >= 0; i-- {
-			os.Remove(made[i]) // only an empty folder goes
+		for _, m := range slices.Backward(made) {
+			os.Remove(m) // only an empty folder goes
 		}
 	}
-	for i := len(missing) - 1; i >= 0; i-- {
-		err := os.Mkdir(missing[i], 0o755)
+	for _, m := range slices.Backward(missing) {
+		err := os.Mkdir(m, 0o755)
 		if errors.Is(err, fs.ErrExist) {
-			if st, serr := os.Stat(missing[i]); serr == nil && st.IsDir() {
+			if st, serr := os.Stat(m); serr == nil && st.IsDir() {
 				continue
 			}
 		}
@@ -74,8 +75,8 @@ func makeFolder(project string) (note string, undo func(), err error) {
 			undo()
 			return "", nil, fmt.Errorf("The folder %s could not be made: %v", project, err)
 		}
-		made = append(made, missing[i])
-		ours = missing[i] == project
+		made = append(made, m)
+		ours = m == project
 	}
 	if !ours {
 		return "", undo, nil
@@ -113,8 +114,6 @@ func (h *Hub) forget(id string) error {
 	defer h.mu.Unlock()
 	delete(h.factories, id)
 	delete(h.broken, id)
-	if i := h.entryLocked(id); i >= 0 {
-		h.reg = append(h.reg[:i:i], h.reg[i+1:]...)
-	}
+	h.reg = slices.DeleteFunc(slices.Clone(h.reg), func(e Entry) bool { return e.ID == id })
 	return store.WriteJSON(h.registryPath(), h.reg)
 }

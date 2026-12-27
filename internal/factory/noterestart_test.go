@@ -196,7 +196,7 @@ func TestOtherPromptChangesApplyAsBefore(t *testing.T) {
 	}
 	n.after("a tool", "builder", true, patch(MemberPatch{ToolsOff: &[]string{"bash"}}))
 	n.after("a skill", "builder", true, patch(MemberPatch{ToolsOff: &[]string{"bash", "skill:tidy"}}))
-	n.after("auto mode", "builder", false, func() error { return n.PatchConfig(ConfigPatch{Auto: ptr(true)}) })
+	n.after("auto mode", "builder", false, func() error { return n.PatchConfig(ConfigPatch{Auto: new(true)}) })
 	if p := n.after("the next start", "builder", true, patch(MemberPatch{ToolsOff: &[]string{}})); !strings.Contains(p, "Auto mode is on") {
 		t.Fatal("auto mode is not in the prompt after the next start")
 	}

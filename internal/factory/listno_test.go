@@ -15,9 +15,7 @@ func TestEveryItemEventHasTheNextListNumber(t *testing.T) {
 	f, _, _, _, opened := agedTeam(t)
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range 20 {
 				f.mu.Lock()
 				f.saveItem(f.items[opened])
@@ -25,7 +23,7 @@ func TestEveryItemEventHasTheNextListNumber(t *testing.T) {
 				f.emit(Event{Kind: "item"})
 				f.emit(Event{Kind: "member"})
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	at(t, time.Now().Add(days(32)))

@@ -1,9 +1,11 @@
 package factory
 
 import (
+	"cmp"
+	"maps"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -131,9 +133,7 @@ func (f *Factory) owners() func(id string) (seat, task string, n int) {
 	}
 	f.mu.Unlock()
 	// The longest name first: "qa-lead" before "qa".
-	sort.Slice(seats, func(i, j int) bool {
-		return len(seats[i]) > len(seats[j]) || len(seats[i]) == len(seats[j]) && seats[i] < seats[j]
-	})
+	slices.SortFunc(seats, func(a, b string) int { return cmp.Or(cmp.Compare(len(b), len(a)), cmp.Compare(a, b)) })
 	return func(id string) (string, string, int) {
 		rest, ok := strings.CutPrefix(id, f.ID+"-")
 		if !ok {
@@ -333,17 +333,15 @@ func (f *Factory) Analytics(period, day string) AnalyticsPage {
 	for id, c := range tasks {
 		p.Tasks = append(p.Tasks, UsageTask{id, titles[id], c, back[id]})
 	}
-	sort.Slice(p.Tasks, func(i, j int) bool {
-		a, b := p.Tasks[i], p.Tasks[j]
-		return a.Spend > b.Spend || a.Spend == b.Spend && idNum(a.ID) < idNum(b.ID)
+	slices.SortFunc(p.Tasks, func(a, b UsageTask) int {
+		return cmp.Or(cmp.Compare(b.Spend, a.Spend), cmp.Compare(idNum(a.ID), idNum(b.ID)))
 	})
 	p.Tasks = p.Tasks[:min(10, len(p.Tasks))]
 	for _, t := range tools {
 		p.Tools = append(p.Tools, *t)
 	}
-	sort.Slice(p.Tools, func(i, j int) bool {
-		a, b := p.Tools[i], p.Tools[j]
-		return a.Calls > b.Calls || a.Calls == b.Calls && a.Name < b.Name
+	slices.SortFunc(p.Tools, func(a, b UsageTool) int {
+		return cmp.Or(cmp.Compare(b.Calls, a.Calls), cmp.Compare(a.Name, b.Name))
 	})
 
 	lanes, moves, list := f.flowInputs()
@@ -384,7 +382,7 @@ func fillBars(bars map[int64]map[string]float64, hourly bool, since time.Time) [
 		out = append(out, b)
 	}
 	if hourly {
-		for h := 0; h < 24; h++ {
+		for h := range 24 {
 			put(time.Date(since.Year(), since.Month(), since.Day(), h, 0, 0, 0, time.Local))
 		}
 		return out
@@ -392,14 +390,8 @@ func fillBars(bars map[int64]map[string]float64, hourly bool, since time.Time) [
 	if len(bars) == 0 {
 		return out
 	}
-	var first, last int64
-	for k := range bars {
-		if first == 0 || k < first {
-			first = k
-		}
-		last = max(last, k)
-	}
-	for t := time.UnixMilli(first); t.UnixMilli() <= last; t = t.AddDate(0, 0, 1) {
+	spent := slices.Sorted(maps.Keys(bars))
+	for t := time.UnixMilli(spent[0]); t.UnixMilli() <= spent[len(spent)-1]; t = t.AddDate(0, 0, 1) {
 		put(t)
 	}
 	return out
@@ -429,7 +421,7 @@ func (f *Factory) UsageConvs(seat string) []UsageConv {
 		}
 		out = append(out, c)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].To > out[j].To || out[i].To == out[j].To && out[i].ID > out[j].ID })
+	slices.SortFunc(out, func(a, b UsageConv) int { return cmp.Or(cmp.Compare(b.To, a.To), cmp.Compare(b.ID, a.ID)) })
 	return out
 }
 

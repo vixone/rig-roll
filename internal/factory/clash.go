@@ -1,8 +1,9 @@
 package factory
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,7 +52,7 @@ func overlap(a, b []string) []string {
 			delete(in, x)
 		}
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 
@@ -64,7 +65,7 @@ func (f *Factory) otherOpen(it *Item) []*Item {
 			out = append(out, x)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return idNum(out[i].ID) < idNum(out[j].ID) })
+	slices.SortFunc(out, func(a, b *Item) int { return cmp.Compare(idNum(a.ID), idNum(b.ID)) })
 	return out
 }
 
@@ -116,7 +117,7 @@ func (f *Factory) clashWarning(it *Item) {
 		f.st.Clashes[clashKey(it.ID, x.ID)] = mergeFiles(f.st.Clashes[clashKey(it.ID, x.ID)], fresh)
 		changed = true
 		text := fmt.Sprintf("%s and %s both change %s. The one merged second gets the other's changes merged in before its review or its merge card, and any conflict goes back to its Builder.", it.ID, x.ID, fileList(fresh))
-		if hasBlockText(it, text) {
+		if slices.ContainsFunc(it.Blocks, func(b Block) bool { return b.Who == "rig-roll" && b.Text == text }) {
 			continue
 		}
 		it.tell(text)
@@ -166,18 +167,9 @@ func newFiles(both, told []string) []string {
 
 // mergeFiles is a and b together, sorted.
 func mergeFiles(a, b []string) []string {
-	out := append(append([]string(nil), a...), b...)
-	sort.Strings(out)
+	out := slices.Concat(a, b)
+	slices.Sort(out)
 	return out
-}
-
-func hasBlockText(it *Item, text string) bool {
-	for _, b := range it.Blocks {
-		if b.Who == "rig-roll" && b.Text == text {
-			return true
-		}
-	}
-	return false
 }
 
 // syncBase merges the branch the task merges into into the task's branch
@@ -349,7 +341,7 @@ func (r *Run) keepNotes() {
 		return
 	}
 	for _, n := range r.Notes {
-		if n != interrupted && !contains(c.Notes, n) {
+		if n != interrupted && !slices.Contains(c.Notes, n) {
 			c.Notes = append(c.Notes, n)
 		}
 	}

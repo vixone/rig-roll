@@ -1,9 +1,10 @@
 package factory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -145,7 +146,7 @@ func (f *Factory) openCards() []openCard {
 			}
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return idNum(out[i].d.ID) < idNum(out[j].d.ID) })
+	slices.SortFunc(out, func(a, b openCard) int { return cmp.Compare(idNum(a.d.ID), idNum(b.d.ID)) })
 	return out
 }
 

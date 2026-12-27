@@ -91,7 +91,7 @@ func parseCriteria(text string) (criteria []string, before string) {
 	at := all[len(all)-1]
 	before = strings.TrimSpace(text[:at[0]])
 	rest := text[at[1]:]
-	for _, line := range strings.Split(strings.ReplaceAll(rest, "\r\n", "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.ReplaceAll(rest, "\r\n", "\n"), "\n") {
 		if sizeRow.MatchString(line) {
 			break
 		}
@@ -129,7 +129,7 @@ func (f *Factory) standingCriteria() []string {
 		return nil
 	}
 	var out []string
-	for _, line := range strings.Split(ParseSections(w.Prompt)["done"], "\n") {
+	for line := range strings.SplitSeq(ParseSections(w.Prompt)["done"], "\n") {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "- Always:"); ok && strings.TrimSpace(rest) != "" {
 			out = append(out, strings.TrimSpace(rest))
 		}

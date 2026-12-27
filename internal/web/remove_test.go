@@ -137,7 +137,7 @@ func TestTheRemoveWindowsWords(t *testing.T) {
   console.log('LINK ' + viewRemove());
 })();`)
 	line := map[string]string{}
-	for _, l := range strings.Split(out, "\n") {
+	for l := range strings.SplitSeq(out, "\n") {
 		k, v, _ := strings.Cut(l, " ")
 		line[k] = v
 	}

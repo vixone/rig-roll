@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,7 +61,7 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 			model, line = &on, id
 		}
 	}
-	if p.Thinking != nil && !contains(thinkingLevels, *p.Thinking) {
+	if p.Thinking != nil && !slices.Contains(thinkingLevels, *p.Thinking) {
 		return fmt.Errorf("Thinking is one of %s.", strings.Join(thinkingLevels, ", "))
 	}
 	if p.HandoverAt != nil && *p.HandoverAt < 0 {
@@ -129,8 +130,7 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	}
 	f.mu.Lock()
 	if p.HandoverAt != nil {
-		v := *p.HandoverAt
-		ms.HandoverAt = &v
+		ms.HandoverAt = new(*p.HandoverAt)
 	}
 	if p.DisplayName != nil {
 		ms.DisplayName = strings.TrimSpace(*p.DisplayName)
@@ -322,24 +322,19 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		f.st.Config.PageFiles = &pages
 	}
 	if p.TeamCap != nil {
-		v := *p.TeamCap
-		f.st.Config.TeamCap = &v
+		f.st.Config.TeamCap = new(*p.TeamCap)
 	}
 	if p.IdleMinutes != nil {
-		v := *p.IdleMinutes * 60
-		f.st.Config.IdleSeconds = &v
+		f.st.Config.IdleSeconds = new(*p.IdleMinutes * 60)
 	}
 	if p.SlowAtPercent != nil {
-		v := *p.SlowAtPercent
-		f.st.Config.SlowAtPercent = &v
+		f.st.Config.SlowAtPercent = new(*p.SlowAtPercent)
 	}
 	if p.PauseAtPercent != nil {
-		v := *p.PauseAtPercent
-		f.st.Config.PauseAtPercent = &v
+		f.st.Config.PauseAtPercent = new(*p.PauseAtPercent)
 	}
 	if p.RetroEvery != nil {
-		v := *p.RetroEvery
-		f.st.Config.RetroEvery = &v
+		f.st.Config.RetroEvery = new(*p.RetroEvery)
 	}
 	if atOnceGiven {
 		f.st.Config.TasksAtOnce = atOnce
@@ -348,8 +343,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		f.st.Config.Check = strings.TrimSpace(*p.Check)
 	}
 	if p.SpendLimit != nil {
-		v := *p.SpendLimit
-		f.st.Config.SpendLimit = &v
+		f.st.Config.SpendLimit = new(*p.SpendLimit)
 		f.st.Config.StoppedOn = ""
 	}
 	if p.Auto != nil {
@@ -445,14 +439,10 @@ func (f *Factory) Config() Config {
 		c.IdleSeconds = &x
 	}
 	c.LeadFree = make(map[string]bool, len(f.st.Config.LeadFree))
-	for k, v := range f.st.Config.LeadFree {
-		c.LeadFree[k] = v
-	}
+	maps.Copy(c.LeadFree, f.st.Config.LeadFree)
 	c.ModelFallbacks = append([]ModelFallback(nil), f.st.Config.ModelFallbacks...)
 	c.Raised = make(map[string]float64, len(f.st.Config.Raised))
-	for k, v := range f.st.Config.Raised {
-		c.Raised[k] = v
-	}
+	maps.Copy(c.Raised, f.st.Config.Raised)
 	return c
 }
 
@@ -524,12 +514,13 @@ func (f *Factory) AddStage(after, name, worker, prompt string) error {
 		return errors.New("The blueprint has no stages to add to.")
 	}
 	var prev *yaml.Node
+	at := 0 // where the new stage goes: right after the one it follows
 	for i := 0; i+1 < len(stages.Content); i += 2 {
 		switch stages.Content[i].Value {
 		case name:
 			return fmt.Errorf("There is already a stage called %q.", name)
 		case after:
-			prev = stages.Content[i+1]
+			prev, at = stages.Content[i+1], i+2
 		}
 	}
 	if prev == nil {
@@ -544,14 +535,7 @@ func (f *Factory) AddStage(after, name, worker, prompt string) error {
 	var k, v yaml.Node
 	k.SetString(name)
 	v.Encode(map[string]string{"worker": worker, "prompt": prompt, "to": next})
-	// The new stage goes right after the one it follows.
-	for i := 0; i+1 < len(stages.Content); i += 2 {
-		if stages.Content[i].Value == after {
-			rest := append([]*yaml.Node{&k, &v}, stages.Content[i+2:]...)
-			stages.Content = append(stages.Content[:i+2], rest...)
-			break
-		}
-	}
+	stages.Content = slices.Insert(stages.Content, at, &k, &v)
 	data, err := yaml.Marshal(&doc)
 	if err != nil {
 		return err
@@ -591,11 +575,7 @@ func (f *Factory) SetOrder(names []string) error {
 	}
 	lead := f.def.Foreman
 	f.mu.Unlock()
-	want := append([]string{}, have...)
-	got := append([]string{}, names...)
-	sort.Strings(want)
-	sort.Strings(got)
-	if strings.Join(want, "\x00") != strings.Join(got, "\x00") {
+	if !slices.Equal(slices.Sorted(slices.Values(have)), slices.Sorted(slices.Values(names))) {
 		return fmt.Errorf("The order must name every member once: %s.", strings.Join(have, ", "))
 	}
 	if len(names) == 0 || names[0] != lead {
@@ -629,7 +609,7 @@ func (f *Factory) readLevels(ctx context.Context, m *Member, proc *pirun.Proc) {
 	}
 	f.mu.Lock()
 	m.levels = lv.Levels
-	if ms := m.state(); st.ThinkingLevel != "" && contains(thinkingLevels, st.ThinkingLevel) && ms.Thinking != st.ThinkingLevel {
+	if ms := m.state(); st.ThinkingLevel != "" && slices.Contains(thinkingLevels, st.ThinkingLevel) && ms.Thinking != st.ThinkingLevel {
 		ms.Thinking = st.ThinkingLevel
 		f.saveState()
 	}

@@ -93,8 +93,8 @@ func TestWhenTheLeadIsAskedAboutTheBacklog(t *testing.T) {
 		want int
 	}{
 		{"idle", func(f *Factory) {}, 1},
-		{"auto off", func(f *Factory) { f.PatchConfig(ConfigPatch{Auto: ptr(false)}) }, 0},
-		{"over the limit", func(f *Factory) { f.PatchConfig(ConfigPatch{SpendLimit: ptr(1.0)}); f.AddSpend(2) }, 0},
+		{"auto off", func(f *Factory) { f.PatchConfig(ConfigPatch{Auto: new(false)}) }, 0},
+		{"over the limit", func(f *Factory) { f.PatchConfig(ConfigPatch{SpendLimit: new(1.0)}); f.AddSpend(2) }, 0},
 		{"one in Waiting", func(f *Factory) { newTask(f, "Now") }, 0},
 		{"one blocked", func(f *Factory) {
 			id := newTask(f, "Now")
@@ -354,7 +354,7 @@ func TestAFailedTurnAboutTheBacklogComesAgainLater(t *testing.T) {
 	}
 	f := idleTeam(t)
 	id := later(t, f, "lead", "One", "Do one.")
-	endBacklog(t, f, leadResult{reply: "T-1: start"}, func() { f.PatchConfig(ConfigPatch{Auto: ptr(false)}) })
+	endBacklog(t, f, leadResult{reply: "T-1: start"}, func() { f.PatchConfig(ConfigPatch{Auto: new(false)}) })
 	if it := item(t, f, id); it.Lane != LaneBacklog || it.Kept != nil {
 		t.Fatalf("auto off: %s %+v", it.Lane, it.Kept)
 	}
@@ -426,7 +426,7 @@ func TestANightWithTasksInTheBacklog(t *testing.T) {
 	later(t, f, "lead", "Two", "Do two.")
 	later(t, f, "lead", "Three", "Do three.")
 	later(t, f, "owner", "Four", "Do four.")
-	f.PatchConfig(ConfigPatch{Check: ptr("true")})
+	f.PatchConfig(ConfigPatch{Check: new("true")})
 	f.Say("lead", "Last of the day", "")
 	setAuto(t, f, true)
 	waitFor(t, "the night's work merged", func() bool {

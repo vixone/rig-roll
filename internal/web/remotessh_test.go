@@ -58,7 +58,7 @@ func fakeSSH(dir string, args []string) int {
 		return say("me@lab: Permission denied (publickey).")
 	}
 	known := ""
-	for _, f := range strings.Split(files, `" "`) {
+	for f := range strings.SplitSeq(files, `" "`) {
 		b, _ := os.ReadFile(strings.Trim(f, `"`))
 		known += string(b)
 	}
@@ -363,7 +363,7 @@ func TestAnotherFingerprintLaterIsRefused(t *testing.T) {
 	if code, got := again.ask("PATCH", "/api/servers/lab", map[string]any{"name": "Lab"}); code != 400 || got.Fingerprint != "" || !strings.Contains(got.Error, "does not connect") {
 		t.Error(code, got)
 	}
-	for _, line := range strings.Split(strings.TrimPrefix(far.asked(), sent), "\n") {
+	for line := range strings.SplitSeq(strings.TrimPrefix(far.asked(), sent), "\n") {
 		if strings.Contains(line, "accept-new") {
 			t.Error("asked for a fingerprint:", line)
 		}

@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -684,14 +685,9 @@ func (f *Factory) changedPieces(g *Goal, c GoalChange) ([]Piece, map[string]bool
 		}
 		changed[key] = true
 		p := &next[i]
-		for _, v := range []struct {
-			to   *string
-			from string
-		}{{&p.Title, ch.Title}, {&p.What, ch.What}, {&p.Done, ch.Done}} {
-			if from := strings.TrimSpace(v.from); from != "" {
-				*v.to = from
-			}
-		}
+		p.Title = cmp.Or(strings.TrimSpace(ch.Title), p.Title)
+		p.What = cmp.Or(strings.TrimSpace(ch.What), p.What)
+		p.Done = cmp.Or(strings.TrimSpace(ch.Done), p.Done)
 		if len(ch.Files) > 0 {
 			if p.Files, err = cleanFiles(key, ch.Files); err != nil {
 				return nil, nil, err

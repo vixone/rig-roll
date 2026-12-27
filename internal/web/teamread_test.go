@@ -24,7 +24,7 @@ func seededTeam(t *testing.T) *leadEnv {
 	}
 	for _, m := range f.Members() {
 		var tools []factory.ToolInfo
-		for i := 0; i < 30; i++ {
+		for i := range 30 {
 			tools = append(tools, factory.ToolInfo{Name: fmt.Sprintf("tool_%02d", i), Active: true, Source: "extension",
 				Description: strings.Repeat("What the tool does, in plain words. ", 10),
 				Parameters:  `{"type":"object","properties":{"action":{"type":"string","description":"` + strings.Repeat("one of a few verbs ", 20) + `"}}}`})
@@ -35,7 +35,7 @@ func seededTeam(t *testing.T) *leadEnv {
 		e.lead("team_task", map[string]any{"action": "create", "title": fmt.Sprintf("Task number %d", i),
 			"text": strings.Repeat(fmt.Sprintf("Task %d asks for a change to the page. ", i), 8), "reason": "seeding"})
 	}
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		e.lead("team_seat", map[string]any{"action": "bounds", "member": "reviewer", "lowest": 1, "highest": 2 + i%2,
 			"reason": fmt.Sprintf("seeding the Scaling log, line %d", i)})
 	}

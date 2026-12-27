@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -43,7 +44,7 @@ func shut(ch chan struct{}) {
 }
 
 func (s *Server) restartLimit() time.Duration {
-	return orElse(s.RestartLimit, restartLimit)
+	return cmp.Or(s.RestartLimit, restartLimit)
 }
 
 // build starts the build and keeps who asked for it.

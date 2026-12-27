@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func TestPlanLimitsAreOneForAllTeams(t *testing.T) {
 	p.AnthropicURL, p.CodexURL = srv.URL, srv.URL
 	reset := time.Now().Add(time.Hour).Unix()
 	one.call("analyst", "limit_seen", map[string]any{"provider": "anthropic", "model": "claude-opus-5-5", "status": 200, "headers": map[string]string{
-		"anthropic-ratelimit-unified-5h-utilization": "0.26", "anthropic-ratelimit-unified-5h-reset": strconvI(reset),
+		"anthropic-ratelimit-unified-5h-utilization": "0.26", "anthropic-ratelimit-unified-5h-reset": strconv.FormatInt(reset, 10),
 		"anthropic-ratelimit-unified-7d-utilization": "0.56", "anthropic-ratelimit-unified-representative-claim": "secret-header"}})
 	got := two.lead("team_read", map[string]any{"what": "money"})
 	for _, w := range []string{`"spentToday"`, `"label":"5-hour"`, `"percent":26`, `"percent":56`, `"kind":"plan"`} {
@@ -85,5 +86,3 @@ func TestPlanLimitsAreOneForAllTeams(t *testing.T) {
 		t.Errorf("another origin: %d", resp.StatusCode)
 	}
 }
-
-func strconvI(n int64) string { b, _ := json.Marshal(n); return string(b) }

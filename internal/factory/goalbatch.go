@@ -277,8 +277,7 @@ func (f *Factory) piecesChecked(goal *Item, r *CheckResult, c *worktree.Candidat
 		}
 		// A marked piece landed during the check and clashes with what
 		// passed: the next trial copy finds which.
-		var ce *worktree.ConflictError
-		if errors.As(err, &ce) {
+		if _, ok := errors.AsType[*worktree.ConflictError](err); ok {
 			f.requeue(need)
 			return nil, nil
 		}

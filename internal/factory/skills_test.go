@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,7 +57,7 @@ func argsNow(t *testing.T, f *Factory, dir, member string) []string {
 	if err := json.Unmarshal([]byte(piArgs(t, dir, member)), &rec); err != nil {
 		t.Fatal(err)
 	}
-	if !contains(rec.Args, "--no-skills") {
+	if !slices.Contains(rec.Args, "--no-skills") {
 		t.Fatalf("%s starts without --no-skills: %v", member, rec.Args)
 	}
 	var out []string

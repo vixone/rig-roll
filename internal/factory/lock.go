@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,7 +51,7 @@ func takeLock(dir, own string) (*hubLock, error) {
 		return nil, err
 	}
 	path := lockPath(dir)
-	for try := 0; try < 100; try++ {
+	for range 100 {
 		fh, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
 			_, err = fh.Write(append(b, '\n'))
@@ -87,16 +88,9 @@ func takeLock(dir, own string) (*hubLock, error) {
 		if err := dropStale(path, held); err != nil {
 			return nil, err
 		}
-		log.Printf("%s: took over a lock whose rig-roll is gone (process %d, %s, since %s)", path, other.PID, orNone(other.URL), other.At)
+		log.Printf("%s: took over a lock whose rig-roll is gone (process %d, %s, since %s)", path, other.PID, cmp.Or(other.URL, "no address"), other.At)
 	}
 	return nil, fmt.Errorf("%s could not be taken; another rig-roll is opening this team.", path)
-}
-
-func orNone(url string) string {
-	if url == "" {
-		return "no address"
-	}
-	return url
 }
 
 // dropStale removes the lock that was judged stale and no other: a second

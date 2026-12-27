@@ -3,6 +3,7 @@ package pitest
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -98,9 +99,7 @@ func saveTimes(file string, ran map[string]float64) {
 		return
 	}
 	secs := loadTimes(file)
-	for name, s := range ran {
-		secs[name] = s
-	}
+	maps.Copy(secs, ran)
 	b, err := json.MarshalIndent(secs, "", " ")
 	if err != nil || os.MkdirAll(filepath.Dir(file), 0o755) != nil {
 		return

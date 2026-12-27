@@ -221,10 +221,10 @@ func TestRetroNowAndTheSetting(t *testing.T) {
 	if n := f.Summary().RetroEvery; n != 20 {
 		t.Fatalf("the default is %d", n)
 	}
-	if err := f.PatchConfig(ConfigPatch{RetroEvery: ptr(-1)}); err == nil {
+	if err := f.PatchConfig(ConfigPatch{RetroEvery: new(-1)}); err == nil {
 		t.Fatal("took -1")
 	}
-	if err := f.PatchConfig(ConfigPatch{RetroEvery: ptr(0)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{RetroEvery: new(0)}); err != nil {
 		t.Fatal(err)
 	}
 	addMerged(f, 1, 25)
@@ -241,7 +241,7 @@ func TestRetroNowAndTheSetting(t *testing.T) {
 	if _, err := f.RetroNow(); err == nil || !strings.Contains(err.Error(), "with the Lead already") {
 		t.Fatalf("a second one: %v", err)
 	}
-	f.PatchConfig(ConfigPatch{RetroEvery: ptr(5)})
+	f.PatchConfig(ConfigPatch{RetroEvery: new(5)})
 	f.retroDue()
 	note.Open()
 	retroEntries(t, f, 1)
@@ -341,7 +341,7 @@ func TestWhatTheRetroIsGiven(t *testing.T) {
 	}
 	f.logAdd("lead", LogIn{Kind: "decision", Title: "Unrelated", Why: "it says No to a retro proposal: nothing"})
 	r := retro{N: 2, Prev: stamp(45), At: stamp(24), Last: []retroProposal{{Shows: "Building waits.", Figure: "median time in Waiting, under 10 min", Card: "D-1",
-		Change: retroChange{Type: "setting", Setting: "team_size", Role: "builder", Lowest: ptr(1), Highest: ptr(3)}}}}
+		Change: retroChange{Type: "setting", Setting: "team_size", Role: "builder", Lowest: new(1), Highest: new(3)}}}}
 	p := f.retroPrompt(r, at.Format(time.RFC3339), "")
 	now, rest, ok := strings.Cut(p, "## The same figures for the period before")
 	if !ok {

@@ -3,6 +3,7 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -251,11 +252,7 @@ func (f *Factory) highestHold(r *role) (ScaleHold, bool) {
 	if !f.git || f.sharedActive() {
 		return ScaleHold{}, false
 	}
-	setsSlots := false
-	for _, x := range f.slotsRoles() {
-		setsSlots = setsSlots || x == r
-	}
-	if !setsSlots || f.newTasksWaiting() == 0 {
+	if !slices.Contains(f.slotsRoles(), r) || f.newTasksWaiting() == 0 {
 		return ScaleHold{}, false
 	}
 	later, n, held := f.newTaskHold(0)
@@ -364,10 +361,8 @@ func (f *Factory) narrowPoint(limit []*role) string {
 		}
 		return f.named(fmt.Sprintf("%d %s for the Lead, who runs as one.", k, plural2(k, "task waits", "tasks wait")))
 	}
-	for _, r := range limit {
-		if r == best {
-			return ""
-		}
+	if slices.Contains(limit, best) {
+		return ""
 	}
 	text := fmt.Sprintf("%d %s for the %s", k, plural2(k, "task waits", "tasks wait"), f.memberName(best.Name))
 	if why := f.limitWhy(best); why != "" {
@@ -467,13 +462,7 @@ func (f *Factory) allCopies() []*Member {
 // the lock. Nothing of the role or of a task is lost. Call with f.mu held.
 func (f *Factory) dropCopy(m *Member) {
 	r := m.role
-	var kept []*Member
-	for _, c := range r.copies {
-		if c != m {
-			kept = append(kept, c)
-		}
-	}
-	r.copies = kept
+	r.copies = slices.DeleteFunc(slices.Clone(r.copies), func(c *Member) bool { return c == m })
 	f.members = f.allCopies()
 	m.mu.Lock()
 	m.gone = true
@@ -830,8 +819,8 @@ func (f *Factory) Scale() ScaleView {
 			v.Holds = append(v.Holds, h)
 		}
 	}
-	for i := len(f.st.ScaleLog) - 1; i >= 0; i-- {
-		v.Entries = append(v.Entries, f.st.ScaleLog[i])
+	for _, v0 := range slices.Backward(f.st.ScaleLog) {
+		v.Entries = append(v.Entries, v0)
 	}
 	v.Tasks = append([]TaskPlace{}, f.places()...)
 	if f.drain {

@@ -88,7 +88,7 @@ func randomMoves(t *testing.T, dir string) {
 	for _, st := range s.f.def.Blueprint.Root.Stages {
 		s.next = append(s.next, st.Name)
 	}
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		s.tasks = append(s.tasks, newTask(s.f, fmt.Sprintf("Random %d", i+1)))
 	}
 	counts := map[string]int{}

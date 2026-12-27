@@ -13,7 +13,7 @@ import (
 // factory's files once Close has returned. A late write used to make the
 // test folder's cleanup fail now and then ("directory not empty").
 func TestNothingIsWrittenAfterClose(t *testing.T) {
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		dir := project(t, linear, "analyst:spec", "builder:implement")
 		pitest.Use(t)
 		f, err := Open(Options{ID: "test", Name: "Test", Project: dir})

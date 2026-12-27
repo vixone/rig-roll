@@ -70,7 +70,7 @@ func (r *goalRig) merges() {
 	log := git(r.t, r.dir, "log", "--format=%s", "main.."+r.goal().Branch)
 	for _, p := range pieceTasks(r.t, r.f, "T-1") {
 		n := 0
-		for _, line := range strings.Split(log, "\n") {
+		for line := range strings.SplitSeq(log, "\n") {
 			if strings.HasPrefix(line, "Merge branch 'rig-roll/"+p.ID+"-") {
 				n++
 			}

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -329,7 +330,7 @@ func (a *seedAPI) giveLanes() error {
 	if err := a.merge(id); err != nil {
 		return err
 	}
-	all := append([]laneSeed{}, laneSeeds...)
+	all := slices.Clone(laneSeeds)
 	for _, t := range seedTasks {
 		all = append(all, laneSeed{title: t, lane: "owner"})
 	}

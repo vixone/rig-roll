@@ -145,7 +145,7 @@ func TestEditAfterTheTaskStartedIsRefused(t *testing.T) {
 // Edits racing the start: each either lands before the start, so the task
 // starts with the new words, or is refused and changes nothing.
 func TestEditRacingTheStart(t *testing.T) {
-	for round := 0; round < 30; round++ {
+	for range 30 {
 		f, _ := heldQueue(t)
 		waiting(f, "T-2", "Make beta")
 		f.mu.Lock()
@@ -200,7 +200,7 @@ func TestTheFirstBriefHasTheEditedRequest(t *testing.T) {
 	var brief string
 	waitFor(t, "the brief of T-2", func() bool {
 		b, _ := os.ReadFile(log)
-		for _, line := range strings.Split(string(b), "\n") {
+		for line := range strings.SplitSeq(string(b), "\n") {
 			_, raw, _ := strings.Cut(line, " ")
 			var c struct{ Type, Message string }
 			if json.Unmarshal([]byte(raw), &c) == nil && c.Type == "prompt" && strings.HasPrefix(c.Message, "# T-2:") {

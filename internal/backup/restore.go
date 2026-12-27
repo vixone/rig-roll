@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -138,8 +139,8 @@ type Restored struct {
 
 // Undo takes back what the restore made.
 func (r *Restored) Undo() {
-	for i := len(r.undo) - 1; i >= 0; i-- {
-		r.undo[i]()
+	for _, v := range slices.Backward(r.undo) {
+		v()
 	}
 	r.undo = nil
 }
@@ -317,12 +318,7 @@ func (s *Saved) restoreGit(res *Restored, p plan, project string) error {
 		}
 	}
 	renamed := map[string]string{}
-	names := make([]string, 0, len(g.Refs))
-	for name := range g.Refs {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(g.Refs)) {
 		id, to := g.Refs[name], name
 		if has := p.refs[name]; has == id {
 			continue

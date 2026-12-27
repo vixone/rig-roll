@@ -174,7 +174,7 @@ func TestAScheduleThatSendsItsResultSaysAlsoThatItWaits(t *testing.T) {
 	ask("Which shop?")
 	theNews(t, f, 0)
 	before := theSchedule(t, f, sc).Next
-	if v, err := f.ChangeSchedule(sc, ScheduleChange{Send: ptr(true)}); err != nil || !v.Send || v.Next != before {
+	if v, err := f.ChangeSchedule(sc, ScheduleChange{Send: new(true)}); err != nil || !v.Send || v.Next != before {
 		t.Fatalf("switch: %+v, %v", v, err)
 	}
 	n := theNews(t, f, 1)[0]

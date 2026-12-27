@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -94,10 +95,7 @@ func (f *Factory) dropWork(it *Item) {
 		it.tell("rig-roll kept this task's worktree at " + dir + " for now, because " + m.displayName() + " is still working there. It is removed when that turn ends.")
 		return
 	}
-	e := TidyEntry{Group: "folders", What: filepath.ToSlash(it.Work), Task: it.ID, Why: firstLine(it.Summary), Size: sizeOf(dir)}
-	if e.Why == "" {
-		e.Why = it.ID + " does not need it now"
-	}
+	e := TidyEntry{Group: "folders", What: filepath.ToSlash(it.Work), Task: it.ID, Why: cmp.Or(firstLine(it.Summary), it.ID+" does not need it now"), Size: sizeOf(dir)}
 	err := f.removeFolder(it.ID)
 	f.tidied(e, err)
 	if err != nil {

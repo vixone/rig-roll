@@ -26,10 +26,8 @@ type Result struct {
 // resultOf makes a finished conversation's record. The caller holds f.mu.
 func (f *Factory) resultOf(it *Item) *Result {
 	r := &Result{Ended: now(), Cost: it.Cost, Visits: map[string]int{}, Check: "none", Outcome: it.Summary}
-	if t, err := time.Parse(time.RFC3339, it.Created); err == nil {
-		// The time it was kept for later in the Backlog is not work time.
-		r.Seconds = max(0, time.Since(t).Round(time.Second).Seconds()-it.Parked)
-	}
+	// The time it was kept for later in the Backlog is not work time.
+	r.Seconds = max(0, since(it.Created)-it.Parked)
 	if it.Run != nil {
 		r.Route = it.Run.Route
 		r.Stages = append([]StageRun(nil), it.Run.Log...)

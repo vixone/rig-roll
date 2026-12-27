@@ -12,7 +12,7 @@ import (
 // says what kept it from it.
 func DeleteFolder(folder string) error {
 	err := os.RemoveAll(folder)
-	for try := 0; try < 3; try++ {
+	for range 3 {
 		if _, serr := os.Lstat(folder); errors.Is(serr, fs.ErrNotExist) {
 			return nil
 		}

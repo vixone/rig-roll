@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ const twoWays = `  start:
 func leadPrompts(t *testing.T, log string) (prompts []string, steered bool) {
 	t.Helper()
 	b, _ := os.ReadFile(log)
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		sess, raw, ok := strings.Cut(line, " ")
 		if !ok || !strings.HasPrefix(sess, "test-lead") {
 			continue
@@ -54,12 +55,7 @@ func leadPrompts(t *testing.T, log string) (prompts []string, steered bool) {
 }
 
 func indexOf(list []string, sub string) int {
-	for i, s := range list {
-		if strings.Contains(s, sub) {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(list, func(s string) bool { return strings.Contains(s, sub) })
 }
 
 func leadQueue(f *Factory) []LeadTurnInfo { return f.Summary().LeadQueue }

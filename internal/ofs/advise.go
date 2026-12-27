@@ -1,6 +1,9 @@
 package ofs
 
-import "sort"
+import (
+	"cmp"
+	"slices"
+)
 
 // advisory is a part of the folder that rig-roll reads and checks but does
 // not act on, such as mcpServers or a skills directory.
@@ -28,11 +31,7 @@ func (l *loader) collectAdvisories() {
 			collect(file, l.docs[file].raw, "mcpServers", "secrets", "networkPolicy", "requiredRepos")
 		}
 	}
-	sort.Slice(l.f.advisories, func(i, j int) bool {
-		a, b := l.f.advisories[i], l.f.advisories[j]
-		if a.where != b.where {
-			return a.where < b.where
-		}
-		return a.key < b.key
+	slices.SortFunc(l.f.advisories, func(a, b advisory) int {
+		return cmp.Or(cmp.Compare(a.where, b.where), cmp.Compare(a.key, b.key))
 	})
 }

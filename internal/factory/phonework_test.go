@@ -26,11 +26,11 @@ func TestTheResultOfAResearchRunIsTheCheckedOne(t *testing.T) {
 	pitest.Use(t, research(t)...)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
-	v, err := f.AddSchedule(ScheduleChange{Text: ptr("Find a vacuum cleaner"), Kind: ptr(EveryDay), At: ptr("08:00"), Zone: ptr("Europe/Berlin")})
+	v, err := f.AddSchedule(ScheduleChange{Text: new("Find a vacuum cleaner"), Kind: new(EveryDay), At: new("08:00"), Zone: new("Europe/Berlin")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ChangeSchedule(v.ID, ScheduleChange{Send: ptr(true)}); err != nil {
+	if _, err := f.ChangeSchedule(v.ID, ScheduleChange{Send: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	id, err := f.RunSchedule(v.ID)

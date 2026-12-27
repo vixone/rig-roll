@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"slices"
 	"strings"
 
 	"rigroll/internal/ofs"
@@ -162,7 +163,7 @@ func (f *Factory) movesFrom(from string) []string {
 	}
 	var out []string
 	add := func(to string) {
-		if to != from && !contains(out, to) {
+		if to != from && !slices.Contains(out, to) {
 			out = append(out, to)
 		}
 	}
@@ -185,7 +186,7 @@ func (f *Factory) movesFrom(from string) []string {
 
 // laneAllowed says whether the table allows a move. A lane to itself is no
 // move.
-func (f *Factory) laneAllowed(from, to string) bool { return contains(f.movesFrom(from), to) }
+func (f *Factory) laneAllowed(from, to string) bool { return slices.Contains(f.movesFrom(from), to) }
 
 // noLane is why a move by hand cannot go to a lane the team does not have.
 func (f *Factory) noLane(to string) string {

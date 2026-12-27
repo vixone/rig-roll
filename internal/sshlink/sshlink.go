@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -196,7 +197,7 @@ func (c Client) config(ctx context.Context, path string, d Dest) (map[string][]s
 		return nil, &Error{"", "Your ssh config cannot be read: " + lastLine(out)}
 	}
 	conf := map[string][]string{}
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		k, v, _ := strings.Cut(strings.TrimSpace(line), " ")
 		conf[k] = append(conf[k], v)
 	}
@@ -408,12 +409,7 @@ func changedWords(d Dest, name string) string {
 // explain turns what ssh said as it failed into the part that failed.
 func (c Client) explain(ctx context.Context, d Dest, conf map[string][]string, said string) *Error {
 	has := func(words ...string) bool {
-		for _, w := range words {
-			if strings.Contains(said, w) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(said, w) })
 	}
 	port := first(conf, "port")
 	switch {
@@ -533,7 +529,7 @@ func (c Client) Hosts() []string {
 		if err != nil || depth > 8 {
 			return
 		}
-		for _, line := range strings.Split(string(b), "\n") {
+		for line := range strings.SplitSeq(string(b), "\n") {
 			words := strings.Fields(strings.NewReplacer(`"`, "", "=", " ").Replace(line))
 			if len(words) < 2 {
 				continue

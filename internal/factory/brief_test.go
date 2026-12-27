@@ -87,7 +87,7 @@ func TestTheSizeTurnSetsTheCriteria(t *testing.T) {
 
 // stageHas says whether the prompt of a stage in the fake Pi's log has sub.
 func stageHas(log, stage, sub string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		if strings.Contains(line, `Stage \"`+stage+`\"`) && strings.Contains(line, strings.ReplaceAll(sub, `"`, `\"`)) {
 			return true
 		}
@@ -127,7 +127,7 @@ func TestRoutingOffAddsOneBriefTurn(t *testing.T) {
 		pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: ready"},
 	)
 	f := open(t, dir)
-	f.PatchConfig(ConfigPatch{Route: ptr(false)})
+	f.PatchConfig(ConfigPatch{Route: new(false)})
 	f.Say("lead", "Add a file", "")
 	waitFor(t, "end", func() bool { s := item(t, f, "T-1").State; return s == "done" || s == "waiting" })
 	prompts, _ := leadPrompts(t, log)
@@ -148,7 +148,7 @@ func TestAOneStageTeamGetsABriefTurn(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	log := pitest.Use(t, pitest.Rule{Match: briefMark, Reply: "Assumed a text file.\nCRITERIA:\n1. it is done"})
 	f := open(t, dir)
-	f.PatchConfig(ConfigPatch{Auto: ptr(true)})
+	f.PatchConfig(ConfigPatch{Auto: new(true)})
 	f.Say("lead", "Do it", "")
 	waitFor(t, "end", func() bool { s := item(t, f, "T-1").State; return s == "done" || s == "waiting" })
 	prompts, _ := leadPrompts(t, log)

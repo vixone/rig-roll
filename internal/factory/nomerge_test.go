@@ -18,7 +18,7 @@ const reportAsked = "The run of this task is finished"
 func askedWith(log, part string) int {
 	b, _ := os.ReadFile(log)
 	n := 0
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		if strings.Contains(line, `"type":"prompt"`) && strings.Contains(line, part) {
 			n++
 		}

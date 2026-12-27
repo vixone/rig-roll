@@ -3,6 +3,7 @@ package factory
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -102,11 +103,7 @@ func startBackoff(fails int) time.Duration {
 	if fails < 3 {
 		return 0
 	}
-	d := time.Minute << (fails - 3)
-	if fails-3 > 4 || d > 10*time.Minute {
-		d = 10 * time.Minute
-	}
-	return d
+	return min(time.Minute<<min(fails-3, 4), 10*time.Minute)
 }
 
 // lowest is the fewest copies the loop keeps. With Scaling off that is at
@@ -155,7 +152,7 @@ func scale(in scaleInput) scaleOutput {
 				p.pin = nil
 			}
 		}
-		p.wanted = clampInt(r.Running+r.Waiting, r.Lowest, r.Highest)
+		p.wanted = min(max(r.Running+r.Waiting, r.Lowest), r.Highest)
 		if in.off {
 			p.wanted = r.lowest(true)
 		}
@@ -201,15 +198,8 @@ func scale(in scaleInput) scaleOutput {
 			continue
 		}
 		num := 1
-		for taken := true; taken; {
-			taken = false
-			for _, c := range p.live {
-				if c.N == num {
-					taken = true
-					num++
-					break
-				}
-			}
+		for slices.ContainsFunc(p.live, func(c scaleCopy) bool { return c.N == num }) {
+			num++
 		}
 		label := fmt.Sprintf("%s-%d", r.Label, num)
 		var reason string
@@ -307,16 +297,6 @@ func scale(in scaleInput) scaleOutput {
 		}
 	}
 	return out
-}
-
-func clampInt(v, lo, hi int) int {
-	if v < lo {
-		v = lo
-	}
-	if v > hi {
-		v = hi
-	}
-	return v
 }
 
 // idleWords says the idle wait as it was set: 2.5 minutes is not rounded.

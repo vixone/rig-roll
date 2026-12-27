@@ -420,7 +420,7 @@ func (f *Factory) sendAnswer(kind, answer, text string) (string, error) {
 	if answer == "other" {
 		to.Branch = text
 	}
-	err := error(nil)
+	var err error
 	if answer == "yes" && kind == "diverged" {
 		err = f.takeTheirs(ctx, *s)
 	}

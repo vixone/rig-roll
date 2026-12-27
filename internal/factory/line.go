@@ -1,7 +1,8 @@
 package factory
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"time"
 )
 
@@ -30,12 +31,9 @@ func (f *Factory) inLine(it *Item) bool {
 	return workLane(it.Lane)
 }
 
-// byRank says whether a comes before b in line.
-func byRank(a, b *Item) bool {
-	if a.Rank != b.Rank {
-		return a.Rank < b.Rank
-	}
-	return idNum(a.ID) < idNum(b.ID)
+// byRank compares two tasks' places in line.
+func byRank(a, b *Item) int {
+	return cmp.Or(cmp.Compare(a.Rank, b.Rank), cmp.Compare(idNum(a.ID), idNum(b.ID)))
 }
 
 // line is the tasks in line, in their order. The caller holds f.mu.
@@ -46,7 +44,7 @@ func (f *Factory) line() []*Item {
 			out = append(out, it)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return byRank(out[i], out[j]) })
+	slices.SortFunc(out, byRank)
 	return out
 }
 
@@ -107,7 +105,7 @@ func (f *Factory) placeAt(it *Item, others []*Item, at int) {
 				all = append(all, x)
 			}
 		}
-		sort.Slice(all, func(i, j int) bool { return byRank(all[i], all[j]) })
+		slices.SortFunc(all, byRank)
 		for i, x := range all {
 			x.Rank = float64(i + 1)
 			f.saveItem(x)
@@ -132,15 +130,17 @@ func (f *Factory) mergeLine() []*Item {
 		}
 		open[it.ID] = true
 		for _, x := range out {
-			if len(it.Run.Together) > 1 && sameList(x.Run.Together, it.Run.Together) {
+			if len(it.Run.Together) > 1 && slices.Equal(x.Run.Together, it.Run.Together) {
 				open[x.ID] = true
 			}
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
+	slices.SortFunc(out, func(a, b *Item) int {
 		if open[a.ID] != open[b.ID] {
-			return open[a.ID]
+			if open[a.ID] {
+				return -1
+			}
+			return 1
 		}
 		return byRank(a, b)
 	})
@@ -160,7 +160,7 @@ func (f *Factory) mergeFirst(ids []string) {
 		}
 		ranks = append(ranks, it.Rank)
 	}
-	sort.Float64s(ranks)
+	slices.Sort(ranks)
 	want := make([]*Item, 0, len(line))
 	for _, id := range ids {
 		for _, it := range line {
@@ -170,7 +170,7 @@ func (f *Factory) mergeFirst(ids []string) {
 		}
 	}
 	for _, it := range line {
-		if !contains(ids, it.ID) {
+		if !slices.Contains(ids, it.ID) {
 			want = append(want, it)
 		}
 	}
@@ -204,15 +204,9 @@ func (f *Factory) roleLine(role string) []string {
 			at[id] = f.lineAt[lineKey(role, id)]
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := f.items[out[i]], f.items[out[j]]
-		if a.LaneAt != b.LaneAt {
-			return a.LaneAt < b.LaneAt
-		}
-		if !at[a.ID].Equal(at[b.ID]) {
-			return at[a.ID].Before(at[b.ID])
-		}
-		return idNum(a.ID) < idNum(b.ID)
+	slices.SortFunc(out, func(x, y string) int {
+		a, b := f.items[x], f.items[y]
+		return cmp.Or(cmp.Compare(a.LaneAt, b.LaneAt), at[a.ID].Compare(at[b.ID]), cmp.Compare(idNum(a.ID), idNum(b.ID)))
 	})
 	return out
 }

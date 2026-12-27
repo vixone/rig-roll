@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -321,8 +322,8 @@ var ansi = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]")
 // when it is very long.
 func lastLine(out string) string {
 	lines := strings.FieldsFunc(ansi.ReplaceAllString(out, ""), func(r rune) bool { return r == '\n' || r == '\r' })
-	for i := len(lines) - 1; i >= 0; i-- {
-		if l := []rune(strings.TrimSpace(lines[i])); len(l) > 0 {
+	for _, line := range slices.Backward(lines) {
+		if l := []rune(strings.TrimSpace(line)); len(l) > 0 {
 			if len(l) > 300 {
 				return string(l[:300]) + "…"
 			}

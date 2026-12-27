@@ -48,7 +48,7 @@ func parseNothing(reply string) string {
 		return ""
 	}
 	why := ""
-	for _, line := range strings.Split(reply, "\n") {
+	for line := range strings.SplitSeq(reply, "\n") {
 		line = strings.TrimSpace(line)
 		switch m := nothingLine.FindStringSubmatch(line); {
 		case sizeRow.MatchString(line):
@@ -90,7 +90,7 @@ func (f *Factory) endNothing(it *Item, why string) {
 // meant for rig-roll, and merged work is not called ready for merge.
 func forOthers(report string, criteria, merged bool) string {
 	var keep []string
-	for _, line := range strings.Split(strings.ReplaceAll(report, "\r\n", "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.ReplaceAll(report, "\r\n", "\n"), "\n") {
 		if acceptLine.MatchString(line) || criteria && (markLine.MatchString(line) || criteriaSaid.MatchString(line)) {
 			continue
 		}

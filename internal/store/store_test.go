@@ -31,7 +31,7 @@ func TestKillMidWriteLeavesAWholeFile(t *testing.T) {
 	if err := WriteJSON(path, big{0, "first"}); err != nil {
 		t.Fatal(err)
 	}
-	for round := 0; round < 5; round++ {
+	for round := range 5 {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestKillMidWriteLeavesAWholeFile$")
 		// The writer flushes every save to disk, as a hub that runs for
 		// real does: pitest.Main switched that off for the tests.
@@ -60,7 +60,7 @@ func TestReadMissingIsNotAnError(t *testing.T) {
 
 func TestTailDropsAnUnfinishedLine(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "log.jsonl")
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if err := Append(p, map[string]int{"i": i}); err != nil {
 			t.Fatal(err)
 		}

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -328,7 +329,7 @@ func pastOf(do string) string {
 func (f *Factory) startKept(it *Item, after []string) error {
 	was := it.Needs
 	if len(after) > 0 {
-		needs, err := f.checkNeeds(it.ID, append(append([]string(nil), was...), after...))
+		needs, err := f.checkNeeds(it.ID, slices.Concat(was, after))
 		if err != nil {
 			return err
 		}
@@ -343,12 +344,7 @@ func (f *Factory) startKept(it *Item, after []string) error {
 
 // ownerEdited says whether the owner edited a task after its first n edits.
 func ownerEdited(it *Item, n int) bool {
-	for _, e := range it.Edits[min(n, len(it.Edits)):] {
-		if e.By == "you" {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(it.Edits[min(n, len(it.Edits)):], func(e Edit) bool { return e.By == "you" })
 }
 
 // ownersInBacklog refuses the Lead's own move or close of a task the owner

@@ -46,12 +46,12 @@ func TestTheScalingSignInEachState(t *testing.T) {
 		{"a role that cannot start is not held scaling", true, []signRole{b(1, 3)}, []ScaleHold{failHold}, 2, 6, "on",
 			"Scaling: on · 2 of 6 copies",
 			"rig-roll starts and stops copies of Builder by the work waiting, within each role's lowest and highest."},
-		{"all fixed", true, []signRole{fix(b(1, 3), 2, "owner"), fix(r(0, 2), 1, "lead"), signRole{label: "Analyst", lowest: 1, highest: 1}}, nil, 4, 6, "fixed",
+		{"all fixed", true, []signRole{fix(b(1, 3), 2, "owner"), fix(r(0, 2), 1, "lead"), {label: "Analyst", lowest: 1, highest: 1}}, nil, 4, 6, "fixed",
 			"Scaling: on · Builder is fixed at 2 by you, Reviewer is fixed at 1 by the Lead · no other role has room to grow",
 			"Open Settings, Members and choose “rig-roll decides” instead of “Fixed number” for Builder and Reviewer."},
 		// The starter team with Builder fixed: the switch is on, so the
 		// sign does not say off (T-60).
-		{"one role fixed, the others at 1 to 1", true, []signRole{signRole{label: "Analyst", lowest: 1, highest: 1}, fix(b(1, 3), 4, "owner"), r(1, 1)}, nil, 5, 6, "fixed",
+		{"one role fixed, the others at 1 to 1", true, []signRole{{label: "Analyst", lowest: 1, highest: 1}, fix(b(1, 3), 4, "owner"), r(1, 1)}, nil, 5, 6, "fixed",
 			"Scaling: on · Builder is fixed at 4 by you · no other role has room to grow",
 			"Open Settings, Members and choose “rig-roll decides” instead of “Fixed number” for Builder."},
 		{"no room", true, []signRole{b(1, 1), r(1, 1)}, nil, 3, 6, "noroom",
@@ -84,13 +84,13 @@ func TestTheSummaryCarriesTheScalingSign(t *testing.T) {
 	if s := sign(); s.State != "on" || s.Text != "Scaling: on · 3 of 6 copies" || !s.Enabled {
 		t.Fatalf("on: %+v", s)
 	}
-	if _, err := f.SetPin("builder", ptr(2), "owner", "", false); err != nil {
+	if _, err := f.SetPin("builder", new(2), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	if s := sign(); s.State != "fixed" || s.Text != "Scaling: on · Builder is fixed at 2 by you · no other role has room to grow" {
 		t.Fatalf("fixed: %+v", s)
 	}
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(false)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 	if s := sign(); s.State != "off" || s.Enabled {
@@ -99,7 +99,7 @@ func TestTheSummaryCarriesTheScalingSign(t *testing.T) {
 	if !hasLine(f, "Scaling was switched off, by you: every role stays at its lowest.") {
 		t.Fatalf("%v", sizeLog(f))
 	}
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(true)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.SetBounds("builder", 1, 1); err != nil {
@@ -116,7 +116,7 @@ func TestTheSignSaysHeldByTheCap(t *testing.T) {
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:2")
 	heldBuild(t)
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(3)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{TeamCap: new(3)}); err != nil {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make alpha", "")
@@ -135,7 +135,7 @@ func TestSwitchingScalingOffAndOn(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:2")
 	heldBuild(t)
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(false)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make alpha", "")
@@ -146,7 +146,7 @@ func TestSwitchingScalingOffAndOn(t *testing.T) {
 	if c := copiesOf(f, "builder"); c != "builder-1" {
 		t.Fatalf("a copy started while scaling was off: %q", c)
 	}
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(true)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	waitLine(t, f, "Started Builder-2: 1 stage waiting for Builder.")

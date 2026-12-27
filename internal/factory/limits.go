@@ -2,6 +2,7 @@ package factory
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"rigroll/internal/ofs"
@@ -64,7 +65,7 @@ func extraToolNames(extras []string) []string {
 
 // hasExtraTool says whether a worker's spec gives it a tool from ExtraTools.
 func (e workerExt) hasExtraTool(tool string) bool {
-	return contains(extraToolNames(e.extras), tool)
+	return slices.Contains(extraToolNames(e.extras), tool)
 }
 
 func extOf(w *ofs.Worker) workerExt {

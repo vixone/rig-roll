@@ -5,6 +5,7 @@ package factory
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -66,15 +67,13 @@ func parseCron(line string) (*cronLine, error) {
 		{&c.dow, "weekday", 0, 7, dayNames, 0},
 	} {
 		value := func(v string) (int, bool) {
-			for n, w := range to.words {
-				if v == w {
-					return n + to.wordBase, true
-				}
+			if n := slices.Index(to.words, v); n >= 0 {
+				return n + to.wordBase, true
 			}
 			n, err := strconv.Atoi(v)
 			return n, err == nil && n >= to.lo && n <= to.hi
 		}
-		for _, part := range strings.Split(f[i], ",") {
+		for part := range strings.SplitSeq(f[i], ",") {
 			span, step, stepped := strings.Cut(part, "/")
 			by := 1
 			if stepped {

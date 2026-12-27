@@ -16,7 +16,7 @@ var phonePics = [][]byte{[]byte("\x89PNG\r\n\x1a\nfirst"), []byte("\xff\xd8\xffs
 func listed(t *testing.T, text string) []string {
 	t.Helper()
 	var out []string
-	for _, l := range strings.Split(text, "\n") {
+	for l := range strings.SplitSeq(text, "\n") {
 		if strings.HasPrefix(l, "- [image-") {
 			_, path, _ := strings.Cut(l, "] ")
 			out = append(out, strings.TrimSuffix(path, " (shown to you as an image)"))
@@ -175,7 +175,7 @@ func TestTheMemberWhoWorksOnAPhoneTaskIsToldTheFile(t *testing.T) {
 	file := item(t, f, id).Run.Images[0]
 	waitFor(t, "the Analyst's brief to name the file", func() bool {
 		b, _ := os.ReadFile(log)
-		for _, l := range strings.Split(string(b), "\n") {
+		for l := range strings.SplitSeq(string(b), "\n") {
 			session, command, _ := strings.Cut(l, " ")
 			if strings.Contains(session, "analyst") && strings.Contains(command, `"type":"prompt"`) && strings.Contains(command, file) {
 				return true

@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -143,15 +144,10 @@ func (f *Factory) patchFallbackLocked(p FallbackPatch) ([]ModelFallback, error) 
 	if why := ofs.CheckFallback(cur.Model, cur.Fallback, cur.Percent); why != "" {
 		return nil, errors.New(why)
 	}
-	out := []ModelFallback{}
-	done := false
-	for _, r := range f.st.Config.ModelFallbacks {
-		if r.Model == cur.Model {
-			r, done = *cur, true
-		}
-		out = append(out, r)
-	}
-	if !done {
+	out := append([]ModelFallback{}, f.st.Config.ModelFallbacks...)
+	if i := slices.IndexFunc(out, func(r ModelFallback) bool { return r.Model == cur.Model }); i >= 0 {
+		out[i] = *cur
+	} else {
 		out = append(out, *cur)
 	}
 	return out, nil
@@ -319,7 +315,6 @@ func (f *Factory) ruleOfLocked(m *Member) (*ModelRef, *FallbackInfo) {
 	base := *on
 	for _, r := range f.fallbackRulesLocked() {
 		if r.Model == base.String() && r.On {
-			r := r
 			return &base, &r
 		}
 	}

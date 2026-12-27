@@ -169,7 +169,7 @@ func Exclude(project, pattern string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("could not read %s: %w", file, err)
 	}
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		if trim(line) == pattern {
 			return nil
 		}
@@ -389,7 +389,7 @@ func identity(dir string) []string {
 	// byte; of a name set in several files the last one counts.
 	out, _ := git(dir, "config", "-z", "--get-regexp", "^user\\.(name|email)$")
 	set := map[string]string{}
-	for _, entry := range strings.Split(out, "\x00") {
+	for entry := range strings.SplitSeq(out, "\x00") {
 		name, value, _ := strings.Cut(entry, "\n")
 		set[name] = trim(value)
 	}
@@ -438,7 +438,7 @@ func countCommits(repo, from, to string) (int, error) {
 // nulList splits git's -z output; nil when it names nothing.
 func nulList(out string) []string {
 	var list []string
-	for _, s := range strings.Split(out, "\x00") {
+	for s := range strings.SplitSeq(out, "\x00") {
 		if s != "" {
 			list = append(list, s)
 		}
@@ -680,7 +680,7 @@ func Markers(work string, files []string) []string {
 		if err != nil {
 			continue
 		}
-		for _, line := range strings.Split(string(data), "\n") {
+		for line := range strings.SplitSeq(string(data), "\n") {
 			if strings.HasPrefix(line, "<<<<<<<") || strings.HasPrefix(line, ">>>>>>>") {
 				out = append(out, f)
 				break
@@ -777,7 +777,7 @@ func numstat(repo, base, branch string) ([]FileChange, error) {
 		return nil, err
 	}
 	var fs []FileChange
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		parts := strings.SplitN(line, "\t", 3)
 		if len(parts) != 3 {
 			continue
@@ -925,7 +925,7 @@ func FilesWith(repo, rev, pattern, spec string) ([]string, error) {
 		return nil, err
 	}
 	var files []string
-	for _, f := range strings.Split(out, "\x00") {
+	for f := range strings.SplitSeq(out, "\x00") {
 		if _, path, ok := strings.Cut(f, ":"); ok {
 			files = append(files, path)
 		}

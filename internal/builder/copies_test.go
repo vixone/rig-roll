@@ -12,8 +12,6 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-func num(n int) *int { return &n }
-
 // tenWorkers is "a lead and 10 workers": one member that runs as copies. Its
 // role is not implement, which alone used to set the tasks run at once.
 func tenWorkers(folder string, highest int) Proposal {
@@ -24,7 +22,7 @@ func tenWorkers(folder string, highest int) Proposal {
 			{Name: "worker", Role: "custom", Job: "Does one piece of the work.", Who: "You do one piece.", Does: "Do the piece you are given.", Never: "Do no other piece.", Report: "What you did.", Done: "The piece can be read."},
 		},
 		Stages: []StageSpec{{Name: "work", Worker: "worker", Prompt: "Do the piece."}},
-		Copies: []CopySpec{{Name: "worker", Highest: num(highest)}},
+		Copies: []CopySpec{{Name: "worker", Highest: new(highest)}},
 	}
 }
 
@@ -91,7 +89,7 @@ func TestATemplateWithOtherNumbers(t *testing.T) {
 	c, _ := b.Open("factory")
 	folder := filepath.Join(t.TempDir(), "x")
 	if _, err := b.ProposeFactory(c.ID, Proposal{Name: "Ten builders", Folder: folder, Template: "starter",
-		Copies: []CopySpec{{Name: "builder", Highest: num(10)}}}); err != nil {
+		Copies: []CopySpec{{Name: "builder", Highest: new(10)}}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := card(t, b, c.ID); got["builder"] != "1-10" || got["analyst"] != "1-2" || got["lead"] != "1-1" {
@@ -129,12 +127,12 @@ func TestRefusedNumbers(t *testing.T) {
 	c, _ := b.Open("factory")
 	folder := filepath.Join(t.TempDir(), "x")
 	for want, copies := range map[string][]CopySpec{
-		`no member "tester"`:              {{Name: "tester", Highest: num(2)}},
-		"twice":                           {{Name: "builder", Highest: num(2)}, {Name: "builder", Highest: num(3)}},
-		"the Lead is always one":          {{Name: "lead", Highest: num(2)}},
-		"highest must be at least 1":      {{Name: "builder", Highest: num(0)}},
-		"lowest must be 0 or more":        {{Name: "builder", Lowest: num(-1)}},
-		"highest must be at least lowest": {{Name: "builder", Lowest: num(5)}},
+		`no member "tester"`:              {{Name: "tester", Highest: new(2)}},
+		"twice":                           {{Name: "builder", Highest: new(2)}, {Name: "builder", Highest: new(3)}},
+		"the Lead is always one":          {{Name: "lead", Highest: new(2)}},
+		"highest must be at least 1":      {{Name: "builder", Highest: new(0)}},
+		"lowest must be 0 or more":        {{Name: "builder", Lowest: new(-1)}},
+		"highest must be at least lowest": {{Name: "builder", Lowest: new(5)}},
 	} {
 		_, err := b.ProposeFactory(c.ID, Proposal{Name: "X", Folder: folder, Template: "starter", Copies: copies})
 		if err == nil || !strings.Contains(err.Error(), want) {

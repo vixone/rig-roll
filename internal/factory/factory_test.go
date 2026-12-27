@@ -519,7 +519,7 @@ func promptedSessions(t *testing.T, log string) []string {
 	t.Helper()
 	b, _ := os.ReadFile(log)
 	var out []string
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		id, rest, ok := strings.Cut(line, " ")
 		if ok && strings.Contains(rest, `"type":"prompt"`) {
 			if len(out) == 0 || out[len(out)-1] != id {

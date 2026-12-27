@@ -2,6 +2,8 @@ package factory
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,22 +71,11 @@ func (f *Factory) sharedActive() bool {
 
 // isActive says whether a task is being driven now. The caller holds f.mu.
 func (f *Factory) isActive(id string) bool {
-	for _, a := range f.active {
-		if a == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(f.active, id)
 }
 
 func (f *Factory) dropActive(id string) {
-	a := f.active[:0]
-	for _, x := range f.active {
-		if x != id {
-			a = append(a, x)
-		}
-	}
-	f.active = a
+	f.active = slices.DeleteFunc(f.active, func(x string) bool { return x == id })
 }
 
 // startingLine is the summary of a task that starts at once.
@@ -349,7 +340,7 @@ func (f *Factory) waitText(id string, r *role) string {
 	for _, m := range r.copies {
 		t := f.busy[m.Copy]
 		all = all && t != ""
-		if t != "" && !contains(tasks, t) {
+		if t != "" && !slices.Contains(tasks, t) {
 			tasks = append(tasks, t)
 		}
 	}
@@ -426,9 +417,7 @@ func (f *Factory) BusyWith() map[string]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := map[string]string{}
-	for k, v := range f.busy {
-		out[k] = v
-	}
+	maps.Copy(out, f.busy)
 	return out
 }
 
@@ -450,7 +439,7 @@ func (f *Factory) mergeAhead(it *Item) string {
 			line = append(line, x.ID)
 		}
 	}
-	if !contains(line, it.ID) {
+	if !slices.Contains(line, it.ID) {
 		line = append(line, it.ID)
 	}
 	if line[0] != it.ID {
@@ -517,7 +506,7 @@ func (f *Factory) Busy() []string {
 		}
 		m.mu.Unlock()
 		if working {
-			if line := f.workerLabel(m) + " is working"; !contains(out, line) { // the Lead's two sessions
+			if line := f.workerLabel(m) + " is working"; !slices.Contains(out, line) { // the Lead's two sessions
 				out = append(out, line)
 			}
 		} else if noting {

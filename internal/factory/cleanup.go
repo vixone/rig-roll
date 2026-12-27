@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -226,12 +227,7 @@ func (f *Factory) planClean(n int, t *leadTurn, ans retroAnswer) *noteClean {
 		}
 		c.Seats = append(c.Seats, s)
 	}
-	var unknown []string
-	for name := range by {
-		unknown = append(unknown, name)
-	}
-	sort.Strings(unknown)
-	for _, name := range unknown {
+	for _, name := range slices.Sorted(maps.Keys(by)) {
 		c.leave("%q, because the team has no such member", ClipRunes(name, 80))
 	}
 	return c
@@ -391,12 +387,7 @@ func (f *Factory) cleanUp() {
 }
 
 func (c *noteClean) changes() bool {
-	for _, s := range c.Seats {
-		if s.Write {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(c.Seats, func(s cleanSeat) bool { return s.Write })
 }
 
 // copyNotes keeps a member's notes file in dir. A copy that is there is from

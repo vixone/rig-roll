@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -176,11 +177,7 @@ func (h *Hub) MergeWaiting() bool {
 func (h *Hub) allFactories() []*factory.Factory {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	fs := make([]*factory.Factory, 0, len(h.factories))
-	for _, f := range h.factories {
-		fs = append(fs, f)
-	}
-	return fs
+	return slices.Collect(maps.Values(h.factories))
 }
 
 // RebuildNote is the line about the last rebuild a Lead asked for, or "".

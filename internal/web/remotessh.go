@@ -168,12 +168,10 @@ func (s *Server) working() (done func(), ok bool) {
 // followServer starts the follower of a server. Call with remotes.mu held.
 func (s *Server) followServer(rm *remote) {
 	rm.gone = make(chan struct{})
-	s.remotes.wg.Add(1)
-	go func() {
-		defer s.remotes.wg.Done()
+	s.remotes.wg.Go(func() {
 		defer close(rm.gone)
 		s.follower(rm)
-	}()
+	})
 }
 
 // Close stops watching the servers and ends every ssh, and waits for them.
@@ -214,8 +212,7 @@ func (s *Server) reach(rm *remote) error {
 
 // sshFar is a connection that failed, for the page.
 func sshFar(err error) *farError {
-	var se *sshlink.Error
-	if errors.As(err, &se) {
+	if se, ok := errors.AsType[*sshlink.Error](err); ok {
 		switch se.Part {
 		case sshlink.SignIn:
 			return &farError{"signin", se.Words}

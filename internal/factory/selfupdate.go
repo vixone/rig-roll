@@ -2,7 +2,7 @@ package factory
 
 import (
 	"fmt"
-	"sort"
+	"slices"
 )
 
 // What a rebuild of rig-roll, the Lead's or auto mode's own (T-125), needs
@@ -32,7 +32,7 @@ func (f *Factory) checksAndMerges() []string {
 			ids = append(ids, id)
 		}
 	}
-	sort.Strings(ids)
+	slices.Sort(ids)
 	for _, id := range ids {
 		out = append(out, fmt.Sprintf("%s %q is merging", id, f.items[id].Title))
 	}

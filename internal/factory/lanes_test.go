@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -68,7 +69,7 @@ func hand(t *testing.T, f *Factory, id, to string, o HandMove) {
 func moveLines(t *testing.T, f *Factory) []MoveLine {
 	t.Helper()
 	var out []MoveLine
-	for _, line := range strings.Split(movesText(t, f), "\n") {
+	for line := range strings.SplitSeq(movesText(t, f), "\n") {
 		var l MoveLine
 		if json.Unmarshal([]byte(line), &l) == nil {
 			out = append(out, l)
@@ -130,7 +131,7 @@ func TestEveryMoveInTheTableWorksAndNoOther(t *testing.T) {
 	it := &Item{ID: "T-99", Kind: "conversation", Title: "Table"}
 	for _, from := range Lanes {
 		for _, to := range Lanes {
-			want := contains(f.movesFrom(from), to)
+			want := slices.Contains(f.movesFrom(from), to)
 			if got := f.laneAllowed(from, to); got != want {
 				t.Errorf("%s → %s allowed: %v", from, to, got)
 			}
@@ -178,7 +179,7 @@ func TestEveryHandMoveInTheTableWorks(t *testing.T) {
 	for _, from := range Lanes {
 		still := reach("Refused from "+from, from)
 		for _, to := range Lanes {
-			if !contains(f.movesFrom(from), to) || to == LaneHanded || from == LaneHanded && !outOfHanded(to) {
+			if !slices.Contains(f.movesFrom(from), to) || to == LaneHanded || from == LaneHanded && !outOfHanded(to) {
 				before := snapshot(f)
 				_, err := f.MoveLaneByOwner(still, to, HandMove{Seen: from, Sure: true, Need: need})
 				if err == nil {
@@ -225,11 +226,8 @@ func t62(t *testing.T, dir string) {
 	t.Helper()
 	it := Item{ID: "T-1", Kind: "conversation", Member: "lead", Title: "Replay", State: "open", Created: now(),
 		Run: &Run{Step: "report", Stage: "build", Request: "Replay", Visits: map[string]int{}}}
+	it.Lane, it.Gen, it.Format = "lead", 4, OldestFormat // saved by a build with lanes
 	b, _ := json.Marshal(it)
-	var m map[string]any
-	json.Unmarshal(b, &m)
-	m["lane"], m["gen"], m["format"] = "lead", 4, OldestFormat // saved by a build with lanes
-	b, _ = json.Marshal(m)
 	os.MkdirAll(filepath.Join(dir, ".rig-roll", "items"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".rig-roll", "items", "T-1.json"), b, 0o644)
 	os.WriteFile(filepath.Join(dir, ".rig-roll", "state.json"), []byte(`{"format":5,"counters":{"T":1}}`), 0o644)
