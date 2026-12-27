@@ -23,7 +23,7 @@ const planEscape = () => false, moreEscape = () => false, pickEscape = () => fal
 let keydown; const document = { addEventListener: (_, f) => { keydown = f; } };
 ` + keys + `
 let made = 0, pushed = 0, hit = false;
-const S = { view: 'factory', fid: 'team', m: 'lead', open: {}, mode: 'tasks' };
+const S = { view: 'factory', fid: 'team', m: '', open: {}, mode: 'tasks' }; // m: the Lead, as lead() here says
 const boardKey = () => false, members = () => [], walkRows = () => [], newConversation = () => { made++; };
 let said = 0, focused = '';
 const focusSay = () => { said++; }, focusAfterDraw = (id) => { focused = id; };
@@ -38,7 +38,7 @@ const views = VIEWS.map((v) => v[0]);
 }
 
 // T goes to Tasks from every other view and starts a task only there; C goes
-// to Chat, and there puts the cursor in the message box; B and A go to their
+// to Chat, and in the Lead's chat puts the cursor in the message box; B and A go to their
 // view and stay on it; F works in Chat only, where it keeps the view.
 func TestKeysGoToTheFourViews(t *testing.T) {
 	js := viewKeysJS(t) + `
@@ -130,7 +130,7 @@ for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T'
 `
 	want := "Chat|Chat (C)|C, Board|Board (B)|B, Analytics|Analytics (A)|A\n" +
 		"T: Go to Tasks; on Tasks, start a new task with the Lead\n" +
-		"C: Go to Chat; on Chat, write a message\n" +
+		"C: Go to the Lead's chat; there, write a message. Other members: the keys 1 to 9, the strip at the right, or the team list in the open bar\n" +
 		"F: On Chat, full screen: only the chat, without the bars at both sides; again to bring them back\n" +
 		"B: Go to Board\n" +
 		"A: Go to Analytics\n" +
@@ -143,13 +143,13 @@ for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T'
 // While the chat stands alone the page draws no team and no right bar and
 // hides the thin bar; the sign for what waits on the owner stands in the
 // header. The other views keep the right bar, and in a narrow window Chat and
-// Tasks the team's row.
+// Tasks the strip of seats.
 func TestTheChatAloneKeepsWhatWaitsInSight(t *testing.T) {
 	src := pageScript(t)
 	js := treeJS + `
 const S = { fac: { name: 'Notes', status: 'waiting', pill: 'Waiting on you · 1 decision', pillItem: 'T-8', open: 1, done: 0 }, m: 'lead', chatAlone: true };
 const cur = () => ({ name: 'lead', displayName: 'Lead', lead: true }), lead = () => 'lead', memberLook = () => ({}), curOpenId = () => '', an = () => ({ seat: '' });
-const railBar = () => h('nav', { id: 'rail' }), headBar = (f, where, extra) => h('header', null, extra), teamPane = () => h('aside', { id: 'team' }), setupBanner = () => null;
+const railBar = () => h('nav', { id: 'rail' }), headBar = (f, where, extra) => h('header', null, extra), seatStrip = () => h('aside', { id: 'team' }), setupBanner = () => null;
 const boardView = () => null, analyticsView = () => null, chatPane = () => null, centrePane = () => null, openItem = (m, id) => { console.log('open', m, id); };
 let wide = true;
 const barWide = () => wide, barUp = () => wide && !chatAlone(), seeTeam = () => 0, barButton = () => null, footBar = () => null, rightBar = () => barUp() ? h('aside', { id: 'bar' }) : null;
@@ -169,8 +169,8 @@ board shell fgrid withbar sign 0 bar 1 team 0
 analytics shell fgrid withbar sign 0 bar 1 team 0
 open lead T-8
 shell fgrid withbar sign 0
-chat fgrid withteam team 1
-tasks fgrid withteam team 1
+chat fgrid withstrip team 1
+tasks fgrid withstrip team 1
 board fgrid team 0`
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)

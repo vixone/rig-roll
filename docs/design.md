@@ -1817,7 +1817,11 @@ under an open task.
 - On a team's page `T` on another view goes to Tasks, `C` to Chat, `B` to
   Board and `A` to Analytics; the key of the view shown stays there. Each does
   what its button in the view switch does, and the button's tooltip and
-  `aria-keyshortcuts` name it.
+  `aria-keyshortcuts` name it. Chat is the Lead's (T-413): `C` and the Chat
+  button open the Lead's chat from every view and from another member's chat,
+  and in the Lead's chat `C` puts the cursor in the box. A member's chat is
+  opened by what names it: its ring or row, its name, the keys 1 to 9, *Full
+  screen* in the Board's panel, the address.
 - `POST /say` with `about` puts the words in that task for the member named,
   with the item's id and title in front, and records them in the task's
   blocks. If the task's run was stopped, the message continues it; a done
@@ -2084,12 +2088,20 @@ address (`?view=`), so a reload and the browser's Back keep it.
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
   chat. Under it, in a member's chat, what that member did (its findings,
   builds or reviews, the newest six first). Then what was merged today. The
-  list stands at the foot of the right bar; in a window of 1475 px and less it
-  is one row under the header.
+  list stands at the top of the right bar.
+- **Strip** (`seatStrip`, T-413): in Chat and Tasks, while the right bar is
+  folded, a 48 px strip at the right edge under the header, at every width. One
+  ring for each member, or for each copy, the Lead first; the ring of the open
+  chat is marked (every copy's when the chat shows all of a role's). A green
+  dot says the seat works, a warm one that a card waits on the owner from it:
+  who asked, else the member of the card's task, else the Lead. Pointing names
+  the seat, its task and its state; a click or `Enter` opens its chat and the
+  bar stays folded. With more seats than fit, the rings under the Lead's
+  scroll, and the open chat's is brought into sight.
 
 **The right bar** (`rightBar`, T-400) is 312 px wide, beside the header, the
-view and the bar. It holds the news, then the cards for the owner and, in Chat
-and Tasks, the team.
+view and the bar. It holds, in Chat and Tasks, the team, then the news and the
+cards for the owner.
 
 - **News.** The tasks that ended since the owner last looked, the newest first,
   four of them with "N more" for the rest, headed "Since 9:00". A line is the
@@ -2110,8 +2122,8 @@ and Tasks, the team.
   the details, the changed files and an answer in the owner's own words. With
   none it says "Nothing waits for you."
 - **Folding.** The browser keeps the choice. In a window of 1475 px and less
-  the bar is away and the button slides it over the page, with the news and the
-  cards; *Close*, Escape or leaving through it closes it, and this is not kept.
+  the bar is away and the button slides it over the page, the strip too;
+  *Close*, Escape or leaving through it closes it, and this is not kept.
   With the chat alone there is no bar.
 
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
@@ -4072,6 +4084,10 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   the crews made for the team along; a crew made during a pause starts paused.
   *Resume* on the team wakes the crews its pause held. A crew that was paused
   on its own stays paused, and Resume on a crew wakes only that crew.
+  The answer to Pause and Resume names a crew only when it has work: a member
+  in a turn (also one the pause holds, or a restart cut), or a task under way
+  or waiting to start. A task stopped by hand or in the Backlog does not count.
+  An idle crew is paused and resumed all the same.
 - **What holds.** Each member finishes the command it is in and waits before
   its next command or model call (the hold of a restart, `restarthold.go`).
   No step, merge or check starts; a check under way finishes and its result is

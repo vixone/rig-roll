@@ -70,6 +70,36 @@ func (f *Factory) PauseLine() string {
 	return f.pauseLine()
 }
 
+// HasWork says whether a member is in a turn, or a task is under way or
+// waits to start: what the answers to Pause and Resume name a crew for. Ask
+// before Resume, which forgets the chats the pause held.
+func (f *Factory) HasWork() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.st.Pause != nil && len(f.st.Pause.Chats) > 0 { // held, then cut by a restart
+		return true
+	}
+	for _, m := range f.members {
+		m.mu.Lock()
+		working := m.status == "working" && !m.idleNote // a held one still is
+		m.mu.Unlock()
+		if working {
+			return true
+		}
+	}
+	for _, t := range f.st.LeadQueue {
+		if t.Cut || t.SetAside {
+			return true
+		}
+	}
+	for _, it := range f.items {
+		if openTask(it) && it.Lane != LaneStopped {
+			return true
+		}
+	}
+	return false
+}
+
 // pauseShown is the pause as the page is told it. Call with f.mu held.
 func (f *Factory) pauseShown() *Pause {
 	if f.st.Pause == nil {
