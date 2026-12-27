@@ -181,3 +181,27 @@ func TestTheHubSendsATeamsCard(t *testing.T) {
 		t.Errorf("no card: %s", b)
 	}
 }
+
+// The page redraws while a card is used: a task's row keeps the focus on its
+// own task, so Enter never opens another one. An opened ⋯ menu is brought into
+// sight, and the strip of notices does not lie over it.
+func TestATeamCardKeepsTheFocusOnItsTaskAndShowsItsMenu(t *testing.T) {
+	got := wired(t, `
+const row = (id) => ({ id, title: id, since: new Date().toISOString() });
+const card = { tasks: [row('T-1'), row('T-2')], under: 2, done: 0, any: true };
+Object.assign(S, { view: 'home', app: { state: 'idle', newer: 0 }, hub: { factories: [team({ card })], waiting: [], links: [] }, models: [] });
+paint();
+const at = () => document.activeElement.getAttribute('data-task');
+q('[data-task="T-1"]').focus(); card.tasks.unshift(row('T-9')); paint(); say('added', at());
+q('[data-task="T-2"]').focus(); card.tasks.splice(0, 2); paint(); say('gone', at());
+click($('more-card-team')); paint(); say('menu', $('more-menu').scrolled);
+paint(); say('later', $('more-menu').scrolled);
+`)
+	want := "added T-1\ngone T-2\nmenu 1\nlater 1"
+	if strings.TrimSpace(got) != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if rule := ".root:has(.fmore #more-menu) .notices{position:static}"; !strings.Contains(string(page), rule) {
+		t.Errorf("no rule %s", rule)
+	}
+}

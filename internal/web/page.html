@@ -482,6 +482,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .root:has(#more-menu) .footbar .toend{display:none} /* a static bar holds it no longer */
+.root:has(.fmore #more-menu) .notices{position:static} /* nor the notices over a card's menu */
 .hd{padding:8px 12px}
 .col{padding:20px 16px 40px}
 }
@@ -3082,7 +3083,8 @@ function factoryCard(f) {
 function cardTask(f, t, away) {
   const mem = (f.members || []).find((m) => m.name === t.member), lead = (f.members || []).find((m) => m.lead);
   const age = away || !t.since ? '' : ageSpan(Date.now() - Date.parse(t.since));
-  return h('button', { class: 't', type: 'button', 'data-task': t.id, title: t.title + (mem ? '\n' + (t.copy || mem.displayName) + ' works on it' : ''), onclick: () => openFactory(f.id, lead ? lead.name : '', t.id) },
+  const key = 'ft-' + f.id + '-' + t.id; // a redraw keeps the focus on this task's row
+  return h('button', { class: 't', type: 'button', id: key, 'data-key': key, 'data-task': t.id, title: t.title + (mem ? '\n' + (t.copy || mem.displayName) + ' works on it' : ''), onclick: () => openFactory(f.id, lead ? lead.name : '', t.id) },
     h('span', { class: 'mono' }, t.id), h('span', { class: 'ellip' }, t.title),
     t.ask ? h('span', { class: 'ask' }, ({ merge: 'Merge?', 'merge failed': 'The merge failed' })[t.ask.toLowerCase()] || 'Your reply') : mem ? seatRing(mem, t.copy, 18, false, f.members) : h('span'),
     h('span', { class: 'age' }, age));
@@ -3108,7 +3110,7 @@ function cardMore(f) {
   // A press in the menu, also between its entries, is not one on the card.
   return h('span', { class: 'fmore', onclick: () => {}, onpointerdown: () => {} },
     h('button', { class: 'sb-icon', id, type: 'button', 'aria-label': 'More for ' + f.name, title: 'More', 'aria-haspopup': 'menu', 'aria-expanded': String(open),
-      onclick: () => { S.moreOpen = open ? false : f.id; if (S.moreOpen) focusAfterDraw('more-0'); else render(); } }, icon(I.dots, 16)),
+      onclick: () => { S.moreOpen = open ? false : f.id; if (S.moreOpen) { S.menuShow = true; focusAfterDraw('more-0'); } else render(); } }, icon(I.dots, 16)),
     open ? menuBox('More for ' + f.name, entries, '0') : null);
 }
 
@@ -8619,6 +8621,8 @@ function draw() {
   // A picker that just opened puts the focus on its chosen line.
   if (S.pickFocus) { const el = document.querySelector('.set-pick-list [aria-selected="true"]') || document.querySelector('.set-pick-list [role="option"]'); if (el) { el.focus(); el.scrollIntoView({ block: 'nearest' }); } S.pickFocus = false; }
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
+  // A card low on the wall opens its ⋯ menu below the window: all of it is shown.
+  if (S.menuShow) { const el = document.getElementById('more-menu'); if (el) el.scrollIntoView({ block: 'nearest' }); S.menuShow = false; }
   // A window just opened on a member's line is brought into view.
   if (S.cellShow) { const el = document.querySelector('.mwin'); if (el) el.scrollIntoView({ block: 'nearest' }); S.cellShow = false; }
   // The settings window scrolls inside; the page behind it stays still, and
