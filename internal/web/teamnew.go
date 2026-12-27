@@ -36,7 +36,7 @@ func teamRows() []*action {
 	}
 	row := func(verb, route string, a action) *action {
 		a.Name, a.Key, a.Tool, a.Verb, a.Route = "hub.teams."+verb, "hub.teams", "team_new", verb, route
-		a.Say, a.Ask, a.makesTeams, a.Undo = say, ask, true, "remove it on the All factories page"
+		a.Say, a.Ask, a.makesTeams, a.Undo = say, ask, true, "remove it in the menu of its line in the bar"
 		return &a
 	}
 	return []*action{

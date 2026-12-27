@@ -9,8 +9,8 @@ import (
 // What a chat is told while no phone is paired. Anyone who finds the bot can
 // read it, so it names no team, project, person or computer.
 const (
-	notPaired = "This bot is not paired yet, so your message did not reach any team. To pair it: in rig-roll on your computer open All factories > Phone > Show a code. Send the six digits here (or open the bot from that window and press Start), then send your message again."
-	badCode   = "That code did not work. In rig-roll on your computer open All factories > Phone and press Show a new code. If a code is still shown there, check its digits and send them again."
+	notPaired = "This bot is not paired yet, so your message did not reach any team. To pair it: in rig-roll on your computer open the rig-roll menu > Phone > Show a code. Send the six digits here (or open the bot from that window and press Start), then send your message again."
+	badCode   = "That code did not work. In rig-roll on your computer open the rig-roll menu > Phone and press Show a new code. If a code is still shown there, check its digits and send them again."
 )
 
 const (

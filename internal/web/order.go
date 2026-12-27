@@ -9,35 +9,35 @@ import (
 	"strings"
 )
 
-// swapFactories changes the places of two cards of one section of All
-// factories. This computer's order is the registry's; a server's is kept here
-// with the server, which is not asked.
-func (s *Server) swapFactories(w http.ResponseWriter, r *http.Request) {
-	var in struct{ A, B string }
+// moveFactory puts a factory before another one of its section of the bar, or
+// last in it when before is "". This computer's order is the registry's; a
+// server's is kept here with the server, which is not asked.
+func (s *Server) moveFactory(w http.ResponseWriter, r *http.Request) {
+	var in struct{ ID, Before string }
 	if !read(w, r, &in) {
 		return
 	}
-	sa, a, farA := strings.Cut(in.A, "~")
-	sb, b, farB := strings.Cut(in.B, "~")
-	err := errors.New("A card only changes places within its own section.")
+	sa, id, far := strings.Cut(in.ID, "~")
+	sb, before, farB := strings.Cut(in.Before, "~")
+	err := errors.New("A factory only moves within its own section.")
 	switch {
-	case !farA && !farB:
-		err = s.Hub.SwapFactories(in.A, in.B)
-	case farA && farB && sa == sb:
-		err = s.swapOnServer(sa, a, b)
+	case !far && !farB:
+		err = s.Hub.MoveFactory(in.ID, in.Before)
+	case far && (in.Before == "" || (farB && sa == sb)):
+		err = s.moveOnServer(sa, id, before)
 	}
 	answer(w, http.StatusBadRequest, map[string]string{}, err)
 }
 
-func (s *Server) swapOnServer(server, a, b string) error {
-	if err := s.swapKept(server, a, b); err != nil {
+func (s *Server) moveOnServer(server, id, before string) error {
+	if err := s.moveKept(server, id, before); err != nil {
 		return err
 	}
 	s.wakeServers()
 	return nil
 }
 
-func (s *Server) swapKept(server, a, b string) error {
+func (s *Server) moveKept(server, id, before string) error {
 	rm := s.findServer(server)
 	s.remotes.mu.Lock()
 	defer s.remotes.mu.Unlock()
@@ -47,12 +47,18 @@ func (s *Server) swapKept(server, a, b string) error {
 	rm.mu.Lock()
 	was := rm.entry.Order
 	order := teamIDs(ordered(rm.view.Factories, was))
-	i, j := slices.Index(order, a), slices.Index(order, b)
-	if i < 0 || j < 0 || i == j {
+	i, j := slices.Index(order, id), slices.Index(order, before)
+	if i < 0 || i == j || (before != "" && j < 0) {
 		rm.mu.Unlock()
-		return errors.New("There are no such two factories to swap.")
+		return errors.New("There is no such place to move the factory to.")
 	}
-	order[i], order[j] = order[j], order[i]
+	order = slices.Delete(order, i, i+1)
+	if before == "" {
+		j = len(order)
+	} else if j > i {
+		j--
+	}
+	order = slices.Insert(order, j, id)
 	rm.entry.Order = order
 	rm.mu.Unlock()
 	err := s.saveServers(s.remotes.list)

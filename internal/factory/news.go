@@ -5,10 +5,10 @@ import (
 	"slices"
 )
 
-// NewsKept is how many ended tasks each team gives All factories.
+// NewsKept is how many ended tasks each team gives For you.
 const NewsKept = 20
 
-// News is one ended task, as All factories lists it.
+// News is one ended task, as For you lists it.
 type News struct {
 	ID      string `json:"id"`
 	Member  string `json:"member"`

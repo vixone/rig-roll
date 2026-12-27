@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The team's card on All factories (T-426): the first tasks under way and the
+// What a team's line in the bar says (T-426): the first tasks under way and the
 // day's figures. The hub page reads it often, so it looks at each task in
 // memory once and reads the archive only for a team with no done task there.
 

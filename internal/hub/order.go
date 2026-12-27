@@ -7,26 +7,31 @@ import (
 	"rigroll/internal/store"
 )
 
-// SwapFactories changes the places of two factories. The registry's order is
-// the order of the cards on All factories.
-func (h *Hub) SwapFactories(a, b string) error {
-	if err := h.swapEntries(a, b); err != nil {
+// MoveFactory puts a factory before another one, or last when before is "".
+// The registry's order is the order of the factories in the page's bar.
+func (h *Hub) MoveFactory(id, before string) error {
+	if err := h.moveEntry(id, before); err != nil {
 		return err
 	}
 	h.notify()
 	return nil
 }
 
-func (h *Hub) swapEntries(a, b string) error {
+func (h *Hub) moveEntry(id, before string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	i := h.entryLocked(a)
-	j := h.entryLocked(b)
-	if i < 0 || j < 0 || i == j {
-		return errors.New("There are no such two factories to swap.")
+	i, j := h.entryLocked(id), h.entryLocked(before)
+	if i < 0 || i == j || (before != "" && j < 0) {
+		return errors.New("There is no such place to move the factory to.")
 	}
-	reg := slices.Clone(h.reg)
-	reg[i], reg[j] = reg[j], reg[i]
+	e := h.reg[i]
+	reg := slices.Delete(slices.Clone(h.reg), i, i+1)
+	if before == "" {
+		j = len(reg)
+	} else if j > i {
+		j--
+	}
+	reg = slices.Insert(reg, j, e)
 	if err := store.WriteJSON(h.registryPath(), reg); err != nil {
 		return err
 	}

@@ -128,7 +128,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/events", s.hubEvents)
 	m.HandleFunc("POST /api/factories", s.create)
 	m.HandleFunc("POST /api/factories/preview", s.preview)
-	m.HandleFunc("POST /api/factories/swap", s.swapFactories)
+	m.HandleFunc("POST /api/factories/move", s.moveFactory)
 	m.HandleFunc("POST /api/folders", s.folders)
 	m.HandleFunc("GET /api/models", s.models)
 	m.HandleFunc("GET /api/setup", s.setup)

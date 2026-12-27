@@ -54,7 +54,7 @@ func TestATaskFromThePhoneAndItsReport(t *testing.T) {
 func TestSendMeTheResultNeedsAPhone(t *testing.T) {
 	e := startLead(t)
 	base := "/api/f/" + e.id
-	const first = "Pair your phone first: All factories, Phone."
+	const first = "Pair your phone first: the rig-roll menu, Phone."
 	add := map[string]any{"action": "add", "text": "Find offers", "kind": "daily", "at": "08:00", "reason": "you asked"}
 	e.lead("team_schedule", add)
 	add["send"] = true

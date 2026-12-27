@@ -66,7 +66,7 @@ func (s *Server) paired() bool { return s.Chat != nil && s.Chat.Paired() }
 // maySend refuses "Send me the result" without a phone.
 func (s *Server) maySend(send *bool) error {
 	if send != nil && *send && !s.paired() {
-		return errors.New("Pair your phone first: All factories, Phone.")
+		return errors.New("Pair your phone first: the rig-roll menu, Phone.")
 	}
 	return nil
 }
