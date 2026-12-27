@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 )
@@ -104,13 +103,9 @@ func (f *Factory) watchOnce() {
 		return // nothing is repaired or started until Resume
 	}
 	f.freeStale()
-	var ids []string
-	for id, it := range f.items {
-		if isTask(it) && it.Lane != "" && it.Lane != LaneDone && it.Lane != LaneStopped && it.Lane != LaneBacklog {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
+	ids := f.itemIDs(func(it *Item) bool {
+		return isTask(it) && it.Lane != "" && it.Lane != LaneDone && it.Lane != LaneStopped && it.Lane != LaneBacklog
+	})
 	woke := false
 	for _, id := range ids {
 		it := f.items[id]

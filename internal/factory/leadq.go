@@ -111,11 +111,7 @@ var errLeadDropped = errors.New("the Lead's turn was dropped because the task st
 // for its answer. After a restart such a turn waits until the run asks
 // again and takes it over, keeping its id and its place.
 func driven(kind string) bool {
-	switch kind {
-	case "size", "split", "brief", "gate", "parts", "route", "report", "stage":
-		return true
-	}
-	return false
+	return turnStep[kind] != ""
 }
 
 // turnStep is the step of a run at which each kind of driven turn is asked.
@@ -380,19 +376,19 @@ func (f *Factory) leadLoop() {
 		// A change in the team's size since the Lead's last turn is told
 		// at the start of this one, never in a turn of its own.
 		team := f.leadTeamLine()
-		if cards := f.leadCardsLine(); cards != "" {
-			// A card on the owner is told once, in the next turn.
-			if team != "" {
-				team += "\n"
+		// add puts a part after what is there already, sep between them.
+		add := func(sep, part string) {
+			if part == "" {
+				return
 			}
-			team += cards
-		}
-		if ended := f.leadNotesLine(); ended != "" {
 			if team != "" {
-				team += "\n"
+				team += sep
 			}
-			team += ended
+			team += part
 		}
+		// A card on the owner is told once, in the next turn.
+		add("\n", f.leadCardsLine())
+		add("\n", f.leadNotesLine())
 		// Where the tasks stand goes after the turn's own words.
 		line := f.leadLineNow(lead)
 		if line != "" {
@@ -400,19 +396,11 @@ func (f *Factory) leadLoop() {
 		}
 		if cut := cutText(t, f.st.LeadCut); cut != "" {
 			// Told once: the Lead's session has the cut prompt only once.
-			if team != "" {
-				team += "\n"
-			}
-			team += cut
+			add("\n", cut)
 			f.st.LeadCut = nil
 		}
 		// Last, so nothing else stands under its heading.
-		if held := f.leadHeldNotes(); held != "" {
-			if team != "" {
-				team += "\n\n"
-			}
-			team += held
-		}
+		add("\n\n", f.leadHeldNotes())
 		if team != "" {
 			f.saveState()
 			team += "\n\n"

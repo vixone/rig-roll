@@ -39,6 +39,9 @@ func (f *Factory) LeadDid(text string) {
 	f.changed()
 }
 
+// onlyOwner ends the refusal of a card the Lead may never answer.
+const onlyOwner = "Only the owner answers it, in auto mode too."
+
 // leadMayAnswer says whether the Lead may answer card d. Without any, only
 // a member's question the Lead holds in auto mode (card_answer). With any
 // (team_card), every card the owner could answer, except an approve card,
@@ -58,21 +61,21 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 	case d.Kind == "plan":
 		return errors.New("This card starts a goal's pieces and spends the owner's money, so you cannot answer it. Only the owner answers it, or the Lead of the team that gave the goal.")
 	case d.Kind == "goal":
-		return errors.New("This card says a goal's end still fails after your try. Only the owner answers it, in auto mode too.")
+		return errors.New("This card says a goal's end still fails after your try. " + onlyOwner)
 	case d.Kind == "cap":
-		return errors.New("This card says a goal reached its spending cap. Only the owner answers it, in auto mode too.")
+		return errors.New("This card says a goal reached its spending cap. " + onlyOwner)
 	case d.Kind == "pieces":
-		return errors.New("This card says a goal's split may be bad. Only the owner answers it, in auto mode too.")
+		return errors.New("This card says a goal's split may be bad. " + onlyOwner)
 	case d.Kind == "approve":
 		return errors.New("This card asks the owner to approve something you asked for. Only the owner answers it; you are told when they do.")
 	case d.Kind == "link" && d.Handover != nil && d.Handover.Owner:
-		return errors.New("This card takes work from a server into a team on this computer. Only the owner answers it, in auto mode too.")
+		return errors.New("This card takes work from a server into a team on this computer. " + onlyOwner)
 	case d.Kind == "retro":
-		return errors.New("This card is a proposal of your own retro. Only the owner answers it, in auto mode too.")
+		return errors.New("This card is a proposal of your own retro. " + onlyOwner)
 	case d.Kind == "branches":
-		return errors.New("This card deletes work that was never merged. Only the owner answers it, in auto mode too.")
+		return errors.New("This card deletes work that was never merged. " + onlyOwner)
 	case d.Kind == "refused":
-		return errors.New("This card is about the git address refusing the merged work. Only the owner answers it, in auto mode too.")
+		return errors.New("This card is about the git address refusing the merged work. " + onlyOwner)
 	case d.Kind == "diverged" && answer != "yes":
 		return errors.New("On this card you may only say Yes, which merges and sends. Turning sending off or naming another branch is the owner's: pass the card on.")
 	case !any:

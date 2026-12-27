@@ -611,14 +611,7 @@ func (f *Factory) moved(it *Item, g int, what string) bool {
 // a line lane with no rank goes to the end of the line, by its number; and the
 // derived fields are set again. Call with f.mu held, after loadItems.
 func (f *Factory) seatLanes() {
-	var ids []string
-	for id, it := range f.items {
-		if isTask(it) {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
-	for _, id := range ids {
+	for _, id := range f.itemIDs(isTask) {
 		it := f.items[id]
 		if it.Rank == 0 && !parked(it.Lane) {
 			it.Rank = f.nextRank()

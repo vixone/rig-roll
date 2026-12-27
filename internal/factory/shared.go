@@ -3,6 +3,7 @@ package factory
 import (
 	"fmt"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -60,4 +61,17 @@ func (f *Factory) stageWorkers() map[string]bool {
 		}
 	}
 	return named
+}
+
+// itemIDs are the ids of the items keep takes (nil takes all), in the order of
+// their numbers. Needs f.mu held.
+func (f *Factory) itemIDs(keep func(*Item) bool) []string {
+	var ids []string
+	for id, it := range f.items {
+		if keep == nil || keep(it) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
+	return ids
 }

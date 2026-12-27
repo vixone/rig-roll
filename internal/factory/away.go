@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 
 	"rigroll/internal/worktree"
@@ -255,14 +254,7 @@ func awayWords(a *Away) string {
 func (f *Factory) Aways() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var ids []string
-	for id, it := range f.items {
-		if it.Away != nil && it.Away.Status != AwayBack {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
-	return ids
+	return f.itemIDs(func(it *Item) bool { return it.Away != nil && it.Away.Status != AwayBack })
 }
 
 // AwayOf is where a handed task stands.

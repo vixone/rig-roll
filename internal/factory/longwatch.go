@@ -148,12 +148,7 @@ func (f *Factory) watchLong() {
 			save = true
 		}
 	}
-	var ids []string
-	for id := range f.items {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
-	for _, id := range ids {
+	for _, id := range f.itemIDs(nil) {
 		it := f.items[id]
 		m := f.longWorker(it)
 		if m == nil {

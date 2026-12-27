@@ -436,13 +436,18 @@ func (m *Member) ownCompacted() {
 	}
 	m.f.switchOwnOff(m, exts, why)
 	if again {
-		go func() {
-			m.idleMu.Lock()
-			defer m.idleMu.Unlock()
-			if err := m.sayLocked(ownGoOn, replyTo, nil, stops); err != nil {
-				m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given again: " + err.Error()})
-			}
-		}()
+		go m.sayAgain(ownGoOn, replyTo, stops)
+	}
+}
+
+// sayAgain gives the member a message again after its turn was cut or refused.
+// Not sayWith: the message before this one may still be on its way, and
+// waiting for it is not the handover note sayWith would name.
+func (m *Member) sayAgain(text, replyTo string, stops int) {
+	m.idleMu.Lock()
+	defer m.idleMu.Unlock()
+	if err := m.sayLocked(text, replyTo, nil, stops); err != nil {
+		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given again: " + err.Error()})
 	}
 }
 

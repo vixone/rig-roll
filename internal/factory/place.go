@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 )
 
@@ -349,14 +348,7 @@ func (f *Factory) places() []TaskPlace {
 		seen[it.ID] = true
 		line = append(line, f.taskPlace(it, i+1))
 	}
-	var rest []string
-	for id, it := range f.items {
-		if openTask(it) && !seen[id] {
-			rest = append(rest, id)
-		}
-	}
-	sort.Slice(rest, func(i, j int) bool { return idNum(rest[i]) < idNum(rest[j]) })
-	for _, id := range rest {
+	for _, id := range f.itemIDs(func(it *Item) bool { return openTask(it) && !seen[it.ID] }) {
 		p := f.taskPlace(f.items[id], 0)
 		switch p.Phase {
 		case PhaseRunning:

@@ -109,14 +109,10 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 // for the Lead's task_list: stopped, blocked or stuck ones. The caller holds
 // f.mu.
 func (f *Factory) notInLine() []string {
-	var ids []string
-	for id, it := range f.items {
-		if it.Kind == "conversation" && it.State != "done" && !f.isActive(id) &&
-			(it.Lane == LaneStopped || it.Lane == LaneBlocked || f.stuckOf(it)) {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
+	ids := f.itemIDs(func(it *Item) bool {
+		return it.Kind == "conversation" && it.State != "done" && !f.isActive(it.ID) &&
+			(it.Lane == LaneStopped || it.Lane == LaneBlocked || f.stuckOf(it))
+	})
 	var out []string
 	for _, id := range ids {
 		it := f.items[id]
