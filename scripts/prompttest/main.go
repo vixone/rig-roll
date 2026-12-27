@@ -1,7 +1,8 @@
 // Command prompttest runs rig-roll and its templates with their old and their
 // new prompts on the same small jobs, with a real Pi, and lets a command say
 // whether each job came out right. It costs money: at most $30 at list prices
-// in all, counted in ledger.json across every time it runs.
+// in all, counted in ledger.json across every time it runs. git does not hold
+// the ledger, so it counts the runs made in this clone only.
 //
 //	go run ./scripts/prompttest -base 994c41d
 //
@@ -9,7 +10,8 @@
 // so the table does not mix it with what ran before.
 //
 // The arm "old" is the base commit's rig-roll and templates, any other the
-// tree's. -book names another ledger, for a trial with money of its own.
+// tree's. -book names another ledger, for a trial with money of its own; its
+// name ends in ledger.json, which git ignores.
 //
 // Run it from the repository's root. It signs in with a link to the owner's Pi
 // login, never a copy, and removes everything it made but ledger.json. A cell
@@ -62,7 +64,7 @@ func run(ctx context.Context, args []string) error {
 	arms := f.String("arms", "old,new", "the prompts to run")
 	table := f.Bool("table", false, "print the table of ledger.json and run nothing")
 	split := f.Bool("split", false, "try how the Lead splits work, its first turn only (split.go)")
-	bookName := f.String("book", "", "the ledger's file name (default ledger.json, with -split splitledger.json)")
+	bookName := f.String("book", "", "the ledger's file name, ending in ledger.json (default ledger.json, with -split splitledger.json)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -82,6 +84,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	if *bookName != "" {
 		book = filepath.Base(*bookName)
+	}
+	if !strings.HasSuffix(book, "ledger.json") {
+		return fmt.Errorf("-book %s: the name must end in ledger.json, so that git ignores it", book)
 	}
 	l, err := openLedger(filepath.Join(here, book), *cap)
 	if err != nil {

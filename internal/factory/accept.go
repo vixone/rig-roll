@@ -194,6 +194,8 @@ func (f *Factory) acceptPrompt(it *Item) string {
 			if c.Note != "" {
 				b.WriteString("  " + c.Note + "\n")
 			}
+		} else if keptOnly(it) {
+			b.WriteString("- rig-roll's check: not run at the end, as this task is not merged; judge what depends on it from the hand-overs\n")
 		} else if it.Run.Unchecked {
 			b.WriteString("- rig-roll's check: not run yet on this commit; it runs in Merging, before the merge card. Nothing merges without a passed check, so judge what depends on it as if it passes\n")
 		} else {
@@ -208,7 +210,11 @@ func (f *Factory) acceptPrompt(it *Item) string {
 		if it.Run.SentBack >= sendBackLimit {
 			why = sentBackAlready(it.Run.SentBack)
 		}
-		b.WriteString("This task cannot be sent back: " + why + ". The merge card names each criterion that is not met.")
+		says := "The merge card names"
+		if keptOnly(it) {
+			says = "Your report names"
+		}
+		b.WriteString("This task cannot be sent back: " + why + ". " + says + " each criterion that is not met.")
 		return b.String()
 	}
 	var names []string

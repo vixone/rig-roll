@@ -552,11 +552,12 @@ func (s *Server) itemEdit(w http.ResponseWriter, r *http.Request, f *factory.Fac
 	var in struct {
 		Title, Text string
 		Needs       *[]string
+		NoMerge     *bool
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	out, err := f.EditTaskByOwnerWith(r.PathValue("item"), factory.TaskEdit{Title: in.Title, Text: in.Text, Needs: in.Needs})
+	out, err := f.EditTaskByOwnerWith(r.PathValue("item"), factory.TaskEdit{Title: in.Title, Text: in.Text, Needs: in.Needs, NoMerge: in.NoMerge})
 	answer(w, http.StatusConflict, map[string]string{"result": out}, err)
 }
 

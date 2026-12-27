@@ -221,7 +221,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	if d := droppedLine(it); d != "" {
 		fmt.Fprintf(&b, "\n\n%s rig-roll adds that line to your report.", d)
 	}
-	changes := len(r.Changes)
+	changes, kept := len(r.Changes), keptOnly(it)
 	reply, ok, err := f.goalLeadTurn(it, b.String())
 	if !ok {
 		return false, err
@@ -246,6 +246,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 		it.Report += "\n\n" + d
 		it.tell(d)
 	}
+	r.KeptReported = kept
 	if len(found) > 0 {
 		f.goalCard(it, fmt.Sprintf("%s: after two rounds of fixes there is more to fix. %s", it.ID, goOn), "Still to fix: "+strings.Join(found, "; ")+".")
 		return false, nil

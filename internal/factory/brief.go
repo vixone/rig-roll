@@ -70,7 +70,7 @@ CRITERIA:
 1. <criterion>
 2. <criterion>
 TITLE: <title>`,
-		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), f.criteriaAsk(), nothingAsk(it), titleAsk(it.Title))
+		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it)+f.keptNeeds(it), f.criteriaAsk(), nothingAsk(it), titleAsk(it.Title))
 }
 
 var (
@@ -164,7 +164,7 @@ func (f *Factory) briefPath(id string) string { return filepath.Join(f.convDir(i
 // auto mode, the Lead's assumptions. The caller holds f.mu.
 func (f *Factory) writeBrief(it *Item, assumptions string) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s: %s, the brief\n\n## What the owner asked\n\n%s\n\n", it.ID, it.Title, strings.TrimSpace(it.Run.Request))
+	fmt.Fprintf(&b, "# %s: %s, the brief\n\n## What the owner asked\n\n%s\n\n", it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.keptNeeds(it))
 	if line := f.partLine(it); line != "" {
 		b.WriteString(line + "\n\n")
 	}

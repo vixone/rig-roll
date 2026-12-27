@@ -485,6 +485,11 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 // line, backlog keeps it for later. While a task it needs is not merged, one
 // for the line sits in Blocked (needs.go).
 func (f *Factory) CreateTaskIn(member, title, text, about, lane string, needs ...string) (string, error) {
+	return f.CreateTaskMarked(member, title, text, about, lane, false, needs...)
+}
+
+// CreateTaskMarked is CreateTaskIn that can mark the task not for merging.
+func (f *Factory) CreateTaskMarked(member, title, text, about, lane string, noMerge bool, needs ...string) (string, error) {
 	if member != f.def.Foreman {
 		return "", errors.New("Only the Lead can create tasks.")
 	}
@@ -508,11 +513,17 @@ func (f *Factory) CreateTaskIn(member, title, text, about, lane string, needs ..
 	if err = f.partsHold(); err == nil {
 		needs, err = f.checkNeeds("", needs)
 	}
+	if err == nil && noMerge {
+		err = f.canMark(nil, true)
+	}
 	f.mu.Unlock()
 	if err != nil {
 		return "", err
 	}
-	id := f.newConversationIn(lane, text, title, member, nil, nil, needs...)
+	f.mu.Lock()
+	id := f.openTask(lane, text, title, member, nil, nil, func(x *Item) { x.NoMerge = noMerge }, needs...)
+	f.mu.Unlock()
+	f.wakeEngine()
 	it, _ := f.Item(id)
 	sum := ""
 	if it != nil {

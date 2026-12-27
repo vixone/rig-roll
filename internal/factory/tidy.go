@@ -359,7 +359,7 @@ func (f *Factory) stands(id string, a aside) standing {
 	}
 	s := standing{known: true, stopped: it.Lane == LaneStopped}
 	s.since, _ = time.Parse(time.RFC3339, at)
-	how := map[string]string{EndMerged: "was merged", EndClosed: "was closed", EndNothingBuilt: "ended with nothing built", EndHandedBack: "was handed back", EndListed: "is listed", endOnGoal: "is on the branch of its goal"}[it.Ended]
+	how := map[string]string{EndMerged: "was merged", EndClosed: "was closed", EndNothingBuilt: "ended with nothing built", EndHandedBack: "was handed back", EndListed: "is listed", endOnGoal: "is on the branch of its goal", EndKept: "was kept, not for merging"}[it.Ended]
 	if how == "" {
 		if how = "ended without a merge"; s.stopped {
 			how = "was stopped"
@@ -575,6 +575,7 @@ func (f *Factory) planBranches(p *tidyPlan, id string, o *Owned, s standing, a a
 		f.mu.Lock()
 		it := f.find(id)
 		mine := it != nil && it.Branch == b.Name
+		kept := it != nil && keptOnly(it) && (it.Ended == EndKept || !b.Merged)
 		title, base := "", ""
 		if it != nil {
 			title = it.Title
@@ -595,6 +596,9 @@ func (f *Factory) planBranches(p *tidyPlan, id string, o *Owned, s standing, a a
 			continue
 		case s.open != "":
 			stay(s.open)
+			continue
+		case kept:
+			stay("its task is not for merging, so it is kept")
 			continue
 		case it != nil && it.Ended == endOnGoal && !b.Merged:
 			stay("its work is on the branch of its goal " + it.PartOf)

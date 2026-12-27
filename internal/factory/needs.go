@@ -28,6 +28,8 @@ type Need struct {
 	OnGoal bool `json:"onGoal,omitempty"`
 	// Listed says it ended with a list and nothing to merge.
 	Listed bool `json:"listed,omitempty"`
+	// Kept says it was not for merging: its work is on its branch only.
+	Kept bool `json:"kept,omitempty"`
 }
 
 // needMet says whether a needed task is done with its work in the owner's
@@ -37,7 +39,7 @@ func (f *Factory) needMet(x *Item) bool {
 	if x != nil && x.Ended == endOnGoal {
 		return f.needMet(f.find(x.PartOf))
 	}
-	return x != nil && (x.Ended == EndMerged || x.Ended == EndListed || !f.git && x.Lane == LaneDone && x.Ended == "")
+	return x != nil && (x.Ended == EndMerged || x.Ended == EndListed || x.Ended == EndKept || !f.git && x.Lane == LaneDone && x.Ended == "")
 }
 
 // needMetBy is needMet as task by sees it: a piece on its goal's branch
@@ -98,7 +100,12 @@ func (f *Factory) needsOf(it *Item) []Need {
 	stoppedGoal := released(it) && it.Lane == LaneStopped // Reopen goes on with its pieces
 	for _, id := range it.Needs {
 		x := f.find(id)
-		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMetBy(it, x), Lost: !stoppedGoal && f.needLost(id) != "",
+		of := x // a piece on its goal's branch ends as its goal does
+		if x != nil && x.Ended == endOnGoal {
+			of = f.find(x.PartOf)
+		}
+		out = append(out, Need{Kept: of != nil && of.Ended == EndKept,
+			ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMetBy(it, x), Lost: !stoppedGoal && f.needLost(id) != "",
 			OnGoal: x != nil && x.Ended == endOnGoal && !f.needMet(x), Listed: x != nil && x.Ended == EndListed})
 	}
 	return out
@@ -184,7 +191,7 @@ func (f *Factory) blockedText(it *Item) string {
 		open = it.Needs
 	}
 	end := " merged first."
-	if !f.git {
+	if !f.git || slices.ContainsFunc(open, func(id string) bool { x := f.find(id); return x != nil && x.NoMerge }) {
 		end = " done first."
 	}
 	return lost + "Blocked: it needs " + strings.Join(open, ", ") + end
@@ -284,7 +291,11 @@ func (f *Factory) unblock(it *Item, who, why string) {
 // of them and the Lead is told of one that was lost. Call with f.mu held.
 func (f *Factory) lookAtNeeds(it *Item) bool {
 	if f.needsMet(it) {
-		f.unblock(it, "rig-roll", "Every task it needs is merged, so it starts.")
+		done := "merged"
+		if f.keptNeeds(it) != "" {
+			done = "done"
+		}
+		f.unblock(it, "rig-roll", "Every task it needs is "+done+", so it starts.")
 		f.saveItem(it)
 		return true
 	}
