@@ -109,7 +109,7 @@ func (f *Factory) ownRows(role string) []OwnRow {
 	var out []OwnRow
 	found := offered.Own(ownerPiDir())
 	for _, e := range found {
-		row := OwnRow{ID: e.ID, Name: e.Name, From: e.From, On: contains(ms.Extensions, e.ID), Fault: ms.ExtFault[e.ID]}
+		row := OwnRow{ID: e.ID, Name: e.Name, From: e.From, On: slices.Contains(ms.Extensions, e.ID), Fault: ms.ExtFault[e.ID]}
 		if tools, started := ms.ExtTools[e.ID]; row.On && started {
 			row.Tools = append([]string{}, tools...)
 		}
@@ -140,7 +140,7 @@ func (f *Factory) loadOwn(m *Member, dir string, args, env []string) ownLoad {
 	}
 	var exts []offered.OwnExt
 	for _, e := range offered.Own(ownerPiDir()) {
-		if contains(on, e.ID) {
+		if slices.Contains(on, e.ID) {
 			exts = append(exts, e)
 		}
 	}
@@ -225,7 +225,7 @@ func (f *Factory) probeOwn(dir string, base, env []string, exts []offered.OwnExt
 		}
 		if err == nil {
 			for _, t := range tools {
-				if e := ownerOfFile(left, t.Path); e != "" && !contains(piTools, t.Name) {
+				if e := ownerOfFile(left, t.Path); e != "" && !slices.Contains(piTools, t.Name) {
 					res.tools[e] = append(res.tools[e], t.Name)
 				}
 			}
@@ -329,7 +329,7 @@ func ownLine(e offered.OwnExt, said string) string {
 	for _, file := range e.Files {
 		names = append(names, paths(file)...)
 	}
-	for _, line := range strings.Split(said, "\n") {
+	for line := range strings.SplitSeq(said, "\n") {
 		if slices.ContainsFunc(names, func(n string) bool { return strings.Contains(line, n) }) {
 			return ClipRunes(strings.TrimSpace(line), 300)
 		}
@@ -472,7 +472,7 @@ func (m *Member) cutByExtension() bool {
 func checkOwn(on, want []string) error {
 	found := offered.Own(ownerPiDir())
 	for _, id := range want {
-		if !contains(on, id) && !slices.ContainsFunc(found, func(e offered.OwnExt) bool { return e.ID == id }) {
+		if !slices.Contains(on, id) && !slices.ContainsFunc(found, func(e offered.OwnExt) bool { return e.ID == id }) {
 			return fmt.Errorf("%q is not a Pi extension on this computer.", id)
 		}
 	}
@@ -482,7 +482,7 @@ func checkOwn(on, want []string) error {
 // setOwn takes the page's list of what is on. Call with f.mu held.
 func (f *Factory) setOwn(role string, ms *MemberState, want []string) {
 	for _, id := range want {
-		if !contains(ms.Extensions, id) {
+		if !slices.Contains(ms.Extensions, id) {
 			delete(ms.ExtFault, id)
 		}
 	}

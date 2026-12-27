@@ -141,7 +141,7 @@ func TestABlockedTaskWhoseNeedIsGoneEndsWithTheOwner(t *testing.T) {
 	f := watched(t)
 	a, b := newTask(f, "First"), newTask(f, "Second")
 	hand(t, f, b, LaneBlocked, HandMove{Need: a})
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		pass(f, b, nil)
 	}
 	if n := repairLines(t, f, b); n != 0 {
@@ -225,7 +225,7 @@ func TestADrainRepairsNoDrivenTask(t *testing.T) {
 	f.mu.Lock()
 	f.active = append(f.active, id)
 	f.mu.Unlock()
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		pass(f, id, nil)
 	}
 	if repairLines(t, f, id)+repairLines(t, f, line) != 0 || laneOfTask(f, id) != LaneBuilding {
@@ -262,7 +262,7 @@ func TestWorkUnderWayIsLeftAlone(t *testing.T) {
 			f.active = append(f.active, id)
 			c.do(f, f.items[id])
 			f.mu.Unlock()
-			for i := 0; i < 6; i++ {
+			for range 6 {
 				pass(f, id, nil)
 			}
 			if it := item(t, f, id); it.Lane != c.lane || repairLines(t, f, id) != 0 {
@@ -399,7 +399,7 @@ func TestACopyInATurnOnAMovedTaskIsStopped(t *testing.T) {
 		defer m.mu.Unlock()
 		return f.busy["builder-1"] == id && m.status == "working"
 	})
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		pass(f, id, nil)
 	}
 	if n := repairLines(t, f, id); n != 0 || f.BusyWith()["builder-1"] != id {

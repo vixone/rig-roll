@@ -139,7 +139,7 @@ func (e *env) hubView(key string) (farHub, string) {
 func (e *env) waitServer(state string) serverView {
 	e.t.Helper()
 	var last serverView
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		if h, _ := e.hubView(""); len(h.Servers) == 1 {
 			if last = h.Servers[0]; last.State == state {
 				return last

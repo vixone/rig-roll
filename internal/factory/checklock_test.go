@@ -24,12 +24,10 @@ func TestTwoChecksAtOnceEachSeeTheirOwnCommit(t *testing.T) {
 	var wg sync.WaitGroup
 	outs := make([]string, 2)
 	for i, c := range commits {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			r := f.runCheck("T-"+string(rune('1'+i)), "cat v.txt; sleep 0.5; cat v.txt", c, false)
 			outs[i] = strings.Join(strings.Fields(r.Output), "")
-		}()
+		})
 	}
 	wg.Wait()
 	if outs[0] != "AA" || outs[1] != "BB" {
@@ -47,11 +45,9 @@ func TestAMergeCheckGoesBeforeAReviewCheck(t *testing.T) {
 	f.checkMu.Lock(true) // another check runs
 	var wg sync.WaitGroup
 	run := func(conv, word string, merge bool) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			f.runCheck(conv, "echo "+word+" >> '"+order+"'", head, merge)
-		}()
+		})
 	}
 	run("T-1", "review", false)
 	waitFor(t, "the review check waiting", func() bool { return f.checkMu.queued() == 1 })

@@ -77,7 +77,7 @@ func vmStatFree(out string) (int64, bool) {
 
 // field is the number after name at the start of a line.
 func field(text, name string) (int64, bool) {
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		rest, ok := strings.CutPrefix(line, name)
 		if !ok || rest != "" && rest[0] != ' ' {
 			continue

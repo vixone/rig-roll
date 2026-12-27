@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -287,8 +288,7 @@ func (f *Factory) AddSchedule(in ScheduleChange) (ScheduleView, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if in.Enabled == nil {
-		on := true
-		in.Enabled = &on
+		in.Enabled = new(true)
 	}
 	s, err := f.apply(Schedule{}, in)
 	if err != nil {
@@ -390,7 +390,7 @@ func (f *Factory) settle(s *Schedule) bool {
 			s.Failed = nil
 			return true
 		}
-	case it.Lane == LaneStopped && it.Failed && !contains(s.Failed, it.ID):
+	case it.Lane == LaneStopped && it.Failed && !slices.Contains(s.Failed, it.ID):
 		s.Failed = append(s.Failed, it.ID)
 		if len(s.Failed) >= failsForOff && s.Enabled {
 			s.Enabled = false
@@ -438,8 +438,7 @@ func (f *Factory) scheduleAnswer(id, answer string) error {
 	if err != nil || answer == "no" {
 		return nil // a removed schedule has nothing to switch on
 	}
-	on := true
-	s, err := f.apply(*old, ScheduleChange{Enabled: &on})
+	s, err := f.apply(*old, ScheduleChange{Enabled: new(true)})
 	if err != nil {
 		return err
 	}
@@ -602,15 +601,13 @@ func ImportSchedules(project string, crons []ofs.Cron) []string {
 		return nil
 	}
 	var notes []string
-	off := false
 	for _, c := range crons {
-		in := ScheduleChange{Text: &c.Text, Kind: &c.Kind, At: &c.At, Every: &c.Every, Pause: &c.Pause, Cron: &c.Line, Zone: &c.Zone, Enabled: &off}
-		kind, zone := CronTime, "UTC" // the spec reads cron as UTC
+		in := ScheduleChange{Text: &c.Text, Kind: &c.Kind, At: &c.At, Every: &c.Every, Pause: &c.Pause, Cron: &c.Line, Zone: &c.Zone, Enabled: new(false)}
 		if c.Kind == "" {
-			in.Kind = &kind
+			in.Kind = new(CronTime)
 		}
 		if c.Zone == "" {
-			in.Zone = &zone
+			in.Zone = new("UTC") // the spec reads cron as UTC
 		}
 		if *in.Kind != CronTime {
 			in.Cron = nil // the line only says it again, for other readers

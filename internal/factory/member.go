@@ -319,7 +319,7 @@ func (m *Member) startWith(own bool) error {
 	sess := m.sess()
 	sessionID := sess.ID
 	var scratch string
-	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).extras, "shell") {
+	if f.opt.TeamTools && slices.Contains(extOf(f.def.Workers[m.Name]).extras, "shell") {
 		scratch = f.scratchOf(m)
 	}
 	run := filepath.Join(f.dir, "run")
@@ -344,12 +344,12 @@ func (m *Member) startWith(own bool) error {
 		}
 	}
 	for _, t := range gone {
-		if !contains(tools, t) {
+		if !slices.Contains(tools, t) {
 			tools = append(tools, t)
 		}
 	}
 	webExt := ""
-	if !contains(pkgOff, "web") {
+	if !slices.Contains(pkgOff, "web") {
 		webExt = f.webExtension(m)
 	}
 	if m.aside {
@@ -378,7 +378,7 @@ func (m *Member) startWith(own bool) error {
 				allow = append(allow, "hub_rebuild", "team_new")
 			}
 			for _, t := range extraToolNames(extOf(f.def.Workers[m.Name]).extras) {
-				if contains(gone, t) || contains(webToolNames, t) && webExt == "" {
+				if slices.Contains(gone, t) || slices.Contains(webToolNames, t) && webExt == "" {
 					continue // switched off or not installed: no names for tools no one registers
 				}
 				allow = append(allow, t)
@@ -501,7 +501,7 @@ func (m *Member) startWith(own bool) error {
 			m.mu.Lock() // turns read liveModel under it
 			m.liveModel = &ModelRef{st.Model.Provider, st.Model.ID}
 			m.mu.Unlock()
-			m.images = contains(st.Model.Input, "image")
+			m.images = slices.Contains(st.Model.Input, "image")
 			if m.state().Model == nil {
 				m.state().Model = &ModelRef{st.Model.Provider, st.Model.ID}
 			}
@@ -549,7 +549,7 @@ type tailWriter struct {
 
 func (t *tailWriter) Write(b []byte) (int, error) {
 	t.m.mu.Lock()
-	for _, line := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimRight(string(b), "\n"), "\n") {
 		if strings.TrimSpace(line) != "" {
 			t.m.tail = append(t.m.tail, line)
 		}
@@ -882,8 +882,8 @@ func argsSaid(args map[string]any) string {
 		if v, ok := args[k].(string); ok && v != "" {
 			v = strings.TrimSpace(v)
 			if k == "code" {
-				lines := strings.Split(v, "\n")
-				for _, l := range lines {
+				lines := strings.SplitSeq(v, "\n")
+				for l := range lines {
 					if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "// @options") {
 						v = t
 						break
@@ -898,15 +898,6 @@ func argsSaid(args map[string]any) string {
 	}
 	b, _ := json.Marshal(args)
 	return ClipRunes(string(b), 300)
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // statsAnswered is a test seam: called with Pi's answer on the usage in hand,

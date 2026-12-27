@@ -102,7 +102,7 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 	}
 	if d.Failed {
 		// A merge git refused (mergefail.go): no check to read.
-		fmt.Fprintf(&b, "\nGit refused the merge, so nothing was merged and the branch is kept. You can:\n")
+		b.WriteString("\nGit refused the merge, so nothing was merged and the branch is kept. You can:\n")
 		fmt.Fprintf(&b, "- try again once what git said is fixed (or it was passing): team_card action answer, card %s, answer yes.\n", d.ID)
 		fmt.Fprintf(&b, "- send the task back %s: team_card action answer, card %s, answer other, text saying what to fix.\n", back, d.ID)
 		fmt.Fprintf(&b, "- say No: team_card action answer, card %s, answer no. It is not merged and its branch is kept.\n", d.ID)
@@ -114,7 +114,7 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 	if merge {
 		b.WriteString("\n" + checkWordsOf(it, d, f.st.Config.Check, filepath.Join(f.convDir(it.ID), "check.txt")) + "\n")
 	}
-	fmt.Fprintf(&b, "\nAuto mode is on and rig-roll could not answer this card by itself, so it is yours to settle; it does not wait on the owner. You can:\n")
+	b.WriteString("\nAuto mode is on and rig-roll could not answer this card by itself, so it is yours to settle; it does not wait on the owner. You can:\n")
 	if merge {
 		fmt.Fprintf(&b, "- run the check again: team_task action recheck, id %s. Its new result comes to you in a turn of its own.\n", it.ID)
 		fmt.Fprintf(&b, "- send the task back %s: team_card action answer, card %s, answer other, text saying what to fix.\n", inWords, d.ID)

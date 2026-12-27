@@ -286,7 +286,7 @@ func TestASeatPutBackCanBeRemovedAgain(t *testing.T) {
 	dir := builder2Team(t)
 	f := open(t, dir)
 	foldCard(t, f)
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		removeSeat(t, f, "builder2")
 		if _, err := f.PutBackSeat("builder2", "it is needed"); err != nil {
 			t.Fatal(err)

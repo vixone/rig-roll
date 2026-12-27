@@ -122,7 +122,7 @@ var (
 
 // leftOut says whether a file is not anyone's to clean, by its name.
 func leftOut(name string) bool {
-	for _, dir := range strings.Split(path.Dir(name), "/") {
+	for dir := range strings.SplitSeq(path.Dir(name), "/") {
 		switch dir {
 		case "vendor", "node_modules", "third_party", "testdata", ".rig-roll":
 			return true
@@ -149,7 +149,7 @@ func blame(project, head, name string, by map[string]string) (Standing, error) {
 		return f, err
 	}
 	task, n := "", 0
-	for _, l := range strings.Split(out, "\n") {
+	for l := range strings.SplitSeq(out, "\n") {
 		text, content := strings.CutPrefix(l, "\t")
 		if !content {
 			if m := blameLine.FindStringSubmatch(l); m != nil {

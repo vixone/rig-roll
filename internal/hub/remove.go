@@ -1,12 +1,13 @@
 package hub
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -141,7 +142,7 @@ func unsaved(folder string) []Unsaved {
 		}
 	}
 	tasks, _ := os.ReadDir(filepath.Join(folder, "tasks"))
-	sort.Slice(tasks, func(i, j int) bool { return taskNum(tasks[i].Name()) < taskNum(tasks[j].Name()) })
+	slices.SortFunc(tasks, func(a, b os.DirEntry) int { return cmp.Compare(taskNum(a.Name()), taskNum(b.Name())) })
 	for _, d := range tasks {
 		var it struct{ Title string }
 		store.ReadJSON(filepath.Join(folder, "items", d.Name()+".json"), &it)
@@ -249,7 +250,7 @@ func (h *Hub) drop(id string, files bool) (e Entry, f *factory.Factory, lerr, er
 			return e, nil, nil, err
 		}
 	}
-	next := append(append([]Entry{}, h.reg[:i]...), h.reg[i+1:]...)
+	next := slices.Delete(slices.Clone(h.reg), i, i+1)
 	if err := store.WriteJSON(h.registryPath(), next); err != nil {
 		return e, nil, nil, fmt.Errorf("The factory was not removed: %w", err)
 	}
@@ -262,12 +263,7 @@ func (h *Hub) drop(id string, files bool) (e Entry, f *factory.Factory, lerr, er
 }
 
 func (h *Hub) entryLocked(id string) int {
-	for i, e := range h.reg {
-		if e.ID == id {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(h.reg, func(e Entry) bool { return e.ID == id })
 }
 
 // refuseLocked says why the team folder of e is not deleted, or nil. A

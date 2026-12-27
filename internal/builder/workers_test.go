@@ -13,8 +13,8 @@ func TestTheWorkersTemplateWithOtherNumbers(t *testing.T) {
 		want   string
 		cap    int
 	}{
-		{CopySpec{Name: "worker", Highest: num(10)}, "1-10", 11},
-		{CopySpec{Name: "worker", Lowest: num(1), Highest: num(1)}, "1-1", 0},
+		{CopySpec{Name: "worker", Highest: new(10)}, "1-10", 11},
+		{CopySpec{Name: "worker", Lowest: new(1), Highest: new(1)}, "1-1", 0},
 	} {
 		b, _ := newBuilder(t, "workers")
 		chat, _ := b.Open("factory")

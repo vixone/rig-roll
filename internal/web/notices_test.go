@@ -179,7 +179,7 @@ console.log(sent + ' ' + asked);
 // The strip takes room from the view above it: nothing lies under a notice.
 func TestNoticesLieOverNoContent(t *testing.T) {
 	var rules []string
-	for _, l := range strings.Split(string(page), "\n") {
+	for l := range strings.SplitSeq(string(page), "\n") {
 		if i := strings.Index(l, ".notices{"); i >= 0 {
 			rule, _, _ := strings.Cut(l[i:], "}")
 			rules = append(rules, rule)

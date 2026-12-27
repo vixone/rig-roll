@@ -3,9 +3,10 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"rigroll/internal/ofs"
@@ -44,12 +45,7 @@ func (f *Factory) nearCopies() map[string]string {
 // about yet. Call with f.mu held, or before the factory runs.
 func (f *Factory) offerFolds() {
 	near := f.nearCopies()
-	var names []string
-	for n := range near {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
+	for _, n := range slices.Sorted(maps.Keys(near)) {
 		if f.st.Folds[n] != "" {
 			continue
 		}
@@ -93,10 +89,8 @@ func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), erro
 	if r == nil || f.role(into) == nil {
 		return nil, fmt.Errorf("%s or %s is no longer in the team, so there is nothing to change.", f.memberName(near), f.memberName(into))
 	}
-	for _, m := range r.copies {
-		if f.copyBusy(m) {
-			return nil, fmt.Errorf("%s is working. Answer again when it is idle.", f.memberName(near))
-		}
+	if slices.ContainsFunc(r.copies, f.copyBusy) {
+		return nil, fmt.Errorf("%s is working. Answer again when it is idle.", f.memberName(near))
 	}
 	d.Used = true // under way: a second Yes waits for this one
 	nearName, intoName := f.memberName(near), f.memberName(into)

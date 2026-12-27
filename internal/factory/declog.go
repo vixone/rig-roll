@@ -92,7 +92,7 @@ func (f *Factory) readLog() ([]LogEntry, []byte, error) {
 		whole = whole[:i+1] // drop the cut last line
 	}
 	var out []LogEntry
-	for _, line := range bytes.Split(whole, []byte("\n")) {
+	for line := range bytes.SplitSeq(whole, []byte("\n")) {
 		line = bytes.TrimSpace(line)
 		if len(line) == 0 {
 			continue

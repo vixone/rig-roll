@@ -50,7 +50,7 @@ func TestAResearchRunEndsInAResult(t *testing.T) {
 	log := pitest.Use(t, research(t)...)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
-	v, err := f.AddSchedule(ScheduleChange{Text: ptr("Find a vacuum cleaner in Germany up to 250 EUR"), Kind: ptr(EveryDay), At: ptr("08:00"), Zone: ptr("Europe/Berlin")})
+	v, err := f.AddSchedule(ScheduleChange{Text: new("Find a vacuum cleaner in Germany up to 250 EUR"), Kind: new(EveryDay), At: new("08:00"), Zone: new("Europe/Berlin")})
 	if err != nil {
 		t.Fatal(err)
 	}

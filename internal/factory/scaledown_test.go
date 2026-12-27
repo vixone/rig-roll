@@ -101,7 +101,7 @@ func TestLoweringHighestDrainsTheSeat(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:10")
 	gates := gatedTasks(t, 23)
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(12)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{TeamCap: new(12)}); err != nil {
 		t.Fatal(err)
 	}
 	newTasks(t, f, 10)
@@ -172,7 +172,7 @@ func TestLoweringHighestDrainsTheSeat(t *testing.T) {
 func TestASeatFixedLowLeavesTheLimitToTheBuilders(t *testing.T) {
 	f := heldOpen(t, project(t, buildReview, "builder:implement:1:2", "reviewer:custom:1:5"))
 	defer f.Close()
-	if _, err := f.SetPin("reviewer", ptr(1), "owner", "", false); err != nil {
+	if _, err := f.SetPin("reviewer", new(1), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	f.mu.Lock()
@@ -191,10 +191,10 @@ func TestAFixedNumberAndScalingOffDrainTheSeat(t *testing.T) {
 		why, drains string
 	}{
 		"fixed": {func(f *Factory) error {
-			_, err := f.SetPin("builder", ptr(1), "owner", "", false)
+			_, err := f.SetPin("builder", new(1), "owner", "", false)
 			return err
 		}, "Builder is fixed at 1.", "Builder is fixed at 1 by you"},
-		"off": {func(f *Factory) error { return f.PatchConfig(ConfigPatch{Scaling: ptr(false)}) },
+		"off": {func(f *Factory) error { return f.PatchConfig(ConfigPatch{Scaling: new(false)}) },
 			"scaling is switched off, so Builder stays at its lowest of 1.", "Builder runs as 1 copy while Scaling is off"},
 	} {
 		t.Run(name, func(t *testing.T) {

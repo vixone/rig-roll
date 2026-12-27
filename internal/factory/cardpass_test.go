@@ -32,7 +32,7 @@ var handOns = []struct {
 		return err
 	}},
 	{"auto mode off", false, func(f *Factory, card string) error {
-		return f.PatchConfig(ConfigPatch{Auto: ptr(false)})
+		return f.PatchConfig(ConfigPatch{Auto: new(false)})
 	}},
 	{"pass and a restart", true, func(f *Factory, card string) error {
 		_, err := f.LeadPass(card, "Only you can say.")
@@ -50,7 +50,7 @@ func TestAHandedOnMergeCardTakesTheOwnersAnswer(t *testing.T) {
 					pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 				)
 				f := open(t, dir)
-				if err := f.PatchConfig(ConfigPatch{Check: ptr("exit 3"), Auto: ptr(true)}); err != nil {
+				if err := f.PatchConfig(ConfigPatch{Check: new("exit 3"), Auto: new(true)}); err != nil {
 					t.Fatal(err)
 				}
 				f.Say("lead", "Add a file", "")
@@ -100,7 +100,7 @@ func TestAHandedOnLimitCardTakesTheOwnersAnswer(t *testing.T) {
 				dir := project(t, loop, "analyst:spec")
 				log := pitest.Use(t, pitest.Rule{Match: "Choose where the run goes next", Reply: "Again.\nNEXT: revise"})
 				f := open(t, dir)
-				if err := f.PatchConfig(ConfigPatch{Auto: ptr(true)}); err != nil {
+				if err := f.PatchConfig(ConfigPatch{Auto: new(true)}); err != nil {
 					t.Fatal(err)
 				}
 				f.Say("lead", "Polish it", "")

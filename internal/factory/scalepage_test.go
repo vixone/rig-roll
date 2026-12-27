@@ -40,7 +40,7 @@ func TestAHeldTaskAndTheTopBarSayTheSame(t *testing.T) {
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:2")
 	build := heldBuild(t)
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(3)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{TeamCap: new(3)}); err != nil {
 		t.Fatal(err)
 	}
 	if s := f.Summary(); s.HeldLine != "" || s.HeldItem != "" {
@@ -77,7 +77,7 @@ func TestTheScalingConfigIsInTheSummary(t *testing.T) {
 	if s := f.Summary(); s.TeamCap != DefaultTeamCap || s.IdleMinutes != 10 || s.SlowAtPercent != DefaultSlowAt {
 		t.Fatalf("defaults: %d %v %d", s.TeamCap, s.IdleMinutes, s.SlowAtPercent)
 	}
-	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(4), IdleMinutes: ptr(2.5), SlowAtPercent: ptr(90)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{TeamCap: new(4), IdleMinutes: new(2.5), SlowAtPercent: new(90)}); err != nil {
 		t.Fatal(err)
 	}
 	if s := f.Summary(); s.TeamCap != 4 || s.IdleMinutes != 2.5 || s.SlowAtPercent != 90 {
@@ -93,7 +93,7 @@ func TestARoleSaysItsPinAndWhyItScaled(t *testing.T) {
 	if r := roleInfo(t, f, "reviewer"); len(r.Copies) != 0 || r.Pin != nil {
 		t.Fatalf("reviewer at 0: %+v", r)
 	}
-	if _, err := f.SetPin("builder", ptr(2), "owner", "", false); err != nil {
+	if _, err := f.SetPin("builder", new(2), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "two builders", func() bool { return len(roleInfo(t, f, "builder").Copies) == 2 })
@@ -179,10 +179,10 @@ func TestAFixedNumberPastTheCapSaysWhy(t *testing.T) {
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:3", "reviewer:review")
 	pitest.Use(t)
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(5)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{TeamCap: new(5)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.SetPin("builder", ptr(4), "owner", "", true); err != nil {
+	if _, err := f.SetPin("builder", new(4), "owner", "", true); err != nil {
 		t.Fatal(err)
 	}
 	waitLine(t, f, "Held Builder-3: the team is at its cap of 5.")
@@ -190,7 +190,7 @@ func TestAFixedNumberPastTheCapSaysWhy(t *testing.T) {
 	if len(b.Copies) != 2 || b.Hold == nil || b.Hold.Wait != "Builder is fixed at 4 but only 2 run: the team is at its cap of 5 copies. Raise the team cap in Settings, Scaling." {
 		t.Fatalf("builder %+v hold %+v", b.Copies, b.Hold)
 	}
-	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(7)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{TeamCap: new(7)}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "four builders", func() bool { return len(roleInfo(t, f, "builder").Copies) == 4 })

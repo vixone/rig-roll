@@ -1394,9 +1394,7 @@ func (s *Server) teamRead(f *factory.Factory, crew bool, what, member string, li
 	if limit <= 0 {
 		limit = 10
 	}
-	if limit > readLimit {
-		limit = readLimit
-	}
+	limit = min(limit, readLimit)
 	if member != "" {
 		if what != "team" {
 			return "", errors.New("member works with what team: it gives that one seat in full.")

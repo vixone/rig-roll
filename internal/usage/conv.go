@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -145,8 +146,8 @@ func (x *Index) find(id string) (string, fs.FileInfo, error) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", nil, err
 	}
-	for i := len(entries) - 1; i >= 0; i-- { // the newest first
-		if e := entries[i]; id != "" && !e.IsDir() && sessionID(e.Name()) == id {
+	for _, e := range slices.Backward(entries) { // the newest first
+		if id != "" && !e.IsDir() && sessionID(e.Name()) == id {
 			info, err := e.Info()
 			return filepath.Join(x.Dir, e.Name()), info, err
 		}
@@ -462,7 +463,7 @@ func turn(text string) (task, why, first string) {
 	} else if strings.HasPrefix(text, HandoverOpening) {
 		return "", "handover", "Write a handover note"
 	}
-	for _, l := range strings.Split(body, "\n") {
+	for l := range strings.SplitSeq(body, "\n") {
 		if l = strings.TrimSpace(strings.TrimLeft(l, "# ")); l != "" && !strings.HasPrefix(l, "Team: ") {
 			return task, why, l
 		}

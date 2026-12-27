@@ -180,7 +180,7 @@ func TestBatchesAreLongestFirstAndShort(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	var many []string
-	for i := 0; i < 2*batchMost+1; i++ {
+	for i := range 2*batchMost + 1 {
 		many = append(many, "Test"+strconv.Itoa(i))
 		secs[many[i]] = 0.001
 	}

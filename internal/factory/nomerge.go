@@ -145,7 +145,7 @@ func (f *Factory) withdrawMerge(it *Item) {
 		}
 	}
 	for _, x := range f.items {
-		if x.Run == nil || !contains(x.Run.Together, it.ID) || x != it && openMergeCard(x) != nil {
+		if x.Run == nil || !slices.Contains(x.Run.Together, it.ID) || x != it && openMergeCard(x) != nil {
 			continue // a card's shared check is seen to at its Yes
 		}
 		x.Run.Together = nil
@@ -235,7 +235,7 @@ func (f *Factory) keptNeeds(it *Item) string {
 			continue
 		}
 		line := fmt.Sprintf("%s is not for merging: its work is on the branch %s. Those files are not in the project's branch; read them on that branch (git show %s:<path>).", x.ID, x.Branch, x.Branch)
-		if !contains(out, line) {
+		if !slices.Contains(out, line) {
 			out = append(out, line)
 		}
 	}

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -80,16 +82,12 @@ func PlanUpdate(src, live string, prompts bool) (*UpdatePlan, error) {
 		return nil, fmt.Errorf("The team's definition in %s cannot be read: %s\n%s", live, problemsText(err), NothingChanged)
 	}
 	p := &UpdatePlan{Source: src, Live: live}
-	var names []string
-	for n := range sdef.Workers {
-		names = append(names, n)
-	}
+	names := slices.Sorted(maps.Keys(sdef.Workers))
 	for n := range ldef.Workers {
 		if sdef.Workers[n] == nil {
 			p.NotTouched = append(p.NotTouched, fmt.Sprintf("%s is only in your team: kept as it is.", DisplayName(n)))
 		}
 	}
-	sort.Strings(names)
 	for _, n := range names {
 		if ldef.Workers[n] == nil {
 			p.NotTouched = append(p.NotTouched, fmt.Sprintf("%s is only in %s: not added.", DisplayName(n), src))
@@ -359,9 +357,9 @@ func diffLines(a, b string) []string {
 	for i := range lcs {
 		lcs[i] = make([]int, len(y)+1)
 	}
-	for i := len(x) - 1; i >= 0; i-- {
-		for j := len(y) - 1; j >= 0; j-- {
-			if x[i] == y[j] {
+	for i, v := range slices.Backward(x) {
+		for j, w := range slices.Backward(y) {
+			if v == w {
 				lcs[i][j] = lcs[i+1][j+1] + 1
 			} else {
 				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
@@ -550,8 +548,8 @@ func lastBackup(backups string) (string, UpdateBackup, error) {
 	// Names are times, so the newest sorts last; a "-n" suffix comes after
 	// its own second.
 	sort.Slice(names, func(i, j int) bool { return backupKey(names[i]) < backupKey(names[j]) })
-	for k := len(names) - 1; k >= 0; k-- {
-		dir := filepath.Join(backups, names[k])
+	for _, name := range slices.Backward(names) {
+		dir := filepath.Join(backups, name)
 		b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 		if err != nil {
 			continue

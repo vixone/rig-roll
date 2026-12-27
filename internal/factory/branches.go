@@ -1,9 +1,11 @@
 package factory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,10 +40,7 @@ func (b CardBranch) line() string {
 	}
 	n := "no commits of its own"
 	if b.Commits > 0 {
-		base := b.Base
-		if base == "" {
-			base = "your checkout"
-		}
+		base := cmp.Or(b.Base, "your checkout")
 		n = fmt.Sprintf("%d %s that %s does not have", b.Commits, plural2(b.Commits, "commit", "commits"), base)
 	}
 	if t, err := time.Parse(time.RFC3339, b.At); err == nil {
@@ -88,7 +87,7 @@ func keepOf(text string, on []CardBranch) (map[string]bool, error) {
 	}
 	keep := map[string]bool{}
 	for _, w := range words[1:] {
-		if contains([]string{"and", "only"}, strings.ToLower(w)) {
+		if slices.Contains([]string{"and", "only"}, strings.ToLower(w)) {
 			continue
 		}
 		found := false

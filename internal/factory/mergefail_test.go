@@ -138,7 +138,7 @@ func TestAFailedMergeCardNoAndOther(t *testing.T) {
 // answer it, the Lead gets a turn about it and answers with card_answer.
 func TestAFailedMergeCardGoesToTheLeadInAutoMode(t *testing.T) {
 	dir, log, f := mergeCardUp(t)
-	if err := f.PatchConfig(ConfigPatch{Auto: ptr(true)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Auto: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	lock := filepath.Join(dir, ".git", "index.lock")

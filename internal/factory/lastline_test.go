@@ -44,7 +44,7 @@ func TestTheLastLineStaysOnTheNewestTask(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := idleWith(t, c.items...)
 			want := fmt.Sprintf("Last: %s %q, done.", c.want, "Task "+c.want)
-			for i := 0; i < 50; i++ {
+			for i := range 50 {
 				if got := f.Summary().Activity; got != want {
 					t.Fatalf("call %d: %q, want %q", i+1, got, want)
 				}
@@ -68,7 +68,7 @@ func TestItemsOfOneNumberKeepTheirOrder(t *testing.T) {
 			&Item{ID: fmt.Sprintf("T-%d", n), Kind: "conversation", Member: "lead", State: "done", Created: k})
 	}
 	f := idleWith(t, items...)
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		var ids []string
 		for _, s := range f.Items() {
 			ids = append(ids, s.ID)

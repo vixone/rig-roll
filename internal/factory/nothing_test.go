@@ -63,7 +63,7 @@ func TestNothingToDoEndsALinkedTaskAtOnce(t *testing.T) {
 				f.mu.Unlock()
 			}
 			openFrom(t, f)
-			d := <-waitDone(t, out)
+			d := waitDone(t, out)
 			const why = "their README word is not in our docs."
 			if d.Nothing != why || d.Origin == nil || d.Origin.Task != "T-7" {
 				t.Fatalf("done = %+v", d)
@@ -101,10 +101,10 @@ func TestNothingToDoEndsALinkedTaskAtOnce(t *testing.T) {
 }
 
 // waitDone waits for the one Done a test expects.
-func waitDone(t *testing.T, out chan Done) chan Done {
+func waitDone(t *testing.T, out chan Done) Done {
 	t.Helper()
 	waitFor(t, "the task to end", func() bool { return len(out) > 0 })
-	return out
+	return <-out
 }
 
 func TestNothingToDoNeedsAReason(t *testing.T) {
@@ -204,7 +204,7 @@ func TestLinkedReportLeavesOutRigRollsLines(t *testing.T) {
 			if err := f.Answer(pending(item(t, f, "T-1")).ID, "yes", ""); err != nil {
 				t.Fatal(err)
 			}
-			d := <-waitDone(t, out)
+			d := waitDone(t, out)
 			if d.MergeCommit == "" || d.Report != c.want {
 				t.Fatalf("report = %q, want %q (commit %q)", d.Report, c.want, d.MergeCommit)
 			}

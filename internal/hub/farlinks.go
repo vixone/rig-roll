@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"os"
@@ -159,8 +160,7 @@ func (h *Hub) saveFar() error {
 // on until the hub closes.
 func (h *Hub) SetFar(c FarCaller) {
 	h.far.caller = c
-	h.far.done.Add(1)
-	go func() { defer h.far.done.Done(); h.loop(10*time.Second, h.far.kick, h.farRound) }()
+	h.far.done.Go(func() { h.loop(10*time.Second, h.far.kick, h.farRound) })
 }
 
 // FarKick has waiting work tried now: something happened that may move it.
@@ -582,24 +582,12 @@ func (h *Hub) farRound() {
 	}
 	h.farSend(blame)
 	h.mu.Lock()
-	changed := !mapsEqual(h.far.trouble, trouble)
+	changed := !maps.Equal(h.far.trouble, trouble)
 	h.far.trouble = trouble
 	h.mu.Unlock()
 	if changed {
 		h.notify()
 	}
-}
-
-func mapsEqual(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if b[k] != v {
-			return false
-		}
-	}
-	return true
 }
 
 // farForget stops reading the teams no link reaches any more.

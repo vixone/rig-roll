@@ -1,12 +1,14 @@
 package factory
 
 import (
+	"cmp"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -83,20 +85,12 @@ func (f *Factory) removeNote(member, id string, others bool) error {
 	if err != nil {
 		return err
 	}
-	out := ns[:0]
-	found := false
-	var gone Note
-	for _, x := range ns {
-		if x.ID == id {
-			found, gone = true, x
-			continue
-		}
-		out = append(out, x)
-	}
-	if !found {
+	i := slices.IndexFunc(ns, func(x Note) bool { return x.ID == id })
+	if i < 0 {
 		return fmt.Errorf("There is no note %s.", id)
 	}
-	if err := store.WriteJSON(f.notesPath(member), out); err != nil {
+	gone := ns[i]
+	if err := store.WriteJSON(f.notesPath(member), slices.Delete(ns, i, i+1)); err != nil {
 		return err
 	}
 	if others {
@@ -449,7 +443,7 @@ func (f *Factory) Inside(path string) (string, error) {
 		if err != nil {
 			continue
 		}
-		if rel, err := filepath.Rel(r, real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if rel, err := filepath.Rel(r, real); err == nil && filepath.IsLocal(rel) {
 			return real, nil
 		}
 	}
@@ -543,7 +537,7 @@ func (f *Factory) CreateTaskMarked(member, title, text, about, lane string, noMe
 
 // SetTools records the tools a member's Pi reported.
 func (f *Factory) SetTools(member string, tools []ToolInfo) {
-	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })
+	slices.SortFunc(tools, func(a, b ToolInfo) int { return cmp.Compare(a.Name, b.Name) })
 	f.mu.Lock()
 	if ms := f.st.Members[member]; ms != nil {
 		ms.Tools = tools
@@ -648,12 +642,9 @@ func byMarks(files []string, marks []int) ([]string, []int, error) {
 		seen[n] = true
 		idx[i] = i
 	}
-	sort.SliceStable(idx, func(x, y int) bool {
-		a, b := marks[idx[x]], marks[idx[y]]
-		if a == 0 || b == 0 {
-			return a != 0 && b == 0
-		}
-		return a < b
+	// No mark is 0, which goes last.
+	slices.SortStableFunc(idx, func(x, y int) int {
+		return cmp.Compare(cmp.Or(marks[x], math.MaxInt), cmp.Or(marks[y], math.MaxInt))
 	})
 	outF := make([]string, len(files))
 	outM := make([]int, len(files))

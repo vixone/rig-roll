@@ -185,7 +185,7 @@ func TestS5FiftyBacklogTasksMakeOneTurnAWeek(t *testing.T) {
 		reply = append(reply, id+": keep: still right.")
 	}
 	week := func(from int) (n int) {
-		for h := 0; h < 7*24; h++ {
+		for h := range 7 * 24 {
 			atClock(t, start.Add(time.Duration(from*7*24+h)*time.Hour))
 			f.backlogAsk()
 			f.watchAges()
@@ -231,11 +231,11 @@ func TestS5WhenTheWeeklyLookIsAsked(t *testing.T) {
 		want int
 	}{
 		{"an old kept task", func(f *Factory) {}, 1},
-		{"auto off", func(f *Factory) { f.PatchConfig(ConfigPatch{Auto: ptr(false)}) }, 1},
+		{"auto off", func(f *Factory) { f.PatchConfig(ConfigPatch{Auto: new(false)}) }, 1},
 		{"kept 29 days ago", func(f *Factory) { judged(f, "T-1", 29*dayLong) }, 0},
 		{"not judged: the Backlog's own turn asks", func(f *Factory) { f.mu.Lock(); f.items["T-1"].Kept = nil; f.mu.Unlock() }, 0},
 		{"a rebuild waits", func(f *Factory) { f.SetDrain(true) }, 0},
-		{"over the limit", func(f *Factory) { f.PatchConfig(ConfigPatch{SpendLimit: ptr(1.0)}); f.AddSpend(2) }, 0},
+		{"over the limit", func(f *Factory) { f.PatchConfig(ConfigPatch{SpendLimit: new(1.0)}); f.AddSpend(2) }, 0},
 		{"the Lead has a turn", func(f *Factory) { f.TellLead("Hello.") }, 0},
 		{"looked 6 days ago", func(f *Factory) { f.mu.Lock(); f.st.LookAt = rfc(staleNow().Add(-6 * dayLong)); f.mu.Unlock() }, 0},
 		{"looked 8 days ago", func(f *Factory) { f.mu.Lock(); f.st.LookAt = rfc(staleNow().Add(-8 * dayLong)); f.mu.Unlock() }, 1},
@@ -474,7 +474,7 @@ func TestS7TheSizeTurnNamesWhatWasMergedSince(t *testing.T) {
 		t.Fatal(err)
 	}
 	quiet("the request was changed after the merges")
-	for i := 0; i < 25; i++ {
+	for i := range 25 {
 		mergedAgo(f, fmt.Sprintf("Many %d", i), -time.Hour)
 	}
 	if p := asks()[0]; !strings.Contains(p, "Since this task was written, 25 tasks were merged, the last of them ") || strings.Count(p, "(Many ") != 20 {

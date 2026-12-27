@@ -514,7 +514,7 @@ func TestAChatAfterAPieceStillFallsBack(t *testing.T) {
 	r := startGoal(t, goalsBlueprint, "", rules, pc(1))
 	r.card("merge")
 	on, model := true, fable
-	if err := r.f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: ptr(opus), On: &on}}); err != nil {
+	if err := r.f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: new(opus), On: &on}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.f.PatchMember("builder", MemberPatch{Model: &model}); err != nil {

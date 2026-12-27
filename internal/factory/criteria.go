@@ -103,7 +103,7 @@ func (f *Factory) checkCriteria(in criteriaArgs) (*Item, []string, error) {
 	next := f.standingCriteria()
 	standing := len(next)
 	for _, c := range in.Criteria {
-		if c = strings.Join(strings.Fields(c), " "); c != "" && !contains(next[:standing], c) {
+		if c = strings.Join(strings.Fields(c), " "); c != "" && !slices.Contains(next[:standing], c) {
 			next = append(next, c)
 		}
 	}

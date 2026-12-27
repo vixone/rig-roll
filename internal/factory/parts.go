@@ -133,7 +133,7 @@ func planParts(plan string) ([]Part, string) {
 	var pieces []Piece
 	seen := map[string]bool{}
 	bad := ""
-	for _, line := range strings.Split(plan[last[1]:], "\n") {
+	for line := range strings.SplitSeq(plan[last[1]:], "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "```") || line == "" && len(pieces) == 0 && bad == "" {
 			continue
@@ -289,7 +289,7 @@ func readSplit(reply string, parts []Part, criteria int) (yes bool, why string) 
 	got := map[string][]string{}
 	covered := map[int]bool{}
 	key := ""
-	for _, line := range strings.Split(reply[last[1]:], "\n") {
+	for line := range strings.SplitSeq(reply[last[1]:], "\n") {
 		line = strings.TrimSpace(line)
 		if m := coversRow.FindStringSubmatch(line); m != nil {
 			key = strings.ToUpper(m[1])
@@ -516,13 +516,13 @@ func (f *Factory) fileParts(it *Item) {
 	// What waited for the whole task waits for all its parts. Saved before
 	// this task says Filed, so a restart does it again.
 	for _, x := range f.items {
-		if x == it || !isTask(x) || !contains(x.Needs, it.ID) || x.SplitFrom != nil && x.SplitFrom.Task == it.ID ||
+		if x == it || !isTask(x) || !slices.Contains(x.Needs, it.ID) || x.SplitFrom != nil && x.SplitFrom.Task == it.ID ||
 			x.Lane == LaneDone || !unstarted(x) && x.Lane != LaneBlocked {
 			continue
 		}
 		needs := slices.Clone(x.Needs)
 		for _, id := range others {
-			if !contains(needs, id) {
+			if !slices.Contains(needs, id) {
 				needs = append(needs, id)
 			}
 		}
@@ -652,11 +652,11 @@ func (f *Factory) withParts(id string, needs []string) ([]string, error) {
 	for _, n := range needs {
 		x := f.find(n)
 		if x == nil || x.Split == nil || !x.Split.Filed ||
-			self != nil && (contains(self.Needs, n) || self.SplitFrom != nil && self.SplitFrom.Task == n) {
+			self != nil && (slices.Contains(self.Needs, n) || self.SplitFrom != nil && self.SplitFrom.Task == n) {
 			continue
 		}
 		for _, p := range x.Split.Parts {
-			if p.Task == id || contains(out, p.Task) || f.find(p.Task) == nil {
+			if p.Task == id || slices.Contains(out, p.Task) || f.find(p.Task) == nil {
 				continue
 			}
 			if err := f.needCircle(id, p.Task); err != nil {

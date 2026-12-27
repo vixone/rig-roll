@@ -49,14 +49,14 @@ func parseStat(line string) (proc, bool) {
 // parsePS reads ps -o pid=,ppid=,pgid=,state=,rss=,time=,lstart=.
 func parsePS(out string) map[int]proc {
 	ps := map[int]proc{}
-	for _, l := range strings.Split(out, "\n") {
+	for l := range strings.SplitSeq(out, "\n") {
 		f := strings.Fields(l)
 		if len(f) < 7 {
 			continue
 		}
 		n := func(i int) int { v, _ := strconv.Atoi(f[i]); return v }
 		cpu := 0.0
-		for _, part := range strings.Split(f[5], ":") {
+		for part := range strings.SplitSeq(f[5], ":") {
 			v, _ := strconv.ParseFloat(part, 64)
 			cpu = cpu*60 + v
 		}
@@ -106,7 +106,7 @@ func marked(mark string) []int {
 	var pids []int
 	if runtime.GOOS != "linux" {
 		out, _ := exec.Command("ps", "-A", "-Eww", "-o", "pid=,state=,command=").Output()
-		for _, l := range strings.Split(string(out), "\n") {
+		for l := range strings.SplitSeq(string(out), "\n") {
 			f := strings.Fields(l)
 			if len(f) > 2 && !strings.HasPrefix(f[1], "Z") && strings.Contains(l, markName+"="+mark) {
 				if pid, _ := strconv.Atoi(f[0]); pid != os.Getpid() {
@@ -138,7 +138,7 @@ type memory struct {
 
 // field is the number after name at the start of a line.
 func field(text, name string) (uint64, bool) {
-	for _, l := range strings.Split(text, "\n") {
+	for l := range strings.SplitSeq(text, "\n") {
 		if f := strings.Fields(l); len(f) > 1 && f[0] == name {
 			v, err := strconv.ParseUint(f[1], 10, 64)
 			return v, err == nil
@@ -156,7 +156,7 @@ func readFile(fsys fs.FS, name string) string {
 // every one above it, for the unified tree ("") or a v1 controller.
 func cgroups(fsys fs.FS, controller string) []string {
 	own := "/"
-	for _, l := range strings.Split(readFile(fsys, "proc/self/cgroup"), "\n") {
+	for l := range strings.SplitSeq(readFile(fsys, "proc/self/cgroup"), "\n") {
 		f := strings.SplitN(l, ":", 3)
 		if len(f) == 3 && (controller == "" && f[0] == "0" || controller != "" && strings.Contains(","+f[1]+",", ","+controller+",")) {
 			own = f[2]
@@ -242,7 +242,7 @@ func parseVMStat(out string) uint64 {
 		}
 	}
 	pages := uint64(0)
-	for _, l := range strings.Split(out, "\n") {
+	for l := range strings.SplitSeq(out, "\n") {
 		name, v, _ := strings.Cut(l, ":")
 		if name == "Pages free" || name == "Pages inactive" || name == "Pages speculative" {
 			n, _ := strconv.ParseUint(strings.Trim(v, " ."), 10, 64)

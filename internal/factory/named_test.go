@@ -70,7 +70,7 @@ for (const t of Object.values(tools)) walk(t.name, t);`)
 			t.Errorf("not registered: %s", n)
 		}
 	}
-	for _, l := range strings.Split(all, "\n") {
+	for l := range strings.SplitSeq(all, "\n") {
 		if saysSomeoneElse(l) {
 			t.Error(l)
 		}

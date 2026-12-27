@@ -218,8 +218,8 @@ func levelsFor(id string) []string {
 func clampThinking() {
 	all := []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
 	have := levelsFor(modelID)
-	for i := len(all) - 1; i >= 0; i-- {
-		if all[i] != thinking {
+	for i, a := range slices.Backward(all) {
+		if a != thinking {
 			continue
 		}
 		for j := i; j >= 0; j-- {
@@ -316,7 +316,7 @@ func Main(args []string) {
 		}
 	}
 	// Orderly shutdown: let a running turn end.
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		mu.Lock()
 		s := streaming
 		mu.Unlock()
@@ -433,7 +433,7 @@ func command(line []byte) {
 				close(ch)
 			}
 		}
-		for i := 0; i < 200; i++ {
+		for range 200 {
 			mu.Lock()
 			s := streaming
 			mu.Unlock()

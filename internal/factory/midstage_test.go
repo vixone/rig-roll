@@ -46,7 +46,7 @@ func TestAStagePastTheLimitGoesOnInAFreshSession(t *testing.T) {
 	// steer: nothing the member was doing is cut off.
 	cmds, _ := os.ReadFile(log)
 	steer, again := false, false
-	for _, line := range strings.Split(string(cmds), "\n") {
+	for line := range strings.SplitSeq(string(cmds), "\n") {
 		id, rest, _ := strings.Cut(line, " ")
 		steer = steer || id == "test-builder-T-1" && strings.Contains(rest, `"type":"steer"`) && strings.Contains(rest, midStageMark)
 		again = again || id == "test-builder-T-1.1" && strings.Contains(rest, `"type":"prompt"`) && strings.Contains(rest, "you are in a fresh session now") && strings.Contains(rest, `Stage \"build\"`)

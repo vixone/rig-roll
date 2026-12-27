@@ -61,7 +61,7 @@ func TestARevisedPlanAfterALateMessageReachesTheNextStage(t *testing.T) {
 		t.Fatalf("hand-over file %q", file)
 	}
 	brief := ""
-	for _, l := range strings.Split(log, "\n") {
+	for l := range strings.SplitSeq(log, "\n") {
 		if strings.Contains(l, `Stage \"build\"`) {
 			brief = l
 		}

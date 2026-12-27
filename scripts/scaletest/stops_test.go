@@ -60,7 +60,7 @@ func TestItStopsWhileMembersAreWaking(t *testing.T) {
 			got := out.String()
 			want(t, got, "Stopped:", c.why, "1 of 2 members were awake", "at 2 memory ran out first", "Left behind: nothing")
 			// No figures for members that are not all there.
-			for _, l := range strings.Split(got, "\n") {
+			for l := range strings.SplitSeq(got, "\n") {
 				if f := strings.Fields(l); len(f) > 1 && f[0] == "2" && f[1] == "resting" {
 					t.Errorf("a row for two members of which one was awake: %s", l)
 				}

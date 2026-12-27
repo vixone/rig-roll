@@ -26,7 +26,7 @@ func clock(t *testing.T, zone, at string) {
 
 func daily(t *testing.T, f *Factory) string {
 	t.Helper()
-	v, err := f.AddSchedule(ScheduleChange{Text: ptr("Find the top 3 offers"), Kind: ptr(EveryDay), At: ptr("08:00"), Zone: ptr("Europe/Berlin")})
+	v, err := f.AddSchedule(ScheduleChange{Text: new("Find the top 3 offers"), Kind: new(EveryDay), At: new("08:00"), Zone: new("Europe/Berlin")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,22 +161,22 @@ func setLimit(f *Factory, v float64) {
 
 func TestAllTheTimeNeedsASpendLimit(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
-	always := ScheduleChange{Text: ptr("Look for offers"), Kind: ptr(AllTheTime), Pause: ptr(30)}
+	always := ScheduleChange{Text: new("Look for offers"), Kind: new(AllTheTime), Pause: new(30)}
 	setLimit(f, 0)
 	if _, err := f.AddSchedule(always); err == nil || !strings.Contains(err.Error(), "daily spend limit") {
 		t.Fatalf("with no limit: %v", err)
 	}
 	off := always
-	off.Enabled = ptr(false)
+	off.Enabled = new(false)
 	v, err := f.AddSchedule(off)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ChangeSchedule(v.ID, ScheduleChange{Enabled: ptr(true)}); err == nil {
+	if _, err := f.ChangeSchedule(v.ID, ScheduleChange{Enabled: new(true)}); err == nil {
 		t.Fatal("switched on with no limit")
 	}
 	setLimit(f, 5)
-	if _, err := f.ChangeSchedule(v.ID, ScheduleChange{Enabled: ptr(true)}); err != nil {
+	if _, err := f.ChangeSchedule(v.ID, ScheduleChange{Enabled: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	tick(f)
@@ -272,12 +272,12 @@ func TestThreeFailedRunsSwitchAScheduleOff(t *testing.T) {
 func TestAScheduleRefusesWhatItCannotRead(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
 	for want, in := range map[string]ScheduleChange{
-		"what the task is":   {Kind: ptr(EveryDay), At: ptr("08:00")},
-		"not a time of day":  {Text: ptr("x"), Kind: ptr(EveryDay), At: ptr("25:00")},
-		"cannot be read":     {Text: ptr("x"), Kind: ptr(CronTime), Cron: ptr("sometimes")},
-		"how many hours":     {Text: ptr("x"), Kind: ptr(EveryHours)},
-		"no time zone":       {Text: ptr("x"), Kind: ptr(EveryDay), At: ptr("08:00"), Zone: ptr("Mars/Olympus")},
-		"runs daily, weekda": {Text: ptr("x")},
+		"what the task is":   {Kind: new(EveryDay), At: new("08:00")},
+		"not a time of day":  {Text: new("x"), Kind: new(EveryDay), At: new("25:00")},
+		"cannot be read":     {Text: new("x"), Kind: new(CronTime), Cron: new("sometimes")},
+		"how many hours":     {Text: new("x"), Kind: new(EveryHours)},
+		"no time zone":       {Text: new("x"), Kind: new(EveryDay), At: new("08:00"), Zone: new("Mars/Olympus")},
+		"runs daily, weekda": {Text: new("x")},
 	} {
 		if _, err := f.AddSchedule(in); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", want, err)
@@ -285,7 +285,7 @@ func TestAScheduleRefusesWhatItCannotRead(t *testing.T) {
 	}
 	// With no zone named it is the owner's browser's, on any computer.
 	f.SeenZone("Asia/Tokyo")
-	v, err := f.AddSchedule(ScheduleChange{Text: ptr("x"), Kind: ptr(Weekdays), At: ptr("08:00")})
+	v, err := f.AddSchedule(ScheduleChange{Text: new("x"), Kind: new(Weekdays), At: new("08:00")})
 	if err != nil || v.Zone != "Asia/Tokyo" {
 		t.Fatalf("%v %+v", err, v)
 	}

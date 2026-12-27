@@ -23,8 +23,6 @@ func times(f *factory.Factory) []string {
 	return out
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // A folder's cron automations come in as schedules that are switched off,
 // and an export and import again gives the same schedules.
 func TestCronAutomationsBecomeSchedulesAndComeBack(t *testing.T) {
@@ -51,12 +49,12 @@ func TestCronAutomationsBecomeSchedulesAndComeBack(t *testing.T) {
 	}
 
 	for _, in := range []factory.ScheduleChange{
-		{Kind: ptr(factory.EveryDay), At: ptr("07:30"), Zone: ptr("Europe/Berlin")},
-		{Kind: ptr(factory.Weekdays), At: ptr("18:00"), Zone: ptr("Asia/Tokyo")},
-		{Kind: ptr(factory.EveryHours), Every: ptr(2), Zone: ptr("UTC")},
-		{Kind: ptr(factory.AllTheTime), Pause: ptr(45), Zone: ptr("UTC")},
+		{Kind: new(factory.EveryDay), At: new("07:30"), Zone: new("Europe/Berlin")},
+		{Kind: new(factory.Weekdays), At: new("18:00"), Zone: new("Asia/Tokyo")},
+		{Kind: new(factory.EveryHours), Every: new(2), Zone: new("UTC")},
+		{Kind: new(factory.AllTheTime), Pause: new(45), Zone: new("UTC")},
 	} {
-		in.Text = ptr("Find the offers\nand list the top 3")
+		in.Text = new("Find the offers\nand list the top 3")
 		if _, err := one.AddSchedule(in); err != nil {
 			t.Fatal(err)
 		}

@@ -26,7 +26,7 @@ func TestAClashBeforeTheReviewGoesBackToTheBuilder(t *testing.T) {
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
 	)
 	f := open(t, dir)
-	f.PatchConfig(ConfigPatch{Route: ptr(false)})
+	f.PatchConfig(ConfigPatch{Route: new(false)})
 	f.Say("lead", "Change the readme", "")
 	waitFor(t, "the build", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	// Another task is merged meanwhile and changes the same line.
@@ -69,7 +69,7 @@ func TestNoClashWhenOtherFilesChanged(t *testing.T) {
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
 	)
 	f := open(t, dir)
-	f.PatchConfig(ConfigPatch{Route: ptr(false)})
+	f.PatchConfig(ConfigPatch{Route: new(false)})
 	f.Say("lead", "Change the readme", "")
 	waitFor(t, "the build", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	os.WriteFile(filepath.Join(dir, "other.txt"), []byte("other\n"), 0o644)

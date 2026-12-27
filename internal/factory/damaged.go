@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -67,7 +68,7 @@ func (f *Factory) offerDamaged() {
 	} else {
 		var files []string
 		for _, n := range here {
-			if contains(d.Listed, n) || contains(fresh, n) {
+			if slices.Contains(d.Listed, n) || slices.Contains(fresh, n) {
 				files = append(files, n)
 			}
 		}

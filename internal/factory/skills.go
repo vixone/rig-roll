@@ -1,13 +1,13 @@
 package factory
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 
 	"rigroll/internal/skills"
@@ -110,14 +110,14 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 	extra := map[string]string{} // the skills rig-roll gives it, "" when not installed
 	if f.opt.TeamTools {
 		extras := extOf(f.def.Workers[role]).extras
-		if contains(extras, "design") {
+		if slices.Contains(extras, "design") {
 			extra["impeccable"], _ = f.findImpeccable()
 		}
-		if contains(extras, "writing") && !f.alone() {
+		if slices.Contains(extras, "writing") && !f.alone() {
 			extra[taskWriting] = f.builtinFolder(taskWriting)
 		}
 		// One of the name that the owner added stands in: Pi loads only one.
-		if !f.def.Report && !slices.ContainsFunc(f.st.AddedSkills, func(a *addedSkill) bool { return a.Name == slopCheck && contains(a.Roles, role) }) {
+		if !f.def.Report && !slices.ContainsFunc(f.st.AddedSkills, func(a *addedSkill) bool { return a.Name == slopCheck && slices.Contains(a.Roles, role) }) {
 			extra[slopCheck] = f.builtinFolder(slopCheck)
 		}
 	}
@@ -141,9 +141,9 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 			out = append(out, s)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
+	slices.SortFunc(out, func(a, b memberSkill) int { return cmp.Compare(a.name, b.name) })
 	for _, a := range f.st.AddedSkills {
-		if contains(a.Roles, role) {
+		if slices.Contains(a.Roles, role) {
 			out = append(out, memberSkill{name: a.Name, path: skills.Main(f.opt.HubHome, a.Folder), added: a})
 		}
 	}
@@ -211,7 +211,7 @@ func (f *Factory) skillArgs(role, dir string) []string {
 	args := []string{"--no-skills"}
 	off := f.toolsOff(role)
 	for _, s := range f.skillsOf(role, dir) {
-		if contains(off, "skill:"+s.name) || s.name == "impeccable" && s.added == nil && (contains(off, "design") || contains(off, "extra:design")) {
+		if slices.Contains(off, "skill:"+s.name) || s.name == "impeccable" && s.added == nil && (slices.Contains(off, "design") || slices.Contains(off, "extra:design")) {
 			continue
 		}
 		if f.skillFault(s) != "" {
@@ -276,7 +276,7 @@ func (f *Factory) AddSkill(ctx context.Context, r skills.Request, members []stri
 		if role == "" {
 			return "", fmt.Errorf("This team has no member called %q.", m)
 		}
-		if !contains(roles, role) {
+		if !slices.Contains(roles, role) {
 			roles, names = append(roles, role), append(names, f.MemberName(role))
 		}
 	}
@@ -306,7 +306,7 @@ func (f *Factory) AddSkill(ctx context.Context, r skills.Request, members []stri
 		f.st.AddedSkills = append(f.st.AddedSkills, a)
 	}
 	for _, role := range roles {
-		if !contains(a.Roles, role) {
+		if !slices.Contains(a.Roles, role) {
 			a.Roles = append(a.Roles, role)
 		}
 		// It starts switched on, whatever an earlier one of its name was.
@@ -328,13 +328,13 @@ func (f *Factory) RemoveSkill(member, name string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i, a := range f.st.AddedSkills {
-		if a.Name != name || !contains(a.Roles, role) {
+		if a.Name != name || !slices.Contains(a.Roles, role) {
 			continue
 		}
 		if f.removed == nil {
 			f.removed = map[string]removedSkill{}
 		}
-		f.removed[role+"/"+name] = removedSkill{skill: *a, off: contains(f.toolsOff(role), "skill:"+name)}
+		f.removed[role+"/"+name] = removedSkill{skill: *a, off: slices.Contains(f.toolsOff(role), "skill:"+name)}
 		if ms := f.st.Members[role]; ms != nil {
 			ms.ToolsOff = without(f.toolsOff(role), "skill:"+name)
 		}
@@ -408,11 +408,5 @@ func (f *Factory) restartIdle(role string) {
 }
 
 func without(list []string, s string) []string {
-	out := []string{}
-	for _, x := range list {
-		if x != s {
-			out = append(out, x)
-		}
-	}
-	return out
+	return slices.DeleteFunc(append([]string{}, list...), func(x string) bool { return x == s })
 }

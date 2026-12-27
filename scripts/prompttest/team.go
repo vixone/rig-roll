@@ -389,7 +389,7 @@ func (s *server) close() {
 		<-s.ended
 	}
 	out, _ := exec.Command("pgrep", "-f", filepath.Base(s.dir)).Output()
-	for _, p := range strings.Fields(string(out)) {
+	for p := range strings.FieldsSeq(string(out)) {
 		if pid, err := strconv.Atoi(p); err == nil && pid != os.Getpid() {
 			syscall.Kill(pid, syscall.SIGKILL)
 		}

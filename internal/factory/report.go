@@ -226,8 +226,8 @@ func (f *Factory) writeResult(it *Item) {
 	}
 	r.Work = b.Text // the phone gets what was checked, not the researcher's draft
 	// The result is shown once: the hand-over it was made from leaves the task.
-	for i := len(it.Blocks) - 1; i >= 0; i-- {
-		if h := it.Blocks[i]; h.Who == r.From && h.Text == r.Handover {
+	for i, h := range slices.Backward(it.Blocks) {
+		if h.Who == r.From && h.Text == r.Handover {
 			it.Blocks = slices.Concat(it.Blocks[:i], it.Blocks[i+1:])
 			break
 		}

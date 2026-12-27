@@ -58,8 +58,7 @@ func (f *Factory) checkGoal(id string) (p goalProblem, stopped bool, err error) 
 		return p, false, err
 	}
 	err = worktree.Merge(work, base)
-	var ce *worktree.ConflictError
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*worktree.ConflictError](err); ok {
 		p.clash = append([]string{}, ce.Files...)
 		return p, false, nil
 	}
