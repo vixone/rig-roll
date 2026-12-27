@@ -56,3 +56,14 @@ console.log(tools.card_answer.description);`)
 		}
 	}
 }
+
+// Any task in the Backlog takes new words, also one parked there part way
+// (canEdit): the text must not say only one not started does.
+func TestTaskEditSaysAParkedTaskCanBeEdited(t *testing.T) {
+	got := extRun(t, "", `console.log(tools.task_edit.description);`)
+	for _, want := range []string{"any in the Backlog (one parked part way too)", "A started task outside the Backlog keeps its text"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in:\n%s", want, got)
+		}
+	}
+}
