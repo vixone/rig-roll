@@ -14,6 +14,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,7 +39,7 @@ type Config struct {
 	Dir    string    // working folder
 	Env    []string  // added to this process's environment
 	Stderr io.Writer // Pi's diagnostics
-	Raw    io.Writer // a copy of every record Pi writes, except streamed pieces
+	Raw    io.Writer // every record Pi writes but streamed pieces, as rawLine cuts it
 }
 
 // Event is one record Pi wrote that is not an answer to a command.
@@ -133,11 +134,16 @@ func (p *Proc) handle(line []byte) {
 		ID     string `json:"id"`
 		Method string `json:"method"`
 	}
-	if json.Unmarshal(line, &head) != nil {
-		return
+	err := json.Unmarshal(line, &head)
+	if p.raw != nil && (err != nil || head.Type != "message_update") {
+		kept := line
+		if err == nil {
+			kept = rawLine(head.Type, line)
+		}
+		p.raw.Write(append(slices.Clip(kept), '\n'))
 	}
-	if p.raw != nil && head.Type != "message_update" {
-		p.raw.Write(append(append([]byte(nil), line...), '\n'))
+	if err != nil {
+		return
 	}
 	switch head.Type {
 	case "response":

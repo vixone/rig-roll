@@ -1023,13 +1023,32 @@ func (f *Factory) planRuns(p *tidyPlan) error {
 // the file ended, or, for a month file from before, 7 days after its last
 // write. The page's own events and the moves are kept.
 func (f *Factory) planLogs(p *tidyPlan) error {
-	entries, err := f.readDir(f.rel(agentLogs(f.dir)))
+	err := f.planRawLogs(p, f.rel(agentLogs(f.dir)))
+	seats, rerr := f.readDir("retired") // a removed seat's logs go like all others
+	err = errors.Join(err, rerr)
+	for _, s := range seats {
+		if s.IsDir() {
+			err = errors.Join(err, f.planRawLogs(p, filepath.Join("retired", s.Name(), "agents")))
+		}
+	}
+	return err
+}
+
+// rawOutput says whether a file of a seat's logs is Pi's raw output or
+// stderr, which is kept for rawLogDays: not the chat's events.
+func rawOutput(name string) bool {
+	return rawLogRE.MatchString(name) && !strings.Contains(name, ".events-")
+}
+
+// planRawLogs is planLogs for one folder, rel of .rig-roll.
+func (f *Factory) planRawLogs(p *tidyPlan, rel string) error {
+	entries, err := f.readDir(rel)
 	now, n, size := tidyClock().UTC(), 0, int64(0)
 	for _, e := range entries {
-		m := rawLogRE.FindStringSubmatch(e.Name())
-		if m == nil || e.IsDir() || strings.Contains(e.Name(), ".events-") {
+		if e.IsDir() || !rawOutput(e.Name()) {
 			continue
 		}
+		m := rawLogRE.FindStringSubmatch(e.Name())
 		var end time.Time // when the last of it was written
 		if m[2] != "" {
 			day, err := time.Parse(dayLayout, m[1]+m[2])
@@ -1044,7 +1063,7 @@ func (f *Factory) planLogs(p *tidyPlan) error {
 			}
 			end = fi.ModTime()
 		}
-		path := filepath.Join(agentLogs(f.dir), e.Name())
+		path := filepath.Join(f.dir, rel, e.Name())
 		if now.Before(end.AddDate(0, 0, rawLogDays)) {
 			n++
 			size += sizeOf(path)
@@ -1053,7 +1072,7 @@ func (f *Factory) planLogs(p *tidyPlan) error {
 		p.drop("files", f.rel(path), "", fmt.Sprintf("raw output older than %d days", rawLogDays), sizeOf(path), nothing, func() error { return remove(path) })
 	}
 	if n > 0 {
-		p.stay("files", fmt.Sprintf("%d raw %s in logs/agents", n, plural2(n, "log", "logs")), "", fmt.Sprintf("raw output is kept for %d days", rawLogDays), size)
+		p.stay("files", fmt.Sprintf("%d raw %s in %s", n, plural2(n, "log", "logs"), filepath.ToSlash(rel)), "", fmt.Sprintf("raw output is kept for %d days", rawLogDays), size)
 	}
 	return err
 }

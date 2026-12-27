@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -165,7 +167,8 @@ func (f *Factory) checkRetired(s RemovedSeat) (*MemberState, []seatFile, error) 
 	}
 	var missing []string
 	for _, p := range l.Files {
-		if !isFile(filepath.Join(retired, filepath.FromSlash(p))) {
+		// Raw output goes after its days (tidy.go): the seat needs none of it.
+		if !isFile(filepath.Join(retired, filepath.FromSlash(p))) && !rawOutput(path.Base(p)) {
 			missing = append(missing, p)
 		}
 	}
@@ -233,6 +236,9 @@ func moveSeat(files []seatFile) (undo func() error, err error) {
 		err := os.MkdirAll(filepath.Dir(m.to), 0o755)
 		if err == nil {
 			err = renameSeat(m.from, m.to)
+		}
+		if errors.Is(err, fs.ErrNotExist) && rawOutput(filepath.Base(m.from)) {
+			continue // the tidy-up took it since checkRetired looked
 		}
 		if err != nil {
 			return nil, errors.Join(err, undo())
