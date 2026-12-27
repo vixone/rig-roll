@@ -72,7 +72,6 @@ func (e *InvalidError) Error() string {
 
 // Factory is a validated OFS tree.
 type Factory struct {
-	Root          string
 	Name          string
 	SchemaVersion string
 	Revision      string // SHA-256 of sorted file paths, whether each may be executed, and bytes; paths and bytes are prefixed by a big-endian uint64 length.
@@ -117,7 +116,6 @@ type Factory struct {
 
 // Worker is a path-named worker and its Markdown instructions.
 type Worker struct {
-	Name   string
 	Role   string
 	Prompt string
 	Front  map[string]any
@@ -172,7 +170,7 @@ type loader struct {
 // InvalidError with all problems found; no partial factory is returned.
 func Load(root string) (*Factory, error) {
 	l := loader{
-		f:     &Factory{Root: root, Workers: make(map[string]*Worker)},
+		f:     &Factory{Workers: make(map[string]*Worker)},
 		files: make(map[string]fs.FileInfo), docs: make(map[string]document),
 		stages: make(map[string]bool), digests: make(map[string][sha256.Size]byte),
 	}
@@ -259,9 +257,6 @@ func (l *loader) scan(schemas schemaSet) {
 			return nil
 		}
 		if d.IsDir() {
-			if name == "skills" || (strings.HasPrefix(name, "workers/") && strings.Count(name, "/") == 2 && path.Base(name) == "skills") {
-				l.advise(name, "Skills directory")
-			}
 			return nil
 		}
 		if !d.Type().IsRegular() {

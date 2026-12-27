@@ -108,7 +108,7 @@ func openTeam(t *testing.T, dir string) *Factory {
 func hello(t *testing.T, f *Factory, members ...string) {
 	t.Helper()
 	for _, m := range members {
-		if _, err := f.SayWith(m, "hello", "", nil, false); err != nil {
+		if _, err := f.SayWithMarks(m, "hello", "", nil, nil, false); err != nil {
 			t.Fatalf("hello to %s: %v", m, err)
 		}
 	}

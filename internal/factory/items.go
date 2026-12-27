@@ -523,20 +523,16 @@ func prefix(worker, role string) string {
 // Say handles a message to a member. about names the item it is a reply to.
 // With no about, a message to the Lead starts a conversation.
 func (f *Factory) Say(member, text, about string) (string, error) {
-	return f.SayWith(member, text, about, nil, about == "" && member == f.Lead())
+	return f.SayWithMarks(member, text, about, nil, nil, about == "" && member == f.Lead())
 }
 
-// SayWith is Say with files the owner attached (uploads in the factory's
-// folder). Each file is named in the message by its path; pictures also go
-// to the member as images when its model takes them. With no about, newConv
-// asks the Lead to open a new conversation; without it the message goes
-// straight to the member and makes no item.
-func (f *Factory) SayWith(member, text, about string, files []string, newConv bool) (string, error) {
-	return f.SayWithMarks(member, text, about, files, nil, newConv)
-}
-
-// SayWithMarks is SayWith with the [image-N] markers of the files: one
-// number per file, 0 for a file the text does not mark (see attach).
+// SayWithMarks is Say with files the owner attached (uploads in the
+// factory's folder). Each file is named in the message by its path; pictures
+// also go to the member as images when its model takes them. marks are the
+// [image-N] markers of the files: one number per file, 0 for a file the text
+// does not mark (see attach). With no about, newConv asks the Lead to open a
+// new conversation; without it the message goes straight to the member and
+// makes no item.
 func (f *Factory) SayWithMarks(member, text, about string, files []string, marks []int, newConv bool) (string, error) {
 	return f.sayIn(LaneWaiting, member, text, about, files, marks, newConv)
 }
@@ -794,10 +790,6 @@ func lastFrom(it *Item, who string) string {
 	return nothingSaid
 }
 
-func (f *Factory) newConversation(text, titleText, who string, pictures []string) string {
-	return f.newConversationFrom(text, titleText, who, pictures, nil)
-}
-
 // OpenLinked opens a task for the Lead with work another factory passed on,
 // in lane: waiting (or "") or backlog.
 func (f *Factory) OpenLinked(text, title string, o Origin, lane string) (string, error) {
@@ -840,10 +832,6 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 	f.saveItem(it)
 	f.saveState()
 	return d.ID, nil
-}
-
-func (f *Factory) newConversationFrom(text, titleText, who string, pictures []string, origin *Origin) string {
-	return f.newConversationIn(LaneWaiting, text, titleText, who, pictures, origin)
 }
 
 // newConversationIn opens a task in line, or in the Backlog, where nothing

@@ -347,7 +347,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ChatID  int64  `json:"chat_id"`
 		Text    string `json:"text"`
 		Message int64  `json:"message_id"`
-		Ack     string `json:"callback_query_id"`
 		File    string `json:"file_id"`
 		Menu    []struct {
 			Command string `json:"command"`

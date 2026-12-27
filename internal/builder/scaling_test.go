@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/ofs"
 )
@@ -40,11 +41,11 @@ func TestSeveralCopiesSwitchScalingOn(t *testing.T) {
 		{"several", []CopySpec{{Name: "builder", Highest: num(5)}}, true},
 	} {
 		folder := filepath.Join(t.TempDir(), c.name)
-		said, on, made := scalingOf(t, b, h, Proposal{Name: c.name, Folder: folder, Template: "starter", Copies: c.copies})
+		said, on, _ := scalingOf(t, b, h, Proposal{Name: c.name, Folder: folder, Template: "starter", Copies: c.copies})
 		if said != c.want || on != c.want {
 			t.Errorf("%s: the card says %v, the team has %v", c.name, said, on)
 		}
-		def, err := ofs.Load(h.Factory(made.ID).Def().Root)
+		def, err := ofs.Load(factory.DefDir(folder))
 		if err != nil {
 			t.Fatal(err)
 		}

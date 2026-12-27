@@ -426,6 +426,3 @@ func (s *Store) ByKey(provider string) bool {
 }
 
 var client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-
-// AuthDir is the folder whose auth.json says how the owner is signed in.
-func (s *Store) AuthDir() string { return s.authDir }

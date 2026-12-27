@@ -152,9 +152,9 @@ func importInto(src, dst string, withoutHooks bool) (*ImportReport, error) {
 }
 
 type importWorker struct {
-	name, role, model, description, body string
-	own                                  *yaml.Node // x-rig-roll, kept as it is
-	standIn                              bool
+	role, model, description, body string
+	own                            *yaml.Node // x-rig-roll, kept as it is
+	standIn                        bool
 }
 
 // ownKey holds rig-roll's own settings in factory.yaml and in a worker's
@@ -223,7 +223,6 @@ type importer struct {
 	hooks   []Problem // the hooks left out, each already in the report
 	workers map[string]*importWorker
 	used    map[string]bool // source files carried into the result
-	stages  map[string]bool // stage names written so far
 }
 
 func (im *importer) drop(format string, args ...any) {
@@ -332,7 +331,7 @@ func (im *importer) readWorkers() {
 	}
 	for _, e := range entries {
 		name := e.Name()
-		if !e.IsDir() || strings.HasPrefix(name, "@") || strings.HasPrefix(name, ".") {
+		if !e.IsDir() || strings.HasPrefix(name, ".") {
 			continue
 		}
 		file := workerFile(name)
@@ -347,7 +346,7 @@ func (im *importer) readWorkers() {
 			delete(im.used, file)
 			continue
 		}
-		w := &importWorker{name: name, role: "custom", body: body}
+		w := &importWorker{role: "custom", body: body}
 		var left []string
 		for _, kv := range pairs(front) {
 			switch kv.key {
@@ -373,9 +372,6 @@ func (im *importer) readWorkers() {
 				}
 			case ownKey:
 				w.own = im.own(fmt.Sprintf("worker %q", name), kv.value)
-			case "extends":
-				ref, _ := scalar(kv.value)
-				im.drop("Worker %q extends the shared worker %s, which rig-roll cannot fetch; only its local prompt and settings were kept.", name, orUnnamed(ref))
 			default:
 				if !im.named(file, kv.key) {
 					left = append(left, kv.key)
@@ -457,16 +453,6 @@ func (im *importer) workerDefaults(doc *yaml.Node) *yaml.Node {
 // blueprint converts the root scope. It returns nil when the blueprint cannot
 // be kept, after saying why in Dropped.
 func (im *importer) blueprint(bp *yaml.Node) *yaml.Node {
-	if get(bp, "extends") != nil {
-		ref, _ := scalar(get(bp, "extends"))
-		im.drop("The blueprint extends a shared blueprint (%s) that rig-roll cannot fetch, so the blueprint was left out.", orUnnamed(ref))
-		return nil
-	}
-	if ref := findExtends(get(bp, "stages")); ref != "" {
-		im.drop("Stage %q imports a shared blueprint scope that rig-roll cannot fetch, so the blueprint was left out.", ref)
-		return nil
-	}
-	im.stages = map[string]bool{}
 	out := &yaml.Node{Kind: yaml.MappingNode}
 	worker, _ := scalar(get(bp, "worker"))
 	put(out, "worker", str(worker)) // Fixed by chooseForeman.
@@ -485,18 +471,6 @@ func (im *importer) blueprint(bp *yaml.Node) *yaml.Node {
 		return nil
 	}
 	return out
-}
-
-func findExtends(stages *yaml.Node) string {
-	for _, kv := range pairs(stages) {
-		if get(kv.value, "extends") != nil {
-			return kv.key
-		}
-		if s := findExtends(get(kv.value, "stages")); s != "" {
-			return s
-		}
-	}
-	return ""
 }
 
 // scope writes start and stages of one scope into out.
@@ -610,7 +584,7 @@ func (im *importer) localWorker(name, stage string) string {
 	} else {
 		im.drop("Stage %q is staffed by worker %q, which is not in the folder, so a stand-in worker %q was added with a one-line prompt.", stage, name, local)
 	}
-	im.workers[local] = &importWorker{name: local, role: "custom", standIn: true,
+	im.workers[local] = &importWorker{role: "custom", standIn: true,
 		body: fmt.Sprintf("You stand in for the worker %q. Do the stage you are given.\n", orUnnamed(name))}
 	return local
 }
@@ -774,7 +748,7 @@ func (im *importer) chooseForeman(src, blueprint *yaml.Node) {
 		for i := 2; im.workers[name] != nil; i++ {
 			name = fmt.Sprintf("lead-%d", i)
 		}
-		im.workers[name] = &importWorker{name: name, role: "foreman", body: "Lead the team: hand each task to the right worker and follow the blueprint when there is one.\n"}
+		im.workers[name] = &importWorker{role: "foreman", body: "Lead the team: hand each task to the right worker and follow the blueprint when there is one.\n"}
 		foreman = name
 		im.drop("The source has no foreman, so a foreman worker %q was added with a one-line prompt.", name)
 	}
@@ -799,8 +773,6 @@ var importFieldNames = map[string]string{
 	"cloudProviders":     "Cloud provider settings",
 	"codeForges":         "Code forges",
 	"scorerDefaults":     "Scorer defaults",
-	"hooks":              "Hooks",
-	"extends":            "Shared settings (extends)",
 	"alias":              "The factory alias",
 	"credentialStrategy": "The credential strategy",
 	"github":             "GitHub settings",
@@ -857,7 +829,6 @@ var importFileKinds = []struct{ dir, label string }{
 	{"webhooks", "Webhooks"},
 	{"scorers", "Scorers"},
 	{"benchmarks", "Benchmarks"},
-	{"imports", "Imports"},
 	{"skills", "Skills"},
 	{"routers", "Routers"},
 }
@@ -895,20 +866,15 @@ func (im *importer) dropUnusedFiles() {
 				add("Skills", parts[1]+"/"+parts[3])
 				return nil
 			}
-			if parts[0] == "workers" && strings.HasPrefix(parts[1], "@") {
-				add("Shared worker overrides", strings.Join(parts[1:len(parts)-1], "/"))
-				return nil
-			}
 		}
 		other = append(other, p)
 		return nil
 	})
-	for _, k := range append(importFileKinds, struct{ dir, label string }{"", "Shared worker overrides"}) {
+	for _, k := range importFileKinds {
 		g := groups[k.label]
 		if len(g) == 0 {
 			continue
 		}
-		delete(groups, k.label)
 		var names []string
 		for n := range g {
 			names = append(names, n)

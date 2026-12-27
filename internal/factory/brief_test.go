@@ -169,7 +169,7 @@ func TestNoLeadNoBrief(t *testing.T) {
 	f.mu.Lock()
 	f.def.Foreman = ""
 	f.mu.Unlock()
-	f.newConversation("Do it", "Do it", "you", nil)
+	f.newConversationIn(LaneWaiting, "Do it", "Do it", "you", nil, nil)
 	waitFor(t, "the build", func() bool { return len(item(t, f, "T-1").Run.Log) > 0 })
 	b, _ := os.ReadFile(log)
 	if strings.Contains(string(b), briefMark) {

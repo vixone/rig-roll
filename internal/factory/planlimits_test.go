@@ -13,7 +13,7 @@ import (
 
 // planTeam is a team that writes to a plan store, signed in to nothing:
 // only what its members' answers tell is shown.
-func planTeam(t *testing.T) (*Factory, *plan.Store) {
+func planTeam(t *testing.T) (*Factory, *plan.Store, string) {
 	t.Helper()
 	dir := t.TempDir()
 	s := plan.Open(filepath.Join(dir, "plan.json"), dir, nil)
@@ -24,7 +24,7 @@ func planTeam(t *testing.T) (*Factory, *plan.Store) {
 	f.mu.Lock() // the loops that open started read it
 	f.opt.Plan = s
 	f.mu.Unlock()
-	return f, s
+	return f, s, dir
 }
 
 // planFigures is one provider's limits, one word each: label=percent@reset.
@@ -46,7 +46,7 @@ func planFigures(s *plan.Store, id string) string {
 }
 
 func TestAMembersAnswerGivesAllThreeAnthropicLimits(t *testing.T) {
-	f, s := planTeam(t)
+	f, s, _ := planTeam(t)
 	h5, d7 := time.Unix(1797892800, 0).UTC().Format(time.RFC3339), time.Unix(1798286400, 0).UTC().Format(time.RFC3339)
 	want := fmt.Sprintf("5-hour=26@%s Weekly=56@%s Fable=58@%s", h5, d7, d7)
 	f.LimitSeen(limitSample(t, "fable-200.json"))
@@ -65,7 +65,7 @@ func TestAMembersAnswerGivesAllThreeAnthropicLimits(t *testing.T) {
 }
 
 func TestWithoutTheScopesHeaderTheModelsWindowIsItsLimit(t *testing.T) {
-	f, s := planTeam(t)
+	f, s, _ := planTeam(t)
 	h := limitSample(t, "fable-200.json")
 	delete(h.Headers, "anthropic-ratelimit-unified-usage-scopes")
 	f.LimitSeen(h)
@@ -75,7 +75,7 @@ func TestWithoutTheScopesHeaderTheModelsWindowIsItsLimit(t *testing.T) {
 }
 
 func TestAMembersAnswerGivesChatGPTsLimits(t *testing.T) {
-	f, s := planTeam(t)
+	f, s, dir := planTeam(t)
 	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
 	// The store reads the sign-in itself; without one, nothing is shown.
 	in := LimitHeaders{Provider: plan.Codex, Model: "gpt-6", Headers: map[string]string{
@@ -85,7 +85,7 @@ func TestAMembersAnswerGivesChatGPTsLimits(t *testing.T) {
 		"x-codex-gone-primary-used-percent": "0", "x-codex-gone-primary-window-minutes": "0",
 	}}
 	f.LimitSeen(in)
-	writeAuth(t, s, `{"openai-codex":{"type":"oauth","access":"t","expires":99999999999999}}`)
+	writeAuth(t, dir, `{"openai-codex":{"type":"oauth","access":"t","expires":99999999999999}}`)
 	got := planFigures(s, plan.Codex)
 	for _, w := range []string{"5-hour=12@", "Weekly=44.5@", "Weekly · Spark=3@"} {
 		if !strings.Contains(got, w) {
@@ -130,9 +130,9 @@ console.log(JSON.stringify({ sent, waited }));`)
 	}
 }
 
-func writeAuth(t *testing.T, s *plan.Store, auth string) {
+func writeAuth(t *testing.T, dir, auth string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(s.AuthDir(), "auth.json"), []byte(auth), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(auth), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -106,21 +106,12 @@ func (h *Hub) knownLocked(id string) bool {
 	return h.entryLocked(id) >= 0
 }
 
-// AddLink makes a link between two factories, from the one whose work is
-// passed on to the one whose Lead gets it, with the owner's prompt.
-func (h *Hub) AddLink(from, to, prompt string, ask bool) (Link, error) {
-	return h.AddLinkInto(from, to, prompt, ask, "")
-}
-
-// AddLinkInto is AddLink with the lane the work lands in: waiting (or "")
-// or backlog.
-func (h *Hub) AddLinkInto(from, to, prompt string, ask bool, into string) (Link, error) {
-	return h.AddLinkWhen(from, to, prompt, ask, into, "")
-}
-
-// AddLinkWhen is AddLinkInto with the kind of link: "done" (or "") passes on
-// finished work, "hand" only what the Lead hands over, which needs two teams
-// here on clones of one repository and takes no lane.
+// AddLinkWhen makes a link between two factories, from the one whose work is
+// passed on to the one whose Lead gets it, with the owner's prompt. into is
+// the lane the work lands in: waiting (or "") or backlog. when is the kind of
+// link: "done" (or "") passes on finished work, "hand" only what the Lead
+// hands over, which needs two teams here on clones of one repository and
+// takes no lane.
 func (h *Hub) AddLinkWhen(from, to, prompt string, ask bool, into, when string) (Link, error) {
 	switch when = strings.ToLower(strings.TrimSpace(when)); when {
 	case "":

@@ -104,7 +104,7 @@ func TestARebuildTheLeadSetIsLeftAlone(t *testing.T) {
 	u := &fakeUpdater{state: "restarting", head: "abc"}
 	turn := pitest.NewGate(t)
 	e, _ := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
-	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
+	e.hub.Factory("other").SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitWorking(t, e)
 	if code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{}); code != 200 {
 		t.Fatalf("lead: %d %s", code, msg)
@@ -131,7 +131,7 @@ func TestAWorkingTeamGetsOneSelfUpdateInHalfAnHour(t *testing.T) {
 	slow := pitest.NewGate(t)
 	e, c := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: slow.File})
 	other := e.hub.Factory("other")
-	other.SayWith("builder", "slow", "", nil, false)
+	other.SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitWorking(t, e)
 	setAuto(t, e, "self", true)
 	wait(t, "the first build, while a member works", func() bool { return u.count() == 1 })
@@ -145,7 +145,7 @@ func TestAWorkingTeamGetsOneSelfUpdateInHalfAnHour(t *testing.T) {
 
 	// Another merge five minutes later, members working.
 	c.add(5 * time.Minute)
-	other.SayWith("builder", "slow", "", nil, false)
+	other.SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitWorking(t, e)
 	u.set(func(u *fakeUpdater) { u.newer, u.head = 2, "second-merge" })
 	never(t, "a second self-update inside half an hour", 400*time.Millisecond, func() bool { return u.count() > 1 })

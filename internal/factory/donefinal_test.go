@@ -121,8 +121,8 @@ func TestEveryOtherDoorOfADoneTaskIsShut(t *testing.T) {
 		}{
 			{"Reopen", func() error { return f.SetItemState(id, "open") }},
 			{"team_task reopen", func() error { return f.SetItemStateBy(id, "open", "the Lead", "more to do") }},
-			{"message to the Lead", func() error { _, err := f.SayWith(f.Lead(), "One more thing", id, nil, false); return err }},
-			{"message to a builder", func() error { _, err := f.SayWith("builder", "One more thing", id, nil, false); return err }},
+			{"message to the Lead", func() error { _, err := f.SayWithMarks(f.Lead(), "One more thing", id, nil, nil, false); return err }},
+			{"message to a builder", func() error { _, err := f.SayWithMarks("builder", "One more thing", id, nil, nil, false); return err }},
 			{"Continue", func() error { return f.Continue(id) }},
 		}
 		for _, d := range doors {
@@ -146,7 +146,7 @@ func TestAStoppedTaskKeepsItsDoors(t *testing.T) {
 	if err := f.SetItemState(a, "open"); err != nil {
 		t.Errorf("Reopen: %v", err)
 	}
-	if _, err := f.SayWith(f.Lead(), "Go on", b, nil, false); err != nil {
+	if _, err := f.SayWithMarks(f.Lead(), "Go on", b, nil, nil, false); err != nil {
 		t.Errorf("message: %v", err)
 	}
 	for _, id := range []string{a, b} {

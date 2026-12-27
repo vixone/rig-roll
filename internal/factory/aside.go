@@ -44,7 +44,7 @@ func (f *Factory) seatAside() []*Member {
 	if f.aside == nil || f.aside.Name != r.Name {
 		f.aside = &Member{f: f, Name: r.Name, Copy: r.Name + "-2", N: 1, aside: true, session: "-", status: "idle", idle: closedChan()}
 	}
-	f.aside.role, f.aside.Kind, f.aside.Index = r, r.Kind, r.Index
+	f.aside.role, f.aside.Kind = r, r.Kind
 	return []*Member{f.aside, f.seatLook(r)}
 }
 

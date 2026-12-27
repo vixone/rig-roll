@@ -140,7 +140,7 @@ func TestHubRebuildWaitsForEveryTeamToBeIdle(t *testing.T) {
 	u := &fakeUpdater{state: "restarting"}
 	turn := pitest.NewGate(t)
 	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
-	if _, err := e.hub.Factory("other").SayWith("builder", "slow", "", nil, false); err != nil {
+	if _, err := e.hub.Factory("other").SayWithMarks("builder", "slow", "", nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	waitWorking(t, e)
@@ -164,7 +164,7 @@ func TestHubRebuildCanBeCancelled(t *testing.T) {
 	u := &fakeUpdater{state: "restarting"}
 	turn := pitest.NewGate(t)
 	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
-	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
+	e.hub.Factory("other").SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitWorking(t, e)
 	e.tool("self", "lead", "hub_rebuild", map[string]any{})
 	if code, msg := e.tool("self", "lead", "hub_rebuild", map[string]bool{"cancel": true}); code != 200 || !strings.Contains(msg, "cancelled") {
@@ -216,7 +216,7 @@ func TestARebuildDrainsTheTeamsAndACancelEndsIt(t *testing.T) {
 	turn := pitest.NewGate(t)
 	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	other := e.hub.Factory("other")
-	other.SayWith("builder", "slow", "", nil, false)
+	other.SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitWorking(t, e)
 	code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{})
 	if code != 200 || !strings.Contains(msg, "No new stage starts in any team") {

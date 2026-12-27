@@ -352,9 +352,6 @@ func Start(work, branch, from string) error {
 		return err
 	}
 	if dirty {
-		if _, err := Current(work); err != nil {
-			return err
-		}
 		// On a detached HEAD a commit would be left on no branch once we
 		// switch away, so put the leftovers on a branch of their own.
 		if OnBranch(work) == "" {
@@ -840,9 +837,9 @@ func Tree(repo, rev string) (string, error) {
 // when it was merged in, and the tree of the candidate just before it, which
 // is what the base must hold when this branch is merged for real.
 type CandidateStep struct {
-	Branch     string `json:"branch"`
-	Head       string `json:"head"`
-	TreeBefore string `json:"treeBefore"`
+	Branch     string
+	Head       string
+	TreeBefore string
 }
 
 // Candidate is the base with several branches merged into it, one after

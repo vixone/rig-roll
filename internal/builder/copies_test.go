@@ -73,7 +73,7 @@ func TestACustomTeamWithCopies(t *testing.T) {
 	if does := factory.ParseSections(f.Def().Workers["lead"].Prompt)["does"]; does != "Hand each piece to a worker." {
 		t.Fatalf("the Lead's own words: %s", does)
 	}
-	if _, err := f.SayWith("lead", "hello", "", nil, false); err != nil {
+	if _, err := f.SayWithMarks("lead", "hello", "", nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(f.Project, ".rig-roll", "run", "lead.prompt.md")

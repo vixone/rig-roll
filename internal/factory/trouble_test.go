@@ -192,7 +192,6 @@ func wrong(n string) pitest.Rule {
 func TestARefusedChangeChangesNothing(t *testing.T) {
 	g := pitest.NewGate(t)
 	rules := append([]pitest.Rule{wrong("p1")}, parts(3, g.File)...)
-	rules = append(rules, pitest.Rule{Match: "Add p2 part", Reply: "Built it."})
 	// p2 finishes; p3 is at work.
 	rules = append([]pitest.Rule{{Match: "Add p2 part", Reply: "Built it.", Write: &pitest.Write{Path: "p2.txt", Text: "p2\n"}}}, rules...)
 	r, _ := troubled(t, "true", rules, pc(1), pc(2), pc(3))

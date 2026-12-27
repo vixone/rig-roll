@@ -143,6 +143,23 @@ func TestARestartKeepsTheRolesAndTheirCounts(t *testing.T) {
 	check(open(t, dir))
 }
 
+// stopCopy takes an idle copy away as scaling does: its Pi ends, and the
+// scaling pass starts a new copy where the role wants one.
+func stopCopy(t *testing.T, f *Factory, name string) {
+	t.Helper()
+	f.mu.Lock()
+	m := f.copyNamed(name)
+	if m == nil || f.copyBusy(m) {
+		f.mu.Unlock()
+		t.Fatalf("%s cannot be stopped", name)
+	}
+	f.dropCopy(m)
+	f.saveState()
+	f.mu.Unlock()
+	m.shutdown()
+	f.scaleOnce()
+}
+
 // The owner's chat belongs to the role: after its copy is stopped, a new
 // copy picks the same chat session up.
 func TestARolesChatSurvivesACopyStopping(t *testing.T) {
@@ -154,9 +171,7 @@ func TestARolesChatSurvivesACopyStopping(t *testing.T) {
 	}
 	waitFor(t, "the reply", func() bool { return !f.Member("builder").Busy() && len(sentTo(t, log, "blue door")) == 1 })
 	first := f.Member("builder")
-	if err := f.StopCopy("builder-1"); err != nil {
-		t.Fatal(err)
-	}
+	stopCopy(t, f, "builder-1")
 	if first.running() != nil {
 		t.Fatal("the stopped copy's Pi still runs")
 	}
@@ -177,8 +192,11 @@ func TestARolesChatSurvivesACopyStopping(t *testing.T) {
 	if got := sentTo(t, log, "What did you just do?"); len(got) != 1 || got[0] != "test-builder" {
 		t.Fatalf("the chat went to %v", got)
 	}
-	if err := f.StopCopy("builder-2"); err == nil || err.Error() != "Builder-2 has stopped. Write to builder." {
-		t.Fatalf("stopping a copy that is not there: %v", err)
+	f.mu.Lock()
+	err := f.stoppedCopy("builder-2")
+	f.mu.Unlock()
+	if err == nil || err.Error() != "Builder-2 has stopped. Write to builder." {
+		t.Fatalf("a copy that is not there: %v", err)
 	}
 }
 
@@ -199,11 +217,11 @@ func TestAMessageToARoleReachesTheCopyOnTheTask(t *testing.T) {
 		return len(f.BusyWith()) == 2 && f.Member("builder-1").Busy() && f.Member("builder-2").Busy()
 	})
 	busy := f.BusyWith()
-	out, err := f.MessageMember("lead", "builder", "Mind the beta edge case.", "T-2")
+	out, err := f.MessageMember("lead", "builder", "Mind the beta edge case.", "T-2", false)
 	if err != nil || out != "Delivered to Builder." {
 		t.Fatalf("%q %v", out, err)
 	}
-	out, err = f.MessageMember("lead", "builder", "Gamma waits for you.", "T-3")
+	out, err = f.MessageMember("lead", "builder", "Gamma waits for you.", "T-3", false)
 	if err != nil || out != "Queued for Builder: all copies are busy. It is given to the first that is free." {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -226,7 +244,7 @@ func TestAMessageToARoleReachesTheCopyOnTheTask(t *testing.T) {
 		}
 		return false
 	})
-	if _, err := f.MessageMember("lead", "builder-3", "hi", "T-2"); err == nil || err.Error() != "Builder-3 has stopped. Write to builder." {
+	if _, err := f.MessageMember("lead", "builder-3", "hi", "T-2", false); err == nil || err.Error() != "Builder-3 has stopped. Write to builder." {
 		t.Fatalf("to a copy that is not there: %v", err)
 	}
 	waitFor(t, "the queued message in T-3's session", func() bool {
@@ -286,9 +304,7 @@ func TestACardAnswerReachesTheTasksSessionAfterTheAskerStopped(t *testing.T) {
 		t.Fatalf("the card %+v", card)
 	}
 	asker := f.Member("builder-1")
-	if err := f.StopCopy("builder-1"); err != nil {
-		t.Fatal(err)
-	}
+	stopCopy(t, f, "builder-1")
 	if err := f.Answer(card.ID, "other", "Rename it."); err != nil {
 		t.Fatal(err)
 	}

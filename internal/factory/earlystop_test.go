@@ -226,12 +226,12 @@ func TestAStopBeforeACutTurnIsGivenAgain(t *testing.T) {
 			f = openTeam(t, dir)
 			t.Cleanup(f.Close)
 			// A turn first: Pi compacts nothing in a new session.
-			if _, err := f.SayWith("builder", "hi", "", nil, false); err != nil {
+			if _, err := f.SayWithMarks("builder", "hi", "", nil, nil, false); err != nil {
 				t.Fatal(err)
 			}
 			turnsOver(t, f, "builder")
 			switchOn(t, f, "builder", ids...)
-			if _, err := f.SayWith("builder", "hello", "", nil, false); err != nil {
+			if _, err := f.SayWithMarks("builder", "hello", "", nil, nil, false); err != nil {
 				t.Fatal(err)
 			}
 			waitFor(t, "the extension to be switched off", func() bool { return !ownRow(t, f, "builder", "compacts").On })

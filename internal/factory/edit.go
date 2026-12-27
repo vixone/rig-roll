@@ -30,14 +30,8 @@ type TaskEdit struct {
 	Reason   string
 }
 
-// EditTask is the Lead's task_edit: it changes the title or the request of
-// a task that waits in line and has not started. text replaces the whole
-// request; add appends a dated paragraph to it.
-func (f *Factory) EditTask(member, id, title, text, add string) (string, error) {
-	return f.EditTaskWith(member, id, TaskEdit{Title: title, Text: text, Add: add})
-}
-
-// EditTaskWith is EditTask that can change what the task needs too.
+// EditTaskWith is the Lead's task_edit: it changes the title, the request or
+// what is needed of a task that waits in line and has not started.
 func (f *Factory) EditTaskWith(member, id string, e TaskEdit) (string, error) {
 	if member != f.def.Foreman {
 		return "", errors.New("Only the Lead can edit tasks.")
@@ -51,13 +45,7 @@ func (f *Factory) EditTaskWith(member, id string, e TaskEdit) (string, error) {
 	return f.editTask(f.Named("the Lead"), id, e)
 }
 
-// EditTaskByOwner is the owner's Edit on a waiting task on the page.
-func (f *Factory) EditTaskByOwner(id, title, text string) (string, error) {
-	return f.EditTaskByOwnerWith(id, TaskEdit{Title: title, Text: text})
-}
-
-// EditTaskByOwnerWith is EditTaskByOwner that can change what the task needs
-// too.
+// EditTaskByOwnerWith is the owner's Edit on a waiting task on the page.
 func (f *Factory) EditTaskByOwnerWith(id string, e TaskEdit) (string, error) {
 	return f.editTask("you", id, e)
 }

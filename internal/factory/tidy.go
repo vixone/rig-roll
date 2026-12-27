@@ -156,8 +156,7 @@ func sessionIn(file string) string {
 	if !ok {
 		return ""
 	}
-	s = strings.TrimSuffix(s, ".jsonl")
-	return strings.TrimSuffix(s, ".args.json") // the fake Pi's
+	return strings.TrimSuffix(s, ".jsonl")
 }
 
 // readDir lists a folder of .rig-roll; one that is not there is empty.
@@ -477,8 +476,7 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 		}
 		return ids[i] < ids[j]
 	})
-	kept := TidyEntry{Group: "sessions"}
-	keptN := 0
+	keptSize, keptN := int64(0), 0
 	archived := func(id string) bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -510,7 +508,7 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 		}
 		if s.known {
 			for _, x := range o.Sessions {
-				kept.Size += sizeOf(filepath.Join(f.dir, x))
+				keptSize += sizeOf(filepath.Join(f.dir, x))
 				keptN++
 			}
 			continue
@@ -522,7 +520,7 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 		return p, nil
 	}
 	if keptN > 0 {
-		p.stay("sessions", fmt.Sprintf("%d session %s", keptN, plural2(keptN, "file", "files")), "", "each belongs to a task whose record is kept", kept.Size)
+		p.stay("sessions", fmt.Sprintf("%d session %s", keptN, plural2(keptN, "file", "files")), "", "each belongs to a task whose record is kept", keptSize)
 	}
 	planOtherBranches(p, loose)
 	if err := f.planOtherFolders(p); err != nil {

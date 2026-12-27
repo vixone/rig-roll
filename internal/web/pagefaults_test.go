@@ -180,7 +180,7 @@ func TestTheRebuildWindowCountsEveryTeam(t *testing.T) {
 	e := startSelf(t, &fakeUpdater{state: "idle"}, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	t.Cleanup(turn.Open)
 	for _, id := range []string{"self", "other"} {
-		e.hub.Factory(id).SayWith("builder", "slow", "", nil, false)
+		e.hub.Factory(id).SayWithMarks("builder", "slow", "", nil, nil, false)
 	}
 	var st appStatus
 	wait(t, "two members at work, one in each team", func() bool {

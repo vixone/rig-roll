@@ -152,10 +152,10 @@ func (f *Factory) buildRoles() []*Member {
 			}
 		}
 		for _, m := range r.copies {
-			m.Kind, m.Index = r.Kind, i
+			m.Kind = r.Kind
 		}
 		if r.parked != nil {
-			r.parked.Kind, r.parked.Index = r.Kind, i
+			r.parked.Kind = r.Kind
 		}
 		f.roles = append(f.roles, r)
 		f.members = append(f.members, r.copies...)
@@ -173,7 +173,7 @@ func (f *Factory) buildRoles() []*Member {
 // parked is the stand-in of a role with no copy. Call with f.mu held.
 func (f *Factory) parked(r *role) *Member {
 	if r.parked == nil {
-		r.parked = &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, 1), N: 1, role: r, Kind: r.Kind, Index: r.Index, status: "idle", idle: closedChan()}
+		r.parked = &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, 1), N: 1, role: r, Kind: r.Kind, status: "idle", idle: closedChan()}
 	}
 	return r.parked
 }
@@ -198,7 +198,7 @@ func (f *Factory) addCopy(r *role) *Member {
 	if m != nil && m.N == n {
 		r.parked = nil // the stand-in becomes the copy, with its Pi if it has one
 	} else {
-		m = &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, n), N: n, role: r, Kind: r.Kind, Index: r.Index, status: "idle", idle: closedChan()}
+		m = &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, n), N: n, role: r, Kind: r.Kind, status: "idle", idle: closedChan()}
 	}
 	// One copy at a time is on the role's chat: the one that held it last, or
 	// the only one the role may have. Any other starts on a chat of its own.
@@ -361,40 +361,6 @@ type CopyInfo struct {
 	Context ContextUsage `json:"context"`
 }
 
-// StopCopy stops one idle copy of a role by hand: its Pi ends and the copy
-// is gone. Nothing of the role or of a task is lost. The scaling loop then
-// starts a new copy if the role is below its lowest. A copy at work is not
-// stopped.
-func (f *Factory) StopCopy(name string) error {
-	f.mu.Lock()
-	m := f.copyNamed(name)
-	if m == nil {
-		err := f.stoppedCopy(name)
-		f.mu.Unlock()
-		if err == nil {
-			err = fmt.Errorf("There is no copy %q.", name)
-		}
-		return err
-	}
-	if m.Name == f.def.Foreman {
-		f.mu.Unlock()
-		return errors.New(f.Named("The Lead always runs as one and is not stopped this way."))
-	}
-	if f.copyBusy(m) {
-		f.mu.Unlock()
-		return fmt.Errorf("%s is working. It stops only when it is idle.", m.copyLabel())
-	}
-	f.dropCopy(m)
-	f.scaleNote(m.Name, fmt.Sprintf("Stopped %s, by you.", m.copyLabel()))
-	f.saveState()
-	f.mu.Unlock()
-	m.shutdown()
-	f.emitMember(m)
-	f.scaleOnce()
-	f.changed()
-	return nil
-}
-
 // workerLabel names the copy that does something, as the owner reads it:
 // "Builder-2" when its role may have several copies, else "Builder". Call
 // with f.mu held.
@@ -405,17 +371,12 @@ func (f *Factory) workerLabel(m *Member) string {
 	return m.displayName()
 }
 
-// routeCopy picks the copy of a role that takes a message about a task, or
-// the role's own chat when task is empty (spec section 7): the copy working
-// a stage of that task; else a copy already on that session and not in
-// another stage; else a free copy, which is put on the session. It returns
-// nil while every copy is busy. Call with f.mu held.
-func (f *Factory) routeCopy(r *role, task string) *Member {
-	return f.routeCopySkip(r, task, "")
-}
-
-// routeCopySkip is routeCopy that never picks the copy named skip: the
-// copy that sent the message.
+// routeCopySkip picks the copy of a role that takes a message about a task,
+// or the role's own chat when task is empty (spec section 7): the copy
+// working a stage of that task; else a copy already on that session and not
+// in another stage; else a free copy, which is put on the session. It never
+// picks the copy named skip, the one that sent the message, and returns nil
+// while every copy is busy. Call with f.mu held.
 func (f *Factory) routeCopySkip(r *role, task, skip string) *Member {
 	sess, work := f.chatSession(r.Name), ""
 	if task != "" {
@@ -459,7 +420,7 @@ type waitMsg struct {
 }
 
 // deliver gives a message to the role, about a task or to its own chat,
-// on the copy routeCopy picks. While every copy is busy it waits in line
+// on the copy routeCopySkip picks. While every copy is busy it waits in line
 // for the first one that is free, and wait names it (W-n). The Lead takes
 // everything as turns of its own (leadq.go) and is not delivered this way.
 func (f *Factory) deliver(role, task, text, replyTo string, images []image) (wait string, err error) {

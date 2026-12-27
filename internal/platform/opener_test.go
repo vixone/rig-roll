@@ -66,9 +66,7 @@ func TestTheFolderOpenerIsChosenBySystem(t *testing.T) {
 }
 
 func TestWithNoOpenerTheErrorsArePlain(t *testing.T) {
-	old := lookPath
-	lookPath = func(string) (string, error) { return "", errNotFound }
-	defer func() { lookPath = old }()
+	t.Setenv("PATH", "")
 	if runtime.GOOS == "darwin" {
 		t.Skip("macOS always has an opener")
 	}

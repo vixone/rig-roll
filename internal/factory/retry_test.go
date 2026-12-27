@@ -162,7 +162,7 @@ func TestMessageReplyIsNotTheHandover(t *testing.T) {
 	f := open(t, dir)
 	f.Say("lead", "Plan a change", "")
 	waitFor(t, "analyst working", func() bool { return f.Member("analyst").Busy() })
-	if _, err := f.MessageMember("builder", "analyst", "Which file?", "T-1"); err != nil {
+	if _, err := f.MessageMember("builder", "analyst", "Which file?", "T-1", false); err != nil {
 		t.Fatal(err)
 	}
 	// The plan's turn is held until the message is in it.

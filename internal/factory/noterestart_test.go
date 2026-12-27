@@ -34,7 +34,7 @@ func (n *noteTeam) turn(member string) (restarted bool, prompt string) {
 	n.t.Helper()
 	n.turns++
 	text := fmt.Sprintf("Turn number %d.", n.turns)
-	if _, err := n.SayWith(member, text, "", nil, false); err != nil {
+	if _, err := n.SayWithMarks(member, text, "", nil, nil, false); err != nil {
 		n.t.Fatal(err)
 	}
 	waitFor(n.t, member+"'s turn", func() bool { return len(sentTo(n.t, n.log, text)) == 1 && !n.Member(member).Busy() })

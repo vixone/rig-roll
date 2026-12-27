@@ -183,7 +183,7 @@ func TestLeadActionsAreRefusedForOtherMembers(t *testing.T) {
 	e := startLead(t)
 	n := 0
 	for _, a := range actions {
-		if a.run == nil || a.Member {
+		if a.run == nil {
 			continue
 		}
 		for _, m := range []string{"analyst", "builder", "reviewer", "builder-1"} {
@@ -208,7 +208,7 @@ func TestLeadActionsAreRefusedForOtherMembers(t *testing.T) {
 func TestTheLeadCanDoWhatTheOwnerCan(t *testing.T) {
 	e := startLead(t)
 	for _, a := range actions {
-		if a.run == nil || a.Member {
+		if a.run == nil {
 			continue
 		}
 		c, b := e.call("lead", a.Tool, map[string]any{"action": a.Verb, "reason": "the owner asked", "member": "reviewer"})
