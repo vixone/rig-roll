@@ -123,7 +123,7 @@ func (f *Factory) LeadPass(card, reason string) (string, error) {
 		return "", fmt.Errorf("There is no decision %s.", card)
 	}
 	if !held {
-		if d.Answer != "" || d.Withdrawn {
+		if !d.open() {
 			return "", errors.New("This card is not open any more.")
 		}
 		return card + " waits on " + whom + " already.", nil

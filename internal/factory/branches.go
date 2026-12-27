@@ -54,23 +54,10 @@ func (b CardBranch) line() string {
 	return strings.TrimSpace(s) + ": " + n + ". " + ended + "Branch " + b.Name
 }
 
-// branchesCard is the open branches card, if there is one. Call with f.mu
-// held.
-func (f *Factory) branchesCard() (*Item, *Decision) {
-	for _, it := range f.items {
-		for _, d := range it.Decisions {
-			if d.Kind == "branches" && d.Answer == "" && !d.Withdrawn {
-				return it, d
-			}
-		}
-	}
-	return nil, nil
-}
-
 // askBranches raises the branches card, unless one is open: the next one
 // then names what came due meanwhile. Call with f.mu held.
 func (f *Factory) askBranches(due []CardBranch) {
-	if _, d := f.branchesCard(); d != nil || len(due) == 0 {
+	if _, d := f.openCard("branches"); d != nil || len(due) == 0 {
 		return
 	}
 	n := len(due)

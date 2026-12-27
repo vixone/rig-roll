@@ -293,7 +293,7 @@ func (it *Item) summary() *ItemSummary {
 
 func (it *Item) pending() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
+		if d.open() {
 			return d
 		}
 	}
@@ -303,7 +303,7 @@ func (it *Item) pending() *Decision {
 // ownerPending is the first open card that waits on the owner.
 func (it *Item) ownerPending() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn && d.To == "" {
+		if d.open() && d.To == "" {
 			return d
 		}
 	}

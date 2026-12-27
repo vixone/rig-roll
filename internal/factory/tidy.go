@@ -1259,7 +1259,7 @@ func (f *Factory) TidyPlan() (TidyPlan, error) {
 	if f.st.Tidy != nil {
 		out.Last = f.st.Tidy.Last
 	}
-	if it, d := f.branchesCard(); d != nil {
+	if it, d := f.openCard("branches"); d != nil {
 		out.Card, out.CardItem = d.ID, it.ID
 	}
 	return out, nil

@@ -64,11 +64,7 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	}
 	r := it.Run
 	r.noAsk()
-	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
-			d.Withdrawn = true
-		}
-	}
+	withdrawCards(it)
 	f.park(it, LaneStopped, EndStopped)
 	said := "Stopped by " + who
 	if reason = strings.TrimRight(strings.TrimSpace(reason), "."); reason != "" {

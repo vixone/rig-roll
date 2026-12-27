@@ -328,16 +328,7 @@ func (f *Factory) sendNow() {
 
 // sendCard is the open card about sending, if there is one. Call with f.mu
 // held.
-func (f *Factory) sendCard() (*Item, *Decision) {
-	for _, it := range f.items {
-		for _, d := range it.Decisions {
-			if (d.Kind == "diverged" || d.Kind == "refused") && d.Answer == "" && !d.Withdrawn {
-				return it, d
-			}
-		}
-	}
-	return nil, nil
-}
+func (f *Factory) sendCard() (*Item, *Decision) { return f.openCard("diverged", "refused") }
 
 // dropSendCard closes the card about sending, which needs no answer any
 // more. Call with f.mu held.

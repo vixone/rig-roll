@@ -137,7 +137,7 @@ func askWait(it *Item) (words, who string) {
 	var lead, you, up []string
 	for _, d := range stageAsks(it) {
 		switch {
-		case d.Answer != "" || d.Withdrawn:
+		case !d.open():
 		case d.To == "lead":
 			lead = append(lead, d.ID)
 		case d.To == "parent":
@@ -224,7 +224,7 @@ func tellAnswers(it *Item, lead string) []string {
 	it.Run.Told = nil
 	var told, lines []string
 	for _, d := range stageAsks(it) {
-		if d.Answer == "" && !d.Withdrawn {
+		if d.open() {
 			continue // still open: the stage waits for it after this turn
 		}
 		told = append(told, d.ID)

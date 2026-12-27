@@ -58,7 +58,7 @@ func (f *Factory) offerDamaged() {
 	if len(fresh) == 0 {
 		return
 	}
-	it, d := f.damagedCard()
+	it, d := f.openCard("damaged")
 	if d == nil {
 		id := f.nextID("C")
 		f.nextIDSaved()
@@ -97,18 +97,6 @@ func (f *Factory) offerDamaged() {
 	}
 	it.Summary = d.Question
 	f.saveItem(it)
-}
-
-// damagedCard is the open card that lists damaged files, if there is one.
-func (f *Factory) damagedCard() (*Item, *Decision) {
-	for _, it := range f.items {
-		for _, d := range it.Decisions {
-			if d.Kind == "damaged" && d.Answer == "" && !d.Withdrawn {
-				return it, d
-			}
-		}
-	}
-	return nil, nil
 }
 
 // nextIDSaved saves the counters before an item with the new id is written,

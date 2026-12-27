@@ -88,7 +88,7 @@ func (f *Factory) quietPiece(id string) bool {
 // piecesPaused says whether a goal waits for the owner about its pieces.
 func piecesPaused(goal *Item) bool {
 	d := lastKind(goal, "pieces")
-	return d != nil && d.Answer == "" && !d.Withdrawn
+	return d != nil && d.open()
 }
 
 func pausedWait(g *Item) string {
@@ -162,7 +162,7 @@ func (f *Factory) pieceTrouble(it *Item, why string) bool {
 // stops or starts anew.
 func withdrawCards(it *Item) {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
+		if d.open() {
 			d.Withdrawn = true
 		}
 	}

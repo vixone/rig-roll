@@ -786,10 +786,10 @@ func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
 // about unmerged branches, from the owner's sight without an answer. Call with f.mu held.
 func retroCard(it *Item) error {
 	for _, d := range it.Decisions {
-		if d.Kind == "branches" && d.Answer == "" && !d.Withdrawn {
+		if d.Kind == "branches" && d.open() {
 			return fmt.Errorf("%s holds the card about unmerged branches (%s) that only the owner answers; it closes when they do.", it.ID, d.ID)
 		}
-		if d.Kind == "retro" && d.Answer == "" && !d.Withdrawn {
+		if d.Kind == "retro" && d.open() {
 			return fmt.Errorf("%s holds a retro proposal (%s) that only the owner answers; it closes when they do.", it.ID, d.ID)
 		}
 	}

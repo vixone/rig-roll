@@ -445,7 +445,7 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	if d != nil && d.Kind == "merge" {
 		d.Check = r
 	}
-	if again && r != nil && d != nil && d.Kind == "merge" && !d.Withdrawn && d.Answer == "" &&
+	if again && r != nil && d != nil && d.Kind == "merge" && d.open() &&
 		(d.Gen == 0 || d.Gen == it.Gen) {
 		// A card the Lead handed on is the owner's: auto mode leaves it.
 		if !d.Passed && f.autoAnswer(it, d) {
@@ -457,7 +457,7 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	} else if again && it.Summary == againWords && d != nil {
 		it.Summary = d.Question
 	}
-	if d != nil && d.Kind == "merge" && d.To == "lead" && !d.Withdrawn && d.Answer == "" {
+	if d != nil && d.Kind == "merge" && d.To == "lead" && d.open() {
 		// The Lead asked for it: the new result is a turn of its own,
 		// so the card does not sit unsettled.
 		f.queueCardTurn(it, d)

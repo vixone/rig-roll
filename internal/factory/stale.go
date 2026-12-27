@@ -289,12 +289,8 @@ func (f *Factory) looked(ages map[string]string) {
 // lookCard raises the owner's card about old tasks, unless one is open.
 // Call with f.mu held.
 func (f *Factory) lookCard() {
-	for _, it := range f.items {
-		for _, d := range it.Decisions {
-			if d.Kind == "look" && d.Answer == "" && !d.Withdrawn {
-				return
-			}
-		}
+	if _, d := f.openCard("look"); d != nil {
+		return
 	}
 	still, old := f.stoodStill(), f.oldBacklog()
 	d := &Decision{Kind: "look"}

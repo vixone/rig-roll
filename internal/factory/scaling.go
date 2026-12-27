@@ -446,7 +446,7 @@ func (f *Factory) ownCardOpen(m *Member) bool {
 		return false
 	}
 	for _, d := range it.Decisions {
-		if d.Kind == "ask" && d.From == m.Name && d.Answer == "" && !d.Withdrawn {
+		if d.Kind == "ask" && d.From == m.Name && d.open() {
 			return true
 		}
 	}

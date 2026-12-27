@@ -549,7 +549,7 @@ func TestI8AnotherTeamsBranchesAreLeftAlone(t *testing.T) {
 func card(f *Factory) (*Item, *Decision) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.branchesCard()
+	return f.openCard("branches")
 }
 
 // I8: branches that were never merged go only by the owner's Yes, a month

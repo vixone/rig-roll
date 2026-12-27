@@ -516,7 +516,7 @@ func (f *Factory) dropCap(g *Item) bool {
 		return false
 	}
 	for _, d := range g.Decisions {
-		if d.Kind != "cap" || d.Answer != "" || d.Withdrawn {
+		if d.Kind != "cap" || !d.open() {
 			continue
 		}
 		d.Withdrawn, d.By, d.Text = true, "rig-roll", "the cap holds nothing back any more"

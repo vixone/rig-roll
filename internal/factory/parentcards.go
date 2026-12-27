@@ -137,7 +137,7 @@ func (f *Factory) sendUp(it *Item, d *Decision, p Parent) {
 // parent, after the team's own Lead had its turn at it (holdForLead). It
 // says whether it did. Call with f.mu held.
 func (f *Factory) routeUp(it *Item, d *Decision) bool {
-	if f.shut || d.To != "" || d.Answer != "" || d.Withdrawn {
+	if f.shut || d.To != "" || !d.open() {
 		return false
 	}
 	p := f.upFor(it, d)
@@ -246,7 +246,7 @@ func (f *Factory) Relayed(c CrewCard) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	_, d := f.mirrorOf(c)
-	return d != nil && d.To == "" && d.Answer == "" && !d.Withdrawn
+	return d != nil && d.To == "" && d.open()
 }
 
 // SetRelayed marks a card that went up as passed on to the owner.
@@ -269,7 +269,7 @@ func (f *Factory) ReleaseUp(card, why string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it, d := f.findDecision(card)
-	if d == nil || d.To != "parent" || d.Answer != "" || d.Withdrawn {
+	if d == nil || d.To != "parent" || !d.open() {
 		return
 	}
 	d.To, d.Up = "", ""
@@ -329,7 +329,7 @@ func (f *Factory) MirrorCard(u UpCard) error {
 	}
 	it, d := f.mirrorOf(u.Card)
 	if d != nil {
-		if d.Answer != "" || d.Withdrawn {
+		if !d.open() {
 			return ErrMirrorClosed
 		}
 		if d.To != "lead" {
@@ -391,7 +391,7 @@ func (f *Factory) CloseMirror(card string, s CrewState) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it, d := f.findDecision(card)
-	if d == nil || d.Crew == nil || d.Answer != "" || d.Withdrawn || d.doing {
+	if d == nil || d.Crew == nil || !d.open() || d.doing {
 		return
 	}
 	d.To = ""

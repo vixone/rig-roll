@@ -60,7 +60,7 @@ func (f *Factory) removable(r *Role) error {
 	}
 	for _, it := range f.items {
 		for _, d := range it.Decisions {
-			if d.Kind == "fold" && d.From == r.Name && d.Used && d.Answer == "" && !d.Withdrawn {
+			if d.Kind == "fold" && d.From == r.Name && d.Used && d.open() {
 				return fmt.Errorf("%s is being made a copy of %s now. Wait until that is done.", label, f.memberName(d.Into))
 			}
 		}
@@ -126,7 +126,7 @@ func (f *Factory) RemoveSeat(by, role, why string) (string, error) {
 	f.mu.Lock()
 	for _, it := range f.items {
 		for _, d := range it.Decisions {
-			if d.Kind != "fold" || d.From != name || d.Answer != "" || d.Withdrawn {
+			if d.Kind != "fold" || d.From != name || !d.open() {
 				continue
 			}
 			// The fold card about this seat has nothing left to ask.

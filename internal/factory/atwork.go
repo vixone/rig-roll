@@ -173,7 +173,7 @@ func (f *Factory) memberAtWork(it *Item) *AtWork {
 func onlyMergeCard(it *Item) bool {
 	open := 0
 	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
+		if d.open() {
 			open++
 		}
 	}

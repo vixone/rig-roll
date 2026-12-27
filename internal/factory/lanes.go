@@ -89,7 +89,7 @@ var runKinds = map[string]bool{"plan": true, "gate": true, "limit": true, "route
 // runCard is the open card that holds the run, or nil.
 func runCard(it *Item) *Decision {
 	for i := len(it.Decisions) - 1; i >= 0; i-- {
-		if d := it.Decisions[i]; runKinds[d.Kind] && d.Answer == "" && !d.Withdrawn {
+		if d := it.Decisions[i]; runKinds[d.Kind] && d.open() {
 			return d
 		}
 	}
@@ -939,7 +939,7 @@ func (f *Factory) leaveLane(it *Item, from, to, who, stage string) []*Member {
 	}
 	if from == LaneOwner || from == LaneLead || from == LaneMerging || to == LaneStopped || to == LaneDone || to == LaneBacklog {
 		for _, d := range it.Decisions {
-			if d.Answer != "" || d.Withdrawn {
+			if !d.open() {
 				continue
 			}
 			if runKinds[d.Kind] || (to == LaneStopped || to == LaneDone || to == LaneBacklog) && d.Kind != "link" {

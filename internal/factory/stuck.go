@@ -80,11 +80,7 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 	if it.Run != nil {
 		it.Run.noAsk()
 	}
-	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
-			d.Withdrawn = true
-		}
-	}
+	withdrawCards(it)
 	backlog := it.Lane == LaneBacklog
 	f.park(it, LaneDone, EndClosed)
 	f.setState(it, "done") // one with no run has no lane
@@ -148,7 +144,7 @@ func (f *Factory) openCards() []openCard {
 	var out []openCard
 	for _, it := range f.items {
 		for _, d := range it.Decisions {
-			if d.Answer == "" && !d.Withdrawn {
+			if d.open() {
 				out = append(out, openCard{it, d})
 			}
 		}
