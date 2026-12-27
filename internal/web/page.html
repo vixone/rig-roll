@@ -134,6 +134,8 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 #board-panel [id=feed]{padding-block:4px !important}
 #board-panel .pane>div:last-child{padding-bottom:8px !important}
 #board-panel #say{padding-block:6px 0}
+#board-panel .story{padding-block:4px}
+#board-panel .panel-row[data-row=who]{min-height:41px}
 #board-panel .cbox-foot{padding-block:2px 6px}
 }
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
@@ -373,6 +375,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .para.soft{color:var(--soft)}
 .para.pre{white-space:pre-wrap}
 .quiet{font-size:12px;color:var(--mute)}
+/* The Board's panel (T-414): the row of who has the task is as tall with or
+   without a copy at work, and with none the middle is the task's story. */
+#board-panel [data-row=who]{box-sizing:border-box;min-height:49px}
+.story{flex:1;min-height:160px;overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.5}
+.story>*{flex:none;min-width:0}
+.story>p{margin:0;overflow-wrap:anywhere}
+.story>#away,.story>.goal,.story>.waits{margin-top:0 !important}
+.story .tl{margin:0}
+.story .askcard{padding:12px 14px}
+@media (min-width:1126px){.story{min-height:0}}
 .para.wrap,.quiet.wrap{overflow-wrap:anywhere}
 .foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .foot.one{flex-wrap:nowrap}
@@ -488,7 +500,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .goal .bad{color:var(--you)}
 .sb-goal{display:block;font-size:11px;color:var(--mute)}
 .waits{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
-.col>.waits{margin-top:16px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px}
+.col>.waits,.story>.waits{margin-top:16px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px}
 .waits p{margin:0 0 4px}
 .waits ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .waits li{display:flex;align-items:flex-start;gap:7px}
@@ -1596,7 +1608,7 @@ function viewNotices() {
 // sawCard: a card the owner has on screen needs no notice.
 function sawCard() {
   if (S.view !== 'factory' || document.hidden || S.modal || S.switcher || S.settings) return;
-  const el = document.querySelector('[data-decision]'), pane = document.getElementById('centre-scroll');
+  const el = document.querySelector('[data-decision]'), pane = document.getElementById('centre-scroll') || document.getElementById('panel-story');
   if (!el || !pane) return;
   const w = waitingNotices().find((x) => x.factory === S.fid && x.decision === el.getAttribute('data-decision'));
   if (!w) return;
@@ -1970,10 +1982,12 @@ function statusSign(f) { return { waiting: 'wait', working: 'going' }[f.status] 
 // to the member and makes no item. The box in the middle (mode 'reply') shows
 // only on the Lead's tab with nothing open, and starts a new task. An open
 // task has no box (T-134): the owner talks through the Lead's chat.
-async function send(mode) {
+async function send(mode, box) {
   const mem = cur(); if (!mem || S.sending) return;
-  const reply = mode === 'reply', tell = mode === 'tell', to = tell ? lead() : S.m; // 'tell': the bar's box to the Lead
-  const key = reply ? 'c:' + to : to;
+  // 'tell': the bar's box to the Lead. 'panel': the Board panel's, which says
+  // itself to whom and about what (panelBox).
+  const reply = mode === 'reply', tell = mode === 'tell', panel = mode === 'panel', to = panel ? box.to : tell ? lead() : S.m;
+  const key = panel ? box.key : reply ? 'c:' + to : to, about = panel ? box.about : '';
   syncBox(key);
   const text = (S.drafts[key] || '').trim();
   const atts = S.atts[key] || [];
@@ -1984,9 +1998,11 @@ async function send(mode) {
   S.sending = true; render();
   const fid = S.fid, drafts = S.drafts, boxes = S.atts; // as they are now: another team may be open when it answers
   try {
-    const r = await api('POST', facPath('/say', fid), { member: to, text, about: '', new: isNew, later, zone: browserZone(), files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
+    // only: words about a task move it nowhere.
+    const r = await api('POST', facPath('/say', fid), Object.assign({ member: to, text, about, new: isNew, later, zone: browserZone(), files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) }, about ? { only: true } : null));
     drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
-    const el = document.getElementById(reply ? 'reply' : tell ? 'tell' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
+    const el = panel ? boxOf(key) : document.getElementById(reply ? 'reply' : tell ? 'tell' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
+    if (about && S.fid === fid) loadItem(about); // the panel shows the words
     if (tell && S.fid === fid && S.view === 'factory') { pickMember(to); focusAfterDraw('say'); }
     if (!reply) S.toEnd = true; // footFollows shows what was just sent
     // A new task opens its page; a folded group of the list stays folded.
@@ -1995,8 +2011,8 @@ async function send(mode) {
   } catch (e) { toast(e.message); }
   S.sending = false; render();
 }
-async function stopMember() {
-  try { await api('POST', facPath('/stop'), { member: S.m }); } catch (e) { toast(e.message); }
+async function stopMember(name) {
+  try { await api('POST', facPath('/stop'), { member: name || S.m }); } catch (e) { toast(e.message); }
 }
 async function answer(d, ans, text, confirm, more) {
   try {
@@ -2178,6 +2194,8 @@ function syncMarks(text, atts, pos, gone) {
 }
 function boxOf(key) {
   if (key.indexOf('c:') === 0) return document.getElementById('reply');
+  // The panel's box, while it is the card's that the draft is of.
+  if (key.indexOf('p:') === 0) { const el = document.getElementById('say'); return el && el.getAttribute('data-key') === key ? el : null; }
   return key === lead() && document.getElementById('tell') || document.getElementById('say'); // the bar's box to the Lead
 }
 // syncBox brings one message box and its attachments in step (see syncMarks).
@@ -4020,6 +4038,7 @@ function viewFactory() {
   if (f.error) return h('div', { style: 'margin: auto; max-width: 520px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center' },
     h('h1', { style: 'margin: 0; font-size: 20px' }, 'This factory cannot be shown'), h('p', { style: 'margin: 0; color: var(--mute); white-space: pre-wrap' }, f.error),
     h('button', { class: 'gbtn', onclick: goHome }, 'All factories'));
+  if (S.mode === 'board' && S.boardOpen && !S.settings) followPanel();
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem), id = curOpenId();
   const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat', alone = chatAlone();
@@ -4179,11 +4198,13 @@ function boardJump() {
 // findCard marks the card of a task a checklist names and brings it into
 // view, opening its folded lane.
 function findCard(c) { jumpKeeps(c); S.boardFound = S.findNext = c.id; S.boardUnfold[c.lane] = true; render(); }
+// cardWhy is why a task stands where it does, without what its checklist or
+// its card says already: "Blocked: it needs T-9 merged first." and a merge
+// wait say no more.
+function cardWhy(c) { return c.held || ((c.needs || []).length || c.goal) && /^Blocked: it needs /.test(c.why || '') || /^Merge .+ into \S+\?$/.test(c.why || '') ? '' : c.why; }
 function boardCard(c, now, late) {
   const needs = c.needs || [];
-  // "Blocked: it needs T-9 merged first." and a merge wait say no more than
-  // the checklist.
-  const why = c.held || (needs.length || c.goal) && /^Blocked: it needs /.test(c.why || '') || /^Merge .+ into \S+\?$/.test(c.why || '') ? '' : c.why;
+  const why = cardWhy(c);
   const find = (n) => { const t = !n.met && ((S.board && S.board.tasks) || []).find((x) => x.id === n.id); return t ? () => findCard(t) : null; };
   const waits = boardWaits(c), who = seatOf(c.owner) || seatOf(c.ownerRole);
   const amber = pastLate(c.since, now, late);
@@ -4240,10 +4261,8 @@ function boardLane(col, now) {
 // behind it: the chat of the copy at work on the task, else the Lead's,
 // with the task open.
 function openBoardChat(c) {
-  let who = lead();
-  const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
-  if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.m = who; S.open[lead()] = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.open[lead()] = c.id; S.toBottom = true; S.moreOpen = false; S.otherOpen = false; S.otherText = '';
+  followPanel();
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
@@ -4548,21 +4567,102 @@ function moreEscape() {
 function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardHits(boardColumns(S.board)) : null;
+  const w = S.boardOpen ? atWork(S.boardOpen) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
     // An open chat panel lies over the board: a card found or reached by key scrolls clear of it.
     h('div', { id: 'board', role: 'region', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && (S.boardFound || S.boardPad) ? '; padding-right: 440px; scroll-padding-right: 436px' : '') },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: var(--mute)' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 420px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-left: 1px solid var(--edge); background: var(--bg); box-shadow: -12px 0 32px var(--shade)' },
-      // Two rows, then the chat (T-112): the task, and the copy on it.
+      // The same four parts on every card (T-414): the task, who has it, the
+      // middle and the box.
       h('div', { class: 'panel-row', 'data-row': 'task', style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line)' },
         h('span', { class: 'mono quiet', style: 'flex: 0 0 auto; padding-top: 7px' }, S.boardOpen),
         h('span', { title: panelTask() ? panelTask().title : '', style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
         h('button', { class: 'gbtn small', id: 'panel-open', type: 'button', title: 'Open ' + S.boardOpen + ' in Tasks', onclick: () => openItem(lead(), S.boardOpen) }, 'Open'),
         closeButton(closeBoardChat, { id: 'board-close', 'aria-label': 'Close the chat' })),
-      panelWho(mem, now),
-      alsoLine(mem, '16px'),
-      h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false))) : null,
+      w ? panelWho(mem, now) : panelNobody(panelTask(), now),
+      h('div', { style: 'flex: 1; min-height: 0; display: flex; flex-direction: column' },
+        w ? chatPane(mem, lk, false) : panelStory(panelTask(), S.items[S.boardOpen]),
+        panelBox(mem, w))) : null,
     S.boardAsk ? boardAskBox() : null);
+}
+// ---------- the Board's panel (T-414) ----------
+// While a copy works on the task the middle is that copy's chat and the box
+// writes to it. With none the middle is the task's own story and the box
+// writes to the Lead about it.
+
+// atWork is the member and copy at work on a task, the one the page shows
+// already first, or null. The Lead counts only when it is the whole team.
+function atWork(id) {
+  const all = [];
+  for (const m of members()) {
+    if (m.lead && members().length > 1) continue;
+    for (const c of m.copies || []) if (c.task === id && c.status === 'working') all.push({ m, c });
+  }
+  return all.find((x) => x.m.name === S.m && (S.copySel[S.m] || x.c.name) === x.c.name) || all[0] || null;
+}
+// followPanel keeps the page's member on whoever works on the open card.
+function followPanel() {
+  const w = atWork(S.boardOpen), who = w ? w.m.name : lead();
+  if (w && w.m.copies.length > 1) S.copySel[who] = w.c.name;
+  if (S.m !== who) { S.m = who; S.moreOpen = false; }
+}
+// panelNobody is the panel's second row when no copy works on the task: who
+// acts next, or what it waits for, and where it is.
+function panelNobody(t, now) {
+  const who = t && (seatOf(t.owner) || seatOf(t.ownerRole)), yours = !!t && t.ownerRole === 'you';
+  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'display: flex; align-items: center; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px' },
+    who ? seatRing(who.mem, who.copy, 20) : h('span', { class: 'chat-dot', 'aria-hidden': 'true', style: yours ? 'background: var(--you)' : null }),
+    t ? h('span', { class: 'panel-name ellip', title: t.owner, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' + (yours ? '; color: var(--you)' : '') }, t.owner) : null,
+    t ? h('span', { class: 'ellip', title: taskState(t, now), style: 'flex: 1 1 0; min-width: 0; color: var(--mute)' }, taskState(t, now)) : null);
+}
+// panelStory is the middle for a task nobody works on, about this task only:
+// why it waits or how it ended, the card that waits, the request, the last
+// hand-over, and what the owner and the Lead said about it. t is the board's
+// task, it the item once it is read.
+function panelStory(t, it) {
+  const id = S.boardOpen, pane = (said, ...kids) => h('div', { id: 'panel-story', class: 'story', role: 'region', 'aria-label': 'About ' + id, tabindex: '0', 'data-key': id, 'data-said': said }, kids);
+  if (!it || !t) return pane(null, h('p', { class: 'quiet' }, 'Loading ' + id + '…'));
+  const blocks = it.blocks || [], r = it.run || {}, dec = (it.decisions || []).find((d) => !d.answer && !d.withdrawn);
+  const talk = blocks.filter((b, i) => i && (b.who === 'you' || b.result || b.who === lead() && b.to === 'you'));
+  const why = it.end ? [it.end.sentence, it.end.need ? 'You need to: ' + it.end.need : ''].filter(Boolean).join(' ') : dec ? '' : cardWhy(t);
+  const needs = t.needs || [], goal = t.goal || it.view;
+  return pane(talk.length,
+    why ? h('p', { style: 'color: var(--soft)' }, linkify(why)) : null,
+    it.away ? awayBox(it) : null,
+    goal ? goalBox(goal, it.summary) : needs.length || t.held ? waitList(needs, t.held, (n) => { const x = !n.met && boardTask(n.id); return x ? () => findCard(x) : null; }) : null,
+    dec ? h('div', null,
+      h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { style: 'color: ' + (dec.to ? 'var(--soft)' : 'var(--you)') }, decHead(dec, true, nameOf))),
+      decisionCard(dec, it, true)) : null,
+    h('ol', { class: 'tl' },
+      blocks.length ? blockEntry(blocks[0]) : null,
+      r.criteria ? h('li', { class: 'ev' }, criteriaBox(it.id, r.criteria, r.step === 'merge' || r.step === 'done')) : null,
+      r.handover && r.from ? blockEntry({ who: r.from, text: r.handover, label: 'last hand-over' }) : null,
+      talk.map(blockEntry)));
+}
+// storyPlace moves the panel's story, which opens at its top, to what is new: a
+// card that opens, else the end when a word is added (the owner's, or the
+// Lead's answer).
+function storyPlace() {
+  const story = document.getElementById('panel-story'), said = story && story.getAttribute('data-said');
+  const before = S.said, card = story && story.querySelector('[data-decision]');
+  S.said = said === null || !story ? null : { id: S.boardOpen, n: +said, card: card ? card.getAttribute('data-decision') : '' };
+  if (!before || !S.said || before.id !== S.said.id) return;
+  if (card && S.said.card !== before.card) story.scrollTop = card.parentNode.offsetTop - story.offsetTop;
+  else if (S.said.n > before.n) story.scrollTop = story.scrollHeight;
+}
+// panelBox is the panel's box. Whom it writes to is set as it is drawn and
+// named on it, so the words never go to anyone else. Its draft is the task's
+// own, and stays when a copy starts or ends its work.
+function panelBox(mem, w) {
+  const id = S.boardOpen;
+  const name = w ? w.m.lead ? w.m.displayName : w.c.displayName : theLead();
+  const box = { key: 'p:' + id, to: w ? w.m.lead ? w.m.name : w.c.name : lead(), about: w ? '' : id };
+  const act = box.key + ' ' + box.to;
+  return composer({ key: box.key, id: 'say', rows: '2', label: 'Message', placeholder: w ? 'Steer ' + name : 'Tell ' + name + ' about ' + id, mode: 'panel', box, busy: !!w, padding: '6px 16px 16px' },
+    h('span', { class: 'quiet ellip', id: 'say-to', style: 'flex: 1; min-width: 0' }, 'To ' + name + (w ? '' : ', about ' + id)),
+    w ? h('button', { class: 'gbtn bad small', 'data-key': 'stop ' + act, onclick: () => stopMember(box.to) }, icon(I.stop, 11), 'Stop') : null,
+    h('button', { class: 'gbtn ink small', 'data-key': 'send ' + act, onclick: () => send('panel', box), disabled: S.sending }, w ? 'Steer' : 'Send'));
 }
 // loadOlder reads the archived tasks that hold the words in S.older.q.
 function loadOlder() {
@@ -4812,6 +4912,17 @@ function decisionCard(dec, it, pending) {
         h('span', { style: 'color: var(--soft)' }, dec.byName ? 'Answered by ' + dec.byName + ': ' : dec.by === 'lead' ? 'Answered by ' + theLead() + ': ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
         dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: var(--accent); font-weight: 500' }, it.summary) : null));
 }
+// blockEntry is one entry of a task's story.
+function blockEntry(b) {
+  const c = blockColor(b.who), files = (b.files || []).map(fileRow), when = atTime(b.at);
+  // A message between the Leads of two linked teams (teamwords.go).
+  if (b.team) return h('li', null, h('div', { class: 'by' }, h('b', { style: 'color: var(--ink); overflow-wrap: anywhere' }, b.team.from + "'s Lead to " + b.team.to + "'s Lead"), when ? h('span', null, '· ' + when) : null), h('div', { class: 'prose md' }, md(b.text)),
+    b.team.status === 'delivered' ? null : h('p', { style: 'margin: 4px 0 0; font-size: 12.5px; color: var(--you); overflow-wrap: anywhere' }, b.team.status === 'failed' ? 'Not delivered: ' + b.team.why : 'Not delivered yet'));
+  return b.who === 'rig-roll'
+    ? h('li', { class: b.result ? 'ev result' : 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
+    : h('li', { style: '--node: ' + c }, h('div', { class: 'by' }, h('b', { style: 'color: ' + c }, nameOf(b.who)), blockTo(b) ? h('span', null, blockTo(b)) : null, b.label ? h('span', null, '· ' + b.label) : null, when ? h('span', null, '· ' + when) : null),
+      b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files);
+}
 // centrePane is a task's page: one centred column with its title, a line of
 // facts, and its story from the request to the card that waits. An open
 // task has no box to write in (E-101); with none open, the page is the box
@@ -4850,17 +4961,7 @@ function centrePane(mem) {
   // A task of a split plan (parts.go), and which part is meant.
   const partLink = (id, key, title) => h('span', { style: 'white-space: nowrap' }, h('button', { class: 'lnk mono', type: 'button', title: title || null, style: 'font-size: 12px', onclick: () => openItem(lead(), id) }, id), h('span', { style: 'color: var(--mute)' }, ' part ' + key));
   const waited = pendingDec && dec.asked ? ageSpan(Date.now() - Date.parse(dec.asked)) : '';
-  const entry = (b, i) => {
-    if (editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule)) return null; // the form shows it
-    const c = blockColor(b.who), files = (b.files || []).map(fileRow), when = atTime(b.at);
-    // A message between the Leads of two linked teams (teamwords.go).
-    if (b.team) return h('li', null, h('div', { class: 'by' }, h('b', { style: 'color: var(--ink); overflow-wrap: anywhere' }, b.team.from + "'s Lead to " + b.team.to + "'s Lead"), when ? h('span', null, '· ' + when) : null), h('div', { class: 'prose md' }, md(b.text)),
-      b.team.status === 'delivered' ? null : h('p', { style: 'margin: 4px 0 0; font-size: 12.5px; color: var(--you); overflow-wrap: anywhere' }, b.team.status === 'failed' ? 'Not delivered: ' + b.team.why : 'Not delivered yet'));
-    return b.who === 'rig-roll'
-      ? h('li', { class: b.result ? 'ev result' : 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
-      : h('li', { style: '--node: ' + c }, h('div', { class: 'by' }, h('b', { style: 'color: ' + c }, nameOf(b.who)), blockTo(b) ? h('span', null, blockTo(b)) : null, when ? h('span', null, '· ' + when) : null),
-        b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files);
-  };
+  const entry = (b, i) => editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule) ? null : blockEntry(b); // the form shows it
   return pane(h('div', { id: 'centre-scroll', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('article', { class: 'col', 'aria-labelledby': editing ? null : 'item-title' },
       // A goal's "Stop goal" goes under its title where the two have no room side by side.
@@ -4972,8 +5073,8 @@ function composer(o, ...foot) {
     attRow(S.atts[key] || [], (i) => { syncBox(key, S.atts[key][i]); render(); }),
     h('div', { class: 'cbox' + (o.busy ? ' busy' : '') },
       h('label', { for: o.id, class: 'sr' }, o.label),
-      h('textarea', { id: o.id, rows: o.rows, value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
-        onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(o.mode); } },
+      h('textarea', { id: o.id, 'data-key': o.box ? key : null, rows: o.rows, value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
+        onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(o.mode, o.box); } },
         onpaste: (ev) => pasteFiles(ev, key),
         placeholder: o.placeholder, title: o.title || null }),
       h('div', { class: 'cbox-foot' },
@@ -5453,31 +5554,29 @@ function chatPane(mem, lk, full) {
     board ? null : holdLine(mem),
     board ? null : copyStrip(mem),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 22px ' + (full ? '0 22px ' : '') + pad + '; display: flex; flex-direction: column; gap: 14px; min-height: 160px' },
-      full ? h('div', { style: 'flex: none; width: min(var(--column), calc(100cqw - 32px)); display: flex; flex-direction: column; gap: 18px' }, rows) : rows),
-    // The Chat view's box stands in the bar below (footbar).
-    board ? chatBox(mem, false) : null);
+      full ? h('div', { style: 'flex: none; width: min(var(--column), calc(100cqw - 32px)); display: flex; flex-direction: column; gap: 18px' }, rows) : rows));
+  // The box is under it: the Board's panel draws its own (panelBox), and the
+  // Chat view's stands in the bar below (footBar).
 }
-// chatBox is a chat's own box: the Board's panel has it under the feed, the
-// Chat view in the bar below, one line high.
-function chatBox(mem, full) {
-  const cp = full ? chatCopy(mem) : panelCopy(mem, S.boardOpen);
+// chatBox is the Chat view's box, one line high.
+function chatBox(mem) {
+  const cp = chatCopy(mem);
   // While only the second session works, there is no run of the Lead's to steer or stop.
   const working = mem.status === 'working' && !(mem.also && cp && cp.status !== 'working');
-  return composer({ key: S.m, id: 'say', rows: full ? '1' : '2', label: 'Message', title: full ? 'Enter sends · Shift+Enter for a new line · paste or drop files' : null,
-    placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.', mode: 'chat', busy: working, padding: full ? '' : '6px 16px 16px' },
-    full ? null : h('div', { style: 'flex: 1' }),
-    working ? h('button', { class: 'gbtn bad small', onclick: stopMember }, icon(I.stop, 11), 'Stop') : null,
+  return composer({ key: S.m, id: 'say', rows: '1', label: 'Message', title: 'Enter sends · Shift+Enter for a new line · paste or drop files',
+    placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.', mode: 'chat', busy: working, padding: '' },
+    working ? h('button', { class: 'gbtn bad small', onclick: () => stopMember() }, icon(I.stop, 11), 'Stop') : null,
     h('button', { class: 'gbtn ink small', onclick: () => send('chat'), disabled: S.sending }, working ? 'Steer' : 'Send'));
 }
 
 // ---------- the bar under a team's page (T-399) ----------
 // footBar is under the middle of a team's page: what is under way, the box
 // and the week's limit. With the chat alone only the box stays. The New task
-// page and a Board panel on the Lead's chat have a box of their own.
+// page has a box of its own.
 function footBar(f, mem) {
   const alone = chatAlone();
-  const own = S.mode === 'tasks' && mem.lead && !curOpenId() || S.mode === 'board' && S.boardOpen && mem.lead;
-  const box = S.mode === 'chat' ? (mem.name ? chatBox(mem, true) : null) : !own && lead() ? tellBox() : null;
+  const own = S.mode === 'tasks' && mem.lead && !curOpenId();
+  const box = S.mode === 'chat' ? (mem.name ? chatBox(mem) : null) : !own && lead() ? tellBox() : null;
   return h('footer', { class: 'footbar', 'aria-label': 'Under way, message box and limits' },
     alone ? null : underRow(f), box, alone ? null : weekRow(f));
 }
@@ -8397,6 +8496,7 @@ function draw() {
     ce.scrollTop = (S.toBottom || S.centreShown !== shownId) && opensAtTop(shownId) ? 0 : ce.scrollHeight;
     S.toBottom = false;
   }
+  storyPlace();
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // The open team's square is brought into sight, once for each team and each
