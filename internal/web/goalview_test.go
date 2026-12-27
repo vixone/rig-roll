@@ -174,7 +174,7 @@ const document = { getElementById: (id) => id === 'centre-scroll' ? ce : id === 
 const CSS = { escape: (x) => x };
 const S = { view: 'factory', m: 'lead', open: {}, centreShown: '', fac: { items: [{ id: 'T-1', goal: {} }, { id: 'T-2' }, { id: 'T-3', goal: {} }] },
   items: { 'T-1': {}, 'T-2': {}, 'T-3': { decisions: [{}] } } };
-function h() { return {}; } function behind() {} function viewFactory() {} function viewHome() {} function viewLinking() {}
+function h() { return {}; } function behind() {} function viewFactory() {} function viewLinking() {}
 function keepChosen(f) { f(); } function keepFocus(f) { f(); } function morph() {} function fitBoxes() {} function evenHeads() {} function anAfter() {}
 function promptKeep() { return false; } function showColumns() {} function loadItem() {} function syncAddress() {} function pref() {}
 function viewNotices() { return null; } function sawCard() {}

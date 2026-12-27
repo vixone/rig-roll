@@ -12,14 +12,14 @@ import (
 
 const cardTasks = 3
 
-// CardView is what GET /api/hub says of a team for its card.
+// CardView is what GET /api/hub says of a team for its line in the bar.
 type CardView struct {
 	// Tasks are those that wait on the owner, then those under way, three at
 	// most; More is how many did not fit.
 	Tasks []CardTask `json:"tasks"`
 	More  int        `json:"more,omitempty"`
-	// Under and Done are counted as the team's page counts them: underRow and
-	// teamPane in internal/web/page.html.
+	// Under is counted as the team's page counts it (underRow in
+	// internal/web/page.html); Done is what was merged or done today.
 	Under int `json:"under"`
 	Done  int `json:"done"`
 	// Any: the team has had a task. Last is the latest done one.
