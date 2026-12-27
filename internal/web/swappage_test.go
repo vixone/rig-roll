@@ -181,14 +181,3 @@ func TestTheWallChangesUnderADraggedCard(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
-
-// Moving a card changes no outline colour: they follow the links.
-func TestMovingACardChangesNoLinkColour(t *testing.T) {
-	js := "const LINK_COLOURS = ['c1', 'c2'];\n" + fn(t, pageScript(t), "linkGroups") + `
-const links = [{ from: 'a', to: 'b' }, { from: 'c', to: 'd' }];
-const of = (ids) => { const g = linkGroups(ids.split(''), links); return 'abcd'.split('').map((id) => g[id]).join(' '); };
-console.log(of('abcd') + ' | ' + of('cbad'));`
-	if got := node(t, js); got != "c1 c1 c2 c2 | c1 c1 c2 c2" {
-		t.Error(got)
-	}
-}

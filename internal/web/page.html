@@ -1165,7 +1165,7 @@ function teamLine(f) {
 function tickChecks() {
   const fac = S.view === 'factory' && S.fac;
   if (fac && (fac.busy || (fac.items || []).some((it) => it.atWork && it.atWork.since)) || (S.view === 'home' || S.switcher) && ((S.hub && S.hub.factories) || []).some((f) => f.busy)
-    || S.view === 'home' && homeAll().some((f) => f.card && f.card.tasks.length)) render();
+    || S.view === 'home' && S.hub && homeAll().some((f) => f.card && f.card.tasks.length)) render();
 }
 setInterval(tickChecks, 10000);
 const STATUS = { waiting: 'Waiting on you', working: 'Working', idle: 'Idle' };
@@ -3095,7 +3095,7 @@ function cardMore(f) {
     { label: 'Remove', bad: true, title: 'Remove this factory', act: () => openRemove(f, id) },
   ].filter(Boolean);
   // A press in the menu, also between its entries, is not one on the card.
-  return h('span', { class: 'fmore', onclick: () => {} },
+  return h('span', { class: 'fmore', onclick: () => {}, onpointerdown: () => {} },
     h('button', { class: 'sb-icon', id, type: 'button', 'aria-label': 'More for ' + f.name, title: 'More', 'aria-haspopup': 'menu', 'aria-expanded': String(open),
       onclick: () => { S.moreOpen = open ? false : f.id; if (S.moreOpen) focusAfterDraw('more-0'); else render(); } }, icon(I.dots, 16)),
     open ? menuBox('More for ' + f.name, entries, '0') : null);
@@ -3188,7 +3188,7 @@ function swallowClick() {
 // cardDown starts a drag: a mouse or pen lifts the card once it has moved, a
 // finger after a long press, so that a swipe still scrolls.
 function cardDown(ev, id) {
-  if (ev.button !== 0 || !moveable() || ev.target.closest('button,[role="menu"]')) return;
+  if (ev.button !== 0 || !moveable() || ev.target.closest('button')) return;
   const node = ev.target, touch = ev.pointerType === 'touch', x0 = ev.clientX, y0 = ev.clientY;
   let x = x0, y = y0, d = null, roamed = false, timer = 0;
   const mine = () => S.drag === d && !d.landing;

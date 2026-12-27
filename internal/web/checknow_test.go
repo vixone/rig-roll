@@ -8,7 +8,7 @@ import "testing"
 func TestThePageSaysATeamsCheck(t *testing.T) {
 	src := pageScript(t)
 	code := treeJS
-	for _, name := range []string{"checkMin", "teamLine", "tickChecks", "busySign", "factoryCard", "viewSwitcher", "statusSign"} {
+	for _, name := range []string{"checkMin", "teamLine", "tickChecks", "busySign", "factoryCard", "cardQuiet", "viewSwitcher", "statusSign"} {
 		code += fn(t, src, name)
 	}
 	js := code + `
@@ -42,7 +42,7 @@ tickChecks(); S.view = 'factory'; S.fac = TEAM; S.hub = null; tickChecks();
 console.log('drawn', drawn);
 `
 	line := "rig-roll is checking T-84. 1 task waits for it."
-	want := "Working / " + line + "\nWorking / -\nno sign\ndrawn 0\n" +
+	want := "At work / " + line + "\nWorking / -\nno sign\ndrawn 0\n" +
 		"Running for 4 min.\nMerging for 1 min.\nWaiting for 2 min.\nJust started.\nWaiting for less than a minute.\n" +
 		"Checking T-84 / " + line + " Running for 4 min.\n" +
 		"Checking T-84 / " + line + " Running for 4 min.\n" +

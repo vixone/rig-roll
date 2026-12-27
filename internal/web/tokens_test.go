@@ -31,7 +31,7 @@ func TestEveryColourIsAToken(t *testing.T) {
 	}
 	src := pageScript(t)
 	src = regexp.MustCompile(`(?s)\nconst ROLES = \{.*?\n\};`).ReplaceAllString(src, "")
-	src = regexp.MustCompile(`\nconst (EXTRA|LINK_COLOURS|AN_CATS|SEAT_FILLS) = .*`).ReplaceAllString(src, "")
+	src = regexp.MustCompile(`\nconst (EXTRA|AN_CATS|SEAT_FILLS) = .*`).ReplaceAllString(src, "")
 	for line := range strings.SplitSeq(src, "\n") {
 		if m := raw.FindString(line); m != "" && !strings.HasPrefix(strings.TrimSpace(line), "//") {
 			t.Errorf("the script has the colour %s: %.160s", m, strings.TrimSpace(line))
