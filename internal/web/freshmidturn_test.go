@@ -2,11 +2,12 @@ package web
 
 import "testing"
 
-// What was asked for and is still to come says so on its button, which is
+// What was asked for and is still to come says so on its menu entry, which is
 // off; a fresh start stays on while only a compaction is asked.
-func TestAnAskedForButtonSaysSo(t *testing.T) {
+func TestAnAskedForEntrySaysSo(t *testing.T) {
 	js := chatBarJS(t) + `
-const say = (asked) => btns(draw(seat(1, { copies: [Object.assign({}, BUILDER.copies[0], { asked })] }))).map((b) => text(b) + (b.props['aria-disabled'] ? ' off' : '')).join(', ');
+S.moreOpen = true;
+const say = (asked) => itemsOf(draw(seat(1, { copies: [Object.assign({}, BUILDER.copies[0], { asked })] }))).filter((b) => /^(Compact|Fresh start)/.test(text(b))).map((b) => text(b.kids[0]) + (b.props['aria-disabled'] ? ' off' : '')).join(', ');
 console.log(say(''));
 console.log(say('compact'));
 console.log(say('fresh'));
