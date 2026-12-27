@@ -1,18 +1,28 @@
 package factory
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
+	"rigroll/internal/pirun"
 	"rigroll/internal/store"
 )
 
 // Messages to a member that is not the Lead (the Lead's are turns of its own,
 // leadq.go). Each is saved in mail.json before its sender is answered, and
-// one member's messages reach it in the order they were sent.
+// one member's messages reach it in the order they were sent. A message ends
+// with a mark, and has arrived once a user line in a session file holds it:
+// it stays in the file until that and its turn's end.
 
 // mail is one message on its way.
 type mail struct {
@@ -26,10 +36,39 @@ type mail struct {
 	Text    string `json:"text"`
 	ReplyTo string `json:"replyTo,omitempty"`
 	Images  bool   `json:"images,omitempty"` // pictures are in mail/<id>.json
+	Mark    string `json:"mark"`             // m-xxxxxxxx, at the end of the text
+	State   string `json:"state"`            // waiting, handed, arrived or held
+	// Copy and SessionID are the copy and Pi session it was last handed to.
+	Copy      string `json:"copy,omitempty"`
+	SessionID string `json:"sessionId,omitempty"`
+	Tries     int    `json:"tries,omitempty"`
+	// Resend is set on one the hub's stop or a Pi's end left over: it waits
+	// for a stage that is about to be asked again.
+	Resend bool `json:"resend,omitempty"`
 
-	images  []image
-	sending bool // on its way to a copy now
+	images    []image
+	sending   bool        // on its way to a copy now
+	taken     bool        // Pi took it
+	p         *pirun.Proc // the Pi it was handed to
+	notBefore time.Time   // no next try before then
 }
+
+const (
+	mailWaiting = "waiting" // in line
+	mailHanded  = "handed"  // on its way into a Pi's session
+	mailArrived = "arrived" // in the session, its turn not over
+	mailHeld    = "held"    // failed mailTries times: out of the line
+	mailTries   = 3
+)
+
+// mailPause is the wait before a failed message is tried again, times the
+// tries it has had. One that only a sign-in mends waits mailSignInPause,
+// doubled each time up to mailSignInMost.
+var (
+	mailPause       = 5 * time.Second
+	mailSignInPause = time.Minute
+	mailSignInMost  = 15 * time.Minute
+)
 
 // mailbox is what mail.json holds, oldest first. Guarded by f.mu.
 type mailbox struct {
@@ -37,6 +76,21 @@ type mailbox struct {
 	Mail []*mail `json:"mail"`
 	runs bool    // the loop that gives what waits
 }
+
+// dead says whether the Pi it was handed to has ended.
+func (e *mail) dead() bool {
+	if e.p == nil {
+		return false
+	}
+	select {
+	case <-e.p.Done():
+		return true
+	default:
+		return false
+	}
+}
+
+func (e *mail) free() bool { return e.State == mailWaiting && !e.sending }
 
 func (f *Factory) mailImages(id string) string { return filepath.Join(f.dir, "mail", id+".json") }
 
@@ -63,6 +117,26 @@ func (f *Factory) loadMail() error {
 	return nil
 }
 
+// settleMail looks, as the hub starts, at what the hub before left: no Pi
+// runs, so what is in a session has arrived and the rest goes again.
+func (f *Factory) settleMail() {
+	f.judgeMail(func(e *mail) bool { return e.State == mailHanded || e.State == mailArrived },
+		func(e *mail, found, done bool) []func() {
+			if found {
+				f.removeMail(e)
+			} else {
+				f.backInMail(e)
+			}
+			return nil
+		})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, e := range f.box.Mail {
+		e.Resend = e.State == mailWaiting
+	}
+	f.saveMail()
+}
+
 // keepMail saves a new message. Its sender is answered only after that.
 func (f *Factory) keepMail(e *mail, images []image) error {
 	f.mu.Lock()
@@ -72,6 +146,13 @@ func (f *Factory) keepMail(e *mail, images []image) error {
 	}
 	f.box.Seq++
 	e.ID = fmt.Sprintf("W-%d", f.box.Seq)
+	e.Mark, e.State = fmt.Sprintf("m-%08x", rand.Uint32()), mailWaiting
+	// A new message tries the older ones for that member again at once.
+	for _, o := range f.box.Mail {
+		if sameMember(o, e) {
+			o.notBefore = time.Time{}
+		}
+	}
 	e.images, e.Images = images, len(images) > 0
 	f.box.Mail = append(f.box.Mail, e)
 	var err error
@@ -107,7 +188,7 @@ func (f *Factory) removeMail(e *mail) {
 func (f *Factory) countMail() {
 	clear(f.msgWait)
 	for _, e := range f.box.Mail {
-		if !e.sending && e.Named == "" {
+		if e.free() && e.Named == "" && !time.Now().Before(e.notBefore) {
 			f.msgWait[e.To]++
 		}
 	}
@@ -128,7 +209,7 @@ func (f *Factory) older(e *mail) *mail {
 		if o == e {
 			break
 		}
-		if sameMember(o, e) {
+		if sameMember(o, e) && (o.State == mailWaiting || o.sending || o.State == mailHanded && o.dead()) {
 			return o
 		}
 	}
@@ -139,6 +220,15 @@ func (f *Factory) older(e *mail) *mail {
 // Call with f.mu held.
 func (f *Factory) pickMail(e *mail) (*Member, func()) {
 	var m *Member
+	task := e.Task
+	if it := f.items[task]; (e.Resend || e.Tries > 0) && (it == nil || it.Lane == LaneDone) {
+		task = "" // its task has ended: to the member's chat
+	}
+	if e.Named == "" && e.SessionID != "" {
+		if x := f.copyNamed(e.Copy); x != nil && x.Name == e.To && x.sessKey() == e.Session {
+			return x, f.reserve(x)
+		}
+	}
 	if e.Named != "" {
 		if x := f.copyNamed(e.Named); x != nil && x.Name == e.To {
 			m = x
@@ -156,7 +246,7 @@ func (f *Factory) pickMail(e *mail) (*Member, func()) {
 		if r == nil {
 			return nil, nil
 		}
-		m = f.routeCopySkip(r, e.Task, e.Skip)
+		m = f.routeCopySkip(r, task, e.Skip)
 	}
 	if m == nil {
 		return nil, nil
@@ -192,7 +282,7 @@ func (f *Factory) dispatch(e *mail, m *Member, given func()) (wait string, err e
 	}
 	if o != nil || m == nil {
 		// It waits: behind an older one, or for a free copy.
-		if e.Named == "" && (o == nil || !o.sending) {
+		if e.Named == "" && (o == nil || o.free()) {
 			wait = e.ID
 			f.wakeScale()
 		}
@@ -207,24 +297,311 @@ func (f *Factory) dispatch(e *mail, m *Member, given func()) (wait string, err e
 	return "", f.giveMail(e, m, given)
 }
 
-// giveMail gives a message that is on its way to its copy.
+// giveMail gives a message that is on its way to its copy. What becomes of it
+// is told by the calls sayThen and sayLocked make here, by its mark.
 func (f *Factory) giveMail(e *mail, m *Member, given func()) error {
-	return m.sayThen(e.Text, e.ReplyTo, e.images, func() {
-		given()
-		f.mailGiven(e)
-	})
+	return m.sayThen(e.Text+"\n\n["+e.Mark+"]", e.ReplyTo, e.images, given)
 }
 
-// mailGiven takes out a message that is with Pi, or will not get there. One
-// the hub's stop cut off stays for the next start.
-func (f *Factory) mailGiven(e *mail) {
-	if f.isClosed() {
+// markedMail is the message whose words these are, or nil. Call with f.mu
+// held.
+func (f *Factory) markedMail(text string) *mail {
+	for _, e := range f.box.Mail {
+		if strings.HasSuffix(text, "["+e.Mark+"]") {
+			return e
+		}
+	}
+	return nil
+}
+
+// mailHanded saves, before the words go to the Pi p, where they go.
+func (f *Factory) mailHanded(m *Member, p *pirun.Proc, text string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	e := f.markedMail(text)
+	if e == nil {
 		return
 	}
+	m.mu.Lock()
+	e.SessionID = m.piID
+	m.mu.Unlock()
+	e.State, e.Copy, e.Session, e.p, e.taken = mailHanded, m.Copy, m.sessKey(), p, false
+	f.saveMail()
+}
+
+// mailDropped takes out a message a Stop dropped, or one an extension dealt
+// with in place of a turn.
+func (f *Factory) mailDropped(text string) {
 	f.mu.Lock()
-	f.removeMail(e)
+	defer f.mu.Unlock()
+	if e := f.markedMail(text); e != nil {
+		f.removeMail(e)
+	}
+}
+
+// mailSaid is told how giving a message ended, and reports whether the words
+// were one: its failure is then dealt with here.
+func (f *Factory) mailSaid(m *Member, text string, err error) bool {
+	f.mu.Lock()
+	e := f.markedMail(text)
+	if e == nil || f.isClosed() || errors.Is(err, errClosed) {
+		f.mu.Unlock()
+		return e != nil
+	}
+	e.sending = false
+	if err != nil {
+		after := f.mailFailed(e, m, err)
+		f.mu.Unlock()
+		runAll(after)
+		return true
+	}
+	e.taken = true
+	dead, busy := e.dead(), m.Busy()
 	f.mu.Unlock()
-	f.changed()
+	mine := func(o *mail) bool { return o == e }
+	// Its Pi or its turn may have ended already.
+	if dead {
+		f.mailAfterPi(mine, true)
+	} else if !busy {
+		f.mailAfterTurn(m, mine, false, false)
+	}
+	return false
+}
+
+// mailFailed puts a message that could not be given back in line, or holds it
+// after mailTries. A Pi that may not start is not a try. Call with f.mu held;
+// the caller runs what it returns once outside.
+func (f *Factory) mailFailed(e *mail, m *Member, err error) []func() {
+	f.backInMail(e)
+	var after []func()
+	switch {
+	case isSignIn(err) || f.st.Held:
+		pause := mailSignInPause
+		if !e.notBefore.IsZero() {
+			pause = min(2*time.Until(e.notBefore)+mailSignInPause, mailSignInMost)
+		}
+		e.notBefore = time.Now().Add(pause)
+	case e.Tries+1 >= mailTries:
+		e.Tries++
+		after = f.holdMail(e)
+	default:
+		e.Tries++
+		e.notBefore = time.Now().Add(mailPause * time.Duration(e.Tries))
+		if e.Tries == 1 {
+			why := err.Error()
+			after = []func(){func() {
+				f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "A message could not be given yet: " + why + " It is saved and tried again."})
+			}}
+		}
+	}
+	f.countMail()
+	f.startMail()
+	f.saveMail()
+	return after
+}
+
+// backInMail puts a message that did not arrive back in line. Call with f.mu held.
+func (f *Factory) backInMail(e *mail) {
+	e.State, e.taken, e.p, e.sending = mailWaiting, false, nil, false
+}
+
+// holdMail takes a message out of the line, and tells its sender and the
+// owner. Call with f.mu held; the caller runs what it returns once outside.
+func (f *Factory) holdMail(e *mail) []func() {
+	e.State = mailHeld
+	said := fmt.Sprintf("A message to %s could not be given in %d tries, so it is set aside; later messages go on. It began: %q", f.memberName(e.To), mailTries, ClipRunes(e.Text, 160))
+	after := []func(){func() { f.emit(Event{Kind: "error", Member: e.To, Text: said}) }}
+	from := f.member(e.From)
+	switch {
+	case e.From == "" || from == nil:
+	case from.Name == f.def.Foreman:
+		after = append(after, func() { f.queueLeadNote(e.Task, "note", said, "", false, nil) })
+	default:
+		// From "" now: a failure of this one is told to no member.
+		after = append(after, func() {
+			if err := f.toCopy(from, "", said, "", nil); err != nil {
+				f.emit(Event{Kind: "error", Member: from.Name, Copy: from.Copy, Text: err.Error()})
+			}
+		})
+	}
+	return after
+}
+
+func runAll(after []func()) {
+	for _, a := range after {
+		a()
+	}
+}
+
+// inSession reads a Pi session's file: found, a user line holds the mark;
+// done, the model ended a reply after it.
+func (f *Factory) inSession(id, mark string) (found, done bool) {
+	if id == "" {
+		return false, false
+	}
+	files, _ := filepath.Glob(filepath.Join(f.dir, "sessions", "*_"+id+".jsonl"))
+	for _, name := range files {
+		file, err := os.Open(name)
+		if err != nil {
+			continue
+		}
+		r := bufio.NewReader(file)
+		for {
+			b, err := r.ReadBytes('\n')
+			marked := !found && bytes.Contains(b, []byte(mark))
+			if marked || found && bytes.Contains(b, []byte(`"assistant"`)) {
+				var l struct {
+					Message struct {
+						Role       string `json:"role"`
+						StopReason string `json:"stopReason"`
+					} `json:"message"`
+				}
+				if json.Unmarshal(b, &l) == nil {
+					switch s := l.Message; {
+					case marked && s.Role == "user":
+						found = true
+					case found && s.Role == "assistant" && (s.StopReason == "stop" || s.StopReason == "length" || s.StopReason == "error"):
+						done = true
+					}
+				}
+			}
+			if err != nil {
+				if err != io.EOF {
+					f.emit(Event{Kind: "error", Text: "A session file could not be read: " + err.Error()})
+				}
+				break
+			}
+		}
+		file.Close()
+	}
+	return found, done
+}
+
+// judgeMail looks up in their sessions the messages pick picks, and gives
+// each to apply, which is called with f.mu held. The files are read outside
+// it.
+func (f *Factory) judgeMail(pick func(*mail) bool, apply func(e *mail, found, done bool) []func()) {
+	type look struct {
+		e               *mail
+		session, mark   string
+		state           string
+		found, finished bool
+	}
+	f.mu.Lock()
+	var looks []look
+	for _, e := range f.box.Mail {
+		if pick(e) {
+			looks = append(looks, look{e: e, session: e.SessionID, mark: e.Mark, state: e.State})
+		}
+	}
+	f.mu.Unlock()
+	if len(looks) == 0 {
+		return
+	}
+	for i, l := range looks {
+		looks[i].found, looks[i].finished = f.inSession(l.session, l.mark)
+	}
+	var after []func()
+	f.mu.Lock()
+	for _, l := range looks {
+		// Unless it was dropped or judged meanwhile.
+		if slices.Contains(f.box.Mail, l.e) && l.e.Mark == l.mark && l.e.State == l.state && !f.isClosed() {
+			after = append(after, apply(l.e, l.found, l.finished)...)
+		}
+	}
+	f.countMail()
+	f.startMail()
+	f.saveMail()
+	f.mu.Unlock()
+	runAll(after)
+}
+
+// inPi says whether a message is with a Pi, as far as the hub knows.
+func (e *mail) inPi() bool {
+	return (e.State == mailHanded || e.State == mailArrived) && e.taken && !e.sending
+}
+
+// mailTurnEnded looks at what m was handed once its turn is over. midNote is
+// a turn rig-roll stopped to go on with it itself.
+func (f *Factory) mailTurnEnded(m *Member, aborted, midNote bool) {
+	f.mailAfterTurn(m, func(*mail) bool { return true }, aborted, midNote)
+}
+
+func (f *Factory) mailAfterTurn(m *Member, which func(*mail) bool, aborted, midNote bool) {
+	f.judgeMail(func(e *mail) bool { return e.Copy == m.Copy && e.inPi() && which(e) },
+		func(e *mail, found, done bool) []func() {
+			switch {
+			case found && aborted && midNote:
+				e.State = mailArrived // the turn goes on
+			case found:
+				f.removeMail(e)
+			case !aborted: // else it is still in Pi's queue
+				return f.mailFailed(e, m, errors.New("it is not in the member's session."))
+			}
+			return nil
+		})
+}
+
+// mailPiEnded looks at what a Pi that ended had been handed. alone is a Pi
+// rig-roll did not stop.
+func (f *Factory) mailPiEnded(p *pirun.Proc, alone bool) {
+	if f.isClosed() {
+		return // the next start looks
+	}
+	f.mailAfterPi(func(e *mail) bool { return e.p == p && !e.sending }, alone)
+}
+
+func (f *Factory) mailAfterPi(which func(*mail) bool, alone bool) {
+	f.judgeMail(func(e *mail) bool { return (e.State == mailHanded || e.State == mailArrived) && which(e) },
+		func(e *mail, found, done bool) []func() {
+			if found {
+				f.removeMail(e)
+				return nil
+			}
+			f.backInMail(e)
+			e.Resend = true
+			if !alone {
+				return nil
+			}
+			if e.Tries++; e.Tries >= mailTries {
+				return f.holdMail(e)
+			}
+			return nil
+		})
+}
+
+// mailStopped drops, for good, what a Stop of the copy drops.
+func (f *Factory) mailStopped(copy string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, e := range slices.Clone(f.box.Mail) {
+		if e.Copy == copy && e.State != mailHeld && e.SessionID != "" {
+			f.removeMail(e)
+		}
+	}
+}
+
+// mailBriefed lets go of what waited for the stage's prompt: it is with a Pi
+// of the role now.
+func (f *Factory) mailBriefed(role, task string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, e := range f.box.Mail {
+		if e.To == role && e.Task == task {
+			e.Resend = false
+		}
+	}
+}
+
+// stageResumes says whether a stage is about to ask the message's role again
+// on the task's session. Call with f.mu held.
+func (f *Factory) stageResumes(e *mail) bool {
+	it := f.items[e.Task]
+	if it == nil || it.Run == nil || !it.Run.Fresh && !it.Run.Asking || it.Run.Paused != "" || it.Lane == LaneStopped || it.Lane == LaneDone {
+		return false
+	}
+	s := f.stageOf(it.Run.Stage)
+	return s != nil && s.Worker == e.To
 }
 
 // toCopy sends a message to the copy its sender named.
@@ -272,10 +649,16 @@ func (f *Factory) mailStep() {
 		return
 	}
 	for _, e := range slices.Clone(f.box.Mail) {
-		if e.sending || f.older(e) != nil {
+		if !e.free() || time.Now().Before(e.notBefore) || f.older(e) != nil || e.Resend && f.stageResumes(e) {
 			continue
 		}
 		if f.role(e.To) == nil {
+			f.removeMail(e)
+			continue
+		}
+		// Never twice: one that was handed out before may be in that
+		// session by now.
+		if found, _ := f.inSession(e.SessionID, e.Mark); found {
 			f.removeMail(e)
 			continue
 		}

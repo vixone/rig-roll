@@ -337,6 +337,9 @@ func (r *reader) entry(e *entry) {
 	}
 }
 
+// mailMark ends a message to a member; it says nothing to the owner.
+var mailMark = regexp.MustCompile(`\n\n\[m-[0-9a-f]{8}\]$`)
+
 func (r *reader) message(e *entry, m *message) {
 	c := r.c
 	switch m.Role {
@@ -344,6 +347,7 @@ func (r *reader) message(e *entry, m *message) {
 		r.system(e, m, true)
 	case "user":
 		text, images := m.plain()
+		text = mailMark.ReplaceAllString(text, "") // factory/mail.go
 		task, why, first := turn(text)
 		r.add(e, Item{Cat: catIn, Label: first, Kind: why, Task: task, Size: images * imageSize, text: text})
 		r.mark(e, Mark{Kind: "turn", Task: task, Why: why, Text: firstLine(first)})

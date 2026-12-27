@@ -673,6 +673,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.freshenWaits()
 	f.pruneLeadQueue() // after resumeRuns
+	f.settleMail()
 	if !f.st.Held {
 		f.watchOnce()
 	}
