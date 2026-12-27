@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -73,8 +74,10 @@ type action struct {
 	makesTeams bool
 	// Why is why a page route has no Lead tool.
 	Why string
-	// Undo says how to undo it, for the activity line.
-	Undo string
+	// Undo says how to undo it, for the activity line. Back says it on the
+	// owner's approve card, in his words; without it the card says rig-roll
+	// cannot undo the action.
+	Undo, Back string
 	// Read: the tool only reads, so it needs no reason and leaves no line.
 	Read bool
 	// self, when set, refuses the Lead naming itself as the member to act
@@ -544,7 +547,7 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "asked for a retro" }},
 		{Name: factory.ActMoney, Tool: "team_settings", Verb: "money", Route: "PATCH /api/f/{id}/config",
-			Say: "change the daily limit, the slow-down point and the pause at the account limit", Ask: "The money is your hold on the team.",
+			Say: "change the daily limit, the slow-down point and the pause at the account limit", Ask: "The money is your hold on the team.", Back: "You can set it back in Settings, Spend.",
 			run: func(c *actCtx) (string, error) {
 				if c.a.SpendLimit == nil && c.a.SlowAtPercent == nil && c.a.PauseAtPercent == nil {
 					return "", errors.New("Give spendLimit (USD a day, 0 for none), slowAtPercent or pauseAtPercent (0 for off).")
@@ -554,7 +557,7 @@ func init() {
 			did:  func(c *actCtx) string { return "changed " + moneyWords(c) },
 			want: func(c *actCtx) string { return "change " + moneyWords(c) }},
 		{Name: "settings.auto", Tool: "team_settings", Verb: "auto", Route: "PATCH /api/f/{id}/config",
-			Say: "switch auto mode on or off", Ask: "Auto mode decides what you are asked at all.",
+			Say: "switch auto mode on or off", Ask: "Auto mode decides what you are asked at all.", Back: "You can switch it back in Settings.",
 			run: func(c *actCtx) (string, error) {
 				if c.a.Auto == nil {
 					return "", errors.New("Give auto, true or false.")
@@ -565,7 +568,7 @@ func init() {
 			want: func(c *actCtx) string { return "switch " + autoWords(c) }},
 		sendToAction,
 		{Name: "settings.lead_free", Tool: "team_settings", Verb: "lead_free", Route: "PATCH /api/f/{id}/config", Always: true,
-			Say: "change what the Lead may do unasked", Ask: "It is your choice what the Lead does without you.",
+			Say: "change what the Lead may do unasked", Ask: "It is your choice what the Lead does without you.", Back: "You can take it back in Settings.",
 			run: func(c *actCtx) (string, error) {
 				for k := range c.a.LeadFree {
 					if a := askByKey(k); a == nil || a.Always {
@@ -602,7 +605,7 @@ func init() {
 				return text, err
 			}},
 		{Name: "settings.def_update", Tool: "team_settings", Verb: "definition_update", Route: "POST /api/f/{id}/definition/update",
-			Say: "update the team from its source folder", Ask: "It changes what each member can do.",
+			Say: "update the team from its source folder", Ask: "It changes what each member can do.", Back: "To undo: Undo the last update in Settings, Definition.",
 			Undo: "team_settings action definition_undo, or Undo the last update in Settings, Definition",
 			run:  func(c *actCtx) (string, error) { return c.f.DefinitionUpdate(c.a.Dir, c.a.Prompts) },
 			did:  func(c *actCtx) string { return "updated " + definitionWords(c) },
@@ -629,7 +632,7 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "tidied up what ended tasks left behind" }},
 		{Name: "team.delete", Tool: "team_settings", Verb: "delete_team", Route: "DELETE /api/f/{id}",
-			Say: "remove the team from rig-roll (its files stay)", Ask: "It ends the team, the Lead included.",
+			Say: "remove the team from rig-roll (its files stay)", Ask: "It ends the team, the Lead included.", Back: "The team's files stay in the project, so you can add it again.",
 			run: func(c *actCtx) (string, error) {
 				id := c.f.ID
 				go c.s.Hub.Remove(id)
@@ -640,7 +643,7 @@ func init() {
 
 		// --- links to other teams ---
 		{Name: "hub.links.add", Key: factory.ActLinks, Tool: "team_links", Verb: "add", Route: "POST /api/links",
-			Say: "add, change and remove links to other teams, and answer their cards", Ask: "It reaches past this team.",
+			Say: "add, change and remove links to other teams, and answer their cards", Ask: "It reaches past this team.", Back: "You can remove the link again.",
 			run: func(c *actCtx) (string, error) {
 				from := firstOf(c.a.From, c.f.ID)
 				ask := c.a.Ask == nil || *c.a.Ask
@@ -658,7 +661,7 @@ func init() {
 				return "link " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To
 			}},
 		{Name: "hub.links.ask", Key: factory.ActLinks, Tool: "team_links", Verb: "ask", Route: "PATCH /api/links/{link}",
-			Say: "say whether a link asks first", Ask: "It reaches past this team.",
+			Say: "say whether a link asks first", Ask: "It reaches past this team.", Back: "You can change it back on the link; work passed on stays passed.",
 			run: func(c *actCtx) (string, error) {
 				if c.a.Ask == nil {
 					return "", errors.New("Say whether to ask first (ask, true or false).")
@@ -676,7 +679,7 @@ func init() {
 				return "make the link " + c.a.Link + " ask first"
 			}},
 		{Name: "hub.links.prompt", Key: factory.ActLinks, Tool: "team_links", Verb: "prompt", Route: "PATCH /api/links/{link}",
-			Say: "change what a link tells the other Lead", Ask: "It reaches past this team.",
+			Say: "change what a link tells the other Lead", Ask: "It reaches past this team.", Back: "You can change it back on the link.",
 			run: func(c *actCtx) (string, error) {
 				if err := c.s.Hub.SetLinkPrompt(c.a.Link, c.a.Prompt); err != nil {
 					return "", err
@@ -686,7 +689,7 @@ func init() {
 			did:  func(c *actCtx) string { return "changed the prompt of the link " + c.a.Link },
 			want: func(c *actCtx) string { return "change what the link " + c.a.Link + " tells the other team's Lead" }},
 		{Name: "hub.links.into", Key: factory.ActLinks, Tool: "team_links", Verb: "into", Route: "PATCH /api/links/{link}",
-			Say: "say which lane a link's work goes into", Ask: "It reaches past this team.",
+			Say: "say which lane a link's work goes into", Ask: "It reaches past this team.", Back: "You can change it back on the link.",
 			run: func(c *actCtx) (string, error) {
 				if strings.TrimSpace(c.a.Into) == "" {
 					return "", errors.New("Say which lane the work goes into (into, waiting or backlog).")
@@ -699,7 +702,7 @@ func init() {
 			did:  func(c *actCtx) string { return "set the link " + c.a.Link + " to put work into " + c.a.Into },
 			want: func(c *actCtx) string { return "put the work of the link " + c.a.Link + " into " + c.a.Into }},
 		{Name: "hub.links.remove", Key: factory.ActLinks, Tool: "team_links", Verb: "remove", Route: "DELETE /api/links/{link}",
-			Say: "remove a link", Ask: "It reaches past this team.",
+			Say: "remove a link", Ask: "It reaches past this team.", Back: "You can add the link again.",
 			run: func(c *actCtx) (string, error) {
 				if err := c.s.Hub.RemoveLink(c.a.Link); err != nil {
 					return "", err
@@ -918,7 +921,8 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 		} else if !a.Always {
 			ev = append(ev, f.Named("To let the Lead do this without asking, turn on \""+factory.CapitalFirst(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings."))
 		}
-		return f.AskApproval(a.Name, q, c.reason(), args, ev)
+		back := cmp.Or(a.Back, "rig-roll cannot undo this.")
+		return f.AskApproval(a.Name, q, c.reason(), args, "rig-roll does it now. "+back, ev)
 	}
 	return s.runAction(c, a)
 }

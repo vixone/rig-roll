@@ -62,7 +62,7 @@ func (f *Factory) editCriteria(id string, list []string, reason string) (string,
 	}
 	f.mu.Unlock()
 	args, _ := json.Marshal(in)
-	return f.AskApproval(criteriaAction, "change what counts as done for "+in.ID, in.Reason, string(args), ev)
+	return f.AskApproval(criteriaAction, "change what counts as done for "+in.ID, in.Reason, string(args), "The new criteria count at once; the old ones stay on the task.", ev)
 }
 
 // approvedCriteria applies the change on the owner's Yes. The task may have

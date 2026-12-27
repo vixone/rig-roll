@@ -59,12 +59,12 @@ func (f *Factory) offerFolds() {
 		id := f.nextID("C")
 		it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: nn + " and " + in, State: "open", Created: now()}
 		d := &Decision{Kind: "fold", From: n, Into: into,
-			Question: fmt.Sprintf("%s is never given work. Make it a second copy of %s instead?", nn, in),
 			Evidence: []string{
 				fmt.Sprintf("No stage of the blueprint names %s, and it does the same kind of work as %s (%s).", nn, in, f.def.Workers[n].Role),
-				fmt.Sprintf("Yes: %s becomes a second copy of %s: its notes join %s's, its files move to .rig-roll/retired/%s/, and %s may run one more copy (up to %d). Nothing is deleted.", nn, in, in, n, in, hi+1),
-				fmt.Sprintf("No: %s stays as it is, and you are not asked again. You can still remove it later with Remove this seat in Settings, Members.", nn),
+				fmt.Sprintf("Its files move to .rig-roll/retired/%s/, and %s may run one more copy (up to %d).", n, in, hi+1),
+				"You can still remove the seat later with Remove this seat in Settings, Members.",
 			}}
+		d.say(foldWords(nn, in, hi+1))
 		f.items[id] = it
 		it.tell(d.Question)
 		f.raiseCard(it, d)

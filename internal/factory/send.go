@@ -353,23 +353,22 @@ func (f *Factory) askSend(kind string, s send, said string) {
 		}
 		f.dropSendCard("what stops the sending has changed")
 	}
-	off := "No turns sending off. The merged work stays in the checkout."
 	other := "Other: write another branch name, and the work is sent there instead."
 	d := &Decision{Kind: kind}
 	if kind == "diverged" {
-		d.Question = fmt.Sprintf("Both sides have new commits on %s. Merge theirs on this computer and send?", s.Branch)
+		d.say(divergedWords(s.Branch, s.Local))
 		d.Evidence = []string{
 			fmt.Sprintf("The branch %s at %s has commits that %s in the checkout does not have, and the checkout has commits that are not there. Nothing was changed on either side, and the team goes on working.", s.Branch, s.URL, s.Local),
-			fmt.Sprintf("Yes merges their commits into %s in the checkout, with a merge commit, and sends the result. If they clash, or uncommitted changes are in the way, nothing changes and this card stays.", s.Local),
-			off, other,
+			"A Yes makes a merge commit. If the two clash, or uncommitted changes are in the way, this card stays.",
+			other,
 		}
 	} else {
-		d.Question = fmt.Sprintf("The git address did not take the merged work for %s. Try again?", s.Branch)
+		d.say(refusedWords(s.Branch, said))
 		d.Evidence = []string{
 			fmt.Sprintf("rig-roll could not send %s to %s at %s. Nothing was changed there, and the team goes on working.", s.Local, s.Branch, s.URL),
 			"Git said: " + said,
-			"Yes tries again. If the key may not write, allow that at the server first, or give a new key.",
-			off, other,
+			"If the key may not write, allow that at the server first, or give a new key.",
+			other,
 		}
 	}
 	id := f.nextID("C")

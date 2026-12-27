@@ -16,7 +16,7 @@ import (
 // action, which always waits for the owner's Yes.
 
 var sendToAction = &action{Name: "settings.send_to", Tool: "team_settings", Verb: "send_to", Route: "POST /api/f/{id}/send", Always: true,
-	Say: "change where merged work is sent", Ask: "It sends the team's work to another computer.",
+	Say: "change where merged work is sent", Ask: "It sends the team's work to another computer.", Back: "You can stop it in Settings; what was sent stays there.",
 	before: pinSendTo,
 	run: func(c *actCtx) (string, error) {
 		// The card named an address and a branch of the checkout: a Yes is

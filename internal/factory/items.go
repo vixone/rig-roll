@@ -169,7 +169,12 @@ type Decision struct {
 	Branches   []CardBranch `json:"branches,omitempty"`
 	Gate       string       `json:"gate,omitempty"`
 	Question   string       `json:"question"`
-	Evidence   []string     `json:"evidence"`
+	// Why it is asked, and what Yes and No each bring about (cardwords.go).
+	// Cards raised before rig-roll said them have none.
+	Why        string   `json:"why,omitempty"`
+	Yes        string   `json:"yes,omitempty"`
+	No         string   `json:"no,omitempty"`
+	Evidence   []string `json:"evidence"`
 	Choices    []string     `json:"choices,omitempty"`
 	Answer     string       `json:"answer"` // yes | no | other
 	Text       string       `json:"text,omitempty"`
@@ -814,7 +819,7 @@ func (f *Factory) Note(id, text string) {
 
 // RaiseLinkCard asks the owner whether to pass a task's result on. The task
 // keeps its state; the card waits even on a task that is done.
-func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handover) (string, error) {
+func (f *Factory) RaiseLinkCard(id string, w CardWords, evidence []string, h Handover) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it := f.items[id]
@@ -827,7 +832,8 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 		}
 	}
 	h.Chain = append([]string(nil), h.Chain...)
-	d := &Decision{ID: f.nextID("D"), Kind: "link", Question: question, Evidence: evidence, Handover: &h}
+	d := &Decision{ID: f.nextID("D"), Kind: "link", Evidence: evidence, Handover: &h}
+	d.say(w)
 	it.Decisions = append(it.Decisions, d)
 	f.saveItem(it)
 	f.saveState()

@@ -8,8 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
-)
+	)
 
 // The retro (T-149, slice F4 of the flow design, §7). After every
 // Config.RetroEvery merged tasks, and on "Retro now", the Lead gets one turn
@@ -64,6 +63,14 @@ type retroProposal struct {
 	Shows  string      `json:"shows"`
 	Change retroChange `json:"change"`
 	Figure string      `json:"figure"`
+	// The words of its card (cardwords.go), in the Lead's words: each may
+	// be left out. Risk is what a Yes does that cannot be undone or is
+	// risky.
+	Question string `json:"question,omitempty"`
+	Why      string `json:"why,omitempty"`
+	Yes      string `json:"yes,omitempty"`
+	No       string `json:"no,omitempty"`
+	Risk     string `json:"risk,omitempty"`
 	// Card is the card it became; rig-roll sets it.
 	Card string `json:"card,omitempty"`
 }
@@ -237,10 +244,15 @@ func (f *Factory) retroPrompt(r retro, at, notes string) string {
 	b.WriteString("\n## Your answer\n\n" +
 		"A few lines of your own if you like, then one block in exactly this form, which rig-roll reads:\n\n" +
 		"```json\n" +
-		`{"proposals": [{"shows": "what the figures show, in one or two sentences", "change": {"type": "task", "title": "...", "text": "the whole request"}, "figure": "the figure that should move, and to what"}],` + "\n" +
+		`{"proposals": [{"shows": "what the figures show, in one or two sentences", "change": {"type": "task", "title": "...", "text": "the whole request"}, "figure": "the figure that should move, and to what",` + "\n" +
+		`   "question": "...", "why": "...", "yes": "...", "no": "...", "risk": ""}],` + "\n" +
 		` "last": "for each proposal of the last retro: did its figure move, from what to what",` + "\n" +
 		` "notes": {"builder": {"remove": ["N-3", "N-7"], "add": ["one new note that sums up what is worth keeping from them"]}}}` + "\n" +
 		"```\n\n" +
+		"question, why, yes, no and risk are the owner's card, which he reads on his phone, knowing nothing of the figures or the task. Write them in plain words; rig-roll cuts what is longer.\n" +
+		fmt.Sprintf("- question (at most %d characters): one line that Yes and No answer. For a task, ask for the change itself, such as “Take the study out of hub's history?”, never for filing a task.\n", questionMost) +
+		fmt.Sprintf("- why (%d): why he is asked. yes (%d): what happens then, with cost. no (%d): what happens then.\n", whyMost, answerMost, answerMost) +
+		"- risk: what a Yes allows that cannot be undone or is risky, in a short sentence, or \"\".\n\n" +
 		"change is one of:\n" +
 		`- {"type": "task", "title": "...", "text": "..."}: a task for the Backlog. ` + titleConvention + "\n" +
 		`- {"type": "setting", "setting": "team_size", "role": "builder", "lowest": 1, "highest": 3}: how many copies a seat may run.` + "\n" +
@@ -506,7 +518,7 @@ func parseRetro(reply string) (retroAnswer, error) {
 func (f *Factory) checkProposal(p *retroProposal) error {
 	c := &p.Change
 	p.Card = ""
-	for _, s := range []*string{&p.Shows, &p.Figure, &c.Type, &c.Setting, &c.Title, &c.Text, &c.Role, &c.Model, &c.Command, &c.Member} {
+	for _, s := range []*string{&p.Question, &p.Why, &p.Yes, &p.No, &p.Risk, &p.Shows, &p.Figure, &c.Type, &c.Setting, &c.Title, &c.Text, &c.Role, &c.Model, &c.Command, &c.Member} {
 		*s = strings.TrimSpace(*s)
 	}
 	switch {
@@ -558,9 +570,10 @@ func (f *Factory) checkProposal(p *retroProposal) error {
 		if err := seat(c.Member); err != nil {
 			return err
 		}
-		if c.Text == "" || utf8.RuneCountInString(c.Text) > 4000 {
-			return errors.New("a rule needs a text of at most 4,000 characters")
+		if c.Text == "" {
+			return errors.New("a rule needs a text")
 		}
+		c.Text = ClipRunes(c.Text, 4000) // cut, so the turn is not thrown away
 	default:
 		return fmt.Errorf("its change is not a task, a setting (team_size, model, check) or a rule: %q", strings.TrimSpace(c.Type+" "+c.Setting))
 	}
@@ -677,8 +690,8 @@ func (f *Factory) retroEnded(t *leadTurn, res leadResult) func() {
 		it := &Item{ID: id, Kind: "team", Member: lead, Title: fmt.Sprintf("Retro %d: %s", n, words), State: "open", Created: now()}
 		args, _ := json.Marshal(p)
 		d := &Decision{Kind: "retro", Action: p.Change.kind(), Args: string(args),
-			Question: CapitalFirst(words) + "?",
 			Evidence: []string{"What the figures show: " + p.Shows, "The change: " + f.changeFull(p.Change), "Should move: " + p.Figure}}
+		d.say(f.retroWords(*p))
 		f.items[id] = it
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: fmt.Sprintf("Retro %d, proposal %d of %d.", n, i+1, len(good)), At: now()})
 		f.raiseCard(it, d)

@@ -408,8 +408,8 @@ func (f *Factory) drive(id string) {
 		if err != nil {
 			// The lane it was in cannot run: the owner decides (rule k).
 			why := strings.TrimSuffix(strings.TrimSpace(err.Error()), ".")
-			f.toOwner(it, fmt.Sprintf("%s cannot go on at %s: its folder or branch cannot be made (%s). Start it again from today's base on a new branch?", id, where(it.Run), why),
-				[]string{"Yes starts it again on a new branch from today's base; the old branch is kept.", "No leaves it stopped.", "Other: your words go with the run, which tries again where it was."}, "start",
+			f.toOwner(it, folderWords(it, where(it.Run), why),
+				[]string{"Other: your words go with the run, which tries again where it was."}, "start",
 				"Its folder or branch cannot be made: "+why+".")
 			f.mu.Unlock()
 			return
@@ -641,8 +641,9 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return false, nil
 		}
-		f.raise(it, &Decision{Kind: "spend", Question: fmt.Sprintf("%s spent %s today, its limit. Raise the limit for today?", f.Name, Dollars(f.st.Spend[today()])),
-			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", Dollars(f.st.Config.spendLimit())), f.named("No leaves the factory stopped. Members finish the turn they are in; nothing new starts."), "The limit itself is in Settings, Spend."}})
+		d := &Decision{Kind: "spend", Evidence: []string{"The limit itself is in Settings, Spend."}}
+		d.say(spendWords(f.Name, f.st.Spend[today()], f.st.Config.spendLimit()))
+		f.raise(it, d)
 		f.mu.Unlock()
 		return false, nil
 	}
@@ -841,8 +842,9 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Visits[stage.Name]++
 			if r.Visits[stage.Name] > visitLimit {
 				r.Visits[stage.Name] = visitLimit
-				f.raise(it, &Decision{Kind: "limit", Question: fmt.Sprintf("%s has run %d times in this task. Let it run again?", stage.Name, visitLimit),
-					Evidence: []string{"Yes runs the stage again and resets the count.", f.named("No ends the run and asks the Lead for a report.")}})
+				d := &Decision{Kind: "limit"}
+				d.say(f.visitWords(it, stage.Name))
+				f.raise(it, d)
 				f.mu.Unlock()
 				return false, nil
 			}
@@ -1185,7 +1187,7 @@ func (f *Factory) step(id string) (bool, error) {
 		f.saveItem(it)
 		f.mu.Unlock()
 		f.changed()
-		q, ev, ask, err := f.askLeadGate(it.ID, prompt, g)
+		reply, q, ev, ask, err := f.askLeadGate(it.ID, prompt, g)
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if stoppedByHand(it) || f.moved(it, gen, "Lead answer (gate)") {
@@ -1200,7 +1202,11 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			return true, nil
 		}
-		f.raise(it, &Decision{Kind: "gate", Gate: g.Name, Question: q, Evidence: f.splitShown(it, ev)})
+		d := &Decision{Kind: "gate", Gate: g.Name}
+		w := f.gateWords(it, stage.Name, g.Name, !conditional(stage.To), reply, q)
+		d.Evidence = f.splitShown(it, ev, &w)
+		d.say(w)
+		f.raise(it, d)
 		return false, nil
 
 	case "conflict":
@@ -1290,7 +1296,7 @@ func (f *Factory) step(id string) (bool, error) {
 			}
 			d.Used = true
 			if d.Answer != "no" && !validNext(edges, next) {
-				f.raise(it, routeCard(from, edges, fmt.Sprintf("%q is not one of the choices.", next)))
+				f.raise(it, routeCard(it, from, edges, fmt.Sprintf("%q is not one of the choices.", next)))
 				f.mu.Unlock()
 				return false, nil
 			}
@@ -1314,7 +1320,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		if !f.leadLike() {
-			f.raise(it, routeCard(from, edges, "This team has no Lead to choose."))
+			f.raise(it, routeCard(it, from, edges, "This team has no Lead to choose."))
 			f.mu.Unlock()
 			return false, nil
 		}
@@ -1336,7 +1342,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, err
 		}
 		if next == "" {
-			f.raise(it, routeCard(from, edges, f.named("The Lead did not name a next stage.")))
+			f.raise(it, routeCard(it, from, edges, f.named("The Lead did not name a next stage.")))
 			return false, nil
 		}
 		if next != "end" && f.stageOf(next) == nil {
@@ -1701,7 +1707,9 @@ func (f *Factory) step(id string) (bool, error) {
 		ev = append(f.goalEvidence(it), ev...)
 		ev = append(criteriaEvidence(r), ev...)
 		r.Conflict, r.Lacked = nil, nil
-		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev, Check: check, Files: changes, Criteria: r.Criteria})
+		d := &Decision{Kind: "merge", Evidence: ev, Check: check, Files: changes, Criteria: r.Criteria}
+		f.mergeWords(it, base, d)
+		f.raise(it, d)
 		return false, nil
 	}
 	f.mu.Unlock()
@@ -1751,20 +1759,6 @@ func validNext(edges []ofs.Edge, next string) bool {
 		}
 	}
 	return false
-}
-
-func routeCard(from string, edges []ofs.Edge, why string) *Decision {
-	var choices, ev []string
-	for _, e := range edges {
-		choices = append(choices, e.Stage)
-		line := e.Stage
-		if e.When != "" {
-			line += " when " + e.When
-		}
-		ev = append(ev, line)
-	}
-	ev = append(ev, why, "Yes takes "+choices[0]+"; No ends the run; Other names the stage.")
-	return &Decision{Kind: "route", Question: fmt.Sprintf("Where should the run go after %s?", from), Evidence: ev, Choices: choices}
 }
 
 func (f *Factory) goTo(it *Item, next string) {
@@ -1881,12 +1875,14 @@ var (
 	qRE    = regexp.MustCompile(`(?im)^\W*QUESTION:\s*(.+)$`)
 )
 
-func (f *Factory) askLeadGate(task, prompt string, g ofs.Gate) (string, []string, bool, error) {
+// askLeadGate is the Lead's turn at a gate: its reply, and what parseGate
+// reads in it.
+func (f *Factory) askLeadGate(task, prompt string, g ofs.Gate) (string, string, []string, bool, error) {
 	var reply string
 	for try := 0; try < 2; try++ {
 		text, _, err := f.leadTurn(task, "gate", prompt, nil, try > 0)
 		if err != nil {
-			return "", nil, false, err
+			return "", "", nil, false, err
 		}
 		reply = text
 		if askRE.MatchString(text) {
@@ -1894,7 +1890,8 @@ func (f *Factory) askLeadGate(task, prompt string, g ofs.Gate) (string, []string
 		}
 		prompt = "Your reply did not end with the line ASK: yes or ASK: no. Write it again in exactly the form asked."
 	}
-	return parseGate(reply, g)
+	q, ev, ask, err := parseGate(reply, g)
+	return reply, q, ev, ask, err
 }
 
 func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {

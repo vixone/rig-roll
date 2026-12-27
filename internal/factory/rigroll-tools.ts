@@ -223,17 +223,22 @@ export default function (pi: any) {
 		name: "ask_owner",
 		label: "Ask the owner",
 		description:
-			"Ask the person who owns the project a question that only they can decide. It becomes a decision card with Yes, No and a free answer; the answer is sent back to you as a message. Do not poll for it. If what you do next depends on the answer, end your turn: the answer will start your next one. Asked in a stage, the stage then waits for it, and that turn's last message is the hand-over.",
+			"Ask the person who owns the project a question that only they can decide. It becomes a decision card with Yes, No and a free answer, read on a phone by someone who knows nothing of your task: use plain words. With several options, the question names the one you recommend, and no says what is done instead. A missing or too long part is refused, and you are told what to change. The answer is sent back to you as a message. Do not poll for it. If what you do next depends on the answer, end your turn: the answer will start your next one. Asked in a stage, the stage then waits for it, and that turn's last message is the hand-over.",
 		promptSnippet: "Ask the owner to decide something",
 		parameters: {
 			type: "object",
 			properties: {
-				question: str("One question, answerable with yes or no or a short answer"),
+				question: str("One line that yes and no both answer, at most 120 characters"),
+				why: str("Why the owner is asked, one or two sentences, at most 200 characters"),
+				yes: str("What happens on yes, with cost and anything that cannot be undone, at most 150 characters"),
+				no: str("What happens on no, at most 150 characters"),
 				evidence: list("Up to five short facts the owner needs to decide"),
 				about: opt("The task or item it is about, e.g. T-3 (optional)"),
 			},
-			required: ["question"],
+			required: ["question", "why", "yes", "no"],
 		},
+		// So that a missing part gets rig-roll's sentence, not Pi's error.
+		prepareArguments: (args: any) => ({ question: "", why: "", yes: "", no: "", ...args }),
 		async execute(_id: string, p: any) {
 			return text(await call("ask_owner", p));
 		},

@@ -46,7 +46,7 @@ func askInstall(c *actCtx) ([]string, string, error) {
 }
 
 var extraInstall = &action{Name: "extra.install", Tool: "extra_install", Route: "POST /api/offered/{extra}/install", Always: true,
-	Say: "install a package of others on this computer", Ask: "It is code from others that runs on this computer.",
+	Say: "install a package of others on this computer", Ask: "It is code from others that runs on this computer.", Back: "You can remove it on a member's Tools and skills page.",
 	before: askInstall,
 	run: func(c *actCtx) (string, error) {
 		e, ok := offered.Get(c.a.Extra)

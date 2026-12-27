@@ -41,12 +41,12 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 		if _, live := h.linkByID(l.ID); !live {
 			continue // removed while the others were sent; it passes nothing
 		}
-		q := fmt.Sprintf("Send %s's result to %s's Lead? Your instruction: %s", d.ID, toName, l.Prompt)
+		q := factory.LinkWords("", d.ID, d.Title, toName, l.Prompt, false)
 		ev := []string{fmt.Sprintf("%s: %s", d.ID, d.Title), "Report: " + firstLine(d.Report)}
 		if d.MergeCommit != "" {
 			ev = append(ev, "Merged as "+d.MergeCommit)
 		}
-		ev = append(ev, "Yes sends it now. No keeps it here. Your own words go along as a note.")
+		ev = append(ev, "Your instruction: "+l.Prompt, "Other: your own words go along as a note.")
 		if _, err := from.RaiseLinkCard(d.ID, q, ev, ho); err != nil {
 			from.Note(d.ID, "Could not ask whether to send this to "+toName+": "+err.Error())
 		}

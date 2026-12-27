@@ -439,8 +439,8 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 		return false, err
 	}
 	if it.Goal == nil {
-		f.toOwner(it, fmt.Sprintf("The Lead filed no pieces for %s. Ask it again?", id),
-			[]string{"The Lead said: " + ClipRunes(reply, 500), "Yes asks it again. No stops the goal.", "Other: your words go to the Lead with the goal."}, "", "The Lead filed no pieces.")
+		f.toOwner(it, f.noPiecesWords(it),
+			[]string{"The Lead said: " + ClipRunes(reply, 500), "Other: your words go to the Lead with the goal."}, "", "The Lead filed no pieces.")
 		return false, nil
 	}
 	return true, nil
@@ -450,7 +450,7 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 func planCard(it *Item) *Decision {
 	g := it.Goal
 	d := &Decision{Kind: "plan", Plan: &PlanNumbers{Workers: g.Workers, Cap: g.Cap}}
-	d.Question = planQuestion(it)
+	d.say(planWords(it))
 	spread, _ := spreadLine(g.Pieces, g.Workers, g.Reason)
 	d.Evidence = append([]string{spread}, g.Numbers...)
 	for _, p := range g.Pieces {
@@ -463,17 +463,8 @@ func planCard(it *Item) *Decision {
 		}
 		d.Evidence = append(d.Evidence, line)
 	}
-	d.Evidence = append(d.Evidence, "Yes starts them, never more at once than the number of workers. No starts nothing. Other: your words go to the Lead, who plans again.")
+	d.Evidence = append(d.Evidence, "Other: your words go to the Lead, who plans again.")
 	return d
-}
-
-func planQuestion(it *Item) string {
-	g := it.Goal
-	cap := "a " + Dollars(g.Cap) + " spending cap"
-	if g.Cap == 0 {
-		cap = "no spending cap"
-	}
-	return fmt.Sprintf("Start the %s of %s with up to %d worker%s and %s?", pieceCount(len(g.Pieces)), it.ID, g.Workers, plural2(g.Workers, "", "s"), cap)
 }
 
 func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural2(n, "", "s")) }
@@ -508,7 +499,7 @@ func takePlanNumbers(it *Item, d *Decision, in []PlanAnswer) error {
 		return errors.New("The spending cap is a number of dollars, 0 or more; 0 means no limit.")
 	}
 	it.Goal.PlanNumbers, d.Plan = n, &n
-	d.Question = planQuestion(it) // the answered card says what was chosen
+	d.say(planWords(it)) // the answered card says what was chosen
 	return nil
 }
 

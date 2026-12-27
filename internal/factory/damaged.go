@@ -74,7 +74,7 @@ func (f *Factory) offerDamaged() {
 		fresh = files
 	}
 	d.Listed = fresh
-	d.Question = fmt.Sprintf("%d saved %s could not be read and %s moved to .rig-roll/items/damaged/. Close this card?", len(fresh), plural2(len(fresh), "file", "files"), plural2(len(fresh), "was", "were"))
+	d.say(damagedWords(len(fresh)))
 	d.Evidence = nil
 	for _, n := range fresh {
 		why := ""
@@ -87,8 +87,7 @@ func (f *Factory) offerDamaged() {
 	}
 	d.Evidence = append(d.Evidence,
 		"These tasks are not in the lists now. Every other task is open as before, and a task's branch and folder are kept.",
-		"To bring one back: stop rig-roll, repair the file or take an older one from .rig-roll/backups/, put it in .rig-roll/items/ and start rig-roll.",
-		"Any answer closes this card. The files stay where they are.")
+		"To bring one back: stop rig-roll, repair the file or take an older one from .rig-roll/backups/, put it in .rig-roll/items/ and start rig-roll.")
 	it.tell(d.Question)
 	if d.ID == "" {
 		f.items[it.ID] = it

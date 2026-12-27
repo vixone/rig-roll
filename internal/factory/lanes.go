@@ -854,7 +854,6 @@ func (f *Factory) laneStage(lane string) string {
 }
 
 // noStops is what No does on a card that moves a task between lanes.
-const noStops = "No stops it; its branch is kept."
 
 // laneByID is the lane of this id in lanes; false when there is none.
 func laneByID(lanes []teamLane, id string) (teamLane, bool) {
@@ -1051,8 +1050,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		r.Step = "merge"
 		it.Summary = "Moved to the merge by " + by + "."
 	case LaneOwner:
-		card := f.handCard(it, "hand", fmt.Sprintf("%s moved %s to you. Go on at %s?", CapitalFirst(by), it.ID, where(r)),
-			[]string{"Yes goes on at " + where(r) + ".", noStops, "Other: your words go to the team with the run."}, "")
+		card := f.handCard(it, "hand", handWords(it, by, where(r)), []string{"Other: your words go to the team with the run."}, "")
 		card.Routed = by == "you" // the owner's own move stays his
 	case LaneStopped:
 		it.Ended = EndStopped
@@ -1091,10 +1089,11 @@ func dropName(list []string, s string) []string {
 // (kind hand), or rig-roll's own (kind lane). resume "start" makes Yes
 // start the task again on a new branch. Call with f.mu held; the caller
 // moves and saves.
-func (f *Factory) handCard(it *Item, kind, question string, ev []string, resume string) *Decision {
-	d := &Decision{ID: f.nextID("D"), Kind: kind, Question: question, Evidence: ev, Resume: resume}
+func (f *Factory) handCard(it *Item, kind string, w CardWords, ev []string, resume string) *Decision {
+	d := &Decision{ID: f.nextID("D"), Kind: kind, Evidence: ev, Resume: resume}
+	d.say(w)
 	it.Decisions = append(it.Decisions, d)
-	it.Summary = question
+	it.Summary = d.Question
 	f.derive(it)
 	return d
 }
@@ -1102,7 +1101,7 @@ func (f *Factory) handCard(it *Item, kind, question string, ev []string, resume 
 // toOwner moves a task to the owner with a card of rig-roll's own: the
 // watchdog's last resort, or a task whose lane cannot run. Call with f.mu
 // held.
-func (f *Factory) toOwner(it *Item, question string, ev []string, resume, why string) {
+func (f *Factory) toOwner(it *Item, w CardWords, ev []string, resume, why string) {
 	f.dropDrivenTurns(it.ID)
 	if c := runCard(it); c != nil {
 		c.Answer, c.Text, c.By, c.AnsweredAt, c.Used, c.Withdrawn = "other", "Replaced by rig-roll", "rig-roll", now(), true, true
@@ -1110,8 +1109,7 @@ func (f *Factory) toOwner(it *Item, question string, ev []string, resume, why st
 	if it.Lane != LaneOwner && f.laneAllowed(it.Lane, LaneOwner) {
 		f.shift(it, LaneOwner, "rig-roll", why)
 	}
-	f.handCard(it, "lane", question, ev, resume)
-	it.tell(question)
+	it.tell(f.handCard(it, "lane", w, ev, resume).Question)
 	f.saveItem(it)
 	f.saveState()
 }

@@ -45,10 +45,10 @@ func (f *Factory) goalAfter(it *Item) (goOn, yes, then string) {
 		if f.reviewStage() != nil {
 			does = "reviews, checks and merges"
 		}
-		return "Hand it back to " + to + " as it is?", "Yes hands it back as it is.",
+		return "Hand it back to " + cardName(to) + " as it is?", "It is handed back as it is.",
 			"rig-roll then hands the goal's branch back to " + to + ", which " + does + " it; nothing is merged here."
 	}
-	return "Go on to the merge card as it is?", "Yes asks you to merge it as it is.",
+	return "Go on to merge it as it is?", "You are asked to merge it as it is.",
 		"rig-roll then asks the owner whether to merge the goal; the merge is theirs."
 }
 

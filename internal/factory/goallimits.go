@@ -459,13 +459,14 @@ func (f *Factory) capCard(g *Item) *Decision {
 	if len(left) > 0 {
 		pieces = "Pieces left: " + strings.Join(left, ", ") + "."
 	}
-	return &Decision{Kind: "cap", Plan: &PlanNumbers{Workers: g.Goal.Workers, Cap: cents(next)},
-		Question: fmt.Sprintf("%s has spent %s of its %s spending cap, so no new turn starts. Raise the cap to %s?", g.ID, Dollars(spent), Dollars(g.Goal.Cap), Dollars(cents(next))),
+	d := &Decision{Kind: "cap", Plan: &PlanNumbers{Workers: g.Goal.Workers, Cap: cents(next)},
 		Evidence: []string{
 			fmt.Sprintf("Spent on the goal: %s. Its cap: %s.", Dollars(spent), Dollars(g.Goal.Cap)),
 			pieces,
-			"Yes raises the cap to the number shown, which you can change on the page, and the goal goes on. No stops the goal; all work is kept.",
+			"You can change the new cap on the page.",
 		}}
+	d.say(capWords(g, spent, g.Goal.Cap, cents(next)))
+	return d
 }
 
 // askCap puts the cap card on a goal, or brings the open one up to what is
@@ -480,8 +481,9 @@ func (f *Factory) askCap(g *Item) {
 	switch {
 	case open == nil:
 		f.raise(g, d)
-	case open.Question != d.Question || !slices.Equal(open.Evidence, d.Evidence):
-		open.Question, open.Evidence, open.Plan = d.Question, d.Evidence, d.Plan
+	case open.words() != d.words() || !slices.Equal(open.Evidence, d.Evidence):
+		open.Evidence, open.Plan = d.Evidence, d.Plan
+		open.say(d.words())
 		g.Summary = d.Question
 		f.saveItem(g)
 		f.job(f.changed)
@@ -528,11 +530,9 @@ func takeCap(it *Item, d *Decision, in []PlanAnswer) error {
 	if n.Cap != 0 && !(n.Cap > it.GoalSpent) || math.IsInf(n.Cap, 0) { // 0 lifts the cap
 		return fmt.Errorf("The new cap must be more than the %s spent, or 0 for no limit.", Dollars(cents(it.GoalSpent)))
 	}
+	was := it.Goal.Cap
 	it.Goal.Cap, d.Plan = n.Cap, &n
-	d.Question = fmt.Sprintf("%s has spent %s. Raise its spending cap to %s?", it.ID, Dollars(cents(it.GoalSpent)), Dollars(n.Cap))
-	if n.Cap == 0 {
-		d.Question = fmt.Sprintf("%s has spent %s. Go on with no spending cap?", it.ID, Dollars(cents(it.GoalSpent)))
-	}
+	d.say(capWords(it, cents(it.GoalSpent), was, n.Cap))
 	return nil
 }
 

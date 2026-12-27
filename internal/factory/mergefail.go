@@ -1,7 +1,6 @@
 package factory
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -27,13 +26,13 @@ func (f *Factory) failedCard(it *Item, said string) *Decision {
 		Kind:     "merge",
 		Failed:   true,
 		Criteria: r.Criteria,
-		Question: fmt.Sprintf("Git did not merge %s into %s. Try the merge again?", it.Branch, r.Base),
 		Evidence: []string{
 			said,
 			"Nothing was merged and the branch " + it.Branch + " is kept.",
-			"Yes tries the merge again (fix what git said first). No leaves it unmerged and ends the task. Other sends it back to " + builder + " with your words.",
+			"Other: your words send it back to " + builder + ".",
 		},
 	}
+	d.say(failedWords(it, r.Base, said))
 	d.Evidence = append(d.Evidence, checkoutEvidence(r)...)
 	return d
 }

@@ -61,15 +61,12 @@ func (f *Factory) askBranches(due []CardBranch) {
 		return
 	}
 	n := len(due)
-	d := &Decision{Kind: "branches", Branches: due,
-		Question: fmt.Sprintf("Delete %d %s that %s never merged?", n, plural2(n, "branch", "branches"), plural2(n, "was", "were"))}
+	d := &Decision{Kind: "branches", Branches: due}
+	d.say(branchesWords(n))
 	for _, b := range due {
 		d.Evidence = append(d.Evidence, b.line())
 	}
-	d.Evidence = append(d.Evidence,
-		"Yes deletes "+plural2(n, "it", "all of them")+" for good (git branch -D). The work on "+plural2(n, "it", "them")+" is then gone, and a stopped task among them can no longer go on.",
-		"No keeps "+plural2(n, "it", "all of them")+"; you are asked again in "+daysWords(branchAge)+".",
-		"Other: write which to keep, for example \"keep "+due[0].Task+"\". The others are deleted.")
+	d.Evidence = append(d.Evidence, "Other: write which to keep, for example \"keep "+due[0].Task+"\". The others are deleted.")
 	id := f.nextID("C")
 	f.saveState() // so that a crash now does not give the id out twice
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: "Branches that were never merged", State: "open", Created: now()}

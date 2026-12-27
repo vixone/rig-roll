@@ -235,8 +235,8 @@ func (h *Hub) handAsk(from *factory.Factory, id string, a factory.Away, trouble 
 	}
 	if a.Card == "" {
 		title, _ := from.HandedRequest(id)
-		q := fmt.Sprintf("Hand %s to %s's Lead? Your instruction: %s", id, a.Name, l.Prompt)
-		ev := []string{id + ": " + title, "Its work comes back here for review, check and one merge card.", "Yes hands it over. No keeps it here. Your own words go along as a note."}
+		q := factory.HandWords(id, title, a.Name, l.Prompt)
+		ev := []string{id + ": " + title, "Your instruction: " + l.Prompt, "Other: your own words go along as a note."}
 		card, err := from.RaiseLinkCard(id, q, ev, factory.Handover{Link: a.Link, To: a.Team, ToName: a.Name, Hand: a.Key})
 		if err != nil {
 			trouble("Could not ask whether to hand this to " + a.Name + ": " + err.Error())

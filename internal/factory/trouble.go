@@ -333,14 +333,12 @@ func (f *Factory) tend(goal *Item) {
 // piecesCard asks the owner whether a goal with much trouble goes on.
 func (f *Factory) piecesCard(goal *Item, open []Piece, reached int, again string) *Decision {
 	g := goal.Goal
-	d := &Decision{Kind: "pieces", Question: fmt.Sprintf("%s is paused: %d of its %d pieces needed the Lead, so the split may be bad. Go on?", goal.ID, reached, len(g.Pieces))}
-	if again != "" {
-		d.Question = fmt.Sprintf("%s is paused: piece %s is still in trouble after %d turns of the Lead. Go on?", goal.ID, again, pieceLimits.turns)
-	}
+	d := &Decision{Kind: "pieces"}
+	d.say(f.piecesWords(goal, reached, again))
 	for _, p := range open {
 		d.Evidence = append(d.Evidence, fmt.Sprintf("%s · %s (%s): %s", p.Key, p.Title, p.Task, f.troubleWords(g, p)))
 	}
-	d.Evidence = append(d.Evidence, "Yes goes on, and the Lead settles the trouble. No stops the goal; all work is kept.", "Other: your words go to the Lead.")
+	d.Evidence = append(d.Evidence, "Other: your words go to the Lead.")
 	return d
 }
 
