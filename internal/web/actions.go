@@ -119,6 +119,7 @@ type actArgs struct {
 	Where, Ref, About, Wait, Instructions   string
 	Model, Thinking, DisplayName            *string
 	HandoverTokens                          *int // team_seat set
+	WhenFull                                *string
 	Extra                                   string
 	ToolsOff, Needs                         *[]string
 	NoMerge                                 *bool           // task create, edit, hand
@@ -282,7 +283,7 @@ func init() {
 
 		// --- seats ---
 		{Name: "seat.set", Tool: "team_seat", Verb: "set", Route: "PATCH /api/f/{id}/members/{m}",
-			Say: "set a member's model, thinking, fresh start, name, tools off, prompt sections",
+			Say: "set a member's model, thinking, fresh start or compaction, name, tools off, prompt sections",
 			run: func(c *actCtx) (string, error) {
 				if err := c.needTarget(); err != nil {
 					return "", err
@@ -293,9 +294,9 @@ func init() {
 				if c.a.Extensions != nil {
 					return "", errors.New("Only the owner switches an extension on, on the member's Tools and skills page. You can switch one off: toolsOff ext:<id>. Nothing was changed.")
 				}
-				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, HandoverAt: c.a.HandoverTokens, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
+				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, HandoverAt: c.a.HandoverTokens, WhenFull: c.a.WhenFull, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
 				if len(patched(c)) == 0 {
-					return "", errors.New("Say what to change: model, thinking, handoverTokens, displayName, toolsOff or sections.")
+					return "", errors.New("Say what to change: model, thinking, handoverTokens, whenFull, displayName, toolsOff or sections.")
 				}
 				role := c.f.RoleOf(c.target())
 				if len(c.a.Sections) > 0 {
@@ -1095,8 +1096,19 @@ func patched(c *actCtx) []string {
 	if a.Thinking != nil {
 		out = append(out, "thinking "+*a.Thinking)
 	}
-	if a.HandoverTokens != nil {
-		out = append(out, fmt.Sprintf("fresh start at %d tokens", *a.HandoverTokens))
+	if a.HandoverTokens != nil || a.WhenFull != nil {
+		when := c.f.WhenFull(c.f.RoleOf(c.target()))
+		if a.WhenFull != nil {
+			when = *a.WhenFull
+		}
+		words := "fresh start"
+		if when == "compact" {
+			words = "compaction"
+		}
+		if a.HandoverTokens != nil {
+			words += fmt.Sprintf(" at %d tokens", *a.HandoverTokens)
+		}
+		out = append(out, words)
 	}
 	if a.DisplayName != nil {
 		out = append(out, "name "+*a.DisplayName)
@@ -1217,6 +1229,7 @@ type readSeat struct {
 	Model       string               `json:"model"`
 	Thinking    string               `json:"thinking"`
 	HandoverAt  int                  `json:"handoverTokens"`
+	WhenFull    string               `json:"whenFull"`
 	Status      string               `json:"status"`
 	StatusText  string               `json:"statusText"`
 	Context     factory.ContextUsage `json:"context"`
@@ -1238,7 +1251,7 @@ type readCopy struct {
 func shortTeam(sum factory.Summary) map[string]any {
 	seats := []readSeat{}
 	for _, m := range sum.Members {
-		st := readSeat{Name: m.Name, DisplayName: m.DisplayName, Lead: m.Lead, Model: m.Model, Thinking: m.Thinking, HandoverAt: m.HandoverAt,
+		st := readSeat{Name: m.Name, DisplayName: m.DisplayName, Lead: m.Lead, Model: m.Model, Thinking: m.Thinking, HandoverAt: m.HandoverAt, WhenFull: m.WhenFull,
 			Status: m.Status, StatusText: m.StatusText, Context: m.Context, RunsOn: m.RunsOn, Missing: m.Missing, Copies: []readCopy{}}
 		if m.Hold != nil {
 			st.Hold = m.Hold.Short

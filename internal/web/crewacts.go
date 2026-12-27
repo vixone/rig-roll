@@ -54,7 +54,7 @@ func (c *actCtx) onCrew(a *action) error {
 	}
 	switch a.Name {
 	case "seat.set":
-		if c.a.DisplayName != nil || c.a.HandoverTokens != nil {
+		if c.a.DisplayName != nil || c.a.HandoverTokens != nil || c.a.WhenFull != nil {
 			return errCrewOnly
 		}
 	case "settings.set":

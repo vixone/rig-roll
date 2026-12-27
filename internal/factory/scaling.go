@@ -172,7 +172,7 @@ func (f *Factory) scaleOnce() {
 		f.emitMember(m)
 	}
 	if len(started) > 0 {
-		f.wakeScale() // one start per role per pass: look again at once
+		f.wakeScale() // a pass may start only one copy of a role: look again at once
 	}
 	if changed {
 		f.changed()
