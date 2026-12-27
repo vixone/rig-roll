@@ -97,15 +97,15 @@ show({}, { scaling: { state: 'held', text: 'Held back', hint: 'Spend is high', e
 say($('scale-sign').textContent, $('scale-sign').getAttribute('title'));
 click($('scale-sign')); say(S.settings);
 const on = [];
-for (const page of ['agent', 'members', 'scale', 'work', 'spend', 'definition']) {
-  show({ settings: page, scale: { roles: [], holds: [], tasks: [] } });
+for (const page of ['agent', 'members', 'work', 'definition']) {
+  show({ settings: page, cell: 'set-scaling', scale: { roles: [], holds: [], tasks: [] } });
   if ($('scale-switch')) on.push(page);
 }
 say(on.join());
-show({ settings: 'scale' }); say(!!$('scale-state'));
+show({ settings: 'members' }); say(!!$('set-scaling'));
 `, `Held back Spend is high
-scale
-scale
+members
+members
 true`)
 }
 
@@ -117,14 +117,14 @@ const seats = { members: [member('lead'), member('builder', { waits: ['w1'], cop
 // The settings pages: named in the list, and read when opened.
 show({ settings: 'agent' });
 say(!!button('Scaling'), !!button('Members'));
-for (const page of ['scale', 'members']) { calls.length = 0; openSettings(page); say(page, calls.includes('GET /api/f/team/scale')); }
+for (const page of ['scale', 'spend', 'members']) { calls.length = 0; openSettings(page); say(page, calls.includes('GET /api/f/team/scale')); }
 
-show({ settings: 'scale', scale: { roles: [], holds: [], tasks: [], notes: ['A <note>'] } });
+show({ settings: 'members', scale: { roles: [], holds: [], tasks: [], notes: ['A <note>'] } });
 say(q('.scale-note').textContent);
 for (const id of ['cfg-cap', 'cfg-idle']) {
-  show({ settings: 'scale' }, { teamCap: 6, idleMinutes: 10 }); calls.length = 0; click($(id).parentNode.querySelectorAll('button').pop()); await due(); say(sent());
+  show({ settings: 'members', cell: id.replace('cfg', 'set') }, { teamCap: 6, idleMinutes: 10 }); calls.length = 0; click($(id).parentNode.querySelectorAll('button').pop()); await due(); say(sent());
 }
-show({ settings: 'spend' }, { slowAtPercent: 80 }); calls.length = 0; click($('cfg-slow').parentNode.querySelectorAll('button').pop()); await due(); say(sent());
+show({ settings: 'members', cell: 'set-slow' }, { slowAtPercent: 80 }); calls.length = 0; click($('cfg-slow').parentNode.querySelectorAll('button').pop()); await due(); say(sent());
 
 // A held team says so in the top bar, and the line opens what holds it.
 show({ settings: null }, { heldLine: 'Held <b>', heldItem: 'T-9' });
@@ -136,8 +136,9 @@ show({ mode: 'chat', m: 'builder' }, seats); connectFactory();
 streams.find((s) => s.url === '/api/f/team/events').onmessage({ data: JSON.stringify({ kind: 'note', member: 'builder', text: 'held', id: 'w1', raw: 'builder-1' }) });
 paint(); say(!!$('copy-all'));
 calls.length = 0; click(q('[data-wait="w1"]')); say(sent());
-`, `true true
+`, `false true
 scale true
+spend true
 members true
 A <note>
 PATCH /api/f/team/config {"teamCap":7}
@@ -172,20 +173,22 @@ click(q('[role="listbox"] button')); say(box().value === '', S.modelQ === '');
 true true`)
 }
 
-// The fields of Spend, How work runs, Definition and Scaling have real
+// The fields of Members, How work runs and Definition have real
 // labels: clicking one puts the cursor in its field, and the field is named
 // by it.
 func TestThePageLabelsItsSettingsFields(t *testing.T) {
 	wantSaid(t, `
-const pages = { spend: ['cfg-limit', 'cfg-slow'], work: ['cfg-check', 'cfg-retro'], definition: ['cfg-name', 'cfg-export'], scale: ['cfg-cap', 'cfg-idle', 'cfg-atonce'] };
+const pages = { work: ['cfg-check', 'cfg-retro'], definition: ['cfg-name', 'cfg-export'] };
 for (const [page, ids] of Object.entries(pages)) {
   show({ settings: page, scale: { roles: [], holds: [], tasks: [] } });
   say(page, ids.filter((id) => !($(id) && q('label[for="' + id + '"]'))).join() || 'labelled');
 }
-`, `spend labelled
-work labelled
-definition labelled
-scale labelled`)
+for (const name of ['cap', 'idle', 'atonce', 'limit', 'slow', 'pauseat']) {
+  show({ settings: 'members', cell: 'set-' + name, scale: { roles: [], holds: [], tasks: [] } });
+  if (!($('cfg-' + name) && q('label[for="cfg-' + name + '"]'))) say('no label', name);
+}
+`, `work labelled
+definition labelled`)
 }
 
 func TestThePageLinksAddressesInChatText(t *testing.T) {

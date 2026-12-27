@@ -49,7 +49,7 @@ func TestTasksStartedAtOnceByRouteAndTool(t *testing.T) {
 	e.activity("tasks started at once: rig-roll decides")
 }
 
-// The field on Scaling shows the number, or stays empty with "auto" in it.
+// The field of Scaling shows the number, or stays empty with "auto" in it.
 // A change sends the number, and an emptied field sends "" for rig-roll to
 // decide. The page refuses what is not a whole number from 1 and sends
 // nothing.

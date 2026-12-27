@@ -226,7 +226,7 @@ say({});
 }
 
 // The row is the button that opens the panel of all limits upwards; it says
-// its words to a screen reader and a click opens Settings, Spend.
+// its words to a screen reader and a click opens Settings, Members, under Spend.
 func TestTheWeekRowOpensThePanelAndSettings(t *testing.T) {
 	want(t, weekJS(t)+`
 const r = row({ spendLimit: 200 }, claude(lim('Weekly', 74)));
@@ -235,7 +235,7 @@ console.log(r.props['aria-label'].split(day).join('DAY'));
 r.props.onclick(); console.log(opened);
 `,
 		"spend-open button true plan-panel",
-		"This week: 26% left, full again on DAY. The team pauses with 10% left. $178.00 of $200.00 today. Open Settings, Spend",
+		"This week: 26% left, full again on DAY. The team pauses with 10% left. $178.00 of $200.00 today. Open Settings, Members, under Spend",
 		"spend")
 }
 
