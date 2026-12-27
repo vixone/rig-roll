@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -385,7 +384,8 @@ func (f *Factory) recheckAfterRestart() {
 		return
 	}
 	var ids []string
-	for id, it := range f.items {
+	for _, id := range f.itemIDs(nil) {
+		it := f.items[id]
 		if !it.CheckStopped || it.Checking || it.Run == nil || it.Branch == "" {
 			continue
 		}
@@ -402,7 +402,6 @@ func (f *Factory) recheckAfterRestart() {
 	if len(ids) == 0 {
 		return
 	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
 	f.engine.Add(1)
 	go func() {
 		defer f.engine.Done()
