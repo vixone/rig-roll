@@ -81,8 +81,8 @@ async (page, { url, team, long, width, part }) => {
     }
 
     // 5. The bar under a team's page is one column, centred and at most 720
-    // wide: the under-way line and the week's limit have the box's edges, and
-    // in a chat so does the conversation above it.
+    // wide: the small line under the box has the box's edges, and in a chat so
+    // does the conversation above it.
     const k = +getComputedStyle(document.documentElement).zoom || 1;
     for (const bar of [...document.querySelectorAll('.footbar')].filter(shown)) {
       const box = bar.querySelector('.cbox');
@@ -90,7 +90,7 @@ async (page, { url, team, long, width, part }) => {
       const c = box.getBoundingClientRect(), p = bar.getBoundingClientRect();
       const wide = Math.round(c.width / k), left = Math.round((c.left - p.left) / k), right = Math.round((p.right - c.right) / k);
       if (wide > 721 || Math.abs(left - right) > 1) out.push({ rule: 'is not a centred column', element: 'message box', detail: wide + ' wide, ' + left + ' px left of it, ' + right + ' right' });
-      const others = [...bar.querySelectorAll('.under, .week')];
+      const others = [...bar.querySelectorAll('.facts')];
       if (S.mode === 'chat') others.push(document.querySelector('#feed > :first-child'));
       for (const e of others) {
         if (!e) { out.push({ rule: 'is missing', element: 'the conversation', detail: 'no row in #feed' }); continue; }

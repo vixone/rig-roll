@@ -1004,7 +1004,7 @@ func TestEachMessageBoxFitsItsText(t *testing.T) {
 	src := pageScript(t)
 	for _, id := range []string{"say", "reply", "bd-say"} {
 		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "pg") + fn(t, src, "fitBox") + `
-const window = { innerHeight: 1000 };
+const window = { innerHeight: 1000 }, chatScroll = (x) => x;
 const thread = { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 };
 const box = { id: '` + id + `', value: '', clientWidth: 600, style: {},
   get scrollHeight() { return this.style.height === 'auto' ? 20 + 20 * Math.max(1, this.value.split('\n').length) : parseFloat(this.style.height); } };
