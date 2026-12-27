@@ -314,7 +314,8 @@ button.sb-grp:hover{color:var(--ink)}
 /* A narrow window; !important where the rule replaces an inline style. */
 @media (max-width: 560px){
 .swgrid{grid-template-columns:minmax(0,1fr) !important}
-.swgrid .swm>:first-child>.ellip{white-space:normal}.swgrid .swm>:last-child{flex-wrap:wrap}
+/* A member card: the name, then the status on a line of its own. */
+.swgrid .swm>:first-child{flex-wrap:wrap}.swgrid .swm>:first-child>.ellip{white-space:normal}.swgrid .swst{order:1;flex-basis:100% !important}.swgrid .swm .kbd{margin-left:auto}.swgrid .swm>:last-child{flex-wrap:wrap}
 .keyrow{flex-wrap:wrap;row-gap:4px !important}.keyrow>:first-child{flex-basis:100% !important}
 .field.auto{min-width:0}
 .nf-from .an-seg{display:flex}.nf-from .an-seg button{flex:1 1 auto;justify-content:center;padding:0 6px}
@@ -5551,12 +5552,12 @@ function viewSwitcher() {
             return h('button', { class: 'swm', type: 'button', 'aria-current': swf.id === S.fid && m.name === S.m ? 'true' : null, onclick: () => swPick(swf, m) },
               h('span', { style: 'display: flex; align-items: center; gap: 9px; width: 100%' }, seatRing(m, '', 24, m.status !== 'working'),
                 h('span', { class: 'ellip', style: 'min-width: 0; font-weight: 600' }, m.displayName),
-                h('span', { class: 'ellip', style: 'flex: 1; min-width: 0; font-size: 12px; color: ' + (m.status === 'working' ? 'var(--ok)' : 'var(--mute)') }, m.statusText),
+                h('span', { class: 'ellip swst', style: 'flex: 1; min-width: 0; font-size: 12px; color: ' + (m.status === 'working' ? 'var(--ok)' : 'var(--mute)') }, m.statusText),
                 h('span', { class: 'kbd' }, String(m.key))),
               h('span', { style: 'display: flex; flex-direction: column; gap: 5px; flex: 1; width: 100%' },
                 h('span', { class: 'quiet' }, l.list + (list ? ' · ' + list.length : '')),
                 (list === null ? [{ t: 'Open the factory to see its lists' }] : list.length ? list.slice(0, 3).map((x) => ({ t: x.id + '  ' + x.title })) : [{ t: 'Nothing here yet' }]).map((x) =>
-                  h('span', { class: 'ellip', style: 'font-size: 13px; color: var(--soft); max-width: 100%' }, x.t))),
+                  h('span', { class: list ? 'ellip' : null, style: 'font-size: 13px; color: var(--soft); max-width: 100%' }, x.t))),
               h('span', { class: 'mono', style: 'display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 11px; color: var(--mute)' },
                 h('span', null, shortModel(m.model)), h('span', null, money(m.cost) + ' in all')));
           })))));
