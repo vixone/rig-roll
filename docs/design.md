@@ -3732,7 +3732,7 @@ code to clean.
 - **The list** is `.rig-roll/cleanup/<name>.json` with a readable `<name>.md`,
   beside `stays.jsonl`. Nothing of it is in the project's git. Every member of
   a team that works on code has the tool `junk_list`: `size`, `show`, `add`,
-  `check`, `file`.
+  `check`, `keep`, `file`.
 - **Size.** Up to 10,000 tracked text lines in scope is one part: one member
   finds in one go. More is cut into parts of up to 10,000 lines that run side
   by side, and the owner is told in the Lead's chat what finding will cost, at
@@ -3744,8 +3744,9 @@ code to clean.
   or in the Pi session it wrote it in. Only the Lead keeps one session from
   task to task, so on such a refusal rig-roll starts it on a fresh one, with
   a handover note, after the step under way.
-- **Stays.** What is kept on purpose, or proved wrong, is saved with its
-  reason and its text. A later run cannot add it again while that text still
+- **Stays.** What is kept on purpose, proved wrong, or declined by the owner
+  is saved with its reason and its text. The Lead records his No with `keep`,
+  naming the card he answered. A later run cannot add it again while that text still
   stands in the file, wherever in it.
 - **Listed.** A task that found or checked and made no commits ends as
   `listed`, not as nothing built: its empty branch goes, needs on it are met,
@@ -3762,7 +3763,9 @@ code to clean.
   left can be filed again.
 - **The report.** When the last fix ends, rig-roll posts found, proved wrong,
   removed, lines gone, the cost of the clean-up's tasks and what is left, on
-  that task and in the Lead's chat.
+  that task and in the Lead's chat. A fix that is only paused (Stopped with no
+  end word) has not ended: it holds back the report, and the others on its
+  files. One that was stopped and goes on again gets a new report.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

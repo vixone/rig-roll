@@ -84,7 +84,7 @@ type junkStay struct {
 }
 
 type junkRequest struct {
-	Action   string         `json:"action"` // size | show | add | check | file
+	Action   string         `json:"action"` // size | show | add | check | keep | file
 	List     string         `json:"list"`
 	Paths    []string       `json:"paths"`
 	Since    string         `json:"since"`
@@ -180,13 +180,18 @@ func (f *Factory) junk(by *junkBy, in junkRequest) (string, error) {
 			return f.junkAdd(l, by, it, in.Findings)
 		}
 		return f.junkCheck(l, by, in)
+	case "keep":
+		if !by.lead {
+			return "", errors.New("Only the Lead keeps what the owner said No to.")
+		}
+		return f.junkDeclined(l, in)
 	case "file":
 		if !by.lead {
 			return "", errors.New("Only the Lead files the fixes.")
 		}
 		return f.junkFile(l, in)
 	}
-	return "", errors.New("action is size, show, add, check or file.")
+	return "", errors.New("action is size, show, add, check, keep or file.")
 }
 
 // junkSize counts the lines in scope and says how the run is done. A large
@@ -705,28 +710,78 @@ func (x *junkFinding) files() []string {
 	return out
 }
 
+// junkOver says a fix task is at its end: done, or stopped with an end word.
+// One parked with none (a failed model, a No on a spend card, a stopped
+// stage) is paused: Continue goes on with it.
+func junkOver(it *Item) bool {
+	return it == nil || it.Lane == LaneDone || it.Lane == LaneStopped && it.Ended != ""
+}
+
 // junkGaveUp says a fix task ended or stopped with nothing of it merged.
 func (f *Factory) junkGaveUp(id string) bool {
 	it := f.find(id)
-	return it == nil || it.Lane == LaneStopped || it.Lane == LaneDone && (it.Ended == EndListed || !f.needMet(it))
+	return junkOver(it) && (it == nil || it.Ended == EndListed || !f.needMet(it))
 }
 
-// ownerSaidYes says whether card is the Lead's question that names finding id
-// and its clean-up, and that the owner himself answered Yes. Ids start at F1
-// in every list, so the id alone would let an old Yes file another finding.
-func (f *Factory) ownerSaidYes(card, list, id string) bool {
+// junkDeclined keeps the findings the owner said No to, so that no later run
+// lists them and asks him again. Call with f.mu held.
+func (f *Factory) junkDeclined(l *junkList, in junkRequest) (string, error) {
+	if len(in.Verdicts) == 0 {
+		return "", errors.New("Give verdicts: [{id, why}].")
+	}
+	for _, v := range in.Verdicts {
+		x := l.finding(v.ID)
+		switch {
+		case x == nil:
+			return "", fmt.Errorf("There is no finding %s in %s. Nothing was kept.", v.ID, l.Name)
+		case strings.TrimSpace(v.Why) == "":
+			return "", fmt.Errorf("Say why %s stays, in the owner's words. Nothing was kept.", x.ID)
+		case x.Fix != "" && !f.junkGaveUp(x.Fix):
+			return "", fmt.Errorf("%s is filed already, in %s. Nothing was kept.", x.ID, x.Fix)
+		}
+		if d := f.ownerAnswer(in.Card, l.Name, x.ID); d == nil || d.Answer == "yes" {
+			return "", fmt.Errorf("card is your question that names %s and the clean-up %s, and that the owner himself answered with a No. Nothing was kept.", x.ID, l.Name)
+		}
+	}
+	for _, v := range in.Verdicts {
+		x := l.finding(v.ID)
+		if x.stays() {
+			continue
+		}
+		x.Action, x.Why = "keep", oneLine(v.Why)
+		if err := f.junkKeep(l, x, x.Why); err != nil {
+			return "", err
+		}
+	}
+	if err := f.junkSave(l); err != nil {
+		return "", err
+	}
+	return "Kept: no later clean-up lists them while their text is unchanged.", nil
+}
+
+// ownerAnswer is card, when it is the Lead's question that names finding id
+// and its clean-up and that the owner himself answered. Ids start at F1 in
+// every list, so the id alone would let an old answer count for another
+// finding.
+func (f *Factory) ownerAnswer(card, list, id string) *Decision {
 	named := regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(id) + `\b`)
 	of := regexp.MustCompile(`(?i)(^|[^a-z0-9._-])` + regexp.QuoteMeta(list) + `($|[^a-z0-9_-])`)
 	for _, it := range f.items {
 		for _, d := range it.Decisions {
 			asked := d.Question + "\n" + strings.Join(d.Evidence, "\n")
-			if d.ID == card && d.Kind == "ask" && d.From == f.def.Foreman && d.Answer == "yes" && d.By == "you" &&
+			if d.ID == card && d.Kind == "ask" && d.From == f.def.Foreman && d.Answer != "" && d.By == "you" &&
 				named.MatchString(asked) && of.MatchString(asked) {
-				return true
+				return d
 			}
 		}
 	}
-	return false
+	return nil
+}
+
+// ownerSaidYes says whether the owner answered that question with a Yes.
+func (f *Factory) ownerSaidYes(card, list, id string) bool {
+	d := f.ownerAnswer(card, list, id)
+	return d != nil && d.Answer == "yes"
 }
 
 // junkLists are the team's clean-ups.
@@ -825,27 +880,34 @@ func (f *Factory) junkDrop(it *Item) {
 }
 
 // junkMoved posts a clean-up's report when it moved, the last of its fixes to
-// end or stop. Call with f.mu held; the caller saves it.
+// end. One that goes on again after the report makes another due. Call with
+// f.mu held; the caller saves it.
 func (f *Factory) junkMoved(it *Item) {
 	if _, err := os.Stat(f.junkDir()); err != nil || !isTask(it) {
 		return
 	}
 	for _, l := range f.junkLists() {
-		if l.Reported || !slices.Contains(l.Fixes, it.ID) || slices.ContainsFunc(l.Fixes, func(id string) bool {
+		if !slices.Contains(l.Fixes, it.ID) {
+			continue
+		}
+		open := slices.ContainsFunc(l.Fixes, func(id string) bool {
 			x := f.find(id)
-			if x == nil || x.Lane == LaneDone || x.Lane == LaneStopped {
+			if junkOver(x) {
 				return false
 			}
 			// One in Blocked for a fix that gave up waits for good.
-			return x.Lane != LaneBlocked || !slices.ContainsFunc(x.Needs, func(n string) bool { return f.needLost(n) != "" })
-		}) {
+			return x.Lane != LaneBlocked || !slices.ContainsFunc(x.Needs, func(n string) bool { return f.needLost(n) != "" && junkOver(f.find(n)) })
+		})
+		if open == !l.Reported {
 			continue
 		}
-		report := f.junkReport(l)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: report, At: now(), Result: true})
-		it.Report = strings.TrimSpace(it.Report + "\n\n" + report)
-		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: report})
-		l.Reported = true
+		if !open {
+			report := f.junkReport(l)
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: report, At: now(), Result: true})
+			it.Report = strings.TrimSpace(it.Report + "\n\n" + report)
+			f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: report})
+		}
+		l.Reported = !open
 		if err := f.junkSave(l); err != nil {
 			log.Printf("clean-up %s: %v", l.Name, err)
 		}

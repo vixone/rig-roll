@@ -476,3 +476,142 @@ func TestJunkTheOwnersYesNamesTheList(t *testing.T) {
 	}
 	junkCall(t, f, "lead", `{"action":"file","list":"all-2","groups":[{"title":"Drop old","ids":["F1"]}],"card":"D-90"}`)
 }
+
+// junkFixHeld is junkHeld with F1 filed as T-1, whose build removes old and
+// holds until the gate that comes back opens. again is for the Pi a continued
+// task starts.
+func junkFixHeld(t *testing.T) (f *Factory, c string, again func(), g pitest.Gate) {
+	t.Helper()
+	f, _ = junkHeld(t, "all", "other")
+	g = pitest.NewGate(t)
+	rule := pitest.Rule{Match: `Stage "build"`, Reply: "Removed.", Until: g.File, Write: &pitest.Write{Path: "a.go", Text: "package a\n\nfunc used() {}\n\n// API is what other programs call.\nfunc API() {}\n"}}
+	again = func() { pitest.Use(t, rule) }
+	again()
+	junkCall(t, f, "lead", `{"action":"file","list":"all","groups":[{"title":"Drop old","ids":["F1"]}]}`)
+	return f, copyAt(t, f, "T-1", "builder"), again, g
+}
+
+// junkReports counts the clean-up reports shown on a task.
+func junkReports(t *testing.T, f *Factory, id string) (n int, last string) {
+	t.Helper()
+	for _, b := range item(t, f, id).Blocks {
+		if strings.HasPrefix(b.Text, "The clean-up all is done.") {
+			n, last = n+1, b.Text
+		}
+	}
+	return n, last
+}
+
+func junkMerge(t *testing.T, f *Factory, id string) {
+	t.Helper()
+	var d *Decision
+	waitFor(t, id+" merge card", func() bool { d = pending(item(t, f, id)); return d != nil && d.Kind == "merge" })
+	if err := f.AnswerWith(d.ID, "yes", "", false); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, id+" merged", func() bool { return item(t, f, id).Ended == EndMerged })
+}
+
+// junkPause stops the member on T-1 as the owner's Stop does: the task is
+// parked with no end word.
+func junkPause(t *testing.T, f *Factory, c string) {
+	t.Helper()
+	waitFor(t, "T-1 to pause", func() bool {
+		f.Stop(c) // nothing while the member has not started yet
+		return item(t, f, "T-1").Lane == LaneStopped
+	})
+	settled(t, f, c)
+}
+
+// A fix parked with no end word is paused: Continue goes on with it.
+func TestJunkAPausedFixIsNotOver(t *testing.T) {
+	f, c, again, g := junkFixHeld(t)
+	junkPause(t, f, c)
+	if n, last := junkReports(t, f, "T-1"); n != 0 {
+		t.Fatalf("a paused fix ended the clean-up: %q", last)
+	}
+	if _, err := f.JunkList("lead", []byte(`{"action":"file","list":"all","groups":[{"title":"Again","ids":["F1"]}]}`)); err == nil || !strings.Contains(err.Error(), "filed already") {
+		t.Fatalf("filed twice: %v", err)
+	}
+	if out := junkCall(t, f, "lead", `{"action":"file","list":"other","groups":[{"title":"Drop API","ids":["F2"]}]}`); !strings.Contains(out, "(after T-1)") {
+		t.Fatalf("two fixes of one file could run at once: %s", out)
+	}
+	again()
+	g.Open()
+	if err := f.Continue("T-1"); err != nil {
+		t.Fatal(err)
+	}
+	junkMerge(t, f, "T-1")
+	if n, last := junkReports(t, f, "T-1"); n != 1 || !strings.Contains(last, "Removed: 1 finding, merged in T-1.") {
+		t.Fatalf("%d reports, the last %q", n, last)
+	}
+}
+
+func TestJunkAStoppedFixThatGoesOnIsReportedAgain(t *testing.T) {
+	f, c, again, g := junkFixHeld(t)
+	if err := f.stopTask("T-1", "you", ""); err != nil {
+		t.Fatal(err)
+	}
+	settled(t, f, c)
+	if n, last := junkReports(t, f, "T-1"); n != 1 || !strings.Contains(last, "merged in no task") {
+		t.Fatalf("%d reports, the last %q", n, last)
+	}
+	again()
+	g.Open()
+	if err := f.Continue("T-1"); err != nil {
+		t.Fatal(err)
+	}
+	junkMerge(t, f, "T-1")
+	if n, last := junkReports(t, f, "T-1"); n != 2 || !strings.Contains(last, "Removed: 1 finding, merged in T-1.") {
+		t.Fatalf("%d reports, the last %q", n, last)
+	}
+}
+
+func TestJunkClosingAPausedFixEndsTheCleanUp(t *testing.T) {
+	f, c, _, _ := junkFixHeld(t)
+	junkPause(t, f, c)
+	if err := f.SetItemState("T-1", "done"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := junkReports(t, f, "T-1"); n != 1 {
+		t.Fatalf("%d reports", n)
+	}
+}
+
+// The owner's No keeps a finding, so no later run asks him again.
+func TestJunkTheOwnersNoIsKept(t *testing.T) {
+	f, _ := junkHeld(t, "all")
+	f.mu.Lock()
+	l, err := f.junkRead("all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Findings[1].Owner = "a public function"
+	f.junkSave(l)
+	id := f.openTask(LaneBacklog, "Ask.", "Ask", "lead", nil, nil, nil)
+	card := &Decision{ID: "D-90", Kind: "ask", From: "lead", Question: "Remove F2 of all?", Answer: "yes", By: "you"}
+	f.items[id].Decisions = []*Decision{card}
+	f.mu.Unlock()
+	keep := `{"action":"keep","list":"all","card":"D-90","verdicts":[{"id":"F2","why":"scripts call it"}]}`
+	refused := func(who, req, want string) {
+		t.Helper()
+		if _, err := f.JunkList(who, []byte(req)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%s: %v", req, err)
+		}
+	}
+	refused("lead", keep, "No")
+	f.mu.Lock()
+	card.Answer, card.By = "no", "auto mode"
+	f.mu.Unlock()
+	refused("lead", keep, "No")
+	f.mu.Lock()
+	card.By = "you"
+	f.mu.Unlock()
+	refused("lead", strings.Replace(keep, "F2", "F1", 1), "No")
+	refused("builder", keep, "Only the Lead")
+	junkCall(t, f, "lead", keep)
+	if s := f.junkStays(); len(s) != 1 || s[0].Why != "scripts call it" || !strings.HasPrefix(s[0].Text, "// API is what") {
+		t.Fatalf("stays: %+v", s)
+	}
+	refused("lead", `{"action":"file","list":"all","card":"D-90","groups":[{"title":"Drop API","ids":["F2"]}]}`, "stays")
+}

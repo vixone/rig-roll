@@ -353,14 +353,14 @@ export default function (pi: any) {
 		parameters: {
 			type: "object",
 			properties: {
-				action: { type: "string", enum: ["size", "show", "add", "check", "file"] },
+				action: { type: "string", enum: ["size", "show", "add", "check", "keep", "file"] },
 				list: opt("The clean-up's name"),
 				paths: needs("size, show: only these files or folders"),
 				since: opt("size: only files changed since, as git reads a date"),
 				findings: { type: "array", items: { type: "object" }, description: "add" },
-				verdicts: { type: "array", items: { type: "object" }, description: "check" },
+				verdicts: { type: "array", items: { type: "object" }, description: "check; keep: [{id, why}]" },
 				groups: { type: "array", items: { type: "object" }, description: "file: [{title, ids}]" },
-				card: opt("file: the owner's Yes"),
+				card: opt("file: the owner's Yes; keep: his No"),
 			},
 			required: ["action"],
 		},

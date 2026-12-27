@@ -281,9 +281,13 @@ func (f *Factory) seatCard(it *Item) {
 // ended is how it ended, or "" for a stop its Continue mends. Call with
 // f.mu held; the caller saves.
 func (f *Factory) park(it *Item, lane, ended string) {
+	closed := it.Lane == lane && ended != "" // a paused task ends with no move
 	it.Ended = ended
 	f.goLane(it, lane)
 	f.derive(it)
+	if closed {
+		f.junkMoved(it)
+	}
 }
 
 // resume takes a task out of Stopped, to the lane its run goes on in. One
@@ -546,7 +550,9 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 	}
 	if to == LaneDone || to == LaneStopped {
 		f.tidyTask(it.ID) // what it needed only while it was open goes
-		f.junkMoved(it)   // a clean-up's last fix: its report (junk.go)
+	}
+	if to == LaneDone || to == LaneStopped || from == LaneStopped || from == LaneBlocked {
+		f.junkMoved(it) // a clean-up's last fix: its report (junk.go)
 	}
 }
 
