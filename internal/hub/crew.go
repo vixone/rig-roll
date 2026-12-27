@@ -118,7 +118,7 @@ func (h *Hub) crewSource(id string) (*factory.Factory, string, error) {
 	case !worktree.IsRepo(e.Project):
 		return no("its folder %s is not a git repository.", e.Project)
 	}
-	if root := worktree.Root(e.Project); !same(root, e.Project) {
+	if root := worktree.Root(e.Project); !worktree.SamePath(root, e.Project) {
 		return no("%s is a folder inside the repository at %s. A crew needs a team on the repository's top folder.", e.Project, root)
 	}
 	if _, err := worktree.Head(e.Project, "HEAD"); err != nil {

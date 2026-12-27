@@ -28,7 +28,7 @@ for (const fac of [{ members: [solo] }, { members: two }, { members: [solo], rep
 // member (T-288).
 func TestTheExtensionsLineOfATeamOfOneSpeaksOfNoMember(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "theLead") + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "ownRow") + `
+	js := fn(t, src, "theLead") + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "rowCard") + fn(t, src, "toolsButton") + fn(t, src, "setSwitch") + fn(t, src, "ownRow") + `
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity) });
 const solo = { displayName: 'Solo' };
 let S;

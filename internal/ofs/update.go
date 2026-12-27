@@ -70,7 +70,7 @@ const NothingChanged = "Nothing was changed."
 // src would change. It writes nothing. A source folder that does not load
 // is refused with its problems.
 func PlanUpdate(src, live string, prompts bool) (*UpdatePlan, error) {
-	if same(src, live) {
+	if SameFile(src, live) {
 		return nil, fmt.Errorf("%s is the team's own definition; name the folder it comes from. %s", src, NothingChanged)
 	}
 	sdef, err := Load(src)
@@ -198,7 +198,8 @@ func anyRepositories(n *yaml.Node) bool {
 	return true
 }
 
-func same(a, b string) bool {
+// SameFile says whether both paths are there and name one file or folder.
+func SameFile(a, b string) bool {
 	ai, err1 := os.Stat(a)
 	bi, err2 := os.Stat(b)
 	return err1 == nil && err2 == nil && os.SameFile(ai, bi)

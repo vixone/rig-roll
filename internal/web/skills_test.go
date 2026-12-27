@@ -164,7 +164,7 @@ func skillJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	js := panelJS(t)
-	for _, n := range []string{"setTools", "skillsGroup", "openSkill", "openSkillCard", "closeSkill", "skillFocus", "lookSkill", "addSkill", "removeSkill", "undoSkill", "viewSkill"} {
+	for _, n := range []string{"setTools", "skillsGroup", "rowCard", "toolsButton", "setSwitch", "openSkill", "openSkillCard", "closeSkill", "skillFocus", "lookSkill", "addSkill", "removeSkill", "undoSkill", "viewSkill"} {
 		js += fn(t, src, n)
 	}
 	return js + `

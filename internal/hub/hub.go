@@ -25,6 +25,7 @@ import (
 	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
 	"rigroll/internal/plan"
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
@@ -344,7 +345,7 @@ func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 		Offered:      h.offered,
 		Plan:         h.plan,
 		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,
-		CanRebuild:   h.opt.SelfSource != "" && same(e.Project, h.opt.SelfSource),
+		CanRebuild:   h.opt.SelfSource != "" && worktree.SamePath(e.Project, h.opt.SelfSource),
 		Container:    len(h.opt.Keeps) > 0, // only Docker keeps to some folders
 		Env: func(m string) []string {
 			var env []string
@@ -604,7 +605,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 		return nil, err
 	}
 	id := Slug(name)
-	for n := 2; h.taken(id); n++ {
+	for n := 2; h.entryLocked(id) >= 0; n++ {
 		id = fmt.Sprintf("%s-%d", Slug(name), n)
 	}
 	e := Entry{ID: id, Name: name, Project: project, Created: time.Now().UTC().Format(time.RFC3339), CrewOf: req.crewOf}
@@ -722,34 +723,16 @@ func checkImport(src string, withoutHooks bool) error {
 // caller holds h.mu.
 func (h *Hub) freeLocked(project string) error {
 	for _, e := range h.reg {
-		if same(e.Project, project) {
+		if worktree.SamePath(e.Project, project) {
 			return fmt.Errorf("The factory %q already works in %s. One folder has one factory.", e.Name, project)
 		}
 	}
 	for p := range h.removing {
-		if same(p, project) || worktree.Inside(factory.StateDir(p), project) {
+		if worktree.SamePath(p, project) || worktree.Inside(factory.StateDir(p), project) {
 			return fmt.Errorf("The factory in %s is still being removed. Try again in a moment.", p)
 		}
 	}
 	return nil
-}
-
-func (h *Hub) taken(id string) bool {
-	for _, e := range h.reg {
-		if e.ID == id {
-			return true
-		}
-	}
-	return false
-}
-
-func same(a, b string) bool {
-	ra, err1 := filepath.EvalSymlinks(a)
-	rb, err2 := filepath.EvalSymlinks(b)
-	if err1 == nil && err2 == nil {
-		return ra == rb
-	}
-	return filepath.Clean(a) == filepath.Clean(b)
 }
 
 // CheckDir makes a folder path absolute (a leading ~ is the home folder)
@@ -759,7 +742,7 @@ func CheckDir(p string) (string, error) {
 	if p == "" {
 		return "", errors.New("Name a folder.")
 	}
-	p, err := expandHome(p)
+	p, err := platform.ExpandHome(p)
 	if err != nil {
 		return "", err
 	}
@@ -781,18 +764,17 @@ func CheckDir(p string) (string, error) {
 func (h *Hub) Rename(id, name string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for i := range h.reg {
-		if h.reg[i].ID == id {
-			old := h.reg[i].Name
-			h.reg[i].Name = name
-			err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
-			if err != nil {
-				h.reg[i].Name = old // as the file has it
-			}
-			return err
-		}
+	i := h.entryLocked(id)
+	if i < 0 {
+		return fmt.Errorf("There is no factory %q.", id)
 	}
-	return fmt.Errorf("There is no factory %q.", id)
+	old := h.reg[i].Name
+	h.reg[i].Name = name
+	err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	if err != nil {
+		h.reg[i].Name = old // as the file has it
+	}
+	return err
 }
 
 // Export writes a factory's definition to dir as a spec folder. dir must
@@ -830,14 +812,8 @@ func (h *Hub) Close() {
 	h.far.done.Wait() // StopClones ended the context passing work runs in
 	h.handing.Wait()
 	h.clones.Wait()
-	h.mu.Lock()
-	fs := make([]*factory.Factory, 0, len(h.factories))
-	for _, f := range h.factories {
-		fs = append(fs, f)
-	}
-	h.mu.Unlock()
 	var wg sync.WaitGroup
-	for _, f := range fs {
+	for _, f := range h.allFactories() {
 		wg.Add(1)
 		go func() { defer wg.Done(); f.Close() }()
 	}

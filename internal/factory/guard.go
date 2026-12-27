@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"rigroll/internal/platform"
 	"rigroll/internal/worktree"
 )
 
@@ -140,11 +141,7 @@ func absPath(cwd, path string) string {
 			path = u.Path
 		}
 	}
-	if path == "~" || strings.HasPrefix(path, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			path = home + path[1:]
-		}
-	}
+	path, _ = platform.ExpandHome(path)
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(cwd, path)
 	}

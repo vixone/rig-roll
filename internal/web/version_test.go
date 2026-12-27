@@ -26,7 +26,7 @@ func TestTheAppStatusHasTheVersion(t *testing.T) {
 // program has "How to update" where Rebuild would be.
 func TestThePageShowsTheVersionAndHowToUpdate(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + fn(t, src, "setKeys") + fn(t, src, "howtoButton") + fn(t, src, "appButton") + fn(t, src, "appPanel") + `
+	js := treeJS + fn(t, src, "setKeys") + fn(t, src, "appPop") + fn(t, src, "howtoButton") + fn(t, src, "appButton") + fn(t, src, "appPanel") + `
 function render() {} function loadApp() {} function rebuild() {} function cancelRebuild() {} function imageButton() {}
 function rebuildStep() { return ''; } function stepSecs() { return 0; } function rebuildWaits() { return ''; }
 function rebuildSteps() { return null; } function short(x) { return x || ''; }

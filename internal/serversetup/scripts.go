@@ -1,6 +1,10 @@
 package serversetup
 
-import "strings"
+import (
+	"strings"
+
+	"rigroll/internal/platform"
+)
 
 // What setup installs beside rig-roll. Pi and playwright-cli are the
 // Dockerfile's (a test holds them to it).
@@ -207,7 +211,7 @@ func steps(arch, gitName, gitEmail, sum string) []step {
 		"@NODE@", NodeVersion, "@NODEARCH@", nodeFiles[arch][0], "@NODESUM@", nodeFiles[arch][1],
 		"@GO@", GoVersion, "@ARCH@", arch, "@GOSUM@", goSums[arch],
 		"@PI@", PiVersion, "@PLAYWRIGHT@", PlaywrightVersion,
-		"@GITNAME@", quote(gitName), "@GITEMAIL@", quote(gitEmail), "@SUM@", sum)
+		"@GITNAME@", platform.ShellQuote(gitName), "@GITEMAIL@", platform.ShellQuote(gitEmail), "@SUM@", sum)
 	out := []step{
 		{"Debian packages", packagesScript},
 		{"Node", nodeScript},
@@ -225,5 +229,3 @@ func steps(arch, gitName, gitEmail, sum string) []step {
 }
 
 const binaryStep = "rig-roll"
-
-func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
