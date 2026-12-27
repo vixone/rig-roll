@@ -150,7 +150,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .apppop{position:absolute;right:0;top:40px;z-index:var(--z-topbar);width:400px;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--edge);border-radius:10px;background:var(--pop);box-shadow:0 12px 32px var(--shade);text-align:left;font-weight:400;color:var(--ink)}
 @media (max-width: 900px){
 .root{height:auto !important;overflow:visible !important}
-.pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid var(--line)}
+.pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important}
 .addr{display:none !important}
 /* The top bar wraps, so the button under Rebuild's panels can sit at the left. */
 .appwrap{position:static}
@@ -227,10 +227,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .bul{position:relative;flex:none;width:44px;height:4px;border-radius:2px;background:var(--track);overflow:hidden}
 .bul i{display:block;height:100%;border-radius:2px;background:var(--soft)}
 .fbody{grid-area:body;min-width:0;min-height:0;display:flex;flex-direction:column}
-/* The bar under a team's page (T-399): what is under way, the box in one line
-   that grows, and the week's limit. */
-.footbar{grid-area:foot;position:relative;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px var(--column-pad);border-top:1px solid var(--line);background:var(--bg)}
-.footbar .cbox{display:flex;align-items:flex-end}
+/* The bar under a team's page (T-399): the box in one line that grows, and the
+   small line of facts under it. It has no line of its own (T-430): the text
+   above ends at the box's top edge. Without a conversation over it (Board,
+   Analytics) the view ends a little above the box. */
+.footbar{grid-area:foot;position:relative;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 var(--column-pad) 8px;background:var(--bg)}
+.footbar:not(:has(>.toend)){padding-top:8px}
+.footbar .cbox{display:flex;flex-wrap:wrap;align-items:flex-end}
+.cbox>.att-row{width:100%;box-sizing:border-box;padding:10px 12px 0}
 .footbar .cbox textarea{flex:1;min-width:0;padding:11px 14px}
 .footbar .cbox-foot{flex:none;flex-wrap:nowrap;padding:6px}
 /* The arrow back to the newest (T-422) floats just above the box, over the
@@ -251,6 +255,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wk-bar{position:relative;flex:0 1 200px;min-width:60px;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
 .wk-bar i{display:block;height:100%;background:var(--accent)}
 .wk-bar u{position:absolute;top:0;width:2px;height:100%;background:var(--you)}
+/* The small line (T-430). A narrow one cuts the next task's name, then leaves
+   out the day the week starts over; a warning wraps to a line of its own.
+   While its panel of limits is open it is over the Board's side panel. */
+.barfacts{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:0 14px;font-size:12px;container-type:inline-size;position:relative}
+.barfacts:has(.planwrap:hover,.planwrap :focus-visible){z-index:var(--z-topbar)}
+.barfacts .under,.barfacts .week{color:var(--mute);font-size:12px}
+.barfacts .under{flex:1 1 0;min-width:min(100%,180px)}
+.barfacts .under:hover{color:var(--ink)}
+.barfacts>.planwrap{flex:0 1 auto !important;min-width:0;margin-left:auto}
+.barfacts .week{justify-content:flex-end}
+.barfacts .spent{margin-left:0}
+.barfacts .wk-bar{flex:0 0 60px}
+@container (max-width:640px){.barfacts .again{display:none}}
 .tm{box-sizing:border-box;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:12px 12px 16px;font-size:13px}
 .tm h2{margin:0;font-size:13px;font-weight:600;color:var(--soft)}
 .tm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
@@ -335,6 +352,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cbox.busy{border-color:var(--ok-edge)}
 .cbox textarea{display:block;width:100%;box-sizing:border-box;resize:none;border:0;background:transparent;line-height:1.5;padding:12px 14px 4px;outline:none}
 .cbox-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px}
+/* The box under a conversation floats (T-430): a raised, rounded surface. */
+:where(.footbar,#board-panel) .cbox{background:var(--raised);border-color:var(--line2);border-radius:14px}
 .cbtn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;cursor:pointer}.cbtn:hover{background:var(--hover);color:var(--ink)}
 .cbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 /* A member's chat row (T-319): two lines beside the ring, then the context
@@ -4679,7 +4698,7 @@ function panelBox(mem, w) {
   const name = w ? w.m.lead ? w.m.displayName : w.c.displayName : theLead();
   const box = { key: 'p:' + id, to: w ? w.m.lead ? w.m.name : w.c.name : lead(), about: w ? '' : id };
   const act = box.key + ' ' + box.to;
-  return composer({ key: box.key, id: 'say', rows: '2', label: 'Message', placeholder: w ? 'Steer ' + name : 'Tell ' + name + ' about ' + id, mode: 'panel', box, busy: !!w, padding: '6px 16px 16px' },
+  return composer({ key: box.key, id: 'say', rows: '2', label: 'Message', placeholder: w ? 'Steer ' + name : 'Tell ' + name + ' about ' + id, mode: 'panel', box, busy: !!w, padding: '0 16px 16px' },
     h('span', { class: 'quiet ellip', id: 'say-to', style: 'flex: 1; min-width: 0' }, 'To ' + name + (w ? '' : ', about ' + id)),
     w ? h('button', { class: 'gbtn bad small', 'data-key': 'stop ' + act, onclick: () => stopMember(box.to) }, icon(I.stop, 11), 'Stop') : null,
     h('button', { class: 'gbtn ink small', 'data-key': 'send ' + act, onclick: () => send('panel', box), disabled: S.sending }, w ? 'Steer' : 'Send'));
@@ -5089,9 +5108,9 @@ function replyBox() {
 // draft and files; foot is what stands after Attach.
 function composer(o, ...foot) {
   const key = o.key;
-  return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'display: flex; flex-direction: column; gap: 8px' + (o.padding ? '; padding: ' + o.padding : '') },
-    attRow(S.atts[key] || [], (i) => { syncBox(key, S.atts[key][i]); render(); }),
+  return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'display: flex; flex-direction: column' + (o.padding ? '; padding: ' + o.padding : '') },
     h('div', { class: 'cbox' + (o.busy ? ' busy' : '') },
+      attRow(S.atts[key] || [], (i) => { syncBox(key, S.atts[key][i]); render(); }),
       h('label', { for: o.id, class: 'sr' }, o.label),
       h('textarea', { id: o.id, 'data-key': o.box ? key : null, rows: o.rows, value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(o.mode, o.box); } },
@@ -5590,8 +5609,9 @@ function chatBox(mem) {
 }
 
 // ---------- the bar under a team's page (T-399) ----------
-// footBar is under the middle of a team's page: what is under way, the box
-// and the week's limit. With the chat alone only the box stays. The New task
+// footBar is under the middle of a team's page: the box, and under it one line
+// with what is under way and the week's limit. With the chat alone only the box
+// stays. The New task
 // page has a box of its own.
 function footBar(f, mem) {
   const alone = chatAlone();
@@ -5599,7 +5619,7 @@ function footBar(f, mem) {
   const box = S.mode === 'chat' ? (mem.name ? chatBox(mem) : null) : !own && lead() ? tellBox() : null;
   return h('footer', { class: 'footbar', 'aria-label': 'Under way, message box and limits' },
     S.mode === 'chat' || S.mode === 'tasks' ? toEndButton() : null,
-    alone ? null : underRow(f), box, alone ? null : weekRow(f));
+    box, alone ? null : h('div', { class: 'barfacts', id: 'barfacts' }, underRow(f), weekRow(f)));
 }
 // tellBox writes to the Lead from a view that is not a chat. Its draft is the
 // Lead's chat's own, and sending opens that chat (send's 'tell').
@@ -5658,7 +5678,7 @@ function weekRow(f) {
     w ? h('span', null, name) : null,
     week ? h('span', { class: 'wk-bar', 'aria-hidden': 'true', title: mark }, h('i', { style: 'width: ' + leftOf(week) + '%' + (high ? '; background: var(--you)' : '') }),
       pauseAt > 0 ? h('u', { style: 'left: ' + (100 - pauseAt) + '%' }) : null) : null,
-    w ? h('span', { style: high ? 'color: var(--you)' : null }, left) : null,
+    w ? h('span', { style: high ? 'color: var(--you)' : null }, week ? [leftOf(week) + '% left', h('span', { class: 'again' }, fullAgain(week.l.resetAt))] : left) : null,
     short ? h('span', { style: 'color: var(--you)' }, short) : null,
     h('span', { class: 'spent mono', style: f.spendLimit > 0 && f.spend >= f.spendLimit * 0.8 ? 'color: var(--you)' : null }, spent)), true);
 }
@@ -8484,11 +8504,12 @@ function growTo(content, line, pad, win, rows) {
 }
 // GROW_BOXES names each growing box and the thread above it, which stays at
 // its bottom when the box grows, if it was there.
-const GROW_BOXES = { say: 'feed', tell: '', reply: 'centre-scroll', 'bd-say': 'bd-feed' };
+const GROW_BOXES = { say: 'feed', tell: 'centre-scroll', reply: 'centre-scroll', 'bd-say': 'bd-feed' };
 function fitBox(el) {
   if (!el || GROW_BOXES[el.id] === undefined) return;
-  const sc = document.getElementById(GROW_BOXES[el.id]);
-  const atEnd = !!sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 4;
+  // Where the page flows it is the page that follows (chatScroll).
+  const sc = chatScroll(document.getElementById(GROW_BOXES[el.id]));
+  const top = sc ? sc.scrollTop : 0, atEnd = !!sc && sc.scrollHeight - top - sc.clientHeight < 4;
   const key = el.value + '\u0000' + el.clientWidth + '\u0000' + window.innerHeight;
   let g = el.__fit && el.__fit.key === key ? el.__fit.g : null;
   if (!g) {
@@ -8503,7 +8524,8 @@ function fitBox(el) {
   }
   el.style.height = g.height + 'px';
   el.style.overflowY = g.scroll ? 'auto' : 'hidden';
-  if (atEnd) sc.scrollTop = sc.scrollHeight;
+  // Measuring makes the box short for a moment, which can move the thread.
+  if (sc) sc.scrollTop = atEnd ? sc.scrollHeight : top;
 }
 function fitBoxes() { for (const id in GROW_BOXES) fitBox(document.getElementById(id)); }
 addEventListener('resize', fitBoxes);
@@ -8534,6 +8556,9 @@ function draw() {
   if (!S.settings && S.setBack) { if (S.mode === 'tasks' && S.m !== S.setBack) { S.m = S.setBack; syncAddress(); } S.setBack = ''; }
   const feedEl = document.getElementById('feed');
   const stick = !feedEl || nearEnd(feedEl);
+  // A redraw takes a grown box's height away until fitBoxes, which can move
+  // a conversation read further up: its place is kept.
+  const text = chatText(), reader = chatScroll(text), readAt = reader && !nearEnd(reader) ? reader.scrollTop : null;
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && nearEnd(ceOld);
   const notices = viewNotices(), follow = footFollows();
@@ -8565,6 +8590,7 @@ function draw() {
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
   if (follow) document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight;
+  else if (readAt !== null && chatText() === text) reader.scrollTop = readAt;
   // An item opens at its latest point (its decision card, when it has one)
   // and stays there as blocks arrive, unless the owner has scrolled up.
   const ce = document.getElementById('centre-scroll');
