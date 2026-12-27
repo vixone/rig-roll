@@ -120,13 +120,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .planpop{display:none}
 .planwrap:hover>.planpop,.planwrap:has(:focus-visible)>.planpop{display:block}
 .planwrap.shut>.planpop{display:none}
+.appwrap{position:relative}
+.apppop{position:absolute;right:0;top:40px;z-index:var(--z-topbar);width:400px;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--edge);border-radius:10px;background:var(--pop);box-shadow:0 12px 32px var(--shade);text-align:left;font-weight:400;color:var(--ink)}
 @media (max-width: 1125px){
 .root{height:auto !important;overflow:visible !important}
 .pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid var(--line)}
 .addr{display:none !important}
 /* The top bar wraps, so the button under Rebuild's panels can sit at the left. */
-.appwrap{position:static !important}
-.apppop{top:auto !important;left:12px;right:auto !important;box-sizing:border-box;width:min(400px,calc(100% - 24px)) !important}
+.appwrap{position:static}
+.apppop{top:auto;left:12px;right:auto;box-sizing:border-box;width:min(400px,calc(100% - 24px))}
 }
 .setnav>*{flex:none}
 /* The shell (DESIGN.md, Layout): the sidebar, the header, the page's own
@@ -224,6 +226,8 @@ button.sb-grp:hover{color:var(--ink)}
 .fnew:hover{border-color:var(--edge2);color:var(--soft)}
 .sb-tpl{padding:7px 8px;align-items:flex-start}
 .cap{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.set-band{position:sticky;top:0;z-index:var(--z-stick);margin:0 -4px;padding:6px 4px;background:var(--pop)}
+.set-caps{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .swm{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:158px;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-align:left}
 .swm:hover{border-color:var(--edge2)}.swm[aria-current]{border-color:var(--accent)}
 .swbtn{flex:none;display:inline-grid;place-items:center;width:44px;height:28px;padding:0;border:0;border-radius:7px;background:transparent}
@@ -887,7 +891,7 @@ function applyValue(n) {
 const S = {
   view: 'home', fid: '', m: '', open: {},
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null, planShut: false, planAsked: 0, phone: null, phoneToken: '', phoneErr: '', phoneBusy: false,
-  homeFilter: 'all', homeQuery: '', mode: 'tasks',
+  homeFilter: 'all', homeQuery: '', mode: 'tasks', flowPeriod: 'all',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
@@ -5561,8 +5565,8 @@ function viewSettings() {
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
-  }[page] || ['', ''];
-  const here = SET_NAV.find((g) => g[1].some((n) => n[0] === page)), hereLabel = here ? here[0] + ' · ' + here[1].find((n) => n[0] === page)[1] : '';
+  }[page];
+  const here = SET_NAV.find((g) => g[1].some((n) => n[0] === page)), hereLabel = here[0] + ' · ' + here[1].find((n) => n[0] === page)[1];
   const pb = pageBody(page, mem, f);
   const navBtn = (n) => h('button', { class: 'sb-row', type: 'button', onclick: () => openSettings(n[0]), 'aria-pressed': String(n[0] === page) }, n[1]);
   // The window has a fixed size; the list on the left and the title stay put
@@ -5665,7 +5669,7 @@ function setPicker(o) {
 function pickKey(ev, box) { listKey(ev, box, 'option', () => { S.pick = ''; }); }
 // pickOutside closes the open picker on a press outside it.
 function pickOutside(ev) {
-  if (!S.pick || (ev.target && ev.target.closest && ev.target.closest('.set-pick'))) return;
+  if (!S.pick || ev.target.closest('.set-pick')) return;
   S.pick = ''; render();
 }
 document.addEventListener('pointerdown', pickOutside, true);
@@ -5724,7 +5728,7 @@ function setAgent(mem) {
   const think = mem.thinking || 'medium';
   const models = S.models;
   const known = (mem.thinkingLevels || []).length > 0;
-  const levels = known ? mem.thinkingLevels : ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+  const levels = known ? mem.thinkingLevels : THINK_ALL;
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card)' },
       h('label', { for: 'ag-name', style: 'font-weight: 600' }, 'Name'),
@@ -5740,7 +5744,7 @@ function setAgent(mem) {
         h('div', { style: 'display: flex; align-items: center; gap: 8px' }, h('span', { style: 'font-size: 13px; color: var(--mute)' }, 'Thinking'),
           h('div', { class: 'an-seg', role: 'group', 'aria-label': 'Thinking' },
             levels.map((t) => h('button', { onclick: () => patchMember(mem.name, { thinking: t }, 'Thinking set to ' + t + '.'), 'aria-pressed': String(think === t) }, t))))),
-      known ? (levels.indexOf(think) < 0 ? h('span', { style: 'font-size: 12px; color: var(--you)' }, 'This model offers ' + levels.join(', ') + '. Pi uses the nearest lower level to ' + think + '.') : null)
+      known ? (!levels.includes(think) ? h('span', { style: 'font-size: 12px; color: var(--you)' }, 'This model offers ' + levels.join(', ') + '. Pi uses the nearest lower level to ' + think + '.') : null)
         : h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'Pi tells which thinking levels a model offers once ' + mem.displayName + ' has started on it; until then all are shown, and Pi lowers one the model cannot do.'),
       models === null ? h('span', { style: 'color: var(--mute)' }, 'Asking Pi which models it can reach…')
         : modelPicker({ key: 'agent:' + mem.name, current: mem.model, line: mem.line, latest: mem.latest, color: lk.color, tint: lk.tint, label: 'Search models', onPick: (id, mo) => patchMember(mem.name, { model: id }, 'Now on ' + (mo ? (mo.now ? mo.name : mo.id) : shortModel(id)) + '.') }),
@@ -5864,7 +5868,7 @@ function toolsButton(key, title, p) {
 // the member's page: name, color, off, sw, list and the package's tools.
 function offeredRow(r, p) {
   const label = { none: 'Install', installing: 'Installing…', failed: 'Try again', installed: 'Remove' }[r.state];
-  const on = p.off.indexOf('extra:' + r.extra) < 0, open = !!(S.openTools || {})[r.extra];
+  const on = !p.off.includes('extra:' + r.extra), open = !!(S.openTools || {})[r.extra];
   return rowCard({ attrs: { class: 'offered' }, edge: r.state === 'failed' ? 'var(--you-edge)' : 'var(--line)', name: r.title, color: !r.ready ? 'var(--ink)' : on ? p.color : 'var(--mute)', beside: toolsButton(r.extra, r.title, p), from: r.from,
     ctl: [label ? h('button', { class: 'gbtn tiny', type: 'button', id: 'offered-' + r.extra, disabled: r.state === 'installing', 'aria-label': label + ': ' + r.title, onclick: () => changeOffered(r), style: 'flex: none; background: ' + (r.state === 'installed' ? 'transparent' : 'var(--btn)') + '; font-size: 12px; color: var(--soft)' }, label) : null,
       r.ready ? p.sw({ key: 'extra:' + r.extra, name: r.title }) : null] },
@@ -5896,43 +5900,43 @@ function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
   const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_search', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_edit', 'task_move', 'task_list', 'card_answer', 'task_stop', 'hub_rebuild'];
-  const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
+  const rep = (mem.tools || []).filter((t) => t.active || off.includes(t.name));
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
   const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with the impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
   // rig-roll says which tools are its own; TEAM is for a list saved before that.
-  const team = (t) => t.source === 'rigroll' || TEAM.indexOf(t.name) >= 0;
+  const team = (t) => t.source === 'rigroll' || TEAM.includes(t.name);
   const other = (t) => !team(t) && !TEST[t.name];
   // A package's tools show with its row (offeredRow), not as tiles, also
   // those Pi has not turned on; only what Pi reported has parameters.
   const offered = mem.offered || [];
-  const pkg = offered.reduce((a, r) => a.concat(r.tools || []), []);
+  const pkg = offered.flatMap((r) => r.tools || []);
   const packs = offered.map((r) => ({ row: r, tools: (r.ready && r.tools || []).map((name) => {
     const t = (mem.tools || []).find((x) => x.name === name);
-    return Object.assign(t ? asRow(t) : { key: name, name: name, params: '' }, { what: TEST[name], why: off.indexOf('extra:' + r.extra) >= 0 ? 'Switched off with ' + r.title : '' });
+    return Object.assign(t ? asRow(t) : { key: name, name: name, params: '' }, { what: TEST[name], why: off.includes('extra:' + r.extra) ? 'Switched off with ' + r.title : '' });
   }) }));
   // The owner's own extensions: their tools too show with their rows.
   const own = mem.own || [];
-  const ownTools = own.reduce((a, r) => a.concat(r.tools || []), []);
+  const ownTools = own.flatMap((r) => r.tools || []);
   const mine = own.map((r) => ({ row: r, tools: (r.on && r.tools || []).map((name) => {
     const t = (mem.tools || []).find((x) => x.name === name);
     return Object.assign(t ? asRow(t) : { key: name, name: name, params: '' }, { what: (t && t.description) || 'A tool of ' + r.name + '.' });
   }) }));
   const setOwn = (id, on) => { const now = own.filter((r) => r.on && r.id !== id).map((r) => r.id); patchMember(mem.name, { extensions: on ? now.concat([id]) : now }, 'Applies from the next message.'); };
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
-  const groups = [['Coding', coding], ['Team', rep.filter((t) => team(t) && !TEST[t.name]).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name] && pkg.indexOf(t.name) < 0).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t) && ownTools.indexOf(t.name) < 0).map(asRow)]];
+  const groups = [['Coding', coding], ['Team', rep.filter((t) => team(t) && !TEST[t.name]).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name] && !pkg.includes(t.name)).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t) && !ownTools.includes(t.name)).map(asRow)]];
   const built = mem.builtinSkills || {};
   const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.' }));
   const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
   // Impeccable comes with mock pages and is not loaded without them.
   const mock = offered.find((r) => r.extra === 'design');
-  if (mock) skills.filter((t) => t.name === 'impeccable').forEach((t) => { t.why = off.indexOf('extra:design') >= 0 ? 'Off with ' + mock.title + '.' : off.indexOf('design') >= 0 ? 'Off while the design tool is off.' : ''; });
-  const all = groups.concat(packs.concat(mine).map((p) => ['', p.tools])).reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
-  const isOn = (t) => off.indexOf(t.key) < 0 && !t.why;
-  const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
+  if (mock) skills.filter((t) => t.name === 'impeccable').forEach((t) => { t.why = off.includes('extra:design') ? 'Off with ' + mock.title + '.' : off.includes('design') ? 'Off while the design tool is off.' : ''; });
+  const all = groups.concat(packs.concat(mine).map((p) => ['', p.tools])).flatMap((g) => g[1]).concat(skills, added);
+  const isOn = (t) => !off.includes(t.key) && !t.why;
+  const toggle = (key) => { const now = off.includes(key) ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => setSwitch({ on: isOn(t), label: t.name, disabled: !!t.why, title: t.why, onSet: () => toggle(t.key) });
   const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (isOn(t) ? lk.color : 'var(--mute)') }, t.name);
-  const head = (title) => h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: var(--pop); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute)' }, title);
+  const head = (title) => h('span', { class: 'set-band set-caps' }, title);
   const list = (ts, wide) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(' + (wide ? 220 : 190) + 'px, 100%), 1fr)); gap: 8px' },
     ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' }, nameOf(t), sw(t))))
     : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' },
@@ -5966,8 +5970,8 @@ function skillsGroup(mem, skills, off, sw, lk) {
     if (t.gone) return h('div', { class: 'skill-gone', style: 'display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--edge); border-radius: 8px; font-size: 13px; color: var(--soft)' },
       h('span', { style: 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere' }, t.name + ' is removed from ' + mem.displayName + '. It goes at its next start.'),
       h('button', { class: 'gbtn small', type: 'button', id: 'skill-undo-' + t.name, 'aria-label': 'Undo: put ' + t.name + ' back', onclick: () => undoSkill(mem, t.name), style: 'flex: none' }, 'Undo'));
-    const fault = t.skill && t.skill.fault, now = off.indexOf(t.key) < 0 && !fault && !t.why;
-    const fresh = S.skNew && S.skNew.fid === S.fid && S.skNew.name === t.name && t.skill && S.skNew.members.indexOf(mem.name) >= 0;
+    const fault = t.skill && t.skill.fault, now = !off.includes(t.key) && !fault && !t.why;
+    const fresh = S.skNew && S.skNew.fid === S.fid && S.skNew.name === t.name && t.skill && S.skNew.members.includes(mem.name);
     return rowCard({ attrs: { class: 'skill-row' + (t.skill ? ' added-skill' : ''), id: 'skill-row-' + t.name, tabindex: '-1' }, edge: fault ? 'var(--you-edge)' : fresh ? 'var(--ok-edge)' : 'var(--line)', mono: true, name: t.name, color: now ? lk.color : 'var(--mute)', gap: 8, fromClass: 'skill-from', from: origin(t),
       beside: fresh ? h('span', { class: 'skill-new', style: 'font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--ok-tint); border: 1px solid var(--ok-edge); color: var(--ok)' }, 'New') : null,
       ctl: [t.skill ? h('button', { class: 'hv', type: 'button', 'aria-label': 'Remove the skill ' + t.name + ' from ' + mem.displayName, onclick: () => removeSkill(mem, t.name), style: 'flex: none; ' + small }, 'Remove') : null,
@@ -5979,8 +5983,8 @@ function skillsGroup(mem, skills, off, sw, lk) {
       S.toolView === 'names' || !t.skill ? null : h('span', { style: 'font-size: 12px; color: var(--mute); overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));
   };
   return h('div', { id: 'skills-group', style: 'display: flex; flex-direction: column; gap: 8px' },
-    h('div', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: var(--pop); display: flex; align-items: center; justify-content: space-between; gap: 12px' },
-      h('h3', { style: 'margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute)' }, 'Skills'),
+    h('div', { class: 'set-band', style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+      h('h3', { class: 'set-caps', style: 'margin: 0' }, 'Skills'),
       h('button', { class: 'gbtn ink', type: 'button', id: 'skill-add', onclick: () => openSkill(mem), style: 'flex: none' }, icon(I.plus, 15, { sw: '2.4' }), 'Add a skill')),
     h('span', { style: SET_HELP }, 'A skill is a page of instructions ' + mem.displayName + ' reads when a task calls for it.'),
     rows.length ? rows.map(row) : h('span', { style: SET_HELP }, mem.displayName + ' has no skills yet.'));
@@ -6070,15 +6074,14 @@ function viewSkill() {
   const sk = S.sk, s = sk.skill, mem = members().find((m) => m.name === sk.member) || { name: sk.member, displayName: sk.member };
   const others = members().filter((m) => m.name !== mem.name);
   const fact = (label, value, warn) => h('div', { class: 'sk-fact' }, h('span', { style: 'color: var(--mute)' }, label), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' + (warn ? '; color: var(--you)' : '') }, value));
-  const btn = (id, label, run, off) => h('button', { class: 'gbtn', type: 'button', id, disabled: !!off, onclick: run }, label);
-  const main = (id, label, run, off) => h('button', { class: 'gbtn ink', type: 'button', id, disabled: !!off, onclick: run }, label);
+  const btn = (id, label, run, off, ink) => h('button', { class: ink ? 'gbtn ink' : 'gbtn', type: 'button', id, disabled: !!off, onclick: run }, label);
   const wait = (t) => h('p', { role: 'status', style: 'margin: 0; font-size: 13px; color: var(--soft)' }, t);
   const field = 'box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg); font-family: \'Geist Mono\', ui-monospace, monospace; font-size: 13px; line-height: 1.55';
   const typed = (ev) => { sk.text = ev.target.value; sk.error = ''; sk.choices = null; render(); };
   // Text of several lines does not fit the one line: a command broken with \
   // is joined, anything else is taken for a SKILL.md.
   const pasted = (ev) => {
-    const t = ((ev.clipboardData && ev.clipboardData.getData('text')) || '').trim();
+    const t = ev.clipboardData.getData('text').trim();
     if (!t.includes('\n')) return;
     ev.preventDefault();
     const one = t.replace(/\\\r?\n\s*/g, ' ');
@@ -6133,7 +6136,7 @@ function viewSkill() {
         h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
           !sk.card && (s || several) ? btn('sk-back', 'Back', back, sk.busy) : null,
           btn('sk-cancel', sk.card ? 'Close' : 'Cancel', closeSkill, sk.busy === 'add'),
-          sk.card || several ? null : s ? main('sk-add', 'Add to ' + (give.length > 2 ? give.length + ' members' : give.join(', ')), addSkill, sk.busy) : main('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim())))));
+          sk.card || several ? null : s ? btn('sk-add', 'Add to ' + (give.length > 2 ? give.length + ' members' : give.join(', ')), addSkill, sk.busy, true) : btn('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim(), true)))));
 }
 // setMembers is Settings → Members: one line per member with its model,
 // thinking level, copies and fresh start. A value opens a small window where
@@ -6179,7 +6182,7 @@ function setMembers() {
   // choice, which is not warned about.
   const builders = ms.filter((m) => m.role === 'implement'), same = ms.filter((m) => m.role === 'review' && builders.some((b) => prov(b) && prov(b) === prov(m) && !(b.line && m.line)));
   const row = (m) => {
-    const l = memberLook(m), warned = same.indexOf(m) >= 0, never = freshNever(m);
+    const l = memberLook(m), warned = same.includes(m), never = freshNever(m);
     // cell is one value of the line: a button, and its window while open.
     // at puts the focus into the window that opens.
     const cell = (id, what, face, win, at, extra, font) => {
@@ -6243,7 +6246,7 @@ function memberEscape() {
 // memberOutside closes it on a press outside. A press on another value is
 // that value's: its click opens it instead.
 function memberOutside(ev) {
-  if (!S.cell || (ev.target && ev.target.closest && ev.target.closest('.mwin, .mval'))) return;
+  if (!S.cell || ev.target.closest('.mwin, .mval')) return;
   memberClose();
 }
 document.addEventListener('pointerdown', memberOutside, true);
@@ -6266,7 +6269,7 @@ function fallbackRows() {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
     setHead('Near a usage limit', 'Anthropic sets a usage limit of its own on some models. When one reaches the percent, its members take their next turn on the fallback, in the same session, and go back when the limit resets.'),
     h('div', { class: 'sgrp' }, fb.map((r, i) => {
-      const to = anth.indexOf(r.fallback) < 0 ? [r.fallback].concat(anth) : anth;
+      const to = !anth.includes(r.fallback) ? [r.fallback].concat(anth) : anth;
       const draft = S.fbPct[r.model], val = draft != null ? draft : String(r.percent);
       const n = Number(val), bad = !(Number.isInteger(n) && n >= 1 && n <= 100);
       return setRow({ label: h('span', { class: 'mono', style: 'font-size: 13px' }, shortModel(r.model)),
@@ -6296,7 +6299,7 @@ function setScale() {
   const v = S.scale, f = S.fac || {};
   if (!v) return h('span', { style: 'color: var(--mute)' }, 'Reading the scaling state…');
   const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: var(--soft); ' + (extra || '') }, txt);
-  const sg = f.scaling, idle = f.idleMinutes === undefined ? 10 : f.idleMinutes;
+  const sg = f.scaling;
   const list = (...kids) => h('div', { class: 'sgrp' }, kids);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
@@ -6305,9 +6308,9 @@ function setScale() {
           ctl: [h('span', { style: 'font-size: 13px; text-align: right; color: ' + (sg.state === 'on' ? 'var(--ok)' : sg.state === 'held' || sg.waiting ? 'var(--you)' : 'var(--mute)') }, sg.text),
             setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })] }) : null,
         setRow({ label: 'Team cap', forId: 'cfg-cap', help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.',
-          ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
+          ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
         setRow({ label: 'Stop idle copies after', forId: 'cfg-idle', help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.',
-          ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
+          ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: f.idleMinutes, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
         setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
           ctl: cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }) })),
       h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', setLink('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', setLink('Spend', 'spend'), '.')),
@@ -6326,7 +6329,7 @@ function setScale() {
 }
 // scaleHelp is the few lines of How this works on Scaling.
 function scaleHelp(f) {
-  const idle = f.idleMinutes === undefined ? 10 : f.idleMinutes, slow = f.slowAtPercent || 80;
+  const idle = f.idleMinutes, slow = f.slowAtPercent;
   return [
     'With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.',
     'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + ', or at once while more copies run than Highest. It never stops in the middle of a stage, and a seat never drops below Lowest.',
@@ -6349,7 +6352,7 @@ function cfgText(o) {
   };
   return h('input', { id: o.id, value: S[o.key] != null ? S[o.key] : saved, placeholder: o.placeholder || '', spellcheck: 'false', autocomplete: 'off',
     oninput: (ev) => { S[o.key] = ev.target.value; }, onchange: (ev) => send(ev.target.value),
-    style: SET_FIELD + '; width: ' + (o.width || '320px') + '; max-width: 100%' + (o.mono ? '; font-family: \'Geist Mono\', ui-monospace, monospace' : '') });
+    style: SET_FIELD + '; width: 320px; max-width: 100%' + (o.mono ? '; font-family: \'Geist Mono\', ui-monospace, monospace' : '') });
 }
 // setPart is a heading with the groups under it.
 function setPart(title, text, ...body) {
@@ -6444,7 +6447,7 @@ function schedForm() {
 // limit, then the limit and the slow-down point. The money in the top bar
 // opens it.
 function setSpend(f) {
-  const spent = f.spend || 0, limit = f.spendLimit || 0, base = f.baseLimit === undefined ? 10 : f.baseLimit, slow = f.slowAtPercent || 80;
+  const spent = f.spend || 0, limit = f.spendLimit || 0, base = f.baseLimit, slow = f.slowAtPercent;
   const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
   const share = limit ? Math.min(100, spent / limit * 100) : 0, at = limit > 0 && spent >= limit, past = limit > 0 && !at && share >= slow;
   const now = !limit ? 'No limit is set.' : at ? 'The limit is reached: the factory pauses and asks you.' : past ? 'Past the slow-down point: no extra copies start.' : 'No extra copies start past ' + money(limit * slow / 100) + '.';
@@ -6469,19 +6472,18 @@ function setSpend(f) {
           ctl: cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', unitWidth: '72px', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) }) })),
       h('span', { style: SET_HELP }, 'The team cap and the idle stop, which also hold copies back, are in ', setLink('Scaling', 'scale'), '.')));
 }
-// stageParts reads one line of f.stages, such as "build (builder), gate
-// check": the stage's name, its member and its gates.
-function stageParts(line) {
-  const m = /^(\S+) \(([^)]*)\)(?:, gate (.*))?$/.exec(line);
-  return m ? { name: m[1], worker: m[2], gates: m[3] || '' } : { name: line, worker: '', gates: '' };
-}
+// stageLine is a stage in one line: "build (builder), gate check".
+function stageLine(s) { return s.name + ' (' + s.worker + ')' + (s.gates ? ', gate ' + s.gates : ''); }
 // setWork is Settings → How work runs: the stages every task goes through,
 // what holds for each task, when a session starts fresh and a retro comes,
 // and what the Lead does without asking.
 function setWork(f) {
-  const st = f.stages || [], ms = members();
-  const stage = (x, i) => {
-    const p = stageParts(x), m = ms.find((y) => y.name === p.worker);
+  // A server older than this page sends each stage as one line (f.stages):
+  // shown as it is, and not changed from here.
+  const old = !f.stageList, st = f.stageList || f.stages || [], ms = members();
+  const stage = (p, i) => {
+    if (old) return h('div', { class: 'wstage' }, h('span', { style: SET_HELP }, String(i + 1)), h('span', { class: 'mono', style: 'grid-column: 2 / -1; font-size: 13px; overflow-wrap: anywhere' }, p));
+    const m = ms.find((y) => y.name === p.worker);
     return h('div', { class: 'wstage' },
       h('span', { style: SET_HELP }, String(i + 1)),
       h('span', { class: 'mono', style: 'min-width: 0; font-size: 13px; overflow-wrap: anywhere' }, p.name),
@@ -6494,6 +6496,7 @@ function setWork(f) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
     setPart('Stages', 'The order every task runs through.',
       st.length ? h('div', { class: 'sgrp' }, st.map(stage)) : h('span', { style: SET_HELP }, 'This team\'s definition has no stages.'),
+      old && st.length ? h('span', { style: SET_HELP }, serverName(serverOf(S.fid)) + ' runs an older rig-roll. Update it to add or remove stages here.') : null,
       stageForm(f)),
     setPart('For each task', '',
       h('div', { class: 'sgrp' },
@@ -6509,7 +6512,7 @@ function setWork(f) {
     f.report ? null : setPart('Retros', '',
       h('div', { class: 'sgrp' },
         setRow({ label: 'Retro after', forId: 'cfg-retro', help: 'Counted in merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.',
-          ctl: cfgStep({ id: 'cfg-retro', key: 'cfgRetro', saved: f.retroEvery === undefined ? 20 : f.retroEvery, label: 'Retro after', unit: 'tasks', min: 0, range: 'a whole number, 0 or more', patch: (n) => ({ retroEvery: n }) }) }))),
+          ctl: cfgStep({ id: 'cfg-retro', key: 'cfgRetro', saved: f.retroEvery, label: 'Retro after', unit: 'tasks', min: 0, range: 'a whole number, 0 or more', patch: (n) => ({ retroEvery: n }) }) }))),
     leadFreeCard(f));
 }
 // sendPart is "Send merged work to", on How work runs: the branch at the
@@ -6557,7 +6560,7 @@ function sendPart(f) {
 // removeStageText is the confirm of Remove on a stage: what will be
 // different. A research team (report) has no merge card.
 function removeStageText(f, name) {
-  const st = (f.stages || []).map(stageParts), p = st.find((x) => x.name === name) || {};
+  const st = f.stageList || [], p = st.find((x) => x.name === name) || {};
   const reviews = (x) => members().some((m) => m.name === x.worker && m.role === 'review');
   return 'Remove the stage ' + name + '? ' +
     (reviews(p) && !st.some((x) => x.name !== name && reviews(x)) ? 'Nobody reviews the work' + (f.report ? '. ' : ' before the merge card. ') : '') +
@@ -6576,10 +6579,10 @@ async function removeStage(name) {
 // works it, its name and what the member does there. The server gets the
 // name of the stage to follow, not its line in the list.
 function stageForm(f) {
-  const st = f.stages || [], ms = members(), sf = S.sf;
+  const st = f.stageList || [], ms = members(), sf = S.sf;
   if (!st.length) return null;
   if (!sf) return h('button', { class: 'gbtn', id: 'sf-open', onclick: () => { S.sf = { after: '', worker: '', name: '', prompt: '' }; focusAfterDraw('sf-after'); }, style: 'align-self: flex-start' }, 'Add a stage');
-  const after = sf.after || stageParts(st[st.length - 1]).name, worker = sf.worker || (ms[ms.length - 1] || {}).name || '';
+  const after = sf.after || st[st.length - 1].name, worker = sf.worker || (ms[ms.length - 1] || {}).name || '';
   const close = () => { S.sf = null; S.pick = ''; focusAfterDraw('sf-open'); };
   const add = async () => {
     try { await api('POST', facPath('/stages'), { after, worker, name: sf.name.trim(), prompt: sf.prompt.trim() }); }
@@ -6588,7 +6591,7 @@ function stageForm(f) {
   };
   return h('div', { class: 'sgrp' },
     setRow({ label: 'Add a stage after', help: 'The new stage comes right after the one you pick.',
-      ctl: setPicker({ id: 'sf-after', value: after, label: 'Add a stage after', width: '260px', right: true, options: st.map((x) => [stageParts(x).name, x]), onPick: (v) => { sf.after = v; } }) }),
+      ctl: setPicker({ id: 'sf-after', value: after, label: 'Add a stage after', width: '260px', right: true, options: st.map((x) => [x.name, stageLine(x)]), onPick: (v) => { sf.after = v; } }) }),
     setRow({ label: 'Worked by',
       ctl: setPicker({ id: 'sf-worker', value: worker, label: 'Worked by', width: '260px', right: true, options: ms.map((m) => [m.name, m.displayName, memberLook(m).color]), onPick: (v) => { sf.worker = v; } }) }),
     setRow({ label: 'Name', forId: 'sf-name', help: 'Lower-case letters, digits and dashes.',
@@ -6672,7 +6675,7 @@ function defCard(f) {
         ctl: setSwitch({ id: 'def-prompts', on: d.prompts, label: 'Take the folder\'s prompt text too', onSet: (on) => { d.prompts = on; stale(); } }) }),
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 16px' },
         btn('Show what would change', 'def-preview', () => defDo('preview')),
-        btn('Update', 'def-update', () => defDo('update'), !d.shown || /^Already up to date/.test(d.text)),
+        btn('Update', 'def-update', () => defDo('update'), !d.shown || d.current),
         btn('Undo the last update', 'def-undo', () => defDo('undo'))),
       d.text ? h('pre', { id: 'def-text', class: 'mono', style: 'margin: 0; padding: 12px 16px; white-space: pre-wrap; font-size: 12px; color: var(--soft); max-height: 320px; overflow: auto' }, d.text) : null));
 }
@@ -6683,6 +6686,7 @@ async function defDo(what) {
     const r = await api('POST', facPath('/definition/') + what, { dir: d.dir.trim(), prompts: d.prompts });
     d.text = r.text || '';
     d.shown = what === 'preview';
+    d.current = r.current;
   } catch (e) {
     d.text = e.message; d.shown = false;
   }
@@ -6765,14 +6769,14 @@ function anLive() {
     anLive.t = 0;
     if (S.mode !== 'analytics' || S.view !== 'factory' || document.hidden) return;
     const A = an();
-    if (!A.seat) { if (!S.flowLoading) loadFlow(S.flowPeriod || 'all', A.day, true); return; }
+    if (!A.seat) { if (!S.flowLoading) loadFlow(S.flowPeriod, A.day, true); return; }
     loadConvs(true);
     const cur = S.anConvs && S.anConvs.list.find((x) => x.id === A.conv);
     if (cur && cur.copy && !S.anConvLoading) loadConv(true);
   }, 8000);
 }
 // anEnter loads what the address names.
-function anEnter() { const A = an(); if (A.seat) { loadConvs(); if (A.conv) loadConv(); } else loadFlow(S.flowPeriod || 'all', A.day); }
+function anEnter() { const A = an(); if (A.seat) { loadConvs(); if (A.conv) loadConv(); } else loadFlow(S.flowPeriod, A.day); }
 // anGo shows the team (no seat) or a seat, and there a conversation and a
 // request of it.
 function anGo(seat, conv, req) {
@@ -6950,7 +6954,7 @@ function anTile(label, value, sub) { return h('div', null, h('dt', null, label),
 // day opens to its hours. Two totals stand on the bars, the highest and the
 // last; the hint and the table hold the rest.
 function anSpend(a) {
-  const A = an(), bars = a.bars || [], hourly = !!a.hourly, period = S.flowPeriod || 'all';
+  const A = an(), bars = a.bars || [], hourly = !!a.hourly, period = S.flowPeriod;
   const seats = (a.seats || []).slice().sort((x, y) => anSeatSlot(x.seat) - anSeatSlot(y.seat));
   const tot = (b) => seats.reduce((s, x) => s + ((b.seats || {})[x.seat] || 0), 0);
   const L = 44, T = 22, PH = 180, avail = Math.max(240, AN_W.spend || 620), sw = Math.max(hourly ? 12 : 24, (avail - L) / Math.max(1, bars.length)), W = Math.round(L + sw * bars.length), bw = Math.max(3, Math.min(26, sw - 4));
@@ -7043,8 +7047,6 @@ function anTools(a) {
 }
 // flowTime is a lane time: a dash when there is none.
 function flowTime(s) { return s > 0 ? dur(s) : '-'; }
-// flowShare is a share as a whole percent.
-function flowShare(x) { return Math.round((x || 0) * 100) + ' %'; }
 // openFlowTask opens a task, as a click on one does everywhere else.
 function openFlowTask(id) { openItem(lead(), id); }
 function flowTask(id, label) { return h('button', { class: 'lnk mono', title: 'Open ' + id, onclick: () => openFlowTask(id), style: 'flex: none; white-space: nowrap; font-size: 12px' }, label || id); }
@@ -7054,7 +7056,7 @@ function noReason(id) { return S.noText && S.noText.id === id ? S.noText.text : 
 // retroRow is the Lead's retro on the Analytics page: when it comes, and Retro
 // now, which waits while one is with the Lead.
 function retroRow() {
-  const f = S.fac || {}, every = f.retroEvery === undefined ? 20 : f.retroEvery;
+  const f = S.fac || {}, every = f.retroEvery;
   const turn = (f.leadQueue || []).find((t) => t.kind === 'retro'), off = !!turn || !!S.retroAsking;
   return h('section', { id: 'retro', class: 'an-card', 'aria-label': 'Retro', style: 'display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; padding: 13px 16px' },
     h('div', { style: 'flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 3px' },
@@ -7081,7 +7083,7 @@ function anNav() {
       members().map((m) => h('button', { 'aria-pressed': String(A.seat === m.name), onclick: () => anGo(m.name) },
         seatRing(m, '', 16), (m.displayName || m.name) + ((m.copies || []).length > 1 ? ' ×' + m.copies.length : '')))),
     h('span', { style: 'flex: 1' }),
-    A.seat ? null : flowSwitch(S.flowPeriod || 'all'));
+    A.seat ? null : flowSwitch(S.flowPeriod));
 }
 // analyticsView is the page under the top bar; it scrolls as one.
 function analyticsView() {
@@ -7094,7 +7096,7 @@ function analyticsView() {
 function anLanes(p) {
   const lanes = p.lanes || [], most = Math.max(1, ...lanes.map((r) => r.total || 0));
   return h('section', { class: 'an-card', 'aria-label': 'Where the time goes' },
-    h('div', { class: 'an-bh' }, h('h2', null, 'Where the time goes'), h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'Time the tasks spent in each lane' + (p.ended ? ', ' + flowShare(p.workShare) + ' of it work' : ''))),
+    h('div', { class: 'an-bh' }, h('h2', null, 'Where the time goes'), h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'Time the tasks spent in each lane' + (p.ended ? ', ' + anPct(p.workShare || 0, 1) + ' of it work' : ''))),
     h('div', { style: 'overflow-x: auto' }, h('table', { class: 'an-tbl' },
       h('thead', null, h('tr', null, h('th', null, 'Lane'), h('th', { class: 'r' }, 'Now'), h('th', { class: 'rs-opt' }, 'Oldest'), h('th', { class: 'rs-opt r' }, 'Median'), h('th', { class: 'rs-opt r' }, '9 in 10 under'), h('th', { style: 'width: 38%' }, 'Total'))),
       h('tbody', null, lanes.map((r) => {
@@ -7116,7 +7118,7 @@ function loadFailed(words, again, big) {
     h('button', { class: big ? 'gbtn' : 'gbtn small', onclick: again }, 'Try again'));
 }
 function anTeam() {
-  const F = S.flow, period = S.flowPeriod || 'all';
+  const F = S.flow, period = S.flowPeriod;
   if ((!F || F.fid !== S.fid || F.period !== period) && S.flowFailed) return loadFailed('Could not load the figures.', () => loadFlow(period, an().day));
   if (!F || F.fid !== S.fid) { if (!S.flowLoading) loadFlow(period, an().day); return h('p', { style: 'margin: 0; color: var(--mute)' }, 'Loading…'); }
   const p = F.p, a = F.a || {}, back = p.sentBack || [], longest = p.longest || [];
@@ -7127,7 +7129,7 @@ function anTeam() {
       anTile('Merged tasks', String(p.merged || 0), a.day ? 'on this day' : ''),
       anTile('Per merged task', p.merged ? money(a.perMerged || 0) : '-', 'the Lead included'),
       anTile('Request to merge', p.merged ? dur(p.toMerge) : '-', 'median'),
-      anTile('Of that, work', p.ended ? flowShare(p.workShare) : '-', 'the rest is waiting'),
+      anTile('Of that, work', p.ended ? anPct(p.workShare || 0, 1) : '-', 'the rest is waiting'),
       anTile('Read from cache', anPct(a.cached || 0, 1), 'of what the seats sent')),
     h('div', { class: 'an-two' }, anSpend(a), anSeats(a)),
     anLanes(p),
@@ -7650,9 +7652,9 @@ const DOCKER_BROWSER = 'rig-roll runs inside Docker, so it cannot open a browser
 // appPop stands where Rebuild would: a button with a pop-up under it. o: id,
 // label, tip (the button's hover words), title (the pop-up's name).
 function appPop(o, ...body) {
-  return h('div', { class: 'appwrap', style: 'position: relative' },
+  return h('div', { class: 'appwrap' },
     h('button', { class: 'hbtn', id: o.id, onclick: () => { S.appOpen = !S.appOpen; render(); }, 'aria-expanded': String(!!S.appOpen), title: o.tip }, o.label),
-    S.appOpen ? h('div', { class: 'apppop', role: 'dialog', 'aria-label': o.title, style: 'position: absolute; right: 0; top: 40px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--pop); box-shadow: 0 12px 32px var(--shade); text-align: left; font-weight: 400; color: var(--ink)' },
+    S.appOpen ? h('div', { class: 'apppop', role: 'dialog', 'aria-label': o.title },
       h('div', { style: 'font-weight: 600' }, o.title),
       body,
       h('div', { style: 'display: flex; justify-content: flex-end' },
@@ -7676,11 +7678,11 @@ function appButton() {
   if (!a) return null;
   if (a.container && !a.source) return imageButton();
   if (a.readyMade && !a.source) return howtoButton(a);
-  const busy = a.state === 'building' || a.state === 'waiting' || a.state === 'restarting';
+  const busy = appBusy(a);
   const fresh = a.newer > 0 || a.dirty;
   const label = a.state === 'waiting' ? rebuildWaits(a) : busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
   const col = a.state === 'failed' ? 'var(--bad)' : fresh || busy || a.pending ? 'var(--you)' : '';
-  return h('div', { class: 'appwrap', style: 'position: relative' },
+  return h('div', { class: 'appwrap' },
     h('button', { class: 'hbtn', id: 'app-button', type: 'button', onclick: () => { S.appOpen = !S.appOpen; if (S.appOpen) loadApp(); render(); }, 'aria-expanded': String(!!S.appOpen), title: 'Build rig-roll from its checkout and restart',
       style: col ? 'color: ' + col : null },
       h('span', { class: busy ? 'live' : '', style: 'display: grid' }, icon(I.again, 14)), label),
@@ -7689,7 +7691,7 @@ function appButton() {
 function appPanel(a, busy) {
   const row = (k, v) => h('div', { style: 'display: flex; gap: 10px; font-size: 13px' }, h('span', { style: 'flex: 0 0 92px; color: var(--mute)' }, k), h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, v));
   const working = a.working || 0; // in every team: a restart stops them all
-  return h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 40px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--pop); box-shadow: 0 12px 32px var(--shade); text-align: left; font-weight: 400; color: var(--ink)' },
+  return h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'Build and restart' },
     h('div', { style: 'font-weight: 600' }, 'Build and restart rig-roll'),
     a.error ? h('div', { style: 'font-size: 13px; color: var(--you)' }, a.error) : null,
     row('Running', a.version || 'unknown'),

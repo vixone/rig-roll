@@ -395,12 +395,19 @@ type FactoryView struct {
 	factory.Summary
 	Items       []*factory.ItemSummary `json:"items"`
 	StateDir    string                 `json:"stateDir"`
-	Stages      []string               `json:"stages"`
+	StageList   []StageView            `json:"stageList"`
 	RevealLabel string                 `json:"revealLabel"`
 	Address     string                 `json:"address"`
 	// LeadAsk is what the Lead asks the owner for first, with whether the
 	// owner lets it do that without asking (Settings).
 	LeadAsk []ActionInfo `json:"leadAsk"`
+}
+
+// StageView is one stage of the team's blueprint, for How work runs.
+type StageView struct {
+	Name   string `json:"name"`
+	Worker string `json:"worker"`
+	Gates  string `json:"gates"`
 }
 
 func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
@@ -409,21 +416,17 @@ func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := FactoryView{Summary: f.Summary(), Items: f.Items(), StateDir: f.Dir(),
-		RevealLabel: platform.RevealLabel(), Address: s.browserHost() + "/f/" + f.ID, LeadAsk: askList(f)}
+		RevealLabel: platform.RevealLabel(), Address: s.browserHost() + "/f/" + f.ID, LeadAsk: askList(f), StageList: []StageView{}}
 	if v.Items == nil {
 		v.Items = []*factory.ItemSummary{}
 	}
 	if def := f.Def(); def.Blueprint != nil {
 		for _, st := range def.Blueprint.Root.Stages {
-			line := st.Name + " (" + st.Worker + ")"
-			if len(st.Gates) > 0 {
-				var g []string
-				for _, x := range st.Gates {
-					g = append(g, x.Name)
-				}
-				line += ", gate " + strings.Join(g, ", ")
+			var g []string
+			for _, x := range st.Gates {
+				g = append(g, x.Name)
 			}
-			v.Stages = append(v.Stages, line)
+			v.StageList = append(v.StageList, StageView{Name: st.Name, Worker: st.Worker, Gates: strings.Join(g, ", ")})
 		}
 	}
 	reply(w, 200, v)
@@ -838,7 +841,8 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 }
 
 // definition is the owner's "Update the team's definition" on Factory
-// config: preview, update or undo. The answer is {text}.
+// config: preview, update or undo. The answer is {text, current}: current says
+// a preview found nothing to update.
 func (s *Server) definition(what string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		f := s.fac(w, r)
@@ -852,23 +856,25 @@ func (s *Server) definition(what string) http.HandlerFunc {
 		if !read(w, r, &in) {
 			return
 		}
-		text, err := definitionDo(f, what, in.Dir, in.Prompts)
+		text, current, err := definitionDo(f, what, in.Dir, in.Prompts)
 		if err != nil {
 			fail(w, http.StatusBadRequest, err)
 			return
 		}
-		reply(w, 200, map[string]string{"text": text})
+		reply(w, 200, map[string]any{"text": text, "current": current})
 	}
 }
 
-func definitionDo(f *factory.Factory, what, dir string, prompts bool) (string, error) {
+func definitionDo(f *factory.Factory, what, dir string, prompts bool) (text string, current bool, err error) {
 	switch what {
 	case "preview":
 		return f.DefinitionPreview(dir, prompts)
 	case "update":
-		return f.DefinitionUpdate(dir, prompts)
+		text, err = f.DefinitionUpdate(dir, prompts)
+	default:
+		text, err = f.DefinitionUndo()
 	}
-	return f.DefinitionUndo()
+	return text, false, err
 }
 
 // removal says what removing the factory would stop and take along, for the

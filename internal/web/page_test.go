@@ -586,7 +586,7 @@ console.log([S.focusNext, a, b, c].join('\n'));
 
 func TestThinkingShowsTheModelsLevels(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "card") + fn(t, src, "shortModel") + fn(t, src, "tokensText") + fn(t, src, "setAgent") + `
+	js := tagJS + fn(t, src, "card") + fn(t, src, "shortModel") + fn(t, src, "tokensText") + regexp.MustCompile(`const THINK_ALL = .*\n`).FindString(src) + fn(t, src, "setAgent") + `
 function memberLook() { return { color: 'c', tint: 't' }; }
 function modelPicker() { return ''; } function patchMember() {}
 const S = { models: [] };
