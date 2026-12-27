@@ -184,7 +184,7 @@ click(btn()); paint(); state('folded'); say(btn().getAttribute('aria-label'), '|
 show({}); say('kept', !bar());
 click(btn()); paint(); state('back');
 for (const mode of ['chat', 'board', 'analytics']) { analyticsView = () => h('p'); S.mode = mode; paint(); state(mode); }
-innerWidth = 1440; S.mode = 'tasks'; waits([card(1), card(2)], null, {}, {}); state('narrow');
+innerWidth = 1180; S.mode = 'tasks'; waits([card(1), card(2)], null, {}, {}); state('narrow');
 click(btn()); paint(); state('over'); say(document.activeElement.id);
 press('Escape'); paint(); state('escape'); say(document.activeElement.id);
 click(btn()); paint(); click($('bar-close')); paint(); say('close', !bar(), document.activeElement.id);
@@ -225,7 +225,7 @@ waits([card(1)], null, { hub }, {});
 say('open', notes());
 click($('bar-toggle')); paint(); say('folded', notes());
 click($('bar-toggle')); paint(); say('open again', notes());
-innerWidth = 1440; paint(); say('narrow', notes());
+innerWidth = 1180; paint(); say('narrow', notes());
 click($('bar-toggle')); paint(); say('over', notes());
 `)
 	want := `open other

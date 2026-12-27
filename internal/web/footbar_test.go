@@ -61,8 +61,8 @@ r.props.onclick(); console.log(r.props.id + ' ' + r.tag + ' ' + mode);
 }
 
 // Which rows and which box each view has: in Chat the chat's own box, on the
-// other views the box to the Lead; none on the New task page or beside a
-// Board panel on the Lead's chat; with the chat alone only the box.
+// other views the box to the Lead, whatever Board panel is open; none on the
+// New task page; with the chat alone only the box.
 func TestEachViewHasOneBoxForEachMember(t *testing.T) {
 	want(t, barJS(t, "footBar", "chatAlone", "curOpenId")+`
 const underRow = () => h('i', { id: 'under' }), weekRow = () => h('i', { id: 'week' }), lead = () => 'lead';
@@ -87,7 +87,7 @@ see('member, nothing open', B, { mode: 'tasks' });
 		"chat: under say-builder week footer.footbar",
 		"alone: say-lead footer.footbar",
 		"board: under tell week footer.footbar",
-		"board, lead panel: under week footer.footbar",
+		"board, lead panel: under tell week footer.footbar",
 		"board, builder panel: under tell week footer.footbar",
 		"analytics: under tell week footer.footbar",
 		"new task: under week footer.footbar",
@@ -113,12 +113,11 @@ tell.props.ondrop({ preventDefault() {}, dataTransfer: { files: 'b.png' } });
 t.props.onkeydown({ key: 'Enter', preventDefault() {} });
 buttons(tell)[0].props.onclick();
 const mem = { name: 'lead', displayName: 'Lead', status: 'idle' };
-const idle = chatBox(mem, true);
+const idle = chatBox(mem);
 console.log([area(idle).props.id, area(idle).props.rows, area(idle).props.value, area(idle).props.title, buttons(idle).map(text)].join(' | '));
-const busy = chatBox(Object.assign({}, mem, { status: 'working' }), true);
+const busy = chatBox(Object.assign({}, mem, { status: 'working' }));
 console.log(area(busy).props.placeholder + ' | ' + buttons(busy).map(text).join() + ' | ' + all(busy, (n) => n.props.class === 'cbox busy').length);
 buttons(busy)[0].props.onclick(); buttons(busy)[1].props.onclick();
-console.log(area(chatBox(mem, false)).props.rows);
 `,
 		"tell | 1 | Tell the Lead what you want | typed on the Board | Send",
 		"add a.png lead",
@@ -128,8 +127,7 @@ console.log(area(chatBox(mem, false)).props.rows);
 		"say | 1 | typed on the Board | Enter sends · Shift+Enter for a new line · paste or drop files | Send",
 		"Steer the current run | Stop,Steer | 1",
 		"stop",
-		"send chat",
-		"2")
+		"send chat")
 }
 
 // Send in the box to the Lead posts to the Lead with the files, whoever's tab
@@ -258,7 +256,7 @@ planPlace(); console.log('left' in w.lastChild.style);
 // Where the page flows the bar sticks to the bottom, above the notices.
 func TestTheBarStaysAboveTheNotices(t *testing.T) {
 	want(t, barJS(t, "footPlace")+`
-const bar = { style: {} }; let strip = null, innerWidth = 1000;
+const bar = { style: {} }; let strip = null, innerWidth = 800;
 const document = { querySelector: (s) => (s === '.footbar' ? bar : strip) };
 footPlace(); console.log('[' + bar.style.bottom + ']');
 strip = { offsetHeight: 61 }; footPlace(); console.log(bar.style.bottom);
@@ -271,11 +269,11 @@ innerWidth = 1440; footPlace(); console.log('[' + bar.style.bottom + ']');
 // there, and what was just sent is shown wherever the page stood.
 func TestWhereThePageFlowsTheChatStaysAtItsEnd(t *testing.T) {
 	want(t, barJS(t, "footFollows")+`
-let innerWidth = 1000; const p = { scrollHeight: 3000, scrollTop: 0, clientHeight: 900 };
+let innerWidth = 800; const p = { scrollHeight: 3000, scrollTop: 0, clientHeight: 900 };
 const document = { scrollingElement: p }, S = { mode: 'chat' };
 console.log(footFollows()); S.toEnd = true; console.log(footFollows() + ' ' + footFollows());
 p.scrollTop = 2100; console.log(footFollows());
-innerWidth = 1440; console.log(footFollows()); innerWidth = 1000;
+innerWidth = 1440; console.log(footFollows()); innerWidth = 800;
 S.mode = 'board'; S.toEnd = true; console.log(footFollows() + ' ' + S.toEnd);
 // An open menu stands at the top: the page stays on it.
 S.mode = 'chat'; S.moreOpen = true; console.log(footFollows()); S.moreOpen = false; console.log(footFollows());

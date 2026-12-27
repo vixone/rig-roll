@@ -92,7 +92,7 @@ func TestManyNoticesAreHeldToAFew(t *testing.T) {
 S.hub = { waiting: [1, 2, 3, 4, 5].map((n) => card('a', 'D-' + n, 'T-' + n, 'q' + n)) };
 notifyWaiting();
 const more = () => all(viewNotices(), (n) => n.props.id === 'notice-more').map(text).join();
-for (const w of [1440, 1125]) {
+for (const w of [1440, 900]) {
   innerWidth = w; S.allNotices = false;
   console.log(rows().length + ' ' + more() + ' ' + text(rows()[0]).trim());
   all(viewNotices(), (n) => n.props.id === 'notice-more')[0].props.onclick();
@@ -196,12 +196,10 @@ func TestNoticesLieOverNoContent(t *testing.T) {
 	}
 }
 
-// The page is drawn a quarter larger, so .root's least height is more window
-// than it looks: with the strip under the view it must still fit a laptop.
+// With the strip under the view the page must still fit a short window.
 func TestNoticesFitAShortWindow(t *testing.T) {
 	// In the chat the feed gives way and a long message scrolls in its box.
 	for _, rule := range []string{".root:has(>.notices) [id=feed]{min-height:0 !important", ".root:has(>.notices) #say{max-height:",
-		// 480px drawn a quarter larger is a 600px window.
 		".root{min-height:480px}", ".root:not(:has(>.notices)){min-height:640px}"} {
 		if !strings.Contains(string(page), rule) {
 			t.Errorf("no rule %s", rule)

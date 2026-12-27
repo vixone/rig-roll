@@ -318,7 +318,7 @@ const nav = (name) => app.querySelectorAll('button').find((b) => b.textContent.s
 show(); click(nav('Analytics')); paint(); say('analytics', S.mode, !!$('marker-analytics'));
 show({ settings: 'agent' }); click(button('Tidy')); paint(); say('tidy', S.settings, !!$('marker-tidy'));
 show({ mode: 'board' }); click(q('[data-view="chat"]')); say('bar', S.mode);
-show({ mode: 'board', boardOpen: 'T-1' }); click($('chat-full')); say('full', S.mode);
+show({ mode: 'board', boardOpen: 'T-1' }, { members: [member('lead'), member('builder', { copies: [{ name: 'builder-1', displayName: 'Builder 1', task: 'T-1', status: 'working' }] })] }); click($('chat-full')); say('full', S.mode);
 `)
 	want := `analytics analytics true
 tidy tidy true

@@ -606,7 +606,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	m.mu.Unlock()
 	if !closing {
 		said := m.stderrTail()
-		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.Named("This member's Pi ended unexpectedly. The next message starts it again with the same session. ") + said})
+		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.endedWord(m) + said})
 		m.ownCrashed(said)
 		if m.Name == m.f.def.Foreman && !m.aside {
 			m.f.leadPiEnded()
@@ -1249,7 +1249,8 @@ func (m *Member) answerAbout() string {
 	if m.midNote {
 		return "" // its note is no answer (midstage.go)
 	}
-	return m.replyTo
+	id, _ := replyTask(m.replyTo)
+	return id
 }
 
 // say gives the owner's words to the member: as a steer while it works, as

@@ -1,23 +1,53 @@
 package web
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
 
-// The page is drawn a quarter larger than its measures. A part of the window
-// (vh, vw) is divided by the scale, or a full height would be a quarter too
-// high; the breakpoints are widths of the window, so they are not.
-func TestThePageIsDrawnLarger(t *testing.T) {
+// The page is drawn at the size of its measures, as Chrome's 80% zoom showed it
+// while it was a quarter larger (T-424). A part of the window (vh, vw) is still
+// divided by the scale; a width or height of the window in a rule is not.
+func TestThePageIsDrawnAtItsScale(t *testing.T) {
 	all := string(page)
-	if !strings.Contains(all, "@supports (zoom: 1){:root{--scale:1.25;zoom:var(--scale)}}") {
-		t.Error("the page is not drawn larger")
+	for _, want := range []string{"--scale:1;", "@supports (zoom: 1){:root{zoom:var(--scale)}}"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("the page has no %q", want)
+		}
 	}
 	for _, m := range regexp.MustCompile(`\b\d+v[hw]\b.{0,18}`).FindAllString(all, -1) {
 		if !strings.Contains(m, " / var(--scale)") && !strings.Contains(m, "(vh, vw)") {
 			t.Errorf("a part of the window is not divided by the scale: %s", m)
 		}
+	}
+}
+
+// Every limit compared with the window is a quarter smaller than it was: 1475
+// is 1180, 1125 is 900, a height of 800 is 640.
+func TestTheWindowLimitsOfThePage(t *testing.T) {
+	all := string(page)
+	found := map[string]bool{}
+	for _, rule := range regexp.MustCompile(`@media[^{]*\{`).FindAllString(all, -1) {
+		for _, m := range regexp.MustCompile(`(?:max|min)-(?:width|height): *\d+px`).FindAllString(rule, -1) {
+			found[m] = true
+		}
+	}
+	for _, m := range regexp.MustCompile(`inner(?:Width|Height) *[<>]=? *\d+`).FindAllString(all, -1) {
+		found[m] = true
+	}
+	got := slices.Sorted(maps.Keys(found))
+	want := []string{
+		"innerWidth <= 900", "innerWidth > 1180",
+		"max-height: 639px", "max-height: 640px",
+		"max-width: 1100px", "max-width: 1180px", "max-width: 1520px", "max-width: 360px", "max-width: 448px", "max-width: 560px",
+		"max-width: 608px", "max-width: 620px", "max-width: 736px", "max-width: 760px", "max-width: 900px", "max-width: 960px",
+		"min-width: 761px", "min-width: 901px",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %s\nwant %s", strings.Join(got, ", "), strings.Join(want, ", "))
 	}
 }
 
