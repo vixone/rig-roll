@@ -16,8 +16,8 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// CheckTimeout is how long the factory's check command may run.
-var CheckTimeout = 15 * time.Minute
+// checkTimeout is how long the factory's check command may run.
+var checkTimeout = 15 * time.Minute
 
 // checkKeep is how much of the check's output is kept.
 const checkKeep = 64 << 10
@@ -50,9 +50,9 @@ type CheckResult struct {
 	Stands string `json:"stands,omitempty"`
 }
 
-// FirstEnv marks a test run as a check's. firstEnv in
+// firstEnv marks a test run as a check's. firstEnv in
 // internal/pirun/pitest/shards.go is the same name.
-const FirstEnv = "RIGROLL_TEST_FIRST"
+const firstEnv = "RIGROLL_TEST_FIRST"
 
 // convDir is the folder of a conversation's files: hand-overs, the diff and
 // the check's output.

@@ -112,7 +112,7 @@ func TestAMembersOwnNoteRestartsNoPi(t *testing.T) {
 				// A turn lets go of its member a moment after it ends: asked
 				// before that, the fresh start is only noted for later.
 				settled(t, n.Factory, member)
-				return n.Member(member).Fresh("the test asks")
+				return n.Member(member).fresh("the test asks")
 			})
 			for text, want := range map[string]bool{"Run make first.": false, "The old path.": false, "Skip the slow test.": false, "## Your notes": false} {
 				if strings.Contains(p, text) != want {
@@ -136,15 +136,15 @@ func TestOnlyARuleFromOthersRestartsAPi(t *testing.T) {
 			t.Fatalf("the prompt has %q: %v, want %v", text, !want, want)
 		}
 	}
-	has(n.after("a rule", "builder", true, func() error { return n.AddRule("builder", "Never push.") }), "## Rules\n\n- Never push.\n", true)
+	has(n.after("a rule", "builder", true, func() error { return n.addRule("builder", "Never push.") }), "## Rules\n\n- Never push.\n", true)
 	n.after("the Builder's rule", "lead", false, func() error { return nil })
-	n.after("the same rule again", "builder", false, func() error { return n.AddRule("builder", "Never push.") })
-	n.after("the Lead's Rules box", "lead", true, func() error { return n.SetPromptSections("lead", map[string]string{"rules": "- Ask first."}) })
+	n.after("the same rule again", "builder", false, func() error { return n.addRule("builder", "Never push.") })
+	n.after("the Lead's Rules box", "lead", true, func() error { return n.setPromptSections("lead", map[string]string{"rules": "- Ask first."}) })
 	n.after("the Lead's rule", "builder", false, func() error { return nil })
 	has(n.after("a note from others", "builder", false, func() error { _, err := n.AddNote("builder", "Use make."); return err }), "Use make.", false)
 	n.after("no change", "builder", false, func() error { return nil })
 	n.after("a note removed by others", "builder", false, func() error { return n.RemoveNote("builder", "N-1") })
-	has(n.after("a rule removed", "builder", true, func() error { return n.SetPromptSections("builder", map[string]string{"rules": ""}) }), "Never push.", false)
+	has(n.after("a rule removed", "builder", true, func() error { return n.setPromptSections("builder", map[string]string{"rules": ""}) }), "Never push.", false)
 }
 
 // The prompt names the bounds, so a copy that starts or stops changes
@@ -220,7 +220,7 @@ func TestALeadSessionIsSentItsPromptAgainOnlyForARule(t *testing.T) {
 		scale(1),
 		func() error { return n.RemoveOwnNote("lead", "N-3") },
 		func() error { return n.endTask(task) },
-		func() error { return n.AddRule("lead", "Never merge on a Friday.") },
+		func() error { return n.addRule("lead", "Never merge on a Friday.") },
 	} {
 		if err := do(); err != nil {
 			t.Fatal(err)

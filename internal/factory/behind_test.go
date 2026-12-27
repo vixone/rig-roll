@@ -264,7 +264,7 @@ func TestS6AClashThatWasGivenUpIsNotTriedAgainAtTheNextStage(t *testing.T) {
 	plan.Open()
 	waitFor(t, "the review", func() bool { return count(t, log, `Stage \"review\"`) == 1 })
 	c := item(t, f, "T-1")
-	if n := count(t, log, "Before the stage build, rig-roll found"); n != ConflictRounds+1 || c.Run.GaveUp == "" {
+	if n := count(t, log, "Before the stage build, rig-roll found"); n != conflictRounds+1 || c.Run.GaveUp == "" {
 		t.Fatalf("%d fix briefs, gave up on %q", n, c.Run.GaveUp)
 	}
 	// Run.Fixes may be 2 by now: the merge card, right after the review,

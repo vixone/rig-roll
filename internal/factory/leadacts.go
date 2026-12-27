@@ -271,7 +271,7 @@ func (f *Factory) stageFor(role string) string {
 // StopBy ends the current turn of a member, as Stop does, with who in the
 // note ("the Lead").
 func (f *Factory) StopBy(name, who string) error {
-	return f.stopMember(name, Title(who)+" stopped this member.")
+	return f.stopMember(name, title(who)+" stopped this member.")
 }
 
 // FreshStartBy starts a fresh session for a member the Lead names, after

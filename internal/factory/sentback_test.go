@@ -56,7 +56,7 @@ func sentBackMoves() []MoveLine {
 func TestSentBackCountsVerdictsAndClashes(t *testing.T) {
 	at := flowAt(t, "2026-12-20T11:00:00Z")
 	moves := sentBackMoves()
-	p := flowOf(testLanes, FlowAll, at, moves, nil)
+	p := flowOf(testLanes, flowAll, at, moves, nil)
 	want := []FlowBack{
 		{Kind: "verdict", Name: "Sent back by the review's verdict", Count: 4, Worst: "T-1", Times: 2},
 		{Kind: "clash", Name: "Sent back for a clash with merged work", Count: 4, Worst: "T-3", Times: 1},
@@ -70,11 +70,11 @@ func TestSentBackCountsVerdictsAndClashes(t *testing.T) {
 	if p := flowBetween(testLanes, flowAt(t, "2026-12-20T10:00:02Z"), at, half, nil); p.SentBack[0].Count != 1 {
 		t.Errorf("between the hops: %+v", p.SentBack)
 	}
-	if p := flowOf(defOfNoImplement(), FlowAll, at, moves, nil); len(p.SentBack) != 0 {
+	if p := flowOf(defOfNoImplement(), flowAll, at, moves, nil); len(p.SentBack) != 0 {
 		t.Errorf("no implement stage: %+v", p.SentBack)
 	}
 
-	text := flowText(flowOf(testLanes, FlowAll, at, moves, nil), false)
+	text := flowText(flowOf(testLanes, flowAll, at, moves, nil), false)
 	for _, line := range []string{
 		"- Sent back by the review's verdict: 4 times (T-1 most, 2).",
 		"- Sent back for a clash with merged work: 4 times (T-3 most, 1).",
@@ -122,7 +122,7 @@ func TestARouteCardsSendBackIsNoVerdict(t *testing.T) {
 			if got := stagesOf(item(t, f, "T-1")); got != "build review build review" {
 				t.Fatalf("stages %s", got)
 			}
-			if p := f.Flow(FlowAll); p.SentBack[0].Count != 0 {
+			if p := f.Flow(flowAll); p.SentBack[0].Count != 0 {
 				t.Errorf("counted as a verdict: %+v\nmoves: %+v", p.SentBack, f.readMoves())
 			}
 		})

@@ -164,7 +164,7 @@ func TestASecondSessionLeavesATaskOfSeveralPartsToTheLead(t *testing.T) {
 	waitFor(t, "the turn put back", func() bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		return slices.ContainsFunc(f.st.LeadQueue, func(x *LeadTurn) bool { return x.Main && !x.Running })
+		return slices.ContainsFunc(f.st.LeadQueue, func(x *leadTurn) bool { return x.Main && !x.Running })
 	})
 	long.Next()
 	waitFor(t, "T-2 sized", func() bool { return item(t, f, "T-2").Title == "Lead: sized beside" })

@@ -15,45 +15,45 @@ import (
 // plain words. The runner (scaling.go) carries them out; nothing else in
 // rig-roll starts or stops a copy.
 
-// ScaleInput is everything one pass of the loop looks at.
-type ScaleInput struct {
-	Now      time.Time
-	TeamCap  int           // most copies of the whole team, the Lead included; 0 means no cap
-	IdleWait time.Duration // how long a copy sits idle before it is stopped
-	Spend    float64       // today's spend
-	Limit    float64       // today's limit, with what the owner raised; 0 is none
-	SlowAt   int           // percent of Limit from which no copy above lowest starts
-	Roles    []ScaleRole   // in the team's order, the Lead included
+// scaleInput is everything one pass of the loop looks at.
+type scaleInput struct {
+	now      time.Time
+	teamCap  int           // most copies of the whole team, the Lead included; 0 means no cap
+	idleWait time.Duration // how long a copy sits idle before it is stopped
+	spend    float64       // today's spend
+	limit    float64       // today's limit, with what the owner raised; 0 is none
+	slowAt   int           // percent of Limit from which no copy above lowest starts
+	roles    []scaleRole   // in the team's order, the Lead included
 	// Off is scaling switched off for the team: every role stays at its
 	// lowest (or its pin); a copy that ends is still replaced.
-	Off bool
+	off bool
 }
 
-// ScaleRole is one role as the loop sees it.
-type ScaleRole struct {
+// scaleRole is one role as the loop sees it.
+type scaleRole struct {
 	Name, Label     string // builder, Builder
 	Lead            bool
 	Lowest, Highest int
-	Pin             *ScalePin
+	Pin             *scalePin
 	Waiting         int       // stages and messages waiting for a copy
 	OldestWait      time.Time // when the oldest of them began to wait
 	Running         int       // stages and turns a copy is working on
-	Copies          []ScaleCopy
+	Copies          []scaleCopy
 	Fails           int // start failures in a row
 	FailAt          time.Time
 	FailErr         string
 	LastDemand      time.Time // the last time something waited for the role
 }
 
-// ScalePin is a count set by hand.
-type ScalePin struct {
+// scalePin is a count set by hand.
+type scalePin struct {
 	N  int
 	By string // owner | lead
 	At time.Time
 }
 
-// ScaleCopy is one copy of a role.
-type ScaleCopy struct {
+// scaleCopy is one copy of a role.
+type scaleCopy struct {
 	Name, Label string // builder-2, Builder-2
 	N           int
 	Busy        bool // in a stage, in a turn, or with a question card of its own open
@@ -61,25 +61,25 @@ type ScaleCopy struct {
 	IdleSince   time.Time
 }
 
-// ScaleOutput is what one pass decided.
-type ScaleOutput struct {
-	Starts []ScaleStart
-	Stops  []ScaleStop
-	Holds  []ScaleHold
-	Unpins []ScaleUnpin
+// scaleOutput is what one pass decided.
+type scaleOutput struct {
+	starts []scaleStart
+	stops  []scaleStop
+	holds  []ScaleHold
+	unpins []scaleUnpin
 }
 
-// ScaleStart is a new copy of a role.
-type ScaleStart struct {
+// scaleStart is a new copy of a role.
+type scaleStart struct {
 	Role, Copy string
 	N          int
 	Reason     string
 }
 
-// ScaleStop is a copy to stop.
-type ScaleStop struct {
-	Role, Copy string
-	Reason     string
+// scaleStop is a copy to stop.
+type scaleStop struct {
+	role, copy string
+	reason     string
 }
 
 // ScaleHold is a role whose waiting work cannot get a new copy now.
@@ -91,9 +91,9 @@ type ScaleHold struct {
 	Short string `json:"short"` // for the Lead's team line
 }
 
-// ScaleUnpin is a pin by the Lead that ended by itself.
-type ScaleUnpin struct {
-	Role, Reason string
+// scaleUnpin is a pin by the Lead that ended by itself.
+type scaleUnpin struct {
+	role, reason string
 }
 
 // startBackoff is how long the loop waits before it starts a copy of a role
@@ -112,34 +112,34 @@ func startBackoff(fails int) time.Duration {
 
 // lowest is the fewest copies the loop keeps. With Scaling off that is at
 // least one, or a role with a lowest of 0 would never get to its tasks.
-func (r *ScaleRole) lowest(off bool) int {
+func (r *scaleRole) lowest(off bool) int {
 	if off {
 		return max(r.Lowest, 1)
 	}
 	return r.Lowest
 }
 
-// Scale is one pass of the loop.
-func Scale(in ScaleInput) ScaleOutput {
-	var out ScaleOutput
+// scale is one pass of the loop.
+func scale(in scaleInput) scaleOutput {
+	var out scaleOutput
 	type plan struct {
-		r      *ScaleRole
-		live   []ScaleCopy
+		r      *scaleRole
+		live   []scaleCopy
 		ended  map[int]bool // numbers of copies stopped because they ended
 		free   int
 		wanted int
-		pin    *ScalePin
+		pin    *scalePin
 	}
 	slowFrom := 0.0
-	if in.Limit > 0 {
-		slowFrom = in.Limit * float64(in.SlowAt) / 100
+	if in.limit > 0 {
+		slowFrom = in.limit * float64(in.slowAt) / 100
 	}
-	atLimit := in.Limit > 0 && in.Spend >= in.Limit
-	slow := in.Limit > 0 && in.SlowAt > 0 && in.Spend >= slowFrom
+	atLimit := in.limit > 0 && in.spend >= in.limit
+	slow := in.limit > 0 && in.slowAt > 0 && in.spend >= slowFrom
 	total := 0
 	var plans []*plan
-	for i := range in.Roles {
-		r := &in.Roles[i]
+	for i := range in.roles {
+		r := &in.roles[i]
 		if r.Lead {
 			total += len(r.Copies)
 			continue
@@ -150,14 +150,14 @@ func Scale(in ScaleInput) ScaleOutput {
 			if pin.At.After(last) {
 				last = pin.At
 			}
-			if r.Waiting == 0 && !in.Now.Before(last.Add(in.IdleWait)) {
-				out.Unpins = append(out.Unpins, ScaleUnpin{Role: r.Name,
-					Reason: fmt.Sprintf("%s is back to %s: the Lead's fixed number ended, as nothing waited for %s for %s.", r.Label, wordDecides, r.Label, idleWords(in.IdleWait))})
+			if r.Waiting == 0 && !in.now.Before(last.Add(in.idleWait)) {
+				out.unpins = append(out.unpins, scaleUnpin{role: r.Name,
+					reason: fmt.Sprintf("%s is back to %s: the Lead's fixed number ended, as nothing waited for %s for %s.", r.Label, wordDecides, r.Label, idleWords(in.idleWait))})
 				p.pin = nil
 			}
 		}
 		p.wanted = clampInt(r.Running+r.Waiting, r.Lowest, r.Highest)
-		if in.Off {
+		if in.off {
 			p.wanted = r.lowest(true)
 		}
 		if p.pin != nil {
@@ -166,7 +166,7 @@ func Scale(in ScaleInput) ScaleOutput {
 		for _, c := range r.Copies {
 			if c.Ended && !c.Busy {
 				p.ended[c.N] = true
-				out.Stops = append(out.Stops, ScaleStop{Role: r.Name, Copy: c.Name, Reason: fmt.Sprintf("Stopped %s: it ended unexpectedly.", c.Label)})
+				out.stops = append(out.stops, scaleStop{role: r.Name, copy: c.Name, reason: fmt.Sprintf("Stopped %s: it ended unexpectedly.", c.Label)})
 				continue
 			}
 			p.live = append(p.live, c)
@@ -194,9 +194,9 @@ func Scale(in ScaleInput) ScaleOutput {
 	for _, p := range order {
 		r := p.r
 		n := len(p.live)
-		lowest := r.lowest(in.Off)
+		lowest := r.lowest(in.off)
 		below := n < lowest && (p.pin == nil || n < p.pin.N)
-		need := !in.Off && r.Waiting > p.free && n < p.wanted
+		need := !in.off && r.Waiting > p.free && n < p.wanted
 		pinUp := p.pin != nil && n < p.pin.N
 		if !below && !need && !pinUp {
 			continue
@@ -229,39 +229,39 @@ func Scale(in ScaleInput) ScaleOutput {
 		hold := func(kind, log, wait, short, fixed string) {
 			switch {
 			case r.Waiting > p.free:
-				out.Holds = append(out.Holds, ScaleHold{Role: r.Name, Kind: kind, Log: fmt.Sprintf("Held %s: %s", label, log), Wait: fmt.Sprintf("Waiting for %s: %s", r.Label, wait), Short: short})
+				out.holds = append(out.holds, ScaleHold{Role: r.Name, Kind: kind, Log: fmt.Sprintf("Held %s: %s", label, log), Wait: fmt.Sprintf("Waiting for %s: %s", r.Label, wait), Short: short})
 			case pinUp:
-				out.Holds = append(out.Holds, ScaleHold{Role: r.Name, Kind: kind, Log: fmt.Sprintf("Held %s: %s", label, log),
+				out.holds = append(out.holds, ScaleHold{Role: r.Name, Kind: kind, Log: fmt.Sprintf("Held %s: %s", label, log),
 					Wait: fmt.Sprintf("%s is fixed at %d but only %d %s: %s", r.Label, p.pin.N, n, plural2(n, "runs", "run"), fixed), Short: short})
 			}
 		}
-		if back := startBackoff(r.Fails); back > 0 && in.Now.Before(r.FailAt.Add(back)) {
-			left := r.FailAt.Add(back).Sub(in.Now)
+		if back := startBackoff(r.Fails); back > 0 && in.now.Before(r.FailAt.Add(back)) {
+			left := r.FailAt.Add(back).Sub(in.now)
 			wait := fmt.Sprintf("it cannot start (%s). Fix it in Models; rig-roll tries again in %s.", strings.TrimSuffix(r.FailErr, "."), durWords(left))
 			hold("failing", fmt.Sprintf("%s cannot start: %s.", r.Label, strings.TrimSuffix(r.FailErr, ".")), wait, "it cannot start", wait)
 			continue
 		}
 		if !below {
 			switch {
-			case in.TeamCap > 0 && total >= in.TeamCap:
-				hold("cap", fmt.Sprintf("the team is at its cap of %d.", in.TeamCap),
-					fmt.Sprintf("the team is at its cap of %d copies. Raise it in Settings, Scaling, or it goes on when a copy is free.", in.TeamCap),
-					fmt.Sprintf("the team cap of %d", in.TeamCap),
-					fmt.Sprintf("the team is at its cap of %d copies. Raise the team cap in Settings, Scaling.", in.TeamCap))
+			case in.teamCap > 0 && total >= in.teamCap:
+				hold("cap", fmt.Sprintf("the team is at its cap of %d.", in.teamCap),
+					fmt.Sprintf("the team is at its cap of %d copies. Raise it in Settings, Scaling, or it goes on when a copy is free.", in.teamCap),
+					fmt.Sprintf("the team cap of %d", in.teamCap),
+					fmt.Sprintf("the team is at its cap of %d copies. Raise the team cap in Settings, Scaling.", in.teamCap))
 				continue
 			case atLimit:
 				wait := "today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend."
 				hold("limit", "today's spend limit is reached.", wait, "the daily spend limit", wait)
 				continue
 			case slow:
-				hold("slow", fmt.Sprintf("today's spend is %s of %s, past the slow-down point of %d%%.", Dollars(in.Spend), Dollars(in.Limit), in.SlowAt),
-					fmt.Sprintf("today's spend is %s of %s, so no extra copies start. Raise the limit in Settings, Spend.", Dollars(in.Spend), Dollars(in.Limit)),
+				hold("slow", fmt.Sprintf("today's spend is %s of %s, past the slow-down point of %d%%.", Dollars(in.spend), Dollars(in.limit), in.slowAt),
+					fmt.Sprintf("today's spend is %s of %s, so no extra copies start. Raise the limit in Settings, Spend.", Dollars(in.spend), Dollars(in.limit)),
 					"the daily limit is near",
-					fmt.Sprintf("today's spend is %s of %s, past the slow-down point, so no extra copies start. Raise the limit in Settings, Spend.", Dollars(in.Spend), Dollars(in.Limit)))
+					fmt.Sprintf("today's spend is %s of %s, past the slow-down point, so no extra copies start. Raise the limit in Settings, Spend.", Dollars(in.spend), Dollars(in.limit)))
 				continue
 			}
 		}
-		out.Starts = append(out.Starts, ScaleStart{Role: r.Name, Copy: fmt.Sprintf("%s-%d", r.Name, num), N: num, Reason: reason})
+		out.starts = append(out.starts, scaleStart{Role: r.Name, Copy: fmt.Sprintf("%s-%d", r.Name, num), N: num, Reason: reason})
 		total++
 	}
 
@@ -277,9 +277,9 @@ func Scale(in ScaleInput) ScaleOutput {
 		if p.pin != nil {
 			fixed = &p.pin.N
 		}
-		may := mayRun(fixed, in.Off, p.r.Lowest, p.r.Highest)
+		may := mayRun(fixed, in.off, p.r.Lowest, p.r.Highest)
 		past := len(p.live) - may
-		var idle []ScaleCopy
+		var idle []scaleCopy
 		for _, c := range p.live {
 			if !c.Busy {
 				idle = append(idle, c)
@@ -291,19 +291,19 @@ func Scale(in ScaleInput) ScaleOutput {
 			if stopped >= excess {
 				break
 			}
-			if stopped >= past && in.Now.Before(c.IdleSince.Add(in.IdleWait)) {
+			if stopped >= past && in.now.Before(c.IdleSince.Add(in.idleWait)) {
 				continue
 			}
-			reason := fmt.Sprintf("Stopped %s: idle for %s.", c.Label, idleWords(in.IdleWait))
+			reason := fmt.Sprintf("Stopped %s: idle for %s.", c.Label, idleWords(in.idleWait))
 			switch {
-			case in.Off && p.pin == nil:
+			case in.off && p.pin == nil:
 				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, may)
 			case p.pin != nil:
 				reason = fmt.Sprintf("Stopped %s: %s is fixed at %d.", c.Label, p.r.Label, may)
 			case stopped < past:
 				reason = fmt.Sprintf("Stopped %s: %d is %s's highest now.", c.Label, may, p.r.Label)
 			}
-			out.Stops = append(out.Stops, ScaleStop{Role: p.r.Name, Copy: c.Name, Reason: reason})
+			out.stops = append(out.stops, scaleStop{role: p.r.Name, copy: c.Name, reason: reason})
 			stopped++
 		}
 	}

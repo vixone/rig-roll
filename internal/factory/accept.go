@@ -18,16 +18,16 @@ import (
 
 // The marks of a criterion (Criterion.Mark).
 const (
-	MarkMet      = "met"
-	MarkNotMet   = "not met"
-	MarkUnproven = "could not verify"
+	markMet      = "met"
+	markNotMet   = "not met"
+	markUnproven = "could not verify"
 )
 
 // noMark is the reason on a criterion the judgement has no line for.
 const noMark = "No line says whether it is met."
 
-// SendBackLimit is how often the Lead may send one task back at the end.
-const SendBackLimit = 2
+// sendBackLimit is how often the Lead may send one task back at the end.
+const sendBackLimit = 2
 
 // markForms are the three criterion lines as a prompt asks for them.
 const markForms = "1: met – <why>\n2: not met – <why>\n3: could not verify – <why>"
@@ -50,7 +50,7 @@ var (
 func parseMarks(text string, cs []Criterion) (marked []Criterion, all bool) {
 	marked = make([]Criterion, len(cs))
 	for i, c := range cs {
-		marked[i] = Criterion{Text: c.Text, Mark: MarkUnproven, Why: noMark}
+		marked[i] = Criterion{Text: c.Text, Mark: markUnproven, Why: noMark}
 	}
 	for _, m := range markLine.FindAllStringSubmatch(strings.ReplaceAll(text, "\r\n", "\n"), -1) {
 		n, err := strconv.Atoi(m[1])
@@ -62,7 +62,7 @@ func parseMarks(text string, cs []Criterion) (marked []Criterion, all bool) {
 	}
 	all = len(marked) > 0
 	for _, c := range marked {
-		all = all && c.Mark == MarkMet
+		all = all && c.Mark == markMet
 	}
 	return marked, all
 }
@@ -127,7 +127,7 @@ func (f *Factory) reviewMet(it *Item) ([]Criterion, bool) {
 // the Lead itself worked (Solo): it has no one to send it back to. The
 // caller holds f.mu.
 func (f *Factory) backStages(it *Item) []*ofs.Stage {
-	if it.Run.SentBack >= SendBackLimit {
+	if it.Run.SentBack >= sendBackLimit {
 		return nil
 	}
 	var out []*ofs.Stage
@@ -205,7 +205,7 @@ func (f *Factory) acceptPrompt(it *Item) string {
 	stages := f.backStages(it)
 	if len(stages) == 0 {
 		why := f.noOneElse()
-		if it.Run.SentBack >= SendBackLimit {
+		if it.Run.SentBack >= sendBackLimit {
 			why = sentBackAlready(it.Run.SentBack)
 		}
 		b.WriteString("This task cannot be sent back: " + why + ". The merge card names each criterion that is not met.")
@@ -215,7 +215,7 @@ func (f *Factory) acceptPrompt(it *Item) string {
 	for _, s := range stages {
 		names = append(names, fmt.Sprintf("%s (%s)", s.Name, f.memberName(s.Worker)))
 	}
-	fmt.Fprintf(&b, "To send the task back for a criterion that is not met, end with this line instead: VERDICT: back <stage> – <criterion number>. The stages it can go back to: %s. Name the one that owns the criterion; your line's <why> goes to its member. A task goes back at most %s; this one went back %d so far.", strings.Join(names, ", "), times(SendBackLimit), it.Run.SentBack)
+	fmt.Fprintf(&b, "To send the task back for a criterion that is not met, end with this line instead: VERDICT: back <stage> – <criterion number>. The stages it can go back to: %s. Name the one that owns the criterion; your line's <why> goes to its member. A task goes back at most %s; this one went back %d so far.", strings.Join(names, ", "), times(sendBackLimit), it.Run.SentBack)
 	return b.String()
 }
 
@@ -230,7 +230,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 	if !ok || back != "" && (n < 1 || n > len(marks)) {
 		// It never blocks: the merge card says nothing was verified.
 		for i := range marks {
-			marks[i].Mark, marks[i].Why = MarkUnproven, f.named("The Lead's verdict could not be read.")
+			marks[i].Mark, marks[i].Why = markUnproven, f.named("The Lead's verdict could not be read.")
 		}
 		r.Criteria = marks
 		return false
@@ -240,11 +240,11 @@ func (f *Factory) accept(it *Item, reply string) bool {
 		return false
 	}
 	c := &marks[n-1]
-	if c.Mark != MarkNotMet {
-		if c.Mark == MarkMet || c.Why == "" || c.Why == noMark {
+	if c.Mark != markNotMet {
+		if c.Mark == markMet || c.Why == "" || c.Why == noMark {
 			c.Why = f.named("The Lead sent the task back for it.")
 		}
-		c.Mark = MarkNotMet
+		c.Mark = markNotMet
 	}
 	why := strings.TrimSuffix(c.Why, ".")
 	if why == "" {
@@ -259,7 +259,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 	if to == nil {
 		no := "the task has not been through that stage"
 		switch {
-		case r.SentBack >= SendBackLimit:
+		case r.SentBack >= sendBackLimit:
 			no = sentBackAlready(r.SentBack)
 		case len(f.backStages(it)) == 0:
 			no = f.noOneElse()
@@ -275,7 +275,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 	r.SentBack++
 	note := fmt.Sprintf("The Lead sent this back: criterion %d was not met: %s.", n, why)
 	for i, o := range marks {
-		if i != n-1 && o.Mark == MarkNotMet {
+		if i != n-1 && o.Mark == markNotMet {
 			note += fmt.Sprintf("\nCriterion %d was not met either: %s", i+1, o.Why)
 		}
 	}
@@ -291,7 +291,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 func metCount(cs []Criterion) (met int, judged bool) {
 	for _, c := range cs {
 		judged = judged || c.Mark != ""
-		if c.Mark == MarkMet {
+		if c.Mark == markMet {
 			met++
 		}
 	}
@@ -309,8 +309,8 @@ func criteriaEvidence(r *Run) []string {
 	for i, c := range r.Criteria {
 		name := fmt.Sprintf("%d (%s)", i+1, ClipRunes(c.Text, 140))
 		switch c.Mark {
-		case MarkMet:
-		case MarkNotMet:
+		case markMet:
+		case markNotMet:
 			missed = append(missed, name)
 		default:
 			open = append(open, name)

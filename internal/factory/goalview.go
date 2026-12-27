@@ -122,7 +122,7 @@ func (f *Factory) pieceState(goal *Item, p Piece, x *Item) string {
 		return pieceDropped
 	case x == nil:
 		return pieceWaiting
-	case x.Ended == EndOnGoal || f.needMet(x):
+	case x.Ended == endOnGoal || f.needMet(x):
 		return pieceDone
 	// A piece stopped with its goal only waits for Continue.
 	case f.openTrouble(goal.Goal, p) || x.Lane == LaneStopped && goal.Lane != LaneStopped || x.Lane == LaneDone || f.stuckOf(x):

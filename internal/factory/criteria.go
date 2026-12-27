@@ -107,8 +107,8 @@ func (f *Factory) checkCriteria(in criteriaArgs) (*Item, []string, error) {
 			next = append(next, c)
 		}
 	}
-	if n := len(next) - standing; n < 1 || n > MaxCriteria {
-		return nil, nil, fmt.Errorf("Give 1 to %d new criteria. The team's standing ones stay by themselves.", MaxCriteria)
+	if n := len(next) - standing; n < 1 || n > maxCriteria {
+		return nil, nil, fmt.Errorf("Give 1 to %d new criteria. The team's standing ones stay by themselves.", maxCriteria)
 	}
 	if slices.Equal(next, criteriaTexts(it.Run.Criteria)) {
 		return nil, nil, fmt.Errorf("%s has these criteria already, so nothing changed.", in.ID)

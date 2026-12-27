@@ -26,7 +26,7 @@ func (f *Factory) stageNaming(worker string) string {
 
 // removable says whether a seat may be removed now, and why not. Call with
 // f.mu held.
-func (f *Factory) removable(r *Role) error {
+func (f *Factory) removable(r *role) error {
 	label := f.memberName(r.Name)
 	if r.Name == f.def.Foreman {
 		return fmt.Errorf("%s leads the team and cannot be removed.", label)

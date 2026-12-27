@@ -2957,7 +2957,7 @@ Each point names its decision.
 - The extra `shell` (`x-rig-roll.extras`) adds Pi's `bash` for looking
   things up, fetching and running checks, started from the scratch folder
   `.rig-roll/lead-scratch` (made at start). Every Lead file has it, rig-roll's
-  own and the templates', except the Research team's; its one rule sentence (`ShellRule`, limits.go)
+  own and the templates', except the Research team's; its one rule sentence (`shellRule`, limits.go)
   keeps changes to the project's files in a task.
 - Every prompt states the worktree boundary: work only inside the worktree,
   read the project elsewhere if needed, and change nothing outside it.
@@ -3138,7 +3138,7 @@ A task's worktree and branch are told in 4.6. In code, `Item.Work` and
 or the project when it is not a git repository). Pi resumes a session by id only
 from the folder it was made in (with another it starts an empty session under
 the same id), so rig-roll records the folder of each member's session
-(`SessionState.Work`) and always restarts the member's Pi there.
+(`sessionState.Work`) and always restarts the member's Pi there.
 
 - The conflict fixer merges the target into the task's branch in the
   task's worktree, and the Builder resolves it there. The worktree is kept

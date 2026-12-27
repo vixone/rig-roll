@@ -44,7 +44,7 @@ func promptsOn(t *testing.T, log, prefix string) (out []sent, steered bool) {
 func handovers(list []sent) int {
 	n := 0
 	for _, p := range list {
-		if p.text == HandoverPrompt {
+		if p.text == handoverPrompt {
 			n++
 		}
 	}
@@ -123,7 +123,7 @@ func TestALeadTurnOverTheLimitStartsFreshInIdleTime(t *testing.T) {
 	}
 	mu.Unlock()
 	p, steered := promptsOn(t, log, "test-lead")
-	if steered || len(p) != 2 || !strings.Contains(p[0].text, "lead words") || p[1].text != HandoverPrompt {
+	if steered || len(p) != 2 || !strings.Contains(p[0].text, "lead words") || p[1].text != handoverPrompt {
 		t.Fatalf("prompts %+v (steered %v)", p, steered)
 	}
 	if q := leadQueue(f); len(q) != 0 {
@@ -179,7 +179,7 @@ func TestAMembersOwnChatStartsFreshInIdleTime(t *testing.T) {
 	}
 	mu.Unlock()
 	p, steered := promptsOn(t, log, "test-builder")
-	if steered || len(p) != 2 || p[1].text != HandoverPrompt {
+	if steered || len(p) != 2 || p[1].text != handoverPrompt {
 		t.Fatalf("prompts %+v", p)
 	}
 	quiet(t, log, "test-builder", 1)
@@ -279,7 +279,7 @@ func TestATurnDuringTheNoteRunsOnTheFreshSession(t *testing.T) {
 			return len(p) == 3
 		})
 		p, steered := promptsOn(t, log, line)
-		if steered || p[1].text != HandoverPrompt || !strings.Contains(p[2].text, "second") || p[2].sess != line+".1" {
+		if steered || p[1].text != handoverPrompt || !strings.Contains(p[2].text, "second") || p[2].sess != line+".1" {
 			t.Fatalf("%s prompts %+v (steered %v)", line, p, steered)
 		}
 		f.mu.Lock()
@@ -324,7 +324,7 @@ func TestNoIdleFreshStartOnceADrainBegan(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ := promptsOn(t, log, "test-lead")
-	if len(p) < 3 || p[1].text != HandoverPrompt || p[2].sess != "test-lead.1" {
+	if len(p) < 3 || p[1].text != handoverPrompt || p[2].sess != "test-lead.1" {
 		t.Fatalf("prompts %+v", p)
 	}
 }
@@ -371,7 +371,7 @@ func TestAFailedIdleNoteIsTriedBeforeTheNextTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ := promptsOn(t, log, "test-lead")
-	if len(p) < 4 || p[2].text != HandoverPrompt || !strings.Contains(p[3].text, "more words") || p[3].sess != "test-lead.1" {
+	if len(p) < 4 || p[2].text != handoverPrompt || !strings.Contains(p[3].text, "more words") || p[3].sess != "test-lead.1" {
 		t.Fatalf("prompts %+v", p)
 	}
 }
@@ -405,7 +405,7 @@ func TestNoHandoverAtStartUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ := promptsOn(t, log, "test-lead")
-	if len(p) < 5 || p[3].text != HandoverPrompt || p[3].sess != "test-lead" ||
+	if len(p) < 5 || p[3].text != handoverPrompt || p[3].sess != "test-lead" ||
 		!strings.Contains(p[4].text, "first after restart") || p[4].sess != "test-lead.1" {
 		t.Fatalf("prompts %+v", p)
 	}

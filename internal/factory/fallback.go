@@ -57,9 +57,9 @@ type FallbackPatch struct {
 	On       *bool   `json:"on"`
 }
 
-// LimitReading is what rig-roll last learned of a model's own usage limit.
+// limitReading is what rig-roll last learned of a model's own usage limit.
 // Only these numbers are kept, never the headers.
-type LimitReading struct {
+type limitReading struct {
 	Percent float64 `json:"percent"`           // 0-100
 	ResetAt string  `json:"resetAt,omitempty"` // RFC 3339; empty when not known
 	Seen    string  `json:"seen"`
@@ -182,7 +182,7 @@ type scopeUse struct {
 // readLimit turns one response's headers into the reading of the model's
 // own limit (nil when they name none) and the readings of other models'
 // scopes the response also reports, by scope.
-func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map[string]LimitReading) {
+func readLimit(h map[string]string, at time.Time) (own *limitReading, others map[string]limitReading) {
 	get := func(k string) string {
 		for key, v := range h {
 			if strings.EqualFold(key, k) {
@@ -191,8 +191,8 @@ func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map
 		}
 		return ""
 	}
-	reading := func(u scopeUse) LimitReading {
-		r := LimitReading{Percent: math.Round(u.Utilization*1000) / 10, Seen: at.UTC().Format(time.RFC3339), Scope: u.Scope}
+	reading := func(u scopeUse) limitReading {
+		r := limitReading{Percent: math.Round(u.Utilization*1000) / 10, Seen: at.UTC().Format(time.RFC3339), Scope: u.Scope}
 		if u.AtLimit && r.Percent < 100 {
 			r.Percent = 100
 		}
@@ -214,7 +214,7 @@ func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map
 			for id, u := range s.Others {
 				u.Scope = id
 				if others == nil {
-					others = map[string]LimitReading{}
+					others = map[string]limitReading{}
 				}
 				others[id] = reading(u)
 			}
@@ -257,7 +257,7 @@ func (f *Factory) LimitSeen(in LimitHeaders) string {
 	model := in.Provider + "/" + in.Model
 	f.mu.Lock()
 	if f.st.Limits == nil {
-		f.st.Limits = map[string]*LimitReading{}
+		f.st.Limits = map[string]*limitReading{}
 	}
 	changed := false
 	if own != nil {
@@ -306,9 +306,9 @@ func (f *Factory) limitHit(m *Member) {
 		}
 	}
 	if f.st.Limits == nil {
-		f.st.Limits = map[string]*LimitReading{}
+		f.st.Limits = map[string]*limitReading{}
 	}
-	nr := &LimitReading{Percent: 100, Seen: at.UTC().Format(time.RFC3339), ErrorOnly: true, ResetAt: at.Add(limitRetryWait).UTC().Format(time.RFC3339)}
+	nr := &limitReading{Percent: 100, Seen: at.UTC().Format(time.RFC3339), ErrorOnly: true, ResetAt: at.Add(limitRetryWait).UTC().Format(time.RFC3339)}
 	if rd != nil {
 		nr.Scope = rd.Scope
 	}

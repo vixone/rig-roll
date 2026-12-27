@@ -240,7 +240,7 @@ func TestTheLeadSendsAMissedCriterionBack(t *testing.T) {
 				t.Fatalf("result %q %v", res.Criteria, res.SentBack)
 			}
 			d := pending(it)
-			if len(d.Criteria) != 3 || d.Criteria[1].Text != "the readme names it" || d.Criteria[1].Mark != MarkMet {
+			if len(d.Criteria) != 3 || d.Criteria[1].Text != "the readme names it" || d.Criteria[1].Mark != markMet {
 				t.Fatalf("the card's criteria %+v", d.Criteria)
 			}
 		})
@@ -374,7 +374,7 @@ func TestMarksAreClearedByNewWorkOnly(t *testing.T) {
 	}
 	live.Run.Conflict = nil
 	live.Run.clearMarks()
-	if old[0].Mark != MarkMet || live.Run.Criteria[0].Mark != "" || marksOf(it) != "met|met|met" {
+	if old[0].Mark != markMet || live.Run.Criteria[0].Mark != "" || marksOf(it) != "met|met|met" {
 		t.Error("clearing the marks changed the slice a copy shares")
 	}
 	if len(criteriaEvidence(live.Run)) != 0 {
@@ -415,7 +415,7 @@ func TestResultsCountEverySendBack(t *testing.T) {
 	if b, _ := json.Marshal(Result{}); strings.Contains(string(b), "criteria") || strings.Contains(string(b), "sentBack") {
 		t.Errorf("an old result: %s", b)
 	}
-	d := f.failedCard(&Item{Branch: "x", Run: &Run{Base: "main", Criteria: []Criterion{{Text: "a", Mark: MarkMet}}}}, "no")
+	d := f.failedCard(&Item{Branch: "x", Run: &Run{Base: "main", Criteria: []Criterion{{Text: "a", Mark: markMet}}}}, "no")
 	if len(d.Criteria) != 1 {
 		t.Errorf("the card of a refused merge has no criteria: %+v", d)
 	}

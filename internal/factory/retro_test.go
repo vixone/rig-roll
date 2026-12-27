@@ -63,7 +63,7 @@ func promptsMarked(t *testing.T, log, mark string) []string {
 	return out
 }
 
-func retroState(f *Factory) Retro {
+func retroState(f *Factory) retro {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return *f.st.Retro
@@ -83,11 +83,11 @@ func retroCards(f *Factory) []*Decision {
 }
 
 // retroEntries waits for n entries of kind retro, newest first.
-func retroEntries(t *testing.T, f *Factory, n int) []LogEntry {
+func retroEntries(t *testing.T, f *Factory, n int) []logEntry {
 	t.Helper()
-	var es []LogEntry
+	var es []logEntry
 	waitFor(t, fmt.Sprintf("%d retro entries", n), func() bool {
-		p, err := f.LogSearch(LogQuery{Kind: "retro"})
+		p, err := f.logSearch(LogQuery{Kind: "retro"})
 		es = p.Entries
 		return err == nil && len(es) >= n
 	})
@@ -289,7 +289,7 @@ func TestTheRetroWaitsBehindEverythingElse(t *testing.T) {
 	}
 
 	g := &Factory{leadWait: map[string]chan leadResult{}}
-	g.st.LeadQueue = []*LeadTurn{{ID: "L-1", Kind: "retro", Cut: true}, {ID: "L-2", Kind: "route", Task: "T-1"}}
+	g.st.LeadQueue = []*leadTurn{{ID: "L-1", Kind: "retro", Cut: true}, {ID: "L-2", Kind: "route", Task: "T-1"}}
 	if n := g.nextLeadTurn(); n != nil {
 		t.Fatalf("took %s while a task's turn is on its way back", n.ID)
 	}
@@ -336,12 +336,12 @@ func TestWhatTheRetroIsGiven(t *testing.T) {
 	f.items["T-3"] = &Item{ID: "T-3", Kind: "conversation", Title: "Three", State: "open"}
 	f.items["C-1"] = &Item{ID: "C-1", Kind: "team", Decisions: []*Decision{{ID: "D-1", Kind: "retro", Answer: "yes", AnsweredAt: "2026-12-22T10:00:00Z", Result: "Builder runs 1 to 3 copies now."}}}
 	f.mu.Unlock()
-	if _, err := f.LogAdd("owner", LogIn{Kind: "decision", Title: retroNo + "run Builder on x/y", Why: "The owner's reason: too dear."}); err != nil {
+	if _, err := f.logAdd("owner", LogIn{Kind: "decision", Title: retroNo + "run Builder on x/y", Why: "The owner's reason: too dear."}); err != nil {
 		t.Fatal(err)
 	}
-	f.LogAdd("lead", LogIn{Kind: "decision", Title: "Unrelated", Why: "it says No to a retro proposal: nothing"})
-	r := Retro{N: 2, Prev: stamp(45), At: stamp(24), Last: []RetroProposal{{Shows: "Building waits.", Figure: "median time in Waiting, under 10 min", Card: "D-1",
-		Change: RetroChange{Type: "setting", Setting: "team_size", Role: "builder", Lowest: ptr(1), Highest: ptr(3)}}}}
+	f.logAdd("lead", LogIn{Kind: "decision", Title: "Unrelated", Why: "it says No to a retro proposal: nothing"})
+	r := retro{N: 2, Prev: stamp(45), At: stamp(24), Last: []retroProposal{{Shows: "Building waits.", Figure: "median time in Waiting, under 10 min", Card: "D-1",
+		Change: retroChange{Type: "setting", Setting: "team_size", Role: "builder", Lowest: ptr(1), Highest: ptr(3)}}}}
 	p := f.retroPrompt(r, at.Format(time.RFC3339), "")
 	now, rest, ok := strings.Cut(p, "## The same figures for the period before")
 	if !ok {
@@ -483,7 +483,7 @@ func TestTheOwnersNoIsRememberedWithItsReason(t *testing.T) {
 	if err := f.Answer(card.ID, "no", "One Builder is enough."); err != nil {
 		t.Fatal(err)
 	}
-	p, _ := f.LogSearch(LogQuery{Kind: "decision"})
+	p, _ := f.logSearch(LogQuery{Kind: "decision"})
 	if len(p.Entries) != 1 || p.Entries[0].Title != "No to a retro proposal: let Builder run 1 to 3 copies" || p.Entries[0].By != "owner" || !strings.Contains(p.Entries[0].Why, "The owner's reason: One Builder is enough.") {
 		t.Fatalf("log %+v", p.Entries)
 	}
@@ -507,7 +507,7 @@ func TestTheOwnersNoIsRememberedWithItsReason(t *testing.T) {
 // proposals and the period stay for the next retro.
 func TestAnUnreadableRetroMakesNoCard(t *testing.T) {
 	f, _, _ := retroRig(t, "I propose to be faster.")
-	last := []RetroProposal{{Shows: "x", Figure: "y", Change: RetroChange{Type: "setting", Setting: "check", Command: "true"}}}
+	last := []retroProposal{{Shows: "x", Figure: "y", Change: retroChange{Type: "setting", Setting: "check", Command: "true"}}}
 	f.mu.Lock()
 	f.st.Retro.Last, f.st.Retro.At = last, "2026-12-20T00:00:00Z"
 	f.mu.Unlock()
@@ -615,7 +615,7 @@ func TestTheLeadCannotAnswerARetroCardInAutoMode(t *testing.T) {
 	if !strings.Contains(list, "only the owner answers it") {
 		t.Errorf("task_list: %s", list)
 	}
-	if _, err := f.LogAdd("lead", LogIn{Kind: "retro", Title: "mine"}); err == nil {
+	if _, err := f.logAdd("lead", LogIn{Kind: "retro", Title: "mine"}); err == nil {
 		t.Error("the Lead wrote a retro entry")
 	}
 	if len(retroCards(f)) != 1 {

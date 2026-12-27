@@ -253,7 +253,7 @@ func folderModel(def *ofs.Factory, name string, list []ModelRef) string {
 // maker's line, and what counted before. A team from before has neither and
 // gets what it always did.
 func (o Options) seatStart(def *ofs.Factory, name string, creating bool, makerKey string, list func() []ModelRef) (model, line string) {
-	tier := extOf(def.Workers[name]).Tier
+	tier := extOf(def.Workers[name]).tier
 	today := o.DefaultModel
 	if t := o.TierModels[tier]; t != "" {
 		today = t

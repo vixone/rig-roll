@@ -105,8 +105,8 @@ func (f *Factory) removedSeats() []RemovedSeat {
 		if !worker && f.def.Workers[name] != nil {
 			continue // a removal that failed midway: the seat is in the team
 		}
-		s := RemovedSeat{Folder: e.Name(), Name: name, DisplayName: Title(name)}
-		var ms MemberState
+		s := RemovedSeat{Folder: e.Name(), Name: name, DisplayName: title(name)}
+		var ms memberState
 		if ok, err := store.ReadJSON(state, &ms); ok && err == nil && ms.DisplayName != "" {
 			s.DisplayName = ms.DisplayName
 		}
@@ -134,8 +134,8 @@ type seatFile struct{ from, to string }
 
 // checkRetired looks at everything a put back needs before anything moves:
 // the seat's state record and the moves to make, or in plain words why not.
-func (f *Factory) checkRetired(s RemovedSeat) (*MemberState, []seatFile, error) {
-	no := func(why string, a ...any) (*MemberState, []seatFile, error) {
+func (f *Factory) checkRetired(s RemovedSeat) (*memberState, []seatFile, error) {
+	no := func(why string, a ...any) (*memberState, []seatFile, error) {
 		return nil, nil, fmt.Errorf("%s cannot be put back: %s Nothing was moved.", s.DisplayName, fmt.Sprintf(why, a...))
 	}
 	workers := filepath.Join(DefDir(f.Project), "workers", s.Name)
@@ -150,7 +150,7 @@ func (f *Factory) checkRetired(s RemovedSeat) (*MemberState, []seatFile, error) 
 	if !isFile(filepath.Join(retired, "worker", "worker.md")) {
 		return no("worker/worker.md is missing from %s.", where)
 	}
-	var ms *MemberState
+	var ms *memberState
 	ok, err := store.ReadJSON(filepath.Join(retired, "state.json"), &ms)
 	switch {
 	case !ok && err == nil:

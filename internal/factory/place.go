@@ -181,7 +181,7 @@ func (f *Factory) limitCount() int {
 
 // mostOf is the most copies a role may run now (mayRun, scaledown.go);
 // copies still at work above it finish first. The caller holds f.mu.
-func (f *Factory) mostOf(r *Role) int {
+func (f *Factory) mostOf(r *role) int {
 	var fixed *int
 	if p := f.st.Pins[r.Name]; p != nil {
 		fixed = &p.N
@@ -193,7 +193,7 @@ func (f *Factory) mostOf(r *Role) int {
 // limit seats' last) with more than twice its most copies of tasks waiting
 // for it or at work on it, and that number; nil when there is none. The
 // caller holds f.mu.
-func (f *Factory) laterFull() (*Role, int) {
+func (f *Factory) laterFull() (*role, int) {
 	last := f.limitLast()
 	if !f.git || last < 0 {
 		return nil, 0
@@ -233,7 +233,7 @@ func (f *Factory) laterFull() (*Role, int) {
 // counted as begun: later is the later seat that is full, or nil when the
 // limit seats are; n is how many tasks count there. held is false when a
 // new task may start. The caller holds f.mu.
-func (f *Factory) newTaskHold(ahead int) (later *Role, n int, held bool) {
+func (f *Factory) newTaskHold(ahead int) (later *role, n int, held bool) {
 	if n := f.limitCount(); n+ahead >= f.slots() {
 		return nil, n, true
 	}

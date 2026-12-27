@@ -34,7 +34,7 @@ type Member struct {
 	N     int    // the copy's number
 	Kind  string // the worker's workerRole in the spec
 	Index int    // the role's place in the team
-	role  *Role
+	role  *role
 	aside bool // the Lead's second session (aside.go)
 	look  bool // with aside: the retro's look at junk code (retrolook.go)
 	// session is the session line the copy is on (a key of State.Sessions);
@@ -108,7 +108,7 @@ type Member struct {
 	cut bool
 	// piSess is the record of the session the Pi was started on, piID its
 	// id then (startfresh.go). Guarded by mu.
-	piSess *SessionState
+	piSess *sessionState
 	piID   string
 	// noting is set while the copy writes a handover note (freshLocked);
 	// idleNote while it starts fresh in idle time, so a rebuild waits.
@@ -163,12 +163,12 @@ type ContextUsage struct {
 	Percent float64 `json:"percent"`
 }
 
-// ErrEnded is returned when a member's Pi exits during a request.
-var ErrEnded = errors.New("this member's Pi ended")
+// errEnded is returned when a member's Pi exits during a request.
+var errEnded = errors.New("this member's Pi ended")
 
 var errClosed = errors.New("the factory is stopping")
 
-func (m *Member) state() *MemberState { return m.f.st.Members[m.Name] }
+func (m *Member) state() *memberState { return m.f.st.Members[m.Name] }
 
 // DisplayName is the name the owner gave the member, or its worker name.
 func (m *Member) DisplayName() string {
@@ -204,7 +204,7 @@ func (f *Factory) memberEnv(m *Member) []string {
 	}
 	if f.opt.TeamTools {
 		// The extension registers only the extra tools the spec asks for.
-		if ex := extOf(f.def.Workers[m.Name]).Extras; len(ex) > 0 {
+		if ex := extOf(f.def.Workers[m.Name]).extras; len(ex) > 0 {
 			env = append(env, "RIGROLL_EXTRAS="+strings.Join(ex, ","))
 		}
 	}
@@ -216,11 +216,11 @@ func (m *Member) displayName() string {
 	if ms := m.state(); ms != nil && ms.DisplayName != "" {
 		return ms.DisplayName
 	}
-	return Title(m.Name)
+	return title(m.Name)
 }
 
-// Title capitalises a worker name for display: "code-review" is "Code review".
-func Title(s string) string {
+// title capitalises a worker name for display: "code-review" is "Code review".
+func title(s string) string {
 	return ofs.DisplayName(s)
 }
 
@@ -320,7 +320,7 @@ func (m *Member) startWith(own bool) error {
 	sess := m.sess()
 	sessionID := sess.ID
 	var scratch string
-	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).Extras, "shell") {
+	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).extras, "shell") {
 		scratch = f.scratchOf(m)
 	}
 	f.mu.Unlock()
@@ -374,7 +374,7 @@ func (m *Member) startWith(own bool) error {
 	}
 	if m.aside {
 		skillArgs, webExt = []string{"--no-skills"}, ""
-		may := f.asideTools(extOf(f.def.Workers[m.Name]).Tools)
+		may := f.asideTools(extOf(f.def.Workers[m.Name]).tools)
 		if m.look {
 			// It reads the code and the log, and writes nothing.
 			may = slices.DeleteFunc(may, func(t string) bool { return t != "log_search" && !slices.Contains(ReadOnlyTools, t) })
@@ -383,22 +383,22 @@ func (m *Member) startWith(own bool) error {
 			}
 		}
 		args = append(args, "--tools", strings.Join(may, ","))
-	} else if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
+	} else if allow := extOf(f.def.Workers[m.Name]).tools; allow != nil {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
-			allow = append(append([]string(nil), allow...), TeamToolNames...)
+			allow = append(append([]string(nil), allow...), teamToolNames...)
 			allow = append(allow, f.junkTools()...)
 			if m.Name == f.def.Foreman {
-				allow = append(allow, LeadToolNames...)
+				allow = append(allow, leadToolNames...)
 				if f.def.Goals {
-					allow = append(allow, GoalToolNames...)
+					allow = append(allow, goalToolNames...)
 				}
 			}
 			if f.rebuilds(m) {
 				allow = append(allow, "hub_rebuild", "team_new")
 			}
-			for _, t := range extraToolNames(extOf(f.def.Workers[m.Name]).Extras) {
-				if contains(gone, t) || contains(WebToolNames, t) && webExt == "" {
+			for _, t := range extraToolNames(extOf(f.def.Workers[m.Name]).extras) {
+				if contains(gone, t) || contains(webToolNames, t) && webExt == "" {
 					continue // switched off or not installed: no names for tools no one registers
 				}
 				allow = append(allow, t)
@@ -789,7 +789,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		answered := m.runErr == ""
 		m.mu.Unlock()
 		if answered {
-			m.onPiSession(func(s *SessionState) { s.Called = time.Now() })
+			m.onPiSession(func(s *sessionState) { s.Called = time.Now() })
 		}
 		if m.wordsLeft(e, s.Aborted) {
 			return
@@ -866,7 +866,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			m.ownCompacted()
 		}
 		// The size is not known again until the next call.
-		m.onPiSession(func(s *SessionState) { s.Tokens = 0 })
+		m.onPiSession(func(s *sessionState) { s.Tokens = 0 })
 		m.mu.Lock()
 		m.ctx.Tokens, m.ctx.Percent = 0, 0
 		m.mu.Unlock()
@@ -1027,7 +1027,7 @@ func (m *Member) askWith(text, stage string) (reply string, aborted bool, err er
 // the context is too full, comes before the turn, never inside it. task is
 // the task the turn is for; replyTo the task its answer is shown in; stage
 // the task again when the turn works its stage, else "".
-func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, activity string) (reply string, aborted bool, err error) {
+func (m *Member) askTurn(text string, images []image, replyTo, task, stage, activity string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.releaseAsk()
 	stops := m.stopCount()
@@ -1059,7 +1059,7 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, acti
 // goes to does not have it: any fresh start has happened by now (asking.go).
 // stops is the count of stops the turn began with: stopped since, nothing
 // more of it is sent (earlystop.go).
-func (m *Member) askLocked(text string, images []Image, stage string, stops int) (reply string, aborted bool, err error) {
+func (m *Member) askLocked(text string, images []image, stage string, stops int) (reply string, aborted bool, err error) {
 	limitRetried := false
 	mids, refusals := 0, 0
 	request, pictures := requestOf(text), images
@@ -1086,12 +1086,12 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 		}
 		p := m.running()
 		if p == nil {
-			return "", false, ErrEnded
+			return "", false, errEnded
 		}
 		select {
 		case <-m.idleChan():
 		case <-p.Done():
-			return "", false, ErrEnded
+			return "", false, errEnded
 		case <-m.f.closed:
 			return "", false, errClosed
 		}
@@ -1159,7 +1159,7 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 		case <-p.Done():
 			// Mark it ended now, so the next ask starts a new Pi.
 			m.exited(p)
-			return "", false, ErrEnded
+			return "", false, errEnded
 		case <-m.f.closed:
 			return "", false, errClosed
 		}
@@ -1168,7 +1168,7 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 			// Its Pi ended in the turn: that also closes done, so the select
 			// above may see either first.
 			m.mu.Unlock()
-			return "", false, ErrEnded
+			return "", false, errEnded
 		}
 		said, failed, aborted := m.lastText, m.lastErr, m.aborted
 		midNote, kind, byLimit := m.midNote, m.midAsked, m.midByLimit
@@ -1203,7 +1203,7 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 			if e := m.signInFault(failed); e != nil {
 				return said, false, e
 			}
-			return said, false, fmt.Errorf("%s's model call%s failed: %s.", Title(m.Name), model, strings.TrimRight(failed, "."))
+			return said, false, fmt.Errorf("%s's model call%s failed: %s.", title(m.Name), model, strings.TrimRight(failed, "."))
 		}
 		if midNote && aborted {
 			m.noteStopped(kind)
@@ -1247,20 +1247,20 @@ func (m *Member) answerAbout() string {
 // belongs to.
 func (m *Member) say(text, replyTo string) error { return m.sayWith(text, replyTo, nil) }
 
-// Image is a picture sent to a member whose model takes images.
-type Image struct {
+// image is a picture sent to a member whose model takes images.
+type image struct {
 	Type     string `json:"type"`
 	Data     string `json:"data"`
 	MimeType string `json:"mimeType"`
 }
 
-func (m *Member) sayWith(text, replyTo string, images []Image) error {
+func (m *Member) sayWith(text, replyTo string, images []image) error {
 	return m.sayThen(text, replyTo, images, func() {})
 }
 
 // sayThen is sayWith that calls given once the words are with Pi, or will not
 // get there.
-func (m *Member) sayThen(text, replyTo string, images []Image, given func()) error {
+func (m *Member) sayThen(text, replyTo string, images []image, given func()) error {
 	locked := m.idleMu.TryLock()
 	if locked && !m.dueBeforeSay() {
 		defer given()
@@ -1294,7 +1294,7 @@ func (m *Member) sayThen(text, replyTo string, images []Image, given func()) err
 	return nil
 }
 
-func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) error {
+func (m *Member) sayLocked(text, replyTo string, images []image, stops int) error {
 	defer m.openTurn()()
 	toPiStep(m, "start", text)
 	if err := m.ensure(); err != nil {
@@ -1302,7 +1302,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image, stops int) erro
 	}
 	p := m.running()
 	if p == nil {
-		return ErrEnded
+		return errEnded
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -1499,7 +1499,7 @@ func (m *Member) useSession(id, work, why string) {
 func (f *Factory) putOnSession(m *Member, id, work string) bool {
 	s := f.st.Sessions[id]
 	if s == nil {
-		s = &SessionState{ID: id}
+		s = &sessionState{ID: id}
 		f.st.Sessions[id] = s
 	}
 	moved := false
@@ -1536,8 +1536,8 @@ func (f *Factory) putOnSession(m *Member, id, work string) bool {
 	return true
 }
 
-// HandoverPrompt asks a member for the note it starts its next session with.
-const HandoverPrompt = usage.HandoverOpening + ", which will not have this conversation. " +
+// handoverPrompt asks a member for the note it starts its next session with.
+const handoverPrompt = usage.HandoverOpening + ", which will not have this conversation. " +
 	"Write a handover note for yourself: what you are working on, what was decided and why, the files involved " +
 	"(name them, do not paste them), and what comes next. Keep it under 400 words. First save anything that should " +
 	"outlive this conversation with note_add, if you have that tool. Then reply with the handover note only."
@@ -1566,7 +1566,7 @@ func (m *Member) freshSaying(say string) error {
 		m.mu.Lock()
 		m.noting = true
 		m.mu.Unlock()
-		reply, aborted, err := m.askLocked(HandoverPrompt, nil, "", stops)
+		reply, aborted, err := m.askLocked(handoverPrompt, nil, "", stops)
 		m.mu.Lock()
 		m.noting = false
 		m.mu.Unlock()

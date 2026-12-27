@@ -34,7 +34,7 @@ type Need struct {
 // branch. Without git nothing is merged: there it is enough that its run
 // ended by itself. Call with f.mu held.
 func (f *Factory) needMet(x *Item) bool {
-	if x != nil && x.Ended == EndOnGoal {
+	if x != nil && x.Ended == endOnGoal {
 		return f.needMet(f.find(x.PartOf))
 	}
 	return x != nil && (x.Ended == EndMerged || x.Ended == EndListed || !f.git && x.Lane == LaneDone && x.Ended == "")
@@ -43,7 +43,7 @@ func (f *Factory) needMet(x *Item) bool {
 // needMetBy is needMet as task by sees it: a piece on its goal's branch
 // meets the needs of that goal and its other pieces.
 func (f *Factory) needMetBy(by, x *Item) bool {
-	return x != nil && x.Ended == EndOnGoal && (by.ID == x.PartOf || by.PartOf == x.PartOf) || f.needMet(x)
+	return x != nil && x.Ended == endOnGoal && (by.ID == x.PartOf || by.PartOf == x.PartOf) || f.needMet(x)
 }
 
 // waitsOn says whether a task needs id, or a piece that is on the branch of
@@ -51,7 +51,7 @@ func (f *Factory) needMetBy(by, x *Item) bool {
 func (f *Factory) waitsOn(it *Item, id string) bool {
 	return slices.ContainsFunc(it.Needs, func(n string) bool {
 		x := f.items[n]
-		return n == id || x != nil && x.Ended == EndOnGoal && x.PartOf == id
+		return n == id || x != nil && x.Ended == endOnGoal && x.PartOf == id
 	})
 }
 
@@ -73,7 +73,7 @@ func (f *Factory) needLost(id string) string {
 	switch {
 	case x == nil:
 		return "is gone"
-	case x.Ended == EndOnGoal:
+	case x.Ended == endOnGoal:
 		return f.needLost(x.PartOf)
 	case f.needMet(x) || x.Lane != LaneStopped && x.Lane != LaneDone:
 		return ""
@@ -99,7 +99,7 @@ func (f *Factory) needsOf(it *Item) []Need {
 	for _, id := range it.Needs {
 		x := f.find(id)
 		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMetBy(it, x), Lost: !stoppedGoal && f.needLost(id) != "",
-			OnGoal: x != nil && x.Ended == EndOnGoal && !f.needMet(x), Listed: x != nil && x.Ended == EndListed})
+			OnGoal: x != nil && x.Ended == endOnGoal && !f.needMet(x), Listed: x != nil && x.Ended == EndListed})
 	}
 	return out
 }

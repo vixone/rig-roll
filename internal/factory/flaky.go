@@ -37,16 +37,16 @@ type commandRun struct {
 	failed []string // the tests its whole output names as failed
 }
 
-// runCommand runs command once in dir, for at most CheckTimeout. ctx stops it
+// runCommand runs command once in dir, for at most checkTimeout. ctx stops it
 // earlier.
 func runCommand(ctx context.Context, dir, command string) commandRun {
-	ctx, cancel := context.WithTimeout(ctx, CheckTimeout)
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = dir
 	// The check's test run goes before the Builders' own runs for the
 	// machine's test places (internal/pirun/pitest/slots.go).
-	cmd.Env = append(os.Environ(), FirstEnv+"=1")
+	cmd.Env = append(os.Environ(), firstEnv+"=1")
 	// The check's own children (go test starts many) are stopped with it,
 	// and a child that keeps the output open cannot hold the check. A stop
 	// is an interrupt first, so that go test removes its work folder, and
@@ -68,7 +68,7 @@ func runCommand(ctx context.Context, dir, command string) commandRun {
 		r.ok = true
 	case ctx.Err() != nil:
 		r.code = -1
-		r.err = fmt.Sprintf("%s%s and was stopped.", tookTooLong, CheckTimeout)
+		r.err = fmt.Sprintf("%s%s and was stopped.", tookTooLong, checkTimeout)
 	case errors.As(err, &exit):
 		r.code, r.exited = exit.ExitCode(), true
 	default:

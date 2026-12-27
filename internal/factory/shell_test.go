@@ -56,7 +56,7 @@ func TestTheShellExtraGivesBash(t *testing.T) {
 }
 
 // Each of the three Lead files asks for shell, so each Lead's prompt names
-// the shell, its scratch folder and the one rule sentence (ShellRule), and
+// the shell, its scratch folder and the one rule sentence (shellRule), and
 // keeps "another member of the team makes the changes". The Builder's
 // prompt has none of it.
 func TestEveryLeadIsToldWhatItsShellIsFor(t *testing.T) {
@@ -79,7 +79,7 @@ func TestEveryLeadIsToldWhatItsShellIsFor(t *testing.T) {
 			pl, pb := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
 			f.mu.Unlock()
 			scratch := filepath.Join(dir, ".rig-roll", "lead-scratch")
-			rule := fmt.Sprintf(ShellRule, scratch)
+			rule := fmt.Sprintf(shellRule, scratch)
 			for _, w := range []string{rule, "bash", scratch, "another member of the team makes the changes"} {
 				if !strings.Contains(pl, w) {
 					t.Errorf("the Lead's prompt lacks %q:\n%s", w, pl)
@@ -98,11 +98,11 @@ func TestEveryLeadIsToldWhatItsShellIsFor(t *testing.T) {
 // The rule keeps changes to a task, and takes the scratch folder.
 func TestTheShellRuleKeepsChangesToATask(t *testing.T) {
 	for _, w := range []string{"never into a checkout or a worktree", "commits, merges and pushes go through a task"} {
-		if !strings.Contains(ShellRule, w) {
+		if !strings.Contains(shellRule, w) {
 			t.Errorf("ShellRule lacks %q", w)
 		}
 	}
-	if strings.Count(ShellRule, "%") != 1 {
+	if strings.Count(shellRule, "%") != 1 {
 		t.Error("ShellRule takes exactly the scratch folder")
 	}
 }

@@ -40,7 +40,7 @@ func TestAnUpdateGivesToolsAtTheNextStartAndCutsNoWork(t *testing.T) {
 	if !strings.Contains(pre, "+   extras: [browser, checks, git]") || !strings.Contains(pre, "Builder gets") {
 		t.Fatalf("preview:\n%s", pre)
 	}
-	if extOf(f.Def().Workers["builder"]).Extras != nil {
+	if extOf(f.Def().Workers["builder"]).extras != nil {
 		t.Fatal("the preview changed the definition")
 	}
 
@@ -54,7 +54,7 @@ func TestAnUpdateGivesToolsAtTheNextStartAndCutsNoWork(t *testing.T) {
 		}
 	}
 	w := f.Def().Workers["builder"]
-	if got := extOf(w).Extras; strings.Join(got, ",") != "browser,checks,git" {
+	if got := extOf(w).extras; strings.Join(got, ",") != "browser,checks,git" {
 		t.Errorf("extras = %v", got)
 	}
 	if w.Lowest != 1 || w.Highest != 2 {
@@ -82,7 +82,7 @@ func TestAnUpdateGivesToolsAtTheNextStartAndCutsNoWork(t *testing.T) {
 	if !strings.Contains(undo, "workers/builder/worker.md") {
 		t.Errorf("undo: %s", undo)
 	}
-	if extOf(f.Def().Workers["builder"]).Extras != nil {
+	if extOf(f.Def().Workers["builder"]).extras != nil {
 		t.Error("undo did not take the extras away")
 	}
 	if _, err := f.DefinitionUndo(); err == nil || !strings.Contains(err.Error(), "no update to undo") {
@@ -104,7 +104,7 @@ func TestABrokenSourceFolderChangesNothing(t *testing.T) {
 	if string(after) != string(before) {
 		t.Error("the live file changed")
 	}
-	if _, err := os.Stat(DefBackups(dir)); !os.IsNotExist(err) {
+	if _, err := os.Stat(defBackups(dir)); !os.IsNotExist(err) {
 		t.Error("a backup was made")
 	}
 	if _, _, err := f.DefinitionPreview("nowhere", false); err == nil || !strings.Contains(err.Error(), "no factory.yaml") {

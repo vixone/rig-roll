@@ -113,8 +113,8 @@ func TestAtTheCapNoNewTurnStartsAndTheOwnersYesGoesOn(t *testing.T) {
 	}
 	// The Lead's turns about the goal wait too; the owner's words do not.
 	r.f.mu.Lock()
-	trouble := r.f.heldTurn(&LeadTurn{Task: "T-2", Kind: "trouble"})
-	owner := r.f.heldTurn(&LeadTurn{Task: "T-1", Kind: "owner", Owner: true})
+	trouble := r.f.heldTurn(&leadTurn{Task: "T-2", Kind: "trouble"})
+	owner := r.f.heldTurn(&leadTurn{Task: "T-1", Kind: "owner", Owner: true})
 	r.f.mu.Unlock()
 	if !trouble || owner {
 		t.Fatal("Lead turns held:", trouble, owner)

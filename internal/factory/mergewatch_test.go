@@ -65,10 +65,10 @@ func (r *mergeRig) every(from, to time.Duration) {
 	}
 }
 
-func (r *mergeRig) stuck(id string) []*LeadTurn {
+func (r *mergeRig) stuck(id string) []*leadTurn {
 	r.f.mu.Lock()
 	defer r.f.mu.Unlock()
-	var out []*LeadTurn
+	var out []*leadTurn
 	for _, x := range r.f.st.LeadQueue {
 		if x.Kind == "stuck" && x.Task == id {
 			out = append(out, x)

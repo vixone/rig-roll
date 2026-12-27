@@ -11,7 +11,7 @@ func TestOldMovesCountForTheTeamsOwnLanes(t *testing.T) {
 		mv("2026-12-20T02:00:00Z", "T-1", "building", "reviewing"), mv("2026-12-20T03:00:00Z", "T-1", "reviewing", "building"),
 		mv("2026-12-20T04:00:00Z", "T-1", "building", "fix"), // the upgrade's own line is no move
 		mv("2026-12-20T05:00:00Z", "T-1", "fix", "done")})
-	p := flowOf(lanes, FlowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, nil)
+	p := flowOf(lanes, flowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, nil)
 	if r := laneRow(t, p, "fix"); r.Stays != 2 || r.Total != 3*3600 || r.Name != "Fix" {
 		t.Errorf("%+v", r)
 	}

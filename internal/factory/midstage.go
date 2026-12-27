@@ -34,8 +34,8 @@ const midStageMost = 4
 // that reaches a member in a turn. It holds nothing JSON writes otherwise.
 const midStageMark = "rig-roll: stop here, after this step."
 
-// MidStagePrompt asks for the handover note in the middle of a turn.
-const MidStagePrompt = midStageMark + " Stop the work here, in the middle of it: start nothing new and do not write your final answer or the stage's hand-over. " +
+// midStagePrompt asks for the handover note in the middle of a turn.
+const midStagePrompt = midStageMark + " Stop the work here, in the middle of it: start nothing new and do not write your final answer or the stage's hand-over. " +
 	"The work goes on at once in a fresh session, which will not have this conversation but will have the request again. " +
 	"Commit what is worth keeping if you may commit. Then write a handover note for yourself: what the request asks, what is done and checked, " +
 	"what you found that was not obvious, the files involved (name them, do not paste them), and what comes next, step by step. " +
@@ -64,7 +64,7 @@ func requestOf(text string) string {
 // that was asked to start fresh or compact, is stopped there.
 func (m *Member) contextNow(tokens int, going bool) {
 	f := m.f
-	m.onPiSession(func(s *SessionState) { s.Tokens, s.Called = tokens, time.Now() })
+	m.onPiSession(func(s *sessionState) { s.Tokens, s.Called = tokens, time.Now() })
 	w := m.wanted()
 	f.mu.Lock()
 	at := m.state().handoverAt()
@@ -113,7 +113,7 @@ func steerNote(p *pirun.Proc, kind string) {
 	if p == nil || kind == "" {
 		return
 	}
-	prompt := MidStagePrompt
+	prompt := midStagePrompt
 	if kind == "compact" {
 		prompt = midCompactPrompt
 	}
@@ -217,7 +217,7 @@ func (m *Member) owedNothing() {
 // sayTurn follows a turn the owner's words began, which nothing else waits
 // for: stopped as asked in its middle, it goes on as any other. It holds
 // askMu from sayLocked.
-func (m *Member) sayTurn(p *pirun.Proc, done chan struct{}, text string, images []Image, stops int) {
+func (m *Member) sayTurn(p *pirun.Proc, done chan struct{}, text string, images []image, stops int) {
 	f := m.f
 	defer func() {
 		m.mu.Lock()

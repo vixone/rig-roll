@@ -112,7 +112,7 @@ func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), erro
 // it was, with a line saying why, and the error is returned for the page.
 // Call with f.mu held.
 func (f *Factory) foldDone(it *Item, d *Decision, err error) error {
-	nearName, intoName := Title(d.From), Title(d.Into)
+	nearName, intoName := title(d.From), title(d.Into)
 	if err != nil {
 		d.Used = false
 		f.st.Folds[d.From] = "asked"
@@ -143,7 +143,7 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	r := f.role(name)
 	if r == nil {
 		f.mu.Unlock()
-		return "", fmt.Errorf("%s is not in the team any more", Title(name))
+		return "", fmt.Errorf("%s is not in the team any more", title(name))
 	}
 	stop := append([]*Member(nil), r.copies...)
 	if r.parked != nil {
@@ -279,7 +279,7 @@ func (f *Factory) joinNotes(near, into string) error {
 			n = k + 1
 		}
 	}
-	mark := "(from " + Title(near) + ") "
+	mark := "(from " + title(near) + ") "
 	for _, x := range from {
 		if have[note{mark + x.Text, x.At}] {
 			continue

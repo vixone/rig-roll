@@ -36,7 +36,7 @@ func TestEachMemberKeepsItsOwnFreshStart(t *testing.T) {
 	freshAt(t, f, "lead", 0)
 	want := func() {
 		t.Helper()
-		if n := freshNumbers(f); n["builder"] != 1000 || n["lead"] != 0 || n["analyst"] != DefaultHandoverAt {
+		if n := freshNumbers(f); n["builder"] != 1000 || n["lead"] != 0 || n["analyst"] != defaultHandoverAt {
 			t.Fatalf("numbers: %v", n)
 		}
 		f.mu.Lock()
@@ -65,7 +65,7 @@ func TestEachMemberKeepsItsOwnFreshStart(t *testing.T) {
 // A team from before had one number: every member takes it over, and a
 // member added later starts with the default.
 func TestTheTeamsNumberIsCarriedOverToItsMembers(t *testing.T) {
-	for _, old := range []int{0, 90000, DefaultHandoverAt} {
+	for _, old := range []int{0, 90000, defaultHandoverAt} {
 		dir := project(t, linear, "analyst:spec", "builder:implement")
 		pitest.Use(t)
 		f := open(t, dir)
@@ -95,7 +95,7 @@ func TestTheTeamsNumberIsCarriedOverToItsMembers(t *testing.T) {
 		os.MkdirAll(filepath.Join(DefDir(dir), "workers", "tester"), 0o755)
 		os.WriteFile(filepath.Join(DefDir(dir), "workers", "tester", "worker.md"), []byte("---\nworkerRole: review\n---\n## Role\n\nYou test.\n"), 0o644)
 		f = open(t, dir)
-		if n := freshNumbers(f); n["tester"] != DefaultHandoverAt || n["builder"] != old {
+		if n := freshNumbers(f); n["tester"] != defaultHandoverAt || n["builder"] != old {
 			t.Fatalf("team %d: %v", old, n)
 		}
 		f.Close()
@@ -133,7 +133,7 @@ func TestEachMemberStartsFreshAtItsOwnNumberBeforeAStage(t *testing.T) {
 	freshAt(t, f, "builder", 200000)
 	f.mu.Lock()
 	for _, line := range []string{"test-analyst-T-1", taskLine} {
-		f.st.Sessions[line] = &SessionState{ID: line, Tokens: 90000} // 90% and 45%
+		f.st.Sessions[line] = &sessionState{ID: line, Tokens: 90000} // 90% and 45%
 	}
 	f.saveState()
 	f.mu.Unlock()

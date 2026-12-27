@@ -65,7 +65,7 @@ func Needs(project string, state []byte) (TeamNeeds, error) {
 		return n, err
 	}
 	for _, w := range def.Workers {
-		for _, x := range extOf(w).Extras {
+		for _, x := range extOf(w).extras {
 			if e, ok := offered.Get(x); ok {
 				n.Packages = append(n.Packages, e.Title+" ("+e.Name+")")
 			}

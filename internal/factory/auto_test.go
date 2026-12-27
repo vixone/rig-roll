@@ -105,8 +105,8 @@ func TestAutoModeAnswersTheVisitLimitTwiceThenAsks(t *testing.T) {
 			n++
 		}
 	}
-	if n != AutoLimit {
-		t.Fatalf("%d auto answers, want %d", n, AutoLimit)
+	if n != autoLimit {
+		t.Fatalf("%d auto answers, want %d", n, autoLimit)
 	}
 }
 

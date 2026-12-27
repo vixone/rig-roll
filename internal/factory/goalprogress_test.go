@@ -29,7 +29,7 @@ func behindOne(n int) [][]int {
 	return needs
 }
 
-func (f *Factory) stillTurns() (out []LeadTurn) {
+func (f *Factory) stillTurns() (out []leadTurn) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, t := range f.st.LeadQueue {
@@ -62,7 +62,7 @@ func atPiece(f *Factory, copyName, id string) {
 	f.busy[copyName] = id
 }
 
-func pieceBuilt(x *Item) { x.State, x.Ended = "done", EndOnGoal }
+func pieceBuilt(x *Item) { x.State, x.Ended = "done", endOnGoal }
 
 func TestAHandedGoalSaysHowFarItIs(t *testing.T) {
 	f, goal, pieces := farGoal(t, nil, nil, nil, nil, []int{3}, []int{3})

@@ -28,9 +28,9 @@ type Kept struct {
 
 const keptPrefix = "Kept in the Backlog: "
 
-// ListedTask is a task as the Lead was asked about it: one that moved, or
+// listedTask is a task as the Lead was asked about it: one that moved, or
 // that the owner edited, since then is not touched by the answer.
-type ListedTask struct {
+type listedTask struct {
 	ID    string `json:"id"`
 	Gen   int    `json:"gen"`
 	Edits int    `json:"edits"`
@@ -74,7 +74,7 @@ func (f *Factory) backlogAsk() {
 		f.mu.Unlock()
 		return
 	}
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Kind: "backlog", At: now()})
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Kind: "backlog", At: now()})
 	f.saveState()
 	f.mu.Unlock()
 	f.changed()
@@ -83,7 +83,7 @@ func (f *Factory) backlogAsk() {
 
 // leadTurnOf is the first turn of a kind in the Lead's queue, or nil. Call
 // with f.mu held.
-func (f *Factory) leadTurnOf(kind string) *LeadTurn {
+func (f *Factory) leadTurnOf(kind string) *leadTurn {
 	for _, t := range f.st.LeadQueue {
 		if t.Kind == kind {
 			return t
@@ -95,7 +95,7 @@ func (f *Factory) leadTurnOf(kind string) *LeadTurn {
 // backlogTake writes the turn's prompt as the Lead takes it, from the
 // Backlog as it is then, and says false when it is not due any more. Call
 // with f.mu held.
-func (f *Factory) backlogTake(t *LeadTurn) bool {
+func (f *Factory) backlogTake(t *leadTurn) bool {
 	due := f.backlogDue()
 	if len(due) == 0 {
 		return false
@@ -103,7 +103,7 @@ func (f *Factory) backlogTake(t *LeadTurn) bool {
 	t.Prompt = "Auto mode is on, nothing waits to start, and the team has room for a new task. These tasks are in the Backlog and you have not judged them yet. Decide each one now. Work that is agreed, or that you can decide for the owner, starts; only an idea that still needs a decision stays. rig-roll carries your lines out, so do not move, stop or file tasks yourself in this turn.\n\n" + f.judgeAsk(due)
 	t.Listed = nil
 	for _, it := range due {
-		t.Listed = append(t.Listed, ListedTask{ID: it.ID, Gen: it.Gen, Edits: len(it.Edits)})
+		t.Listed = append(t.Listed, listedTask{ID: it.ID, Gen: it.Gen, Edits: len(it.Edits)})
 	}
 	return true
 }
@@ -111,7 +111,7 @@ func (f *Factory) backlogTake(t *LeadTurn) bool {
 // backlogEnded carries out the Lead's answer and gives back what tells the
 // owner. A turn that failed or was stopped judged nothing. Call with f.mu
 // held, the turn out of the queue.
-func (f *Factory) backlogEnded(t *LeadTurn, res leadResult) func() {
+func (f *Factory) backlogEnded(t *leadTurn, res leadResult) func() {
 	kind, text := "note", ""
 	why := noAnswer(res)
 	switch {
@@ -251,7 +251,7 @@ func parseJudgements(reply string) map[string]judgement {
 // few words what was started, what was closed and what stayed and why; ""
 // when none of them was still as listed. Call with f.mu held; the caller
 // saves the state.
-func (f *Factory) judge(listed []ListedTask, reply string) string {
+func (f *Factory) judge(listed []listedTask, reply string) string {
 	answers := parseJudgements(reply)
 	var started, closed, stayed, refused []string
 	at := staleNow().UTC().Format(time.RFC3339) // one time, so they come back together

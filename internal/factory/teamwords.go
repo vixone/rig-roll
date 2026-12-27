@@ -269,7 +269,7 @@ func (f *Factory) TakeTeamWord(task, theirs, text string, gave bool, w TeamWord)
 		it.Blocks = append(it.Blocks, Block{Who: "link", Text: text, At: now(), Team: &w})
 		f.saveItem(it)
 	}
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Task: task, Kind: "team", TeamKey: w.Key,
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Task: task, Kind: "team", TeamKey: w.Key,
 		Prompt: teamFrame(w.From, theirs, task, text, gave), At: now()})
 	f.remember(w.Key, task) // saves the state
 	f.leadChanged(task)
@@ -288,7 +288,7 @@ func (f *Factory) SteerTeamWords() {
 	defer f.steerMu.Unlock()
 	for {
 		f.mu.Lock()
-		var run, t *LeadTurn
+		var run, t *leadTurn
 		for _, x := range f.st.LeadQueue {
 			if x.Running && !x.Aside {
 				run = x
@@ -348,7 +348,7 @@ func (m *Member) teamSteered(content []byte) bool {
 	f := m.f
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var read []*LeadTurn
+	var read []*leadTurn
 	for _, t := range f.st.LeadQueue {
 		if t.Kind == "team" && !t.Running && t.into != "" && bytes.Contains(content, []byte(teamMark+t.TeamKey+")")) {
 			read = append(read, t)

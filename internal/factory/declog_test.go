@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-func logAdd(t *testing.T, f *Factory, kind, title string) LogEntry {
+func logAdd(t *testing.T, f *Factory, kind, title string) logEntry {
 	t.Helper()
-	e, err := f.LogAdd("lead", LogIn{Kind: kind, Title: title})
+	e, err := f.logAdd("lead", LogIn{Kind: kind, Title: title})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +23,7 @@ func TestAnEntryOutlivesAClosedTeam(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := f.LogAdd("lead", LogIn{Kind: "Decision", Title: "  The log is a file  ", Why: "a person reads it", Task: "t-96"})
+	e, err := f.logAdd("lead", LogIn{Kind: "Decision", Title: "  The log is a file  ", Why: "a person reads it", Task: "t-96"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestAnEntryOutlivesAClosedTeam(t *testing.T) {
 	}
 	f.Close()
 	g := open(t, dir)
-	p, err := g.LogSearch(LogQuery{})
+	p, err := g.logSearch(LogQuery{})
 	if err != nil || len(p.Entries) != 1 || p.Entries[0].ID != "E-1" || p.Entries[0].Why != "a person reads it" {
 		t.Fatalf("after reopening: %+v %v", p, err)
 	}
@@ -49,7 +49,7 @@ func TestTwoAddsAtOnceBothLand(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			e, err := f.LogAdd("lead", LogIn{Kind: "finding", Title: fmt.Sprintf("finding %d", i)})
+			e, err := f.logAdd("lead", LogIn{Kind: "finding", Title: fmt.Sprintf("finding %d", i)})
 			if err != nil {
 				t.Error(err)
 			}
@@ -64,7 +64,7 @@ func TestTwoAddsAtOnceBothLand(t *testing.T) {
 		}
 		seen[id] = true
 	}
-	p, _ := f.LogSearch(LogQuery{})
+	p, _ := f.logSearch(LogQuery{})
 	if p.All != 20 || len(p.Entries) != 20 {
 		t.Fatalf("in the log: %d", p.All)
 	}
@@ -73,18 +73,18 @@ func TestTwoAddsAtOnceBothLand(t *testing.T) {
 func TestALaterEntryReplacesAnEarlierOne(t *testing.T) {
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
 	old := logAdd(t, f, "decision", "Ids are D-n")
-	if _, err := f.LogAdd("lead", LogIn{Kind: "decision", Title: "x", Replaces: "E-9"}); err == nil || !strings.Contains(err.Error(), "no entry E-9") {
+	if _, err := f.logAdd("lead", LogIn{Kind: "decision", Title: "x", Replaces: "E-9"}); err == nil || !strings.Contains(err.Error(), "no entry E-9") {
 		t.Fatalf("a missing entry: %v", err)
 	}
-	nw, err := f.LogAdd("lead", LogIn{Kind: "decision", Title: "Ids are E-n", Replaces: "e-1"})
+	nw, err := f.logAdd("lead", LogIn{Kind: "decision", Title: "Ids are E-n", Replaces: "e-1"})
 	if err != nil || nw.Replaces != "E-1" {
 		t.Fatalf("%+v %v", nw, err)
 	}
-	p, _ := f.LogSearch(LogQuery{ID: old.ID})
+	p, _ := f.logSearch(LogQuery{ID: old.ID})
 	if len(p.Entries) != 1 || p.Entries[0].ReplacedBy != nw.ID {
 		t.Fatalf("the old one: %+v", p.Entries)
 	}
-	if _, err := f.LogAdd("lead", LogIn{Kind: "decision", Title: "y", Replaces: "E-1"}); err == nil || !strings.Contains(err.Error(), "already replaced by E-2") {
+	if _, err := f.logAdd("lead", LogIn{Kind: "decision", Title: "y", Replaces: "E-1"}); err == nil || !strings.Contains(err.Error(), "already replaced by E-2") {
 		t.Fatalf("a replaced one again: %v", err)
 	}
 	out, _ := f.LogSearchTool(LogQuery{ID: "E-1"})
@@ -100,7 +100,7 @@ func TestALaterEntryReplacesAnEarlierOne(t *testing.T) {
 	if out, _ := f.LogSearchTool(LogQuery{Words: "ids are"}); out != fromFile || !strings.Contains(out, "Ids are E-n") || strings.Contains(out, "Ids are D-n") {
 		t.Fatalf("the tool: %s\nthe file: %s", out, fromFile)
 	}
-	if p, _ := f.LogSearch(LogQuery{Words: "ids are"}); p.Total != 2 {
+	if p, _ := f.logSearch(LogQuery{Words: "ids are"}); p.Total != 2 {
 		t.Fatalf("all entries: %d", p.Total)
 	}
 	// The earlier line is never edited.
@@ -123,7 +123,7 @@ func TestAnAddIsCheckedInPlainWords(t *testing.T) {
 		{LogIn{Kind: "decision", Title: "x", Why: strings.Repeat("x", 4001)}, "keep it to 4000"},
 		{LogIn{Kind: "decision", Title: "x", Task: "the big one"}, "such as T-12"},
 	} {
-		if _, err := f.LogAdd("lead", c.in); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := f.logAdd("lead", c.in); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: %v", c.in, err)
 		}
 	}
@@ -139,7 +139,7 @@ func TestAnEmptyLogAndACutLastLine(t *testing.T) {
 	fh, _ := os.OpenFile(f.logPath(), os.O_APPEND|os.O_WRONLY, 0)
 	fh.WriteString("not json\n{\"id\":\"E-2\",\"kind\":\"deci")
 	fh.Close()
-	p, err := f.LogSearch(LogQuery{})
+	p, err := f.logSearch(LogQuery{})
 	if err != nil || p.All != 1 {
 		t.Fatalf("read: %+v %v", p, err)
 	}
@@ -147,7 +147,7 @@ func TestAnEmptyLogAndACutLastLine(t *testing.T) {
 	if e.ID != "E-2" {
 		t.Fatalf("id: %s", e.ID)
 	}
-	p, _ = f.LogSearch(LogQuery{})
+	p, _ = f.logSearch(LogQuery{})
 	if p.All != 2 || p.Entries[0].Title != "after the cut" {
 		t.Fatalf("after: %+v", p)
 	}
@@ -160,11 +160,11 @@ func TestASearchByWordsIsNewestFirst(t *testing.T) {
 		if i%100 == 0 {
 			title += " about Scaling"
 		}
-		if _, err := f.LogAdd("lead", LogIn{Kind: "finding", Title: title, Why: "w"}); err != nil {
+		if _, err := f.logAdd("lead", LogIn{Kind: "finding", Title: title, Why: "w"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	p, err := f.LogSearch(LogQuery{Words: "scaling ENTRY", Limit: 3})
+	p, err := f.logSearch(LogQuery{Words: "scaling ENTRY", Limit: 3})
 	if err != nil || p.Total != 10 || len(p.Entries) != 3 || p.All != 1000 {
 		t.Fatalf("%d %d %d %v", p.Total, len(p.Entries), p.All, err)
 	}
@@ -178,7 +178,7 @@ func TestASearchByWordsIsNewestFirst(t *testing.T) {
 	if out, _ := f.LogSearchTool(LogQuery{Words: "nothing here"}); out != "No entry matches (the log has 1000)." {
 		t.Fatalf("none: %s", out)
 	}
-	if p, _ := f.LogSearch(LogQuery{Kind: "decision"}); p.Total != 0 {
+	if p, _ := f.logSearch(LogQuery{Kind: "decision"}); p.Total != 0 {
 		t.Fatalf("kind: %d", p.Total)
 	}
 	// The time decides before the id: an old line with the highest id is last.
@@ -190,7 +190,7 @@ func TestASearchByWordsIsNewestFirst(t *testing.T) {
 	if _, err := fh.WriteString(`{"id":"E-1001","kind":"finding","at":"2020-01-01T00:00:00Z","title":"old","why":"w","by":"lead"}` + "\n"); err != nil {
 		t.Fatal(err)
 	}
-	if p, _ := f.LogSearch(LogQuery{}); p.All != 1001 || p.Entries[0].ID != "E-1000" || p.Entries[1000].ID != "E-1001" {
+	if p, _ := f.logSearch(LogQuery{}); p.All != 1001 || p.Entries[0].ID != "E-1000" || p.Entries[1000].ID != "E-1001" {
 		t.Fatalf("by time: %d %s %s", p.All, p.Entries[0].ID, p.Entries[len(p.Entries)-1].ID)
 	}
 }

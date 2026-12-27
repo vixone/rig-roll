@@ -46,8 +46,8 @@ var laneNames = map[string]string{
 	LaneOwner: "Waiting on the owner", LaneMerging: "Merging and check", LaneDone: "Done", LaneStopped: "Stopped",
 }
 
-// LaneName is a lane in words: a work lane is its stage's name.
-func LaneName(l string) string {
+// laneName is a lane in words: a work lane is its stage's name.
+func laneName(l string) string {
 	if n := laneNames[l]; n != "" {
 		return n
 	}
@@ -716,7 +716,7 @@ type doneErr struct {
 
 func (e doneErr) Error() string {
 	if e.moved {
-		return e.id + " is now in " + LaneName(LaneDone) + ". File a new task for more work."
+		return e.id + " is now in " + laneName(LaneDone) + ". File a new task for more work."
 	}
 	return e.id + " is done. File a new task for more work."
 }
@@ -1228,10 +1228,10 @@ var (
 // mergeLimits are the Merging lane's limits (T-127; task architecture spec
 // §5 S4, hub design §8.6): a task not moving for Repair with no card open
 // has its check run again; one still not moving Tell after that, or a merge
-// card unanswered for Tell in auto mode, or InLane in the lane in all, gets
+// card unanswered for Tell in auto mode, or inLane in the lane in all, gets
 // one Lead turn of kind stuck. mergeNow is their clock.
 var (
-	mergeLimits = struct{ Repair, Tell, InLane time.Duration }{2 * time.Minute, 10 * time.Minute, 45 * time.Minute}
+	mergeLimits = struct{ repair, tell, inLane time.Duration }{2 * time.Minute, 10 * time.Minute, 45 * time.Minute}
 	mergeNow    = time.Now
 )
 
@@ -1242,8 +1242,8 @@ var (
 // longNow is their clock.
 var (
 	longLimits = struct {
-		Stage, Command, Again, Least, Most time.Duration
-		Returns                            int
+		stage, command, again, least, most time.Duration
+		returns                            int
 	}{30 * time.Minute, 10 * time.Minute, 30 * time.Minute, 5 * time.Minute, 4 * time.Hour, 3}
 	longNow = time.Now
 )

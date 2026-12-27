@@ -56,8 +56,8 @@ var (
 	tidyCut   func() bool
 )
 
-// TidyState is what is kept between sweeps.
-type TidyState struct {
+// tidyState is what is kept between sweeps.
+type tidyState struct {
 	Last string `json:"last,omitempty"` // when the last whole sweep began
 	// Kept are the unmerged branches the owner chose to keep, with the
 	// time until which they are not asked about again.
@@ -121,7 +121,7 @@ type Owned struct {
 	Branches  []worktree.Branch // rig-roll/<id>-...
 	Sessions  []string          // Pi's session files
 	Entries   []string          // keys of State.Sessions
-	Costs     [][2]string       // role and session of MemberState.SessionCost
+	Costs     [][2]string       // role and session of memberState.SessionCost
 	Turns     []string          // the Lead's turns about it
 	Mail      []string          // and their pictures
 	Copies    []string          // the copies that work on it
@@ -358,7 +358,7 @@ func (f *Factory) stands(id string, a aside) standing {
 	}
 	s := standing{known: true, stopped: it.Lane == LaneStopped}
 	s.since, _ = time.Parse(time.RFC3339, at)
-	how := map[string]string{EndMerged: "was merged", EndClosed: "was closed", EndNothingBuilt: "ended with nothing built", EndHandedBack: "was handed back", EndListed: "is listed", EndOnGoal: "is on the branch of its goal"}[it.Ended]
+	how := map[string]string{EndMerged: "was merged", EndClosed: "was closed", EndNothingBuilt: "ended with nothing built", EndHandedBack: "was handed back", EndListed: "is listed", endOnGoal: "is on the branch of its goal"}[it.Ended]
 	if how == "" {
 		if how = "ended without a merge"; s.stopped {
 			how = "was stopped"
@@ -599,7 +599,7 @@ func (f *Factory) planBranches(p *tidyPlan, id string, o *Owned, s standing, a a
 		case s.open != "":
 			stay(s.open)
 			continue
-		case it != nil && it.Ended == EndOnGoal && !b.Merged:
+		case it != nil && it.Ended == endOnGoal && !b.Merged:
 			stay("its work is on the branch of its goal " + it.PartOf)
 			continue
 		case b.Out != "" && !(goes && worktree.Inside(filepath.Join(f.dir, "tasks", id), b.Out)):
@@ -678,7 +678,7 @@ func (f *Factory) planTurns(p *tidyPlan, id string, o *Owned, s standing) {
 	if s.open != "" {
 		return
 	}
-	turn := func(tid string) *LeadTurn {
+	turn := func(tid string) *leadTurn {
 		for _, t := range f.st.LeadQueue {
 			if t.ID == tid && !t.Running && !t.Owner && f.leadWait[tid] == nil && f.orphan(t) {
 				return t
@@ -1287,7 +1287,7 @@ func (f *Factory) TidyNow() ([]TidyLine, error) {
 // sweepBegins notes the time of a whole sweep. Call with f.mu held.
 func (f *Factory) sweepBegins() {
 	if f.st.Tidy == nil {
-		f.st.Tidy = &TidyState{}
+		f.st.Tidy = &tidyState{}
 	}
 	f.st.Tidy.Last = tidyClock().UTC().Format(time.RFC3339)
 }

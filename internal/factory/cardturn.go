@@ -71,7 +71,7 @@ func (f *Factory) queueCardTurn(it *Item, d *Decision) {
 			return
 		}
 	}
-	t := &LeadTurn{ID: f.nextID("L"), Task: it.ID, Kind: "card", Card: d.ID, Prompt: f.cardPrompt(it, d), At: now()}
+	t := &leadTurn{ID: f.nextID("L"), Task: it.ID, Kind: "card", Card: d.ID, Prompt: f.cardPrompt(it, d), At: now()}
 	f.st.LeadQueue = append(f.st.LeadQueue, t)
 	f.saveState()
 	f.leadChanged(it.ID)

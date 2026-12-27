@@ -24,8 +24,8 @@ const (
 	goalCap         = 100.0 // dollars; only saved for now
 )
 
-// GoalToolNames are the Lead's tools of a team with goals.
-var GoalToolNames = []string{"goal_split", "goal_change"}
+// goalToolNames are the Lead's tools of a team with goals.
+var goalToolNames = []string{"goal_split", "goal_change"}
 
 // Goal is what a goal carries: the Lead's split and the owner's numbers.
 type Goal struct {

@@ -49,7 +49,7 @@ func anthropicLimits(model string, h map[string]string) []plan.Reading {
 		out = append(out, plan.Reading{Label: w[1], Percent: use * 100, ResetAt: unixTime(h[prefix+w[0]+"-reset"])})
 	}
 	own, others := readLimit(h, time.Time{})
-	scoped := func(label, scope string, r LimitReading) {
+	scoped := func(label, scope string, r limitReading) {
 		reset, _ := time.Parse(time.RFC3339, r.ResetAt)
 		out = append(out, plan.Reading{Label: label, Scope: scope, Percent: r.Percent, ResetAt: reset})
 	}

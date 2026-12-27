@@ -28,15 +28,15 @@ import (
 // Builder and the Reviewer send. The extra "shell" (bash) needs no task
 // folder: it works in .rig-roll/lead-scratch (scratchOf), so the Lead has it.
 
-// DefBackups is where the files an update replaced are kept.
-func DefBackups(project string) string {
+// defBackups is where the files an update replaced are kept.
+func defBackups(project string) string {
 	return filepath.Join(project, ".rig-roll", "factory-backups")
 }
 
-// DefinitionSource is the folder an update reads: dir, or the project's
+// definitionSource is the folder an update reads: dir, or the project's
 // factory/ when dir is empty and that folder has a factory.yaml. A
 // relative dir is in the project.
-func (f *Factory) DefinitionSource(dir string) (string, error) {
+func (f *Factory) definitionSource(dir string) (string, error) {
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
 		def := filepath.Join(f.Project, "factory")
@@ -59,7 +59,7 @@ func (f *Factory) DefinitionSource(dir string) (string, error) {
 // DefinitionPreview says what updating the definition from dir would
 // change, and writes nothing. current: the team is already up to date.
 func (f *Factory) DefinitionPreview(dir string, prompts bool) (text string, current bool, err error) {
-	src, err := f.DefinitionSource(dir)
+	src, err := f.definitionSource(dir)
 	if err != nil {
 		return "", false, err
 	}
@@ -80,7 +80,7 @@ func (f *Factory) DefinitionPreview(dir string, prompts bool) (text string, curr
 // line each, such as "Builder (workers/builder/worker.md)". It writes
 // nothing.
 func (f *Factory) DefinitionFiles(dir string, prompts bool) ([]string, error) {
-	src, err := f.DefinitionSource(dir)
+	src, err := f.definitionSource(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (f *Factory) DefinitionFiles(dir string, prompts bool) ([]string, error) {
 func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 	f.yamlMu.Lock() // The update may write factory.yaml.
 	defer f.yamlMu.Unlock()
-	src, err := f.DefinitionSource(dir)
+	src, err := f.definitionSource(dir)
 	if err != nil {
 		return "", err
 	}
@@ -120,7 +120,7 @@ func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 		return "", fmt.Errorf("The updated definition could not run: %v\n%s", err, ofs.NothingChanged)
 	}
 	tools := f.toolChanges(p)
-	backup, err := ofs.WriteUpdate(p, DefBackups(f.Project))
+	backup, err := ofs.WriteUpdate(p, defBackups(f.Project))
 	if err != nil {
 		return "", err
 	}
@@ -158,7 +158,7 @@ func (f *Factory) DefinitionUndo() (string, error) {
 	defer f.yamlMu.Unlock()
 	live := DefDir(f.Project)
 	now := f.Config() // The definition in memory may be older than a switch.
-	dir, m, err := ofs.UndoUpdate(live, DefBackups(f.Project))
+	dir, m, err := ofs.UndoUpdate(live, defBackups(f.Project))
 	if err != nil {
 		return "", err
 	}
@@ -213,7 +213,7 @@ func (f *Factory) toolChanges(p *ofs.UpdatePlan) string {
 			lines = append(lines, f.MemberName(fu.Worker)+" "+strings.Join(parts, " and ")+".")
 		}
 	}
-	if w := def.Workers[def.Foreman]; len(lines) > 0 && w != nil && len(def.Workers) > 1 && !slices.Contains(extOf(w).Extras, "browser") {
+	if w := def.Workers[def.Foreman]; len(lines) > 0 && w != nil && len(def.Workers) > 1 && !slices.Contains(extOf(w).extras, "browser") {
 		lines = append(lines, "The Lead gets no browser: it has no test hub of its own, so it sees pages in the screenshots the other members send.")
 	}
 	if len(lines) == 0 {
@@ -229,11 +229,11 @@ func toolSet(w *ofs.Worker) []string {
 		return nil
 	}
 	e := extOf(w)
-	out := slices.Clone(e.Tools)
-	if e.Tools == nil {
+	out := slices.Clone(e.tools)
+	if e.tools == nil {
 		out = []string{"all of Pi's tools"}
 	}
-	return append(out, extraToolNames(e.Extras)...)
+	return append(out, extraToolNames(e.extras)...)
 }
 
 func relTo(base, path string) string {

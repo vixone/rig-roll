@@ -81,7 +81,7 @@ func packagesOff(toolsOff []string) []string {
 func (f *Factory) extrasOn(role string) []string {
 	off := packagesOff(f.toolsOff(role))
 	var out []string
-	for _, e := range extOf(f.def.Workers[role]).Extras {
+	for _, e := range extOf(f.def.Workers[role]).extras {
 		if !contains(off, e) && !(e == "writing" && f.alone()) { // the skill is about briefing others
 			out = append(out, e)
 		}
@@ -143,7 +143,7 @@ func (f *Factory) OfferedChanged(id string, files bool) {
 	f.mu.Lock()
 	if files && f.opt.TeamTools {
 		for role, w := range f.def.Workers {
-			if contains(extOf(w).Extras, id) {
+			if contains(extOf(w).extras, id) {
 				f.restartIdle(role)
 			}
 		}

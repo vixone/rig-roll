@@ -177,10 +177,10 @@ type ConflictFix struct {
 	Commits []string `json:"commits,omitempty"`
 }
 
-// ConflictRounds is how often a conflict's resolution may go back to the
+// conflictRounds is how often a conflict's resolution may go back to the
 // Builder, and how many conflicts one task may send back, before the owner
 // decides.
-const ConflictRounds = 2
+const conflictRounds = 2
 
 // StageRun is one stage worked in a conversation.
 type StageRun struct {
@@ -194,9 +194,9 @@ type StageRun struct {
 	Waited float64 `json:"waited,omitempty"`
 }
 
-// VisitLimit is how often one stage may run in one conversation before the
+// visitLimit is how often one stage may run in one conversation before the
 // owner is asked.
-const VisitLimit = 5
+const visitLimit = 5
 
 // waitingToStart tells a summary that only says a task waits in line.
 // stageDoing is what a member does in a stage, in plain words: build is
@@ -532,7 +532,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		if m.Name != lead {
 			// Working members keep one session per conversation; only the
 			// Lead keeps one long session.
-			m.useSession(f.ConversationSession(m.Name, it.ID), work, fmt.Sprintf("Session for %s: it starts from %s prompt and the stage brief.", it.ID, f.Named("this member's")))
+			m.useSession(f.conversationSession(m.Name, it.ID), work, fmt.Sprintf("Session for %s: it starts from %s prompt and the stage brief.", it.ID, f.Named("this member's")))
 		}
 		note := fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s as %s.", stage.Name, it.ID, it.Title, f.Named("this member"), wi.ID)
 		if try > 1 {
@@ -575,7 +575,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			return m, reply, aborted, err
 		}
 		name := f.memberName(m.Name)
-		if errors.Is(err, ErrEnded) && m.Name != lead {
+		if errors.Is(err, errEnded) && m.Name != lead {
 			// The copy's Pi ended mid-stage: the next try starts it again
 			// in the same session.
 			f.scaleNote(m.Name, fmt.Sprintf("Started %s again: %s ended unexpectedly.", m.copyLabel(), m.copyLabel()))
@@ -838,9 +838,9 @@ func (f *Factory) step(id string) (bool, error) {
 		counted := !r.Fresh && !asking
 		if counted {
 			r.Visits[stage.Name]++
-			if r.Visits[stage.Name] > VisitLimit {
-				r.Visits[stage.Name] = VisitLimit
-				f.raise(it, &Decision{Kind: "limit", Question: fmt.Sprintf("%s has run %d times in this task. Let it run again?", stage.Name, VisitLimit),
+			if r.Visits[stage.Name] > visitLimit {
+				r.Visits[stage.Name] = visitLimit
+				f.raise(it, &Decision{Kind: "limit", Question: fmt.Sprintf("%s has run %d times in this task. Let it run again?", stage.Name, visitLimit),
 					Evidence: []string{"Yes runs the stage again and resets the count.", f.named("No ends the run and asks the Lead for a report.")}})
 				f.mu.Unlock()
 				return false, nil
@@ -1796,9 +1796,9 @@ func (f *Factory) raise(it *Item, d *Decision) {
 	f.saveState()
 }
 
-// AutoLimit is how many "run again" or "keep talking" cards auto mode answers
+// autoLimit is how many "run again" or "keep talking" cards auto mode answers
 // in one conversation before the owner is asked.
-const AutoLimit = 2
+const autoLimit = 2
 
 // autoAnswers counts the cards of a kind that auto mode answered.
 func autoAnswers(it *Item, kind string) int {
@@ -1819,7 +1819,7 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 	}
 	switch d.Kind {
 	case "limit", "talk":
-		if autoAnswers(it, d.Kind) >= AutoLimit {
+		if autoAnswers(it, d.Kind) >= autoLimit {
 			return false
 		}
 	case "route":
@@ -1922,7 +1922,7 @@ func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
 }
 
 // routeImages are the owner's pictures for the Lead's first route ask only.
-func (f *Factory) routeImages(r *Run, from string) []Image {
+func (f *Factory) routeImages(r *Run, from string) []image {
 	if from != "start" {
 		return nil
 	}
@@ -1932,7 +1932,7 @@ func (f *Factory) routeImages(r *Run, from string) []Image {
 // leadImages reads the saved pictures for the Lead, when its model takes
 // images. Pictures that cannot be read are left out: the Lead still has
 // their paths in the request text.
-func (f *Factory) leadImages(paths []string) []Image {
+func (f *Factory) leadImages(paths []string) []image {
 	if len(paths) == 0 {
 		return nil
 	}
@@ -1946,7 +1946,7 @@ func (f *Factory) leadImages(paths []string) []Image {
 	if !ok {
 		return nil
 	}
-	var out []Image
+	var out []image
 	for _, p := range paths {
 		abs, err := f.Inside(p)
 		if err != nil {
@@ -1960,12 +1960,12 @@ func (f *Factory) leadImages(paths []string) []Image {
 		if err != nil {
 			continue
 		}
-		out = append(out, Image{Type: "image", Data: base64.StdEncoding.EncodeToString(data), MimeType: mime})
+		out = append(out, image{Type: "image", Data: base64.StdEncoding.EncodeToString(data), MimeType: mime})
 	}
 	return out
 }
 
-func (f *Factory) askLeadRoute(task, prompt string, edges []ofs.Edge, images []Image) (string, error) {
+func (f *Factory) askLeadRoute(task, prompt string, edges []ofs.Edge, images []image) (string, error) {
 	for try := 0; try < 2; try++ {
 		text, _, err := f.leadTurn(task, "route", prompt, images, try > 0)
 		images = nil

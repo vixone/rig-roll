@@ -21,8 +21,8 @@ import (
 // log_add, and a No to a retro proposal goes in as the owner's. There is no
 // page for it. Entries imported from the old mission store keep their source.
 
-// LogEntry is one entry of the decisions log.
-type LogEntry struct {
+// logEntry is one entry of the decisions log.
+type logEntry struct {
 	ID       string `json:"id"`
 	Kind     string `json:"kind"` // decision | finding | retro (rig-roll's own, retro.go)
 	At       string `json:"at"`   // RFC 3339, UTC
@@ -51,21 +51,21 @@ type LogQuery struct {
 	Task  string
 	ID    string // one entry
 	Limit int    // 0: all
-	Now   bool   // leave out the entries a later one replaced; ID still finds one
+	now   bool   // leave out the entries a later one replaced; ID still finds one
 }
 
-// LogPage is a search's answer: the newest Limit matches, how many match
+// logPage is a search's answer: the newest Limit matches, how many match
 // and how many entries the log has.
-type LogPage struct {
-	Entries []LogEntry `json:"entries"`
+type logPage struct {
+	Entries []logEntry `json:"entries"`
 	Total   int        `json:"total"`
 	All     int        `json:"all"`
 }
 
 // The limits of an entry.
 const (
-	LogTitleMax = 160
-	LogWhyMax   = 4000
+	logTitleMax = 160
+	logWhyMax   = 4000
 )
 
 // LogLeadOnlyText is the refusal a member who is not the Lead gets.
@@ -78,7 +78,7 @@ func (f *Factory) logPath() string { return filepath.Join(f.dir, "decisions.json
 // readLog reads every entry in file order. A last line without its newline
 // is a write cut short and is skipped, as is any line that does not parse.
 // It also gives the file's bytes so an add can see how it ends.
-func (f *Factory) readLog() ([]LogEntry, []byte, error) {
+func (f *Factory) readLog() ([]logEntry, []byte, error) {
 	data, err := os.ReadFile(f.logPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil, nil
@@ -90,13 +90,13 @@ func (f *Factory) readLog() ([]LogEntry, []byte, error) {
 	if i := bytes.LastIndexByte(whole, '\n'); i < len(whole)-1 {
 		whole = whole[:i+1] // drop the cut last line
 	}
-	var out []LogEntry
+	var out []logEntry
 	for _, line := range bytes.Split(whole, []byte("\n")) {
 		line = bytes.TrimSpace(line)
 		if len(line) == 0 {
 			continue
 		}
-		var e LogEntry
+		var e logEntry
 		if json.Unmarshal(line, &e) != nil || logNum(e.ID) <= 0 {
 			continue
 		}
@@ -129,7 +129,7 @@ func logNum(id string) int {
 }
 
 // logClean checks an add and gives it back tidied.
-func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
+func logClean(in LogIn, entries []logEntry) (LogIn, error) {
 	in.Kind = strings.ToLower(strings.TrimSpace(in.Kind))
 	if in.Kind != "decision" && in.Kind != "finding" && !(in.retro && in.Kind == "retro") {
 		return in, errors.New("The kind is decision or finding.")
@@ -141,12 +141,12 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 	if strings.ContainsAny(in.Title, "\r\n") {
 		return in, errors.New("The title is one line; put the rest in why.")
 	}
-	if n := utf8.RuneCountInString(in.Title); n > LogTitleMax {
-		return in, fmt.Errorf("The title is %d characters; keep it to %d and put the rest in why.", n, LogTitleMax)
+	if n := utf8.RuneCountInString(in.Title); n > logTitleMax {
+		return in, fmt.Errorf("The title is %d characters; keep it to %d and put the rest in why.", n, logTitleMax)
 	}
 	in.Why = strings.TrimSpace(strings.ReplaceAll(in.Why, "\r\n", "\n"))
-	if n := utf8.RuneCountInString(in.Why); n > LogWhyMax {
-		return in, fmt.Errorf("Why is %d characters; keep it to %d and name files for the rest.", n, LogWhyMax)
+	if n := utf8.RuneCountInString(in.Why); n > logWhyMax {
+		return in, fmt.Errorf("Why is %d characters; keep it to %d and name files for the rest.", n, logWhyMax)
 	}
 	in.Task = strings.ToUpper(strings.TrimSpace(in.Task))
 	if in.Task != "" && !logTaskRe.MatchString(in.Task) {
@@ -154,7 +154,7 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 	}
 	in.Replaces = strings.ToUpper(strings.TrimSpace(in.Replaces))
 	if in.Replaces != "" {
-		var old *LogEntry
+		var old *logEntry
 		for i := range entries {
 			if entries[i].ID == in.Replaces {
 				old = &entries[i]
@@ -170,71 +170,71 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 	return in, nil
 }
 
-// LogAdd adds an entry for by (a member, "owner" or "rig-roll") and gives it
+// logAdd adds an entry for by (a member, "owner" or "rig-roll") and gives it
 // back. Who may add is checked by the callers (LogAddTool, the page).
-func (f *Factory) LogAdd(by string, in LogIn) (LogEntry, error) {
+func (f *Factory) logAdd(by string, in LogIn) (logEntry, error) {
 	f.logMu.Lock()
 	defer f.logMu.Unlock()
 	entries, data, err := f.readLog()
 	if err != nil {
-		return LogEntry{}, err
+		return logEntry{}, err
 	}
 	in, err = logClean(in, entries)
 	if err != nil {
-		return LogEntry{}, err
+		return logEntry{}, err
 	}
 	n := 0
 	for _, e := range entries {
 		n = max(n, logNum(e.ID))
 	}
-	e := LogEntry{ID: fmt.Sprintf("E-%d", n+1), Kind: in.Kind, At: time.Now().UTC().Format(time.RFC3339), Title: in.Title, Why: in.Why, Task: in.Task, By: by, Replaces: in.Replaces}
+	e := logEntry{ID: fmt.Sprintf("E-%d", n+1), Kind: in.Kind, At: time.Now().UTC().Format(time.RFC3339), Title: in.Title, Why: in.Why, Task: in.Task, By: by, Replaces: in.Replaces}
 	line, err := json.Marshal(e)
 	if err != nil {
-		return LogEntry{}, err
+		return logEntry{}, err
 	}
 	if len(data) > 0 && data[len(data)-1] != '\n' {
 		line = append([]byte("\n"), line...) // end a line a restart cut short
 	}
 	line = append(line, '\n')
 	if err := os.MkdirAll(f.dir, 0o755); err != nil {
-		return LogEntry{}, err
+		return logEntry{}, err
 	}
 	fh, err := os.OpenFile(f.logPath(), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
 	if err != nil {
-		return LogEntry{}, fmt.Errorf("The decisions log could not be written: %v", err)
+		return logEntry{}, fmt.Errorf("The decisions log could not be written: %v", err)
 	}
 	_, werr := fh.Write(line)
 	if cerr := fh.Close(); werr == nil {
 		werr = cerr
 	}
 	if werr != nil {
-		return LogEntry{}, fmt.Errorf("The decisions log could not be written: %v", werr)
+		return logEntry{}, fmt.Errorf("The decisions log could not be written: %v", werr)
 	}
 	return e, nil
 }
 
-// LogSearch searches the log: the newest matches first.
-func (f *Factory) LogSearch(q LogQuery) (LogPage, error) {
+// logSearch searches the log: the newest matches first.
+func (f *Factory) logSearch(q LogQuery) (logPage, error) {
 	f.logMu.Lock()
 	entries, _, err := f.readLog()
 	f.logMu.Unlock()
 	if err != nil {
-		return LogPage{}, err
+		return logPage{}, err
 	}
 	return logSearch(entries, q), nil
 }
 
-// logSearch is LogSearch on entries read already.
-func logSearch(entries []LogEntry, q LogQuery) LogPage {
-	p := LogPage{All: len(entries), Entries: []LogEntry{}}
+// logSearch is logSearch on entries read already.
+func logSearch(entries []logEntry, q LogQuery) logPage {
+	p := logPage{All: len(entries), Entries: []logEntry{}}
 	words := strings.Fields(strings.ToLower(q.Words))
 	kind := strings.ToLower(strings.TrimSpace(q.Kind))
 	task := strings.ToUpper(strings.TrimSpace(q.Task))
 	id := strings.ToUpper(strings.TrimSpace(q.ID))
-	var hits []LogEntry
+	var hits []logEntry
 	for _, e := range entries {
 		if (kind != "" && e.Kind != kind) || (task != "" && e.Task != task) || (id != "" && e.ID != id) ||
-			(q.Now && id == "" && e.ReplacedBy != "") {
+			(q.now && id == "" && e.ReplacedBy != "") {
 			continue
 		}
 		if hasAll(e.ID+"\n"+e.Title+"\n"+e.Why+"\n"+e.Task, words) {
@@ -263,7 +263,7 @@ func (f *Factory) LogAddTool(member string, in LogIn) (string, error) {
 	if f.RoleOf(member) != f.Lead() {
 		return "", errors.New(LogLeadOnlyText)
 	}
-	e, err := f.LogAdd(f.RoleOf(member), in)
+	e, err := f.logAdd(f.RoleOf(member), in)
 	if err != nil {
 		return "", err
 	}
@@ -284,8 +284,8 @@ func (f *Factory) LogSearchTool(q LogQuery) (string, error) {
 	case q.Limit > 100:
 		q.Limit = 100
 	}
-	q.Now = true
-	p, err := f.LogSearch(q)
+	q.now = true
+	p, err := f.logSearch(q)
 	if err != nil {
 		return "", err
 	}
@@ -318,7 +318,7 @@ func SearchLog(project string, q LogQuery) (string, error) {
 }
 
 // logText is one entry for a member; full gives the whole why.
-func logText(e LogEntry, full bool) string {
+func logText(e logEntry, full bool) string {
 	var b strings.Builder
 	day := e.At
 	if len(day) >= 10 {

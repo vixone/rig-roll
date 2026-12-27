@@ -24,10 +24,10 @@ func cardTask(t *testing.T, f *Factory, title string) (string, string) {
 }
 
 // cardTurns lists the Lead's turns of kind card.
-func cardTurns(f *Factory) []LeadTurn {
+func cardTurns(f *Factory) []leadTurn {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []LeadTurn
+	var out []leadTurn
 	for _, t := range f.st.LeadQueue {
 		if t.Kind == "card" {
 			out = append(out, *t)

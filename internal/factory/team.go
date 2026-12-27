@@ -13,9 +13,9 @@ import (
 	"rigroll/internal/store"
 )
 
-// TalkLimit is how many messages members may send each other in one
+// talkLimit is how many messages members may send each other in one
 // conversation without a word from the owner before delivery pauses.
-const TalkLimit = 20
+const talkLimit = 20
 
 // Note is one thing a member keeps across sessions.
 type Note struct {
@@ -192,13 +192,13 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 	if conv != nil {
 		if d := conv.pending(); d != nil && d.Kind == "talk" {
 			f.mu.Unlock()
-			return "", fmt.Errorf("Delivery is paused: the members sent %d messages in %s without a word from the owner, and the owner has been asked whether you may go on.", TalkLimit, conv.ID)
+			return "", fmt.Errorf("Delivery is paused: the members sent %d messages in %s without a word from the owner, and the owner has been asked whether you may go on.", talkLimit, conv.ID)
 		}
 		conv.Talk++
-		if conv.Talk > TalkLimit {
-			d := &Decision{Kind: "talk", Question: fmt.Sprintf("The team has sent %d messages to each other in %s without a word from you. Let them go on?", TalkLimit, conv.ID),
-				Evidence: []string{"Yes lets them send another " + fmt.Sprint(TalkLimit) + ".", "No keeps delivery paused until you write in this task."}}
-			if f.st.Config.Auto && autoAnswers(conv, "talk") < AutoLimit {
+		if conv.Talk > talkLimit {
+			d := &Decision{Kind: "talk", Question: fmt.Sprintf("The team has sent %d messages to each other in %s without a word from you. Let them go on?", talkLimit, conv.ID),
+				Evidence: []string{"Yes lets them send another " + fmt.Sprint(talkLimit) + ".", "No keeps delivery paused until you write in this task."}}
+			if f.st.Config.Auto && autoAnswers(conv, "talk") < autoLimit {
 				d.ID = f.nextID("D")
 				f.saveState() // the id counter, so no later card reuses D-n
 				conv.Decisions = append(conv.Decisions, d)
@@ -589,12 +589,12 @@ func (f *Factory) Upload(name string, data []byte) (string, error) {
 // file with no marker. Marked files are listed first, in marker order (the
 // page numbers markers in the order they stand in the text), each beside
 // its marker; the rest follow as sent.
-func (f *Factory) attach(m *Member, text string, files []string, marks []int) (string, []Image, error) {
+func (f *Factory) attach(m *Member, text string, files []string, marks []int) (string, []image, error) {
 	files, marks, err := byMarks(files, marks)
 	if err != nil {
 		return "", nil, err
 	}
-	var images []Image
+	var images []image
 	var b strings.Builder
 	b.WriteString(text)
 	b.WriteString("\n\nThe owner attached:")
@@ -621,7 +621,7 @@ func (f *Factory) attach(m *Member, text string, files []string, marks []int) (s
 			if err != nil {
 				return "", nil, err
 			}
-			images = append(images, Image{Type: "image", Data: base64.StdEncoding.EncodeToString(data), MimeType: mime})
+			images = append(images, image{Type: "image", Data: base64.StdEncoding.EncodeToString(data), MimeType: mime})
 			b.WriteString(" (shown to you as an image)")
 		}
 	}

@@ -49,7 +49,7 @@ func noteCopies(t *testing.T, f *Factory) []string {
 }
 
 // cleaned waits until the retro's clean-up is through.
-func cleaned(t *testing.T, f *Factory) LogEntry {
+func cleaned(t *testing.T, f *Factory) logEntry {
 	t.Helper()
 	e := retroEntries(t, f, 1)[0]
 	waitFor(t, "the clean-up to end", func() bool { return retroState(f).Clean == nil })

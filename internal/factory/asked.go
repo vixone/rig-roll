@@ -78,15 +78,15 @@ func (f *Factory) Asked(name string) string {
 	return ""
 }
 
-// Compact asks Pi to summarise the member's older messages: now, or after
+// compact asks Pi to summarise the member's older messages: now, or after
 // the step under way.
-func (m *Member) Compact(instructions string) error {
+func (m *Member) compact(instructions string) error {
 	return m.request(Want{Kind: "compact", Instructions: instructions})
 }
 
-// Fresh has the member write a handover note, then starts it on a new
+// fresh has the member write a handover note, then starts it on a new
 // session that begins with that note: now, or after the step under way.
-func (m *Member) Fresh(why string) error {
+func (m *Member) fresh(why string) error {
 	return m.request(Want{Kind: "fresh", Why: why})
 }
 
@@ -266,7 +266,7 @@ func (m *Member) compactNow(instructions string) error {
 	f := m.f
 	p := m.running()
 	if p == nil {
-		return ErrEnded
+		return errEnded
 	}
 	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Compacting the context."})
 	m.mu.Lock()

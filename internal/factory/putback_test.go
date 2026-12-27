@@ -525,7 +525,7 @@ func TestAnUndonePutBackSendsLateEventsToTheRetiredFolder(t *testing.T) {
 // as notes when it was removed too.
 func TestASeatComesBackWithItsRules(t *testing.T) {
 	_, f, _ := helperTeam(t)
-	if err := f.AddRule("helper", "Ask first."); err != nil {
+	if err := f.addRule("helper", "Ask first."); err != nil {
 		t.Fatal(err)
 	}
 	putOldNotes(t, f, "helper")

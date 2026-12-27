@@ -80,7 +80,7 @@ func agedTeam(t *testing.T) (f *Factory, dir, merged, stopped, opened string) {
 	f.mu.Lock()
 	for i, id := range []string{merged, "C-7", stopped, opened} {
 		s := "test-builder-" + id
-		f.st.Sessions[s] = &SessionState{ID: s}
+		f.st.Sessions[s] = &sessionState{ID: s}
 		if f.st.Members["builder"].SessionCost == nil {
 			f.st.Members["builder"].SessionCost = map[string]float64{}
 		}
@@ -162,7 +162,7 @@ func TestATaskSomethingWaitsForIsNotArchived(t *testing.T) {
 	f.raiseCard(f.items[ids[0]], &Decision{Kind: "ask", From: "builder", Question: "Which?"})
 	f.items[opened].Needs = []string{ids[1]}
 	f.saveItem(f.items[opened])
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: "L-900", Task: ids[2], Owner: true})
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: "L-900", Task: ids[2], Owner: true})
 	f.mu.Unlock()
 	put(t, f, "items/damaged/"+ids[3]+".json", "{", 0)
 	at(t, time.Now().Add(days(31)))

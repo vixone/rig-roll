@@ -251,7 +251,7 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 		s.Goal = f.goalView(it)
 	}
 	if inBacklog(it) {
-		s.Phase, s.Place, s.PlaceText = PhaseBacklog, LaneName(LaneBacklog), it.Summary
+		s.Phase, s.Place, s.PlaceText = PhaseBacklog, laneName(LaneBacklog), it.Summary
 	}
 	if openTask(it) {
 		// The same words as task_list and Scaling (place.go). Only a

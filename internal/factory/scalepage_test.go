@@ -176,7 +176,7 @@ func TestAWaitingMessageCanBeSentNow(t *testing.T) {
 // A fixed number the team cap does not let run says why, on the role and in
 // Scaling, though no work waits (T-60).
 func TestAFixedNumberPastTheCapSaysWhy(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:3", "reviewer:review")
 	pitest.Use(t)
 	f := open(t, dir)

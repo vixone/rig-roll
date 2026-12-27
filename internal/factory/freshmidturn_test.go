@@ -128,7 +128,7 @@ func TestALeadThatWorksAStageGoesOnInAFreshSession(t *testing.T) {
 	log := pitest.Use(t,
 		pitest.Rule{Match: freshWords, Reply: "Built all of it."},
 		pitest.Rule{Match: midStageMark, Reply: "NOTE: half of it is built."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: DefaultHandoverAt + 1, Until: g.File})
+		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: defaultHandoverAt + 1, Until: g.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	steered(t, log)

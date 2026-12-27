@@ -106,7 +106,7 @@ func (f *Factory) scaleLoop() {
 }
 
 // scalePass is the loop's decision; a test may put another in its place.
-var scalePass = Scale
+var scalePass = scale
 
 // scaleOnce is one pass of the loop, carried out.
 func (f *Factory) scaleOnce() {
@@ -118,24 +118,24 @@ func (f *Factory) scaleOnce() {
 	}
 	out := scalePass(f.scaleInput(time.Now()))
 	changed := false
-	for _, u := range out.Unpins {
-		delete(f.st.Pins, u.Role)
-		f.scaleNote(u.Role, u.Reason)
+	for _, u := range out.unpins {
+		delete(f.st.Pins, u.role)
+		f.scaleNote(u.role, u.reason)
 		changed = true
 	}
 	var gone []*Member
-	for _, s := range out.Stops {
-		m := f.copyNamed(s.Copy)
+	for _, s := range out.stops {
+		m := f.copyNamed(s.copy)
 		if m == nil || m.Name == f.def.Foreman || f.copyBusy(m) || f.ownCardOpen(m) {
 			continue // it took work, or asked a question, since the pass looked
 		}
 		f.dropCopy(m)
 		gone = append(gone, m)
-		f.scaleNote(s.Role, s.Reason)
+		f.scaleNote(s.role, s.reason)
 		changed = true
 	}
 	var started []*Member
-	for _, s := range out.Starts {
+	for _, s := range out.starts {
 		r := f.role(s.Role)
 		if r == nil {
 			continue
@@ -147,7 +147,7 @@ func (f *Factory) scaleOnce() {
 		changed = true
 	}
 	holds := map[string]ScaleHold{}
-	for _, h := range out.Holds {
+	for _, h := range out.holds {
 		holds[h.Role] = h
 	}
 	for _, r := range f.roles {
@@ -238,7 +238,7 @@ func (f *Factory) logHolds(holds map[string]ScaleHold, now time.Time) bool {
 // when a later seat has more than twice its highest waiting (T-111), idle
 // copies or not. The pure loop has nothing to start there; this only says
 // why. A pin or scaling switched off is said elsewhere. Call with f.mu held.
-func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
+func (f *Factory) highestHold(r *role) (ScaleHold, bool) {
 	if r.Name == f.def.Foreman || f.st.Pins[r.Name] != nil || f.st.Config.NoScale {
 		return ScaleHold{}, false
 	}
@@ -306,7 +306,7 @@ func (f *Factory) openLimitText() string {
 	switch {
 	case later != nil:
 		text = fmt.Sprintf("%s in line: %s.", news, f.laterWhy(later, n))
-		named = []*Role{later}
+		named = []*role{later}
 	case len(sr) == 1 && allBusy(f, sr[0]):
 		label := f.memberName(sr[0].Name)
 		busy := fmt.Sprintf("all %d are busy", len(sr[0].copies))
@@ -333,7 +333,7 @@ func (f *Factory) openLimitText() string {
 
 // allBusy says whether every copy of a role is at work. Call with f.mu
 // held.
-func allBusy(f *Factory, r *Role) bool {
+func allBusy(f *Factory, r *role) bool {
 	if len(r.copies) == 0 {
 		return false
 	}
@@ -349,8 +349,8 @@ func allBusy(f *Factory, r *Role) bool {
 // wait for most when it is not one of the seats that set the limit (those
 // are said already): the role with the longest line, or else the Lead.
 // Empty when nothing else waits. Call with f.mu held.
-func (f *Factory) narrowPoint(limit []*Role) string {
-	var best *Role
+func (f *Factory) narrowPoint(limit []*role) string {
+	var best *role
 	k := 0
 	for _, r := range f.roles {
 		if r.Name == f.def.Foreman {
@@ -393,14 +393,14 @@ func (f *Factory) tasksAtLead() int {
 }
 
 // scaleInput is the factory as the loop sees it. Call with f.mu held.
-func (f *Factory) scaleInput(t time.Time) ScaleInput {
+func (f *Factory) scaleInput(t time.Time) scaleInput {
 	c := f.st.Config
-	in := ScaleInput{Now: t, TeamCap: c.teamCap(), IdleWait: c.idleWait(), Spend: f.st.Spend[today()], Limit: f.limitToday(), SlowAt: c.slowAt(), Off: c.NoScale}
+	in := scaleInput{now: t, teamCap: c.teamCap(), idleWait: c.idleWait(), spend: f.st.Spend[today()], limit: f.limitToday(), slowAt: c.slowAt(), off: c.NoScale}
 	for _, r := range f.roles {
-		sr := ScaleRole{Name: r.Name, Label: f.memberName(r.Name), Lead: r.Name == f.def.Foreman, Lowest: r.Lowest, Highest: r.Highest}
+		sr := scaleRole{Name: r.Name, Label: f.memberName(r.Name), Lead: r.Name == f.def.Foreman, Lowest: r.Lowest, Highest: r.Highest}
 		if p := f.st.Pins[r.Name]; p != nil && !sr.Lead {
 			at, _ := time.Parse(time.RFC3339, p.At)
-			sr.Pin = &ScalePin{N: p.N, By: p.By, At: at}
+			sr.Pin = &scalePin{N: p.N, By: p.By, At: at}
 		}
 		line := f.roleLine(r.Name)
 		sr.Waiting = len(line) + f.msgWait[r.Name]
@@ -428,12 +428,12 @@ func (f *Factory) scaleInput(t time.Time) ScaleInput {
 			if m.usedAt.After(idle) {
 				idle = m.usedAt
 			}
-			sr.Copies = append(sr.Copies, ScaleCopy{Name: m.Copy, Label: m.copyLabel(), N: m.N, Busy: working || f.ownCardOpen(m), Ended: ended, IdleSince: idle})
+			sr.Copies = append(sr.Copies, scaleCopy{Name: m.Copy, Label: m.copyLabel(), N: m.N, Busy: working || f.ownCardOpen(m), Ended: ended, IdleSince: idle})
 		}
 		if fl := f.fails[r.Name]; fl != nil {
 			sr.Fails, sr.FailAt, sr.FailErr = fl.n, fl.at, fl.err
 		}
-		in.Roles = append(in.Roles, sr)
+		in.roles = append(in.roles, sr)
 	}
 	return in
 }
@@ -553,7 +553,7 @@ func (f *Factory) SetPin(role string, n *int, by, why string, anyway bool) (stri
 // checkPin says whether by may fix role r at n (nil: rig-roll decides)
 // with the role's range lowest..highest, which may be a range the same
 // call is about to write. Call with f.mu held.
-func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string, anyway bool) error {
+func (f *Factory) checkPin(r *role, n *int, lowest, highest int, by, why string, anyway bool) error {
 	label := f.memberName(r.Name)
 	if r.Name == f.def.Foreman {
 		return fmt.Errorf("%s leads the team and always runs as exactly one, so it cannot be scaled.", label)
@@ -596,7 +596,7 @@ func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string,
 
 // pinLocked writes a checked fixed number (or takes it away) and says so
 // in the Scaling list. Call with f.mu held.
-func (f *Factory) pinLocked(r *Role, n *int, by, why string) string {
+func (f *Factory) pinLocked(r *role, n *int, by, why string) string {
 	label := f.memberName(r.Name)
 	old := f.st.Pins[r.Name]
 	who := "by you"
@@ -918,9 +918,9 @@ type ScalingSign struct {
 
 // signRole is a role other than the Lead as the sign sees it.
 type signRole struct {
-	Label           string
-	Lowest, Highest int
-	Pin             *Pin
+	label           string
+	lowest, highest int
+	pin             *Pin
 }
 
 // The words of the two choices on a role's scale control.
@@ -942,16 +942,16 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 		count = fmt.Sprintf("%d of %d copies", copies, teamCap)
 	}
 	fixed := func(r signRole) string {
-		return r.Pin.words()
+		return r.pin.words()
 	}
 	var room, free, pinned []signRole
 	for _, r := range roles {
-		if r.Pin != nil {
+		if r.pin != nil {
 			pinned = append(pinned, r)
 		}
-		if r.Highest > r.Lowest {
+		if r.highest > r.lowest {
 			room = append(room, r)
-			if r.Pin == nil {
+			if r.pin == nil {
 				free = append(free, r)
 			}
 		}
@@ -974,16 +974,16 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 		s.Hint = "Raise Highest for a role in Settings, Members."
 		if len(pinned) > 0 {
 			s.Hint = "Raise Highest for a role in Settings, Members, and choose “" + wordDecides + "” for " +
-				labels(pinned, func(r signRole) string { return r.Label + " (" + fixed(r) + ")" }) + "."
+				labels(pinned, func(r signRole) string { return r.label + " (" + fixed(r) + ")" }) + "."
 		}
 	case len(free) == 0:
 		s.State = "fixed"
 		var parts []string
 		for _, r := range room {
-			parts = append(parts, r.Label+" is "+fixed(r))
+			parts = append(parts, r.label+" is "+fixed(r))
 		}
 		s.Text = "Scaling: on · " + strings.Join(parts, ", ") + " · no other role has room to grow"
-		s.Hint = "Open Settings, Members and choose “" + wordDecides + "” instead of “" + wordFixed + "” for " + labels(room, func(r signRole) string { return r.Label }) + "."
+		s.Hint = "Open Settings, Members and choose “" + wordDecides + "” instead of “" + wordFixed + "” for " + labels(room, func(r signRole) string { return r.label }) + "."
 	default:
 		for _, h := range holds {
 			if h.Kind == "failing" || h.Kind == "highest" {
@@ -1001,9 +1001,9 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 		s.State = "on"
 		s.Text = "Scaling: on · " + count
 		if len(pinned) > 0 {
-			s.Text += " · " + labels(pinned, func(r signRole) string { return r.Label + " is " + fixed(r) })
+			s.Text += " · " + labels(pinned, func(r signRole) string { return r.label + " is " + fixed(r) })
 		}
-		s.Hint = "rig-roll starts and stops copies of " + labels(free, func(r signRole) string { return r.Label }) +
+		s.Hint = "rig-roll starts and stops copies of " + labels(free, func(r signRole) string { return r.label }) +
 			" by the work waiting, within each role's lowest and highest."
 	}
 	return s
@@ -1030,7 +1030,7 @@ func (f *Factory) scalingSign() ScalingSign {
 		if r.Name == f.def.Foreman {
 			continue
 		}
-		roles = append(roles, signRole{Label: f.memberName(r.Name), Lowest: r.Lowest, Highest: r.Highest, Pin: f.st.Pins[r.Name]})
+		roles = append(roles, signRole{label: f.memberName(r.Name), lowest: r.Lowest, highest: r.Highest, pin: f.st.Pins[r.Name]})
 		if h, ok := f.holds[r.Name]; ok {
 			holds = append(holds, h)
 		}

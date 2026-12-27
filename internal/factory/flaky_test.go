@@ -118,9 +118,9 @@ func TestAPassedSecondRunWithNoTestNamed(t *testing.T) {
 }
 
 func TestACheckThatRanOverItsTimeIsNotRunAgain(t *testing.T) {
-	was := CheckTimeout
-	CheckTimeout = 500 * time.Millisecond
-	t.Cleanup(func() { CheckTimeout = was })
+	was := checkTimeout
+	checkTimeout = 500 * time.Millisecond
+	t.Cleanup(func() { checkTimeout = was })
 	count := filepath.Join(t.TempDir(), "count")
 	f, _ := checked(t, "echo run >> '"+count+"'; sleep 30")
 	c := pending(item(t, f, "T-1")).Check

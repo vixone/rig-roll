@@ -77,7 +77,7 @@ func (f *Factory) leadBusy() bool {
 
 // asideNext is the turn the second session takes now, or nil. last is the
 // task it sized last: a second try for it does not wait. Call with f.mu held.
-func (f *Factory) asideNext(last string) *LeadTurn {
+func (f *Factory) asideNext(last string) *leadTurn {
 	if f.noStarts() || f.st.Held || f.aside == nil || !f.leadBusy() {
 		return nil
 	}
@@ -199,7 +199,7 @@ func (f *Factory) asideFresh(m *Member) {
 }
 
 // lateAnswer logs an answer no run waits for. Call with f.mu held.
-func (f *Factory) lateAnswer(turn *LeadTurn) {
+func (f *Factory) lateAnswer(turn *leadTurn) {
 	if it := f.items[turn.Task]; it != nil && driven(turn.Kind) {
 		// The task moved while the Lead was on it.
 		f.logMove(MoveLine{Task: it.ID, From: it.Lane, To: it.Lane, Who: "rig-roll", Gen: it.Gen,

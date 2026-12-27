@@ -39,7 +39,7 @@ func TestEveryPhraseATeamOfOneReplacesIsStillWritten(t *testing.T) {
 		f.mu.Unlock()
 	}
 	text := strings.Join(all, "\n\n")
-	olds := []string{", " + strings.Join(WebToolNames, ", "), "\n## What you can do\n"}
+	olds := []string{", " + strings.Join(webToolNames, ", "), "\n## What you can do\n"}
 	for i := 0; i < len(alonePairs); i += 2 {
 		olds = append(olds, alonePairs[i])
 	}

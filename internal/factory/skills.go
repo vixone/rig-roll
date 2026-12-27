@@ -18,7 +18,7 @@ import (
 // --no-skills and one --skill for each skill that is on, so a skill nobody
 // chose never loads. A member's skills are:
 //
-//   - the ones its Pi found on this computer until T-165 (MemberState.Skills):
+//   - the ones its Pi found on this computer until T-165 (memberState.Skills):
 //     they stay as they were, and no new one is found;
 //   - the ones its spec's extras bring: design impeccable (offered.go),
 //     writing rig-roll's own task-writing, carried in the binary;
@@ -33,12 +33,12 @@ import (
 // removedSkill is what a Remove took, kept in memory until rig-roll stops so
 // that Undo can put it back without a fetch.
 type removedSkill struct {
-	skill AddedSkill
+	skill addedSkill
 	off   bool
 }
 
-// AddedSkill is a skill added from the internet and the roles that have it.
-type AddedSkill struct {
+// addedSkill is a skill added from the internet and the roles that have it.
+type addedSkill struct {
 	SkillRow
 	Folder string   `json:"folder"` // under <hub home>/skills
 	Hash   string   `json:"hash"`
@@ -63,7 +63,7 @@ type SkillRow struct {
 // about the description of one rig-roll carries, "" otherwise.
 type memberSkill struct {
 	name, path, about string
-	added             *AddedSkill
+	added             *addedSkill
 }
 
 const (
@@ -109,7 +109,7 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 	var out []memberSkill
 	extra := map[string]string{} // the skills rig-roll gives it, "" when not installed
 	if f.opt.TeamTools {
-		extras := extOf(f.def.Workers[role]).Extras
+		extras := extOf(f.def.Workers[role]).extras
 		if contains(extras, "design") {
 			extra["impeccable"], _ = f.findImpeccable()
 		}
@@ -117,7 +117,7 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 			extra[taskWriting] = f.builtinFolder(taskWriting)
 		}
 		// One of the name that the owner added stands in: Pi loads only one.
-		if !f.def.Report && !slices.ContainsFunc(f.st.AddedSkills, func(a *AddedSkill) bool { return a.Name == slopCheck && contains(a.Roles, role) }) {
+		if !f.def.Report && !slices.ContainsFunc(f.st.AddedSkills, func(a *addedSkill) bool { return a.Name == slopCheck && contains(a.Roles, role) }) {
 			extra[slopCheck] = f.builtinFolder(slopCheck)
 		}
 	}
@@ -301,7 +301,7 @@ func (f *Factory) AddSkill(ctx context.Context, r skills.Request, members []stri
 	}
 	a := f.addedSkill(folder, s.Hash)
 	if a == nil {
-		a = &AddedSkill{SkillRow: SkillRow{Name: s.Name, Description: s.Description, Source: s.Source(), Commit: s.Commit, Licence: s.Licence, Tokens: s.Tokens},
+		a = &addedSkill{SkillRow: SkillRow{Name: s.Name, Description: s.Description, Source: s.Source(), Commit: s.Commit, Licence: s.Licence, Tokens: s.Tokens},
 			Folder: folder, Hash: s.Hash, Added: now()}
 		f.st.AddedSkills = append(f.st.AddedSkills, a)
 	}
@@ -386,7 +386,7 @@ func (f *Factory) UndoSkill(member, name string) error {
 
 // addedSkill is the added skill of this folder and commit, or nil. Needs f.mu
 // held.
-func (f *Factory) addedSkill(folder, hash string) *AddedSkill {
+func (f *Factory) addedSkill(folder, hash string) *addedSkill {
 	for _, a := range f.st.AddedSkills {
 		if a.Folder == folder && a.Hash == hash {
 			return a

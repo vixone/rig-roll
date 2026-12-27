@@ -261,7 +261,7 @@ func (f *Factory) failedCheckWords(id string, check *CheckResult) string {
 	return fmt.Sprintf("The check `%s` %s. All of its output is in %s. It ends:\n\n%s", check.Command, how, filepath.Join(f.convDir(id), "check.txt"), tail)
 }
 
-// tookTooLong starts the error of a check stopped at CheckTimeout (flaky.go).
+// tookTooLong starts the error of a check stopped at checkTimeout (flaky.go).
 const tookTooLong = "The check took longer than "
 
 // checkRan says whether the command itself failed or ran out of time; a

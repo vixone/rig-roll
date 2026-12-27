@@ -577,7 +577,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		to = f.workerLabel(direct) // "You to Builder-2"
 		f.mu.Unlock()
 	}
-	var images []Image
+	var images []image
 	ownText := text
 	if len(files) > 0 {
 		var err error
@@ -671,7 +671,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		if !direct.Busy() {
 			// A message about a conversation's work goes to that
 			// conversation's session, in that conversation's worktree.
-			direct.useSession(f.ConversationSession(member, conv), convWork, fmt.Sprintf("Back in the session for %s.", conv))
+			direct.useSession(f.conversationSession(member, conv), convWork, fmt.Sprintf("Back in the session for %s.", conv))
 		}
 		direct.mu.Lock()
 		direct.current = conv
@@ -685,7 +685,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 // ownerDeliver gives the owner's words to a role, about a task or in its
 // own chat. While every copy is busy the words wait for the first free one,
 // and the chat says so.
-func (f *Factory) ownerDeliver(role, task, text, replyTo string, images []Image) error {
+func (f *Factory) ownerDeliver(role, task, text, replyTo string, images []image) error {
 	wait, err := f.deliver(role, task, text, replyTo, images)
 	if err != nil || wait == "" {
 		return err
@@ -1567,10 +1567,10 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 }
 
 // memberInfo describes a role and its copies. Call with f.mu held.
-func (f *Factory) memberInfo(r *Role) MemberInfo {
+func (f *Factory) memberInfo(r *role) MemberInfo {
 	ms := f.st.Members[r.Name]
 	if ms == nil {
-		ms = &MemberState{}
+		ms = &memberState{}
 	}
 	info := MemberInfo{Name: r.Name, Role: r.Kind, Key: r.Index + 1, Status: "idle", Cost: ms.Cost,
 		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.handoverAt(), Lead: r.Name == f.def.Foreman,
@@ -1580,7 +1580,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		info.Tools = slices.DeleteFunc(slices.Clone(info.Tools), func(t ToolInfo) bool { return slices.Contains(drops, t.Name) })
 	}
 	if f.opt.TeamTools {
-		extras := extOf(f.def.Workers[r.Name]).Extras
+		extras := extOf(f.def.Workers[r.Name]).extras
 		info.Missing, info.Offered = f.extraMissing(extras), f.offeredRows(extras)
 		info.Own = f.ownRows(r.Name)
 	}
@@ -1609,7 +1609,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	if len(r.copies) > 0 {
 		info.RunsOn = f.runsOnLocked(r.copies[0])
 	}
-	info.DisplayName = Title(r.Name)
+	info.DisplayName = title(r.Name)
 	if ms.DisplayName != "" {
 		info.DisplayName = ms.DisplayName
 	}
@@ -1977,5 +1977,5 @@ func (f *Factory) memberName(name string) string {
 	if m := f.member(name); m != nil {
 		return m.displayName()
 	}
-	return Title(name)
+	return title(name)
 }

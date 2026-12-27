@@ -70,25 +70,25 @@ func TestOpenMovesTheRulesIntoThePrompts(t *testing.T) {
 	}
 }
 
-// AddRule puts a rule under the ones that are there, once.
+// addRule puts a rule under the ones that are there, once.
 func TestAddRule(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, project(t, buildOnly, "builder:implement"))
-	if err := f.SetPromptSections("builder", map[string]string{"rules": "Words of the owner's own."}); err != nil {
+	if err := f.setPromptSections("builder", map[string]string{"rules": "Words of the owner's own."}); err != nil {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"Never push.", " - Never push.\n", "One.\r\nTwo."} {
-		if err := f.AddRule("builder", text); err != nil {
+		if err := f.addRule("builder", text); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if got := rulesOf(f, "builder"); got != "Words of the owner's own.\n- Never push.\n- One.\n  Two." {
 		t.Fatalf("rules %q", got)
 	}
-	if err := f.AddRule("builder", " \n"); err == nil || err.Error() != "The rule is empty." {
+	if err := f.addRule("builder", " \n"); err == nil || err.Error() != "The rule is empty." {
 		t.Fatalf("an empty rule: %v", err)
 	}
-	if err := f.AddRule("nobody", "x"); err == nil {
+	if err := f.addRule("nobody", "x"); err == nil {
 		t.Fatal("nobody has a rule now")
 	}
 	f.mu.Lock()

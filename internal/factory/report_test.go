@@ -94,7 +94,7 @@ func TestAResearchRunEndsInAResult(t *testing.T) {
 	if len(it.Decisions) != 0 || it.Branch != "" {
 		t.Errorf("cards %d, branch %q", len(it.Decisions), it.Branch)
 	}
-	if len(it.Run.Criteria) != 4 || it.Run.Criteria[2].Mark != MarkNotMet || it.Run.Criteria[0].Mark != MarkMet {
+	if len(it.Run.Criteria) != 4 || it.Run.Criteria[2].Mark != markNotMet || it.Run.Criteria[0].Mark != markMet {
 		t.Errorf("criteria %+v", it.Run.Criteria)
 	}
 

@@ -13,12 +13,12 @@ import (
 
 // The kinds of lane: what a lane is for, whoever the team is.
 const (
-	KindPark  = "park"  // kept or held; nothing runs
-	KindLine  = "line"  // rig-roll starts it
-	KindWork  = "work"  // a stage's own lane
-	KindAsk   = "ask"   // the Lead or the owner decides
-	KindMerge = "merge" // rig-roll checks and merges
-	KindEnd   = "end"
+	kindPark  = "park"  // kept or held; nothing runs
+	kindLine  = "line"  // rig-roll starts it
+	kindWork  = "work"  // a stage's own lane
+	kindAsk   = "ask"   // the Lead or the owner decides
+	kindMerge = "merge" // rig-roll checks and merges
+	kindEnd   = "end"
 )
 
 // teamLane is one lane of a team. Stage, Worker (the role that works it) and
@@ -33,10 +33,10 @@ type teamLane struct {
 func teamLanes(def *ofs.Factory, git bool) []teamLane {
 	var out []teamLane
 	frame := func(id, kind string) { out = append(out, teamLane{ID: id, Name: laneNames[id], Kind: kind}) }
-	frame(LaneBacklog, KindPark)
-	frame(LaneWaiting, KindLine)
-	frame(LaneBlocked, KindPark)
-	frame(LaneHanded, KindPark)
+	frame(LaneBacklog, kindPark)
+	frame(LaneWaiting, kindLine)
+	frame(LaneBlocked, kindPark)
+	frame(LaneHanded, kindPark)
 	taken := map[string]bool{}
 	for id := range laneNames {
 		taken[id] = true
@@ -47,21 +47,21 @@ func teamLanes(def *ofs.Factory, git bool) []teamLane {
 			id += "-stage"
 		}
 		taken[strings.ToLower(id)] = true
-		l := teamLane{ID: id, Name: CapitalFirst(id), Kind: KindWork, Stage: s.Name, Worker: s.Worker}
+		l := teamLane{ID: id, Name: CapitalFirst(id), Kind: kindWork, Stage: s.Name, Worker: s.Worker}
 		if w := def.Workers[s.Worker]; w != nil {
 			l.Role = w.Role
 		}
 		out = append(out, l)
 	}
 	if def.Workers[def.Foreman] != nil {
-		frame(LaneLead, KindAsk)
+		frame(LaneLead, kindAsk)
 	}
-	frame(LaneOwner, KindAsk)
+	frame(LaneOwner, kindAsk)
 	if git {
-		frame(LaneMerging, KindMerge)
+		frame(LaneMerging, kindMerge)
 	}
-	frame(LaneDone, KindEnd)
-	frame(LaneStopped, KindEnd)
+	frame(LaneDone, kindEnd)
+	frame(LaneStopped, kindEnd)
 	return out
 }
 
@@ -69,7 +69,7 @@ func teamLanes(def *ofs.Factory, git bool) []teamLane {
 // no such stage.
 func stageLane(lanes []teamLane, stage string) string {
 	for _, l := range lanes {
-		if l.Kind == KindWork && l.Stage == stage {
+		if l.Kind == kindWork && l.Stage == stage {
 			return l.ID
 		}
 	}
@@ -98,7 +98,7 @@ func realLane(lanes []teamLane, lane, stage string) string {
 		return l
 	}
 	for _, l := range lanes {
-		if l.Kind == KindWork {
+		if l.Kind == kindWork {
 			return l.ID
 		}
 	}
@@ -135,7 +135,7 @@ func (f *Factory) laneName(l string) string {
 	if l == LaneLead && f.leadWorks() {
 		return "Waiting on " + f.memberName(f.def.Foreman)
 	}
-	return LaneName(l)
+	return laneName(l)
 }
 
 // leadWorks says whether the Lead works a stage of the blueprint itself.
@@ -170,7 +170,7 @@ func (f *Factory) movesFrom(from string) []string {
 		switch {
 		case to == laneWork:
 			for _, l := range lanes {
-				if l.Kind == KindWork {
+				if l.Kind == kindWork {
 					add(l.ID)
 				}
 			}

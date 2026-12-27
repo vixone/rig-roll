@@ -9,9 +9,9 @@ import (
 // to know of a team: whether a check or a merge runs or waits to run, and
 // whether the team is quiet.
 
-// SelfUpdateSentence tells the Lead of the team on rig-roll's own
+// selfUpdateSentence tells the Lead of the team on rig-roll's own
 // checkout what hub_rebuild is still for.
-const SelfUpdateSentence = "In auto mode rig-roll updates itself after merged work, so use hub_rebuild only for an update you want sooner."
+const selfUpdateSentence = "In auto mode rig-roll updates itself after merged work, so use hub_rebuild only for an update you want sooner."
 
 // checksAndMerges lists the checks and merges under way, for Busy. The
 // caller holds f.mu.

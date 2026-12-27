@@ -20,8 +20,8 @@ import (
 // scaling loop (scale.go, scaling.go) alone starts and stops copies. A
 // copy's Pi starts the first time it is needed.
 
-// Role is one worker of the team and its copies.
-type Role struct {
+// role is one worker of the team and its copies.
+type role struct {
 	Name    string // the worker's folder name
 	Kind    string // the worker's workerRole in the spec (implement, review, ...)
 	Index   int
@@ -33,10 +33,10 @@ type Role struct {
 	parked *Member
 }
 
-// SessionState is what is kept about one session line across restarts:
+// sessionState is what is kept about one session line across restarts:
 // <factory>-<role> for a role's own chat, <factory>-<role>-<task> for a
 // task's. A fresh start moves the line on to <root>.<n>.
-type SessionState struct {
+type sessionState struct {
 	ID       string `json:"id"`                 // the session in use now: the root, or root.<n> after fresh starts
 	Fresh    int    `json:"fresh,omitempty"`    // fresh starts within this line
 	Handover string `json:"handover,omitempty"` // the note the next fresh session starts with
@@ -111,7 +111,7 @@ func (f *Factory) buildRoles() []*Member {
 	for _, n := range rest {
 		add(n)
 	}
-	old := map[string]*Role{}
+	old := map[string]*role{}
 	for _, r := range f.roles {
 		old[r.Name] = r
 	}
@@ -121,7 +121,7 @@ func (f *Factory) buildRoles() []*Member {
 		w := f.def.Workers[n]
 		ms := f.st.Members[n]
 		if ms == nil {
-			ms = &MemberState{Worker: n}
+			ms = &memberState{Worker: n}
 			f.st.Members[n] = ms
 		}
 		if ms.Model != nil && ms.Model.Provider == noProvider {
@@ -137,7 +137,7 @@ func (f *Factory) buildRoles() []*Member {
 		delete(old, n)
 		fresh := r == nil
 		if fresh {
-			r = &Role{Name: n}
+			r = &role{Name: n}
 		}
 		r.Kind, r.Index, r.Lowest, r.Highest = w.Role, i, w.Lowest, w.Highest
 		if n == f.def.Foreman || r.Highest < 1 {
@@ -170,7 +170,7 @@ func (f *Factory) buildRoles() []*Member {
 }
 
 // parked is the stand-in of a role with no copy. Call with f.mu held.
-func (f *Factory) parked(r *Role) *Member {
+func (f *Factory) parked(r *role) *Member {
 	if r.parked == nil {
 		r.parked = &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, 1), N: 1, role: r, Kind: r.Kind, Index: r.Index, status: "idle", idle: closedChan()}
 	}
@@ -179,7 +179,7 @@ func (f *Factory) parked(r *Role) *Member {
 
 // addCopy starts a new copy of a role under the lowest free number. Its Pi
 // starts when it is first needed. Call with f.mu held.
-func (f *Factory) addCopy(r *Role) *Member {
+func (f *Factory) addCopy(r *role) *Member {
 	n := 1
 	for {
 		taken := false
@@ -230,7 +230,7 @@ func (f *Factory) copyBusy(m *Member) bool {
 }
 
 // role is the role with this name, or nil. Call with f.mu held.
-func (f *Factory) role(name string) *Role {
+func (f *Factory) role(name string) *role {
 	for _, r := range f.roles {
 		if r.Name == name {
 			return r
@@ -320,11 +320,11 @@ func (m *Member) sessKey() string {
 }
 
 // sess is the record of the session a copy is on. Call with f.mu held.
-func (m *Member) sess() *SessionState {
+func (m *Member) sess() *sessionState {
 	key := m.sessKey()
 	s := m.f.st.Sessions[key]
 	if s == nil {
-		s = &SessionState{ID: key}
+		s = &sessionState{ID: key}
 		m.f.st.Sessions[key] = s
 	}
 	return s
@@ -409,16 +409,16 @@ func (f *Factory) workerLabel(m *Member) string {
 // a stage of that task; else a copy already on that session and not in
 // another stage; else a free copy, which is put on the session. It returns
 // nil while every copy is busy. Call with f.mu held.
-func (f *Factory) routeCopy(r *Role, task string) *Member {
+func (f *Factory) routeCopy(r *role, task string) *Member {
 	return f.routeCopySkip(r, task, "")
 }
 
 // routeCopySkip is routeCopy that never picks the copy named skip: the
 // copy that sent the message.
-func (f *Factory) routeCopySkip(r *Role, task, skip string) *Member {
+func (f *Factory) routeCopySkip(r *role, task, skip string) *Member {
 	sess, work := f.chatSession(r.Name), ""
 	if task != "" {
-		sess = f.ConversationSession(r.Name, task)
+		sess = f.conversationSession(r.Name, task)
 		if c := f.items[task]; c != nil && f.git {
 			work = c.Work
 		}
@@ -453,7 +453,7 @@ func (f *Factory) routeCopySkip(r *Role, task, skip string) *Member {
 type waitMsg struct {
 	id, role, task, text, replyTo string
 	skip                          string // the sender's own copy, never given it
-	images                        []Image
+	images                        []image
 	taken                         bool // given to a copy, or by SendNow
 }
 
@@ -461,13 +461,13 @@ type waitMsg struct {
 // on the copy routeCopy picks. While every copy is busy it waits in line
 // for the first one that is free, and wait names it (W-n). The Lead takes
 // everything as turns of its own (leadq.go) and is not delivered this way.
-func (f *Factory) deliver(role, task, text, replyTo string, images []Image) (wait string, err error) {
+func (f *Factory) deliver(role, task, text, replyTo string, images []image) (wait string, err error) {
 	return f.deliverFrom(role, task, text, replyTo, images, "")
 }
 
 // deliverFrom is deliver from a copy of the same role, which is never
 // given its own message.
-func (f *Factory) deliverFrom(role, task, text, replyTo string, images []Image, skip string) (wait string, err error) {
+func (f *Factory) deliverFrom(role, task, text, replyTo string, images []image, skip string) (wait string, err error) {
 	f.mu.Lock()
 	r := f.role(role)
 	if r == nil {
@@ -597,7 +597,7 @@ var deliverPoll = 250 * time.Millisecond
 
 // busyLine says for whom a message waits: "Builder (2 busy: T-31, T-32)".
 // Call with f.mu held.
-func (f *Factory) busyLine(r *Role) string {
+func (f *Factory) busyLine(r *role) string {
 	var tasks []string
 	n := 0
 	for _, m := range r.copies {

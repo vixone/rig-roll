@@ -125,19 +125,19 @@ func (f *Factory) watchMerging() {
 				asked = it.LaneAt
 			}
 			asked = max(asked, it.Run.HeldAt) // a pause ended since (pause.go)
-			if d := stoodFor(asked, t); auto && d >= mergeLimits.Tell {
+			if d := stoodFor(asked, t); auto && d >= mergeLimits.tell {
 				why = fmt.Sprintf("Its merge card %s has waited %s unanswered.", card.ID, minutes(d))
 			}
 		case f.mergeAhead(it) != "":
 			// Behind a task that does not move: that one is repaired; this
 			// one is told only at the lane's limit, below.
 		case it.MergeRepaired == "":
-			if stoodFor(it.MergeIdle, t) >= mergeLimits.Repair {
+			if stoodFor(it.MergeIdle, t) >= mergeLimits.repair {
 				it.MergeRepaired, changed = stamp, true
 				repairs = append(repairs, id)
 			}
 		default:
-			if d := stoodFor(it.MergeRepaired, t); d >= mergeLimits.Tell {
+			if d := stoodFor(it.MergeRepaired, t); d >= mergeLimits.tell {
 				did := "ran its check again"
 				if it.Repairs > 0 {
 					did = "put it back in line" // watch.go
@@ -148,7 +148,7 @@ func (f *Factory) watchMerging() {
 				f.wakeEngine()
 			}
 		}
-		if why == "" && stoodFor(max(it.LaneAt, it.Run.HeldAt), t) >= mergeLimits.InLane {
+		if why == "" && stoodFor(max(it.LaneAt, it.Run.HeldAt), t) >= mergeLimits.inLane {
 			why = fmt.Sprintf("It has been in Merging for %s.", minutes(stoodFor(it.LaneAt, t)))
 		}
 		if why != "" && auto && it.AgeTold != it.LaneAt {
