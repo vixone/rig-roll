@@ -119,6 +119,10 @@ func checkLayout(t *testing.T, width int, part string) {
 		// computer. Nothing in it is kept, so it is killed, with its helpers:
 		// the browser leads a process group of its own.
 		if found.Browser > 1 && syscall.Kill(-found.Browser, syscall.SIGKILL) == nil {
+			// They die a moment later and write the profile until then.
+			for end := time.Now().Add(5 * time.Second); syscall.Kill(-found.Browser, 0) == nil && time.Now().Before(end); {
+				time.Sleep(10 * time.Millisecond)
+			}
 			return
 		}
 		browser(context.Background(), "close")
