@@ -64,7 +64,7 @@ r.props.onclick(); console.log(r.props.id + ' ' + r.tag + ' ' + mode);
 // other views the box to the Lead, whatever Board panel is open; none on the
 // New task page; with the chat alone only the box.
 func TestEachViewHasOneBoxForEachMember(t *testing.T) {
-	want(t, barJS(t, "footBar", "chatAlone", "curOpenId")+`
+	want(t, barJS(t, "footBar", "toEndButton", "chatAlone", "curOpenId")+`
 const underRow = () => h('i', { id: 'under' }), weekRow = () => h('i', { id: 'week' }), lead = () => 'lead';
 const chatBox = (mem) => h('i', { id: 'say-' + mem.name }), tellBox = () => h('i', { id: 'tell' });
 const LEAD = { name: 'lead', lead: true }, B = { name: 'builder' };
@@ -84,15 +84,15 @@ see('new task', LEAD, { mode: 'tasks' });
 see('open task', LEAD, { mode: 'tasks', open: { lead: 'T-1' } });
 see('member, nothing open', B, { mode: 'tasks' });
 `,
-		"chat: under say-builder week footer.footbar",
-		"alone: say-lead footer.footbar",
+		"chat: to-end under say-builder week footer.footbar",
+		"alone: to-end say-lead footer.footbar",
 		"board: under tell week footer.footbar",
 		"board, lead panel: under tell week footer.footbar",
 		"board, builder panel: under tell week footer.footbar",
 		"analytics: under tell week footer.footbar",
-		"new task: under week footer.footbar",
-		"open task: under tell week footer.footbar",
-		"member, nothing open: under tell week footer.footbar")
+		"new task: to-end under week footer.footbar",
+		"open task: to-end under tell week footer.footbar",
+		"member, nothing open: to-end under tell week footer.footbar")
 }
 
 // The box to the Lead has Attach and Send and the Lead's own draft, so what
@@ -268,7 +268,7 @@ innerWidth = 1440; footPlace(); console.log('[' + bar.style.bottom + ']');
 // Where the page flows, the chat is its scroll: a chat read at its end stays
 // there, and what was just sent is shown wherever the page stood.
 func TestWhereThePageFlowsTheChatStaysAtItsEnd(t *testing.T) {
-	want(t, barJS(t, "footFollows")+`
+	want(t, barJS(t, "footFollows", "nearEnd", "pageFlows")+`
 let innerWidth = 800; const p = { scrollHeight: 3000, scrollTop: 0, clientHeight: 900 };
 const document = { scrollingElement: p }, S = { mode: 'chat' };
 console.log(footFollows()); S.toEnd = true; console.log(footFollows() + ' ' + footFollows());
