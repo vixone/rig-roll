@@ -5,7 +5,6 @@ package hub
 
 import (
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -20,7 +19,7 @@ const crewAutoWords = "Auto mode is on: the crew goes on without asking, except 
 func (h *Hub) markCrewAuto(id string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	i := slices.IndexFunc(h.reg, func(e Entry) bool { return e.ID == id })
+	i := h.entryLocked(id)
 	if i < 0 {
 		return &NoFactoryError{id}
 	}

@@ -134,7 +134,7 @@ func (h *Hub) RestoreTeam(file, project string, goOn bool) (*RestoredTeam, error
 		err = h.cloningLocked(project)
 	}
 	// The id stays: the members' sessions are named with it.
-	if h.taken(e.ID) {
+	if h.entryLocked(e.ID) >= 0 {
 		err = fmt.Errorf("There is a factory %q here already. Nothing was changed. Remove it first (rig-roll remove %s), or restore on another computer.", e.ID, e.ID)
 	}
 	h.mu.Unlock()

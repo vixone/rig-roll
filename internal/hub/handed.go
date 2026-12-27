@@ -45,7 +45,7 @@ func (h *Hub) handPair(fromID, toID string) error {
 	return h.canTake(pair[0], pair[1])
 }
 
-// link is a link as it is now.
+// linkByID is a link as it is now.
 func (h *Hub) linkByID(id string) (Link, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -178,12 +178,7 @@ func (h *Hub) handLoop() {
 }
 
 func (h *Hub) handRound() {
-	h.mu.Lock()
-	var teams []*factory.Factory
-	for _, f := range h.factories {
-		teams = append(teams, f)
-	}
-	h.mu.Unlock()
+	teams := h.allFactories()
 	defer h.teamWords(teams) // teamwords.go
 	defer h.cardsUp(teams)   // cardsup.go
 	for _, f := range teams {
