@@ -261,6 +261,8 @@ type ItemSummary struct {
 	Up   string `json:"up,omitempty"` // that team's name
 	// Queue is the task's place in line, from 1; 0 when it is not waiting.
 	Queue int `json:"queue,omitempty"`
+	// Lane is the task's lane on the Board (lanes.go).
+	TaskLane string `json:"lane,omitempty"`
 	// Phase, Place and PlaceText say where an open task stands, in the
 	// same words as task_list and Scaling: Phase is one of the Phase*
 	// names, Place a few words for a tag, PlaceText the full line.
@@ -294,7 +296,7 @@ type ItemSummary struct {
 }
 
 func (it *Item) summary() *ItemSummary {
-	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended, Schedule: it.Schedule}
+	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended, Schedule: it.Schedule, TaskLane: it.Lane}
 	if d := it.pending(); d != nil && d.To != "" && !d.Relayed && it.ownerPending() == nil {
 		// Only when no card waits on the owner: "Waiting on you" wins.
 		s.Wait, s.Up = d.To, d.Up
@@ -611,7 +613,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 			return "", nil
 		}
 		if direct != nil {
-			return "", direct.sayWith(text, "", images)
+			return "", f.toCopy(direct, "", text, "", images)
 		}
 		// The role's own chat, on a free copy.
 		return "", f.ownerDeliver(member, "", text, "", images)
@@ -681,7 +683,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		direct.mu.Lock()
 		direct.current = conv
 		direct.mu.Unlock()
-		return "", direct.sayWith(msg, replyTo, images)
+		return "", f.toCopy(direct, conv, msg, replyTo, images)
 	}
 	// The task's session of the role, on the copy on it or a free one.
 	return "", f.ownerDeliver(member, conv, msg, replyTo, images)

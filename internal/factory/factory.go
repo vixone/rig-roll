@@ -486,8 +486,7 @@ type Factory struct {
 	msgWait    map[string]int
 	// waits are the messages waiting for a free copy, by id (W-n), so the
 	// owner can send one to a busy copy at once (SendNow). Guarded by mu.
-	waits   map[string]*waitMsg
-	waitSeq int
+	box mailbox // the messages to members on their way (mail.go)
 	// lastQueue is the line as the page was last told it, so each task
 	// whose place changes gets a new "In line N" tag. Guarded by mu.
 	lastQueue []string
@@ -571,7 +570,7 @@ func Open(opt Options) (_ *Factory, err error) {
 		busy: map[string]string{}, ending: map[string]string{}, checkStop: map[string]func(){},
 		limits:    goalLimits{short: map[string]string{}},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, holdGone: map[string]time.Time{}, fails: map[string]*startFail{},
-		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
+		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.tidyFailed, f.tidyQuiet = map[string]string{}, holdEngine
 	f.free = sync.NewCond(&f.mu)
 	def, err := ofs.Load(DefDir(opt.Project))
@@ -660,6 +659,9 @@ func Open(opt Options) (_ *Factory, err error) {
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
+	if err := f.loadMail(); err != nil {
+		return nil, err
+	}
 	f.archN = len(f.archivedIDs()) - f.archivedPieces()
 	f.tidyAtOpen()
 	f.seatLanes()
@@ -673,6 +675,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.freshenWaits()
 	f.pruneLeadQueue() // after resumeRuns
+	f.settleMail()
 	if !f.st.Held {
 		f.watchOnce()
 	}
@@ -698,6 +701,7 @@ func Open(opt Options) (_ *Factory, err error) {
 func (f *Factory) startWork() {
 	f.mu.Lock()
 	f.recheckAfterRestart()
+	f.startMail()
 	f.mu.Unlock()
 	f.lookRoom()
 	f.engine.Add(7)

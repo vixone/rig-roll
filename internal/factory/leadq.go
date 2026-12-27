@@ -53,6 +53,9 @@ type leadTurn struct {
 	// SetAside is a turn a pause put back for the owner's message: it goes
 	// again after Resume, first, saying so (pause.go).
 	SetAside bool `json:"setAside,omitempty"`
+	// Ended counts the times the Lead's Pi ended on it: it goes again, first,
+	// saying so (mail.go).
+	Ended int `json:"ended,omitempty"`
 	// Images is set when pictures go with the piece (lead-mail/<id>.json).
 	Images bool `json:"images,omitempty"`
 	// Ref names a message from outside the page (outside.go).
@@ -276,7 +279,7 @@ func (f *Factory) leadOrder() []*leadTurn {
 			return 0
 		case lastOfAll(t.Kind):
 			return 4 // also when a restart cut it
-		case t.Follow, t.Cut, t.Limited, t.SetAside:
+		case t.Follow, t.Cut, t.Limited, t.SetAside, t.Ended > 0:
 			return 1
 		case t.Owner:
 			return 2
@@ -358,6 +361,9 @@ func (f *Factory) leadLoop() {
 		images := f.leadImgs[t.ID]
 		turn := *t
 		again := ""
+		if turn.Ended > 0 {
+			again = endedLead
+		}
 		if turn.Limited {
 			again = cutLead
 		}
@@ -407,6 +413,10 @@ func (f *Factory) leadLoop() {
 			turn.Prompt = f.withLook(turn.Prompt)
 		}
 		var res leadResult
+		stops := 0
+		if lead != nil {
+			stops = lead.stopCount()
+		}
 		if lead == nil {
 			res.err = errors.New("this factory has no Lead")
 		} else {
@@ -426,7 +436,7 @@ func (f *Factory) leadLoop() {
 			f.notesMu.Lock() // before f.mu; until its clean-up is through
 		}
 		f.mu.Lock()
-		if f.keepPaused(turn.ID, res) || f.keepCut(turn.ID, lead, res.err) {
+		if f.keepPaused(turn.ID, res) || f.keepCut(turn.ID, lead, res.err) || f.keepEnded(turn.ID, &res, lead != nil && lead.stopCount() != stops) {
 			f.mu.Unlock()
 			if turn.Kind == "retro" {
 				f.notesMu.Unlock()

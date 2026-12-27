@@ -301,7 +301,7 @@ skill true
 skill card true
 home 16px true
 team 16px all
-spend $0.00today
+spend $0.00 today
 opens spend
 no sign true
 sign true`

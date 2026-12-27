@@ -295,6 +295,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
   hash and members (6.5). `switchesInFolder` is always true, for older builds:
   without it they would write their own small route and auto mode into
   `factory.yaml`. It says nothing of where a task is.
+- `mail.json` and `mail/<id>.json`: the messages on their way to members
+  other than the Lead, and their pictures (5.3).
 - `items/<id>.json`: one task or work item (see 5.2), with the format
   number; a task's lane and its place in line (`rank`) are here and nowhere
   else. `items/damaged/`: item files that could not be read (below).
@@ -1797,6 +1799,24 @@ under an open task.
   held for it until its Pi has the words (`internal/factory/reserve.go`): no
   other such message and no other task's stage takes it or moves it off the
   session, and it is not stopped.
+- A message to a member other than the Lead is saved in `mail.json` before
+  its sender is answered; when it cannot be saved, the sender gets an error.
+  One member's messages reach it in the order they were sent, also over a
+  restart. Each ends with a mark, `[m-xxxxxxxx]`, which the session view does
+  not show, and is in one of four states: *waiting* (in line), *handed*
+  (given to a Pi), *arrived* (a line of the user in a session file holds the
+  mark, its turn not over) and *held* (set aside).
+- A message leaves the file once it has arrived and its turn is over, when a
+  Stop drops it, when an extension deals with it in place of a turn, or when
+  its role is gone. At the hub's start, and when a member's Pi ends, what no
+  session holds is sent again, oldest first. One that arrived but whose turn
+  was cut becomes one "go on"; none where a stage asks that session again or
+  Resume goes on with it.
+- A message that fails three times is held: it stays in the file, later ones
+  go on, and the sender and the owner are told. A sign-in fault or a held
+  team is no try.
+- A turn of the Lead whose Pi ended stays in its queue, comes first and says
+  why, at most three times; then it is dropped and reported.
 - The owner's paired phone writes to a team's Lead in the same way (8.11).
 
 ## 6. The page and the server interface
@@ -1898,7 +1918,7 @@ under an open task.
 | `GET /fonts/...` | Fonts |
 | `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
 | `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
-| `POST /api/limits` | The panel under the spend was opened: asks the providers for plan limits that are missing or old, and answers `{providers, warnAt}`, the same as `plan` in `GET /api/hub` (T-229) |
+| `POST /api/limits` | The panel of all limits was opened: asks the providers for plan limits that are missing or old, and answers `{providers, warnAt}`, the same as `plan` in `GET /api/hub` (T-229) |
 | `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2). `{git, branch, token, deployKey}` in place of `project` clones first and answers when the factory is made |
 | `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders. `{git}` answers the folder that address would be cloned into (`new`), or why it cannot be (`bad`) |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
@@ -1977,7 +1997,7 @@ screen; phone widths get no design (the phone talks through Telegram, 8.11).
 reads from a distance (`--scale`). The browser's own zoom comes on top.
 
 **The frame.** The sidebar at the left, the header over the rest, the view in
-the middle, and in Tasks and Chat the team at the right. Every view has its own
+the middle with the bar under it, and in Tasks and Chat the team at the right. Every view has its own
 address (`?view=`), so a reload and the browser's Back keep it.
 
 - **Sidebar** (`sideBar`): the factory with its folder, which opens the
@@ -1990,8 +2010,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   copy at work, or the place in line. At the foot, All factories (with how many
   cards wait in other teams) and Settings.
 - **Header** (`headBar`): where you are. At the right come the signs, only
-  when they have something to say, then Auto, today's spend with a bar of the
-  daily limit and the plan limits (8.6), and the button of rig-roll itself
+  when they have something to say, then Auto and the button of rig-roll itself
   (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while
   a restart waits, 8.1).
 - **Signs in the header.** The tasks that waited too long (4.3). What is held:
@@ -2010,6 +2029,31 @@ address (`?view=`), so a reload and the browser's Back keep it.
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
   chat. Under it, in a member's chat, what that member did (its findings,
   builds or reviews, the newest six first). Then what was merged today.
+
+**The bar** (`footBar`, T-399) stands under the middle of a team's page in
+Chat, Board, Analytics and Tasks, in three rows. Under 900 px of the page's own,
+where it flows, it sticks to the bottom, above the notices; a chat read at its end
+stays there, except while the Tasks list or a menu is open, and what was just sent
+is scrolled into view.
+
+- **What is under way:** "8 under way. Next: <title>", counted as on the
+  Board, and first in line. With nothing under way or nothing next it says so;
+  while the team is paused or held it says "on hold". A click opens the Board.
+- **The box.** In Chat it is the box of the open chat, the only one there. On
+  Board, Analytics and an open task it writes to the Lead ("Tell the Lead what
+  you want"), with Attach and Send, and sending opens the Lead's chat. It keeps
+  the same draft and files as the Lead's chat. It is one line high and grows
+  with its text. The New task page and a Board panel that shows the Lead's chat
+  have a box already, so the bar leaves its own out; a panel with another
+  member's chat keeps its box beside the bar's.
+- **The week's limit:** a bar of what is left, a mark where the team pauses,
+  "26% left, full again on Jan 2", and today's spend, of the daily limit if
+  there is one, in the warm colour from 80% of it. With several plans it shows
+  the one with the least left of its week; another limit past its warning point
+  is said too. With no plan limit, and for a team on a server, whose limits
+  this computer does not know, it shows only the spend. Pointing at the row, or
+  reaching it by keyboard, opens the panel of all limits (8.6) upwards; a click
+  opens Settings, Spend.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
@@ -2030,7 +2074,7 @@ Phone and Servers.
 from top to bottom: the request, the criteria with their marks, what the Lead
 and rig-roll wrote, who worked on it and for how long (*Open S-4* shows what
 that member wrote), and the card. The story has no box to write in (T-134):
-anything else goes to the Lead in Chat. The buttons at the top are what the
+anything else goes to the Lead, in the bar's box or in Chat. The buttons at the top are what the
 task needs now (Move to Waiting, Run it, Continue, Reopen), *Show on the Board*, and
 More for the rest (Edit or Rename, Run next, Move up and down, Close or Stop).
 With no task open, the page is the box that starts one: Attach, *Later
@@ -2067,12 +2111,12 @@ buttons are only in More. A line of its own comes when a copy cannot start, in
 red, or when the member runs on another model; work that only waits says
 nothing here (Settings and the line show it).
 Finished steps in a row fold into one line; a
-step that runs or failed stays in sight. The box holds Send, Steer and Stop,
-and Attach. A message that waits for a free copy shows
+step that runs or failed stays in sight. The box, in the bar, holds Send,
+Steer and Stop, and Attach. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
-`F`, or the button at the end of the line, shows the chat alone: the sidebar
-and the team go, and the sign for what waits on the owner moves into the header
+`F`, or the button at the end of the line, shows the chat alone: the sidebar,
+the team and the bar's two other rows go, and the sign for what waits on the owner moves into the header
 (`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
 opens the sidebar to find a task, until `Esc`.

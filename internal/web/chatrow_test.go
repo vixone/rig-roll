@@ -100,7 +100,7 @@ console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.
 func TestTheMoreMenuOfAMembersChat(t *testing.T) {
 	js := chatRowJS(t) + `
 S.drafts.builder = 'half a sentence';
-const say = (pane) => find(pane, (n) => n.props.id === 'say').props.value;
+const say = (mem) => find(chatBox(mem, true), (n) => n.props.id === 'say').props.value;
 const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabled'] ? ' (off)' : '')).join(' | ');
 {
   const busy = seat(1), idle = seat(1, { status: 'idle', copies: [BUILDER.copies[2]] });
@@ -122,7 +122,7 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
   moreOutside({ target: { closest: () => null } });
   console.log(inside + ' ' + S.moreOpen);
   S.moreOpen = true; setMode('board'); setMode('chat');
-  console.log(S.mode + ' ' + S.moreOpen + ' ' + say(draw(idle)));
+  console.log(S.mode + ' ' + S.moreOpen + ' ' + say(idle));
 }
 `
 	want := "false\n" +
