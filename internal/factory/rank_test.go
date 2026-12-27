@@ -65,8 +65,8 @@ func TestARankedSearchFindsAPartOfAName(t *testing.T) {
 	for words, want := range map[string]string{
 		"GreenDoors": "E-1",
 		"door":       "E-1 E-3 E-2", // the shorter entry fits better
-		"go":         "E-3", // two letters: only the whole word
-		"t-12":       "E-1", // an id stays whole
+		"go":         "E-3",         // two letters: only the whole word
+		"t-12":       "E-1",         // an id stays whole
 		"(T-7),":     "E-2",
 	} {
 		if got := found(t, f, words); got != want {
