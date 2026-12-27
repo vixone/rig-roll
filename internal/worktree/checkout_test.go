@@ -18,7 +18,7 @@ func TestChangesSaysWhatMovedInTheCheckout(t *testing.T) {
 	}
 	says := func(before Checkout, want ...string) {
 		t.Helper()
-		got := strings.Join(before.Changes(project, look()), "; ")
+		got := strings.Join(before.Changes(project, look(), nil), "; ")
 		if len(want) == 0 && got != "" {
 			t.Errorf("nothing changed, got %q", got)
 		}
