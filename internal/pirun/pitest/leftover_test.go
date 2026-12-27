@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -138,6 +139,41 @@ func TestTheNextRunRemovesFoldersOfRunsThatAreGone(t *testing.T) {
 	left := strings.Join(runFolders(tmp), " ")
 	if want := "rigroll-test-2 rigroll-test-4 rigroll-test-slots"; left != want {
 		t.Fatalf("left %q, want %q", left, want)
+	}
+}
+
+// Only a process that inherited the mark is a holder, on the descriptor of
+// this run or a higher one. One that only opened the file, as another run's
+// sweep does, is never killed.
+func TestOnlyWhoInheritedTheMarkIsItsHolder(t *testing.T) {
+	dir := t.TempDir()
+	start := func(files ...*os.File) int {
+		cmd := exec.Command("sleep", "20")
+		cmd.ExtraFiles = files
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+		return cmd.Process.Pid
+	}
+	mark, err := openMark(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	heir := start()
+	syscall.Close(mark)
+	path, err := filepath.EvalSymlinks(filepath.Join(dir, markName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer opened.Close()
+	looker := start(opened) // holds it on descriptor 3
+	if got := holders(path); !slices.Equal(got, []int{heir}) {
+		t.Fatalf("holders %v, want only %d, which inherited the mark; %d only opened it", got, heir, looker)
 	}
 }
 

@@ -117,18 +117,25 @@ func free(mark *os.File) bool {
 	return syscall.Flock(int(mark.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil
 }
 
-// holders are the processes that have the file open.
+// holders are the processes that inherited the file: they have it open on
+// markFd or higher (a run inside a run gets the next one up). One that only
+// opened it, as another run's sweep does, has a low descriptor and is not
+// listed: the watcher must never kill it.
 func holders(path string) (pids []int) {
 	var found []string
 	if runtime.GOOS == "linux" {
 		links, _ := filepath.Glob("/proc/[0-9]*/fd/*")
 		for _, l := range links {
+			if fd, _ := strconv.Atoi(filepath.Base(l)); fd < markFd {
+				continue
+			}
 			if to, _ := os.Readlink(l); to == path {
 				found = append(found, strings.Split(l, "/")[2])
 			}
 		}
 	} else {
-		out, _ := exec.Command("/usr/sbin/lsof", "-t", path).Output()
+		// -a: both, this file and one of these descriptors.
+		out, _ := exec.Command("/usr/sbin/lsof", "-a", "-d", strconv.Itoa(markFd)+"-1000000", "-t", path).Output()
 		found = strings.Fields(string(out))
 	}
 	for _, s := range found {
