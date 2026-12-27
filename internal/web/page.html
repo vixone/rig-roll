@@ -3114,7 +3114,7 @@ function factoryCard(f) {
     h('span', { class: 'mono ellip fpath', title: f.project }, f.server ? f.server.name + ' · ' + f.project : homePath(f.project)),
     h('div', { class: 'ftasks' },
       line ? h('p', { class: 'fact2', style: away ? 'color: var(--you)' : f.busy || f.error ? '-webkit-line-clamp: none' : null }, line) : null,
-      f.pause && !away ? pauseLine(f, 'paused-' + f.id, 'tiny') : null,
+      f.pause && !away ? pauseLine(f, 'paused-' + f.id, 'tiny', true) : null,
       !c ? null : !c.tasks.length ? cardQuiet(c) : [c.tasks.map((t) => cardTask(f, t, away)), c.more ? h('p', { class: 'fquiet' }, 'and ' + c.more + ' more') : null]),
     linkMarks(f),
     // A team that cannot start may have neither seats nor figures.
@@ -3907,10 +3907,14 @@ function findButton() {
 }
 // ---------- the pause (pause.go) ----------
 function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.' + (p.why ? ' ' + p.why : ''); }
-// pauseLine stands on the team's page and on its card.
-function pauseLine(f, id, btn) {
-  return h('div', { class: 'paused', id }, h('span', { title: pauseWords(f.pause) }, pauseWords(f.pause)),
-    h('button', { class: 'gbtn ' + btn, type: 'button', id: id + '-resume', onclick: () => setPause(f.id, 'resume') }, 'Resume'));
+// pauseShort is the same for a team's card, whose sign says Paused already: how
+// long, and the first sentence of why.
+function pauseShort(p) { return (p.until ? 'Until ' + scaleTime(p.until) : 'By ' + p.by + sinceWords(p.at)) + '.' + (p.why ? ' ' + p.why.split(/(?<=\.)\s/)[0] : ''); }
+// pauseLine stands on the team's page and, short, on its card.
+function pauseLine(f, id, btn, short) {
+  const all = pauseWords(f.pause);
+  return h('div', { class: 'paused', id }, h('span', { title: all }, short ? pauseShort(f.pause) : all),
+    h('button', { class: 'gbtn ' + btn, type: 'button', id: id + '-resume', title: short ? all : null, onclick: () => setPause(f.id, 'resume') }, 'Resume'));
 }
 function pauseSign(f) {
   if (f.pause) return pauseLine(f, 'pause-line', 'small');
