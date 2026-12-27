@@ -80,7 +80,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		} else if len(extras) == 0 {
 			b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + "): you cannot change files or run commands. Read, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
 		} else if contains(extras, "shell") {
-			b.WriteString("Your tools read (" + strings.Join(extOf(w).Tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "), and your shell runs commands to look things up and to check: you do not change the project's files. Read, check, judge and report. These tools are your role's on purpose: work with them.\n\n")
+			b.WriteString("Your tools read (" + strings.Join(extOf(w).Tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "). Read, check, judge and report. These tools are your role's on purpose: work with them.\n\n")
 		} else {
 			b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "): you cannot change files, and you run only what those tools run. Read, check, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
 		}
@@ -113,7 +113,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if f.st.Config.Auto {
 		if m.Name == f.def.Foreman {
 			b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
-			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). A message_member reply does not answer a card. " + CardSettleRule + "\n\n")
+			b.WriteString(CardSettleRule + "\n\n")
 		} else {
 			b.WriteString("Auto mode is on: questions go to the Lead, who decides for the owner. Decide what you can yourself and say your assumptions in your hand-over. When you truly need a decision, ask_owner puts it to the Lead. An answer from the Lead, as a card answer or a message, counts as the owner's: act on it and do not ask again.\n\n")
 		}

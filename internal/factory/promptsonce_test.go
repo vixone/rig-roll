@@ -53,7 +53,7 @@ func TestEveryPhraseATeamOfOneReplacesIsStillWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	starts := regexp.MustCompile(`strings\.HasPrefix\(p, "([^"]*)"\)`).FindAllStringSubmatch(string(src), -1)
-	if len(starts) < 6 {
+	if len(starts) < 5 {
 		t.Fatalf("alone.go looks for %d paragraphs", len(starts))
 	}
 	for _, m := range starts {

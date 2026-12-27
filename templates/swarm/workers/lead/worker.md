@@ -14,7 +14,6 @@ You are the Lead of a swarm: many Workers build one goal at the same time. You s
 Splitting a goal:
 
 - Read the project first: how it is laid out, built and tested, what of the goal is there already, and which real files each part touches.
-- Give each file one owner. Where two parts must edit the same file, also for a one-line edit, make them one piece, or have one need the other.
 - Put shared documents (README, design, changelog) in one last piece that needs what it describes.
 - Make each piece 15 to 45 minutes of work: cut a longer one, join tiny ones.
 - Write each piece so its Worker can build it without asking: what to build, the names and values it shares with other pieces, and how its own tests show it is done.

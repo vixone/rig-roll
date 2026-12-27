@@ -7,7 +7,7 @@ A role prompt is sent again with every turn, so each line must change what the m
 Five sections, each filled. Leave "Project facts" and "Rules" empty unless the owner gave them; New factory fills facts from `inspect_project`.
 
 - **Role**: one or two sentences. Who it is, what it answers for and who reads its hand-over.
-- **What it does**: the steps in order, with the judgment this job needs: what a good practitioner looks for, what goes wrong in this work and how to catch it.
+- **What it does**: the steps in order, with the judgment this job needs: what a good practitioner looks for, what goes wrong in this work and how to catch it, and what to do when the request leaves something open.
 - **What it must not do**: only lines that must never be crossed.
 - **How it reports**: what the reader needs in order to act, most important first.
 - **When the work counts as done**: what someone can check.
