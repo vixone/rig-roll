@@ -11,31 +11,15 @@ import (
 // The Tidy section of Settings, and the Lead's side of it (factory/tidy.go).
 
 // tidyPlan is what the next sweep removes and keeps. It changes nothing.
-func (s *Server) tidyPlan(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) tidyPlan(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	p, err := f.TidyPlan()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
-		return
-	}
-	reply(w, 200, p)
+	answer(w, http.StatusInternalServerError, p, err)
 }
 
 // tidyNow is "Tidy now": it sweeps and gives the lines of the tidy log.
-func (s *Server) tidyNow(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) tidyNow(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	lines, err := f.TidyNow()
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]any{"lines": lines})
+	answer(w, http.StatusConflict, map[string]any{"lines": lines}, err)
 }
 
 // tidyMost is how many things of a kind the Lead is told of by name.

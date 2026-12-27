@@ -47,11 +47,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	}
 	if tool := r.PathValue("tool"); groupTool(tool) && !ownSeatRemove(tool, raw) {
 		out, err := s.leadAct(f, copyName, tool, raw)
-		if err != nil {
-			fail(w, http.StatusConflict, err)
-			return
-		}
-		reply(w, 200, map[string]any{"result": out})
+		answer(w, http.StatusConflict, map[string]any{"result": out}, err)
 		return
 	}
 	if r.PathValue("tool") == "goal_change" { // its add is a list, unlike task_edit's
@@ -61,11 +57,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out, err := f.GoalChange(member, c)
-		if err != nil {
-			fail(w, http.StatusConflict, err)
-			return
-		}
-		reply(w, 200, map[string]any{"result": out})
+		answer(w, http.StatusConflict, map[string]any{"result": out}, err)
 		return
 	}
 	var in struct {
@@ -226,39 +218,23 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, errors.New("There is no such tool."))
 		return
 	}
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]any{"result": out})
+	answer(w, http.StatusConflict, map[string]any{"result": out}, err)
 }
 
 // upload keeps a file the owner attached.
-func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) upload(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, factory.MaxUpload+1))
 	if err != nil || len(data) > factory.MaxUpload {
 		fail(w, http.StatusRequestEntityTooLarge, errors.New("The file is larger than 20 MB."))
 		return
 	}
 	path, err := f.Upload(r.URL.Query().Get("name"), data)
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]string{"path": path})
+	answer(w, http.StatusBadRequest, map[string]string{"path": path}, err)
 }
 
 // reveal shows a file in the system's file manager, when it is inside the
 // project or the factory's own folder.
-func (s *Server) reveal(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) reveal(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct{ Path string }
 	if !read(w, r, &in) {
 		return
@@ -268,19 +244,11 @@ func (s *Server) reveal(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, err)
 		return
 	}
-	if err := platform.Reveal(abs); err != nil {
-		fail(w, http.StatusInternalServerError, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusInternalServerError, map[string]string{}, platform.Reveal(abs))
 }
 
 // uploaded serves an attached picture back to the page for its preview.
-func (s *Server) uploaded(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) uploaded(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	p := f.UploadPath(r.PathValue("name"))
 	types := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 	ct := types[strings.ToLower(filepath.Ext(p))]
@@ -293,43 +261,20 @@ func (s *Server) uploaded(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, p)
 }
 
-func (s *Server) itemDiff(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) itemDiff(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	files, err := f.ItemDiff(r.PathValue("item"))
-	if err != nil {
-		fail(w, http.StatusNotFound, err)
-		return
-	}
-	reply(w, 200, map[string]any{"files": files})
+	answer(w, http.StatusNotFound, map[string]any{"files": files}, err)
 }
 
-func (s *Server) recheck(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	if _, err := f.Recheck(r.PathValue("item")); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+func (s *Server) recheck(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	_, err := f.Recheck(r.PathValue("item"))
+	answer(w, http.StatusConflict, map[string]string{}, err)
 }
 
 // retroNow is "Retro now" on the Analytics page: the Lead's next retro, at once.
-func (s *Server) retroNow(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) retroNow(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	text, err := f.RetroNow()
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{"text": text})
+	answer(w, http.StatusConflict, map[string]string{"text": text}, err)
 }
 
 // deref is the list behind p, or none.
