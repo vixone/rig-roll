@@ -734,8 +734,9 @@ function linkOf(text) {
   if (mock) href = text = mock.href;
   return !mock && farLocal(href) ? text : h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
 }
-// linkify turns a string into text pieces and links: the one rule for
-// bare addresses, used by mdInline and by every plain-text chat line.
+// linkify turns plain text (no Markdown) into text pieces and links, for chat
+// lines and card text. mdInline finds bare addresses by the same rule, linkAt
+// and linkOf.
 function linkify(s) {
   const out = [];
   let buf = '', i = 0, m;
@@ -2023,12 +2024,13 @@ function putMarkers(text, ns, start, end) {
   }
   return { text: text.slice(0, start) + marks + text.slice(end), pos: start + marks.length };
 }
-// syncMarks is pure. Given the text, the attachments and the cursor, with
+// syncMarks touches no DOM. Given the text, the attachments and the cursor, with
 // gone the image whose ✕ was clicked (or that failed to upload), it gives
 // the text, attachments and cursor with markers and images in step: gone's
 // marker leaves the text, an image with no marker left goes, a marker seen
 // twice keeps only its first place, and the images are numbered again from
-// 1 in text order (images first in that order, then the other files).
+// 1 in text order (images first in that order, then the other files). The new
+// number is written into the attachment objects given (a.n).
 function syncMarks(text, atts, pos, gone) {
   const before = text;
   if (gone) {
@@ -2190,12 +2192,12 @@ function setMode(mode) {
   if (S.mode === 'analytics') anEnter();
   syncAddress(true); render();
 }
-// viewSwitch is the sidebar's list of views, the chosen one marked. Tasks
-// is the heading over the tasks themselves (sideTasks).
 const VIEW_ICON = { chat: I.talk, board: I.board, analytics: I.bars };
 function viewButton([id, word, key], cls, ...kids) {
   return h('button', { class: cls, type: 'button', 'data-view': id, title: word + ' (' + key + ')', 'aria-keyshortcuts': key, 'aria-pressed': String(S.mode === id), onclick: () => setMode(id) }, kids);
 }
+// viewSwitch is the sidebar's list of views, the chosen one marked. Tasks
+// is the heading over the tasks themselves (sideTasks).
 function viewSwitch() {
   return h('div', { class: 'sb-views', role: 'group', 'aria-label': 'View' },
     VIEWS.filter((v) => v[0] !== 'tasks').map((v) => viewButton(v, 'sb-row', icon(VIEW_ICON[v[0]], 15, { sw: '1.8' }), h('span', null, v[1]), h('span', { class: 'kbd', 'aria-hidden': 'true' }, v[2]))));
@@ -2813,7 +2815,7 @@ function viewTag() {
 }
 // linkPromptText is a link's prompt as typed, else as saved.
 function linkPromptText(lp, l) { return lp.drafts[l.id] !== undefined ? lp.drafts[l.id] : (l.prompt || ''); }
-// The popover of a yellow connector: that factory's links, each with its
+// The popover of a lit connector: that factory's links, each with its
 // prompt (changeable), Ask me first / Automatic, and Remove.
 async function saveLinkPrompt(l) {
   const lp = S.linkPop, text = linkPromptText(lp, l).trim();
@@ -3854,8 +3856,7 @@ function waitList(needs, held, go) {
     h('ul', null, open.map(item), all.filter((n) => n.met).map(item)),
     open.some((n) => n.lost) ? h('p', { class: 'lost' }, 'It will not merge by itself. Reopen it, or change what this task waits for.') : null);
 }
-// findCard marks the card of a task a checklist names and brings it into
-// view, opening its folded lane.
+// foundWords says how many tasks hold the text in the Jump box.
 function foundWords(n) { return (n || 'No') + (n > 1 ? ' tasks hold' : ' task holds') + ' “' + S.jump.trim() + '”'; }
 // jumpKeeps empties the Jump box when it would hide the card to show.
 function jumpKeeps(c) { if (!jumpHit(c)) jumpClear(); }
@@ -3869,6 +3870,8 @@ function boardJump() {
   S.boardUnfold[c.lane] = true; S.findNext = S.boardSel = c.id; S.boardFound = ''; S.boardPad = c.id !== S.boardOpen; render();
   return true;
 }
+// findCard marks the card of a task a checklist names and brings it into
+// view, opening its folded lane.
 function findCard(c) { jumpKeeps(c); S.boardFound = S.findNext = c.id; S.boardUnfold[c.lane] = true; render(); }
 function boardCard(c, now, late) {
   const needs = c.needs || [];
@@ -4158,8 +4161,8 @@ function copyTask(c) {
   const it = ((S.fac && S.fac.items) || []).find((x) => x.id === c.task) || boardTask(c.task);
   return it ? c.task + ' ' + it.title : c.task;
 }
-// ctxActs are Compact and Fresh start, for the More menu and ctxRow. They
-// act on cp, the copy the row names (null: the member), also while it works:
+// ctxActs are Compact and Fresh start, for the More menu and the buttons in a
+// member's own chat (chatHead). They act on cp, the copy the row names (null: the member), also while it works:
 // then they come after the step under way, and off says one is asked for.
 function ctxActs(mem, cp) {
   const who = cp || mem, asked = who.asked || '';
@@ -4172,8 +4175,8 @@ function ctxActs(mem, cp) {
   return [act('Compact', 'Have Pi summarise older messages; a working member goes on after it', 'compact', 'Compacting…'),
     act('Fresh start', 'Write a handover note, then continue in a new session', 'fresh', 'Writing a handover note…')];
 }
-// moreEntries are the More menu's entries, in order; '-' is a divider. own is a member's own chat (panelWho): no Show in
-// Tasks there, but How many copies, which opens the seat's scale control in
+// moreEntries are the More menu's entries, in order; '-' is a divider. own is a member's own chat (panelWho): no Open
+// the task there, but How many copies, which opens the seat's scale control in
 // Settings, Members; with no copy picked there is no Compact or Fresh start.
 function moreEntries(mem, own, cp) {
   const c = mem.context || {}, at = mem.handoverTokens || 0;
@@ -4293,7 +4296,8 @@ function menuBox(label, entries, right) {
         style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 9px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; color: ' + (e.off ? 'var(--off)' : e.bad ? 'var(--bad)' : 'var(--ink)') + '; cursor: ' + (e.off ? 'default' : 'pointer') },
         h('span', null, e.label), e.small ? h('small', { class: 'mono', style: 'font-size: 11px; color: ' + (e.off ? 'var(--off)' : 'var(--mute)') + '; overflow-wrap: anywhere' }, e.small) : null)));
 }
-// moreButton opens the menu; entries is asked only while it is open.
+// moreButton opens and closes the menu; its caller draws the menu while it is
+// open.
 function moreButton(label) {
   const open = !!S.moreOpen;
   return h('button', { class: 'ibtn', id: 'more-btn', type: 'button', 'aria-label': label, title: label, 'aria-haspopup': 'menu', 'aria-expanded': String(open), 'aria-controls': open ? 'more-menu' : null,
@@ -4577,7 +4581,7 @@ function criteriaBox(key, cs, marks) {
     })));
 }
 // decHead is the small heading of a card: who asks, and who it waits on.
-// In auto mode a card the Lead holds waits on the Lead (T-124); one the
+// In auto mode a card the Lead holds waits on the Lead; one the
 // Lead handed on says so.
 function decHead(dec, pending, nameOf) {
   const onLead = pending && !!dec.to && !dec.relayed;
@@ -4607,7 +4611,7 @@ function editForm() {
 }
 // replyBox starts a new task with the Lead: what is typed here is its
 // request. It stands only on the New task page. An open task is a read view
-// with no box (T-134, twice asked by the owner: E-14, then again over E-67).
+// with no box: the owner has asked for that twice.
 function replyBox() {
   return composer({ key: 'c:' + S.m, id: 'reply', rows: '3', label: 'What you want done', placeholder: 'Say what you want done.', mode: 'reply' },
     h('div', { style: 'flex: 1' }),
@@ -4758,7 +4762,7 @@ function quiet(m) { return !m.lead && !(m.copies || []).length; }
 // signStyle colours the scaling sign: green on, yellow held (or off with
 // tasks waiting for it), grey off.
 function signStyle(state) { return 'color: var(--' + (state === 'on' ? 'ok' : state === 'held' ? 'you' : 'mute') + '); background: transparent'; }
-// The line under a role's tab: with several copies, how many work; at 0
+// What the tooltip of a seat's row says: with several copies, how many work; at 0
 // copies, that one starts when needed; a role whose Pi fails, that it
 // cannot start.
 function roleStatus(m) {
@@ -4787,7 +4791,7 @@ function removeSeatText(m) {
 }
 // copyStrip is the copies as plain numbers under the row, when two or more
 // run: All and one for each, with a dot for at work; a click shows only that
-// copy's work. How many run is in the More menu (T-169).
+// copy's work. How many run is in the More menu.
 function copyStrip(mem) {
   const cs = mem.copies || [];
   if (mem.lead || cs.length < 2) return null;
@@ -4926,7 +4930,7 @@ function scaleChecks(d, cap) {
   } else if (!out.hi && cap > 0 && hi > cap - 1) out.note = 'The team cap allows at most ' + (cap - 1) + ' here, so Highest ' + hi + ' is never reached.';
   return out;
 }
-// scaleBody is what Save sends: the range and the choice, in one call.
+// scaleBody is what the control sends: the range and the choice, in one call.
 // A broken range typed before switching to Fixed number is not sent:
 // the saved range goes instead.
 function scaleBody(d) {
@@ -5452,7 +5456,8 @@ function nfGit() {
 }
 // nfForgetGit drops the address and, above all, the token or key.
 function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: '', sendTo: '', token: '', key: '' }); }
-// browsePanel lists the folders of one folder on this computer.
+// browsePanel lists the folders of one folder, on this computer or on the
+// server chosen.
 function browsePanel(br) {
   return h('div', { role: 'group', 'aria-label': 'Folders on ' + (S.nf.where ? S.nf.whereName : 'this computer'), style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg)' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px' },

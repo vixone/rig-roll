@@ -15,9 +15,10 @@ import (
 // Lanes (lanes design). Every task sits
 // in exactly one lane with one owner, saved in Item.Lane: the one store of
 // where a task is. This file is the only code that sets it, and the only
-// code that sets what hangs on it: the run's Step, Run.Paused, a task's
-// State and Item.Rank, its place in line. A move writes the lane first; the
-// others follow from it.
+// code that sets what hangs on it: the run's Step, Run.Paused and a task's
+// State. A move here also sets Item.Rank, its place in line; line.go and
+// together.go set it too, to order the line. A move writes the lane first;
+// the others follow from it.
 //
 // The engine moves a task with advance (a step of its run), seatCard (a
 // card of the run was raised, answered or changed hands), park (stopped,

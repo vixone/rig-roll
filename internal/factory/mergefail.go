@@ -5,13 +5,13 @@ import (
 	"strings"
 )
 
-// A merge git refuses (T-130). Only a No on the merge card ends a task
+// A merge git refuses. Only a No on the merge card ends a task
 // unmerged, and a clash goes back to the Builder (conflict.go). Any other
 // failure — a git error, a checkout that is not a working tree, a lock —
 // leaves the task in Merging with its branch, and opens a merge card marked
 // Failed with what git said: Yes tries the merge again, No ends the task
 // unmerged, Other sends it back to the Builder with the words given. In
-// auto mode the card is held for the Lead like T-124's cards (a card turn);
+// auto mode the card is held for the Lead (a card turn, cardturn.go);
 // auto mode never answers it by itself.
 
 // failedCard is the card for a merge git refused. Call with f.mu held.

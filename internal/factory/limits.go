@@ -41,7 +41,7 @@ var ExtraTools = map[string][]string{
 // that turns them on when Pi starts them inactive. The loader turns on all
 // of the package's tools or none: one left out of a member's --tools makes
 // it fail with "Cannot enable unavailable tools", so every one is listed
-// (T-107). A name a version of the package lacks does no harm in --tools.
+// A name a version of the package lacks does no harm in --tools.
 var webToolNames = []string{"web_search", "source_check", "fetch_content", "get_search_content", "web_enable"}
 
 // extraOrder is the order extras are listed in, for stable arguments.

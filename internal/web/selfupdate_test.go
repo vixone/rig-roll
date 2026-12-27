@@ -13,7 +13,7 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// T-125: in auto mode rig-roll updates itself.
+// In auto mode rig-roll updates itself.
 
 // clock is a clock the test moves by hand.
 type clock struct {

@@ -631,8 +631,8 @@ func TestARestartKeepsTheSavedLane(t *testing.T) {
 	}
 }
 
-// Rule m: Paused and State are written where they were; Lane follows them,
-// and a hand move writes them from the lane.
+// Rule m: the lane is written first, also by a hand move; Paused and State
+// follow from it (derive).
 func TestTheRunsFieldsAndTheLaneAgree(t *testing.T) {
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	id := newTask(f, "Agree")

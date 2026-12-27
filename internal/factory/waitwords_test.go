@@ -7,7 +7,7 @@ import (
 
 // The owner's Dec 21 case: four Builders busy and one new task waiting.
 // The seat that holds new tasks back is the seat work waits for, so the
-// text is one plain sentence (T-93).
+// text is one plain sentence.
 func TestOneNewTaskWaitsForAFreeBuilder(t *testing.T) {
 	a, b, c, d := task71("T-1", "work"), task71("T-2", "work"), task71("T-3", "work"), task71("T-4", "work")
 	e := task71("T-5", "start")
@@ -83,7 +83,7 @@ func TestNewTasksAndStartedTasksAreCountedApart(t *testing.T) {
 	}
 }
 
-// Builder's highest is full: the words name the Builder (T-111).
+// Builder's highest is full: the words name the Builder.
 func TestTheBuilderFullHoldsTheLine(t *testing.T) {
 	f := handMadeAs(t, []string{"builder:implement:2:2", "reviewer:review:1:2"},
 		taskAt("T-1", "build", "work"), taskAt("T-2", "build", "work"), taskAt("T-3", "review", "merge"),

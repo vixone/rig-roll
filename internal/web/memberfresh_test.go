@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Settings, Members: each member has its own fresh start (T-281).
+// Settings, Members: each member has its own fresh start.
 
 // The Lead sets a member's number, its own too, with team_seat and reads it
 // in team_read; team_settings has no such number.

@@ -3,7 +3,7 @@ package web
 import "testing"
 
 // What was asked for and is still to come says so on its button, which is
-// off; a fresh start stays on while only a compaction is asked (T-284).
+// off; a fresh start stays on while only a compaction is asked.
 func TestAnAskedForButtonSaysSo(t *testing.T) {
 	js := chatBarJS(t) + `
 const say = (asked) => btns(draw(seat(1, { copies: [Object.assign({}, BUILDER.copies[0], { asked })] }))).map((b) => text(b) + (b.props['aria-disabled'] ? ' off' : '')).join(', ');

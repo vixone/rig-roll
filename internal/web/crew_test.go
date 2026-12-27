@@ -1,6 +1,6 @@
 package web
 
-// Making a crew for a team over HTTP (T-267).
+// Making a crew for a team over HTTP.
 
 import (
 	"encoding/json"

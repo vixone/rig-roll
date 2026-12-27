@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// The Backlog lane (T-147; flow design §6): work for later. A task there
+// The Backlog lane (flow design §6): work for later. A task there
 // has its title and its request and nothing else: no branch of its own (one
 // parked from Stopped keeps the branch it had), no seat, no place in line.
 // The line does not read its lane, so nothing starts it, and it is left out

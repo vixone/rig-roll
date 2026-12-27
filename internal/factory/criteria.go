@@ -13,7 +13,7 @@ import (
 )
 
 // The Lead can replace the criteria of a started task that has not ended
-// (task_edit, T-300). The team's standing criteria stay, the marks go and are
+// (task_edit). The team's standing criteria stay, the marks go and are
 // judged again, brief.md keeps the earlier lists, and members at work are told
 // without their turn being stopped. Run.Changes counts the replacements: what
 // was briefed, reviewed or judged before the newest one does not count.

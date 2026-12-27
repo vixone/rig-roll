@@ -16,7 +16,7 @@ func init() {
 
 var t0 = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 
-// role is a scaleRole for the table tests: copies busy or idle since t0.
+// sRole is a scaleRole for the table tests: copies busy or idle since t0.
 func sRole(name string, lo, hi, waiting int, busy ...bool) scaleRole {
 	label := title(name)
 	r := scaleRole{Name: name, Label: label, Lowest: lo, Highest: hi, Waiting: waiting}

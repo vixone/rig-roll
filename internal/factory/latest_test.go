@@ -154,7 +154,7 @@ func TestTeamsKeepTheirModelsAfterARestart(t *testing.T) {
 	}
 }
 
-// pi is a list that can gain and lose models while a team runs.
+// piList is a list that can gain and lose models while a team runs.
 type piList struct {
 	mu   sync.Mutex
 	list []ModelRef
@@ -201,7 +201,7 @@ func feed(f *Factory) string {
 	return strings.Join(out, "\n")
 }
 
-// answered waits for the member's turn to end.
+// turnOf gives the member a turn with text and waits for its end.
 func turnOf(t *testing.T, m *Member, text string) {
 	t.Helper()
 	if _, _, err := m.ask(text); err != nil {

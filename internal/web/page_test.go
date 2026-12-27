@@ -354,7 +354,7 @@ console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m
 }
 
 // A started task shows what it waits for, never a place in line; the
-// rebuild in the top bar says how many stages it waits for (T-71).
+// rebuild in the top bar says how many stages it waits for.
 func TestAStartedTaskShowsWhatItWaitsFor(t *testing.T) {
 	src := pageScript(t)
 	js := fn(t, src, "lineTag") + fn(t, src, "rebuildWaits") + `
@@ -471,8 +471,8 @@ console.log(out.join(' | '));
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	// T-75: "opus" listed sonnet, mistral-large and deepseek-r1 too, from
-	// letters scattered inside their words. Now only the opus models, the
+	// "opus" must not list sonnet, mistral-large or deepseek-r1 from
+	// letters scattered inside their words: only the opus models, the
 	// whole word first; a slip ("opsu") still finds them; the fuzzy
 	// score needs each run to start a word.
 	js2 := js[:strings.LastIndex(js, "const first")] + `
@@ -487,7 +487,7 @@ console.log([ids('opus'), ids('opsu'), ids('Opus 4.5'), ids('sonet'), ids('cs45'
 	}
 }
 
-// T-75: a model's details have a dot only between the parts there are, the
+// A model's details have a dot only between the parts there are, the
 // context reads 1M or 1.5M rather than 1000k.
 func TestModelDetailsSizesAndLabels(t *testing.T) {
 	src := pageScript(t)
@@ -560,7 +560,7 @@ console.log([levels(a), levels(b), levels(c), /Pi tells which/.test(a), /nearest
 
 // The Lead's queue shows on the page as text: the line of what waits on
 // the Lead on the hub card, and each task's own wait beside its status on
-// its page. The header no longer shows it (T-69).
+// its page. The header does not show it.
 func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 	if regexp.MustCompile(`innerHTML[^;\n]*(leadLine|leadWait)`).MatchString(pageScript(t)) {
 		t.Fatal("the Lead's queue is put in as HTML")
@@ -872,8 +872,8 @@ console.log(out.join('\n'));
 	}
 }
 
-// Save counts only the chosen side's errors: a bad range typed before
-// switching to Fixed number does not keep Save off, and is not sent.
+// Only the chosen side's errors count: a bad range typed before switching to
+// Fixed number is no error there, and is not sent.
 func TestTheScaleSaveRule(t *testing.T) {
 	src := pageScript(t)
 	js := fn(t, src, "scaleBase") + fn(t, src, "draftChanged") + fn(t, src, "scaleDraftOf") + fn(t, src, "scaleChecks") + fn(t, src, "scaleBody") + fn(t, src, "scaleBad") + `
@@ -903,7 +903,7 @@ console.log(out.join('\n'));
 	}
 }
 
-// The owner took the Lead's Mailbox panel off its tab (T-117): the queue
+// The owner took the Lead's Mailbox panel off its tab: the queue
 // stays behind it, but the tab draws no panel, empty or full, and the task
 // list is the last thing in the list pane.
 func TestTheLeadsTabHasNoMailbox(t *testing.T) {
@@ -922,7 +922,7 @@ S.fac.leadQueue = queue; console.log(words(draw()) === before, words(draw()).inc
 }
 
 // The owner took the working sign and the "waiting on Lead" sign out of the
-// top bar (T-60, T-69).
+// top bar.
 func TestTheTopBarSignNeverSaysWorkingOrIdle(t *testing.T) {
 	src := pageScript(t)
 	// The one sign drawn from the pill shows only the waiting state: never
@@ -1024,7 +1024,7 @@ console.log(r.join(' '));
 	}
 }
 
-// An open task is a read view (T-134, over T-74's box): under every tab no
+// An open task is a read view: under every tab no
 // textarea, Attach, tick box or Send shows below it, while its card keeps
 // Yes / No / Other and the Other field. The Lead with nothing open keeps the
 // new-task box, and send() posts no toLead.
@@ -1110,7 +1110,7 @@ console.log(dump(feedEntry({ k: 'answered', about: 'T-<i>62' }, {})));
 
 // Unsaved text in the Prompt box is not dropped at the first Escape, Close
 // or change of page: a note asks first, the same step again goes ahead,
-// and typing clears the note (T-60).
+// and typing clears the note.
 func TestUnsavedPromptTextIsKeptOnce(t *testing.T) {
 	src := pageScript(t)
 	js := "let drawn = 0; function render() { drawn++; }\n" + fn(t, src, "promptKeep") + `
@@ -1151,7 +1151,7 @@ console.log([dump(none), dump(mac), dump(shown), dump(noFac), asText].join(' | '
 	}
 }
 
-// T-80: while it rebuilds, the window names the step it is on and how long
+// While it rebuilds, the window names the step it is on and how long
 // it has taken, so a slow step shows.
 func TestTheRebuildNamesItsStep(t *testing.T) {
 	src := pageScript(t)
@@ -1173,7 +1173,7 @@ console.log([
 	}
 }
 
-// T-83: a merge card whose recheck a restart cut short says so.
+// A merge card whose recheck a restart cut short says so.
 func TestTheMergeCardSaysARestartStoppedTheCheck(t *testing.T) {
 	src := pageScript(t)
 	js := tagJS + fn(t, src, "checkBox") + `
@@ -1191,7 +1191,7 @@ console.log('|' + checkBox({}, { id: 'T-1', checking: true, checkStopped: true }
 	if strings.Contains(parts[1], "stopped by a restart") {
 		t.Fatalf("a finished check shows the line: %s", parts[1])
 	}
-	// T-123: while the second run after a restart runs, the card says so.
+	// While the second run after a restart runs, the card says so.
 	if !strings.Contains(parts[2], "Running the check again after the restart.") || strings.Contains(parts[2], "stopped by a restart") {
 		t.Fatalf("the second run's card: %s", parts[2])
 	}

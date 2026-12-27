@@ -35,6 +35,10 @@ import (
 //     cards: the money is the owner's hold on the team.
 //   - Auto mode on or off (settings.auto): it decides what the owner is
 //     asked at all.
+//   - Updating the team from its source folder (settings.def_update): it
+//     changes what each member can do.
+//   - Installing a package of others on this computer (extra.install),
+//     always: it is code from others that runs on this computer.
 //   - Removing the whole team (team.delete), and links to other teams
 //     (hub.links) and their cards: they reach past this team.
 //   - Making a team or a crew (hub.teams, teamnew.go), for the same reason,

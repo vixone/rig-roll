@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// panelJS is the board with the real chat pane and its parts (T-112):
+// panelJS is the board with the real chat pane and its parts:
 // the chat's own deeper pieces (a feed entry, the files row) are stubs.
 func panelJS(t *testing.T) string {
 	t.Helper()
