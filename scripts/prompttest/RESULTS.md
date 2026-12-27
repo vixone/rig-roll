@@ -67,16 +67,18 @@ judged (the script was being fixed, or was killed).
     go run ./scripts/prompttest -base 994c41d
 
 `ledger.json` holds every run and its cost, and counts towards the $30: cells
-in it are not run again. A changed wording runs in its own row with
-`-arms new2`. `-table` prints the table without running anything.
+in it are not run again. git does not hold it, so a new clone starts with an
+empty ledger and the $30 limit counts only the runs made there. A changed
+wording runs in its own row with `-arms new2`. `-table` prints the table
+without running anything.
 
 ## Splitting work (T-280)
 
 `go run ./scripts/prompttest -split -base 6d2b45d`: the Lead's first turn on a
 request, then everything stops, so no member is paid for. 60 runs, $8.37 of
-$10 at list prices (`splitledger.json`). `old` is the base commit's rig-roll
-and templates, `new3` this change, and `kept3` this change with the old
-templates: a team made before.
+$10 at list prices. `old` is the base commit's rig-roll and templates, `new3`
+this change, and `kept3` this change with the old templates: a team made
+before.
 
 The requests: three independent parts; currencies, where an invoice, a report
 and the CSV files build on one new type; and one change (the order date in the
@@ -105,8 +107,8 @@ files of its own.
 
 The old arm is rig-roll as built from `1e11d481`, the new one as built from the
 branch, where each rule stands once across the prompt, the role file and the
-tool descriptions. The Lead ran Claude Opus 5.6 at medium. All runs are in
-`t356ledger.json`; they cost $7.08.
+tool descriptions. The Lead ran Claude Opus 5.6 at medium. The runs cost
+$7.08.
 
 Jobs run to the merge (`-teams solo,starter -jobs rounding,search -rounds 2`):
 
