@@ -24,7 +24,7 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// A check that runs and fails is run once more before its result counts
+// A check that runs and fails is run once more before its result counts,
 // so a test that fails by luck does not send its task back.
 
 // commandRun is one run of the check command.

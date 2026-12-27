@@ -87,7 +87,7 @@ console.log(S.moreOpen + ' ' + focused + ' ' + more().props['aria-expanded']);
 const menu = () => find(panelOf(BUILDER), (n) => n.props.id === 'more-menu');
 const items = () => all(menu(), (n) => n.props.role === 'menuitem');
 console.log(menu().props.role + ' | ' + items().map((b) => text(b) + (b.props['aria-disabled'] ? ' (off)' : '')).join(' | '));
-// Pressed while the copy works, they ask too.
+// Pressed while the copy works, they ask too (T-284).
 items()[2].props.onclick();
 console.log(actions.join(',') + ' ' + S.moreOpen);
 actions.length = 0;
