@@ -103,6 +103,11 @@ func (f *Factory) wakeTurn(t *leadTurn) {
 	if w.Call.Over {
 		w.Task = ""
 	}
+	// A call asked in a turn from the phone answers there too (outside.go).
+	// The phone takes one answer per ref, so this one gets its own.
+	if t.Ref != "" {
+		w.Ref = t.Ref + "+"
+	}
 	t.Call = nil
 	f.st.LeadQueue = append(f.st.LeadQueue, w)
 }

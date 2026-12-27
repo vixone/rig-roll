@@ -155,7 +155,10 @@ func TestACallComesAfterItsMinutesOrAtOnce(t *testing.T) {
 	}
 	timeUp(f)
 	f.callStep()
-	if n, _ := calledWith(t, log, "call you asked for"); n != 0 || item(t, f, "T-1").Report != "" {
+	f.mu.Lock()
+	next := f.nextLeadTurn()
+	f.mu.Unlock()
+	if next != nil || !slices.Equal(onCalls(f), []string{"report T-1"}) || item(t, f, "T-1").Report != "" {
 		t.Fatal("the call ran in a pause")
 	}
 	f.Resume()
@@ -336,4 +339,85 @@ func TestAStoppedTasksCallIsDropped(t *testing.T) {
 	if n, _ := calledWith(t, log, "call you asked for"); n != 0 {
 		t.Fatal("a stopped task's call came")
 	}
+}
+
+// A call asked in a turn from the phone answers there too, also one asked
+// from the turn a call brought.
+func TestACallFromThePhoneAnswersToThePhone(t *testing.T) {
+	first, second := pitest.NewGate(t), pitest.NewGate(t)
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	log := pitest.Use(t,
+		pitest.Rule{Match: "slow one", Reply: "I started it.", Until: first.File, Once: true},
+		pitest.Rule{Match: "call you asked for", Reply: "Still running.", Until: second.File, Once: true},
+		pitest.Rule{Match: "call you asked for", Reply: "It passed."},
+	)
+	f := open(t, dir)
+	if _, _, err := f.SayOutside("slow one", "", "7:1:1", nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, gate := range []pitest.Gate{first, second} {
+		waitFor(t, "the turn", gate.Reached)
+		wake(t, f, "", 5)
+		gate.Open()
+		waitFor(t, "the call's turn", func() bool { return slices.Equal(onCalls(f), []string{"wake"}) })
+		timeUp(f)
+	}
+	got := replies(t, f, 3)
+	// The phone takes one answer per ref, and one in its own chat only.
+	refs := map[string]bool{}
+	for i, want := range []string{"I started it.", "Still running.", "It passed."} {
+		if got[i].Text != want || !strings.HasPrefix(got[i].Ref, "7:1:1") {
+			t.Errorf("reply %d: %+v", i, got[i])
+		}
+		refs[got[i].Ref] = true
+	}
+	if len(refs) != 3 {
+		t.Errorf("answers share a ref: %+v", got)
+	}
+	if n, _ := calledWith(t, log, phoneAsk); n != 3 {
+		t.Errorf("%d turns were told to answer a phone", n)
+	}
+}
+
+// A closed task's call is dropped and never comes.
+func TestAClosedTasksCallIsDropped(t *testing.T) {
+	f, _ := held(t, linear, "analyst:spec", "builder:implement")
+	id := newTask(f, "Not needed")
+	hand(t, f, id, LaneBacklog, HandMove{})
+	f.st.LeadQueue = []*leadTurn{{ID: "L-90", Task: id, Kind: "owner", Running: true}}
+	wake(t, f, "", 1)
+	f.mu.Lock()
+	f.callEnded("L-90", leadResult{reply: "I started it."})
+	f.removeTurn("L-90")
+	f.mu.Unlock()
+	if got := onCalls(f); !slices.Equal(got, []string{"wake " + id}) {
+		t.Fatalf("calls %v", got)
+	}
+	if err := f.SetItemStateBy(id, "done", "the Lead", "not needed"); err != nil {
+		t.Fatal(err)
+	}
+	timeUp(f)
+	f.callStep()
+	if q := leadQueue(f); len(q) != 0 || item(t, f, id).Ended != EndClosed {
+		t.Fatalf("ended %q, left %+v", item(t, f, id).Ended, q)
+	}
+}
+
+// The Lead held in a pause, its own stage parked on a call, is taken off the
+// stages a rebuild waits for once.
+func TestAHeldLeadsParkedStageCountsOnce(t *testing.T) {
+	f := heldOpen(t, project(t, linear, "analyst:spec", "builder:implement"))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	lead := f.member("lead")
+	lead.held = true
+	f.busy[lead.Copy] = "T-1"
+	f.st.Pause = &Pause{}
+	f.st.LeadQueue = []*leadTurn{{ID: "L-9", Kind: "stage", Task: "T-1", Call: &leadCall{}}}
+	if n := f.drainStages(); n != 0 {
+		t.Errorf("%d stages", n)
+	}
+	lead.held = false
+	delete(f.busy, lead.Copy)
+	f.st.Pause, f.st.LeadQueue = nil, nil
 }

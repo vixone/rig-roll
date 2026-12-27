@@ -83,7 +83,8 @@ func (f *Factory) drainStages() int {
 		if t.onCall() && !t.Running {
 			// It waits for its command, also the Lead's own stage: a
 			// rebuild does not wait for that (calls.go).
-			if t.Kind == "stage" && lead != nil && f.busy[lead.Copy] == t.Task {
+			// One a pause holds is already taken off, above.
+			if t.Kind == "stage" && lead != nil && f.busy[lead.Copy] == t.Task && !(f.st.Pause != nil && lead.isHeld()) {
 				n--
 			}
 		} else if t.Task != "" && !f.heldTurn(t) {

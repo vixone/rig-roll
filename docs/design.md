@@ -1161,7 +1161,8 @@ file is there or the minutes are over, whichever is first.
   it is taken for the answer. When the call comes the same turn is asked again,
   with the call in front. The task shows "Waiting on a command".
 - **Any other turn** ends as always, and the call is a turn of its own, of kind
-  `wake`.
+  `wake`. When the turn answered a message from the phone, the call's answer
+  goes to the phone too.
 - **It is saved** with the queue and survives a restart and a fresh start of
   the Lead. After a restart, or when the Lead's Pi ended, a parked step of a
   task's run is asked again from its start and its old call is dropped. A
