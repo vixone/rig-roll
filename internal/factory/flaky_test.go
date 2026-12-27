@@ -39,7 +39,7 @@ func TestAFailedCheckIsRunAgainAndTheLeadToldOnce(t *testing.T) {
 	if err := f.PatchConfig(ConfigPatch{Check: &command}); err != nil {
 		t.Fatal(err)
 	}
-	passed := func(id string) *CheckResult {
+	passed := func(id string) {
 		t.Helper()
 		var c *CheckResult
 		waitFor(t, id+"'s merge card", func() bool {
@@ -61,7 +61,6 @@ func TestAFailedCheckIsRunAgainAndTheLeadToldOnce(t *testing.T) {
 		if err != nil || !strings.Contains(string(b), "first output") || !strings.HasSuffix(c.Note, file) {
 			t.Fatalf("%s's first run: %v %q", id, err, b)
 		}
-		return c
 	}
 	told := func() int { return len(sentAs(log, "prompt", "these tests failed in rig-roll's check")) }
 

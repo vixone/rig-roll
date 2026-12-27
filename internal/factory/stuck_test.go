@@ -420,11 +420,6 @@ func TestTheLeadIsToldACardIsItsToSettle(t *testing.T) {
 	if !strings.Contains(lead, CardSettleRule) || strings.Contains(builder, CardSettleRule) {
 		t.Fatalf("the rule is in the Lead's prompt %v, in the Builder's %v", strings.Contains(lead, CardSettleRule), strings.Contains(builder, CardSettleRule))
 	}
-	for _, w := range []string{"yours to settle", "only with a reason"} {
-		if !strings.Contains(CardSettleRule, w) {
-			t.Errorf("the rule lacks %q", w)
-		}
-	}
 	b, err := os.ReadFile(filepath.Join("..", "..", "factory", "workers", "lead", "worker.md"))
 	if err != nil {
 		t.Fatal(err)

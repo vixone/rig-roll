@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -18,8 +17,8 @@ func workerCopies(f *Factory) (running, busy int) {
 			running = len(r.Copies)
 		}
 	}
-	for name, task := range f.BusyWith() {
-		if strings.HasPrefix(name, "worker-") && task != "" {
+	for name := range f.BusyWith() {
+		if strings.HasPrefix(name, "worker-") {
 			busy++
 		}
 	}
@@ -29,14 +28,7 @@ func workerCopies(f *Factory) (running, busy int) {
 // A team from the template "Lead and workers": one Worker before any task,
 // up to two when tasks wait, one again when idle, and no size question.
 func TestALeadAndWorkersTeam(t *testing.T) {
-	dir := project(t, "")
-	def := DefDir(dir)
-	if err := os.RemoveAll(def); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.CopyFS(def, os.DirFS("../../templates/workers")); err != nil {
-		t.Fatal(err)
-	}
+	dir := fromTemplate(t, "../../templates/workers")
 	gate := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: briefMark, Reply: "CRITERIA:\n1. The part is built.\nTITLE: Build one part of it"},

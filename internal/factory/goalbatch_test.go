@@ -65,7 +65,7 @@ func (r *goalRig) onGoal(n int) {
 }
 
 // merges counts the merges of each piece's branch on the goal's branch.
-func (r *goalRig) merges(want int) {
+func (r *goalRig) merges() {
 	r.t.Helper()
 	log := git(r.t, r.dir, "log", "--format=%s", "main.."+r.goal().Branch)
 	for _, p := range pieceTasks(r.t, r.f, "T-1") {
@@ -75,7 +75,7 @@ func (r *goalRig) merges(want int) {
 				n++
 			}
 		}
-		if n != want {
+		if n != 1 {
 			r.t.Errorf("%s merged %d times:\n%s", p.ID, n, log)
 		}
 	}
@@ -104,7 +104,7 @@ func TestWaitingPiecesShareOneCheck(t *testing.T) {
 			t.Errorf("%s: the goal's branch is not what was checked", p.ID)
 		}
 	}
-	r.merges(1)
+	r.merges()
 }
 
 func TestPiecesOfTwoGoalsNeverShareACheck(t *testing.T) {
@@ -177,7 +177,7 @@ func TestOneBadPieceGoesBackAndTheOthersGoOn(t *testing.T) {
 	if n := r.said("check failed with your work"); n != 1 {
 		t.Errorf("sent back %d times", n)
 	}
-	r.merges(1)
+	r.merges()
 }
 
 func TestASharedCheckThatCouldNotRunSendsNoPieceBack(t *testing.T) {
@@ -296,7 +296,7 @@ func TestARestartDuringTheSharedCheckLosesNoPiece(t *testing.T) {
 	waitFor(t, "the shared check", func() bool { return ran(file)[0] != "" })
 	r.restart(func() { openGate(t, pass.File) })
 	r.card("merge")
-	r.merges(1)
+	r.merges()
 }
 
 func TestARestartBetweenTwoMergesMergesNoPieceTwice(t *testing.T) {
@@ -311,7 +311,7 @@ func TestARestartBetweenTwoMergesMergesNoPieceTwice(t *testing.T) {
 	r.onGoal(1)
 	r.restart(func() { openGate(t, pass.File) })
 	r.card("merge")
-	r.merges(1)
+	r.merges()
 	if n := r.said("check failed with your work"); n != 0 {
 		t.Errorf("sent back %d times", n)
 	}

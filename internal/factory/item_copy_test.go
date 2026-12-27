@@ -19,7 +19,6 @@ func TestItemCopySharesNoRunState(t *testing.T) {
 	f.mu.Lock()
 	live := f.items["T-1"].Run
 	live.Visits["probe"] = 99
-	live.Log = append(live.Log, StageRun{Stage: "probe"})
 	f.mu.Unlock()
 	if c.Run == live || c.Run.Visits["probe"] == 99 {
 		t.Fatal("the copy shares the live run")

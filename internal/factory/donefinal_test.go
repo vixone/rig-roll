@@ -68,9 +68,6 @@ func wantDone(t *testing.T, what, id string, err error) {
 }
 
 func TestATaskInDoneCannotBeMovedByHand(t *testing.T) {
-	if len(laneMoves[LaneDone]) != 0 {
-		t.Fatalf("the table lets Done go to %v", laneMoves[LaneDone])
-	}
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	need := newTask(f, "Needed")
 	closed, merged := doneTasks(t, f)

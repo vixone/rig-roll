@@ -39,13 +39,7 @@ func hasLine(f *Factory, line string) bool {
 
 func waitLine(t *testing.T, f *Factory, line string) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for !hasLine(f, line) {
-		if time.Now().After(deadline) {
-			t.Fatalf("no Scaling line %q in %q", line, sizeLog(f))
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitAnyLine(t, f, line)
 }
 
 // waitAnyLine waits for one of the lines and returns the one it found.
@@ -94,7 +88,7 @@ func TestTwoQueuedTasksBringUpASecondBuilderThatStopsWhenIdle(t *testing.T) {
 	})
 	waitLine(t, f, "Started Builder-2: 1 stage waiting for Builder.")
 	build.Open()
-	first, _ := otherMerge(t, f, "T-1", "T-2")
+	first, _ := otherMerge(t, f)
 	// The copy that sat idle first stops; Builder runs at its lowest again.
 	waitFor(t, "one builder after the idle wait", func() bool {
 		return strings.Count(copiesOf(f, "builder"), "builder-") == 1 &&
@@ -197,7 +191,7 @@ func TestARestartWithTwoStagesRunning(t *testing.T) {
 		return b["builder-1"] != "" && b["builder-2"] != ""
 	})
 	build.Open()
-	otherMerge(t, f, "T-1", "T-2")
+	otherMerge(t, f)
 	for _, s := range []string{"test-builder-T-1", "test-builder-T-2"} {
 		n := 0
 		for _, id := range sentTo(t, log, `Stage \"build\"`) {

@@ -62,16 +62,14 @@ func findBlock(it *Item, text string) *Block {
 }
 
 func TestYesAndNoStillSayTheAnswer(t *testing.T) {
-	for _, c := range []struct{ answer, want string }{{"no", "You answered: No"}} {
-		f, _ := checked(t, "true")
-		if err := f.Answer(pending(item(t, f, "T-1")).ID, c.answer, ""); err != nil {
-			t.Fatal(err)
-		}
-		if s := item(t, f, "T-1").Summary; s != c.want && !strings.HasPrefix(s, "Not merged") {
-			t.Fatalf("%s: summary %q", c.answer, s)
-		}
-	}
 	f, _ := checked(t, "true")
+	if err := f.Answer(pending(item(t, f, "T-1")).ID, "no", ""); err != nil {
+		t.Fatal(err)
+	}
+	if s := item(t, f, "T-1").Summary; s != "You answered: No" && !strings.HasPrefix(s, "Not merged") {
+		t.Fatalf("no: summary %q", s)
+	}
+	f, _ = checked(t, "true")
 	if err := f.Answer(pending(item(t, f, "T-1")).ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}

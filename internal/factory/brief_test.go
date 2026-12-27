@@ -127,8 +127,7 @@ func TestRoutingOffAddsOneBriefTurn(t *testing.T) {
 		pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: ready"},
 	)
 	f := open(t, dir)
-	off := false
-	f.PatchConfig(ConfigPatch{Route: &off})
+	f.PatchConfig(ConfigPatch{Route: ptr(false)})
 	f.Say("lead", "Add a file", "")
 	waitFor(t, "end", func() bool { s := item(t, f, "T-1").State; return s == "done" || s == "waiting" })
 	prompts, _ := leadPrompts(t, log)

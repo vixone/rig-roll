@@ -116,14 +116,14 @@ func TestAPausedLeadStillAnswersTheOwner(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.queueLeadNote("", "note", "NOTE-A", "", false, nil)
-	waitFor(t, "the Lead on the note", func() bool { return prompts(t, log, "NOTE-A") == 1 })
+	waitFor(t, "the Lead on the note", func() bool { return sentWith(t, log, "NOTE-A") == 1 })
 	f.Pause("you", "", "")
 	if got := f.Hold("lead"); got != "wait" {
 		t.Fatalf("on a task's turn: %q", got)
 	}
 	f.queueLeadNote("", "owner", "are you there", "", true, nil)
 	f.Hold("lead") // its next look finds the owner waiting
-	waitFor(t, "the owner answered", func() bool { return prompts(t, log, "are you there") == 1 })
+	waitFor(t, "the owner answered", func() bool { return sentWith(t, log, "are you there") == 1 })
 	waitFor(t, "only the note left", func() bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -131,12 +131,12 @@ func TestAPausedLeadStillAnswersTheOwner(t *testing.T) {
 		return len(q) == 1 && q[0].Kind == "note" && !q[0].Running
 	})
 	time.Sleep(200 * time.Millisecond)
-	if n := prompts(t, log, "NOTE-A"); n != 1 {
+	if n := sentWith(t, log, "NOTE-A"); n != 1 {
 		t.Fatalf("the note went again while paused: %d", n)
 	}
 	note.Open()
 	f.Resume()
-	waitFor(t, "the note again", func() bool { return prompts(t, log, "paused the work while you were on this") == 1 })
+	waitFor(t, "the note again", func() bool { return sentWith(t, log, "paused the work while you were on this") == 1 })
 }
 
 // A turn outside any task that a restart cut is told to carry on.
@@ -146,17 +146,17 @@ func TestAPausedChatCutByARestartIsToldToCarryOn(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "CHAT-A", Reply: "Done.", Until: gate.File})
 	f := open(t, dir)
 	f.Say("builder", "CHAT-A", "")
-	waitFor(t, "the chat", func() bool { return prompts(t, log, "CHAT-A") == 1 })
+	waitFor(t, "the chat", func() bool { return sentWith(t, log, "CHAT-A") == 1 })
 	f.Pause("you", "", "")
 	f.Hold("builder-1")
 	f.Close()
 
 	f = open(t, dir)
-	if prompts(t, log, carryOnAfterPause) != 0 {
+	if sentWith(t, log, carryOnAfterPause) != 0 {
 		t.Fatal("told before Resume")
 	}
 	f.Resume()
-	waitFor(t, "carry on", func() bool { return prompts(t, log, carryOnAfterPause) == 1 })
+	waitFor(t, "carry on", func() bool { return sentWith(t, log, carryOnAfterPause) == 1 })
 }
 
 // A merge said Yes to waits for Resume.

@@ -59,10 +59,7 @@ func TestAServersMockAndALocalOneShareDockersPlaces(t *testing.T) {
 		if port(site) != first {
 			return fmt.Errorf("after a stop a server's mock is at %d", port(site))
 		}
-		if err := start(first + 2); err != nil {
-			return err
-		}
-		return nil
+		return start(first + 2)
 	})
 }
 

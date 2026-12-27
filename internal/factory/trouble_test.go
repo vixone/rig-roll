@@ -313,14 +313,13 @@ func TestAGoalFinishesWithoutADroppedPiece(t *testing.T) {
 
 func TestAChangedPieceAtWorkStartsAgainAndOneThatGainsANeedWaits(t *testing.T) {
 	g := pitest.NewGate(t)
-	rules := append([]pitest.Rule{wrong("p1"),
-		{Match: "Write p2 anew", Reply: "Built it.", Until: g.File, Write: &pitest.Write{Path: "p2.txt", Text: "new\n"}},
-	}, parts(3, g.File)...)
+	anew := pitest.Rule{Match: "Write p2 anew", Reply: "Built it.", Until: g.File, Write: &pitest.Write{Path: "p2.txt", Text: "new\n"}}
+	rules := append([]pitest.Rule{wrong("p1"), anew}, parts(3, g.File)...)
 	r, lead := troubled(t, "true", rules, pc(1), pc(2), pc(3))
 	r.stopped(1)
 	r.turn(1)
 	waitFor(t, "p2 and p3 at work", func() bool { return atWork(r.f) == 2 })
-	r.script(append([]pitest.Rule{{Match: "Write p2 anew", Reply: "Built it.", Until: g.File, Write: &pitest.Write{Path: "p2.txt", Text: "new\n"}}}, parts(3, g.File)...)...)
+	r.script(append([]pitest.Rule{anew}, parts(3, g.File)...)...)
 	r.f.mu.Lock()
 	asker := r.f.holder(r.f.items["T-1"].Goal.Pieces[1].Task)
 	r.f.mu.Unlock()

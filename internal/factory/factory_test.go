@@ -544,7 +544,7 @@ func TestWorkersGetASessionPerConversation(t *testing.T) {
 			t.Fatalf("no prompt in session %s: %s", want, got)
 		}
 	}
-	if strings.Contains(got, "test-lead-C-") {
+	if strings.Contains(got, "test-lead-T-") {
 		t.Fatalf("the Lead changed session: %s", got)
 	}
 	// A message about S-1 goes back to the builder's session for T-1.

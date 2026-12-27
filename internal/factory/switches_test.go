@@ -12,15 +12,6 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-func readFile(t *testing.T, path string) string {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 func folder(t *testing.T, dir string) *ofs.Factory {
 	t.Helper()
 	def, err := ofs.Load(DefDir(dir))
@@ -35,7 +26,7 @@ func TestASwitchChangesTheFolderAndNotTheState(t *testing.T) {
 	state, yaml := filepath.Join(dir, ".rig-roll", "state.json"), filepath.Join(DefDir(dir), "factory.yaml")
 	f.Summary() // fills in the sessions, which the next save writes
 	f.SaveState()
-	was, before := readFile(t, state), readFile(t, yaml)
+	was, before := read(t, state), read(t, yaml)
 	yes, no := true, false
 	for _, step := range []struct {
 		p    ConfigPatch
@@ -49,10 +40,10 @@ func TestASwitchChangesTheFolderAndNotTheState(t *testing.T) {
 		if err := f.PatchConfig(step.p); err != nil {
 			t.Fatal(err)
 		}
-		if got := readFile(t, yaml); got != before+step.want {
+		if got := read(t, yaml); got != before+step.want {
 			t.Fatalf("factory.yaml is:\n%s\nwant the old file and:\n%s", got, step.want)
 		}
-		if got := readFile(t, state); got != was {
+		if got := read(t, state); got != was {
 			t.Fatalf("state.json changed:\n%s", got)
 		}
 		def, sum := folder(t, dir), f.Summary()
@@ -85,13 +76,13 @@ func TestANewTeamTakesItsFoldersSwitches(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t)
 	yaml := filepath.Join(DefDir(dir), "factory.yaml")
-	text := readFile(t, yaml) + "x-rig-roll:\n  smallRoute: false\n  auto: true\n"
+	text := read(t, yaml) + "x-rig-roll:\n  smallRoute: false\n  auto: true\n"
 	os.WriteFile(yaml, []byte(text), 0o644)
 	f := heldOpen(t, dir)
 	if s := f.Summary(); s.Route || !s.Auto {
 		t.Fatalf("small route %v, auto %v", s.Route, s.Auto)
 	}
-	if readFile(t, yaml) != text {
+	if read(t, yaml) != text {
 		t.Fatal("the open changed factory.yaml")
 	}
 }

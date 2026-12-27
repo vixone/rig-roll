@@ -25,15 +25,13 @@ func sRole(name string, lo, hi, waiting int, busy ...bool) ScaleRole {
 	}
 	for i, b := range busy {
 		n := i + 1
-		r.Copies = append(r.Copies, ScaleCopy{Name: name + "-" + itoa(n), Label: label + "-" + itoa(n), N: n, Busy: b, IdleSince: t0})
+		r.Copies = append(r.Copies, ScaleCopy{Name: name + "-" + strconv.Itoa(n), Label: label + "-" + strconv.Itoa(n), N: n, Busy: b, IdleSince: t0})
 		if b {
 			r.Running++
 		}
 	}
 	return r
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }
 
 func lead() ScaleRole {
 	return ScaleRole{Name: "lead", Label: "Lead", Lead: true, Lowest: 1, Highest: 1, Copies: []ScaleCopy{{Name: "lead", Label: "Lead", N: 1}}}

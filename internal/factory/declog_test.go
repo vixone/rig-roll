@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-func logAdd(t *testing.T, f *Factory, kind, title, why string) LogEntry {
+func logAdd(t *testing.T, f *Factory, kind, title string) LogEntry {
 	t.Helper()
-	e, err := f.LogAdd("lead", LogIn{Kind: kind, Title: title, Why: why})
+	e, err := f.LogAdd("lead", LogIn{Kind: kind, Title: title})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestAnEntryOutlivesAClosedTeam(t *testing.T) {
 	if err != nil || len(p.Entries) != 1 || p.Entries[0].ID != "E-1" || p.Entries[0].Why != "a person reads it" {
 		t.Fatalf("after reopening: %+v %v", p, err)
 	}
-	if e2 := logAdd(t, g, "finding", "next", ""); e2.ID != "E-2" {
+	if e2 := logAdd(t, g, "finding", "next"); e2.ID != "E-2" {
 		t.Fatalf("the next id: %s", e2.ID)
 	}
 }
@@ -72,7 +72,7 @@ func TestTwoAddsAtOnceBothLand(t *testing.T) {
 
 func TestALaterEntryReplacesAnEarlierOne(t *testing.T) {
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
-	old := logAdd(t, f, "decision", "Ids are D-n", "")
+	old := logAdd(t, f, "decision", "Ids are D-n")
 	if _, err := f.LogAdd("lead", LogIn{Kind: "decision", Title: "x", Replaces: "E-9"}); err == nil || !strings.Contains(err.Error(), "no entry E-9") {
 		t.Fatalf("a missing entry: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestAnEmptyLogAndACutLastLine(t *testing.T) {
 	if out, err := f.LogSearchTool(LogQuery{Words: "x"}); err != nil || out != "The log is empty." {
 		t.Fatalf("%q %v", out, err)
 	}
-	logAdd(t, f, "decision", "first", "")
+	logAdd(t, f, "decision", "first")
 	// A restart cut the next write short, and a line is broken.
 	fh, _ := os.OpenFile(f.logPath(), os.O_APPEND|os.O_WRONLY, 0)
 	fh.WriteString("not json\n{\"id\":\"E-2\",\"kind\":\"deci")
@@ -143,7 +143,7 @@ func TestAnEmptyLogAndACutLastLine(t *testing.T) {
 	if err != nil || p.All != 1 {
 		t.Fatalf("read: %+v %v", p, err)
 	}
-	e := logAdd(t, f, "finding", "after the cut", "")
+	e := logAdd(t, f, "finding", "after the cut")
 	if e.ID != "E-2" {
 		t.Fatalf("id: %s", e.ID)
 	}
@@ -196,7 +196,8 @@ func TestOnlyTheLeadAddsWithTheTool(t *testing.T) {
 
 // Every member's prompt has the log section; only the Lead writes to it.
 func TestThePromptHasTheDecisionsLog(t *testing.T) {
-	f := openTools(t, project(t, linear, "analyst:spec", "builder:implement"))
+	f := openTeam(t, project(t, linear, "analyst:spec", "builder:implement"))
+	t.Cleanup(f.Close)
 	f.mu.Lock()
 	lead, builder := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
 	f.mu.Unlock()
@@ -213,15 +214,4 @@ func TestThePromptHasTheDecisionsLog(t *testing.T) {
 	if strings.Contains(builder, "with log_add") || !strings.Contains(builder, `under "For the decisions log:"`) {
 		t.Fatalf("builder:\n%s", builder)
 	}
-}
-
-// openTools opens a team with rig-roll's tools on, as the hub does.
-func openTools(t *testing.T, dir string) *Factory {
-	t.Helper()
-	f, err := Open(Options{ID: "test", Name: "Test", Project: dir, TeamTools: true, Env: func(string) []string { return nil }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(f.Close)
-	return f
 }

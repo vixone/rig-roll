@@ -412,14 +412,19 @@ func TestADrainWhileAStageWaitsForAnAnswer(t *testing.T) {
 	builtOnce(t, f, log, 1)
 }
 
-// A question the Lead asks in a stage of its own waits for the owner.
-func TestALeadsStageWaitsForItsQuestion(t *testing.T) {
+// leadStageAsks has the Lead ask the owner in a stage of its own, with the
+// handover limit given (0 leaves the team's), and returns the card.
+func leadStageAsks(t *testing.T, handover int) (f *Factory, log, card string) {
+	t.Helper()
 	dir := project(t, "  start:\n    to: decide\n  stages:\n    decide:\n      worker: lead\n      prompt: Decide it.\n      to: end\n")
 	turn := pitest.NewGate(t)
-	pitest.Use(t,
+	log = pitest.Use(t,
 		pitest.Rule{Match: "waited for your question", Reply: "Decided after the answer."},
 		pitest.Rule{Match: `Stage "decide"`, Reply: "Asked.", Until: turn.File})
-	f := open(t, dir)
+	f = open(t, dir)
+	if handover > 0 {
+		setHandover(t, f, handover)
+	}
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the stage's turn", func() bool {
 		f.mu.Lock()
@@ -430,8 +435,14 @@ func TestALeadsStageWaitsForItsQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	turn.Open()
-	d := askCard(t, f, "T-1").ID
-	waitsOn(t, f, "Waiting for your answer on "+d+".")
+	card = askCard(t, f, "T-1").ID
+	waitsOn(t, f, "Waiting for your answer on "+card+".")
+	return f, log, card
+}
+
+// A question the Lead asks in a stage of its own waits for the owner.
+func TestALeadsStageWaitsForItsQuestion(t *testing.T) {
+	f, _, d := leadStageAsks(t, 0)
 	if err := f.Answer(d, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -505,25 +516,7 @@ func TestAMemberStartedFreshWhileItWaitsGetsTheBrief(t *testing.T) {
 
 // The Lead's session starts fresh in idle time while its stage waits.
 func TestTheLeadStartedFreshWhileItsStageWaitsGetsTheBrief(t *testing.T) {
-	dir := project(t, "  start:\n    to: decide\n  stages:\n    decide:\n      worker: lead\n      prompt: Decide it.\n      to: end\n")
-	turn := pitest.NewGate(t)
-	log := pitest.Use(t,
-		pitest.Rule{Match: "waited for your question", Reply: "Decided after the answer."},
-		pitest.Rule{Match: `Stage "decide"`, Reply: "Asked.", Until: turn.File})
-	f := open(t, dir)
-	setHandover(t, f, 1500)
-	f.Say("lead", "Make alpha", "")
-	waitFor(t, "the stage's turn", func() bool {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		return f.askStage(f.items["T-1"], f.member("lead")) == "decide"
-	})
-	if _, err := f.AskOwner("lead", "Which?", nil, "T-1"); err != nil {
-		t.Fatal(err)
-	}
-	turn.Open()
-	d := askCard(t, f, "T-1").ID
-	waitsOn(t, f, "Waiting for your answer on "+d+".")
+	f, log, d := leadStageAsks(t, 1500)
 	before := item(t, f, "T-1").Run.BriefIn
 	waitFor(t, "a fresh session", func() bool { return before != "" && sessionOf(f, "lead") != before })
 	if err := f.Answer(d, "yes", ""); err != nil {

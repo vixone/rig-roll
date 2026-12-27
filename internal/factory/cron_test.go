@@ -78,8 +78,6 @@ func TestCronRefused(t *testing.T) {
 		"0 0 * 13 *", "0 0 * * 8", "5-1 * * * *", "*/0 * * * *", "@sometimes", "@every 10s", "@every soon", "0 0 30 2 *"} {
 		if _, err := parseCron(s); err == nil {
 			t.Errorf("%q was read", s)
-		} else {
-			t.Log(err)
 		}
 	}
 }

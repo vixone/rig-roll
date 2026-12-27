@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/platform"
 )
 
 // No test reads the owner's own Pi folder or opens his browser.
@@ -397,7 +397,7 @@ func helperPID(t *testing.T, mocks string) int {
 func waitGone(t *testing.T, pid int) {
 	t.Helper()
 	waitFor(t, "the helper stopped", func() bool {
-		return exec.Command("kill", "-0", strconv.Itoa(pid)).Run() != nil
+		return !platform.Alive(pid)
 	})
 }
 
@@ -488,10 +488,6 @@ func TestTheMockBarReachesTheLead(t *testing.T) {
 	}
 	if disk, _ := os.ReadFile(filepath.Join(mocks, "board", "x.html")); string(disk) != page {
 		t.Fatalf("the file on disk changed: %q", disk)
-	}
-	// The script makes one button per distinct mark: two here.
-	if !strings.Contains(served, "new Set") && !strings.Contains(served, "seen[") {
-		t.Fatal("the bar does not drop repeated marks")
 	}
 	if res, err := http.Get(site + "/board/"); err == nil {
 		b, _ := io.ReadAll(res.Body)

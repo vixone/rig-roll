@@ -15,13 +15,8 @@ import (
 func TestAClashLineNeverReachesTheLead(t *testing.T) {
 	a, b := task71("T-1", "work"), task71("T-2", "work")
 	f, _, log := heldTeam(t, a, b)
-	base := strings.TrimSpace(git(t, f.Project, "rev-parse", "--abbrev-ref", "HEAD"))
 	for _, it := range []*Item{a, b} {
-		it.Branch = "rig-roll/" + it.ID
-		it.Run.Base = base
-		git(t, f.Project, "branch", it.Branch)
-		w := filepath.Join(t.TempDir(), it.ID)
-		git(t, f.Project, "worktree", "add", "-q", w, it.Branch)
+		w := taskBranch(t, f, it)
 		os.WriteFile(filepath.Join(w, "README.md"), []byte(it.ID+"\n"), 0o644)
 		git(t, w, "commit", "-q", "-am", it.ID)
 	}

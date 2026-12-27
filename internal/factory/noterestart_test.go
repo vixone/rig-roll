@@ -232,7 +232,6 @@ func TestALeadSessionIsSentItsPromptAgainOnlyForARule(t *testing.T) {
 	if n.Member("lead").sess().ID != session {
 		t.Fatal("the session changed on the way")
 	}
-	t.Logf("prompt updates in the session: %d", updates)
 	if updates != 1 || !strings.Contains(last, "Never merge on a Friday.") {
 		t.Fatalf("%d prompt updates, want 1 (the rule)", updates)
 	}

@@ -111,14 +111,12 @@ func TestALeadTurnOverTheLimitStartsFreshInIdleTime(t *testing.T) {
 		before, _ = promptsOn(t, log, "test-lead")
 		mu.Unlock()
 	})
-	start := time.Now()
 	reply, _, err := f.leadTurn("", "check", "lead words", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got <- reply
 	waitFor(t, "the fresh session", func() bool { return sessionOf(f, "lead") == "test-lead.1" })
-	t.Logf("turn and handover note took %v on the fake", time.Since(start))
 	mu.Lock()
 	if !delivered || handovers(before) != 0 {
 		t.Fatalf("delivered %v; prompts before the note %+v", delivered, before)
@@ -402,7 +400,6 @@ func TestNoHandoverAtStartUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	f = open(t, dir)
-	setHandover(t, f, 1500) // the saved session is past the limit; set here, so no note goes before the restart
 	quiet(t, log, "test-lead", 0)
 	if _, _, err := f.leadTurn("", "check", "first after restart", nil, false); err != nil {
 		t.Fatal(err)

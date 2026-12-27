@@ -210,17 +210,19 @@ func TestSendingIsOffUntilSetAndAMergeElsewhereIsNotSent(t *testing.T) {
 	}
 }
 
+// address rewrites the saved URL the team sends to.
+func (s *sendTeam) address(u string) {
+	s.f.mu.Lock()
+	s.f.st.Send.URL = u
+	s.f.saveState()
+	s.f.mu.Unlock()
+}
+
 func TestWorkThatCouldNotBeSentIsSentAfterARestart(t *testing.T) {
 	s := sending(t, false, live)
 	s.on(t, "work")
 	url := s.f.sendSetting().URL
-	address := func(u string) {
-		s.f.mu.Lock()
-		s.f.st.Send.URL = u
-		s.f.saveState()
-		s.f.mu.Unlock()
-	}
-	address("https://127.0.0.1:1/app.git")
+	s.address("https://127.0.0.1:1/app.git")
 	head := s.merge(t)
 	waitFor(t, "why it waits", func() bool { return strings.Contains(s.f.SendTo().Why, "cannot reach") })
 	if _, n := s.card(); n != 0 {
@@ -231,7 +233,7 @@ func TestWorkThatCouldNotBeSentIsSentAfterARestart(t *testing.T) {
 	if v := s.f.SendTo(); strings.Join(v.Waiting, " ") != "T-1" {
 		t.Fatalf("waiting after the restart: %+v", v)
 	}
-	address(url)
+	s.address(url)
 	s.f.sendNow()
 	if got := s.at(t, "work"); got != head {
 		t.Errorf("work is at %q, want %s", got, head)
@@ -296,10 +298,15 @@ func TestATaskStartsFromTheNewCommits(t *testing.T) {
 			id := newTask(s.f, "Change the readme")
 			hand(t, s.f, id, "build", HandMove{})
 		},
+		"by a schedule": func(t *testing.T, s *sendTeam) {
+			if _, err := s.f.RunSchedule(daily(t, s.f)); err != nil {
+				t.Fatal(err)
+			}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			open := live
-			if name != "asked for" {
+			if name == "moved by hand" {
 				open = openHeld
 			}
 			s := sending(t, false, open)
@@ -534,13 +541,7 @@ func TestAHeldTeamSendsNothingUntilReleased(t *testing.T) {
 	s := sending(t, false, live)
 	s.on(t, "work")
 	url := s.f.sendSetting().URL
-	address := func(u string) {
-		s.f.mu.Lock()
-		s.f.st.Send.URL = u
-		s.f.saveState()
-		s.f.mu.Unlock()
-	}
-	address("https://127.0.0.1:1/app.git")
+	s.address("https://127.0.0.1:1/app.git")
 	head := s.merge(t)
 	waitFor(t, "why it waits", func() bool { return strings.Contains(s.f.SendTo().Why, "cannot reach") })
 	s.f.Close()
@@ -548,7 +549,7 @@ func TestAHeldTeamSendsNothingUntilReleased(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.f = live(t, Options{ID: "test", Name: "Test", Project: s.dir, HubHome: s.home})
-	address(url)
+	s.address(url)
 	s.f.sendNow()
 	s.f.takeIn("")
 	if v := s.f.SendTo(); s.at(t, "work") != "" || !strings.Contains(v.Why, HeldSaid("test")) || strings.Join(v.Waiting, " ") != "T-1" {

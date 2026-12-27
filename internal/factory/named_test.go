@@ -143,7 +143,6 @@ func TestATaskOfATeamOfOneNamesNoOneElse(t *testing.T) {
 			waitFor(t, "ended", func() bool { return item(t, f, "T-1").State == "done" })
 			look()
 			for s := range read {
-				t.Log(s)
 				if saysSomeoneElse(s) {
 					t.Errorf("says: %s", s)
 				}

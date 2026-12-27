@@ -21,7 +21,7 @@ func TestALinkedTeamsMessageWaitsForResume(t *testing.T) {
 	f.mu.Unlock()
 	f.Pause("you", "", "")
 	f.queueLeadNote("", "owner", "are you there", "", true, nil)
-	waitFor(t, "the Lead on the owner's message", func() bool { return prompts(t, log, "are you there") == 1 })
+	waitFor(t, "the Lead on the owner's message", func() bool { return sentWith(t, log, "are you there") == 1 })
 	if err := f.TakeTeamWord("T-9", "T-1", "Use tabs.", true, TeamWord{Key: "k", From: "A", To: "B"}); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestAMemberTheLeadStopsInAPauseIsNotToldToCarryOn(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "CHAT-A", Reply: "Done.", Until: gate.File})
 	f := open(t, project(t, buildOnly, "builder:implement"))
 	f.Say("builder", "CHAT-A", "")
-	waitFor(t, "the chat", func() bool { return prompts(t, log, "CHAT-A") == 1 })
+	waitFor(t, "the chat", func() bool { return sentWith(t, log, "CHAT-A") == 1 })
 	f.Pause("you", "", "")
 	f.Hold("builder-1")
 	if err := f.StopBy("builder-1", "the Lead"); err != nil {
@@ -52,7 +52,7 @@ func TestAMemberTheLeadStopsInAPauseIsNotToldToCarryOn(t *testing.T) {
 	waitFor(t, "its turn over", func() bool { return !f.Member("builder").Busy() })
 	f.Resume()
 	time.Sleep(500 * time.Millisecond)
-	if n := prompts(t, log, carryOnAfterPause); n != 0 {
+	if n := sentWith(t, log, carryOnAfterPause); n != 0 {
 		t.Fatalf("told to carry on %d times", n)
 	}
 }
