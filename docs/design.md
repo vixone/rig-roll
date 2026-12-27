@@ -2074,7 +2074,10 @@ address (`?view=`), so a reload and the browser's Back keep it.
   stays in sight. At 900 px and less the bar is one row across the top and the
   squares scroll sideways. It has no list of tasks and Tasks has no sign: a
   task's page is reached from the Board, *Jump to a task*, a card, the news and
-  `T`.
+  `T`. On All factories no square is marked and *All factories* is; *Phone* and
+  *Servers* stand where the three views are (whether a phone is paired; how
+  many servers, or how many are not reached), and *Settings* asks which team's
+  to open, or opens the only team's.
 - **Jump to a task** (`viewJump`): a window from the header's search button or
   `/`. It finds by number or words and shows what it finds in the groups of
   4.3, all open, so the state shows (pieces of a task's work are left out; the
@@ -2113,7 +2116,8 @@ address (`?view=`), so a reload and the browser's Back keep it.
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
   chat. Under it, in a member's chat, what that member did (its findings,
   builds or reviews, the newest six first). Then what was merged today. The
-  list stands at the top of the right bar.
+  list stands at the top of the right bar. All factories has no team list and
+  no strip.
 - **Strip** (`seatStrip`, T-413): in Chat and Tasks, while the right bar is
   folded, a 48 px strip at the right edge under the header, at every width. One
   ring for each member, or for each copy, the Lead first; the ring of the open
@@ -2150,6 +2154,14 @@ cards for the owner.
   the bar is away and the button slides it over the page, the strip too;
   *Close*, Escape or leaving through it closes it, and this is not kept.
   With the chat alone there is no bar.
+- **On All factories** the bar holds every team's news and cards, a server's
+  too, each with its team's name; the newest twenty ended tasks of each team
+  come with the hub's overview. A card's details, and an opened line of news,
+  are read from their own team, again at most every 5 seconds. A card whose
+  team cannot say more shows its question, which opens the task. *Read it
+  first* and *Give a new key* open the task, and a server's card gets no
+  links. There is no "All that is done", since there is no Board for all
+  teams. What was last looked at is kept once for All factories.
 
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
 Chat, Board, Analytics and Tasks, in three rows. The rows are one column, 720 px
@@ -2179,20 +2191,25 @@ is scrolled into view.
   this computer does not know, it shows only the spend. Pointing at the row, or
   reaching it by keyboard, opens the panel of all limits (8.6) upwards; a click
   opens Settings, Members, under Spend.
+On All factories the foot is this row alone, with no box: the week's limit and
+today's spend of all teams added up, with the pause mark only when this
+computer's teams all pause at one point. A click opens no team's Settings.
 
-**All factories.** What waits on the owner in every team, as a list: a click
-opens that task. Then the wall: one card for each factory with its state, what
-it does now, its members, and its links. Drag from the dot of one card to
-another's, or click both, to link two teams (8.3). A server's teams stand
-under the server's name. Two cards of one section swap places (T-306): drag a
-card by any part but a button or the dot (on touch, after a long press), or
-press `M` on it, choose the other with the arrows and press `Enter`; `Esc`, or
-letting go away from another card, puts it back. The order is kept in
-`registry.json`; a server's order is this computer's, kept in `servers.json`.
-New teams come last, and outline colours follow the links, not the cards.
-The sidebar finds a factory, chooses what the wall
-shows (all, waiting, working, idle), starts a team from a template, and has
-Phone and Servers.
+**All factories.** A team's page's shell round the wall (`viewHome`, E-405).
+The header says "All factories" and how many teams there are and how many are
+at work, then *Find a team* (`/`), Rebuild, *New factory* and the button that
+folds the right bar. Under it are *All*, *For you*, *At work* and *Idle*, each
+with its count; they and the find box narrow the wall together. Then the wall:
+one card for each factory with its state, what it does now, its members, and
+its links. Drag from the dot of one card to another's, or click both, to link
+two teams (8.3). A server's teams stand under the server's name. Two cards of
+one section swap places (T-306): drag a card by any part but a button or the
+dot (on touch, after a long press), or press `M` on it, choose the other with
+the arrows and press `Enter`; `Esc`, or letting go away from another card,
+puts it back. The order is kept in `registry.json`; a server's order is this
+computer's, kept in `servers.json`. New teams come last, and outline colours
+follow the links, not the cards. The left bar, the right bar and the foot are
+a team's page's, for every team. The templates are in *New factory*'s window.
 
 **Tasks.** One task is one column in the middle: the title, a line of facts
 (status, who, branch, where it came from), what it waits for, then its story
@@ -3246,7 +3263,8 @@ Each point names its decision.
   shows, and the strip stays at the bottom of the window. They lie below open
   windows. There is no sound.
 - A card that the open right bar shows has no notice; while the bar is away it
-  has one again. Cards of other teams keep theirs.
+  has one again. Cards of other teams keep theirs; the open bar on All
+  factories shows every team's.
 - The browser's desktop notification is asked for on the owner's first click
   in the page. A new waiting card then gives a notification naming the factory
   and the card. Clicking it opens that factory.
@@ -3859,7 +3877,7 @@ know neither.
 
 - **Setting up.** The *Phone* button on All factories opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
-  and what is wrong. The *Phone* row of the sidebar says "not set up" in grey
+  and what is wrong. The *Phone* button says "not set up" in grey
   with no bot, "not paired yet" in the warm colour while a saved bot is not
   paired, "paired" in green, and "problem" in red. The steps follow BotFather (Start, `/newbot`, a name, a
   username ending in "bot", a token like
