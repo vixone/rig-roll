@@ -518,9 +518,9 @@ func (f *Factory) keepEnded(id string, res *leadResult, stopped bool) bool {
 }
 
 // piEnded says whether a turn failed because the Pi ended: in it, or as it
-// was given the words (pirun's own words).
+// was given the words.
 func piEnded(err error) bool {
-	return errors.Is(err, errEnded) || strings.HasPrefix(err.Error(), "Pi ended") || strings.HasPrefix(err.Error(), "Pi has ended")
+	return errors.Is(err, errEnded) || errors.Is(err, pirun.ErrEnded)
 }
 
 // inSession reads a Pi session's file: found, a user line holds the mark;
