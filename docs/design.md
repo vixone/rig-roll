@@ -295,6 +295,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
   hash and members (6.5). `switchesInFolder` is always true, for older builds:
   without it they would write their own small route and auto mode into
   `factory.yaml`. It says nothing of where a task is.
+- `mail.json` and `mail/<id>.json`: the messages on their way to members
+  other than the Lead, and their pictures (5.3).
 - `items/<id>.json`: one task or work item (see 5.2), with the format
   number; a task's lane and its place in line (`rank`) are here and nowhere
   else. `items/damaged/`: item files that could not be read (below).
@@ -1794,6 +1796,24 @@ under an open task.
   held for it until its Pi has the words (`internal/factory/reserve.go`): no
   other such message and no other task's stage takes it or moves it off the
   session, and it is not stopped.
+- A message to a member other than the Lead is saved in `mail.json` before
+  its sender is answered; when it cannot be saved, the sender gets an error.
+  One member's messages reach it in the order they were sent, also over a
+  restart. Each ends with a mark, `[m-xxxxxxxx]`, which the session view does
+  not show, and is in one of four states: *waiting* (in line), *handed*
+  (given to a Pi), *arrived* (a line of the user in a session file holds the
+  mark, its turn not over) and *held* (set aside).
+- A message leaves the file once it has arrived and its turn is over, when a
+  Stop drops it, when an extension deals with it in place of a turn, or when
+  its role is gone. At the hub's start, and when a member's Pi ends, what no
+  session holds is sent again, oldest first. One that arrived but whose turn
+  was cut becomes one "go on"; none where a stage asks that session again or
+  Resume goes on with it.
+- A message that fails three times is held: it stays in the file, later ones
+  go on, and the sender and the owner are told. A sign-in fault or a held
+  team is no try.
+- A turn of the Lead whose Pi ended stays in its queue, comes first and says
+  why, at most three times; then it is dropped and reported.
 - The owner's paired phone writes to a team's Lead in the same way (8.11).
 
 ## 6. The page and the server interface

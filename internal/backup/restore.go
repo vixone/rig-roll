@@ -463,7 +463,7 @@ func movePaths(dir string, old []string, now string) error {
 			return nil
 		}
 		top, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
-		named := rel == "state.json" || top == "items" || top == "lead-mail"
+		named := rel == "state.json" || rel == "mail.json" || top == "items" || top == "lead-mail" || top == "mail"
 		if !d.Type().IsRegular() || !named && !strings.HasSuffix(rel, ".jsonl") {
 			return nil
 		}

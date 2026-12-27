@@ -620,7 +620,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 			return "", nil
 		}
 		if direct != nil {
-			return "", direct.sayWith(text, "", images)
+			return "", f.toCopy(direct, "", text, "", images)
 		}
 		// The role's own chat, on a free copy.
 		return "", f.ownerDeliver(member, "", text, "", images)
@@ -690,7 +690,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		direct.mu.Lock()
 		direct.current = conv
 		direct.mu.Unlock()
-		return "", direct.sayWith(msg, replyTo, images)
+		return "", f.toCopy(direct, conv, msg, replyTo, images)
 	}
 	// The task's session of the role, on the copy on it or a free one.
 	return "", f.ownerDeliver(member, conv, msg, replyTo, images)

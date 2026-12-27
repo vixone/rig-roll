@@ -571,6 +571,13 @@ func (m *Member) stderrTail() string {
 }
 
 func (m *Member) exited(p *pirun.Proc) {
+	// Read before the stage's goroutine learns of the end and may let go.
+	m.f.mu.Lock()
+	driven := ""
+	if task := m.f.busy[m.Copy]; task != "" {
+		driven = m.f.conversationSession(m.Name, task)
+	}
+	m.f.mu.Unlock()
 	m.mu.Lock()
 	if m.proc != p {
 		m.mu.Unlock()
@@ -597,6 +604,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	}
 	m.f.emitMember(m)
 	go m.f.stopTestHub(m)
+	m.f.mailPiEnded(p, !closing, driven)
 	if was {
 		m.f.turnEnded(m)
 	}
@@ -821,8 +829,9 @@ func (m *Member) onEvent(e pirun.Event) {
 			f.addBlock(replyTo, Block{Who: m.Name, To: "you", Text: text})
 		}
 		m.mu.Lock()
-		noting, saying := m.noting, m.saying
+		noting, saying, midNote := m.noting, m.saying, m.midNote
 		m.mu.Unlock()
+		f.mailTurnEnded(m, s.Aborted, midNote)
 		m.setBusy(false)
 		m.goOnAfterRefusal(replyTo)
 		if m.Name != f.def.Foreman && !noting && !saying {
@@ -1253,7 +1262,11 @@ func (m *Member) sayThen(text, replyTo string, images []image, given func()) err
 	if locked && !m.dueBeforeSay() {
 		defer given()
 		defer m.idleMu.Unlock()
-		return m.sayLocked(text, replyTo, images, m.stopCount())
+		err := m.sayLocked(text, replyTo, images, m.stopCount())
+		if m.f.mailSaid(m, text, err) {
+			return nil
+		}
+		return err
 	}
 	// The copy writes its handover note in idle time, compacts, or has to
 	// first: the message waits, and is never steered into the note.
@@ -1275,7 +1288,8 @@ func (m *Member) sayThen(text, replyTo string, images []image, given func()) err
 		defer m.idleMu.Unlock()
 		m.doBeforeSay()
 		// A Stop until here ended the note, not the message behind it.
-		if err := m.sayLocked(text, replyTo, images, m.stopCount()); err != nil && !isSignIn(err) {
+		err := m.sayLocked(text, replyTo, images, m.stopCount())
+		if !m.f.mailSaid(m, text, err) && err != nil && !isSignIn(err) {
 			m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given: " + err.Error()})
 		}
 	}()
@@ -1365,6 +1379,7 @@ func (m *Member) sayLocked(text, replyTo string, images []image, stops int) erro
 	if working {
 		typ = "steer"
 	}
+	m.f.mailHanded(m, p, text)
 	var resp pirun.Response
 	var err error
 	for flips := 0; ; flips++ {
@@ -1405,6 +1420,7 @@ func (m *Member) sayLocked(text, replyTo string, images []image, stops int) erro
 	}
 	if errors.Is(err, errStopped) {
 		// Dropped, as a stop drops the queued messages.
+		m.f.mailDropped(text)
 		m.owedNothing()
 		if !working {
 			m.setBusy(false)
@@ -1423,6 +1439,7 @@ func (m *Member) sayLocked(text, replyTo string, images []image, stops int) erro
 	var d struct{ Disposition string }
 	json.Unmarshal(resp.Data, &d)
 	if d.Disposition == "handled" {
+		m.f.mailDropped(text)
 		m.setBusy(false)
 	} else if follow {
 		followed = true
@@ -1437,6 +1454,7 @@ func (m *Member) stop() error {
 	m.mu.Lock()
 	m.stops++
 	m.mu.Unlock()
+	m.f.mailStopped(m.Copy)
 	// Words on their way to Pi get there first (send).
 	m.sendMu.Lock()
 	defer m.sendMu.Unlock()
