@@ -333,6 +333,9 @@ func (m *Member) sess() *SessionState {
 // copyLabel is a copy as the owner reads it: "Builder-2", or the role's
 // own name for the Lead. Call with f.mu held.
 func (m *Member) copyLabel() string {
+	if m.look {
+		return m.displayName() + " · junk look"
+	}
 	if m.aside {
 		return m.displayName() + " · sizing"
 	}
