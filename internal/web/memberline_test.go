@@ -13,7 +13,7 @@ func memberLineJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	js := panelJS(t)
-	for _, name := range []string{"setMembers", "memberCopies", "freshWords", "freshNever", "memberFresh", "memberClose", "memberEscape", "memberOutside",
+	for _, name := range []string{"setMembers", "memberCopies", "freshWords", "freshNever", "fullPoint", "memberFresh", "memberClose", "memberEscape", "memberOutside",
 		"draftChanged", "scaleBase", "scaleDraftOf", "scaleChecks", "scaleBody", "saveScale"} {
 		js += fn(t, src, name)
 	}
@@ -41,10 +41,10 @@ console.log(!!byId('ms-lead') + ' ' + text(rows()[0]).includes('Always one') + '
 console.log([{ lead: true }, { pin: { n: 2 }, lowest: 1, highest: 6 }, { lowest: 1, highest: 1 }, { lowest: 3, highest: 3 }, { lowest: 0, highest: 4 }].map(memberCopies).join('|'));
 console.log([0, 175000, 175500, 900, 1000000].map(freshWords).join('|'));
 `
-	want := "claude-opus-5-5|high|2 to 4|175k|Always one|Never\n" +
+	want := "claude-opus-5-5|high|2 to 4|Fresh at 175k|Always one|Never\n" +
 		"false true 3 0\n" +
 		"Always one|Fixed at 2|Always one|Always 3|0 to 4\n" +
-		"Never|175k|175.5k|900|1000k"
+		"Never|Fresh at 175k|Fresh at 175.5k|Fresh at 900|Fresh at 1000k"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -75,7 +75,7 @@ click('mfb-builder'); console.log(S.cell + '.' + wins().length);
 		"ms-builder 1 sc-size-auto-builder\n" +
 		"Remove this seat true\n" +
 		"mfb-builder 1 mf-builder true\n" +
-		"Fresh start atWhen a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.How sessions workWorking members start a new Pi session for each task; the Lead keeps one.The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.Below that number, Pi summarises older messages on its own when the context is nearly full.\n" +
+		"Fresh startCompactionAtWhen a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.How sessions workWorking members start a new Pi session for each task; the Lead keeps one.The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.Below that number, Pi summarises older messages on its own when the context is nearly full.\n" +
 		".0"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -92,7 +92,7 @@ delete BUILDER.line; delete REVIEWER.line; REVIEWER.model = 'openai/gpt';
 console.log(lines());
 `
 	same := "Reviewer reviews on the same provider (anthropic) as Builder. A review is more independent on another one."
-	never := "This model holds 100k tokens, so the fresh start will not come. Pi's own compaction applies."
+	never := "This model holds 100k tokens, so the fresh start will not come: Pi compacts the chat earlier, at about 84k."
 	want := "0:\n1:\n2:" + same + "\n" +
 		"0:\n1:" + never + "\n2:\n" +
 		"0:\n1:" + never + "\n2:"

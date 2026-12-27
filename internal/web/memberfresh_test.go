@@ -20,16 +20,16 @@ func TestTheLeadSetsAMembersFreshStart(t *testing.T) {
 			t.Errorf("team_read lacks %s: %s", want, out)
 		}
 	}
-	e.refused("team_seat", map[string]any{"action": "set", "member": "builder", "handoverTokens": -1, "reason": "x"}, "Fresh start at is a number of tokens")
+	e.refused("team_seat", map[string]any{"action": "set", "member": "builder", "handoverTokens": -1, "reason": "x"}, "compaction at is a number of tokens")
 	e.refused("team_settings", map[string]any{"action": "set", "handoverTokens": 5, "reason": "x"}, "Say which setting to change.")
 }
 
-// The Fresh start window holds the member's own number and saves it to that
+// The When full window holds the member's own number and saves it to that
 // member; a model whose window is at or below the number is said to never
 // reach it.
 func TestAMembersFreshStartFieldOnThePage(t *testing.T) {
 	src := pageScript(t)
-	got := node(t, tagJS+fn(t, src, "memberFresh")+fn(t, src, "freshNever")+fn(t, src, "cfgStep")+`
+	got := node(t, tagJS+fn(t, src, "memberFresh")+fn(t, src, "freshNever")+fn(t, src, "fullPoint")+fn(t, src, "cfgStep")+`
 const S = { fid: 'f', models: [{ provider: 'a', id: 'small', contextWindow: 200000 }, { provider: 'a', id: 'big', contextWindow: 1000000 }] };
 const tokensText = (n) => n / 1000 + 'k', render = () => {}, toast = () => {}, soon = (k, f) => f(), memberClose = () => {};
 const saved = [], patchConfig = () => saved.push('config'), patchMember = async (n, p) => { saved.push(n + ' ' + JSON.stringify(p)); return true; };
@@ -45,8 +45,8 @@ field.onCommit('90000');
 console.log(saved.join(';'));
 `)
 	want := "false,true,true,false,false,true,false\n" +
-		"This model holds 200k tokens, so the fresh start will not come. Pi's own compaction applies.\n" +
-		`<div role="dialog" aria-label="Fresh start of Builder"><div><label for="mf-builder">Fresh start at</label><span><input></input><span>tokens</span></span></div>` + "\n" +
+		"This model holds 200k tokens, so the fresh start will not come: Pi compacts the chat earlier, at about 183.616k.\n" +
+		`<div role="dialog" aria-label="When the chat of Builder is full"><div role="radiogroup" aria-label="What comes when the chat is full"><button type="button" id="mf-builder-fresh" role="radio" aria-checked="true">Fresh start</button><button type="button" id="mf-builder-compact" role="radio" aria-checked="false">Compaction</button></div><div><label for="mf-builder">At</label><span><input></input><span>tokens</span></span></div>` + "\n" +
 		"175000 Fresh start of Builder\n" +
 		`builder {"handoverTokens":90000}`
 	if got != want {
