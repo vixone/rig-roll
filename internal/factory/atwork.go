@@ -33,20 +33,8 @@ type checkRun struct {
 // markCheck notes that a check of these tasks is under way, from the wait
 // for the check folder on. Called without f.mu.
 func (f *Factory) markCheck(ids []string) *checkRun {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	r := &checkRun{marked: now(), gens: map[string]int{}}
-	defer f.changed() // the team's line says it too (checknow.go)
-	if f.underCheck == nil {
-		f.underCheck = map[string]*checkRun{}
-	}
-	for _, id := range ids {
-		if it := f.items[id]; it != nil {
-			r.gens[id] = it.Gen
-			f.underCheck[id] = r
-			f.tellItem(it)
-		}
-	}
+	f.joinCheck(r, ids)
 	return r
 }
 
@@ -69,7 +57,10 @@ func (f *Factory) startCheck(r *checkRun) {
 func (f *Factory) joinCheck(r *checkRun, ids []string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	defer f.changed()
+	defer f.changed() // the team's line says it too (checknow.go)
+	if f.underCheck == nil {
+		f.underCheck = map[string]*checkRun{}
+	}
 	for _, id := range ids {
 		if _, marked := r.gens[id]; marked {
 			continue

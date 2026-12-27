@@ -173,7 +173,7 @@ func (f *Factory) PhoneCardEnd(item, id string) (end string, open bool) {
 	case d.By == "auto" || d.Auto:
 		who = "Auto mode answered: "
 	}
-	said := map[string]string{"yes": "Yes", "no": "No", "other": d.Text}[d.Answer]
+	said := answerWord(d.Answer, d.Text)
 	if d.Kind == "retro" && d.Answer == "no" && d.Text != "" {
 		said = "No. " + d.Text
 	}

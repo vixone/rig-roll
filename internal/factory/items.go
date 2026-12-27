@@ -779,13 +779,16 @@ func (f *Factory) ContinueBy(by, id string) error {
 	return nil
 }
 
+// nothingSaid is what lastFrom gives when who has said nothing on the task.
+const nothingSaid = "(none)"
+
 func lastFrom(it *Item, who string) string {
 	for i := len(it.Blocks) - 1; i >= 0; i-- {
 		if it.Blocks[i].Who == who {
 			return it.Blocks[i].Text
 		}
 	}
-	return "(none)"
+	return nothingSaid
 }
 
 func (f *Factory) newConversation(text, titleText, who string, pictures []string) string {
@@ -871,8 +874,8 @@ func (f *Factory) openTask(lane, text, titleText, who string, pictures []string,
 	} else if lane == LaneBlocked {
 		it.Summary = f.blockedText(it)
 		f.tellLost(it)
-	} else if it.Summary = f.queuedText(it); it.Summary == "" {
-		it.Summary = "Starting."
+	} else {
+		it.Summary = f.startLine(it)
 	}
 	if mark != nil {
 		mark(it)
@@ -1240,7 +1243,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	if up {
 		d.By, d.ByName = "you", upName
 	}
-	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
+	said := answerWord(answer, text)
 	if d.Kind == "retro" && answer == "no" && text != "" {
 		said = "No. " + text
 	}

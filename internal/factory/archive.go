@@ -226,13 +226,7 @@ func holds(it *Item, want []string) bool {
 	for _, x := range it.Blocks {
 		b.WriteString(x.Text + "\n")
 	}
-	text := strings.ToLower(b.String())
-	for _, w := range want {
-		if !strings.Contains(text, w) {
-			return false
-		}
-	}
-	return true
+	return hasAll(b.String(), want)
 }
 
 // archiveShown is how many archived tasks the Lead reads at once.

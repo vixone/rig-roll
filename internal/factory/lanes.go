@@ -1027,9 +1027,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		it.Summary = "Moved to the start by " + by + "."
 		if (from == LaneBacklog || from == LaneBlocked || from == LaneHanded) && !started(it) {
 			// A new task like any other: the line says when it starts.
-			if it.Summary = f.queuedText(it); it.Summary == "" {
-				it.Summary = "Starting."
-			}
+			it.Summary = f.startLine(it)
 		}
 	case LaneBlocked:
 		if !inList(it.Needs, need) {

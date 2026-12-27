@@ -16,6 +16,9 @@ import (
 // drainWait starts the line of a task parked for a rebuild.
 const drainWait = "Waiting for the rebuild:"
 
+// drainQueued is the line of a new task held for a rebuild.
+const drainQueued = "Queued: " + drainWait + " no new task starts until rig-roll has restarted."
+
 // errDrain is takeMember's answer when the drain began while the task
 // waited for a copy: the stage does not start.
 var errDrain = errors.New("waiting for the rebuild")
@@ -118,7 +121,7 @@ func (f *Factory) parkForDrain(it *Item) bool {
 
 // drainWords says whether a task's line says it waits for a rebuild.
 func drainWords(s string) bool {
-	return strings.HasPrefix(s, drainWait) || s == "Queued: "+drainWait+" no new task starts until rig-roll has restarted."
+	return strings.HasPrefix(s, drainWait) || s == drainQueued
 }
 
 // staleWait says whether a task's line names a wait that is over: the
@@ -142,8 +145,8 @@ func (f *Factory) staleWait(it *Item) bool {
 func (f *Factory) goOnWords(it *Item) {
 	if started(it) {
 		it.Summary = "Going on."
-	} else if it.Summary = f.queuedText(it); it.Summary == "" {
-		it.Summary = "Starting."
+	} else {
+		it.Summary = f.startLine(it)
 	}
 	f.saveItem(it)
 }

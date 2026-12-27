@@ -87,6 +87,18 @@ func (f *Factory) dropActive(id string) {
 	f.active = a
 }
 
+// startingLine is the summary of a task that starts at once.
+const startingLine = "Starting."
+
+// startLine is the summary of a new task in line: why it waits, or
+// startingLine. The caller holds f.mu.
+func (f *Factory) startLine(it *Item) string {
+	if s := f.queuedText(it); s != "" {
+		return s
+	}
+	return startingLine
+}
+
 // queuedText is the summary of a new task that waits in line, or "" when it
 // starts at once. It says why it cannot run beside the others, and counts
 // the new tasks in line before it: all of them when it is not in line yet.
@@ -107,7 +119,7 @@ func (f *Factory) queuedText(it *Item) string {
 		return pauseQueued
 	}
 	if f.drain {
-		return "Queued: " + drainWait + " no new task starts until rig-roll has restarted."
+		return drainQueued
 	}
 	if !f.git {
 		return "Queued: " + f.oneByOneWhy()
@@ -135,10 +147,7 @@ func (f *Factory) freshenLine() {
 		if strings.HasPrefix(it.Summary, "Held") && f.overLimit() {
 			continue
 		}
-		s := f.queuedText(it)
-		if s == "" {
-			s = "Starting."
-		}
+		s := f.startLine(it)
 		if it.Summary != s {
 			it.Summary = s
 			f.saveItem(it)

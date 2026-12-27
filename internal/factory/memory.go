@@ -56,15 +56,7 @@ func (f *Factory) SearchNotes(member, words string) []Note {
 	want := strings.Fields(strings.ToLower(words))
 	var out []Note
 	for _, n := range f.Notes(member) {
-		text := strings.ToLower(n.ID + " " + n.Text + " " + n.Until)
-		ok := true
-		for _, w := range want {
-			if !strings.Contains(text, w) {
-				ok = false
-				break
-			}
-		}
-		if ok {
+		if hasAll(n.ID+" "+n.Text+" "+n.Until, want) {
 			out = append(out, n)
 		}
 	}

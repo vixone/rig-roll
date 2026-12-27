@@ -128,10 +128,10 @@ func (f *Factory) endHanded(it *Item) error {
 // f.mu held.
 func (f *Factory) reportOf(it *Item, merged bool) string {
 	report := lastFrom(it, f.def.Foreman)
-	if report == "(none)" && strings.TrimSpace(it.Run.Handover) != "" {
+	if report == nothingSaid && strings.TrimSpace(it.Run.Handover) != "" {
 		report = it.Run.Handover // rig-roll wrote it: the last hand-over says more
 	}
-	if report == "(none)" {
+	if report == nothingSaid {
 		report = it.Summary
 	}
 	if it.Goal != nil {
@@ -332,8 +332,8 @@ func (f *Factory) Unhand(id, key, why string) {
 	f.shift(it, to, "rig-roll", why)
 	if to == LaneBacklog {
 		it.Summary = backlogText
-	} else if it.Summary = f.queuedText(it); it.Summary == "" {
-		it.Summary = "Starting."
+	} else {
+		it.Summary = f.startLine(it)
 	}
 	f.saveItem(it)
 	f.saveState()
@@ -399,18 +399,7 @@ func (f *Factory) HandedRequest(id string) (title, text string) {
 
 // OpenHanded opens the task for work handed to this team, once for its key.
 func (f *Factory) OpenHanded(text, title string, o Origin) (string, error) {
-	f.passMu.Lock()
-	defer f.passMu.Unlock()
-	if id := f.HandedTask(o.Key); id != "" {
-		return id, nil
-	}
-	id, err := f.OpenLinked(text, title, o, LaneWaiting)
-	if err == nil {
-		f.mu.Lock()
-		f.remember(o.Key, id)
-		f.mu.Unlock()
-	}
-	return id, err
+	return f.OpenPassed(o.Key, text, title, o, LaneWaiting, nil, nil)
 }
 
 // HandedTask is the task opened for a hand-over's key, or "".

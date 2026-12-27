@@ -217,7 +217,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	goOn, _, then := f.goalAfter(it)
 	b.WriteString("\n\nOtherwise write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain. " + then)
 	if f.judged(it) {
-		b.WriteString("\n\n## Then judge each criterion\n\n" + criteriaList(r.Criteria) + "\nAfter the report, one line for each criterion, by its number:\n\n1: met – <why>\n2: not met – <why>\n3: could not verify – <why>")
+		b.WriteString("\n\n## Then judge each criterion\n\n" + criteriaList(r.Criteria) + "\nAfter the report, one line for each criterion, by its number:\n\n" + markForms)
 	}
 	if d := droppedLine(it); d != "" {
 		fmt.Fprintf(&b, "\n\n%s rig-roll adds that line to your report.", d)

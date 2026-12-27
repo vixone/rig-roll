@@ -131,7 +131,7 @@ func (f *Factory) tidyStarting() {
 	}
 	moved := false
 	for _, it := range line {
-		if it != first && it.Summary == "Starting." {
+		if it != first && it.Summary == startingLine {
 			it.Summary = "Queued."
 			if s := f.queuedText(it); s != "" {
 				it.Summary = s
@@ -140,8 +140,8 @@ func (f *Factory) tidyStarting() {
 			moved = true
 		}
 	}
-	if moved && first != nil && first.Summary != "Starting." {
-		first.Summary = "Starting."
+	if moved && first != nil && first.Summary != startingLine {
+		first.Summary = startingLine
 		f.saveItem(first)
 	}
 }

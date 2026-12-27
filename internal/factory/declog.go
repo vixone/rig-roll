@@ -249,15 +249,7 @@ func logSearch(entries []LogEntry, q LogQuery) LogPage {
 			(q.Now && id == "" && e.ReplacedBy != "") {
 			continue
 		}
-		hay := strings.ToLower(e.ID + "\n" + e.Title + "\n" + e.Why + "\n" + e.Task)
-		ok := true
-		for _, w := range words {
-			if !strings.Contains(hay, w) {
-				ok = false
-				break
-			}
-		}
-		if ok {
+		if hasAll(e.ID+"\n"+e.Title+"\n"+e.Why+"\n"+e.Task, words) {
 			hits = append(hits, e)
 		}
 	}

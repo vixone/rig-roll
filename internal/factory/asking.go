@@ -209,11 +209,7 @@ func askAnswer(d *Decision, lead string) string {
 	if d.By == "lead" {
 		who = lead
 	}
-	said := map[string]string{"yes": "Yes", "no": "No"}[d.Answer]
-	if said == "" {
-		said = d.Text
-	}
-	return fmt.Sprintf("%s answered your question %s (%q): %s", who, d.ID, d.Question, said)
+	return fmt.Sprintf("%s answered your question %s (%q): %s", who, d.ID, d.Question, answerWord(d.Answer, d.Text))
 }
 
 // tellAnswers gives the closed questions of a stage to the turn about to
@@ -289,4 +285,15 @@ func (f *Factory) heldCopy(it *Item, stage *ofs.Stage) *Member {
 		return m
 	}
 	return nil
+}
+
+// answerWord is a card's answer as it reads: Yes, No, or the free text.
+func answerWord(answer, text string) string {
+	switch answer {
+	case "yes":
+		return "Yes"
+	case "no":
+		return "No"
+	}
+	return text
 }

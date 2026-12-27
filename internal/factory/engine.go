@@ -226,7 +226,7 @@ func stageDone(stage string) string {
 }
 
 func waitingToStart(s string) bool {
-	return strings.HasPrefix(s, "Queued") || s == "Starting." || strings.HasPrefix(s, "Going back to the team")
+	return strings.HasPrefix(s, "Queued") || s == startingLine || strings.HasPrefix(s, "Going back to the team")
 }
 
 func (f *Factory) wakeEngine() {
@@ -373,8 +373,8 @@ func (f *Factory) drive(id string) {
 		for _, qi := range f.line() {
 			// The task just driven keeps its own summary: the owner's
 			// answer may have set it while the run was stopping.
-			if qi.ID != id && waitingToStart(qi.Summary) && qi.Summary != "Starting." {
-				qi.Summary = "Starting."
+			if qi.ID != id && waitingToStart(qi.Summary) && qi.Summary != startingLine {
+				qi.Summary = startingLine
 				f.saveItem(qi)
 				break
 			}

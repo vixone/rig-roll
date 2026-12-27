@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -37,4 +38,10 @@ func thousands(n int) string {
 		return strconv.Itoa(n)
 	}
 	return fmt.Sprintf("%d,%03d", n/1000, n%1000)
+}
+
+// hasAll says whether text, in any case, holds every one of want (lower case).
+func hasAll(text string, want []string) bool {
+	text = strings.ToLower(text)
+	return !slices.ContainsFunc(want, func(w string) bool { return !strings.Contains(text, w) })
 }
