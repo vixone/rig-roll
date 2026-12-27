@@ -103,7 +103,7 @@ for (const page of ['agent', 'members', 'work', 'definition']) {
 }
 say(on.join());
 show({ settings: 'members' }); say(!!$('scale-now'));
-`, `Held back Spend is high
+`, `Held back Held back Spend is high
 members
 members
 true`)

@@ -208,7 +208,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .hd .here{color:var(--ink);font-weight:500}
 /* The team and its folder or server, first in the header. */
 /* The header keeps one row from 800 up, whatever the window: with the right bar open it is narrower at 1181
-   than at 1152. So a crumb the thin bar says is left out, and the team's name and the count give way. */
+   than at 1152, and beside the strip by 48px. So a crumb the thin bar says is left out, and the team's name
+   and the count give way. */
 .hd nav:has(>.here:only-child){display:none}
 .hd-team{flex:99 1 120px;min-width:0;max-width:max-content;display:flex;align-items:center;gap:8px;margin:-2px 0 -2px -8px;padding:2px 8px;border:0;border-radius:8px;background:transparent;text-align:left;line-height:1.3;color:var(--ink)}
 .hd-team:hover{background:var(--hover)}
@@ -433,9 +434,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .steps>div{display:flex;flex-direction:column;gap:6px;padding:0 8px 8px}
 details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev{transform:rotate(90deg)}
 /* The right bar (T-400): the news, the cards for the owner and, in Chat and
-   Tasks, the team. At 1180px and less it lies over the page, under the header. */
+   Tasks, the team. At 1180px and less it lies over the page, from top to bottom (T-429). */
 .rbar{grid-area:bar;box-sizing:border-box;min-width:0;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:18px;padding:16px 12px;border-left:1px solid var(--line);background:var(--side);font-size:13px}
-.rbar.over{grid-area:auto;grid-column:1;grid-row:2 / -1;justify-self:end;z-index:var(--z-panel);width:312px;max-width:100%;box-shadow:-16px 0 32px var(--shade)}
+.rbar.over{grid-area:auto;grid-column:1;grid-row:1 / -1;justify-self:end;z-index:var(--z-panel);width:312px;max-width:100%;box-shadow:-16px 0 32px var(--shade)}
 .rbar>*{flex:none}
 /* Close stays in sight however far the bar is scrolled. */
 .rbar>.rtop{position:sticky;top:-16px;display:flex;justify-content:flex-end;margin:-16px -12px -12px;padding:8px 12px 4px;background:var(--side)}
@@ -460,8 +461,9 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .askq:hover b{text-decoration:underline;text-underline-offset:2px}
 .askbtns{display:flex;flex-wrap:wrap;gap:8px}
 .askbtns>.gbtn{flex:1 1 auto;justify-content:center;height:auto;min-height:36px;padding:6px 10px;white-space:normal;overflow-wrap:anywhere}
-/* The folded bar in Chat and Tasks: a strip with one ring for each seat (T-413). */
-.fgrid.withstrip{grid-template-columns:minmax(0,1fr) 48px;grid-template-areas:"head head" "body strip" "foot strip"}
+/* The folded bar in Chat and Tasks: a strip with one ring for each seat (T-413),
+   from top to bottom as the open bar (T-429). */
+.fgrid.withstrip{grid-template-columns:minmax(0,1fr) 48px;grid-template-areas:"head strip" "body strip" "foot strip"}
 .withstrip>.rbar.over{grid-column:1 / -1}
 .strip{grid-area:strip;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--side)}
 .strip-in{flex:1;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
@@ -470,6 +472,34 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .strip-seat:hover{background:var(--hover)}.strip-seat[aria-pressed=true]{border-color:var(--accent);background:var(--lit)}
 .strip-seat:focus-visible{outline-offset:-2px}
 .sdot{position:absolute;top:1px;right:1px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--ok)}.sdot.you{background:var(--you)}
+/* The Lead's ring stands in the header's row, whatever its height, and the list's
+   top line is the header's line gone on. */
+@media (min-width: 901px){
+.strip{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
+.strip-in{display:contents}
+.strip-in>.strip-seat{grid-row:1;place-self:center}
+.strip-list{grid-row:2 / -1;margin:-1px 0 8px}
+/* 48px narrower, the header still keeps one row: the signs give way. */
+.withstrip>.hd{flex-wrap:nowrap}
+/* The path keeps 176px or its own width, and only the member's name in it is cut. */
+.withstrip>.hd nav{flex:99 0 176px;min-width:0;max-width:max-content}
+.withstrip>.hd nav>*{flex:none}
+.withstrip>.hd nav>:is(button:not(:first-child),.here:not(.mono)){flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.withstrip>.hd>.hd-team{flex-shrink:.6}
+.withstrip>.hd>.hv{flex:99 1 96px !important;max-width:max-content !important;padding-inline:6px !important}
+.withstrip>.hd>div#held-line{min-width:150px !important} /* wraps, never cut */
+.withstrip>.hd:has(>.paused){column-gap:4px}
+.withstrip>.hd>.paused{flex:99 1 134px;flex-wrap:nowrap;gap:6px;padding-inline:6px;min-width:min-content;max-width:max-content}
+.withstrip>.hd>.paused>span{flex:1 1 0;min-width:48px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}
+/* Three signs or more in a narrow window: a task's path leaves out Board, which
+   the thin bar says, and keeps less. */
+@media (min-width: 901px) and (max-width: 1023px){
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)){column-gap:4px}
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav{flex-basis:104px}
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav>button:first-child,
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav>button:first-child+span{display:none}
+}
 @media (max-width: 900px){
 .shell{flex-direction:column}
 .sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
@@ -483,6 +513,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .home{padding:16px 14px 32px}.hwait{grid-template-columns:14px 40px minmax(0,1fr) auto}.hwait .hw-from{display:none}
 .sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
 .fgrid,.fgrid.withstrip{grid-template-rows:none}
+.fgrid.withstrip{grid-template-areas:"head head" "body strip" "foot strip"}
 .strip-in{position:sticky;top:0;flex:none;max-height:calc(100vh / var(--scale))}
 .rbar.over{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-topbar)}
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
@@ -3803,15 +3834,15 @@ function headBar(f, where, extra, end) {
     teamName(f),
     h('nav', { 'aria-label': 'Where you are' }, where.map(([text, act, mono], i) => [
       i ? h('span', { 'aria-hidden': 'true', style: 'color: var(--dim)' }, '/') : null,
-      act ? h('button', { type: 'button', onclick: act }, text)
+      act ? h('button', { type: 'button', title: text, onclick: act }, text)
         : i < where.length - 1 ? h('span', null, text)
-        : h('span', { class: 'here ellip' + (mono ? ' mono' : ''), 'aria-current': 'page' }, text)])),
+        : h('span', { class: 'here ellip' + (mono ? ' mono' : ''), title: text, 'aria-current': 'page' }, text)])),
     extra || null,
     h('div', { style: 'flex: 1' }),
     pauseSign(f),
     lateSign(f),
     busySign(f),
-    scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
+    scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.text + ' ' + f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
     // A held team's line is never cut: it holds the command to type.
     f.teamHeld ? h('div', { id: 'held-line', style: 'flex: 0 1 auto; min-width: min(100%, 280px); max-width: 420px; padding: 6px 10px; border-radius: 7px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; color: var(--you); background: var(--you-tint)' }, f.heldLine)
       : f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => showItem(f.heldItem) : null, style: SIGN + 'color: var(--you); background: transparent; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
@@ -3841,7 +3872,7 @@ function findButton() {
 function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.' + (p.why ? ' ' + p.why : ''); }
 // pauseLine stands on the team's page and on its card.
 function pauseLine(f, id, btn) {
-  return h('div', { class: 'paused', id }, h('span', null, pauseWords(f.pause)),
+  return h('div', { class: 'paused', id }, h('span', { title: pauseWords(f.pause) }, pauseWords(f.pause)),
     h('button', { class: 'gbtn ' + btn, type: 'button', id: id + '-resume', onclick: () => setPause(f.id, 'resume') }, 'Resume'));
 }
 function pauseSign(f) {

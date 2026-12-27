@@ -204,6 +204,30 @@ async (page, { url, team, long, width, part }) => {
     // The folded bar is a strip of seats, with more copies than it has room for;
     // then the bar open. Above 1180px the bar folds, else it slides over.
     const wide = width > 1180, fold = (shut) => page.evaluate((shut) => { setPref('barShut', shut); render(); }, shut);
+    // Over 900px the strip is a column of the page from top to bottom, the
+    // Lead's ring in the header's row and the line under it the header's line
+    // gone on; where the page stacks it starts under the header (T-429).
+    const shape = () => page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const hd = box('.hd'), strip = box('.strip'), grid = box('.fgrid'), out = [];
+      if (innerWidth <= 900) return Math.abs(strip.top - hd.bottom) > 1 ? ['the strip does not start under the header'] : out;
+      const list = box('.strip-list'), ring = box('.strip-in>.strip-seat'), fold = box('#bar-toggle');
+      if (Math.abs(strip.top - grid.top) > 1 || Math.abs(strip.bottom - grid.bottom) > 1) out.push('the strip does not run from top to bottom');
+      if (Math.abs(hd.right - strip.left) > 1) out.push('the header does not end at the strip');
+      if (fold.right > strip.left || fold.top < hd.top || fold.bottom > hd.bottom) out.push('the fold button is not in the header');
+      if (ring.top < hd.top || ring.bottom > hd.bottom) out.push('the Lead’s ring is not in the header’s row');
+      if (Math.abs(list.top + 1 - hd.bottom) > 1) out.push('the line under the Lead’s ring is ' + Math.round(list.top + 1 - hd.bottom) + ' px off the header’s');
+      return out;
+    });
+    // Slid over the page, the bar too runs from top to bottom.
+    const tall = async (view) => {
+      const out = await page.evaluate(() => {
+        const a = document.querySelector('#rbar').getBoundingClientRect(), b = document.querySelector('.fgrid').getBoundingClientRect();
+        return Math.abs(a.top - b.top) > 1 || Math.abs(a.bottom - b.bottom) > 1;
+      });
+      if (out) missing.push(view + ' with the bar open: it does not run from top to bottom');
+    };
+    const slides = width > 900 && !wide, open = () => page.locator('#bar-toggle').click();
     for (const [view, address, see] of [['Chat', home + '?m=builder&view=chat', '.chat-id'], ['A task', home + '?m=lead&open=' + ids.waiting, '#item-title']]) {
       await go(address)();
       await page.locator(see).waitFor();
@@ -224,8 +248,81 @@ async (page, { url, team, long, width, part }) => {
         return ring.getAttribute('aria-pressed') === 'true' && (b.top < a.top - 1 || b.bottom > a.bottom + 1) ? 'the open chat’s ring is out of sight' : '';
       });
       if (out) missing.push(view + ' with the strip: ' + out);
-      await show(view + ' with the bar open', () => wide ? fold(false) : page.locator('#bar-toggle').click(), '#rbar .tm-list');
+      for (const o of await shape()) missing.push(view + ' with the strip: ' + o);
+      await show(view + ' with the bar open', () => wide ? fold(false) : open(), '#rbar .tm-list');
+      if (slides) {
+        // It lies over the fold button: its own Close and Escape close it.
+        await tall(view);
+        for (const [how, close] of [['Close', () => page.locator('#bar-close').click()], ['Escape', () => page.keyboard.press('Escape')]]) {
+          await close();
+          await settle();
+          if (await page.locator('#rbar').count()) missing.push(view + ': ' + how + ' left the bar open');
+          await open();
+          await settle();
+        }
+      }
       await page.evaluate(() => { S.barOver = false; render(); });
+    }
+    if (slides) {
+      for (const [view, address, see] of [['Board', home + '?view=board', '#board .blane'], ['Analytics', home + '?view=analytics', '.an-tbl']]) {
+        await go(address)();
+        await page.locator(see).first().waitFor();
+        await show(view + ' with the bar open', open, '#rbar .rnews');
+        await tall(view);
+        await page.evaluate(() => { S.barOver = false; render(); });
+      }
+      // Beside the strip the header is 48px narrower: at its narrowest, with a
+      // long team name, a waiting count and the other signs, it keeps one row,
+      // with a short member name and with a long one, in Chat and on a task.
+      await page.setViewportSize({ width: 901, height: 680 });
+      const signs = {
+        name: 'A team with a very long name that goes on and on', waiting: Array(12).fill({ item: 'T-1', decision: 'D-1', question: 'A question' }),
+        heldLine: 'T-12 waits: the check failed on the main branch and nothing is merged', heldItem: 'T-12',
+        lateLine: '3 tasks have waited on you for over a day', busy: true, pill: '12 members are working on 9 tasks',
+        scaling: { state: 'held', waiting: 4, text: 'Scaling holds 4 tasks back', hint: 'The account limit is close.' },
+      };
+      const held = { busy: false, teamHeld: true, heldLine: 'This team was made by a newer rig-roll. Type: rig-roll rebuild' };
+      const long = 'A member with a very long name that goes on and on and on, seventy long';
+      for (const [where, m, address, see, who] of [['Chat', 'lead', '?m=lead&view=chat', '.chat-id', 'Lead'], ['Chat', 'lead', '?m=lead&view=chat', '.chat-id', long], ['A task', 'builder', '?m=builder&open=' + ids.waiting, '#item-title', 'Builder'], ['A task', 'builder', '?m=builder&open=' + ids.waiting, '#item-title', long]]) {
+        await go(home + address)();
+        await page.locator(see).waitFor();
+        await settle();
+        for (const [view, more] of [['every sign', {}], ['a pause', { busy: false, pause: { at: new Date().toISOString(), by: 'you' } }], ['a held team', { pause: null, ...held }]]) {
+          const out = await page.evaluate(async ({ m, who, data }) => {
+            S.fac.members.find((x) => x.name === m).displayName = who;
+            Object.assign(S.fac, data); render();
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+            const hd = document.querySelector('.hd'), b = hd.getBoundingClientRect(), out = [];
+            // A held team's line wraps: it holds the command to type.
+            if (b.height > (data.teamHeld ? 96 : 64)) out.push('the header is ' + Math.round(b.height) + ' px high, more than one row');
+            const items = [...hd.children].map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 1);
+            const name = (x) => x.e.id || x.e.className || x.e.tagName;
+            const team = hd.querySelector('.hd-team b').getBoundingClientRect().width;
+            if (team < 30) out.push('the team’s name has ' + Math.round(team) + ' px');
+            // The member's name stands in the header: whole if short, else cut.
+            const crumb = [...hd.querySelectorAll('nav button, nav .here')].find((c) => c.textContent === who);
+            const c = crumb.getBoundingClientRect();
+            if (c.width < 24 || c.right > hd.querySelector('nav').getBoundingClientRect().right + 1) out.push('the member’s name is not in the path');
+            if (who !== data.long && crumb.scrollWidth > crumb.clientWidth + 1) out.push('the short member name is cut');
+            for (const [i, x] of items.entries()) {
+              if (x.r.right > b.right + 1) out.push(name(x) + ' runs past the header');
+              if (x.r.top > b.top + b.height / 2 || x.r.bottom < b.top + b.height / 2) out.push(name(x) + ' is on a second row');
+              // A sign squeezed to its "…" alone says nothing.
+              if (x.e.matches('.hv') && x.r.width < 36) out.push(name(x) + ' has ' + Math.round(x.r.width) + ' px');
+              if (getComputedStyle(x.e).overflowX === 'visible' && [...x.e.querySelectorAll('button, .here, .paused>span')].some((c) => c.getBoundingClientRect().right > x.r.right + 1)) out.push(name(x) + ' spills out of its box');
+              for (const y of items.slice(i + 1)) {
+                if (Math.min(x.r.right, y.r.right) - Math.max(x.r.left, y.r.left) > 1 && Math.min(x.r.bottom, y.r.bottom) - Math.max(x.r.top, y.r.top) > 1) out.push(name(x) + ' overlaps ' + name(y));
+              }
+            }
+            return out;
+          }, { m, who, data: { long, pause: null, teamHeld: false, ...signs, ...more } });
+          for (const o of out.concat(await shape())) missing.push(where + ' at 901 with ' + view + (who === long ? ', a long member name' : '') + ': ' + o);
+        }
+      }
+      await page.setViewportSize({ width, height: 680 });
+      // A new load of the data takes the made-up signs away.
+      await page.evaluate(() => loadFactory());
+      await settle();
     }
     await show('Analytics, the team', go(home + '?view=analytics'), '.an-tbl');
     await show('Analytics, spend as a table', () => page.locator('.an-two').getByRole('button', { name: 'Table' }).click(), '.an-two section:first-child .an-tbl');
