@@ -93,7 +93,7 @@ func TestAnAgentAloneHearsOnlyOfWhatItHas(t *testing.T) {
 					t.Errorf("the prompt says: …%s…", prompt[max(at[0]-80, 0):min(at[1]+40, len(prompt))])
 				}
 			}
-			for _, want := range []string{"the only agent of the factory", "## Your role as Lead", "- team_task, team_card:", "- task_create:", "## Your tools from rig-roll", "## What you can do", "Merges go through rig-roll's merge card"} {
+			for _, want := range []string{"the only agent of the factory", "## Your role as Lead", "## Your tasks", "## What you can do", "Merges go through rig-roll's merge card"} {
 				if !strings.Contains(prompt, want) {
 					t.Errorf("the prompt misses %q", want)
 				}
@@ -129,7 +129,7 @@ func TestASecondSeatBringsTheTeamToolsBack(t *testing.T) {
 		f.mu.Lock()
 		p := f.composePrompt(f.member("solo"), f.work)
 		f.mu.Unlock()
-		for _, s := range []string{"message_member", "The members:", "team_read", "When the Reviewer's verdict"} {
+		for _, s := range []string{"The members:", "team_read", "When the Reviewer's verdict"} {
 			if strings.Contains(p, s) == alone {
 				t.Errorf("%s: %q in the prompt: %v", what, s, !alone)
 			}
@@ -182,7 +182,7 @@ func TestALeadWithMembersKeepsItsTools(t *testing.T) {
 	f.mu.Lock()
 	p := f.composePrompt(f.member("lead"), f.work)
 	f.mu.Unlock()
-	for _, s := range []string{leadBlock, "The members:", "- message_member:", "- card_answer:", "- team_read:", "- extra_install:", "another member of the team makes the changes", "rig-roll refuses, in plain words"} {
+	for _, s := range []string{leadBlock, "The members:", "another member of the team makes the changes", "rig-roll refuses, in plain words"} {
 		if !strings.Contains(p, s) {
 			t.Errorf("the Lead's prompt misses %q", s)
 		}

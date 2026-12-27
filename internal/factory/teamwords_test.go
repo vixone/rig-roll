@@ -46,14 +46,10 @@ func TestALinkedAgentAloneKeepsMessageMember(t *testing.T) {
 	for _, linked := range []bool{false, true, false} {
 		f.SetLinked(linked)
 		f.mu.Lock()
-		prompt := f.composePrompt(f.member("solo"), f.work)
 		drops := f.droppedAlone()
 		f.mu.Unlock()
 		if got := !slices.Contains(drops, "message_member"); got != linked {
 			t.Fatalf("linked %v: message_member kept %v", linked, got)
-		}
-		if got := strings.Contains(prompt, "- message_member: write to the Lead of a team you share handed work with"); got != linked {
-			t.Errorf("linked %v: the prompt names it %v:\n%s", linked, got, prompt)
 		}
 		t.Setenv("RIGROLL_SKIP", strings.Join(drops, ","))
 		said := extRunAs(t, true, "", `const m = tools.message_member; console.log(m ? m.description + " | " + m.parameters.properties.to.description : "none");`)

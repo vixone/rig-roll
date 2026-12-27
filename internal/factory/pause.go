@@ -29,9 +29,6 @@ type Pause struct {
 	Told  bool     `json:"told,omitempty"` // the phone has taken the notice
 }
 
-// pauseLineForLead names the pause among the Lead's tools (prompts.go).
-const pauseLineForLead = "- team_pause: pause all work, or resume it (action, reason), only on the owner's word, never by your own choice. When the owner says to pause or hold all work for now, use it and stop no task by hand: nothing new starts, here or in a crew made for your team, each running turn waits before its next model call, and resume goes on where each one was. until \"5h\" ends it at the reset of the 5-hour limit, or give a time; without one it waits for the owner's word.\n"
-
 // pauseWait starts the line of a task parked by a pause.
 const pauseWait = "Work is paused:"
 

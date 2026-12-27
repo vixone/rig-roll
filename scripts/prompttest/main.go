@@ -1,5 +1,5 @@
-// Command prompttest runs rig-roll's templates with their old and their new
-// role prompts on the same small jobs, with a real Pi, and lets a command say
+// Command prompttest runs rig-roll and its templates with their old and their
+// new prompts on the same small jobs, with a real Pi, and lets a command say
 // whether each job came out right. It costs money: at most $30 at list prices
 // in all, counted in ledger.json across every time it runs.
 //
@@ -7,6 +7,9 @@
 //
 // A wording changed after a trial runs under a name of its own (-arms new2),
 // so the table does not mix it with what ran before.
+//
+// The arm "old" is the base commit's rig-roll and templates, any other the
+// tree's. -book names another ledger, for a trial with money of its own.
 //
 // Run it from the repository's root. It signs in with a link to the owner's Pi
 // login, never a copy, and removes everything it made but ledger.json. A cell
@@ -40,6 +43,7 @@ func main() {
 type trial struct {
 	base, head, keep string
 	rigroll, data    string
+	oldRigroll       string // built from the base commit
 	oldDir, newDir   string // the folders that hold the two sets of templates
 	owner            string // the folder of the owner's Pi login
 	ledger           *ledger
@@ -48,7 +52,7 @@ type trial struct {
 
 func run(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("prompttest", flag.ContinueOnError)
-	base := f.String("base", "", "the commit whose templates hold the old prompts")
+	base := f.String("base", "", "the commit that holds the old prompts")
 	teams := f.String("teams", "starter,workers,debug,solo", "templates to run")
 	only := f.String("jobs", "", "jobs to run (default all four)")
 	rounds := f.Int("rounds", 3, "how often each job runs, as far as the money goes")
@@ -58,9 +62,12 @@ func run(ctx context.Context, args []string) error {
 	arms := f.String("arms", "old,new", "the prompts to run")
 	table := f.Bool("table", false, "print the table of ledger.json and run nothing")
 	split := f.Bool("split", false, "try how the Lead splits work, its first turn only (split.go)")
+	bookName := f.String("book", "", "the ledger's file name (default ledger.json, with -split splitledger.json)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
+	set := map[string]bool{}
+	f.Visit(func(x *flag.Flag) { set[x.Name] = true })
 	here := filepath.Join("scripts", "prompttest")
 	if _, err := os.Stat(here); err != nil {
 		return errors.New("run it from the repository's root: go run ./scripts/prompttest")
@@ -69,9 +76,12 @@ func run(ctx context.Context, args []string) error {
 	if *split {
 		// Money of its own, at most splitLimit.
 		book, *cap = "splitledger.json", min(*cap, splitLimit)
-		if *arms == "old,new" {
+		if !set["arms"] {
 			*arms = "old,new,kept"
 		}
+	}
+	if *bookName != "" {
+		book = filepath.Base(*bookName)
 	}
 	l, err := openLedger(filepath.Join(here, book), *cap)
 	if err != nil {
@@ -110,7 +120,11 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	if *split {
-		return t.splits(ctx, tmp, *rounds, *parallel, *only)
+		var given []string
+		if set["teams"] {
+			given = strings.Split(*teams, ",")
+		}
+		return t.splits(ctx, given, *rounds, *parallel, *only)
 	}
 	names := strings.Split(*teams, ",")
 	todo := jobs
@@ -122,8 +136,8 @@ func run(ctx context.Context, args []string) error {
 	return nil
 }
 
-// prepare builds rig-roll, takes the old templates out of git and finds the
-// owner's Pi login.
+// prepare builds rig-roll, the old one from the base commit's tree, and finds
+// the owner's Pi login.
 func (t *trial) prepare(ctx context.Context, tmp, base string) error {
 	out := func(name string, args ...string) (string, error) {
 		b, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
@@ -139,15 +153,21 @@ func (t *trial) prepare(ctx context.Context, tmp, base string) error {
 	if t.head, err = out("git", "rev-parse", "--short", "HEAD"); err != nil {
 		return err
 	}
-	tar := filepath.Join(tmp, "old.tar")
-	if _, err := out("git", "archive", "-o", tar, t.base, "templates"); err != nil {
+	src, tar := filepath.Join(tmp, "old"), filepath.Join(tmp, "old.tar")
+	if err := os.MkdirAll(src, 0o700); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(tmp, "old"), 0o700); err != nil {
+	if _, err := out("git", "archive", "-o", tar, t.base); err != nil {
 		return err
 	}
-	if _, err := out("tar", "-xf", tar, "-C", filepath.Join(tmp, "old")); err != nil {
+	if _, err := out("tar", "-xf", tar, "-C", src); err != nil {
 		return err
+	}
+	t.oldRigroll = filepath.Join(tmp, "rig-roll-old")
+	build := exec.CommandContext(ctx, "go", "build", "-o", t.oldRigroll, ".")
+	build.Dir = src
+	if b, err := build.CombinedOutput(); err != nil {
+		return fmt.Errorf("building the old rig-roll: %v: %s", err, b)
 	}
 	if _, err := out("go", "build", "-o", t.rigroll, "."); err != nil {
 		return err
@@ -294,12 +314,15 @@ func report(l *ledger) string {
 		s.jobs[e.Job] = j
 		s.cost, s.secs = s.cost+e.Cost, s.secs+e.Secs
 	}
-	// The splitting trial's ledger (split.go) has jobs of its own, four too.
-	columns := jobs
-	if split := append(slices.Clone(splitJobs), faults); slices.ContainsFunc(l.Entries, func(e *entry) bool {
-		return slices.ContainsFunc(split, func(j job) bool { return j.Name == e.Job })
-	}) {
-		columns = split
+	// A ledger holds judged jobs, the splitting trial's (split.go) or both:
+	// the table has the columns of each set it holds.
+	var columns []job
+	for _, set := range [][]job{jobs, append(slices.Clone(splitJobs), faults)} {
+		if slices.ContainsFunc(l.Entries, func(e *entry) bool {
+			return slices.ContainsFunc(set, func(j job) bool { return j.Name == e.Job })
+		}) {
+			columns = append(columns, set...)
+		}
 	}
 	var b strings.Builder
 	b.WriteString("| Template | Prompts | Jobs right | Cost | A run | Time a run |")
