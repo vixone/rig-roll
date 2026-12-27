@@ -24,15 +24,18 @@ async (page, { url, team, long, width, part }) => {
   const rules = (win) => page.evaluate((win) => {
     const out = [];
     const shown = (e) => e.getClientRects().length > 0;
-    const name = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '');
+    const own = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '');
+    // An element with no id or class is named with what holds it, so an
+    // exception for it does not hide every other one.
+    const name = (e) => own(e) + (/^(div|span|header|section|p|ul|li|h\d)$/.test(own(e)) ? ' in ' + name(e.parentElement) : '');
     const words = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
     // 1. Nothing scrolls sideways, except what is meant to: the board's row
-    // of lanes, code blocks, and what holds a table or a chart.
+    // of lanes, code blocks, a message's table and a chart.
     for (const e of document.querySelectorAll('html, body, body *')) {
       const x = getComputedStyle(e).overflowX;
       if (e !== document.documentElement && e !== document.body && x !== 'auto' && x !== 'scroll') continue;
-      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, pre, .an-chart') || e.querySelector(':scope > table')) continue;
+      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, pre, .mdtable, .an-chart')) continue;
       const edge = e.getBoundingClientRect().right;
       const out1 = [...e.querySelectorAll('*')].filter((c) => shown(c) && c.getBoundingClientRect().right > edge + 2).pop();
       out.push({ rule: 'scrolls sideways', element: name(e), detail: (e.scrollWidth - e.clientWidth) + ' px' + (out1 ? ', by ' + name(out1) + ' "' + words(out1) + '"' : '') });
@@ -55,7 +58,7 @@ async (page, { url, team, long, width, part }) => {
       const over = new Map();
       for (let i = 1; i < 30; i++) for (let j = 1; j < 30; j++) {
         const e = document.elementFromPoint(left + (right - left) * i / 30, top + (bottom - top) * j / 30);
-        if (e && !d.contains(e) && !e.closest('.toast')) over.set(name(e) + (e.parentElement ? ' in ' + name(e.parentElement) : ''), words(e));
+        if (e && !d.contains(e) && !e.closest('.toast')) over.set(own(e) + (e.parentElement ? ' in ' + name(e.parentElement) : ''), words(e));
       }
       inert.forEach((e) => e.setAttribute('inert', ''));
       for (const [element, text] of [...over].slice(0, 3)) out.push({ rule: 'is drawn over the window', element, detail: '"' + text + '"' });
@@ -115,11 +118,12 @@ async (page, { url, team, long, width, part }) => {
     }, '#board .blane[data-lane="done"]');
     await show("A card's chat on the Board", run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build), '#board-panel .panel-name');
     await show('Analytics, the team', go(home + '?view=analytics'), '.an-tbl');
-    await show('Analytics, one seat', go(home + '?view=analytics&seat=builder'), '.an-page');
+    await show('Analytics, spend as a table', () => page.locator('.an-two').getByRole('button', { name: 'Table' }).click(), '.an-two section:first-child .an-tbl');
+    await show('Analytics, one seat', go(home + '?view=analytics&seat=builder'), '#an-main');
   } else {
     // shut closes every window, so the next one opens on a plain page.
     const shut = () => page.evaluate(() => {
-      Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null });
+      Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', sideOpen: false, moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null });
       render();
     });
     const window_ = async (view, open, win, see = win) => { await show(view, open, see, win); await shut(); await settle(); };
@@ -143,6 +147,19 @@ async (page, { url, team, long, width, part }) => {
       await page.locator('#board-panel #more-btn').click();
     }, '#more-menu');
     await window_("The Board's question", run((id) => boardMove(S.board.tasks.find((t) => t.id === id), 'blocked'), ids.waiting), '#board-ask');
+    // A narrow page folds the tasks, and Home's menu, under a button.
+    const side = async (view) => window_(view, () => page.locator('#side-open').click(), '.sb.open', '.sb.open .sb-jump');
+    // The pop-up shows while the pointer is on the day's spend.
+    const plan = async (view, button) => {
+      await window_(view, () => page.locator(button).hover(), '#plan-panel');
+      await page.mouse.move(0, 0);
+    };
+    if (width <= 1125) await side('The tasks under their button');
+    await plan('The plan pop-up', '#spend-open');
+    await go(url + '/')();
+    await page.locator('[data-card]').first().waitFor();
+    if (width <= 1125) await side("Home's menu");
+    await plan('The plan pop-up on Home', '#spend-all');
     await show('Settings over Tasks', async () => { await go(home + '?m=lead&open=' + ids.long)(); await page.locator('#item-title').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
     await show('Settings over Chat', async () => { await go(home + '?m=lead&view=chat')(); await page.locator('.chat-id').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
   }

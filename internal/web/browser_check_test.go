@@ -133,6 +133,7 @@ func checkLayout(t *testing.T, width int, part string) {
 	if err := errors.Join(<-opened, seeded); err != nil {
 		t.Fatal(err)
 	}
+	writeSessionLog(t, e)
 	out, err := browser(ctx, "run-code", "--filename="+script)
 	if err != nil {
 		t.Fatal(err)
@@ -171,4 +172,18 @@ func testHubTeam(t *testing.T) *env {
 		t.Fatalf("create: %d %s", resp.StatusCode, b)
 	}
 	return e
+}
+
+// writeSessionLog gives the team one conversation, of the first seed task: the
+// stand-in writes none, and without one Analytics draws no chart and a seat's
+// page is empty. The task must be there, or rig-roll tidies the log away.
+func writeSessionLog(t *testing.T, e *env) {
+	t.Helper()
+	logs := filepath.Join(e.hub.Factory("test-team").Dir(), "sessions")
+	log := fmt.Sprintf(`{"type":"message","id":"u","timestamp":%[1]q,"message":{"role":"user","content":[{"type":"text","text":"# T-1: %[2]s"}]}}
+{"type":"message","id":"a","timestamp":%[1]q,"message":{"role":"assistant","content":[{"type":"text","text":"Done"}],"usage":{"input":90000,"cacheRead":10000,"output":5000,"cost":{"total":1234.56}}}}
+`, time.Now().UTC().Format(time.RFC3339), testhub.LongTask)
+	if err := errors.Join(os.MkdirAll(logs, 0o755), os.WriteFile(filepath.Join(logs, "2026-12-01T00-00-00-000Z_test-team-builder-T-1.jsonl"), []byte(log), 0o644)); err != nil {
+		t.Fatal(err)
+	}
 }
