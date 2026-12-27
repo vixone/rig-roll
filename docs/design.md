@@ -1142,6 +1142,29 @@ now takes those turns (`internal/factory/aside.go`).
   against about $0.17 in the Lead's own session, since the fresh one reads the
   prompt with no cache. Turns within five minutes of each other share it.
 
+**Calls back to the Lead (T-397, `internal/factory/calls.go`).** A turn lasts
+until its last command has ended, and everything else waits behind it. So the
+Lead starts a command expected to take over a minute in the background, asks
+with `wake_me` (only the Lead has it) to be called, and ends its turn. It names
+the minutes (1 to 60, required), the command, what it needs it for and, if it
+likes, a file that appears when the command has ended. The call comes when the
+file is there or the minutes are over, whichever is first.
+
+- **A turn whose answer rig-roll reads** (size, split, brief, gate, parts,
+  route, report, stage, card, retro, backlog, look, long, still, trouble) is
+  parked: it stays in the queue, its step does not move and nothing written in
+  it is taken for the answer. When the call comes the same turn is asked again,
+  with the call in front. The task shows "Waiting on a command".
+- **Any other turn** ends as always, and the call is a turn of its own, of kind
+  `wake`.
+- **It is saved** with the queue and survives a restart and a fresh start of
+  the Lead. After a restart, or when the Lead's Pi ended, a parked step of a
+  task's run is asked again from its start and its old call is dropped. A
+  stopped or closed task's call is dropped. A turn that fails or is stopped by
+  the owner drops the call it asked for.
+- **It holds nothing up:** the Lead takes its other turns, and an update, a
+  pause or the end of a task do not wait for it. In a pause the call waits.
+
 ### 4.8 A clean Pi (decisions `.41` and `.42`)
 
 rig-roll assumes a fresh Pi: nothing it needs may depend on the owner's Pi

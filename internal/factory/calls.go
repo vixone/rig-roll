@@ -43,6 +43,13 @@ var readsAnswer = map[string]bool{
 	"owner": false, "member": false, "note": false, "stuck": false, "team": false, "wake": false,
 }
 
+// waitRule is in the Lead's system text, recordedCheck in its report turn.
+const (
+	waitRule = "- Commands: anything you expect to take over a minute (tests, a build, a wait for something) goes to the background, so that the owner does not wait behind it. Never wait for it in your turn: no sleep, no polling, no nohup. Run it as `d=$(mktemp -d); echo $d; (COMMAND; echo $? > $d/done) > $d/log 2>&1 &`, call wake_me with the file done in the folder it printed, and end your turn.\n"
+
+	recordedCheck = "A check that rig-roll recorded is enough: do not run the whole check again."
+)
+
 const badMinutes = "Call wake_me again with minutes from 1 to 60: the time after which you are called even if the file has not appeared."
 
 // WakeMe is the Lead's tool wake_me: a call on the turn it is on.
