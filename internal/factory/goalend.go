@@ -222,7 +222,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	if d := droppedLine(it); d != "" {
 		fmt.Fprintf(&b, "\n\n%s rig-roll adds that line to your report.", d)
 	}
-	changes, kept := len(r.Changes), keeps(it)
+	changes, kept := len(r.Changes), keptOnly(it)
 	reply, ok, err := f.goalLeadTurn(it, b.String())
 	if !ok {
 		return false, err

@@ -157,7 +157,7 @@ func (f *Factory) branchesDo(card, answer, text string, on []CardBranch) (string
 			continue
 		}
 		why := f.stands(b.Task, a).open
-		if x := f.find(b.Task); why == "" && x != nil && keeps(x) {
+		if x := f.find(b.Task); why == "" && x != nil && keptOnly(x) {
 			why = x.ID + " is not for merging, so it is kept"
 		}
 		if why == "" {

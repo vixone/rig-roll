@@ -578,7 +578,7 @@ func (f *Factory) planBranches(p *tidyPlan, id string, o *Owned, s standing, a a
 		f.mu.Lock()
 		it := f.find(id)
 		mine := it != nil && it.Branch == b.Name
-		kept := it != nil && keeps(it) && (it.Ended == EndKept || !b.Merged)
+		kept := it != nil && keptOnly(it) && (it.Ended == EndKept || !b.Merged)
 		title, base := "", ""
 		if it != nil {
 			title = it.Title

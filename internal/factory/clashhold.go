@@ -72,7 +72,7 @@ func (r *Run) ready() { r.ReadyAt = clashNow().UTC().Format(time.RFC3339Nano) }
 // canHold says whether the task can hold others back at all: it is open and
 // waits neither on the owner nor for anything parked. Call with f.mu held.
 func (f *Factory) canHold(it *Item) bool {
-	if it.Run == nil || keeps(it) || f.goalOf(it) != nil || !openTask(it) || parked(it.Lane) || it.Lane == LaneOwner || it.ownerPending() != nil {
+	if it.Run == nil || keptOnly(it) || f.goalOf(it) != nil || !openTask(it) || parked(it.Lane) || it.Lane == LaneOwner || it.ownerPending() != nil {
 		return false
 	}
 	_, who := askWait(it)
@@ -130,7 +130,7 @@ func (f *Factory) clashAhead(it *Item) string {
 // merge clashes in, or, where git cannot make one (trial false), those both
 // change. Call with f.mu held.
 func (f *Factory) clashOf(it *Item) (id string, files []string, trial bool) {
-	if !f.git || it == nil || it.Run == nil || it.Run.Step != "merge" || keeps(it) {
+	if !f.git || it == nil || it.Run == nil || it.Run.Step != "merge" || keptOnly(it) {
 		return "", nil, false
 	}
 	if d := lastKind(it, "merge"); answered(d) && (d.Answer != "yes" || d.By != "lead" && d.By != "auto") {

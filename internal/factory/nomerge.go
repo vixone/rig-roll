@@ -19,7 +19,7 @@ const EndKept = "not-for-merging"
 
 // keptOnly says whether a task's work stays on its branch. One handed to this
 // team goes back as any other: the team that handed it keeps it.
-func keeps(it *Item) bool { return it.NoMerge && !handedIn(it) }
+func keptOnly(it *Item) bool { return it.NoMerge && !handedIn(it) }
 
 // canMark says why the mark cannot be set (on) or removed, or nil. it is nil
 // for a task not made yet. Call with f.mu held.
@@ -27,7 +27,7 @@ func (f *Factory) canMark(it *Item, on bool) error {
 	switch {
 	case it != nil && it.NoMerge == on:
 		return nil // no change
-	case it != nil && it.ended():
+	case it != nil && it.ended() && !stoppedByHand(it): // a stopped one may go on
 		return fmt.Errorf("%s has ended, so whether it is merged can no longer change.", it.ID)
 	case !on:
 		return nil

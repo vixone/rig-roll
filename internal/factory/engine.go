@@ -1253,7 +1253,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if route == "small" {
 			f.advance(it, "work", st.Name)
 			then := "rig-roll's check and the merge card"
-			if keeps(it) {
+			if keptOnly(it) {
 				then = "the report, and is not merged"
 			}
 			it.tell(fmt.Sprintf("Started %s. The Lead judged it small, so it goes straight to %s (%s), then %s.%s", it.ID, f.memberName(st.Worker), st.Name, then, branchLine(it, f)))
@@ -1377,7 +1377,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
-		kept := keeps(it) // no merge, so no check at the end (nomerge.go)
+		kept := keptOnly(it) // no merge, so no check at the end (nomerge.go)
 		judge := f.judged(it)
 		if judge && f.git && !kept {
 			// The criteria are judged with rig-roll's check and the diff; a
@@ -1485,7 +1485,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
-		if keeps(it) {
+		if keptOnly(it) {
 			return f.keepBranch(it)
 		}
 		// One merge at a time: a task that finished second waits for the
@@ -1656,7 +1656,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if f.judgeAgain(it) || keeps(it) {
+		if f.judgeAgain(it) || keptOnly(it) {
 			return true, nil // changed during the check: no card on old marks
 		}
 		if n == 0 {

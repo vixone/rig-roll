@@ -314,7 +314,7 @@ func (f *Factory) reportPrompt(it *Item) string {
 	if r.Handover != "" {
 		fmt.Fprintf(&b, "The last hand-over, from %s:\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
 	}
-	if keeps(it) {
+	if keptOnly(it) {
 		fmt.Fprintf(&b, "The changes are on the branch %s. This task is not for merging: there is no merge card, nothing is merged and rig-roll runs no check at the end. Say in your report what there is to read, and that it stays on that branch.\n\n", it.Branch)
 	} else if f.git {
 		fmt.Fprintf(&b, "The changes are on the branch %s. rig-roll asks the owner whether to merge it, on a merge card; the merge is theirs.\n\n", it.Branch)
