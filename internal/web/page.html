@@ -5715,10 +5715,10 @@ function cfgStep(o) {
   };
   // The unit stands after the field in a slot of one width, so the fields
   // of a group line up whatever their units are.
-  return h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
+  return h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; max-width: 100%' },
     numField({ id: o.id, value: S[o.key] != null ? S[o.key] : saved, label: o.label, width: o.wide ? '144px' : '64px', buttons: o.wide ? false : undefined, placeholder: o.empty || undefined, size: 36, min: o.min, max: o.max, step: o.any ? 'any' : '1',
       onSet: (v) => { S[o.key] = v; render(); }, onStep: send, onCommit: send }),
-    h('span', { style: 'flex: 0 0 ' + (o.unitWidth || '52px') + '; font-size: 13px; color: var(--mute)' }, o.unit));
+    h('span', { style: 'flex: 0 1 auto; width: ' + (o.unitWidth || '52px') + '; font-size: 13px; color: var(--mute)' }, o.unit));
 }
 function setAgent(mem) {
   const lk = memberLook(mem), ctx = mem.context || {};
