@@ -4,11 +4,9 @@ package main
 // whole trial, over all the times the script runs.
 
 import (
-	"encoding/json"
-	"errors"
-	"io/fs"
-	"os"
 	"sync"
+
+	"rigroll/internal/store"
 )
 
 const (
@@ -48,14 +46,8 @@ type ledger struct {
 
 func openLedger(path string, cap float64) (*ledger, error) {
 	l := &ledger{path: path, cap: min(cap, limit)}
-	b, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return l, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return l, json.Unmarshal(b, l)
+	_, err := store.ReadJSON(path, l)
+	return l, err
 }
 
 func (l *ledger) sum() (total float64) {
@@ -107,12 +99,5 @@ func (l *ledger) done(c cell) bool {
 }
 
 func (l *ledger) save() error {
-	b, err := json.MarshalIndent(l, "", " ")
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(l.path+".new", b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(l.path+".new", l.path)
+	return store.WriteJSON(l.path, l)
 }

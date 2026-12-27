@@ -134,6 +134,11 @@ func gitSetting(name, fallback string) string {
 	return fallback
 }
 
+// gitIdentity is the name and email a server's git is given.
+func gitIdentity() (name, email string) {
+	return gitSetting("user.name", "rig-roll"), gitSetting("user.email", "rig-roll@localhost")
+}
+
 // myHub is the owner's running rig-roll, which keeps the list of servers. It
 // is started when it is not running.
 func myHub() (*serverInfo, error) {
@@ -220,7 +225,7 @@ func serverSetup(ctx context.Context, args []string) error {
 
 	o := serverOptions(ctx, d, pin)
 	o.Source, o.Build, o.Note = source, build, note
-	o.GitName, o.GitEmail = gitSetting("user.name", "rig-roll"), gitSetting("user.email", "rig-roll@localhost")
+	o.GitName, o.GitEmail = gitIdentity()
 	if err := serversetup.Setup(ctx, o); err != nil {
 		return err
 	}
@@ -300,7 +305,7 @@ func serverChange(ctx context.Context, verb string, args []string) error {
 		if o.Source, o.Build, err = serverBuild(); err != nil {
 			return err
 		}
-		o.GitName, o.GitEmail = gitSetting("user.name", "rig-roll"), gitSetting("user.email", "rig-roll@localhost")
+		o.GitName, o.GitEmail = gitIdentity()
 		if err := serversetup.Update(ctx, o); err != nil {
 			return err
 		}

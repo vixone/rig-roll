@@ -17,10 +17,9 @@ import (
 )
 
 func main() {
-	listen := flag.String("listen", "127.0.0.1:4700", "where to answer")
 	delay := flag.Duration("delay", 0, "how long each answer takes, to restart a server in the middle of one")
 	flag.Parse()
-	l, err := net.Listen("tcp", *listen)
+	l, err := net.Listen("tcp", "127.0.0.1:4700")
 	if err != nil {
 		log.Fatal(err)
 	}

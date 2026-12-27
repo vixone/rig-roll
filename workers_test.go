@@ -12,7 +12,7 @@ import (
 // Lead that has no tool to edit files and one Worker that scales 1 to 2.
 func TestTheLeadAndWorkersTemplate(t *testing.T) {
 	t.Setenv("RIGROLL_HOME", t.TempDir())
-	h, err := newHub("")
+	h, err := newHub()
 	if err != nil {
 		t.Fatal(err)
 	}

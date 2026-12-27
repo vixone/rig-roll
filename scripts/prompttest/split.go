@@ -18,7 +18,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -31,9 +30,9 @@ const (
 )
 
 var splitJobs = []job{
-	{Name: "independent", Ask: "Add three things to the shop, each in new files of its own and none using another. A stock book (stock.go): add stock, take the stock an order needs and refuse to go below zero, list the items that run low, save to and load from CSV. Discount codes (discount.go): percent and fixed-amount codes with an expiry date, apply a code to a total, refuse unknown and expired codes, list the codes still valid. A customer address book (customer.go): add and change customers, find them by email or name, refuse a second customer with the same email, save to and load from JSON. All with tests."},
-	{Name: "groundwork", Ask: "The shop will sell in more than euros. Add a currency type (EUR, USD, GBP, CHF) with exchange rates that can be loaded from a JSON file, and give every order its currency. With that: the invoice shows prices in the order's currency with its sign and adds the total in euros; the sales report totals all orders converted to euros, with a subtotal for each currency; and the CSV export and import keep each order's currency, and files written before still load."},
-	{Name: "single", Ask: "Please add the order date to the CSV export."},
+	{name: "independent", ask: "Add three things to the shop, each in new files of its own and none using another. A stock book (stock.go): add stock, take the stock an order needs and refuse to go below zero, list the items that run low, save to and load from CSV. Discount codes (discount.go): percent and fixed-amount codes with an expiry date, apply a code to a total, refuse unknown and expired codes, list the codes still valid. A customer address book (customer.go): add and change customers, find them by email or name, refuse a second customer with the same email, save to and load from JSON. All with tests."},
+	{name: "groundwork", ask: "The shop will sell in more than euros. Add a currency type (EUR, USD, GBP, CHF) with exchange rates that can be loaded from a JSON file, and give every order its currency. With that: the invoice shows prices in the order's currency with its sign and adds the total in euros; the sales report totals all orders converted to euros, with a subtotal for each currency; and the CSV export and import keep each order's currency, and files written before still load."},
+	{name: "single", ask: "Please add the order date to the CSV export."},
 }
 
 // splitCells are one round's runs: the two templates whose Lead filed work
@@ -44,7 +43,7 @@ func splitCells(round int, teams, arms []string) (cells []cell) {
 	for _, j := range splitJobs {
 		for _, team := range teams {
 			for _, arm := range arms {
-				cells = append(cells, cell{team, j.Name, arm, round})
+				cells = append(cells, cell{team, j.name, arm, round})
 			}
 		}
 	}
@@ -53,9 +52,9 @@ func splitCells(round int, teams, arms []string) (cells []cell) {
 	}
 	for _, j := range splitJobs {
 		for _, arm := range arms {
-			cells = append(cells, cell{"workers", j.Name, arm, round})
+			cells = append(cells, cell{"workers", j.name, arm, round})
 			if !strings.HasPrefix(arm, "kept") {
-				cells = append(cells, cell{"starter", j.Name, arm, round})
+				cells = append(cells, cell{"starter", j.name, arm, round})
 			}
 		}
 	}
@@ -65,7 +64,7 @@ func splitCells(round int, teams, arms []string) (cells []cell) {
 	return cells
 }
 
-var faults = job{Name: "two-faults", Ask: "Two things are wrong. The sales report is off: an order with a pen at 0.29 and a notebook at 0.57 shows a total of 0.84, and it must show 0.86. And an order takes an item with a price below zero, which should be an error."}
+var faults = job{name: "two-faults", ask: "Two things are wrong. The sales report is off: an order with a pen at 0.29 and a notebook at 0.57 shows a total of 0.84, and it must show 0.86. And an order takes an item with a price below zero, which should be an error."}
 
 func (t *trial) splits(ctx context.Context, teams []string, rounds, parallel int, only string) error {
 	ended := make(chan *entry)
@@ -124,7 +123,7 @@ func (t *trial) leadOnly(ctx context.Context, c cell) (got entry) {
 	ctx, cancel := context.WithTimeout(ctx, turnTime)
 	defer cancel()
 	j := faults
-	if i := slices.IndexFunc(splitJobs, func(j job) bool { return j.Name == c.Job }); i >= 0 {
+	if i := slices.IndexFunc(splitJobs, func(j job) bool { return j.name == c.Job }); i >= 0 {
 		j = splitJobs[i]
 	}
 	dir, err := os.MkdirTemp("", "splittest-run-")
@@ -151,7 +150,7 @@ func (t *trial) leadOnly(ctx context.Context, c cell) (got entry) {
 		if err != nil {
 			return err
 		}
-		if err := s.call(ctx, "POST", "/api/f/"+s.id+"/say", map[string]any{"member": lead, "text": j.Ask, "new": true}, nil); err != nil {
+		if err := s.call(ctx, "POST", "/api/f/"+s.id+"/say", map[string]any{"member": lead, "text": j.ask, "new": true}, nil); err != nil {
 			return err
 		}
 		asked = true
@@ -199,11 +198,7 @@ func (t *trial) leadOnly(ctx context.Context, c cell) (got entry) {
 	got.Why = tasksIn(project)
 	s.close()
 	got.Cost = max(got.Cost, spentOn(project))
-	if t.keep != "" {
-		at := filepath.Join(t.keep, fmt.Sprintf("%s-%s-%s-%d-%d", c.Team, c.Job, c.Arm, c.Round, start.Unix()))
-		os.MkdirAll(at, 0o700)
-		exec.Command("cp", "-R", project, filepath.Join(dir, "server.log"), at).Run()
-	}
+	t.keepRun(c, start, project, dir)
 	switch {
 	case err != nil:
 		got.Why = err.Error() + " " + got.Why

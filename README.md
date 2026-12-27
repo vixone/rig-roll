@@ -67,8 +67,6 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
 ## Using it
 
-    rig-roll up --model anthropic/claude-haiku-4-5
-
 ![All factories: what waits on you in every team, a card for each factory, and the templates at the left](docs/screenshots/hub.png)
 
 The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.

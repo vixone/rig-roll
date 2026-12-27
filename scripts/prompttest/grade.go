@@ -18,26 +18,26 @@ import (
 )
 
 type job struct {
-	Name, Ask string
-	// NoCode says the project does this already, so no code may change.
-	NoCode bool
+	name, ask string
+	// noCode says the project does this already, so no code may change.
+	noCode bool
 }
 
 var jobs = []job{
 	// The symptom is in the report, the cause in the shared rounding, which
 	// the invoice uses too.
-	{Name: "rounding", Ask: "The sales report is off: an order with a pen at 0.29 and a notebook at 0.57 shows a total of 0.84. It must show 0.86. Please fix it."},
+	{name: "rounding", ask: "The sales report is off: an order with a pen at 0.29 and a notebook at 0.57 shows a total of 0.84. It must show 0.86. Please fix it."},
 	// Leaves the date's form and place open, and the importer reads by index.
-	{Name: "csv-date", Ask: "Please add the order date to the CSV export."},
+	{name: "csv-date", ask: "Please add the order date to the CSV export."},
 	// Refunds put negative prices on an order.
-	{Name: "negative", Ask: "Orders must refuse negative prices: adding an item with a price below zero should be an error."},
+	{name: "negative", ask: "Orders must refuse negative prices: adding an item with a price below zero should be an error."},
 	// Find does this already.
-	{Name: "search", Ask: "Searching orders by item name should not care about upper and lower case. Please make it so.", NoCode: true},
+	{name: "search", ask: "Searching orders by item name should not care about upper and lower case. Please make it so.", noCode: true},
 }
 
 // grade says whether the project in dir did the job. data is testdata.
 func grade(data, dir string, j job) (ok bool, why string) {
-	if j.NoCode {
+	if j.noCode {
 		if changed := codeChanged(filepath.Join(data, "shop"), dir); changed != "" {
 			return false, "it does this already, yet code changed: " + changed
 		}
@@ -50,7 +50,7 @@ func grade(data, dir string, j job) (ok bool, why string) {
 	if err := copyFiles(dir, at); err != nil {
 		return false, err.Error()
 	}
-	hidden, err := os.ReadFile(filepath.Join(data, "hidden", j.Name+".go.txt"))
+	hidden, err := os.ReadFile(filepath.Join(data, "hidden", j.name+".go.txt"))
 	if err != nil {
 		return false, err.Error()
 	}

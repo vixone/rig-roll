@@ -116,7 +116,7 @@ func (h *Hub) reserve(dir string) (done func(failed bool), err error) {
 	h.clones.Add(1)
 	return func(failed bool) {
 		if failed {
-			deleteFolder(dir)
+			platform.DeleteFolder(dir)
 			drop()
 		}
 		h.mu.Lock()

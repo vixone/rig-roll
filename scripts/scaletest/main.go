@@ -162,9 +162,7 @@ type script struct {
 	root    string // all this script writes is under it
 	pi      string
 	model   *standin
-	total   uint64
 	cpus    float64
-	grouped bool
 	busy    atomic.Uint64 // macOS: processors busy now (watchTop)
 	perRest uint64        // what a member needed at rest, the last time
 }
@@ -193,7 +191,6 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	s.total, s.grouped = mem.total, mem.cgroup
 	if s.keepFree == 0 {
 		s.keepFree = max(1<<30, mem.total/10)
 	}
@@ -203,12 +200,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	if real, err := filepath.EvalSymlinks(s.root); err == nil {
 		s.root = real
 	}
-	defer func() {
-		// The folder goes also after a failure before any server ran.
-		if _, err := os.Stat(s.root); err == nil {
-			removeAll(s.root)
-		}
-	}()
+	// The folder goes also after a failure before any server ran.
+	defer platform.DeleteFolder(s.root)
 	if s.model, err = startStandin(); err != nil {
 		return err
 	}
@@ -228,10 +221,10 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 
 	where := "computer"
-	if s.grouped {
+	if mem.cgroup {
 		where = "container"
 	}
-	limits := fmt.Sprintf("%g processors and %s memory (%s, the %s's limits); stops below %s available", s.cpus, size(s.total), runtime.GOOS, where, size(s.keepFree))
+	limits := fmt.Sprintf("%g processors and %s memory (%s, the %s's limits); stops below %s available", s.cpus, size(mem.total), runtime.GOOS, where, size(s.keepFree))
 	s.say("This %s: %s. %s available now.", where, limits, size(mem.available))
 	s.say("Memory is all processes of the members and rig-roll; per member leaves rig-roll out. \"resting\" is at rest, \"turn\" and \"command\" are the highest point.")
 	if runtime.GOOS == "darwin" {
@@ -281,7 +274,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		s.say("Real members use more memory than this: the stand-in keeps conversations short and no web extension is loaded.")
 	}
 	stopTop()
-	if err := removeAll(s.root); err != nil {
+	if err := platform.DeleteFolder(s.root); err != nil {
 		s.say("Left behind: %s (%v)", s.root, err)
 	} else if len(left) > 0 {
 		s.say("Left behind: processes %v", left)
@@ -372,20 +365,6 @@ func (s *script) verdict(title string, results []*result, of func(*result) (*sto
 	}
 }
 
-// removeAll removes a folder, also one that holds read-only folders.
-func removeAll(dir string) error {
-	if os.RemoveAll(dir) == nil {
-		return nil
-	}
-	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err == nil && d.IsDir() {
-			os.Chmod(p, 0o700)
-		}
-		return nil
-	})
-	return os.RemoveAll(dir)
-}
-
 // --- one number of members ---
 
 type hub struct {
@@ -425,7 +404,7 @@ func (s *script) one(ctx context.Context, n int, command bool) (*result, []int) 
 		}
 	}
 	left := h.close(short || ctx.Err() != nil)
-	removeAll(h.dir)
+	platform.DeleteFolder(h.dir)
 	if short {
 		s.say("Stopped: %s%s. All processes are ended.", st.why, awake)
 	}
