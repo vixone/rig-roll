@@ -161,6 +161,9 @@ type Block struct {
 	Result bool `json:"result,omitempty"`
 	// Team marks a message between two linked Leads (teamwords.go).
 	Team *TeamWord `json:"team,omitempty"`
+	// AfterEnd marks words that moved nothing on an ended task, and the
+	// answer to them (wordsonly.go).
+	AfterEnd bool `json:"afterEnd,omitempty"`
 }
 
 // Decision is a card waiting for the owner's Yes, No or Other.
@@ -512,6 +515,7 @@ func (f *Factory) addBlock(id string, b Block) {
 		if b.At == "" {
 			b.At = now()
 		}
+		lateAnswer(it, &b)
 		it.Blocks = append(it.Blocks, b)
 		f.saveItem(it)
 	}
@@ -552,17 +556,18 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 // new conversation; without it the message goes straight to the member and
 // makes no item.
 func (f *Factory) SayWithMarks(member, text, about string, files []string, marks []int, newConv bool) (string, error) {
-	return f.sayIn(LaneWaiting, member, text, about, files, marks, newConv)
+	return f.sayIn(LaneWaiting, member, text, about, files, marks, newConv, false)
 }
 
 // SayForLater opens a new task in the Backlog from the owner's words, as
 // the new-task box does with "Later (Backlog)" ticked. No one gets it yet.
 func (f *Factory) SayForLater(text string, files []string, marks []int) (string, error) {
-	return f.sayIn(LaneBacklog, f.Lead(), text, "", files, marks, true)
+	return f.sayIn(LaneBacklog, f.Lead(), text, "", files, marks, true, false)
 }
 
-// sayIn is SayWithMarks; a new task it opens goes to lane.
-func (f *Factory) sayIn(lane, member, text, about string, files []string, marks []int, newConv bool) (string, error) {
+// sayIn is SayWithMarks; a new task it opens goes to lane. With only, the
+// words about a task move nothing (SayOnly).
+func (f *Factory) sayIn(lane, member, text, about string, files []string, marks []int, newConv, only bool) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" && len(files) == 0 {
 		return "", errors.New("There is nothing to send.")
@@ -638,15 +643,15 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		c.Talk = 0 // the owner has written in this conversation
 		f.saveItem(c)
 	}
-	if isConv && it.Lane == LaneDone {
+	if isConv && it.Lane == LaneDone && !only {
 		// Done is final: the words would start it again.
 		f.mu.Unlock()
 		return "", errDone(it.ID)
 	}
 	if isConv {
-		it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: text, At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: text, At: now(), AfterEnd: only && ended(it)})
 		replyTo = it.ID
-		if r := it.Run; r != nil {
+		if r := it.Run; r != nil && !only {
 			switch {
 			case it.Lane == LaneStopped:
 				// It goes on from where it stopped, or was closed.
@@ -801,7 +806,7 @@ const nothingSaid = "(none)"
 
 func lastFrom(it *Item, who string) string {
 	for _, v := range slices.Backward(it.Blocks) {
-		if v.Who == who {
+		if v.Who == who && !v.AfterEnd {
 			return v.Text
 		}
 	}
