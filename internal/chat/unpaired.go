@@ -57,7 +57,7 @@ func (b *Bridge) sendUnpaired() bool {
 		b.answers = b.answers[1:]
 		b.mu.Unlock()
 		ctx, cancel := context.WithTimeout(b.ctx, 15*time.Second)
-		_, err := b.opt.Service.Send(ctx, token, a.chat, a.text, nil)
+		_, err := b.opt.Service.Send(ctx, token, a.chat, plain(a.text), nil)
 		cancel()
 		var wait RetryAfter
 		if errors.As(err, &wait) && !b.wait(time.Duration(wait), nil) {

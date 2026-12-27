@@ -231,6 +231,7 @@ func teamList(teams []Team, pinned, talked teamKey) string {
 type piece struct {
 	teamKey
 	Text    string   `json:"text"`
+	Marks   []Mark   `json:"marks,omitempty"` // Text's formatting
 	Buttons []Button `json:"buttons,omitempty"`
 	Edit    int64    `json:"edit,omitempty"` // rewrites this message instead
 	// File is sent instead, with Text under it (files.go).
@@ -243,11 +244,15 @@ type sentFrom struct {
 	Msg int64 `json:"msg"`
 }
 
-// put lines up text for the phone, in as many messages as it takes. Call with
-// b.mu held.
-func (b *Bridge) put(k teamKey, text string) {
-	for _, s := range split(text, b.opt.Service.Longest()) {
-		b.st.Out = append(b.st.Out, piece{teamKey: k, Text: s})
+func (p piece) formatted() Text { return Text{p.Text, p.Marks} }
+
+// put lines up words for the phone as they are, and putText with their
+// formatting, in as many messages as they take. Call with b.mu held.
+func (b *Bridge) put(k teamKey, text string) { b.putText(k, plain(text)) }
+
+func (b *Bridge) putText(k teamKey, text Text) {
+	for _, s := range pieces(text, b.opt.Service.Longest()) {
+		b.st.Out = append(b.st.Out, piece{teamKey: k, Text: s.Text, Marks: s.Marks})
 	}
 }
 

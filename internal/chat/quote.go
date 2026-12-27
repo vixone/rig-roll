@@ -24,7 +24,7 @@ func (b *Bridge) lateReply(p press, end string) *message {
 		chat = b.st.Phone.Chat
 	}
 	b.mu.Unlock()
-	end = cut(end, endRunes)
+	end = cut(end, endMost)
 	quote := "Card " + p.ID + ", already settled."
 	if q := quoteOf(b.opt.Teams.CardQuestion(p.Team, p.Item, p.ID)); q != "" {
 		quote += "\n" + q
