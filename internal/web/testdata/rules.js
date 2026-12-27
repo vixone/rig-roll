@@ -1,5 +1,5 @@
 // Draws every view and window of the test hub's page at one width and applies
-// four layout rules that know nothing about any one fault, and a fifth in a low
+// five layout rules that know nothing about any one fault, and a sixth in a low
 // window. browser_check_test.go
 // runs it with `playwright-cli run-code`.
 async (page, { url, team, long, width, part }) => {
@@ -80,7 +80,28 @@ async (page, { url, team, long, width, part }) => {
       if (px > 1) out.push({ rule: 'runs past what holds it', element: 'message box in ' + own(holder), detail: Math.round(px) + ' px' });
     }
 
-    // 5. In a low window (part low) the page does not scroll, the bottom bar
+    // 5. The bar under a team's page is one column, centred and at most 720
+    // wide: the under-way line and the week's limit have the box's edges, and
+    // in a chat so does the conversation above it.
+    const k = +getComputedStyle(document.documentElement).zoom || 1;
+    for (const bar of [...document.querySelectorAll('.footbar')].filter(shown)) {
+      const box = bar.querySelector('.cbox');
+      if (!box) continue;
+      const c = box.getBoundingClientRect(), p = bar.getBoundingClientRect();
+      const wide = Math.round(c.width / k), left = Math.round((c.left - p.left) / k), right = Math.round((p.right - c.right) / k);
+      if (wide > 721 || Math.abs(left - right) > 1) out.push({ rule: 'is not a centred column', element: 'message box', detail: wide + ' wide, ' + left + ' px left of it, ' + right + ' right' });
+      const others = [...bar.querySelectorAll('.under, .week')];
+      if (S.mode === 'chat') others.push(document.querySelector('#feed > :first-child'));
+      for (const e of others) {
+        if (!e) { out.push({ rule: 'is missing', element: 'the conversation', detail: 'no row in #feed' }); continue; }
+        if (!shown(e)) continue;
+        const r = e.getBoundingClientRect();
+        const px = Math.max(Math.abs(r.left - c.left), Math.abs(r.right - c.right));
+        if (px > 1) out.push({ rule: 'does not line up with the message box', element: e.closest('#feed') ? 'the conversation' : own(e), detail: Math.round(px) + ' px off' });
+      }
+    }
+
+    // 6. In a low window (part low) the page does not scroll, the bottom bar
     // is on the screen above the notices, what stands above the bar ends there,
     // and the thin bar holds its buttons or scrolls.
     if (lowWindow) {
@@ -209,6 +230,23 @@ async (page, { url, team, long, width, part }) => {
     await show('Analytics, the team', go(home + '?view=analytics'), '.an-tbl');
     await show('Analytics, spend as a table', () => page.locator('.an-two').getByRole('button', { name: 'Table' }).click(), '.an-two section:first-child .an-tbl');
     await show('Analytics, one seat', go(home + '?view=analytics&seat=builder'), '#an-main');
+    // The bar's column is tried once more in a chat long enough to scroll, at
+    // the widths where the column is squeezed and free, the right bar open and
+    // folded. Headless Chrome draws no scrollbar: a clear border stands in.
+    if (width === 800) {
+      await go(home + '?m=lead&view=chat')();
+      await page.locator('.chat-id').waitFor();
+      await settle();
+      await page.evaluate(() => { S.feeds[S.m] = [...Array(40).keys()].map((i) => ({ k: 'said', text: 'Line ' + i })); render(); });
+      await page.addStyleTag({ content: '#feed{border-right:15px solid transparent}' });
+      for (const [w, folded] of [[800], [1152], [1382], [1382, true]]) {
+        await page.setViewportSize({ width: w, height: 680 });
+        await page.evaluate((folded) => setPref('barShut', folded), !!folded);
+        const at = ' at ' + w + (folded ? ', the right bar folded' : '');
+        await show('A long chat' + at, run(() => { setAlone(false); render(); }), '.shell:not(.alone) .chat-id');
+        await show('A long chat in full screen' + at, run(() => { setAlone(true); render(); }), '.shell.alone .chat-id');
+      }
+    }
   } else if (part === 'settings') {
     const pages = await page.evaluate(() => SET_NAV.flatMap((g) => g[1]));
     for (const [id, label] of pages) await window_('Settings, ' + label, run((id) => openSettings(id), id), '.setwin');

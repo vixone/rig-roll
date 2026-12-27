@@ -2122,7 +2122,10 @@ cards for the owner.
   With the chat alone there is no bar.
 
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
-Chat, Board, Analytics and Tasks, in three rows. In a window of 900 px and less,
+Chat, Board, Analytics and Tasks, in three rows. The rows are one column, 720 px
+wide and centred under the view, or in a narrower window all but 16 px at each
+side; in Chat its edges are the conversation's, also when that scrolls. In a
+window of 900 px and less,
 where the page flows, it sticks to the bottom, above the notices (while a menu is open it
 stands at the page's end, so it does not lie over the menu); a chat read at its end
 stays there, except while a menu is open, and what was just sent
