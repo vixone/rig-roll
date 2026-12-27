@@ -54,9 +54,10 @@ type retro struct {
 	Clean *noteClean `json:"clean,omitempty"`
 	// Look is the look at junk code for the retro under way, LookAt up to
 	// when the last one used looked, and Junk its figure (retrolook.go).
-	Look   *junkLook `json:"look,omitempty"`
-	LookAt string    `json:"lookAt,omitempty"`
-	Junk   string    `json:"junk,omitempty"`
+	Look      *junkLook `json:"look,omitempty"`
+	LookAt    string    `json:"lookAt,omitempty"`
+	Junk      string    `json:"junk,omitempty"`
+	slimState           // the prompt cuts (slim.go)
 }
 
 // retroProposal is one change the Lead proposes.
@@ -182,7 +183,8 @@ func (f *Factory) startRetro(every int) (int, error) {
 	}
 	at := now()
 	notes, listed := f.notesList()
-	prompt := f.retroPrompt(r, at, notes)
+	prompts, sums := f.slimList(r, at)
+	prompt := f.retroPrompt(r, at, notes+prompts)
 	f.mu.Lock()
 	if f.shut || f.isClosed() {
 		f.mu.Unlock()
@@ -190,7 +192,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 	}
 	// retroMu keeps a second one out meanwhile.
 	f.st.Retro.Mark = merged
-	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Kind: "retro", Prompt: prompt, At: at, NotesListed: listed})
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Kind: "retro", Prompt: prompt, At: at, NotesListed: listed, PromptSums: sums})
 	lead := f.def.Foreman
 	f.newLook(at)
 	f.saveState()
@@ -209,7 +211,7 @@ func (f *Factory) retroPrompt(r retro, at, notes string) string {
 	lanes, moves, tasks := f.flowInputs()
 	end := atTime(at)
 	var b strings.Builder
-	fmt.Fprintf(&b, "Retro %d. Look back at how the team worked and propose at most three changes that would help most, each with the figure behind it. The owner answers each on a card; nothing changes without their Yes. In this turn change nothing yourself: no tasks, no settings, no notes. The notes are cleaned up from your answer.\n\n", r.N+1)
+	fmt.Fprintf(&b, "Retro %d. Look back at how the team worked and propose at most three changes that would help most, each with the figure behind it. The owner answers each on a card; nothing changes without their Yes. In this turn change nothing yourself: no tasks, no settings, no notes. The notes and the prompts are cleaned up from your answer.\n\n", r.N+1)
 
 	since := retroFrom(r.At)
 	if r.At == "" {
@@ -248,7 +250,8 @@ func (f *Factory) retroPrompt(r retro, at, notes string) string {
 		`{"proposals": [{"shows": "what the figures show, in one or two sentences", "change": {"type": "task", "title": "...", "text": "the whole request"}, "figure": "the figure that should move, and to what",` + "\n" +
 		`   "question": "...", "why": "...", "yes": "...", "no": "...", "risk": ""}],` + "\n" +
 		` "last": "for each proposal of the last retro: did its figure move, from what to what",` + "\n" +
-		` "notes": {"builder": {"remove": ["N-3", "N-7"], "add": ["one new note that sums up what is worth keeping from them"]}}}` + "\n" +
+		` "notes": {"builder": {"remove": ["N-3", "N-7"], "add": ["one new note that sums up what is worth keeping from them"]}},` + "\n" +
+		` "prompts": {"builder": {"cut": [{"section": "rules", "old": "the line now", "new": "", "why": "..."}], "off": [{"skill": "a name", "why": "..."}], "back": ["K-3-1"]}}}` + "\n" +
 		"```\n\n" +
 		"question, why, yes, no and risk are the owner's card, which he reads on his phone, knowing nothing of the figures or the task. Write them in plain words; rig-roll cuts what is longer.\n" +
 		fmt.Sprintf("- question (at most %d characters): one line that Yes and No answer. For a task, ask for the change itself, such as “Take the study out of hub's history?”, never for filing a task.\n", questionMost) +
@@ -260,7 +263,7 @@ func (f *Factory) retroPrompt(r retro, at, notes string) string {
 		`- {"type": "setting", "setting": "model", "role": "builder", "model": "provider/id"}: a seat's model.` + "\n" +
 		`- {"type": "setting", "setting": "check", "command": "..."}: the check command, whole.` + "\n" +
 		`- {"type": "rule", "member": "builder", "text": "..."}: one line for the Rules of that member's prompt, which is in every session in full.` + "\n\n" +
-		"Use the seat names above. Propose only what a figure here supports, and nothing the owner refused, unless the figures have changed since: then say so in shows. Fewer than three is fine, and so is none: \"proposals\": []. A fourth is dropped." + cleanForm)
+		"Use the seat names above. Propose only what a figure here supports, and nothing the owner refused, unless the figures have changed since: then say so in shows. Fewer than three is fine, and so is none: \"proposals\": []. A fourth is dropped." + cleanForm + f.Named(slimForm))
 	return b.String()
 }
 
@@ -466,13 +469,19 @@ type retroAnswer struct {
 	Last      string          `json:"last"`
 	Junk      string          `json:"junk"` // what follows from the look
 	Notes     json.RawMessage `json:"notes"`
-	// notesErr is set when the notes spoiled the block and the rest could
-	// still be read.
-	notesErr error
+	Prompts   json.RawMessage `json:"prompts"` // the slimming (slim.go)
+	// notesErr and promptsErr are set when that part spoiled the block.
+	notesErr, promptsErr error
+}
+
+// parts says whether there is anything beside the proposals to carry out.
+func (a retroAnswer) parts() bool {
+	return a.Notes != nil || a.notesErr != nil || a.Prompts != nil || a.promptsErr != nil
 }
 
 // parseRetro reads the last ```json block of a reply that has proposals in
-// it. An empty list is a valid answer; no list is not.
+// it. An empty list is a valid answer; no list is not. With an error it still
+// gives the notes and prompts it could read.
 func parseRetro(reply string) (retroAnswer, error) {
 	var out retroAnswer
 	err := errors.New("it has no json block")
@@ -487,18 +496,25 @@ func parseRetro(reply string) (retroAnswer, error) {
 		// The decoder stops at the end of the object, so a code fence
 		// inside a task's text does not end the block.
 		if e := json.NewDecoder(strings.NewReader(rest)).Decode(&a); e != nil {
-			if s, ok := salvageRetro(rest, e); ok {
+			s := salvageRetro(rest)
+			if s.Proposals != nil && s.parts() {
 				out, err = s, nil
 				continue
 			}
 			if out.Proposals == nil {
 				err = fmt.Errorf("its json block does not parse: %w", e)
+				if s.parts() {
+					out = s
+				}
 			}
 			continue
 		}
 		if a.Proposals == nil {
 			if out.Proposals == nil {
 				err = errors.New("its json block has no list of proposals")
+				if a.parts() {
+					out = a
+				}
 			}
 			continue
 		}
@@ -657,6 +673,11 @@ func (f *Factory) retroEnded(t *leadTurn, res leadResult) func() {
 		}
 	}
 	clean := f.planClean(n, t, ans)
+	prompts, cuts := f.planSlim(n, t, ans, err == nil)
+	// The clean-up also carries the retro's entry when only prompts are cut.
+	if clean == nil && (prompts != "" || r.Slim != nil) {
+		clean = &noteClean{N: n}
+	}
 	r.Clean = clean
 	junk := f.junkEnded(ans.Junk, err == nil)
 	enter := func(title, why string) func() {
@@ -670,10 +691,18 @@ func (f *Factory) retroEnded(t *leadTurn, res leadResult) func() {
 		// At, Prev and Last stay: the next retro looks at this period again.
 		why := strings.TrimRight(err.Error(), ".")
 		lead := f.named("the Lead")
-		log := enter(fmt.Sprintf("Retro %d: %s's answer could not be read", n, lead), strings.TrimPrefix(junk+"\nIt made no card: "+why+".", "\n"))
+		made, waits := "no card", ""
+		if cuts != "" {
+			made, waits = "no proposal card", " The prompt cuts wait on you ("+cuts+")."
+		}
+		body := junk + "\nIt made " + made + ": " + why + "."
+		if prompts != "" {
+			body += "\n" + prompts
+		}
+		log := enter(fmt.Sprintf("Retro %d: %s's answer could not be read", n, lead), strings.TrimPrefix(body, "\n"))
 		return func() {
 			log()
-			say("error", fmt.Sprintf("Retro %d: %s's answer could not be read, so it made no card: %s.%s", n, lead, why, again))
+			say("error", fmt.Sprintf("Retro %d: %s's answer could not be read, so it made %s: %s.%s%s", n, lead, made, why, again, waits))
 		}
 	}
 	var titles, body, cards []string
@@ -713,6 +742,12 @@ func (f *Factory) retroEnded(t *leadTurn, res leadResult) func() {
 		body = []string{f.named("The Lead proposed no change.")}
 	}
 	body = append(append(body, notes...), "The last retro's proposals: "+last)
+	if prompts != "" {
+		body = append(body, prompts)
+	}
+	if cuts != "" {
+		said += " The prompt cuts wait on you (" + cuts + ")."
+	}
 	if junk != "" {
 		body = append([]string{junk}, body...) // first: a long entry is cut at its end
 	}
@@ -736,6 +771,10 @@ func (f *Factory) retroLog(title, why string) {
 // recorded: Yes carries the change out, No writes the refusal to the
 // decisions log. It gives back what was done. Call without f.mu.
 func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
+	var slim slimPlan
+	if json.Unmarshal([]byte(args), &slim) == nil && len(slim.Cuts) > 0 {
+		return f.slimDo(card, slim, answer, reason)
+	}
 	var p retroProposal
 	if err := json.Unmarshal([]byte(args), &p); err != nil {
 		return "", errors.New("The proposal on this card could not be read.")

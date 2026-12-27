@@ -42,6 +42,8 @@ type noteClean struct {
 	Left  []string    `json:"left,omitempty"` // what was left out, for the Lead
 	// Failed is why files could not be written, for the owner.
 	Failed string `json:"failed,omitempty"`
+	// Prompts is why prompt cuts were not made, for the entry (slim.go).
+	Prompts string `json:"prompts,omitempty"`
 	// Title and Why are the retro's entry, without the figures.
 	Title string `json:"title"`
 	Why   string `json:"why"`
@@ -137,53 +139,50 @@ func (f *Factory) cleanWords() string {
 
 var cleanForm = "\n\nnotes is the clean-up, by the seat names above: the ids to remove, and new notes that sum up what is worth keeping from them (at most " + thousands(noteLen) + " characters each). rig-roll saves a copy of all notes, then removes and adds. A note you do not name stays, and a member you do not name keeps all of them. If nothing is to go, leave notes out."
 
-// salvageRetro reads an answer that does not parse because of its notes: the
-// proposals still count.
-func salvageRetro(block string, cause error) (retroAnswer, bool) {
-	a := retroAnswer{notesErr: cause}
-	seen := false
+// salvageRetro reads a block that does not parse: a broken notes or prompts
+// part costs neither the other nor the proposals, and broken proposals cost
+// neither part.
+func salvageRetro(block string) (a retroAnswer) {
+	block, _, _ = strings.Cut(block, "\n```")
+	to := map[string]any{"proposals": &a.Proposals, "last": &a.Last, "junk": &a.Junk, "notes": &a.Notes, "prompts": &a.Prompts}
+	got := map[string]error{} // the keys met, and why one could not be read
 	dec := json.NewDecoder(strings.NewReader(block))
 	dec.Token() // {
 	for dec.More() {
-		key, err := dec.Token()
-		if err != nil {
+		t, err := dec.Token()
+		key, ok := t.(string)
+		if err != nil || !ok {
 			break
 		}
-		var to any = new(json.RawMessage)
-		switch key {
-		case "proposals":
-			to = &a.Proposals
-		case "last":
-			to = &a.Last
-		case "junk":
-			to = &a.Junk
-		case "notes":
-			seen = true
+		into := to[key]
+		if into == nil {
+			into = new(json.RawMessage)
 		}
-		if err := dec.Decode(to); err != nil {
-			if key == "proposals" {
-				return a, false
-			}
+		if got[key] = dec.Decode(into); got[key] != nil {
 			break
 		}
 	}
-	if !seen {
-		return a, false
-	}
-	// The notes came first: look for the others behind them.
-	for key, to := range map[string]any{"proposals": &a.Proposals, "last": &a.Last, "junk": &a.Junk} {
-		if key == "proposals" && a.Proposals != nil || key == "last" && a.Last != "" || key == "junk" && a.Junk != "" {
+	// Those behind the break are found by their names.
+	for key, into := range to {
+		if _, ok := got[key]; ok {
 			continue
 		}
 		if _, rest, ok := strings.Cut(block, `"`+key+`"`); ok {
 			if rest, ok = strings.CutPrefix(strings.TrimSpace(rest), ":"); ok {
-				if err := json.NewDecoder(strings.NewReader(rest)).Decode(to); err != nil && key == "proposals" {
-					return a, false
-				}
+				got[key] = json.NewDecoder(strings.NewReader(rest)).Decode(into)
 			}
 		}
 	}
-	return a, a.Proposals != nil
+	if got["proposals"] != nil {
+		a.Proposals = nil
+	}
+	if e := got["notes"]; e != nil {
+		a.Notes, a.notesErr = nil, e
+	}
+	if e := got["prompts"]; e != nil {
+		a.Prompts, a.promptsErr = nil, e
+	}
+	return a
 }
 
 // planClean works out the clean-up an answer asks for; nil when it asks for
@@ -300,6 +299,10 @@ func cleanNotes(ns []Note, part json.RawMessage, listed map[string]string, at st
 // left it, and writes the retro's entry with its figures. Call with
 // f.notesMu held, f.mu not.
 func (f *Factory) cleanUp() {
+	// The prompts first: their failure goes into the entry written here.
+	if _, ended := f.applySlim(); !ended {
+		return
+	}
 	f.mu.Lock()
 	var c *noteClean
 	if f.st.Retro != nil {
@@ -431,6 +434,9 @@ func (f *Factory) cleanLog(c *noteClean, figures string) {
 	tail := figures
 	if len(c.Left) > 0 {
 		tail = strings.TrimSpace(tail + "\nLeft out of the notes clean-up: " + ClipRunes(strings.Join(c.Left, "; "), 600))
+	}
+	if c.Prompts != "" {
+		tail = strings.TrimSpace(tail + "\n" + c.Prompts)
 	}
 	why := c.Why
 	if tail != "" {
