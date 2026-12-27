@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -26,7 +27,11 @@ func ran(file string) []string {
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
-func heldBy(g string) string { return "while [ ! -f '" + g + "' ]; do sleep 0.05; done" }
+// heldBy is a check that waits for the file g, and no longer than the test
+// program.
+func heldBy(g string) string {
+	return fmt.Sprintf("while [ ! -f '%s' ] && kill -0 %d 2>/dev/null; do sleep 0.05; done", g, os.Getpid())
+}
 
 // together holds the check until n pieces wait for it, so that they are all
 // there when it is free. The pieces are built once build is opened.

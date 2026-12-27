@@ -1,5 +1,6 @@
 // Draws every view and window of the test hub's page at one width and applies
-// five layout rules that know nothing about any one fault. browser_check_test.go
+// five layout rules that know nothing about any one fault, and a sixth in a low
+// window. browser_check_test.go
 // runs it with `playwright-cli run-code`.
 async (page, { url, team, long, width, part }) => {
   const faults = [], missing = [];
@@ -21,7 +22,7 @@ async (page, { url, team, long, width, part }) => {
     do { await document.fonts.ready; await frame(); await frame(); } while (window.busy);
   });
 
-  const rules = (win) => page.evaluate((win) => {
+  const rules = (win) => page.evaluate(([win, lowWindow]) => {
     const out = [];
     const shown = (e) => e.getClientRects().length > 0;
     const own = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '');
@@ -99,8 +100,23 @@ async (page, { url, team, long, width, part }) => {
         if (px > 1) out.push({ rule: 'does not line up with the message box', element: e.closest('#feed') ? 'the conversation' : own(e), detail: Math.round(px) + ' px off' });
       }
     }
+
+    // 6. In a low window (part low) the page does not scroll, the bottom bar
+    // is on the screen above the notices, what stands above the bar ends there,
+    // and the thin bar holds its buttons or scrolls.
+    if (lowWindow) {
+      const off = (element, px) => { if (px > 1) out.push({ rule: 'runs off a low window', element, detail: Math.round(px) + ' px' }); };
+      const rect = (q) => { const e = [...document.querySelectorAll(q)].find(shown); return e && e.getBoundingClientRect(); };
+      const page_ = document.scrollingElement, strip = rect('.notices');
+      off('html', page_.scrollHeight - page_.clientHeight);
+      off('footer.footbar', rect('.footbar').bottom - (strip ? strip.top : innerHeight));
+      for (const q of ['#board', '#board-panel', '#feed', '#centre-scroll']) if (rect(q)) off(q, rect(q).bottom - rect('.fbody').bottom);
+      if (rect('#board-panel')) off('Send in the panel', rect('#board-panel .cbox .gbtn.ink').bottom - rect('#board-panel').bottom);
+      const bar = document.querySelector('.lbar');
+      if (getComputedStyle(bar).overflowY !== 'auto') off('div.lbar', bar.scrollHeight - bar.clientHeight);
+    }
     return out;
-  }, win);
+  }, [win, part === 'low']);
 
   // show opens one view or window, waits until it is there, and applies the rules.
   const show = async (view, open, see, win) => {
@@ -130,7 +146,7 @@ async (page, { url, team, long, width, part }) => {
   }, [team, long]);
 
   // Every view and window there is to draw, and how each is opened: a change
-  // to the page's views, bars or windows is followed here, in one of the four
+  // to the page's views, bars or windows is followed here, in one of the five
   // parts.
   // shut closes every window, so the next one opens on a plain page.
   const shut = () => page.evaluate(() => {
@@ -210,6 +226,49 @@ async (page, { url, team, long, width, part }) => {
     for (const [id, label] of pages) await window_('Settings, ' + label, run((id) => openSettings(id), id), '.setwin');
     await show('Settings over Tasks', async () => { await go(home + '?m=lead&open=' + ids.long)(); await page.locator('#item-title').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
     await show('Settings over Chat', async () => { await go(home + '?m=lead&view=chat')(); await page.locator('.chat-id').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
+  } else if (part === 'low') {
+    // A small laptop's window, and the lowest one the page is made for.
+    const card = async () => {
+      await go(home + '?view=board')();
+      await page.locator('#board .blane').first().waitFor();
+      await run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build)();
+      await page.locator('#board-panel .cbox').waitFor();
+    };
+    const views = [
+      ['Board', go(home + '?view=board'), '#board .blane'],
+      ['Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id'],
+      ['Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id'],
+      ['A waiting task', go(home + '?m=lead&open=' + ids.waiting), '#item-title'],
+      ["A card's chat on the Board", card, '#board-panel .cbox'],
+      ["A card's chat with long drafts", async () => {
+        await card();
+        await run(() => { S.drafts[S.m] = S.drafts[lead()] = 'a long draft\n'.repeat(12); render(); })();
+      }, '#board-panel .cbox'],
+    ];
+    for (const height of [700, 600]) {
+      await page.setViewportSize({ width, height });
+      for (const notices of [true, false]) {
+        await run(() => { localStorage.setItem('rigroll.closedCards', '[]'); render(); })();
+        await settle();
+        if (!notices) while (await page.locator('.nx').count()) { await page.locator('.nx').first().click(); await settle(); }
+        const at = ' at ' + height + (notices ? ' with notices' : ' without notices');
+        for (const [view, open, see] of views) {
+          await show(view + at, open, see);
+          const n = await page.locator('.nlist>.notice').count();
+          if (notices !== n > 0) missing.push(view + at + ': ' + n + ' notices');
+          await page.evaluate(() => { S.drafts = {}; });
+          await shut();
+          await settle();
+        }
+      }
+    }
+    // Lower than the page is made for, it scrolls, and a box still shows a line.
+    await page.setViewportSize({ width, height: 450 });
+    await views.at(-1)[1]();
+    await settle();
+    for (const [id, px] of await page.evaluate(() => ['tell', 'say'].map((id) => [id, document.getElementById(id).offsetHeight]))) {
+      if (px < 44) faults.push({ view: 'Long drafts at 450', rule: 'is too low to show a line', element: '#' + id, detail: px + ' px' });
+    }
   } else if (part === 'windows') {
     const titled = (id) => '[aria-labelledby="' + id + '"]';
     await window_('The list of keys', run(() => { S.modal = 'keys'; render(); }), titled('keys-title'));

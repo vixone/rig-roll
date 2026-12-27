@@ -199,27 +199,12 @@ func TestNoticesLieOverNoContent(t *testing.T) {
 // The page is drawn a quarter larger, so .root's least height is more window
 // than it looks: with the strip under the view it must still fit a laptop.
 func TestNoticesFitAShortWindow(t *testing.T) {
-	src := pageScript(t)
-	out := node(t, fn(t, src, "draw")+`
-let tree, strip = null;
-const app = { firstChild: {} };
-const document = { getElementById: (id) => id === 'app' ? app : null, querySelector: () => null, documentElement: { style: {} } };
-const S = { view: 'home', items: {}, open: {} };
-const h = (tag, props) => ({ props: props || {} });
-function behind(v) { return v; } function viewHome() {} function viewFactory() {} function viewLinking() {} function viewNotices() { return strip; }
-function keepChosen(f) { f(); } function keepFocus(f) { f(); } function morph(a, b) { tree = b; }
-function fitBoxes() {} function evenHeads() {} function planPlace() {} function anAfter() {} function sawCard() {} function curOpenId() {} function pref() {}
-let queued;
-for (const n of [null, {}]) { strip = n; draw(); console.log(/min-height: (\d+)px/.exec(tree.props.style)[1]); }
-`)
 	// In the chat the feed gives way and a long message scrolls in its box.
-	for _, rule := range []string{".root:has(>.notices) [id=feed]{min-height:0 !important", ".root:has(>.notices) #say{max-height:"} {
+	for _, rule := range []string{".root:has(>.notices) [id=feed]{min-height:0 !important", ".root:has(>.notices) #say{max-height:",
+		// 480px drawn a quarter larger is a 600px window.
+		".root{min-height:480px}", ".root:not(:has(>.notices)){min-height:640px}"} {
 		if !strings.Contains(string(page), rule) {
 			t.Errorf("no rule %s", rule)
 		}
-	}
-	// 640 without notices, as before; with them it fits a 650px window.
-	if out != "640\n480" {
-		t.Fatalf("got %q", out)
 	}
 }
