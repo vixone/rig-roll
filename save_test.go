@@ -49,7 +49,7 @@ func TestSaveAndRestoreOnTheCommandLine(t *testing.T) {
 func served(t *testing.T, srv *web.Server) (*hub.Hub, *serverInfo) {
 	t.Helper()
 	t.Setenv("RIGROLL_URL", "")
-	h, err := newHub("")
+	h, err := newHub()
 	ok(t, err)
 	t.Cleanup(h.Close)
 	h.Start()

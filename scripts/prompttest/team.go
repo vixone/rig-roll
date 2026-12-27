@@ -76,7 +76,7 @@ func (t *trial) one(ctx context.Context, c cell) (got entry) {
 	start := time.Now()
 	got = entry{State: "infra", Cost: reserve, Base: t.base, Head: t.head}
 	defer func() { got.Secs = time.Since(start).Seconds() }()
-	j := jobs[slices.IndexFunc(jobs, func(j job) bool { return j.Name == c.Job })]
+	j := jobs[slices.IndexFunc(jobs, func(j job) bool { return j.name == c.Job })]
 	dir, err := os.MkdirTemp("", "prompttest-run-")
 	if err != nil {
 		got.Why, got.Cost = err.Error(), 0
@@ -99,11 +99,7 @@ func (t *trial) one(ctx context.Context, c cell) (got entry) {
 	if cost > 0 || !asked {
 		got.Cost = cost
 	}
-	if t.keep != "" {
-		at := filepath.Join(t.keep, fmt.Sprintf("%s-%s-%s-%d-%d", c.Team, c.Job, c.Arm, c.Round, start.Unix()))
-		os.MkdirAll(at, 0o700)
-		exec.Command("cp", "-R", project, filepath.Join(dir, "server.log"), at).Run()
-	}
+	t.keepRun(c, start, project, dir)
 	switch {
 	case err != nil:
 		got.Why = err.Error()
@@ -116,6 +112,17 @@ func (t *trial) one(ctx context.Context, c cell) (got entry) {
 		got.State, got.OK, got.Why = "done", ok, strings.TrimSpace(why+" "+wrong)
 	}
 	return got
+}
+
+// keepRun copies a run's project and server log below the -keep folder, if
+// one was given.
+func (t *trial) keepRun(c cell, start time.Time, project, dir string) {
+	if t.keep == "" {
+		return
+	}
+	at := filepath.Join(t.keep, fmt.Sprintf("%s-%s-%s-%d-%d", c.Team, c.Job, c.Arm, c.Round, start.Unix()))
+	os.MkdirAll(at, 0o700)
+	exec.Command("cp", "-R", project, filepath.Join(dir, "server.log"), at).Run()
 }
 
 // begin starts a server with a copy of the shop and one team made from the
@@ -160,13 +167,12 @@ func (t *trial) begin(ctx context.Context, s *server, project, rigroll, spec str
 	if err := s.call(ctx, "GET", "/api/f/"+s.id, nil, &team); err != nil {
 		return "", err
 	}
-	lead = "lead"
 	for _, m := range team.Members {
 		if m.Lead {
-			lead = m.Name
+			return m.Name, nil
 		}
 	}
-	return lead, nil
+	return "", errors.New("the team has no Lead")
 }
 
 // work starts the server, gives the team the job and waits until it is done.
@@ -184,7 +190,7 @@ func (t *trial) work(ctx context.Context, s *server, project string, c cell, j j
 	if err != nil {
 		return "", false, nil, 0, err
 	}
-	if err := s.call(ctx, "POST", "/api/f/"+s.id+"/say", map[string]any{"member": lead, "text": j.Ask, "new": true}, nil); err != nil {
+	if err := s.call(ctx, "POST", "/api/f/"+s.id+"/say", map[string]any{"member": lead, "text": j.ask, "new": true}, nil); err != nil {
 		return "", false, nil, 0, err
 	}
 	asked = true

@@ -195,43 +195,44 @@ func run() error {
 	say("a fresh clone of %s at %s", branch, head)
 	stamp := strconv.FormatInt(time.Now().Unix(), 36)
 	host := "127.0.0.1:" + strconv.Itoa(*port)
+	// way runs one of the ways on a try of its own. A failed one's logs, and
+	// what else it has to show, are printed before cleanUp.
+	way := func(spec *try, what string, run func(*try) error, also ...func(*try)) error {
+		t, err := newTry(spec)
+		if err != nil {
+			return err
+		}
+		if err := run(t); err != nil {
+			t.logs()
+			for _, show := range also {
+				show(t)
+			}
+			return fmt.Errorf("%s: %w", what, err)
+		}
+		t.finish()
+		return nil
+	}
 	if *only == "" || *only == "user" {
 		// The projects are a folder of this computer, as with
 		// RIGROLL_PROJECTS=C:\code on Windows.
 		projects := filepath.Join(work, "projects")
 		os.MkdirAll(projects, 0o755)
-		t, err := newTry(&try{dir: clone, project: "rigroll-test-user-" + stamp, files: []string{"compose.yaml"}, host: host, env: []string{"RIGROLL_PROJECTS=" + projects}})
-		if err != nil {
+		if err := way(&try{dir: clone, project: "rigroll-test-user-" + stamp, files: []string{"compose.yaml"}, host: host, env: []string{"RIGROLL_PROJECTS=" + projects}},
+			"the user's way", func(t *try) error { return t.user(work) }); err != nil {
 			return err
 		}
-		if err := t.user(work); err != nil {
-			t.logs()
-			return fmt.Errorf("the user's way: %w", err)
-		}
-		t.finish()
 	}
 	if *only == "" || *only == "pi" {
-		t, err := newTry(&try{dir: clone, project: "rigroll-test-pi-" + stamp, files: []string{"compose.yaml"}, host: host})
-		if err != nil {
+		if err := way(&try{dir: clone, project: "rigroll-test-pi-" + stamp, files: []string{"compose.yaml"}, host: host},
+			"with the image's Pi", func(t *try) error { return t.realPi(work) }, (*try).piLogs); err != nil {
 			return err
 		}
-		if err := t.realPi(work); err != nil {
-			t.logs()
-			t.piLogs()
-			return fmt.Errorf("with the image's Pi: %w", err)
-		}
-		t.finish()
 	}
 	if *only == "" || *only == "dev" {
-		t, err := newTry(&try{dir: clone, project: "rigroll-test-dev-" + stamp, files: []string{"compose.yaml", "compose.dev.yaml"}, host: host})
-		if err != nil {
+		if err := way(&try{dir: clone, project: "rigroll-test-dev-" + stamp, files: []string{"compose.yaml", "compose.dev.yaml"}, host: host},
+			"the development way", func(t *try) error { return t.dev(work) }); err != nil {
 			return err
 		}
-		if err := t.dev(work); err != nil {
-			t.logs()
-			return fmt.Errorf("the development way: %w", err)
-		}
-		t.finish()
 	}
 	for _, dev := range []bool{false, true} {
 		if *only != "" && *only != "tools" {
@@ -241,15 +242,10 @@ func run() error {
 		if dev {
 			files = append(files, "compose.dev.yaml")
 		}
-		t, err := newTry(&try{dir: clone, project: fmt.Sprintf("rigroll-test-tools%v-%s", dev, stamp), files: files, host: host})
-		if err != nil {
+		if err := way(&try{dir: clone, project: fmt.Sprintf("rigroll-test-tools%v-%s", dev, stamp), files: files, host: host},
+			fmt.Sprintf("tools, development %v", dev), func(t *try) error { return t.kept(work, dev) }); err != nil {
 			return err
 		}
-		if err := t.kept(work, dev); err != nil {
-			t.logs()
-			return fmt.Errorf("tools, development %v: %w", dev, err)
-		}
-		t.finish()
 	}
 	return nil
 }
@@ -310,9 +306,25 @@ func (t *try) demo() (string, error) {
 	return made.ID, err
 }
 
-// tell says text to a member and waits for words in what it answers, on
+// parser makes a demo team with a check, which takes one task from the
+// owner's message to the merge.
+func (t *try) parser() (fid, item string, err error) {
+	if fid, err = t.demo(); err != nil {
+		return "", "", err
+	}
+	if err := t.call("PATCH", "/api/f/"+fid+"/config", map[string]string{"check": "test -f parser.txt && go version"}, nil); err != nil {
+		return "", "", err
+	}
+	var said struct{ Item string }
+	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": "lead", "text": "Build the parser", "new": true}, &said); err != nil {
+		return "", "", err
+	}
+	return fid, said.Item, t.runTask(fid, said.Item)
+}
+
+// tell says text to the Analyst and waits for words in what it answers, on
 // the team's event stream.
-func (t *try) tell(fid, member, text, want string) error {
+func (t *try) tell(fid, text, want string) error {
 	req, _ := http.NewRequest("GET", "http://"+t.host+"/api/f/"+fid+"/events", nil)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -321,7 +333,7 @@ func (t *try) tell(fid, member, text, want string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": member, "text": text}, nil); err != nil {
+	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": "analyst", "text": text}, nil); err != nil {
 		return err
 	}
 	sc := bufio.NewScanner(resp.Body)
@@ -331,7 +343,7 @@ func (t *try) tell(fid, member, text, want string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%s never said %q", member, want)
+	return fmt.Errorf("analyst never said %q", want)
 }
 
 func (t *try) user(work string) error {
@@ -353,26 +365,15 @@ func (t *try) user(work string) error {
 	}
 	say("inside: %s", strings.ReplaceAll(tools, "\n", ", "))
 
-	// A small project in /projects, and a team on it with a check.
-	var made struct{ ID string }
-	if made.ID, err = t.demo(); err != nil {
-		return err
-	}
-	if err := t.call("PATCH", "/api/f/"+made.ID+"/config", map[string]string{"check": "test -f parser.txt && go version"}, nil); err != nil {
-		return err
-	}
-	var said struct{ Item string }
-	if err := t.call("POST", "/api/f/"+made.ID+"/say", map[string]any{"member": "lead", "text": "Build the parser", "new": true}, &said); err != nil {
-		return err
-	}
-	if err := t.runTask(made.ID, said.Item); err != nil {
+	fid, item, err := t.parser()
+	if err != nil {
 		return err
 	}
 	merged, _ := t.exec(`git -C /projects/demo log --format=%s main -- parser.txt`)
 	if strings.TrimSpace(merged) == "" {
 		return errors.New("the task's work is not on main in /projects/demo")
 	}
-	say("a team on /projects/demo ran %s through build and check, and it was merged", said.Item)
+	say("a team on /projects/demo ran %s through build and check, and it was merged", item)
 	// What git on this computer sees of the project folder.
 	for _, e := range t.env {
 		if dir, ok := strings.CutPrefix(e, "RIGROLL_PROJECTS="); ok {
@@ -387,7 +388,7 @@ func (t *try) user(work string) error {
 	}
 
 	// No source: no Rebuild, and plain words for it.
-	if err := t.noSource(made.ID); err != nil {
+	if err := t.noSource(); err != nil {
 		return err
 	}
 
@@ -405,20 +406,20 @@ func (t *try) user(work string) error {
 	if err := t.call("GET", "/api/hub", nil, &o); err != nil {
 		return err
 	}
-	if len(o.Factories) != 1 || o.Factories[0].ID != made.ID {
+	if len(o.Factories) != 1 || o.Factories[0].ID != fid {
 		return fmt.Errorf("after down and up the hub has %+v", o.Factories)
 	}
 	var it map[string]any
-	if err := t.call("GET", "/api/f/"+made.ID+"/items/"+said.Item, nil, &it); err != nil {
+	if err := t.call("GET", "/api/f/"+fid+"/items/"+item, nil, &it); err != nil {
 		return err
 	}
 	if s := state(it); s != "done" {
-		return fmt.Errorf("after down and up %s is %q", said.Item, s)
+		return fmt.Errorf("after down and up %s is %q", item, s)
 	}
 	if _, err := t.exec(`test -s ~/.pi/agent/auth.json && test -s ~/.rig-roll/pi-agent/auth.json`); err != nil {
 		return errors.New("the sign-in files are gone after down and up")
 	}
-	say("after docker compose down and up: the team, %s (done) and the sign-in files are still there", said.Item)
+	say("after docker compose down and up: the team, %s (done) and the sign-in files are still there", item)
 	return nil
 }
 
@@ -489,7 +490,7 @@ func (t *try) runTask(fid, item string) error {
 }
 
 // noSource checks the page and hub_rebuild in a container without source.
-func (t *try) noSource(fid string) error {
+func (t *try) noSource() error {
 	const words = "This container has no rig-roll source to build from. Update by rebuilding the image: git pull, then docker compose up --build."
 	var a struct {
 		Container bool
@@ -548,6 +549,20 @@ func (t *try) noSource(fid string) error {
 
 // --- the development way ---
 
+// retitle gives the clone's page the title mark, until undo is called.
+func (t *try) retitle(mark string) (undo func(), err error) {
+	pagePath := filepath.Join(t.dir, "internal", "web", "page.html")
+	src, err := os.ReadFile(pagePath)
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Contains(src, []byte("<title>rig-roll</title>")) {
+		return nil, errors.New("page.html has no <title>rig-roll</title> to change")
+	}
+	os.WriteFile(pagePath, bytes.Replace(src, []byte("<title>rig-roll</title>"), []byte("<title>"+mark+"</title>"), 1), 0o644)
+	return func() { os.WriteFile(pagePath, src, 0o644) }, nil
+}
+
 func (t *try) dev(work string) error {
 	if err := t.fake(work); err != nil {
 		return err
@@ -574,21 +589,16 @@ func (t *try) dev(work string) error {
 	if err != nil {
 		return err
 	}
-	if err := t.tell(fid, "analyst", "Note the word kiwi", "Done: Note the word kiwi"); err != nil {
+	if err := t.tell(fid, "Note the word kiwi", "Done: Note the word kiwi"); err != nil {
 		return err
 	}
 	id1, started1 := t.container()
 	mark := "rig-roll, rebuilt in Docker " + strconv.FormatInt(time.Now().Unix(), 36)
-	pagePath := filepath.Join(t.dir, "internal", "web", "page.html")
-	src, err := os.ReadFile(pagePath)
+	undo, err := t.retitle(mark)
 	if err != nil {
 		return err
 	}
-	if !bytes.Contains(src, []byte("<title>rig-roll</title>")) {
-		return errors.New("page.html has no <title>rig-roll</title> to change")
-	}
-	os.WriteFile(pagePath, bytes.Replace(src, []byte("<title>rig-roll</title>"), []byte("<title>"+mark+"</title>"), 1), 0o644)
-	defer os.WriteFile(pagePath, src, 0o644)
+	defer undo()
 	var e struct{ Error string }
 	if code, err := t.raw("POST", "/api/app/rebuild", "http://"+t.host, map[string]string{}, &e); err != nil || code != 200 {
 		return fmt.Errorf("Rebuild: %d %v %s", code, err, e.Error)
@@ -605,7 +615,7 @@ func (t *try) dev(work string) error {
 		return fmt.Errorf("the container changed: %s (%s) then %s (%s)", id1, started1, id2, started2)
 	}
 	say("the new title is served after %s by the same container %.12s, started at %s", time.Since(start).Round(time.Second), id2, started2)
-	if err := t.tell(fid, "analyst", "what did you just do", "I last worked on: Note the word kiwi"); err != nil {
+	if err := t.tell(fid, "what did you just do", "I last worked on: Note the word kiwi"); err != nil {
 		return fmt.Errorf("after the rebuild: %w", err)
 	}
 	say("after the rebuild the Analyst goes on in its session: \"I last worked on: Note the word kiwi\"")
@@ -719,9 +729,7 @@ func (t *try) raw(method, path, origin string, body, out any) (int, error) {
 		rd = bytes.NewReader(b)
 	}
 	req, _ := http.NewRequest(method, "http://"+t.host+path, rd)
-	if origin != "" {
-		req.Header.Set("Origin", origin)
-	}
+	req.Header.Set("Origin", origin)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := (&http.Client{Timeout: 2 * time.Minute}).Do(req)
 	if err != nil {

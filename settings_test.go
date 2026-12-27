@@ -22,7 +22,7 @@ func TestADamagedSettingsFileIsSaidAndRigRollStarts(t *testing.T) {
 	}
 	old := os.Stderr
 	os.Stderr = w
-	h, err := newHub("")
+	h, err := newHub()
 	os.Stderr = old
 	w.Close()
 	said, _ := io.ReadAll(r)

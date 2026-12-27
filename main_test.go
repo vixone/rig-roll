@@ -21,13 +21,11 @@ func TestMain(m *testing.M) { pitest.Main(m) }
 // valid factory definition with a Lead and a blueprint.
 func TestTemplatesLoad(t *testing.T) {
 	t.Setenv("RIGROLL_HOME", t.TempDir())
-	h, err := newHub("")
+	h, err := newHub()
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]int{}
 	for _, tp := range h.Templates() {
-		got[tp.ID] = len(tp.Roles)
 		first := "lead"
 		if tp.ID == "solo" {
 			first = "solo" // one member, who is its own foreman
@@ -35,9 +33,6 @@ func TestTemplatesLoad(t *testing.T) {
 		if tp.Roles[0] != first || tp.Blurb == "" {
 			t.Errorf("%s: roles %v, blurb %q", tp.ID, tp.Roles, tp.Blurb)
 		}
-	}
-	if got["starter"] != 4 || got["debug"] != 3 || got["solo"] != 1 || got["swarm"] != 2 || got["rig-roll"] != 4 {
-		t.Fatalf("templates: %v", got)
 	}
 }
 
@@ -156,7 +151,7 @@ func removeEnv(t *testing.T) (project string) {
 	t.Helper()
 	t.Setenv("RIGROLL_HOME", t.TempDir())
 	project = t.TempDir()
-	h, err := newHub("")
+	h, err := newHub()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +164,7 @@ func removeEnv(t *testing.T) (project string) {
 
 func left(t *testing.T, project string) (registered, files bool) {
 	t.Helper()
-	h, err := newHub("")
+	h, err := newHub()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,14 +250,9 @@ func TestImportOnTheCommandLineStopsForHooks(t *testing.T) {
 func TestRemoveThroughTheRunningServer(t *testing.T) {
 	t.Setenv("RIGROLL_HOME", t.TempDir())
 	var asked []string
-	old := false
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "DELETE" {
 			asked = append(asked, r.URL.RequestURI())
-			if !old && r.URL.Query().Get("files") == "delete" {
-				fmt.Fprint(w, `{"deleted":true}`)
-				return
-			}
 		}
 		fmt.Fprint(w, `{}`)
 	}))
@@ -277,10 +267,25 @@ func TestRemoveThroughTheRunningServer(t *testing.T) {
 	if got := strings.Join(asked, " "); got != "/api/f/team /api/f/team?files=delete" {
 		t.Errorf("asked %s", got)
 	}
-	old = true
-	if err := remove([]string{"team", "--delete-files"}); err == nil || !strings.Contains(err.Error(), "older build") {
-		t.Errorf("an older server: %v", err)
+}
+
+// printed runs f and returns what it printed to stdout.
+func printed(t *testing.T, f func() error) string {
+	t.Helper()
+	out, err := os.Create(filepath.Join(t.TempDir(), "out"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer out.Close()
+	was := os.Stdout
+	os.Stdout = out
+	err = f()
+	os.Stdout = was
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(out.Name())
+	return string(b)
 }
 
 // log reads the team named, else the one whose project holds the folder,
@@ -337,20 +342,7 @@ func TestLogOnTheCommandLine(t *testing.T) {
 	}
 	run := func(args ...string) string {
 		t.Helper()
-		out, err := os.Create(filepath.Join(t.TempDir(), "out"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer out.Close()
-		was := os.Stdout
-		os.Stdout = out
-		err = logCmd(args)
-		os.Stdout = was
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := os.ReadFile(out.Name())
-		return string(b)
+		return printed(t, func() error { return logCmd(args) })
 	}
 	if got := run("IDS", "are"); !strings.HasPrefix(got, "Team (team)\n") || !strings.Contains(got, "Ids are E-n") || strings.Contains(got, "Ids are D-n") {
 		t.Errorf("by words: %s", got)

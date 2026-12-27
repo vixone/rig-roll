@@ -16,17 +16,17 @@ func TestMain(m *testing.M) { pitest.Main(m) }
 // done already, so there the untouched project passes.
 func TestTheGraders(t *testing.T) {
 	for _, j := range jobs {
-		for work, want := range map[string]bool{"": j.NoCode, "solutions": true, "naive": false} {
-			if j.NoCode && work == "solutions" {
+		for work, want := range map[string]bool{"": j.noCode, "solutions": true, "naive": false} {
+			if j.noCode && work == "solutions" {
 				continue // the untouched project is the solution
 			}
-			t.Run(j.Name+"/"+work, func(t *testing.T) {
+			t.Run(j.name+"/"+work, func(t *testing.T) {
 				dir := t.TempDir()
 				if err := copyFiles(filepath.Join("testdata", "shop"), dir); err != nil {
 					t.Fatal(err)
 				}
 				if work != "" {
-					if err := copyFiles(filepath.Join("testdata", work, j.Name), dir); err != nil {
+					if err := copyFiles(filepath.Join("testdata", work, j.name), dir); err != nil {
 						t.Fatal(err)
 					}
 				}

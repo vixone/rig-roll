@@ -129,7 +129,7 @@ func run(ctx context.Context, args []string) error {
 	names := strings.Split(*teams, ",")
 	todo := jobs
 	if *only != "" {
-		todo = slices.DeleteFunc(slices.Clone(jobs), func(j job) bool { return !slices.Contains(strings.Split(*only, ","), j.Name) })
+		todo = slices.DeleteFunc(slices.Clone(jobs), func(j job) bool { return !slices.Contains(strings.Split(*only, ","), j.name) })
 	}
 	t.rounds(ctx, names, todo, *rounds, *parallel)
 	fmt.Print(report(l))
@@ -210,7 +210,7 @@ func (t *trial) rounds(ctx context.Context, teams []string, todo []job, rounds, 
 		for _, j := range todo {
 			for _, team := range teams {
 				for _, arm := range t.arms {
-					if c := (cell{team, j.Name, arm, round}); !t.ledger.done(c) {
+					if c := (cell{team, j.name, arm, round}); !t.ledger.done(c) {
 						cells = append(cells, c)
 					}
 				}
@@ -319,7 +319,7 @@ func report(l *ledger) string {
 	var columns []job
 	for _, set := range [][]job{jobs, append(slices.Clone(splitJobs), faults)} {
 		if slices.ContainsFunc(l.Entries, func(e *entry) bool {
-			return slices.ContainsFunc(set, func(j job) bool { return j.Name == e.Job })
+			return slices.ContainsFunc(set, func(j job) bool { return j.name == e.Job })
 		}) {
 			columns = append(columns, set...)
 		}
@@ -327,7 +327,7 @@ func report(l *ledger) string {
 	var b strings.Builder
 	b.WriteString("| Template | Prompts | Jobs right | Cost | A run | Time a run |")
 	for _, j := range columns {
-		b.WriteString(" " + j.Name + " |")
+		b.WriteString(" " + j.name + " |")
 	}
 	b.WriteString("\n|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, team := range teams {
@@ -339,7 +339,7 @@ func report(l *ledger) string {
 			n := max(s.run, 1)
 			fmt.Fprintf(&b, "| %s | %s | %d of %d | $%.2f | $%.2f | %.1f min |", team, arm, s.right, s.run, s.cost, s.cost/float64(n), s.secs/float64(n)/60)
 			for _, j := range columns {
-				fmt.Fprintf(&b, " %d/%d |", s.jobs[j.Name][0], s.jobs[j.Name][1])
+				fmt.Fprintf(&b, " %d/%d |", s.jobs[j.name][0], s.jobs[j.name][1])
 			}
 			b.WriteString("\n")
 		}

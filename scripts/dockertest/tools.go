@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -73,7 +71,7 @@ func (t *try) kept(work string, dev bool) error {
 	if err != nil {
 		return err
 	}
-	if err := t.tell(fid, "analyst", "Hello", "Done: Hello"); err != nil {
+	if err := t.tell(fid, "Hello", "Done: Hello"); err != nil {
 		return err
 	}
 	if out, err := t.asMember(install); err != nil {
@@ -86,16 +84,11 @@ func (t *try) kept(work string, dev bool) error {
 
 	// A new image: rig-roll with another title.
 	mark := "rig-roll, a new image " + strconv.FormatInt(time.Now().Unix(), 36)
-	pagePath := filepath.Join(t.dir, "internal", "web", "page.html")
-	src, err := os.ReadFile(pagePath)
+	undo, err := t.retitle(mark)
 	if err != nil {
 		return err
 	}
-	if !bytes.Contains(src, []byte("<title>rig-roll</title>")) {
-		return errors.New("page.html has no <title>rig-roll</title> to change")
-	}
-	os.WriteFile(pagePath, bytes.Replace(src, []byte("<title>rig-roll</title>"), []byte("<title>"+mark+"</title>"), 1), 0o644)
-	defer os.WriteFile(pagePath, src, 0o644)
+	defer undo()
 	if err := t.down(false); err != nil {
 		return err
 	}
@@ -105,7 +98,7 @@ func (t *try) kept(work string, dev bool) error {
 	if err := t.waitFor(mark, time.Minute); err != nil {
 		return fmt.Errorf("the new image's rig-roll is not the one that runs: %w", err)
 	}
-	if err := t.tell(fid, "analyst", "Again", "Done: Again"); err != nil {
+	if err := t.tell(fid, "Again", "Done: Again"); err != nil {
 		return err
 	}
 	out, err := t.asMember(stillThere)

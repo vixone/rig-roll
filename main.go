@@ -266,6 +266,7 @@ type serveFlags struct {
 	model          string
 	strong, review string
 	noOpen         bool
+	given          []string // the flags set, but no-open, for up to hand to serve
 }
 
 func parseServe(name string, args []string) (*serveFlags, error) {
@@ -285,10 +286,15 @@ func parseServe(name string, args []string) (*serveFlags, error) {
 		return nil, fmt.Errorf("%v\n\n%s", err, usage)
 	}
 	if fl.NArg() > 0 {
-		return nil, fmt.Errorf("rig-roll %s takes no task any more. Start the server, open a factory and tell its Lead what you want.", name)
+		return nil, fmt.Errorf("rig-roll %s takes no task. Start the server, open a factory and tell its Lead what you want.", name)
 	}
 	portSet := false
-	fl.Visit(func(f *flag.Flag) { portSet = portSet || f.Name == "port" })
+	fl.Visit(func(f *flag.Flag) {
+		portSet = portSet || f.Name == "port"
+		if f.Name != "no-open" {
+			sf.given = append(sf.given, "--"+f.Name+"="+f.Value.String())
+		}
+	})
 	if portSet && sf.listen != "" {
 		return nil, errors.New("Give either --port or --listen, not both: --listen takes the address and the port together, e.g. --listen 0.0.0.0:4600.")
 	}
@@ -335,24 +341,8 @@ func up(args []string) error {
 		return err
 	}
 	defer logf.Close()
-	sargs := []string{"serve", "--port", strconv.Itoa(sf.port)}
-	if sf.listen != "" {
-		sargs = []string{"serve", "--listen", sf.listen}
-	}
-	if sf.allow != "" {
-		sargs = append(sargs, "--allow-host", sf.allow)
-	}
-	if sf.model != "" {
-		sargs = append(sargs, "--model", sf.model)
-	}
-	if sf.strong != "" {
-		sargs = append(sargs, "--strong-model", sf.strong)
-	}
-	if sf.review != "" {
-		sargs = append(sargs, "--review-model", sf.review)
-	}
 	os.Remove(infoPath())
-	cmd := exec.Command(exe, sargs...)
+	cmd := exec.Command(exe, append([]string{"serve"}, sf.given...)...)
 	cmd.Stdout, cmd.Stderr = logf, logf
 	platform.Detach(cmd)
 	if err := cmd.Start(); err != nil {
@@ -364,7 +354,7 @@ func up(args []string) error {
 	for time.Now().Before(deadline) {
 		select {
 		case <-exited:
-			return fmt.Errorf("The server stopped at once. The end of %s:\n%s", filepath.Join(hub.Home(), "serve.log"), logTail(20))
+			return fmt.Errorf("The server stopped at once. The end of %s:\n%s", filepath.Join(hub.Home(), "serve.log"), logTail())
 		case <-time.After(150 * time.Millisecond):
 		}
 		if si, ok := running(); ok {
@@ -425,24 +415,26 @@ func keyCmd(args []string) error {
 	return nil
 }
 
-func logTail(n int) string {
+// logTail is the last 20 lines of serve.log.
+func logTail() string {
 	b, _ := os.ReadFile(filepath.Join(hub.Home(), "serve.log"))
 	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
+	if len(lines) > 20 {
+		lines = lines[len(lines)-20:]
 	}
 	return strings.Join(lines, "\n")
 }
 
 func templates() (map[string]fs.FS, []string) {
 	m := map[string]fs.FS{}
-	for _, id := range []string{"starter", "workers", "swarm", "debug", "solo", "research"} {
+	ids := []string{"starter", "workers", "swarm", "debug", "solo", "research"}
+	for _, id := range ids {
 		sub, _ := fs.Sub(templatesFS, "templates/"+id)
 		m[id] = sub
 	}
 	own, _ := fs.Sub(ownFS, "factory")
 	m["rig-roll"] = own
-	return m, []string{"starter", "workers", "swarm", "debug", "solo", "research", "rig-roll"}
+	return m, append(ids, "rig-roll")
 }
 
 // tiersFor is hub.SaveTiers, except that a damaged settings.json is said in
@@ -460,12 +452,12 @@ func tiersFor(strong, review string) (map[string]string, error) {
 	return tiers, err
 }
 
-func newHub(model string) (*hub.Hub, error) {
+func newHub() (*hub.Hub, error) {
 	tiers, err := tiersFor("", "")
 	if err != nil {
 		return nil, err
 	}
-	return newHubAt(model, "", nil, tiers, nil, "")
+	return newHubAt("", "", nil, tiers, nil, "")
 }
 
 // newHubAt makes the hub for a server at url; members then get the team
@@ -677,7 +669,7 @@ func keptFolders() []string {
 	if !inContainer() {
 		return nil
 	}
-	keeps := []string{"/projects"}
+	keeps := []string{web.DockerProjects}
 	if src := os.Getenv("RIGROLL_SOURCE"); src != "" {
 		keeps = append(keeps, src)
 	}
@@ -687,7 +679,7 @@ func keptFolders() []string {
 // projectsFolder is where a git address is cloned into.
 func projectsFolder() string {
 	if inContainer() {
-		return "/projects"
+		return web.DockerProjects
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -840,12 +832,13 @@ func newCmd(args []string, isImport bool) error {
 		req.Name = filepath.Base(req.Project)
 	}
 	var out hub.Created
-	if si, ok := running(); ok {
+	si, served := running()
+	if served {
 		if err := call(si, "POST", "/api/factories", req, &out); err != nil {
 			return err
 		}
 	} else {
-		h, err := newHub("")
+		h, err := newHub()
 		if err != nil {
 			return err
 		}
@@ -868,7 +861,7 @@ func newCmd(args []string, isImport bool) error {
 	for _, n := range out.Notes {
 		fmt.Println(n)
 	}
-	if _, ok := running(); ok {
+	if served {
 		fmt.Println("Open it with: rig-roll open", out.ID)
 	} else {
 		fmt.Println("Start the server with: rig-roll up")
@@ -880,7 +873,7 @@ func exportCmd(args []string) error {
 	if len(args) != 2 {
 		return errors.New("Use: rig-roll export ID DIR")
 	}
-	h, err := newHub("")
+	h, err := newHub()
 	if err != nil {
 		return err
 	}
@@ -930,6 +923,19 @@ func changingServer() (*serverInfo, error) {
 	return nil, nil
 }
 
+// through does a change of teams on the running server si, or, with none, on
+// a hub made in this process.
+func through(si *serverInfo, path string, body, out any, here func(*hub.Hub) error) error {
+	if si != nil {
+		return call(si, "POST", path, body, out)
+	}
+	h, err := newHub()
+	if err != nil {
+		return err
+	}
+	return here(h)
+}
+
 func saveCmd(args []string) error {
 	fl := flag.NewFlagSet("save", flag.ContinueOnError)
 	move := fl.Bool("move", false, "")
@@ -953,14 +959,10 @@ func saveCmd(args []string) error {
 	}
 	start := time.Now()
 	out := &hub.SavedTeam{}
-	if si != nil {
-		err = call(si, "POST", "/api/save", map[string]any{"id": id, "file": file, "move": *move}, out)
-	} else {
-		var h *hub.Hub
-		if h, err = newHub(""); err == nil {
-			out, err = h.SaveTeam(id, file, *move)
-		}
-	}
+	err = through(si, "/api/save", map[string]any{"id": id, "file": file, "move": *move}, out, func(h *hub.Hub) (err error) {
+		out, err = h.SaveTeam(id, file, *move)
+		return
+	})
 	if err != nil {
 		return err
 	}
@@ -1002,14 +1004,10 @@ func restoreCmd(args []string) error {
 		return err
 	}
 	out := &hub.RestoredTeam{}
-	if si != nil {
-		err = call(si, "POST", "/api/restore", map[string]any{"file": file, "project": dir, "go": *goOn}, out)
-	} else {
-		var h *hub.Hub
-		if h, err = newHub(""); err == nil {
-			out, err = h.RestoreTeam(file, dir, *goOn)
-		}
-	}
+	err = through(si, "/api/restore", map[string]any{"file": file, "project": dir, "go": *goOn}, out, func(h *hub.Hub) (err error) {
+		out, err = h.RestoreTeam(file, dir, *goOn)
+		return
+	})
 	if err != nil {
 		return err
 	}
@@ -1050,20 +1048,15 @@ func releaseCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	if si != nil {
-		err = call(si, "POST", "/api/release", map[string]any{"id": in[0]}, nil)
-	} else {
-		var h *hub.Hub
-		if h, err = newHub(""); err == nil {
-			err = h.Release(in[0])
-		}
-	}
+	err = through(si, "/api/release", map[string]any{"id": in[0]}, nil, func(h *hub.Hub) error { return h.Release(in[0]) })
 	if err != nil {
 		return err
 	}
 	fmt.Println(in[0], "works again. See that no other copy of this team works on the same tasks.")
 	return nil
 }
+
+const noFactories = "No factories yet. Make one with: rig-roll new --project DIR"
 
 func list() error {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
@@ -1074,7 +1067,7 @@ func list() error {
 			return err
 		}
 		if len(o.Factories) == 0 {
-			fmt.Println("No factories yet. Make one with: rig-roll new --project DIR")
+			fmt.Println(noFactories)
 			return nil
 		}
 		fmt.Fprintln(tw, "ID\tNAME\tSTATE\tPROJECT\tDOING")
@@ -1083,13 +1076,13 @@ func list() error {
 		}
 		return nil
 	}
-	h, err := newHub("")
+	h, err := newHub()
 	if err != nil {
 		return err
 	}
 	es := h.Entries()
 	if len(es) == 0 {
-		fmt.Println("No factories yet. Make one with: rig-roll new --project DIR")
+		fmt.Println(noFactories)
 		return nil
 	}
 	fmt.Fprintln(tw, "ID\tNAME\tPROJECT\t(the server is not running)")
@@ -1108,7 +1101,7 @@ func logCmd(args []string) error {
 	if err := fl.Parse(args); err != nil {
 		return fmt.Errorf("%v\nUse: rig-roll log [--team ID] [WORDS]", err)
 	}
-	h, err := newHub("")
+	h, err := newHub()
 	if err != nil {
 		return err
 	}
@@ -1156,7 +1149,7 @@ func logTeam(es []hub.Entry, id, dir string) (hub.Entry, error) {
 	case len(es) == 1:
 		return es[0], nil
 	case len(es) == 0:
-		return in, errors.New("No factories yet. Make one with: rig-roll new --project DIR")
+		return in, errors.New(noFactories)
 	}
 	return in, errors.New("This folder has no team. Name one with --team ID; rig-roll list shows them.")
 }
@@ -1187,25 +1180,20 @@ func remove(args []string) error {
 	if id == "" {
 		return errors.New("Use: rig-roll remove ID [--delete-files]")
 	}
-	if si, ok := running(); ok {
+	si, busy := changingServer()
+	if si != nil {
 		path := "/api/f/" + url.PathEscape(id)
 		if files {
 			path += "?files=delete"
 		}
-		var out struct{ Deleted bool }
-		if err := call(si, "DELETE", path, nil, &out); err != nil {
+		if err := call(si, "DELETE", path, nil, nil); err != nil {
 			return err
 		}
-		if files && !out.Deleted {
-			return fmt.Errorf("Forgot %s, but the running server is an older build that does not delete files: they are still in the project's .rig-roll folder.", id)
-		}
 	} else {
-		var si serverInfo
-		if ok, _ := store.ReadJSON(infoPath(), &si); files && ok && si.PID > 0 && platform.Alive(si.PID) {
-			// Its teams may be at work in the folder.
-			return fmt.Errorf("rig-roll seems to be running (process %d) but does not answer, so nothing was deleted. Try again, or stop it first with: rig-roll stop", si.PID)
+		if files && busy != nil {
+			return busy // its teams may be at work in the folder
 		}
-		h, err := newHub("")
+		h, err := newHub()
 		if err != nil {
 			return err
 		}

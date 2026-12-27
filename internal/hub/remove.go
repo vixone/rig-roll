@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"rigroll/internal/factory"
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
@@ -212,7 +213,7 @@ func (h *Hub) remove(id string, files bool) error {
 			return &LeftError{folder, err}
 		}
 		trees := worktree.Under(e.Project, folder)
-		err = deleteFolder(folder)
+		err = platform.DeleteFolder(folder)
 		ferr := worktree.Forget(e.Project, trees)
 		if err != nil {
 			return &LeftError{folder, err}
@@ -301,25 +302,4 @@ func (h *Hub) openElsewhere(project string) error {
 		return &RefusedError{strings.TrimSuffix(err.Error(), ".") + ", so its files are not deleted."}
 	}
 	return nil
-}
-
-// deleteFolder deletes the team's folder and says what kept it from it.
-func deleteFolder(folder string) error {
-	err := os.RemoveAll(folder)
-	for try := 0; try < 3; try++ {
-		if _, serr := os.Lstat(folder); errors.Is(serr, fs.ErrNotExist) {
-			return nil
-		}
-		// Folders without write permission (Go's module cache has them), or
-		// a request that was still writing when the team stopped.
-		filepath.WalkDir(folder, func(p string, d fs.DirEntry, werr error) error {
-			if werr == nil && d.IsDir() {
-				os.Chmod(p, 0o700)
-			}
-			return nil
-		})
-		time.Sleep(50 * time.Millisecond)
-		err = os.RemoveAll(folder)
-	}
-	return err
 }

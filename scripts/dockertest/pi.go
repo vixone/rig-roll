@@ -70,18 +70,8 @@ EOF`); err != nil {
 		return fmt.Errorf("the image's Pi: %+v", setup)
 	}
 
-	fid, err := t.demo()
+	_, item, err := t.parser()
 	if err != nil {
-		return err
-	}
-	if err := t.call("PATCH", "/api/f/"+fid+"/config", map[string]string{"check": "test -f parser.txt && go version"}, nil); err != nil {
-		return err
-	}
-	var said struct{ Item string }
-	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": "lead", "text": "Build the parser", "new": true}, &said); err != nil {
-		return err
-	}
-	if err := t.runTask(fid, said.Item); err != nil {
 		return err
 	}
 
@@ -127,7 +117,7 @@ EOF`); err != nil {
 	if !stages["build"] || !stages["review"] || !offered {
 		return errors.New("the stand-in was not asked for the build and review stages with rig-roll's tools:\n" + asked)
 	}
-	say("the image's Pi %s and a stand-in model: a Starter team took %s to the merge in /projects/demo, with a file written, a commit and a note_add", setup.Pi, said.Item)
+	say("the image's Pi %s and a stand-in model: a Starter team took %s to the merge in /projects/demo, with a file written, a commit and a note_add", setup.Pi, item)
 	return nil
 }
 
