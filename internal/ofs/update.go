@@ -358,8 +358,8 @@ func diffLines(a, b string) []string {
 		lcs[i] = make([]int, len(y)+1)
 	}
 	for i, v := range slices.Backward(x) {
-		for j := len(y) - 1; j >= 0; j-- {
-			if v == y[j] {
+		for j, w := range slices.Backward(y) {
+			if v == w {
 				lcs[i][j] = lcs[i+1][j+1] + 1
 			} else {
 				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])

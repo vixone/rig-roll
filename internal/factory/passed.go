@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -149,7 +150,7 @@ func (f *Factory) passOut(it *Item, done *Done) {
 	}
 	if err == nil {
 		p := Passed{Seq: d.Last + 1, Task: done.ID, Title: done.Title, Nothing: done.Nothing,
-			Chain: append(append([]string(nil), done.Chain...), f.ID)}
+			Chain: slices.Concat(done.Chain, []string{f.ID})}
 		if done.Nothing == "" {
 			p.Report = done.Report
 			p.Files, p.Left = f.namedFiles(it, done.Report)
