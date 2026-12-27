@@ -905,7 +905,7 @@ order).
   counted, kept Builders idle (Dec 22: three of four idle, five tasks in
   line). Without git every open task counts, as tasks share one folder.
 - **[default]** The owner may set that number (T-154): "Tasks started at
-  once" in Settings > Scaling (`Config.TasksAtOnce`), or the Lead with
+  once" in Settings > Members, under Scaling (`Config.TasksAtOnce`), or the Lead with
   `team_settings`. Empty, the default, is the limit seat's highest as above.
   A number replaces it, lower or higher; the members' highest numbers, the
   rule for later seats and what counts as started stay the same, and
@@ -2070,7 +2070,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
   on · 3 of 6 copies", "Scaling: on, held by the team cap of 6 · 6 of 6
-  copies", or "Scaling: off · 2 tasks wait"; a click opens Settings, Scaling.
+  copies", or "Scaling: off · 2 tasks wait"; a click opens Settings, Members, under Scaling.
   It shows while it is held, or off with tasks waiting because of that, so a
   team that scales as it should, or has nothing waiting, has no sign.
   While no member works and rig-roll checks or merges (T-337), the team's word
@@ -2144,7 +2144,7 @@ is scrolled into view.
   is said too. With no plan limit, and for a team on a server, whose limits
   this computer does not know, it shows only the spend. Pointing at the row, or
   reaching it by keyboard, opens the panel of all limits (8.6) upwards; a click
-  opens Settings, Spend.
+  opens Settings, Members, under Spend.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
@@ -2249,7 +2249,7 @@ picked, each with its latest work.
 
 **Settings** is a window with a fixed size, at most 1120 by 820px. The list at
 the left has the member's pages (Agent, Prompt, Tools and skills), the team's
-(Members, Scaling, Spend, How work runs, Schedules), the factory's (Definition,
+(Members, How work runs, Schedules), the factory's (Definition,
 Tidy) and the app's (Notifications and hotkeys). The list and the title stay
 put; the page scrolls, and starts at the top. A field saves on its own. A page
 with one Save for all of it (Prompt) keeps that in a footer that is always in
@@ -2265,8 +2265,13 @@ The copies window has a box for each copy (its task, which the box opens,
 "idle", "busy", or dashed for room for one more), one status line, red only
 when a copy cannot start, and the two choices in a row each. The row not chosen
 is dimmed, and changing its number chooses it.
-Scaling has the switch, the team cap, how long an idle copy stays, the
-slow-down point, the tasks started at once, and every change with its time.
+Under the members, the same page has a part Scaling (the switch, the team cap,
+how long an idle copy stays, the tasks started at once, the notes, "Held now"
+and "How this works") and a part Spend (today's bar, the spend limit, the
+slow-down point and the pause at the account limit): one line for each setting,
+changed in a window at its value, which holds the longer help. A reason why a
+setting has no effect stays on the line. The old names, Scaling and Spend,
+open Members with that part in sight.
 
 **Keys.** `?` shows them on the page; the list is `keyRows` in `page.html`. On
 the Board, after `/`, `Enter` closes the window and goes to the first card
@@ -3128,7 +3133,7 @@ Each point names its decision.
   Each look leaves one line in the task's chat.
 
 **Daily spend limit (`.53` point 2).**
-- Settings > Spend has a limit in USD per day: 10 by default, 0 for none. A
+- Settings > Members, under Spend, has a limit in USD per day: 10 by default, 0 for none. A
   new Swarm crew team starts at 150 (5.1).
 - Spend is what Pi reports per session, counted on the day it was reported.
   It is already kept for the meter.
@@ -3140,7 +3145,7 @@ Each point names its decision.
     day;
   - members finish the turn they are in; nothing new starts. Queued
     tasks say they are held, and only one card asks at a time;
-  - raising the limit in Settings > Spend answers the open spend cards, and
+  - raising the limit in Settings > Members, under Spend, answers the open spend cards, and
     the runs go on.
 - The owner's own messages to a member are not blocked: the owner is the
   one deciding to spend.
@@ -3207,7 +3212,7 @@ true`, as Swarm crew (1 to 10 Workers) and Lead and workers (1 to 2) do.
 The team's own settings hold the switch from then on: an update from the
 template or a move to another computer keeps it, and a team that exists
 has it on unless someone switched it off. The owner switches it in
-Settings, Scaling; the Lead with `team_settings` (`scaling`), only when the
+Settings, Members, under Scaling; the Lead with `team_settings` (`scaling`), only when the
 owner asks. A switch starts the Lead's Pi again on the same session before
 its next turn, so its prompt says what now holds. Off, every member stays
 at its fixed number, else its lowest and at least one; copies at work
@@ -4070,7 +4075,7 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   no such window or an API key pauses nothing, and a model's own limit does
   not count.
   - The percent is `pauseAtPercent`, beside the daily limit in Settings,
-    Spend: 90 unless set, 0 for off. The Lead changes it with `money`, on the
+    Members, under Spend: 90 unless set, 0 for off. The Lead changes it with `money`, on the
     owner's Yes. Changing it ends no running pause.
   - The owner is told once, on the page and the phone: which limit, its
     percent and when work goes on; for the weekly window also that Resume uses

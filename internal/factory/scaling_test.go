@@ -204,7 +204,7 @@ func TestTheSlowDownPointHoldsANewCopy(t *testing.T) {
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.AddSpend(8.1)
 	f.Say("lead", "Make beta", "")
-	want := "Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Spend."
+	want := "Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Members, under Spend."
 	waitFor(t, "T-2 held by the spend", func() bool { return item(t, f, "T-2").Summary == want })
 	if err := f.PatchConfig(ConfigPatch{SpendLimit: new(100.0)}); err != nil {
 		t.Fatal(err)
@@ -241,7 +241,7 @@ func TestPinsAndBounds(t *testing.T) {
 	_, err = f.SetPin("builder", new(3), "owner", "", false)
 	refused(err, "Builder's highest is 2. Fix it at 3 anyway? Send it again with anyway, or raise the highest.")
 	_, err = f.SetPin("builder", new(6), "owner", "", true)
-	refused(err, "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Settings, Scaling first.")
+	refused(err, "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Settings, Members, under Scaling first.")
 	if _, err := f.SetPin("builder", new(3), "owner", "", true); err != nil {
 		t.Fatal(err)
 	}

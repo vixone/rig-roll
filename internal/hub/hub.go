@@ -604,9 +604,9 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	}
 	if big {
 		if err := f.PatchConfig(factory.ConfigPatch{SpendLimit: &limit.USD}); err != nil {
-			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit could not be set to %s: %v. Set it in Settings, Spend.", limit.usd(), err))
+			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit could not be set to %s: %v. Set it in Settings, Members, under Spend.", limit.usd(), err))
 		} else {
-			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit is %s. %s Change it in Settings, Spend.", limit.usd(), limit.why))
+			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit is %s. %s Change it in Settings, Members, under Spend.", limit.usd(), limit.why))
 		}
 	}
 	if req.FitCap || big {
