@@ -73,6 +73,8 @@ type serverView struct {
 	Waiting   []json.RawMessage `json:"waiting"`
 	Links     []json.RawMessage `json:"links"`
 	Templates []json.RawMessage `json:"templates"`
+	// News are its ended tasks; an older rig-roll there sends none.
+	News []json.RawMessage `json:"news"`
 	// Mocks are the mocks of its teams as this computer shows them
 	// (mockrelay.go).
 	Mocks map[string]mockAt `json:"mocks,omitempty"`
@@ -123,7 +125,7 @@ func newRemote(parent context.Context, e serverEntry) *remote {
 	now := time.Now()
 	rm := &remote{entry: e, changed: make(chan struct{}), kick: make(chan struct{}, 1),
 		view: serverView{ID: e.ID, Name: e.Name, Address: e.URL, State: "connecting", Since: &now, SSH: e.SSH, HasKey: e.Key != "",
-			Factories: []json.RawMessage{}, Waiting: []json.RawMessage{}, Links: []json.RawMessage{}, Templates: []json.RawMessage{}}}
+			Factories: []json.RawMessage{}, Waiting: []json.RawMessage{}, Links: []json.RawMessage{}, Templates: []json.RawMessage{}, News: []json.RawMessage{}}}
 	if e.SSH != nil {
 		rm.view.Address = "SSH " + e.SSH.String()
 	}
@@ -370,7 +372,7 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 	if resp.StatusCode != http.StatusOK {
 		return rm.refused(resp)
 	}
-	var h struct{ Factories, Waiting, Links, Templates []json.RawMessage }
+	var h struct{ Factories, Waiting, Links, Templates, News []json.RawMessage }
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		return rm.lost(err) // cut on the way
@@ -379,8 +381,9 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 		return &farError{"unreachable", rm.where() + " does not answer like a rig-roll."}
 	}
 	rm.mu.Lock()
-	same := equalRaw(rm.view.Factories, h.Factories) && equalRaw(rm.view.Waiting, h.Waiting) && equalRaw(rm.view.Links, h.Links) && equalRaw(rm.view.Templates, h.Templates)
+	same := equalRaw(rm.view.Factories, h.Factories) && equalRaw(rm.view.Waiting, h.Waiting) && equalRaw(rm.view.Links, h.Links) && equalRaw(rm.view.Templates, h.Templates) && equalRaw(rm.view.News, h.News)
 	rm.view.Factories, rm.view.Waiting, rm.view.Links, rm.view.Templates = h.Factories, nonNil(h.Waiting), nonNil(h.Links), nonNil(h.Templates)
+	rm.view.News = nonNil(h.News)
 	rm.entry.Order = keptOrder(rm.entry.Order, h.Factories)
 	rm.mu.Unlock()
 	if s.showMocks(rm, h.Factories) || !same {

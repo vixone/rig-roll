@@ -151,13 +151,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media (max-width: 900px){
 .root{height:auto !important;overflow:visible !important}
 .pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid var(--line)}
-.addr{display:none !important}
 /* The top bar wraps, so the button under Rebuild's panels can sit at the left. */
 .appwrap{position:static}
 .apppop{top:auto;left:12px;right:auto;box-sizing:border-box;width:min(400px,calc(100% - 24px))}
 }
 .setnav>*{flex:none}
-/* The shell (DESIGN.md, Layout): the thin bar (.sb on All factories), the
+/* The shell (DESIGN.md, Layout): the thin bar, the
    header, the page's own column and the right bar. */
 .shell{display:flex;flex:1;min-height:0}
 /* The chat alone (F): no thin bar, no right bar. */
@@ -176,29 +175,23 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .lbar-views:last-child{margin-top:auto}
 .view{display:flex;flex-direction:column;align-items:center;gap:3px;width:60px;padding:6px 0 5px;border:0;border-radius:8px;background:transparent;font-size:11px;line-height:1.2;text-align:center;color:var(--mute)}
 .view:hover{background:var(--hover);color:var(--ink)}
-.view[aria-pressed=true]{background:var(--lit);color:var(--ink)}
-.sb{flex:0 0 256px;min-width:0;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;gap:1px;padding:12px 10px 10px;background:var(--side);border-right:1px solid var(--line)}
-.sb-fac{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;text-align:left}
-.sb-fac:hover,.sb-row:hover{background:var(--hover);color:var(--ink)}
-.sb-top{display:flex;align-items:center;gap:6px}.sb-top>.sb-fac{flex:1 1 0;min-width:0}
+.view[aria-pressed=true],.view[aria-current]{background:var(--lit);color:var(--ink)}
+.view .sb-end{flex-wrap:wrap;justify-content:center;gap:4px;font-size:10px;white-space:normal}
+.sb-row:hover{background:var(--hover);color:var(--ink)}
 .sb-jump{display:flex;align-items:center;gap:8px;flex:none;margin:8px 0;height:32px;padding:0 6px 0 9px;border:1px solid var(--line2);border-radius:7px;background:var(--card);color:var(--mute)}
 .sb-jump:focus-within{border-color:var(--accent)}
 .sb-jump input{flex:1;min-width:0;height:28px;padding:0;border:0;background:transparent;color:var(--ink);font-size:13px;outline:none}
-.sb-views{display:flex;flex-direction:column;gap:1px;flex:none}
 .sb-row{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;text-align:left;flex:none}
 .sb-row[aria-current],.sb-row[aria-pressed=true]{background:var(--lit);color:var(--ink)}
 .sb-row>.kbd,.sb-row>.sb-end{margin-left:auto}
 .sb-end{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--mute);white-space:nowrap}
 .sb-id{flex:none;min-width:33px;font-size:11px;color:var(--mute)}
-.sb-head{display:flex;align-items:center;justify-content:space-between;flex:none;margin:12px 0 0;padding:0 2px 0 0}
-.sb-head h2{margin:0;height:26px;padding:0 8px;display:inline-flex;align-items:center;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .sb-icon{width:28px;height:28px;padding:0;display:inline-grid;place-items:center;flex:none;border:0;border-radius:6px;background:transparent;color:var(--soft)}
 .sb-icon:hover{background:var(--hover);color:var(--ink)}
 .sb-list{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:1px;margin:0 -4px;padding:0 4px 8px}
 .sb-grp{display:flex;align-items:center;gap:7px;box-sizing:border-box;width:100%;margin:0;padding:11px 8px 4px;border:0;border-radius:6px;background:transparent;font-size:12px;font-weight:500;color:var(--mute);text-align:left;flex:none}
 .sb-grp .n{margin-left:auto;font-family:var(--mono);font-size:11px;font-weight:400}
 .sb-note{margin:2px 8px 4px;font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
-.sb-foot{flex:none;display:flex;flex-direction:column;gap:1px;padding-top:8px;border-top:1px solid var(--line)}
 .ring{display:inline-grid;place-items:center;flex:none;box-sizing:border-box;border-radius:50%;border:1px solid currentColor;font-weight:600;line-height:1;letter-spacing:-.02em}
 .fgrid{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head" "body" "foot"}
 .fgrid.withbar{grid-template-columns:minmax(0,1fr) 312px;grid-template-areas:"head bar" "body bar" "foot bar"}
@@ -262,16 +255,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .gbtn.tiny{height:28px;padding:0 10px;font-size:12px}
 .gbtn:disabled{opacity:.5;cursor:default}
 /* All factories: what waits on the owner as a list, then the wall. */
-.home{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:20px 24px 40px;display:flex;flex-direction:column;gap:26px}
+.home{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:16px 24px 32px;display:flex;flex-direction:column;gap:26px}
 .home h2{margin:0;font-size:14px;font-weight:600}
 .home-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px;min-height:28px}
-.home-head .n{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-.hwaits{list-style:none;margin:0;padding:0;border:1px solid var(--you-edge);border-radius:10px;overflow:hidden}
-.hwaits li+li{border-top:1px solid var(--line)}
-.hwait{display:grid;grid-template-columns:14px 44px minmax(0,1fr) auto auto;align-items:center;gap:10px;box-sizing:border-box;width:100%;padding:10px 14px;border:0;background:transparent;text-align:left;font-size:13px}
-.hwait:hover{background:var(--hover)}
-.hwait .go{color:var(--you);font-weight:500;display:inline-flex;align-items:center;gap:5px}
-.wall{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
+.sb-jump.hfind{width:190px;margin:0}
+.hshow{display:inline-flex;gap:2px;margin-bottom:16px;padding:2px;border:1px solid var(--line2);border-radius:8px}
+.hshow button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:13px}
+.hshow button:hover{color:var(--ink)}
+.hshow button[aria-pressed=true]{background:var(--lit);color:var(--ink)}
+.hshow span{margin-left:5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.wall{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:12px}
 .fcard{position:relative;box-sizing:border-box;min-width:0;min-height:184px;display:flex;flex-direction:column;gap:12px;padding:15px 16px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;transition:border-color .15s ease-out;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .fcard:hover,.fcard:focus-within{border-color:var(--edge2)}
 .fcard.you{border-color:var(--you-edge)}.fcard.you:hover,.fcard.you:focus-within{border-color:var(--you)}.fcard.err{border-color:var(--bad-edge)}
@@ -288,9 +281,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .fact2{margin:0;min-height:38px;font-size:13px;line-height:1.45;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .fteam{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--mute)}
 .ffoot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
-.fnew{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:184px;padding:16px;border:1px dashed var(--edge);border-radius:10px;background:transparent;color:var(--mute);font-size:12px}
-.fnew:hover{border-color:var(--edge2);color:var(--soft)}
-.sb-tpl{padding:7px 8px;align-items:flex-start}
 .cap{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .set-band{position:sticky;top:0;z-index:var(--z-stick);margin:0 -4px;padding:6px 4px;background:var(--pop)}
 .set-caps{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
@@ -300,7 +290,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .swbtn .tgl{width:36px;height:20px;border-radius:10px}.swbtn .tgl i{left:3px;top:3px;width:14px;height:14px}
 .swbtn[aria-checked=true] .tgl{background:var(--accent)}.swbtn[aria-checked=true] .tgl i{left:19px;background:var(--bg)}
 .setwin .gbtn{font-size:13px}
-.sb-open{display:none !important}
+
 /* A task: one centred column, its story on a line. */
 .col{box-sizing:border-box;width:100%;max-width:784px;margin:0 auto;padding:28px 32px 56px}
 .props{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 0;font-size:13px}
@@ -418,6 +408,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .rbar .rh.you{color:var(--you)}
 .rnone{margin:0;padding:0 8px;color:var(--mute)}
 .rnews>.lnk{align-self:flex-start;padding:4px 8px}
+.news small{display:block;font-size:12px;color:var(--mute)}
 .news{display:flex;gap:8px;align-items:flex-start;width:100%;box-sizing:border-box;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--ink);font-size:13px;line-height:1.4;text-align:left}
 .news:hover{background:var(--hover)}
 .news>svg{flex:none;margin-top:3px;color:var(--mute)}.news[aria-expanded=true]>svg{transform:rotate(90deg)}
@@ -444,16 +435,11 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sdot{position:absolute;top:1px;right:1px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--ok)}.sdot.you{background:var(--you)}
 @media (max-width: 900px){
 .shell{flex-direction:column}
-.sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
-.sb-open{display:inline-flex !important}
 .lbar{flex:none;flex-direction:row;padding:4px 8px;border-right:0;border-bottom:1px solid var(--line)}
 .lbar-teams{flex-direction:row;min-width:44px;min-height:0;overflow:auto hidden}
 .lbar hr{width:0;height:28px;margin:0 2px;border-top:0;border-left:1px solid var(--line2)}
 .lbar-views{flex-direction:row}.lbar-views:last-child{margin:0 0 0 auto}.view{width:auto;min-width:44px;padding:4px 6px}
-.sb-views{flex-direction:row;flex-wrap:wrap}.sb-views .sb-row{width:auto}.sb-views .kbd{display:none}
-.sb .sb-list,.sb .sb-jump,.sb .sb-foot,.sb .sb-head{display:none}
-.home{padding:16px 14px 32px}.hwait{grid-template-columns:14px 40px minmax(0,1fr) auto}.hwait .hw-from{display:none}
-.sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
+.home{padding:16px 14px 32px}
 .fgrid,.fgrid.withstrip{grid-template-rows:none}
 .strip-in{position:sticky;top:0;flex:none;max-height:calc(100vh / var(--scale))}
 .rbar.over{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-topbar)}
@@ -462,7 +448,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .hd{padding:8px 12px}
 .col{padding:20px 16px 40px}
 }
-@media (max-width: 560px){.sb-fac .mono{display:none !important}}
+
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
    Two short lanes share a column, and an empty lane is only its header. */
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
@@ -780,10 +766,6 @@ const GLYPH = {
   done: [['dot:12,12,10', 'cut:M7.6 12.2l3 3 5.8-6'], 'var(--ok)'], ended: [['circle:12,12,9', 'M8 12h8'], 'var(--mute)']
 };
 function glyph(kind, size) { const g = GLYPH[kind] || GLYPH.next; return icon(g[0], size || 12, { sw: '3', stroke: g[1], style: 'flex: none; color: ' + g[1] }); }
-// logo is the mark: a ring and, off its centre, the one who steers.
-function logo(size) {
-  return icon(['circle:12,12,10.4', 'dot:15.2,12,4.6'], size || 22, { sw: '1.5', stroke: 'var(--ink)', style: 'flex: none; color: var(--accent)' });
-}
 function onEvent(type) {
   return function (ev) {
     let n = ev.target;
@@ -1066,7 +1048,7 @@ const S = {
   lastFid: '', boxes: {}, keptPrompts: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
-  jumpAll: false, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
+  jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
   barOver: false, newsOpen: {}, newsAll: false,
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
@@ -1187,11 +1169,12 @@ function serverOf(fid) { const i = (fid || '').indexOf('~'); return i < 0 ? '' :
 // mergeServers puts each server's teams, waiting cards and links with this
 // computer's, their ids prefixed.
 function mergeServers(hub) {
-  const teams = hub.factories || (hub.factories = []), waiting = hub.waiting || (hub.waiting = []), links = hub.links || (hub.links = []);
+  const teams = hub.factories || (hub.factories = []), waiting = hub.waiting || (hub.waiting = []), links = hub.links || (hub.links = []), news = hub.news || (hub.news = []);
   (hub.servers || []).forEach((s) => {
     const id = (x) => s.id + '~' + x;
     (s.factories || []).forEach((f) => teams.push(Object.assign({}, f, { id: id(f.id), server: s })));
     (s.waiting || []).forEach((w) => waiting.push(Object.assign({}, w, { factory: id(w.factory), factoryName: w.factoryName + ' (' + s.name + ')' })));
+    (s.news || []).forEach((n) => news.push(Object.assign({}, n, { factory: id(n.factory), factoryName: n.factoryName + ' (' + s.name + ')' })));
     (s.links || []).forEach((l) => links.push(Object.assign({}, l, { id: id(l.id), from: id(l.from), to: id(l.to) })));
   });
 }
@@ -1217,7 +1200,7 @@ function forgetTeam() {
   }
   Object.assign(S, {
     fac: null, board: null, items: {}, open: {}, m: '', an: null, jumpAll: false, jump: '', partsAll: false, moreOpen: false, switcher: false,
-    boardOpen: '', boardAsk: null, boardFound: '', boardSel: '', findNext: '', edit: null, otherOpen: false, otherText: '', confirmMerge: '', later: false, copySel: {}, critOpen: {}, diffs: {}, openFiles: {},
+    boardOpen: '', boardAsk: null, boardFound: '', boardSel: '', findNext: '', edit: null, otherOpen: false, otherText: '', confirmMerge: '', away: {}, later: false, copySel: {}, critOpen: {}, diffs: {}, openFiles: {},
     settings: null, setBack: '', barOver: false, newsOpen: {}, newsAll: false, seatNext: '', scale: null, scaleDraft: {}, scaleAsk: null, flowFailed: false, orderNote: '',
     prompt: null, promptFor: '', promptLeave: false, agName: undefined, agNameFor: undefined,
     schedules: null, sch: null, sf: null, def: null, exportDir: '',
@@ -1445,10 +1428,28 @@ function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn,
 function flashSaved(text, ms) { S.saved = text; soon('saved', () => { S.saved = ''; render(); }, ms); }
 
 setInterval(loadApp, 60000);
-async function loadHub() { try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
+async function loadHub() { try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); if (S.view === 'home') readAway(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
+// All factories reads the task of each waiting card, and of each ended one
+// that is open in the news, from its own team (S.away, by team and task): a
+// card not read yet at once, else at most every 5 seconds.
+let awayAt = 0;
+function readAway() {
+  const again = Date.now() - awayAt >= 5000;
+  if (again) awayAt = Date.now();
+  for (const w of S.hub.waiting || []) {
+    const it = S.away[w.factory + '/' + w.item];
+    if (again || !it || (!it.failed && !openCardOf(w, it))) loadAway(w.factory, w.item);
+  }
+  if (again) for (const n of S.hub.news || []) if (S.newsOpen[n.factory + '/' + n.id]) loadAway(n.factory, n.id);
+}
+async function loadAway(fid, id) {
+  const key = fid + '/' + id;
+  try { S.away[key] = await api('GET', facPath('/items/', fid) + encodeURIComponent(id)); render(); }
+  catch { S.away[key] = S.away[key] || { failed: true }; } // the card shows its question alone
+}
 // ---------- plan limits (T-229) ----------
 // How much of the owner's subscription limits is used, in a panel under the
-// spend in both top bars. The hub's overview holds the figures; opening the
+// spend in the bar at the foot. The hub's overview holds the figures; opening the
 // panel asks the server to get what is old.
 function homeSpend() { return homeAll().reduce((a, f) => a + (f.spend || 0), 0); }
 // planKnown says whether a limit's percent still holds: it is not known, or
@@ -1468,15 +1469,6 @@ function planWarn(plan) {
     const high = Math.max(-1, ...p.limits.filter(planKnown).map((l) => l.percent));
     return high >= plan.warnAt ? p.name + ' ' + Math.floor(high) + '%' : '';
   }).filter(Boolean).join(', ');
-}
-// planSign is the fullest plan limit beside All factories' money: "Claude
-// 38%", amber from the warning point on.
-function planSign() {
-  const plan = S.hub && S.hub.plan, warn = planWarn(plan);
-  if (warn) return h('span', { style: 'color: var(--you)' }, warn);
-  let top = null;
-  ((plan && plan.providers) || []).forEach((p) => p.limits.filter(planKnown).forEach((l) => { if (!top || l.percent > top.at) top = { name: p.name, at: l.percent }; }));
-  return top ? h('span', null, top.name + ' ' + Math.floor(top.at) + '%') : null;
 }
 function planRow(p, l, warnAt) {
   const known = planKnown(l), v = known ? Math.floor(l.percent) : 0, high = known && l.percent >= warnAt;
@@ -1513,28 +1505,16 @@ function planAsk() {
   S.planAsked = Date.now();
   api('POST', '/api/limits').then((plan) => { if (S.hub) { S.hub.plan = plan; render(); } }).catch(() => { });
 }
-// planPlace hangs the top bar's panel from the spend's right edge, moved as far
-// as it takes to stay on the screen: that bar wraps, so CSS cannot say it. A
-// redraw writes the style anew, so draw calls this again.
-function planPlace() {
-  const w = document.querySelector('.planwrap');
-  if (!w || /\bup\b/.test(w.className)) return;
-  const r = w.getBoundingClientRect(), left = pg(r.left), vw = pg(document.documentElement.clientWidth);
-  const x = Math.max(16, Math.min(pg(r.right) - 320, vw - 16 - Math.min(320, vw - 32)));
-  w.lastChild.style.left = x - left + 'px';
-}
-addEventListener('resize', planPlace);
-// planBox puts the panel under the spend, or with up above it, right edges
-// together: the spend line ends where its row does.
-function planBox(button, up) {
+// planBox puts the panel above the spend, right edges together: the spend line
+// ends where its row does.
+function planBox(button) {
   const opened = (ev, el) => {
     if (el.contains(ev.relatedTarget)) return;
-    planPlace();
     if (S.planShut) { S.planShut = false; render(); }
     planAsk();
   };
-  return h('div', { class: 'planwrap' + (up ? ' up' : '') + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
-    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; ' + (up ? 'right: 0; bottom: 100%; padding-bottom: 8px' : 'left: 0; top: 100%; padding-top: 8px') + '; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
+  return h('div', { class: 'planwrap up' + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
+    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; right: 0; bottom: 100%; padding-bottom: 8px; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px var(--shade); max-height: calc(70vh / var(--scale)); overflow: auto' }, planPanel(S.hub && S.hub.plan))));
 }
 function planEscape() {
@@ -1593,7 +1573,9 @@ function waitingNotices() {
 function openNotice(w) { closeNotice(cardKey(w)); openFactory(w.factory, '', w.item); }
 // A clicked button is let go: it becomes the next card's, and Enter would press it.
 function viewNotices() {
-  // The open bar shows this team's cards, so they need no notice.
+  // The open bar shows this team's cards, so they need no notice; on All
+  // factories it shows every team's.
+  if (S.view === 'home' && barUp()) return null;
   const inBar = S.view === 'factory' && barUp() ? ((S.fac && S.fac.waiting) || []).map((w) => w.decision) : [];
   const ws = waitingNotices().filter((w) => w.factory !== S.fid || !inBar.includes(w.decision)), most = innerWidth <= 900 ? 1 : 3; // one where the page flows
   if (!ws.length) return null;
@@ -1828,10 +1810,10 @@ function enter() {
   else { connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
 }
-function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
+function goHome() { if (promptKeep()) return; S.view = 'home'; S.barOver = false; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) forgetTeam();
-  S.view = 'factory'; S.fid = id; S.sideOpen = false; S.barOver = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
+  S.view = 'factory'; S.fid = id; S.barOver = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows its page,
   // so its card can be answered; a factory alone keeps the view.
   if (open) { showColumns(); if (!m) m = hubLead(id); }
@@ -2014,9 +1996,11 @@ async function send(mode, box) {
 async function stopMember(name) {
   try { await api('POST', facPath('/stop'), { member: name || S.m }); } catch (e) { toast(e.message); }
 }
-async function answer(d, ans, text, confirm, more) {
+// answer answers a card of the open team, or from All factories of fid's.
+async function answer(d, ans, text, confirm, more, fid = S.fid) {
   try {
-    await api('POST', facPath('/decisions/') + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more));
+    await api('POST', facPath('/decisions/', fid) + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more));
+    if (S.view === 'home') return await loadHub();
     const o = curOpenId(), it = o && S.items[o];
     if (!it || (it.decisions || []).some((x) => x.id === d)) { S.otherOpen = false; S.otherText = ''; }
     if (o) loadItem(o);
@@ -2134,7 +2118,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(name) { const page = name === 'scale' || name === 'spend' ? 'members' : name; if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.sideOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'members') loadScale(); S.part = page === name ? '' : 'part-' + name; S.partAt = null; S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
+function openSettings(name) { const page = name === 'scale' || name === 'spend' ? 'members' : name; if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'members') loadScale(); S.part = page === name ? '' : 'part-' + name; S.partAt = null; S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
 // file button and a drop, which have no cursor, put it at the end. Marker
@@ -2428,7 +2412,6 @@ document.addEventListener('keydown', (ev) => {
     else if (S.modal === 'new' && S.nf.browse) { ev.preventDefault(); closeBrowse(); }
     else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
     else if (S.jump && S.mode === 'board' && !typing) { ev.preventDefault(); jumpClear(); render(); }
-    else if (S.sideOpen) { ev.preventDefault(); S.sideOpen = false; if (typing) ev.target.blur(); render(); }
     else if (typing) ev.target.blur();
     else if (chatAlone()) { ev.preventDefault(); setAlone(false); }
     return;
@@ -2629,72 +2612,67 @@ function onWall(f) {
   return (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0);
 }
 function homeShown() { return homeAll().filter(onWall); }
-// HOME_SHOW are the four ways to look at the wall, each with its sign.
-const HOME_SHOW = [['all', 'All factories', null], ['waiting', 'Waiting on you', 'wait'], ['working', 'Working', 'going'], ['idle', 'Idle', 'next']];
-// homeSide is the hub page's left column: find, what the wall shows, the
-// templates, then the phone and the servers.
-function homeSide(all) {
-  const count = (k) => all.filter((f) => f.status === k).length, tpls = (S.hub && S.hub.templates) || [], down = hubServers().filter((s) => s.state !== 'ok' && s.state !== 'connecting').length;
-  return h('div', { class: 'sb' + (S.sideOpen ? ' open' : '') },
-    h('div', { class: 'sb-top' },
-      h('div', { class: 'sb-fac', style: 'cursor: default; background: transparent' }, logo(22),
-        h('span', { style: 'flex: 1; min-width: 0; line-height: 1.3' }, h('span', { style: 'display: block; font-weight: 600' }, 'rig-roll'),
-          h('span', { class: 'addr mono ellip', style: 'display: block; font-size: 11px; color: var(--mute)' }, location.host))),
-      h('button', { class: 'hbtn sb-open', id: 'side-open', type: 'button', 'aria-expanded': String(!!S.sideOpen), onclick: () => { S.sideOpen = !S.sideOpen; render(); } }, 'Menu', icon(I.down, 13))),
-    h('label', { class: 'sb-jump' }, icon(I.find, 13, { sw: '2' }),
-      h('input', { id: 'home-find', value: S.homeQuery, oninput: (ev) => { S.homeQuery = ev.target.value; render(); }, 'aria-label': 'Find a factory', placeholder: 'Find a factory or folder' }),
-      h('span', { class: 'kbd', 'aria-hidden': 'true' }, '/')),
-    h('div', { class: 'sb-views', role: 'group', 'aria-label': 'Show' }, HOME_SHOW.map(([id, label, sign]) =>
-      h('button', { class: 'sb-row', type: 'button', onclick: () => { S.homeFilter = id; render(); }, 'aria-pressed': String(S.homeFilter === id) },
-        h('span', { style: 'display: grid; place-items: center; width: 15px' }, sign ? glyph(sign) : icon(I.grid, 15, { sw: '1.8' })), h('span', null, label),
-        h('span', { class: 'sb-end mono' }, String(id === 'all' ? all.length : count(id)))))),
-    h('div', { class: 'sb-head' }, h('h2', null, 'Templates')),
-    h('div', { class: 'sb-list' }, tpls.map((t) => h('button', { class: 'sb-row sb-tpl', type: 'button', onclick: () => openNewFactory(t.id), title: t.blurb || null, 'aria-label': 'New factory from ' + t.name },
-      h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px' }, h('span', { class: 'ellip', style: 'color: var(--ink)' }, t.name),
-        h('span', { style: 'display: flex; flex-wrap: wrap; gap: 4px' }, t.roles.map((r, i) => h('span', { title: r, style: 'display: inline-grid' }, ring(r.charAt(0).toUpperCase(), look(r, '', i).color, 16))))),
-      icon(I.plus, 13, { sw: '2', stroke: 'var(--mute)' })))),
-    h('div', { class: 'sb-foot' }, phoneButton(),
-      h('button', { class: 'sb-row', type: 'button', id: 'connect-server', onclick: openConnect }, icon(I.server, 15, { sw: '1.8' }), h('span', null, hubServers().length ? 'Servers' : 'Connect a server'),
-        hubServers().length ? h('span', { class: 'sb-end', style: down ? 'color: var(--you)' : null }, down ? down + ' not reached' : String(hubServers().length)) : null)));
+// HOME_SHOW are the four ways to look at the wall.
+const HOME_SHOW = [['all', 'All'], ['waiting', 'For you'], ['working', 'At work'], ['idle', 'Idle']];
+function homeFilters(all) {
+  return h('div', { class: 'hshow', role: 'group', 'aria-label': 'Show' }, HOME_SHOW.map(([id, label]) =>
+    h('button', { type: 'button', id: 'show-' + id, 'aria-pressed': String(S.homeFilter === id), onclick: () => { S.homeFilter = id; render(); } },
+      label, h('span', null, String(id === 'all' ? all.length : all.filter((f) => f.status === id).length)))));
 }
-// homeWaits lists what waits on the owner in every factory, the first few;
-// a line opens that task.
-function homeWaits(waiting) {
-  if (!waiting.length) return null;
-  const shown = S.allWaits ? waiting : waiting.slice(0, 5);
-  return h('section', { 'aria-label': 'Waiting for you' },
-    h('div', { class: 'home-head' }, h('h2', null, 'Waiting on you'), h('span', { class: 'n' }, String(waiting.length))),
-    h('ul', { class: 'hwaits' }, shown.map((w) => h('li', null, h('button', { class: 'hwait', type: 'button', onclick: () => openFactory(w.factory, hubLead(w.factory), w.item) },
-      glyph('wait'), h('span', { class: 'mono quiet' }, w.item),
-      h('span', { class: 'wait-question', title: w.question, style: 'min-width: 0; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden' }, w.question),
-      h('span', { class: 'hw-from ellip quiet', style: 'max-width: 260px' }, w.factoryName + ' · ' + w.kind),
-      h('span', { class: 'go' }, 'Answer', icon(I.chev, 12, { sw: '2.2' })))))),
-    waiting.length > shown.length ? h('button', { class: 'lnk', type: 'button', id: 'all-waits', style: 'margin-top: 8px; font-size: 13px', onclick: () => { S.allWaits = true; render(); } }, 'Show all ' + waiting.length) : null);
+// homeFoot is the bar at the foot of All factories: the week's limit, marked
+// where the teams pause when all of this computer's pause at one point, and
+// today's money of all teams.
+function homeFoot() {
+  const at = homeAll().filter((f) => !f.server).map((f) => f.pauseAtPercent);
+  return h('footer', { class: 'footbar', 'aria-label': 'Limits' },
+    weekRow({ all: true, spend: homeSpend(), pauseAtPercent: at.every((x) => x === at[0]) ? at[0] : 0 }));
+}
+// Settings are a team's: All factories asks which one, or goes to the only one.
+function askSettings() {
+  const teams = homeAll().filter((f) => !f.error);
+  if (teams.length === 1) return settingsOf(teams[0].id);
+  if (!teams.length) return toast('No team has settings yet.');
+  S.modal = 'settings-of'; render();
+}
+async function settingsOf(id) {
+  S.modal = null; openFactory(id, '', '');
+  await loadFactory();
+  if (S.view === 'factory' && S.fid === id && S.fac && !S.fac.error) openSettings('agent');
+}
+function viewSettingsOf() {
+  return h('div', { class: 'veil abs' },
+    h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'so-title', style: 'width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 4px; padding: 18px' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px' },
+        h('h2', { id: 'so-title', style: 'margin: 0; font-size: 16px; font-weight: 600' }, 'Settings of which team?'),
+        closeButton(() => { S.modal = null; focusAfterDraw('open-settings'); render(); })),
+      homeAll().filter((f) => !f.error).map((f) => h('button', { class: 'sb-row', type: 'button', id: 'so-' + f.id, onclick: () => settingsOf(f.id) },
+        h('span', { class: 'ellip' }, f.name), f.server ? h('span', { class: 'sb-end' }, 'on ' + f.server.name) : null))));
 }
 function viewHome() {
-  const all = homeAll(), shown = homeShown(), waiting = (S.hub && S.hub.waiting) || [];
+  const all = homeAll(), shown = homeShown(), working = all.filter((f) => f.status === 'working').length;
   const groups = linkGroups(all.map((f) => f.id), liveLinks()), plain = S.homeFilter === 'all' && !S.homeQuery.trim();
-  const here = shown.map((f, i) => f.server ? null : factoryCard(f, i, groups)).filter(Boolean), title = HOME_SHOW.find((x) => x[0] === S.homeFilter)[1];
-  return h('div', { class: 'shell' }, homeSide(all),
-    h('div', { class: 'fgrid' },
+  const here = shown.map((f, i) => f.server ? null : factoryCard(f, i, groups)).filter(Boolean);
+  const since = S.since = seeTeam(), wide = barWide();
+  return h('div', { class: 'shell' }, railBar(),
+    h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') },
       h('header', { class: 'hd' },
         h('h1', { class: 'here para' }, 'All factories'),
+        S.hub ? h('span', { class: 'hd-count' }, all.length + (all.length === 1 ? ' team, ' : ' teams, ') + working + ' at work') : null,
         h('div', { style: 'flex: 1' }),
-        h('div', null, planBox(h('button', { class: 'hbtn', id: 'spend-all', type: 'button', 'aria-describedby': 'plan-panel', 'aria-label': money(homeSpend()) + ' spent today by all factories. ' + planWarn(S.hub && S.hub.plan), style: 'cursor: default' },
-          h('span', { class: 'mono', style: 'font-size: 12.5px; color: var(--ink)' }, money(homeSpend())), h('span', null, 'today'), planSign()))),
+        h('label', { class: 'sb-jump hfind', title: 'Find a team (/)' }, icon(I.find, 13, { sw: '2' }),
+          h('input', { id: 'home-find', value: S.homeQuery, oninput: (ev) => { S.homeQuery = ev.target.value; render(); }, 'aria-label': 'Find a team', 'aria-keyshortcuts': '/', placeholder: 'Find a team' })),
         appButton(),
-        h('button', { class: 'hbtn ink', id: 'new-factory', type: 'button', onclick: () => openNewFactory() }, icon(I.plus, 14, { sw: '2.4' }), 'New factory', h('span', { class: 'kbd', 'aria-hidden': 'true', style: 'border-color: var(--on-ink); color: inherit' }, 'N'))),
+        h('button', { class: 'hbtn ink', id: 'new-factory', type: 'button', title: 'New factory (N)', 'aria-keyshortcuts': 'N', onclick: () => openNewFactory() }, icon(I.plus, 14, { sw: '2.4' }), 'New factory'),
+        barButton()),
       h('main', { class: 'fbody' }, setupBanner(),
         h('div', { class: 'home' },
-          homeWaits(waiting),
           h('section', { 'aria-label': 'Factories' },
-            h('div', { class: 'home-head' }, h('h2', null, plain ? 'Factories' : title), h('span', { class: 'n' }, plain ? String(here.length) : shown.length + ' of ' + all.length),
-              plain ? null : h('button', { class: 'lnk', type: 'button', style: 'font-size: 13px', onclick: () => { S.homeFilter = 'all'; S.homeQuery = ''; render(); } }, 'Show all')),
-            h('div', { class: 'wall', 'data-wall': '' }, here,
-              plain ? h('button', { class: 'fnew', type: 'button', onclick: () => openNewFactory() }, icon(I.plus, 18), h('span', { style: 'font-size: 14px; font-weight: 500; color: var(--ink)' }, 'New factory'),
-                h('span', { style: 'text-align: center; max-width: 220px' }, 'Pick a template and the folder it works in.')) : null),
-            S.hub && shown.length === 0 && !plain ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'No factory matches.') : null),
-          hubServers().map((s) => serverSection(s, shown, groups))))),
+            homeFilters(all),
+            h('div', { class: 'wall', 'data-wall': '' }, here),
+            !S.hub || shown.length ? null : h('p', { style: 'margin: 0; color: var(--mute)' }, plain ? 'No team yet. New factory makes one.' : 'No team matches.')),
+          hubServers().map((s) => serverSection(s, shown, groups)))),
+      homeFoot(),
+      rightBar(null, since)),
     S.drag && S.drag.how === 'key' ? viewMoveHint() : null);
 }
 // Links whose factories are on the page, and links made here with a server's
@@ -3296,7 +3274,7 @@ document.addEventListener('pointerdown', () => {
 addEventListener('blur', () => { if (S.drag && S.drag.how === 'key') dragEnd(false); });
 function viewMoveHint() {
   const d = S.drag;
-  return h('div', { role: 'status', style: 'position: fixed; z-index: var(--z-hint); left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--you-edge); background: var(--pop); font-size: 13px; color: var(--ink); box-shadow: 0 8px 24px var(--shade)' },
+  return h('div', { role: 'status', style: 'position: fixed; z-index: var(--z-hint); left: 50%; bottom: 54px; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--you-edge); background: var(--pop); font-size: 13px; color: var(--ink); box-shadow: 0 8px 24px var(--shade)' },
     'Moving ' + factoryName(d.id) + (d.over ? ': Enter swaps it with ' + factoryName(d.over) : ': choose the card to swap places with, using the arrow keys') + '. Escape cancels.');
 }
 
@@ -3407,9 +3385,17 @@ function phoneButton() {
   const left = !p.problem && p.set && !p.paired;
   const col = p.problem ? 'var(--bad)' : p.paired ? 'var(--ok)' : left ? 'var(--you)' : 'var(--mute)';
   const title = p.problem || (p.paired ? 'A phone is paired' : left ? 'One step is left: pair it with your Telegram account' : 'Talk to a team\'s Lead from your phone');
-  return h('button', { class: 'sb-row', type: 'button', id: 'phone-button', onclick: openPhone, title },
-    icon(I.phone, 15, { sw: '1.8' }), h('span', null, 'Phone'),
+  return h('button', { class: 'view', type: 'button', id: 'phone-button', onclick: openPhone, title },
+    icon(I.phone, 17, { sw: '1.8' }), h('span', null, 'Phone'),
     h('span', { class: 'sb-end', style: 'color: ' + col }, h('span', { style: 'width: 6px; height: 6px; border-radius: 50%; background: ' + col }), p.problem ? 'problem' : p.paired ? 'paired' : left ? 'not paired yet' : 'not set up'));
+}
+// serversButton says how many servers are connected, and how many of them are
+// not reached.
+function serversButton() {
+  const n = hubServers().length, down = hubServers().filter((s) => s.state !== 'ok' && s.state !== 'connecting').length;
+  return h('button', { class: 'view', type: 'button', id: 'connect-server', title: n ? 'Remote servers' : 'Connect a server', onclick: openConnect },
+    icon(I.server, 17, { sw: '1.8' }), h('span', null, 'Servers'),
+    n ? h('span', { class: 'sb-end', style: down ? 'color: var(--you)' : null }, down ? down + ' not reached' : String(n)) : null);
 }
 function openPhone() { S.modal = 'phone'; S.phoneToken = ''; S.phoneErr = ''; loadPhone(); focusAfterDraw('phone-close'); }
 function closePhone() { S.modal = null; S.phoneToken = ''; focusAfterDraw('phone-button'); }
@@ -3642,25 +3628,28 @@ function teamLetters(teams) {
   }
   return signs;
 }
-// railBar is the thin bar at the left of a team's page: a square for each
-// team, a plus, the views, and at the foot the way out and Settings.
+// railBar is the thin bar at the left: a square for each team, a plus, a
+// team's views (on All factories the phone and the servers), and at the foot
+// All factories and Settings.
 function railBar() {
+  const home = S.view === 'home';
   const teams = homeAll(), signs = teamLetters(teams), waiting = (S.hub && S.hub.waiting) || [];
   const square = (t) => {
-    const on = t.id === S.fid, n = waiting.filter((w) => w.factory === t.id).length;
+    const on = !home && t.id === S.fid, n = waiting.filter((w) => w.factory === t.id).length;
     const says = [t.name, t.server ? 'on ' + t.server.name : homePath(t.project), n ? n + (n === 1 ? ' card waits' : ' cards wait') + ' on you' : 'No card waits on you'];
     return h('button', { class: 'team', type: 'button', id: 'rail-' + t.id, title: says.join('\n'), 'aria-label': says.join(', '), 'aria-current': on ? 'page' : null, onclick: () => { if (!on) openFactory(t.id, '', ''); } },
       signs[t.id], n ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null);
   };
-  const foot = (id, title, sign, word, onclick) => h('button', { class: 'view', type: 'button', id, title, onclick }, icon(sign, 17, { sw: '1.8' }), h('span', null, word));
+  const foot = (id, title, sign, word, onclick, here) => h('button', { class: 'view', type: 'button', id, title, onclick, 'aria-current': here ? 'page' : null }, icon(sign, 17, { sw: '1.8' }), h('span', null, word));
   return h('nav', { class: 'lbar', 'aria-label': 'Teams and views' },
     h('div', { class: 'lbar-teams' }, teams.map(square)),
     h('button', { class: 'team add', type: 'button', id: 'rail-new', title: 'New factory', 'aria-label': 'New factory', onclick: () => openNewFactory() }, icon(I.plus, 15, { sw: '2' })),
     h('hr'),
-    viewSwitch(),
+    home ? h('div', { class: 'lbar-views' }, phoneButton(), serversButton()) : viewSwitch(),
     h('div', { class: 'lbar-views' },
-      foot('go-home', 'All factories (G, then H)', I.grid, 'All factories', goHome),
-      foot('open-settings', 'Settings (,)', I.sliders, 'Settings', () => openSettings('agent'))));
+      foot('go-home', 'All factories (G, then H)', I.grid, 'All factories', goHome, home),
+      home ? foot('open-settings', 'Settings', I.sliders, 'Settings', askSettings)
+        : foot('open-settings', 'Settings (,)', I.sliders, 'Settings', () => openSettings('agent'))));
 }
 // jumpClear empties the Jump box; the box itself may be the one in use, which
 // a redraw leaves as it is.
@@ -3930,11 +3919,11 @@ function stripPlace() {
 // until its button slides it over.
 const AWAY = 30 * 60 * 1000, NEWS_SHOWN = 4;
 const lookedHeld = {}; // for a browser that keeps nothing
-// seeTeam notes that this team's page is on screen, or with leaving that it
+// seeTeam notes that this team's page, or All factories, is on screen, or with leaving that it
 // goes now, and gives when the owner last left it for half an hour or more
 // (0: never). A hidden tab notes nothing else.
 function seeTeam(leaving) {
-  const key = 'rigroll.looked.' + S.fid, now = Date.now();
+  const key = 'rigroll.looked.' + (S.view === 'home' ? '*' : S.fid), now = Date.now();
   let v; try { v = JSON.parse(localStorage.getItem(key)); } catch { /* private mode */ }
   v = v || lookedHeld[key] || {};
   if (document.hidden && !leaving) return v.since || 0;
@@ -3946,23 +3935,26 @@ function seeTeam(leaving) {
 }
 // Each draw looks; a page that stands still looks each minute and on coming back.
 function lookNow() {
-  if (S.view !== 'factory' || !S.fac || S.fac.error) return;
+  if (S.view === 'factory' && (!S.fac || S.fac.error)) return;
   if (document.hidden) seeTeam(true); else if (seeTeam() !== S.since) render();
 }
 setInterval(() => { if (!document.hidden) lookNow(); }, 60000);
 document.addEventListener('visibilitychange', lookNow);
 function barWide() { return innerWidth > 1180; }
-function barUp() { return !chatAlone() && (barWide() ? !pref('barShut', false) : !!S.barOver); }
+function barUp() { return (S.view === 'home' || !chatAlone()) && (barWide() ? !pref('barShut', false) : !!S.barOver); }
 function closeBar() { S.barOver = false; focusAfterDraw('bar-toggle'); }
 function toggleBar() {
   if (barWide()) setPref('barShut', barUp());
   else if (S.barOver) closeBar();
   else { S.barOver = true; focusAfterDraw('bar-close'); }
 }
+// barCards are the cards the bar shows: the open team's, or on All factories
+// every team's.
+function barCards() { return ((S.view === 'home' ? S.hub : S.fac) || {}).waiting || []; }
 // barButton ends the header: while the bar is away it says how many wait.
 function barButton() {
-  if (chatAlone()) return null;
-  const up = barUp(), n = up ? 0 : ((S.fac && S.fac.waiting) || []).length;
+  if (S.view !== 'home' && chatAlone()) return null;
+  const up = barUp(), n = up ? 0 : barCards().length;
   const label = (up ? 'Hide' : 'Show') + ' news and questions' + (n ? ', ' + n + ' waiting' : '');
   return h('button', { class: 'hbtn', id: 'bar-toggle', type: 'button', 'aria-expanded': String(up), 'aria-label': label, title: label, onclick: toggleBar },
     icon(I.side, 15, { sw: '1.8' }), n ? h('span', { class: 'mono', style: 'color: var(--you)' }, String(n)) : null);
@@ -3970,55 +3962,64 @@ function barButton() {
 // newsTitle is a task's title without its area, as in "Top bar: …": an area is
 // what titleStart in internal/factory/title.go takes for one.
 function newsTitle(t) { const s = t.replace(/^\p{Lu}[\p{L}\p{N}'-]*(?: [\p{L}\p{N}'-]+){0,3}: (?=\S)/u, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
-// newsLine is one ended task; a click opens its end in place.
+// newsLine is one ended task; a click opens its end in place. On All
+// factories it names its team, and ids repeat between teams.
 function newsLine(it) {
-  const on = !!S.newsOpen[it.id], end = (S.items[it.id] || {}).end;
+  const home = S.view === 'home', key = home ? it.factory + '/' + it.id : it.id;
+  const on = !!S.newsOpen[key], end = ((home ? S.away[key] : S.items[it.id]) || {}).end;
   const how = it.lane !== 'stopped' ? '' : it.failed ? 'failed' : 'stopped';
-  return h('div', { 'data-news': it.id, 'data-key': it.id },
-    h('button', { class: 'news', type: 'button', id: 'news-' + it.id, 'aria-expanded': String(on), title: it.title, onclick: () => { S.newsOpen[it.id] = !on; if (!on) loadItem(it.id); render(); } },
+  return h('div', { 'data-news': key, 'data-key': key },
+    h('button', { class: 'news', type: 'button', id: 'news-' + key, 'aria-expanded': String(on), title: it.title, onclick: () => { S.newsOpen[key] = !on; if (!on) { if (home) loadAway(it.factory, it.id); else loadItem(it.id); } render(); } },
       icon(I.chev, 12, { sw: '2.4' }),
-      h('span', null, newsTitle(it.title), how ? h('span', { style: 'color: var(' + (it.failed ? '--bad' : '--you') + ')' }, ' · ' + how) : null),
+      h('span', null, newsTitle(it.title), how ? h('span', { style: 'color: var(' + (it.failed ? '--bad' : '--you') + ')' }, ' · ' + how) : null, home ? h('small', null, it.factoryName) : null),
       h('time', null, scaleTime(it.endedAt))),
     on ? h('div', { class: 'nmore' },
       end ? [h('p', null, end.sentence || it.summary), end.need ? h('p', null, 'You need to: ' + end.need) : null] : h('p', null, 'Loading…'),
-      h('button', { class: 'lnk', type: 'button', id: 'news-open-' + it.id, onclick: () => openItem(it.member, it.id) }, 'Open ' + it.id)) : null);
+      h('button', { class: 'lnk', type: 'button', id: 'news-open-' + key, onclick: () => home ? openFactory(it.factory, it.member, it.id) : openItem(it.member, it.id) }, 'Open ' + it.id)) : null);
 }
 // newsPart lists what ended since the owner last looked, the newest first; when
-// nothing did, the newest few.
+// nothing did, the newest few. All factories has no Board to show the rest.
 function newsPart(since) {
-  const all = ((S.fac && S.fac.items) || []).filter((it) => it.kind === 'conversation' && !it.partOf && it.endedAt).sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt));
+  const home = S.view === 'home';
+  const ended = home ? (S.hub && S.hub.news) || [] : ((S.fac && S.fac.items) || []).filter((it) => it.kind === 'conversation' && !it.partOf && it.endedAt);
+  const all = [...ended].sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt));
   const fresh = since ? all.filter((it) => Date.parse(it.endedAt) > since) : [];
   const list = fresh.length ? (S.newsAll ? fresh : fresh.slice(0, NEWS_SHOWN)) : all.slice(0, NEWS_SHOWN);
   return h('section', { class: 'rnews', 'aria-label': 'News' },
     h('h2', { class: 'rh' }, fresh.length ? 'Since ' + scaleTime(since) : 'Last done'),
     list.length ? list.map(newsLine) : h('p', { class: 'rnone' }, 'No task has ended yet.'),
     fresh.length > NEWS_SHOWN ? h('button', { class: 'lnk', type: 'button', id: 'news-more', 'aria-expanded': String(!!S.newsAll), onclick: () => { S.newsAll = !S.newsAll; render(); } }, S.newsAll ? 'Show fewer' : (fresh.length - NEWS_SHOWN) + ' more') : null,
-    h('button', { class: 'lnk', type: 'button', id: 'news-all', onclick: () => { S.boardUnfold.done = true; setMode('board'); } }, 'All that is done'));
+    home ? null : h('button', { class: 'lnk', type: 'button', id: 'news-all', onclick: () => { S.boardUnfold.done = true; setMode('board'); } }, 'All that is done'));
 }
 // openCardOf is a waiting card as its task holds it, once that is read.
-function openCardOf(w) { return ((S.items[w.item] || {}).decisions || []).find((d) => d.id === w.decision && !d.answer && !d.withdrawn) || null; }
+function openCardOf(w, it = S.items[w.item]) { return ((it || {}).decisions || []).find((d) => d.id === w.decision && !d.answer && !d.withdrawn) || null; }
 // choiceButtons answer a card that offers stages: the first is its Yes, the
 // others are written as the owner's own answer.
-function choiceButtons(dec, at) {
-  return dec.choices.map((c, i) => h('button', { class: i ? 'gbtn' : 'gbtn ink', type: 'button', id: at + '-' + i, 'data-choice': c, onclick: () => answer(dec.id, i ? 'other' : 'yes', i ? c : '') }, c === 'end' ? 'End here' : c.charAt(0).toUpperCase() + c.slice(1)))
-    .concat(h('button', { class: 'gbtn', type: 'button', id: at + '-no', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', '') }, 'No'));
+function choiceButtons(dec, at, fid = S.fid) {
+  return dec.choices.map((c, i) => h('button', { class: i ? 'gbtn' : 'gbtn ink', type: 'button', id: at + '-' + i, 'data-choice': c, onclick: () => answer(dec.id, i ? 'other' : 'yes', i ? c : '', false, undefined, fid) }, c === 'end' ? 'End here' : c.charAt(0).toUpperCase() + c.slice(1)))
+    .concat(h('button', { class: 'gbtn', type: 'button', id: at + '-no', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', '', false, undefined, fid) }, 'No'));
 }
-// barCard is one waiting card: its question opens it on its task.
+// barCard is one waiting card: its question opens it on its task. On All
+// factories it names its team, and card ids repeat between teams.
 function barCard(w) {
-  const it = S.items[w.item], dec = openCardOf(w), at = 'ask-' + w.decision;
+  const home = S.view === 'home', fid = home ? w.factory : S.fid;
+  const it = home ? S.away[fid + '/' + w.item] : S.items[w.item], dec = openCardOf(w, it);
+  const key = home ? cardKey(w) : w.decision, at = 'ask-' + (home ? fid + '-' : '') + w.decision;
   const kind = dec && (dec.crew ? dec.crew.kind : dec.kind), choices = !!(dec && (dec.choices || []).length);
-  return h('div', { class: 'askcard open', 'data-ask': w.decision, 'data-key': w.decision },
-    h('button', { class: 'askq', type: 'button', id: at + '-q', title: 'Open the card on ' + w.item, onclick: () => showItem(w.item) },
-      h('span', { class: 'mono' }, w.item), h('b', null, dec ? dec.question : w.question)),
+  // A server's own 127.0.0.1 is not this computer's: its cards get no links here.
+  const words = home && serverOf(fid) ? (v) => v : linkify;
+  return h('div', { class: 'askcard open', 'data-ask': key, 'data-key': key },
+    h('button', { class: 'askq', type: 'button', id: at + '-q', title: 'Open the card on ' + w.item, onclick: () => home ? openFactory(fid, it && it.member, w.item) : showItem(w.item) },
+      home ? h('span', null, w.factoryName + ' · ', h('span', { class: 'mono' }, w.item)) : h('span', { class: 'mono' }, w.item), h('b', null, dec ? dec.question : w.question)),
     dec ? [
-      [['Yes', choices ? '' : dec.yes], ['No', dec.no]].filter((p) => p[1]).map(([k, v]) => h('p', null, h('b', null, k + ': '), linkify(v))),
-      mergeAsk(dec, at),
-      dec.action === 'skill.propose' ? h('button', { class: 'gbtn small', type: 'button', id: at + '-read', style: 'align-self: flex-start', onclick: () => openSkillCard(dec) }, 'Read it first') : null,
-      kind === 'plan' || kind === 'cap' ? planNumbers(dec, at) : null,
-      h('div', { class: 'askbtns' }, choices ? choiceButtons(dec, at) : cardButtons(dec, it, null, at))] : null);
+      [['Yes', choices ? '' : dec.yes], ['No', dec.no]].filter((p) => p[1]).map(([k, v]) => h('p', null, h('b', null, k + ': '), words(v))),
+      mergeAsk(dec, at, fid),
+      dec.action === 'skill.propose' ? h('button', { class: 'gbtn small', type: 'button', id: at + '-read', style: 'align-self: flex-start', onclick: () => home ? openFactory(fid, it.member, w.item) : openSkillCard(dec) }, 'Read it first') : null,
+      kind === 'plan' || kind === 'cap' ? planNumbers(dec, at, fid) : null,
+      h('div', { class: 'askbtns' }, choices ? choiceButtons(dec, at, fid) : cardButtons(dec, it, null, at, fid))] : null);
 }
 function forYou() {
-  const ws = (S.fac && S.fac.waiting) || [];
+  const ws = barCards();
   return h('section', { class: 'foryou', 'aria-label': 'For you' },
     h('h2', { class: ws.length ? 'rh you' : 'rh' }, 'For you (' + ws.length + ')'),
     ws.length ? ws.map(barCard) : h('p', { class: 'rnone' }, 'Nothing waits for you.'));
@@ -4028,7 +4029,7 @@ function rightBar(mem, since) {
   const over = !barWide();
   return h('aside', { class: over ? 'rbar over' : 'rbar', id: 'rbar', 'aria-label': 'News and questions' },
     over ? h('div', { class: 'rtop' }, closeButton(closeBar, { id: 'bar-close' })) : null,
-    S.mode === 'chat' || S.mode === 'tasks' ? teamPane(mem) : null,
+    S.view === 'factory' && (S.mode === 'chat' || S.mode === 'tasks') ? teamPane(mem) : null,
     newsPart(since),
     forYou());
 }
@@ -4817,20 +4818,21 @@ function cardWords(dec, it) {
 function cardQuestion(dec) { const m = dec.kind === 'merge' && /^Merge \S+ into (\S+?)\?$/.exec(dec.question); return m ? 'Merge into ' + m[1] + '?' : dec.question; }
 // planDraft is what the fields of a goal's plan card or cap card show: the
 // card's numbers until the owner types others.
-function planDraft(dec) {
-  const id = S.fid + ' ' + dec.id + ' ' + dec.plan.cap; // card ids repeat between teams
+function planDraft(dec, fid = S.fid) {
+  const id = fid + ' ' + dec.id + ' ' + dec.plan.cap; // card ids repeat between teams
   const all = S.plan || (S.plan = {}); // by card: the right bar shows several
   return all[id] || (all[id] = { workers: String(dec.plan.workers), cap: String(dec.plan.cap) });
 }
 // planNumbers are those fields; at keeps the ids of the right bar's apart.
-function planNumbers(dec, at) {
-  const d = planDraft(dec), pre = (at || 'plan') + '-';
+function planNumbers(dec, at, fid = S.fid) {
+  const d = planDraft(dec, fid), pre = (at || 'plan') + '-';
   const field = (key, label, o, help) => h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
     h('label', { for: pre + key, style: 'color: var(--soft)' }, label),
     numField(Object.assign({ id: pre + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)),
     help ? h('span', { style: 'color: var(--mute)' }, help) : null);
   // Another team's card carries its own numbers; this team's limit is not theirs.
-  const raise = (dec.crew || dec).kind === 'cap', limit = (!raise && !dec.crew && S.fac && S.fac.spendLimit) || 0;
+  const team = S.view === 'home' ? hubFactory(fid) : S.fac;
+  const raise = (dec.crew || dec).kind === 'cap', limit = (!raise && !dec.crew && team && team.spendLimit) || 0;
   const none = d.cap.trim() !== '' && Number(d.cap) === 0;
   return h('div', { style: 'display: flex; gap: 10px 24px; flex-wrap: wrap; font-size: 13px' },
     raise ? null : field('workers', 'Workers at once', { min: 1, max: 10, width: '56px' }),
@@ -4839,8 +4841,8 @@ function planNumbers(dec, at) {
 }
 // planSent is what a Yes sends; a field that holds no number goes as 0 workers
 // or a cap of -1, which the server refuses in plain words. A cap of 0 is none.
-function planSent(dec) {
-  const d = planDraft(dec), w = Number(d.workers), c = d.cap.trim() === '' ? -1 : Number(d.cap);
+function planSent(dec, fid = S.fid) {
+  const d = planDraft(dec, fid), w = Number(d.workers), c = d.cap.trim() === '' ? -1 : Number(d.cap);
   return { workers: Number.isInteger(w) ? w : 0, cap: Number.isFinite(c) ? c : -1 };
 }
 // cardParts are why the card is asked and what Yes and No each bring about,
@@ -4851,30 +4853,30 @@ function cardParts(dec) {
     [['Why', dec.why], ['Yes', dec.yes], ['No', dec.no]].filter((p) => p[1]).map((p) => [h('dt', { style: 'font-weight: 600' }, p[0]), h('dd', { style: 'margin: 0' }, linkify(p[1]))]));
 }
 // mergeAsk is the second question before a merge whose check failed.
-function mergeAsk(dec, at) {
-  if (S.confirmMerge !== dec.id) return null;
+function mergeAsk(dec, at, fid = S.fid) {
+  if (S.confirmMerge !== fid + ' ' + dec.id) return null;
   return h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 8px; border: 1px solid var(--bad-edge); background: var(--bad-tint)' },
     h('span', { style: 'flex: 1 1 240px; color: var(--bad); font-weight: 500' }, 'The check failed. Merge anyway?'),
-    h('button', { class: 'gbtn bad', id: at ? at + '-anyway' : null, onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true); } }, 'Merge anyway'),
+    h('button', { class: 'gbtn bad', id: at ? at + '-anyway' : null, onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true, undefined, fid); } }, 'Merge anyway'),
     h('button', { class: 'gbtn', id: at ? at + '-cancel' : null, onclick: () => { S.confirmMerge = ''; render(); } }, 'Cancel'));
 }
 // cardButtons are a card's answers, on its task's page and, with at (the start
 // of their ids), in the right bar, which gives no other: an answer in the
 // owner's words is written on the task.
-function cardButtons(dec, it, other, at) {
+function cardButtons(dec, it, other, at, fid = S.fid) {
   const [yes, no] = cardWords(dec, it), merge = dec.kind === 'merge';
   const kind = dec.crew ? dec.crew.kind : dec.kind, numbers = kind === 'plan' || kind === 'cap';
   const id = (s) => at ? at + '-' + s : null;
   return [
     h('button', { class: 'gbtn ink', id: id('yes'), 'data-answer': 'yes', onclick: () => {
-      if (kind !== 'merge' || !dec.check || dec.check.ok) return answer(dec.id, 'yes', '', false, numbers ? planSent(dec) : undefined);
-      S.confirmMerge = dec.id;
+      if (kind !== 'merge' || !dec.check || dec.check.ok) return answer(dec.id, 'yes', '', false, numbers ? planSent(dec, fid) : undefined, fid);
+      S.confirmMerge = fid + ' ' + dec.id;
       if (at) focusAfterDraw(at + '-cancel'); else render();
     } }, yes),
-    merge ? null : h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '') }, no),
-    dec.kind === 'refused' ? h('button', { class: 'gbtn', id: at ? at + '-key' : 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
+    merge ? null : h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' && S.view !== 'home' ? noReason(dec.id) : '', false, undefined, fid) }, no),
+    dec.kind === 'refused' ? h('button', { class: 'gbtn', id: at ? at + '-key' : 'card-new-key', onclick: () => { if (S.view === 'home') return openFactory(fid, it.member, it.id); if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
     other || null,
-    merge ? h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', style: at ? null : 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null];
+    merge ? h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', style: at ? null : 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '', false, undefined, fid) }, no) : null];
 }
 // decisionCard is the task's card: the question, why, Yes and No, the
 // details under them, and the answers, or how it was answered.
@@ -5620,25 +5622,28 @@ function fullAgain(at) {
 }
 // weekRow is what is left of the week's plan limit, with a mark where the
 // team pauses, and today's spend; a server's limits are not known here.
-// Pointing at it shows all the limits, a click opens Settings, Members, under Spend.
+// Pointing at it shows all the limits, a click opens Settings, Members, under
+// Spend. On All factories (f.all) it stands for all teams, and a click opens
+// no one team's Settings.
 function weekRow(f) {
   const w = f.far ? null : weekOf(S.hub && S.hub.plan), week = w && w.week, other = w && w.other;
   const leftOf = (x) => Math.max(0, 100 - Math.floor(x.l.percent));
   const high = !!week && week.l.percent >= S.hub.plan.warnAt;
   const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
-  const mark = week && pauseAt > 0 ? 'The team pauses with ' + (100 - pauseAt) + '% left' : '';
+  const mark = week && pauseAt > 0 ? (f.all ? 'The teams pause with ' : 'The team pauses with ') + (100 - pauseAt) + '% left' : '';
   const name = !w ? '' : w.several && week ? week.p.name + ' this week' : 'This week';
   const left = !w ? '' : week ? leftOf(week) + '% left' + fullAgain(week.l.resetAt) : 'not known yet';
   const short = other ? (w.several ? other.p.name + ' ' : '') + other.l.label + ' limit: ' + leftOf(other) + '% left' : '';
-  const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + ' today';
-  return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: () => openSettings('spend'),
-    'aria-label': [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ') + '. Open Settings, Members, under Spend' },
+  const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + (f.all ? ' today, all teams' : ' today');
+  const says = [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ');
+  return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: f.all ? null : () => openSettings('spend'),
+    style: f.all ? 'cursor: default' : null, 'aria-label': says + (f.all ? '' : '. Open Settings, Members, under Spend') },
     w ? h('span', null, name) : null,
     week ? h('span', { class: 'wk-bar', 'aria-hidden': 'true', title: mark }, h('i', { style: 'width: ' + leftOf(week) + '%' + (high ? '; background: var(--you)' : '') }),
       pauseAt > 0 ? h('u', { style: 'left: ' + (100 - pauseAt) + '%' }) : null) : null,
     w ? h('span', { style: high ? 'color: var(--you)' : null }, left) : null,
     short ? h('span', { style: 'color: var(--you)' }, short) : null,
-    h('span', { class: 'spent mono', style: f.spendLimit > 0 && f.spend >= f.spendLimit * 0.8 ? 'color: var(--you)' : null }, spent)), true);
+    h('span', { class: 'spent mono', style: f.spendLimit > 0 && f.spend >= f.spendLimit * 0.8 ? 'color: var(--you)' : null }, spent)));
 }
 // footPlace keeps the bar above the notices where the page flows: both stick
 // to the bottom there. A redraw takes the style away, so draw calls this.
@@ -8474,6 +8479,7 @@ function draw() {
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
     S.modal === 'keys' ? viewKeys() : null,
+    S.modal === 'settings-of' && S.view === 'home' ? viewSettingsOf() : null,
     S.modal === 'pause' ? viewPause() : null,
     notices ? behind(notices) : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
@@ -8481,7 +8487,6 @@ function draw() {
   keepChosen(() => keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); }));
   fitBoxes();
   evenHeads();
-  planPlace();
   footPlace();
   stripPlace();
   anAfter();
