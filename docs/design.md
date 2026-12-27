@@ -2047,14 +2047,15 @@ address (`?view=`), so a reload and the browser's Back keep it.
   what a card asks for (*merge*, *question*, *reply*), the ring of the copy at
   work, or the place in line; its tooltip has the rest. `Enter` opens the first
   found. The words stay after the window closes, so the Board keeps to them and
-  the header's button shows them beside a cross. `Esc` clears them, then closes.
+  a cross stands beside the header's button. `Esc` clears them, then closes.
   With the box empty the window holds *Show older* (T-99); with words it offers
   to search the older tasks too.
 - **Header** (`headBar`): the team's name with its folder or server, which
   opens the switcher, then where you are; on a task's page *Board* leads back.
-  At 1400 px and less a place of one word (*Board*, *Analytics*) is left to the
-  left bar, the team's name and the Board's count give way, and the search button
-  shows no words (on the Board the count says them), so the header keeps one row.
+  A place of one word (*Board*, *Analytics*) is left to the left bar, the team's
+  name and the Board's count give way, and the search button shows no words (on
+  the Board the count says them), so the header keeps one row from 1000 px up,
+  with the right bar open or away.
   At the right come the signs, only when they have something to say, then the
   search button, *New task* on the Board, Auto and the button of rig-roll itself
   (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while

@@ -251,7 +251,7 @@ The page is made for a computer's screen. It fills the window, and each part scr
 | Part | Width | Holds |
 |---|---|---|
 | Left bar | 68px | a square for each team, a plus for a new factory, Chat, Board and Analytics, and at the foot All factories and Settings |
-| Header | 48px high | the team's name and folder or server, where you are (at 1400px and less not repeated when the left bar says it), then the signs, Jump to a task, New task on the Board, Auto, Rebuild and the button that folds the right bar |
+| Header | 48px high | the team's name and folder or server, where you are (not repeated when the left bar says it), then the signs, Jump to a task, New task on the Board, Auto, Rebuild and the button that folds the right bar |
 | Bar | under the view, 8 by 16px inside | what is under way and next, the box, what is left of the week's limit and today's spend |
 | Column | 720px, centred | the open task, or a chat |
 | Right bar | 312px | the news since you last looked, the cards that wait on you and, in Chat and Tasks, every member and what it does, what the chosen member did, today's figures |

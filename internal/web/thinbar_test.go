@@ -89,13 +89,13 @@ func TestJumpToATaskKeepsItsWordsForTheBoard(t *testing.T) {
 show({ mode: 'board', jump: '', modal: null }, { older: 3 });
 click($('jump-open')); paint(); say(S.modal, $('older-btn').textContent);
 const type = (words) => { $('jump').value = words; fire('input', $('jump')); paint(); };
-type('door'); click($('jump-close')); paint(); say('closed', S.modal, S.jump, $('jump-open').textContent);
+type('door'); click($('jump-close')); paint(); say('closed', S.modal, S.jump, $('jump-open').getAttribute('title'));
 click($('jump-reset')); paint(); say('reset', '[' + S.jump + ']', !!$('jump-reset'));
 press('/'); paint(); type('door');
 press('Escape', $('jump')); paint(); say('esc', S.modal, '[' + S.jump + ']');
 press('Escape', $('jump')); paint(); say('esc', String(S.modal));
 `, `jump Show older · 3
-closed  door door
+closed  door Jump to a task, now “door” (/)
 reset [] false
 esc jump []
 esc null`)

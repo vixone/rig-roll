@@ -124,11 +124,22 @@ async (page, { url, team, long, width, part }) => {
       await show(view, go(home + '?m=lead&open=' + id), '#item-title');
     }
     await show('Board', go(home + '?view=board'), '#board .blane');
-    // The words searched for are the longest the header holds: in a window
-    // of 1400px and less it still keeps one row.
-    await show('Board with a long search', run(() => { S.jump = 'words that no task of this team holds anywhere'; render(); }), '#jump-reset');
-    const hd = await page.evaluate(() => document.querySelector('.hd').getBoundingClientRect().height);
-    if (width <= 1400 && hd > 80) missing.push('Board with a long search: the header is ' + Math.round(hd) + ' px high, more than one row');
+    // The Board's header is one row in every window from 1000px up, with the
+    // right bar open (above 1475px) or away, searching or not. One part tries
+    // the widths, so the others do not repeat it.
+    const oneRow = async (words, at) => {
+      await page.evaluate((w) => { S.jump = w; render(); }, words);
+      await settle();
+      const hd = await page.evaluate(() => Math.round(document.querySelector('.hd').getBoundingClientRect().height));
+      if (hd > 80) missing.push('Board searched "' + words + '" at ' + at + ': the header is ' + hd + ' px high, more than one row');
+    };
+    const long = 'words that no task of this team holds anywhere';
+    for (const w of width === 1000 ? [1000, 1126, 1401, 1440, 1476, 1512, 1728, 1920] : [width]) {
+      await page.setViewportSize({ width: w, height: 850 });
+      for (const words of ['', 'page', long]) await oneRow(words, w);
+    }
+    await page.setViewportSize({ width, height: 850 });
+    await show('Board with a long search', run((w) => { S.jump = w; render(); }, long), '#jump-reset');
     await shut();
     await show('Board with its folded lanes open', async () => {
       const folded = page.locator('#board .bfold');
