@@ -142,23 +142,23 @@ console.log([null, 'on', 'fixed', 'noroom', 'held', 'off'].map((s) => s ? s + '=
 // All factories and Settings.
 func TestTheHeaderAndTheSidebarsOrder(t *testing.T) {
 	src := pageScript(t)
-	for name, order := range map[string][]string{
-		"headBar": {"'aria-label': 'Where you are'", "h('div', { style: 'flex: 1' })", "lateSign(f),", "id: 'scale-sign'", "id: 'held-line'", "id: 'auto-toggle'", "id: 'spend-open'", "appButton()"},
-		"sideBar": {"id: 'fac-switch'", "ownerSign(f),", "jumpBox(),", "viewSwitch()", "sideTasks(),", "id: 'go-home'", "id: 'open-settings'"},
-	} {
-		body, at := fn(t, src, name), -1
-		if strings.Contains(body, "location.host") {
-			t.Errorf("%s shows the page's address", name)
-		}
-		for _, w := range order {
-			i := strings.Index(body, w)
-			if i < 0 {
-				t.Fatalf("%s lacks %q", name, w)
-			}
-			if i < at {
-				t.Errorf("%s: %q is out of order", name, w)
-			}
-			at = i
-		}
+	js := treeJS + fn(t, src, "headBar") + fn(t, src, "sideBar") + `
+const mark = (id) => () => h('i', { id }), none = () => null;
+const lateSign = mark('late-sign'), appButton = mark('app-button'), ownerSign = mark('owner-sign'), jumpBox = mark('jump'), viewSwitch = mark('views'), sideTasks = mark('tasks');
+const pauseSign = none, busySign = none, spendBar = none, planSign = none, logo = none, goHome = none;
+const scaleShown = () => true, signStyle = () => '', SIGN = '', planBox = (x) => x, planWarn = () => '', money = () => '', homePath = (p) => p;
+const S = { hub: {} }, location = { host: 'THE-ADDRESS' };
+const f = { name: 'Team', project: '/p', heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '' } };
+const order = (v) => all(v, (n) => n.props.id || n.props['aria-label'] === 'Where you are' || n.props.style === 'flex: 1').map((n) => n.props.id || n.props['aria-label'] || 'space').join(' ');
+const head = headBar(f, [['Team']]), side = sideBar(f);
+console.log(order(head));
+console.log(order(side));
+console.log(JSON.stringify([head, side]).includes('THE-ADDRESS'));
+`
+	want := "Where you are space late-sign scale-sign held-line auto-toggle spend-open app-button\n" +
+		"fac-switch owner-sign side-open jump views tasks go-home open-settings\n" +
+		"false"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }

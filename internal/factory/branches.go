@@ -49,7 +49,7 @@ func (b CardBranch) line() string {
 	}
 	ended := b.Ended
 	if ended != "" {
-		ended = capital(strings.TrimPrefix(ended, b.Task+" ")) + ". "
+		ended = CapitalFirst(strings.TrimPrefix(ended, b.Task+" ")) + ". "
 	}
 	return strings.TrimSpace(s) + ": " + n + ". " + ended + "Branch " + b.Name
 }

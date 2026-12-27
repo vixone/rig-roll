@@ -28,12 +28,10 @@ for (const fac of [{ members: [solo] }, { members: two }, { members: [solo], rep
 // member (T-288).
 func TestTheExtensionsLineOfATeamOfOneSpeaksOfNoMember(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "theLead") + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "rowCard") + fn(t, src, "toolsButton") + fn(t, src, "setSwitch") + fn(t, src, "ownRow") + `
-const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity) });
+	js := treeJS + fn(t, src, "theLead") + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "rowCard") + fn(t, src, "toolsButton") + fn(t, src, "setSwitch") + fn(t, src, "ownRow") + `
 const solo = { displayName: 'Solo' };
 let S;
-const I = {}, TOOLS = [], SET_HELP = '', memberLook = () => ({ color: 'red' }), icon = () => null;
-const text = (n) => (typeof n === 'string' ? n : !n ? '' : n.kids.map(text).join(' '));
+const TOOLS = [], SET_HELP = '', memberLook = () => ({ color: 'red' });
 for (const members of [[solo], [solo, { displayName: 'Builder' }]]) {
   S = { toolView: 'names', fac: { members } };
   const out = text(setTools({ name: 'solo', displayName: 'Solo', toolsOff: [], tools: [], own: [{ id: 'x', name: 'x', from: 'x', on: false }] }));

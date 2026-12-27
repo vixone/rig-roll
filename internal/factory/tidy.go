@@ -1355,7 +1355,7 @@ func (f *Factory) sweep(only string) ([]TidyLine, error) {
 		}
 		if r.keep() == "" {
 			lines = append(lines, f.tidied(r.TidyEntry, r.do()))
-			moved = moved || r.Group == "archive"
+			moved = moved || r.Group == GroupArchive
 		}
 		f.mu.Unlock()
 	}
@@ -1384,7 +1384,7 @@ func (f *Factory) tidied(e TidyEntry, err error) TidyLine {
 		l.Result, l.Failed = "failed: "+oneLine(err.Error()), true
 		f.tidyFailed[e.What] = oneLine(err.Error())
 	} else {
-		if e.Group == "archive" {
+		if e.Group == GroupArchive {
 			l.Result = "moved"
 		}
 		delete(f.tidyFailed, e.What)

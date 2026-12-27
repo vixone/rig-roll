@@ -643,7 +643,7 @@ func (h *Hub) source(req CreateRequest) (string, error) {
 	if req.SpecDir != "" {
 		return CheckDir(req.SpecDir)
 	}
-	id := cmp.Or(req.Template, "starter")
+	id := cmp.Or(req.Template, DefaultTemplate)
 	if dir := h.TemplateDir(id); dir != "" {
 		return dir, nil
 	}

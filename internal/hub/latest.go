@@ -213,7 +213,7 @@ func (h *Hub) previewDef(req CreateRequest, project string) (*ofs.Factory, error
 		}
 	}
 	if req.SpecDir == "" {
-		if dir := h.TemplateDir(cmp.Or(req.Template, "starter")); dir != "" {
+		if dir := h.TemplateDir(cmp.Or(req.Template, DefaultTemplate)); dir != "" {
 			return ofs.Load(dir)
 		}
 		return nil, errors.New("There is no such template.")

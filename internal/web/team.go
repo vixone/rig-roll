@@ -32,12 +32,13 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	// member is the copy that calls (builder-2); notes, tools and the
 	// Lead's rights belong to its role (builder).
 	copyName, member := member, f.RoleOf(member)
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
-		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+		fail(w, http.StatusBadRequest, errUnread)
 		return
 	}
-	if tool := r.PathValue("tool"); f.IsAside(copyName) && !factory.AsideMay(tool) {
+	tool := r.PathValue("tool")
+	if f.IsAside(copyName) && !factory.AsideMay(tool) {
 		if tool == "tools" { // its short list must not replace the Lead's
 			reply(w, 200, map[string]any{"result": "ok"})
 			return
@@ -45,15 +46,15 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, errors.New("The Lead's second session only sizes tasks: it may not use "+tool+"."))
 		return
 	}
-	if tool := r.PathValue("tool"); groupTool(tool) && !ownSeatRemove(tool, raw) {
+	if groupTool(tool) && !ownSeatRemove(tool, raw) {
 		out, err := s.leadAct(f, copyName, tool, raw)
 		answer(w, http.StatusConflict, map[string]any{"result": out}, err)
 		return
 	}
-	if r.PathValue("tool") == "goal_change" { // its add is a list, unlike task_edit's
+	if tool == "goal_change" { // its add is a list, unlike task_edit's
 		var c factory.GoalChange
 		if err := json.Unmarshal(raw, &c); err != nil {
-			fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+			fail(w, http.StatusBadRequest, errUnread)
 			return
 		}
 		out, err := f.GoalChange(member, c)
@@ -101,12 +102,12 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
-			fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+			fail(w, http.StatusBadRequest, errUnread)
 			return
 		}
 	}
 	var out any
-	switch r.PathValue("tool") {
+	switch tool {
 	case "guard":
 		out = f.Guard(copyName, in.Tool, in.Path, in.Command)
 	case "hold":
@@ -189,16 +190,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		}
 	case "scale_role":
 		var n *int
-		var auto string
-		if json.Unmarshal(in.Count, &auto) == nil && strings.EqualFold(strings.TrimSpace(auto), "auto") {
-			n = nil
-		} else {
-			var v int
-			if err = json.Unmarshal(in.Count, &v); err != nil {
-				err = errors.New("count is a whole number of copies, or \"auto\".")
-				break
-			}
-			n = &v
+		if n, err = countOf(in.Count); err != nil {
+			break
 		}
 		out, err = f.ScaleRole(copyName, in.Role, n, in.Why)
 	case "seat_remove":
@@ -225,7 +218,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 func (s *Server) upload(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, factory.MaxUpload+1))
 	if err != nil || len(data) > factory.MaxUpload {
-		fail(w, http.StatusRequestEntityTooLarge, errors.New("The file is larger than 20 MB."))
+		fail(w, http.StatusRequestEntityTooLarge, factory.ErrUploadTooLarge)
 		return
 	}
 	path, err := f.Upload(r.URL.Query().Get("name"), data)

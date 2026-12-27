@@ -47,7 +47,7 @@ func teamLanes(def *ofs.Factory, git bool) []teamLane {
 			id += "-stage"
 		}
 		taken[strings.ToLower(id)] = true
-		l := teamLane{ID: id, Name: capital(id), Kind: KindWork, Stage: s.Name, Worker: s.Worker}
+		l := teamLane{ID: id, Name: CapitalFirst(id), Kind: KindWork, Stage: s.Name, Worker: s.Worker}
 		if w := def.Workers[s.Worker]; w != nil {
 			l.Role = w.Role
 		}

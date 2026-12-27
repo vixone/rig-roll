@@ -190,7 +190,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		if c.atStage() {
 			// Found before the review or another stage: the one that was
 			// due now sees the whole task with the merge in it.
-			it.tell(fmt.Sprintf("%s resolved the clash with %s in %s and committed the merge. %s goes on as planned.", who, target, strings.Join(files, ", "), capital(c.nextStep())))
+			it.tell(fmt.Sprintf("%s resolved the clash with %s in %s and committed the merge. %s goes on as planned.", who, target, strings.Join(files, ", "), CapitalFirst(c.nextStep())))
 			this, then := "review", "Judge the task with that merge in it."
 			if c.When == "stage" {
 				this, then = "stage", "Work with that merge in it."

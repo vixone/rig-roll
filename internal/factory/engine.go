@@ -222,7 +222,7 @@ func stageDone(stage string) string {
 	if stage == "" {
 		return "The stage is done."
 	}
-	return capital(stage) + " is done."
+	return CapitalFirst(stage) + " is done."
 }
 
 func waitingToStart(s string) bool {

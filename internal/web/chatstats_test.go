@@ -3,7 +3,6 @@ package web
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -82,16 +81,10 @@ type pageStats struct {
 	}
 }
 
-// pageDur writes seconds as dur() in page.html does.
-func pageDur(seconds float64) string {
-	s := int(math.Round(seconds))
-	switch {
-	case s < 60:
-		return fmt.Sprintf("%ds", s)
-	case s < 3600:
-		return fmt.Sprintf("%dm %ds", s/60, s%60)
-	}
-	return fmt.Sprintf("%dh %dm", s/3600, s%3600/60)
+// pageDur writes seconds with the page's own dur().
+func pageDur(t *testing.T, seconds float64) string {
+	t.Helper()
+	return node(t, fn(t, pageScript(t), "dur")+fmt.Sprintf("console.log(dur(%v));", seconds))
 }
 
 // /stats on the phone says what the Analytics page shows, starts no turn of
@@ -102,10 +95,7 @@ func TestStatsOnThePhoneAreTheAnalyticsPagesFigures(t *testing.T) {
 	alpha := e.createSwept(t, "Alpha") // seedWeek writes sessions of tasks that are not there
 	e.create("Beta")
 	seedWeek(t, e, alpha)
-	e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken})
-	_, st, _ := e.api("POST", "/api/chat/code", nil)
-	e.tg.Say(standin.From{Text: "/start " + st.Code})
-	e.until("the pairing", func() bool { return len(e.tg.Sent()) == 1 })
+	e.pair()
 	say := func(text string) string {
 		n := len(e.tg.Sent())
 		e.tg.Say(standin.From{Text: text})
@@ -145,7 +135,7 @@ func TestStatsOnThePhoneAreTheAnalyticsPagesFigures(t *testing.T) {
 			t.Fatalf("%s:\n%q\n%q", c.period, got, want)
 		}
 		full := fmt.Sprintf("Alpha, %s\n\nMerged: %d\nSpent: $%.2f\nRequest to merge: %s (median)\nSent back by the review's verdict: %d\nSent back for a clash with merged work: %d\n\nSpend by member:",
-			c.head, p.Flow.Merged, p.Spend, pageDur(p.Flow.ToMerge), back["verdict"], back["clash"])
+			c.head, p.Flow.Merged, p.Spend, pageDur(t, p.Flow.ToMerge), back["verdict"], back["clash"])
 		sort.SliceStable(p.Seats, func(i, j int) bool { return p.Seats[i].Spend > p.Seats[j].Spend })
 		for _, s := range p.Seats {
 			if s.Spend > 0 {

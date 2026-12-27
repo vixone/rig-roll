@@ -14,12 +14,7 @@ func TestPicturesFromThePhoneReachTheLeadAsImages(t *testing.T) {
 	e := withPhone(t)
 	promptLog := pitest.Use(t)
 	id := e.create("Alpha")
-	if code, _, msg := e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken}); code != 200 {
-		t.Fatalf("token: %d %q", code, msg)
-	}
-	_, st, _ := e.api("POST", "/api/chat/code", nil)
-	e.tg.Say(standin.From{Text: "/start " + st.Code})
-	e.until("the pairing", func() bool { return len(e.tg.Sent()) == 1 })
+	e.pair()
 
 	one, two := []byte("\x89PNG\r\n\x1a\nfirst"), []byte("\xff\xd8\xffsecond")
 	e.tg.Say(standin.From{Kind: "photo", File: two, Text: "both of these", Album: "a"})

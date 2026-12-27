@@ -247,17 +247,17 @@ func (f *Factory) askOwnerOn(it *Item, what string, late bool) {
 	case LaneMerging:
 		yes = "Yes tries the merge again."
 	}
-	why := capital(what) + ". Two repairs did not help."
+	why := CapitalFirst(what) + ". Two repairs did not help."
 	switch {
 	case it.Lane == LaneBlocked:
 		gone := f.needsGone(it)
 		q = fmt.Sprintf("%s waits for %s, which is gone. Start it anyway?", id, gone)
 		yes = "Yes starts it without waiting for " + strings.Join(it.Needs, ", ") + "."
-		why = capital(what) + "."
+		why = CapitalFirst(what) + "."
 	case late:
 		q = fmt.Sprintf("%s did not answer %s's %s twice. Go on (ask again)?", f.named("The Lead"), id, strings.TrimPrefix(what, f.named("the Lead did not answer the ")))
 		yes = "Yes asks again at " + at + "."
-		why = capital(what) + " twice. Continue, or move it by hand."
+		why = CapitalFirst(what) + " twice. Continue, or move it by hand."
 	case f.isActive(id):
 		f.letGo(it)
 	}

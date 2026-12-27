@@ -41,7 +41,7 @@ func TestThePageInstallsAndRemovesAPackage(t *testing.T) {
 	if c := install(); c != 200 {
 		t.Fatalf("install: %d", c)
 	}
-	waitFor(t, func() bool { return state() == "failed" })
+	wait(t, "the install to fail", func() bool { return state() == "failed" })
 	if r := offeredRow(e.f(), "builder", "web"); !strings.Contains(r.Text, "The install failed: Error: no network.") {
 		t.Fatalf("the row: %+v", r)
 	}
@@ -49,7 +49,7 @@ func TestThePageInstallsAndRemovesAPackage(t *testing.T) {
 	if c := install(); c != 200 {
 		t.Fatalf("try again: %d", c)
 	}
-	waitFor(t, func() bool { return state() == "installed" })
+	wait(t, "the install", func() bool { return state() == "installed" })
 	if resp, b := e.do("DELETE", "/api/offered/web", e.origin(), nil, nil); resp.StatusCode != 200 {
 		t.Fatalf("remove: %d %s", resp.StatusCode, b)
 	}
@@ -93,14 +93,14 @@ func TestTheLeadAsksForAnInstall(t *testing.T) {
 		t.Fatalf("installed before the Yes: %q", state("web"))
 	}
 	answer(card, "yes")
-	waitFor(t, func() bool { return state("web") == "installed" })
+	wait(t, "the install on Yes", func() bool { return state("web") == "installed" })
 	e.activity("On your Yes, the Lead installed Web search (pi-web-access 0.49.0)")
 	e.refused("extra_install", map[string]any{"extra": "web", "reason": "x"}, "installed already")
 
 	// The Starter team has no member with design, so look at the store.
 	card, item := ask("design")
 	answer(card, "no")
-	waitFor(t, func() bool {
+	wait(t, "the No on the card", func() bool {
 		it, ok := e.f().Item(item)
 		return ok && strings.Contains(it.Decisions[0].Result, "said No")
 	})

@@ -26,11 +26,6 @@ func (a *action) refused(f *factory.Factory) error {
 	return nil
 }
 
-// atOnce says whether a needs no card just now.
-func (a *action) atOnce(f *factory.Factory) bool {
-	return a.makesTeams && f.OwnerTurn()
-}
-
 func teamRows() []*action {
 	const say, ask = "make new teams", "A new team reaches past this one. No card comes when your own message asks for one."
 	name := func(c *actCtx) string {
@@ -76,7 +71,7 @@ func newTeamCard(c *actCtx) ([]string, string, error) {
 	keep := map[string]string{"action": a.Action, "reason": c.reason()}
 	facts := []string{}
 	for _, f := range []struct{ key, label, value string }{
-		{"name", "Name", *a.Name}, {"template", "Template", firstOf(a.Template, "starter")}, {"folder", "Folder", a.Folder},
+		{"name", "Name", *a.Name}, {"template", "Template", firstOf(a.Template, hub.DefaultTemplate)}, {"folder", "Folder", a.Folder},
 		{"git", "Git address", git}, {"branch", "Branch", a.Branch}, {"prompt", "What this team hands it", a.Prompt},
 	} {
 		if v := strings.TrimSpace(f.value); v != "" {

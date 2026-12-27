@@ -10,7 +10,7 @@ import (
 
 // The decisions log over the members' tools: the Lead adds with log_add,
 // every member searches with log_search, and a member who is not the Lead
-// is refused an add in plain words. The page has no route to it.
+// is refused an add in plain words.
 func TestTheDecisionsLogOverHTTP(t *testing.T) {
 	e := &leadEnv{env: start(t)}
 	e.id = e.create("Log")
@@ -27,10 +27,5 @@ func TestTheDecisionsLogOverHTTP(t *testing.T) {
 	}
 	if c, b := e.call("builder", "log_search", map[string]any{"words": "scaling"}); c != 200 || !strings.Contains(b, "E-2 [finding]") || strings.Contains(b, "E-1 ") {
 		t.Fatalf("builder search: %d %s", c, b)
-	}
-	for _, p := range []string{"/log", "/results"} {
-		if resp, _ := e.do("GET", "/api/f/"+e.id+p, e.origin(), nil, nil); resp.StatusCode != http.StatusNotFound {
-			t.Errorf("GET %s is still answered: %d", p, resp.StatusCode)
-		}
 	}
 }

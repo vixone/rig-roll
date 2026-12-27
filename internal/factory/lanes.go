@@ -51,7 +51,7 @@ func LaneName(l string) string {
 	if n := laneNames[l]; n != "" {
 		return n
 	}
-	return capital(l)
+	return CapitalFirst(l)
 }
 
 // laneWork stands for any work lane in the table of moves.
@@ -1064,7 +1064,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		r.Step = "merge"
 		it.Summary = "Moved to the merge by " + by + "."
 	case LaneOwner:
-		card := f.handCard(it, "hand", fmt.Sprintf("%s moved %s to you. Go on at %s?", capital(by), it.ID, where(r)),
+		card := f.handCard(it, "hand", fmt.Sprintf("%s moved %s to you. Go on at %s?", CapitalFirst(by), it.ID, where(r)),
 			[]string{"Yes goes on at " + where(r) + ".", noStops, "Other: your words go to the team with the run."}, "")
 		card.Routed = by == "you" // the owner's own move stays his
 	case LaneStopped:
@@ -1085,14 +1085,6 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		r.Notes = append(r.Notes, note)
 		it.Summary = fmt.Sprintf("Moved to %s by %s.", f.laneName(to), by)
 	}
-}
-
-func capital(s string) string {
-	if s == "" {
-		return s
-	}
-	r := []rune(s)
-	return strings.ToUpper(string(r[:1])) + string(r[1:])
 }
 
 func dropName(list []string, s string) []string {
