@@ -311,6 +311,15 @@ button.sb-grp:hover{color:var(--ink)}
 .foot.pad{padding:12px 16px}
 .tick{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .tick>input{flex:0 0 auto;margin:3px 0 0}
+/* A narrow window; !important where the rule replaces an inline style. */
+@media (max-width: 560px){
+.swgrid{grid-template-columns:minmax(0,1fr) !important}
+/* A member card: the name, then the status on a line of its own. */
+.swgrid .swm>:first-child{flex-wrap:wrap}.swgrid .swm>:first-child>.ellip{white-space:normal}.swgrid .swst{order:1;flex-basis:100% !important}.swgrid .swm .kbd{margin-left:auto}.swgrid .swm>:last-child{flex-wrap:wrap}
+.keyrow{flex-wrap:wrap;row-gap:4px !important}.keyrow>:first-child{flex-basis:100% !important}
+.field.auto{min-width:0}
+.nf-from .an-seg{display:flex}.nf-from .an-seg button{flex:1 1 auto;justify-content:center;padding:0 6px}
+}
 .steps{border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .steps>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--mute)}.steps>summary:hover{color:var(--ink)}
 .steps>div{display:flex;flex-direction:column;gap:6px;padding:0 8px 8px}
@@ -5274,7 +5283,7 @@ function folderLine() {
   const field = 'field short mono path';
   const enter = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (nf.mode === 'form') launch(); } };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-    h('div', null, anSeg('What the team starts from', [['folder', 'Project folder'], ['git', 'Git address']], nf.from, nfFrom)),
+    h('div', { class: 'nf-from' }, anSeg('What the team starts from', [['folder', 'Project folder'], ['git', 'Git address']], nf.from, nfFrom)),
     git ? gitLines(field, enter) : [
       h('label', { for: 'nf-folder', class: 'sr' }, 'Project folder'),
       h('div', { style: 'display: flex; gap: 8px' },
@@ -5537,18 +5546,18 @@ function viewSwitcher() {
           closeButton(() => { S.switcher = false; render(); })),
         // Why every seat is idle, beside the seats.
         swf.busy ? h('p', { class: 'para soft wrap', id: 'sw-busy', style: 'line-height: 1.45' }, teamLine(swf)) : null,
-        h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px' },
+        h('div', { class: 'swgrid', style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px' },
           (swf.members || []).map((m) => {
             const l = memberLook(m), list = items ? items.filter((it) => !it.partOf && it.member === m.name) : null;
             return h('button', { class: 'swm', type: 'button', 'aria-current': swf.id === S.fid && m.name === S.m ? 'true' : null, onclick: () => swPick(swf, m) },
               h('span', { style: 'display: flex; align-items: center; gap: 9px; width: 100%' }, seatRing(m, '', 24, m.status !== 'working'),
                 h('span', { class: 'ellip', style: 'min-width: 0; font-weight: 600' }, m.displayName),
-                h('span', { class: 'ellip', style: 'flex: 1; min-width: 0; font-size: 12px; color: ' + (m.status === 'working' ? 'var(--ok)' : 'var(--mute)') }, m.statusText),
+                h('span', { class: 'ellip swst', style: 'flex: 1; min-width: 0; font-size: 12px; color: ' + (m.status === 'working' ? 'var(--ok)' : 'var(--mute)') }, m.statusText),
                 h('span', { class: 'kbd' }, String(m.key))),
               h('span', { style: 'display: flex; flex-direction: column; gap: 5px; flex: 1; width: 100%' },
                 h('span', { class: 'quiet' }, l.list + (list ? ' · ' + list.length : '')),
                 (list === null ? [{ t: 'Open the factory to see its lists' }] : list.length ? list.slice(0, 3).map((x) => ({ t: x.id + '  ' + x.title })) : [{ t: 'Nothing here yet' }]).map((x) =>
-                  h('span', { class: 'ellip', style: 'font-size: 13px; color: var(--soft); max-width: 100%' }, x.t))),
+                  h('span', { class: list ? 'ellip' : null, style: 'font-size: 13px; color: var(--soft); max-width: 100%' }, x.t))),
               h('span', { class: 'mono', style: 'display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 11px; color: var(--mute)' },
                 h('span', null, shortModel(m.model)), h('span', null, money(m.cost) + ' in all')));
           })))));
@@ -5679,7 +5688,7 @@ function setPicker(o) {
       style: 'display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (open ? 'var(--edge2)' : 'var(--edge)') + '; background: var(--bg); text-align: left' },
       dot(cur[2]), h('span', { class: 'ellip' + mono, style: 'flex: 1; ' + face }, cur[1]), icon(I.down, 12, { sw: '2.2' })),
     open ? h('div', { class: 'set-pick-list', role: 'listbox', 'aria-label': o.label, onkeydown: pickKey,
-      style: 'position: absolute; z-index: var(--z-ask); top: calc(100% + 4px); ' + (o.right ? 'right' : 'left') + ': 0; min-width: 100%; max-height: 264px; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 9px; border: 1px solid var(--edge2); background: var(--btn); box-shadow: 0 10px 28px var(--shade)' },
+      style: 'position: absolute; z-index: var(--z-ask); top: calc(100% + 4px); ' + (o.right ? 'right' : 'left') + ': 0; min-width: 100%; max-height: 264px; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 9px; border: 1px solid var(--edge2); background: var(--pop); box-shadow: 0 10px 28px var(--shade)' },
       o.options.map((x) => h('button', { type: 'button', class: 'hv', role: 'option', tabindex: '-1', 'aria-selected': String(x[0] === o.value), onclick: () => pick(x[0]),
         style: 'display: flex; align-items: center; gap: 8px; flex: none; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: ' + (x[0] === o.value ? 'var(--lit)' : 'transparent') + '; text-align: left; white-space: nowrap; color: ' + (x[0] === o.value ? 'var(--ink)' : 'var(--soft)') },
         dot(x[2]), h('span', { class: mono.trim() || null, style: 'flex: 1; ' + face }, x[1]),
@@ -7749,7 +7758,7 @@ function setKeys() {
     h('button', { class: 'gbtn small', id, type: 'button', onclick: act }, label),
     h('span', { class: 'quiet', style: 'flex: 1 1 220px' }, note));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-    h('div', { id: 'app-version', style: 'display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card)' },
+    h('div', { id: 'app-version', class: 'keyrow', style: 'display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card)' },
       h('span', { style: 'flex: 0 0 110px' }, 'rig-roll version'),
       h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, S.app ? S.app.version || 'unknown' : '…')),
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card)' },
@@ -7787,7 +7796,7 @@ function keyRows() {
     ['Esc', 'Close whatever is open'],
   ];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card)' },
-    rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid var(--line)' },
+    rows.map((r) => h('div', { class: 'keyrow', style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid var(--line)' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'kbd', style: 'font-size: 12px; padding: 2px 8px' }, r[0])),
       h('span', { style: 'flex: 1; min-width: 0' }, r[1]))));
 }
