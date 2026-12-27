@@ -164,6 +164,32 @@ async (page, { url, team, long, width, part }) => {
     await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
     await show('Chat in full screen', run(() => { setAlone(true); render(); }), '.shell.alone .chat-id');
     await page.evaluate(() => setAlone(false));
+    // The folded bar is a strip of seats, with more copies than it has room for;
+    // then the bar open. Above 1475px the bar folds, else it slides over.
+    const wide = width > 1475, fold = (shut) => page.evaluate((shut) => { setPref('barShut', shut); render(); }, shut);
+    for (const [view, address, see] of [['Chat', home + '?m=builder&view=chat', '.chat-id'], ['A task', home + '?m=lead&open=' + ids.waiting, '#item-title']]) {
+      await go(address)();
+      await page.locator(see).waitFor();
+      await settle();
+      await show(view + ' with the strip', async () => {
+        if (wide) await fold(true);
+        await page.evaluate(() => {
+          const b = S.fac.members.find((m) => m.name === 'builder');
+          b.copies = [...Array(20).keys()].map((i) => ({ ...(b.copies || [])[0], name: 'builder-' + (i + 1), displayName: 'Builder-' + (i + 1) }));
+          S.copySel.builder = 'builder-20'; render();
+        });
+      }, '.strip-list [data-seat="builder-20"]');
+      const out = await page.evaluate(() => {
+        const list = document.querySelector('.strip-list'), ring = list && (list.querySelector('[aria-pressed="true"]') || list.firstElementChild);
+        if (!ring) return 'no rings';
+        if (list.scrollHeight <= list.clientHeight) return 'the rings do not scroll';
+        const a = list.getBoundingClientRect(), b = ring.getBoundingClientRect();
+        return ring.getAttribute('aria-pressed') === 'true' && (b.top < a.top - 1 || b.bottom > a.bottom + 1) ? 'the open chat’s ring is out of sight' : '';
+      });
+      if (out) missing.push(view + ' with the strip: ' + out);
+      await show(view + ' with the bar open', () => wide ? fold(false) : page.locator('#bar-toggle').click(), '#rbar .tm-list');
+      await page.evaluate(() => { S.barOver = false; render(); });
+    }
     await show('Analytics, the team', go(home + '?view=analytics'), '.an-tbl');
     await show('Analytics, spend as a table', () => page.locator('.an-two').getByRole('button', { name: 'Table' }).click(), '.an-two section:first-child .an-tbl');
     await show('Analytics, one seat', go(home + '?view=analytics&seat=builder'), '#an-main');
