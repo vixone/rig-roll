@@ -24,6 +24,8 @@ type Edit struct {
 type TaskEdit struct {
 	Title, Text, Add string
 	Needs            *[]string
+	// NoMerge sets or removes the mark "not for merging" (nomerge.go).
+	NoMerge *bool
 	// Criteria replaces what counts as done for a started task, with Reason
 	// (criteria.go). It goes with no other field.
 	Criteria []string
@@ -37,7 +39,7 @@ func (f *Factory) EditTaskWith(member, id string, e TaskEdit) (string, error) {
 		return "", errors.New("Only the Lead can edit tasks.")
 	}
 	if e.Criteria != nil {
-		if e.Title != "" || e.Text != "" || e.Add != "" || e.Needs != nil {
+		if e.Title != "" || e.Text != "" || e.Add != "" || e.Needs != nil || e.NoMerge != nil {
 			return "", errors.New("Change the criteria on their own: send id, criteria and reason only.")
 		}
 		return f.editCriteria(id, e.Criteria, e.Reason)
@@ -70,6 +72,9 @@ func renamed(title, piece string) bool {
 // refused whole. The branch name is made from the title only when the task
 // starts, so an edited title also names the branch; nothing else to change.
 func (f *Factory) editTask(who, id string, e TaskEdit) (string, error) {
+	if e.NoMerge != nil {
+		return f.editMarked(who, id, e)
+	}
 	id = taskID(id)
 	title, add := strings.TrimSpace(e.Title), strings.TrimSpace(e.Add)
 	textSent := e.Text != ""
