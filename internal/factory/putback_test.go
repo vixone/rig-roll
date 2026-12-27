@@ -105,7 +105,7 @@ func TestARemovedSeatComesBackAsItWas(t *testing.T) {
 				t.Fatalf("removed %+v", rs)
 			}
 
-			out, err := f.PutBackSeat("owner", "helper", "")
+			out, err := f.PutBackSeat("helper", "it is needed")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -144,7 +144,7 @@ func TestARemovedSeatComesBackAsItWas(t *testing.T) {
 			f.mu.Unlock()
 			said := false
 			for _, e := range last {
-				said = said || e.Role == "helper" && e.Text == "You put Handy back."
+				said = said || e.Role == "helper" && e.Text == "The Lead put Handy back: it is needed."
 			}
 			if !said {
 				t.Fatalf("scaling log %+v", last)
@@ -179,7 +179,7 @@ func TestPutBackLeavesTheOtherSeatItsNotes(t *testing.T) {
 	if len(joined) != 2 {
 		t.Fatalf("notes %+v", joined)
 	}
-	if _, err := f.PutBackSeat("owner", "builder2", ""); err != nil {
+	if _, err := f.PutBackSeat("builder2", "it is needed"); err != nil {
 		t.Fatal(err)
 	}
 	if ns := f.Notes("builder2"); len(ns) != 1 || ns[0].Text != "Run go vet too." {
@@ -212,7 +212,7 @@ func TestAnOlderRemovalCanBePutBack(t *testing.T) {
 	if rs := f.RemovedSeats(); len(rs) != 1 || rs[0].At == "" || rs[0].DisplayName != "Builder2" {
 		t.Fatalf("removed %+v", rs)
 	}
-	if _, err := f.PutBackSeat("owner", "builder2", ""); err != nil {
+	if _, err := f.PutBackSeat("builder2", "it is needed"); err != nil {
 		t.Fatal(err)
 	}
 	if f.Member("builder2") == nil {
@@ -258,7 +258,7 @@ func TestASeatWithOldNamedLogsComesBack(t *testing.T) {
 	if chatHas(f, "helper", "Heron it is.") != 0 {
 		t.Fatal("a removed seat's chat shows")
 	}
-	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err != nil {
 		t.Fatal(err)
 	}
 	for name, text := range want {
@@ -288,7 +288,7 @@ func TestASeatPutBackCanBeRemovedAgain(t *testing.T) {
 	foldCard(t, f)
 	for i := 0; i < 2; i++ {
 		removeSeat(t, f, "builder2")
-		if _, err := f.PutBackSeat("owner", "builder2", ""); err != nil {
+		if _, err := f.PutBackSeat("builder2", "it is needed"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -299,7 +299,7 @@ func TestASeatPutBackCanBeRemovedAgain(t *testing.T) {
 
 func TestPutBackIsRefused(t *testing.T) {
 	dir, f, _ := helperTeam(t)
-	if _, err := f.PutBackSeat("owner", "helper", ""); err == nil || err.Error() != "This team has no removed seat to put back." {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err == nil || err.Error() != "This team has no removed seat to put back." {
 		t.Fatalf("nothing removed: %v", err)
 	}
 	removeSeat(t, f, "helper")
@@ -307,7 +307,7 @@ func TestPutBackIsRefused(t *testing.T) {
 	refused := func(folder, want string) {
 		t.Helper()
 		before := seatFiles(t, dir)
-		_, err := f.PutBackSeat("owner", folder, "")
+		_, err := f.PutBackSeat(folder, "it is needed")
 		if err == nil || err.Error() != want {
 			t.Fatalf("got  %v\nwant %s", err, want)
 		}
@@ -351,7 +351,7 @@ func TestPutBackIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := seatFiles(t, dir)
-	if _, err := f.PutBackSeat("owner", "helper", ""); err == nil || !strings.Contains(err.Error(), "has a seat called helper already") {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err == nil || !strings.Contains(err.Error(), "has a seat called helper already") {
 		t.Fatalf("%v", err)
 	}
 	if !reflect.DeepEqual(seatFiles(t, dir), before) {
@@ -375,7 +375,7 @@ func TestAFailedPutBackMovesEverythingBack(t *testing.T) {
 			}
 			return os.Rename(from, to)
 		}
-		_, err := f.PutBackSeat("owner", "helper", "")
+		_, err := f.PutBackSeat("helper", "it is needed")
 		return err
 	}
 	same := func(what string, err error, want string) {
@@ -448,17 +448,17 @@ func TestTwoRemovalsUnderOneName(t *testing.T) {
 	if !reflect.DeepEqual(folders, map[string]string{"helper": "helper Handy", "helper~2": "helper Helper"}) {
 		t.Fatalf("removed %v", folders)
 	}
-	if _, err := f.PutBackSeat("owner", "helper~2", ""); err != nil {
+	if _, err := f.PutBackSeat("helper~2", "it is needed"); err != nil {
 		t.Fatal(err)
 	}
 	if r := roleInfo(t, f, "helper"); r.DisplayName != "Helper" || len(f.Notes("helper")) != 0 {
 		t.Fatalf("the wrong one came back: %+v", r)
 	}
-	if _, err := f.PutBackSeat("owner", "helper", ""); err == nil {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err == nil {
 		t.Fatal("both are back under one name")
 	}
 	removeSeat(t, f, "helper")
-	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err != nil {
 		t.Fatal(err)
 	}
 	if r := roleInfo(t, f, "helper"); r.DisplayName != "Handy" || len(f.Notes("helper")) != 1 {
@@ -487,7 +487,7 @@ func TestALateEventDuringAPutBackIsKept(t *testing.T) {
 		}
 		return err
 	}
-	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err != nil {
 		t.Fatal(err)
 	}
 	<-done
@@ -507,7 +507,7 @@ func TestAnUndonePutBackSendsLateEventsToTheRetiredFolder(t *testing.T) {
 	if err := os.WriteFile(yaml, []byte("not a factory"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.PutBackSeat("owner", "helper", ""); err == nil {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err == nil {
 		t.Fatal("a put back with a broken factory.yaml went through")
 	}
 	if err := os.WriteFile(yaml, []byte(good), 0o644); err != nil {
@@ -530,7 +530,7 @@ func TestASeatComesBackWithItsRules(t *testing.T) {
 	}
 	putOldNotes(t, f, "helper")
 	removeSeat(t, f, "helper")
-	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err != nil {
 		t.Fatal(err)
 	}
 	if got := rulesOf(f, "helper"); got != "- Ask first.\n"+oldRules || noteIDs(f.Notes("helper")) != "N-2 N-3" {

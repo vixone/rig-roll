@@ -398,7 +398,7 @@ func init() {
 				if c.target() == "" {
 					return "", errors.New("Name the removed seat (member): its folder, as team_read lists it under removed.")
 				}
-				return c.f.PutBackSeat("lead", c.target(), c.reason())
+				return c.f.PutBackSeat(c.target(), c.reason())
 			},
 			did:  func(c *actCtx) string { return "put " + c.f.MemberName(factory.RetiredName(c.target())) + " back" },
 			Undo: "Remove this seat in Settings, Members"},

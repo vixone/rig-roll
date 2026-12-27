@@ -242,10 +242,10 @@ func moveSeat(files []seatFile) (undo func() error, err error) {
 }
 
 // PutBackSeat puts a removed seat back in the team as it was, under its
-// folder in .rig-roll/retired/. by is "owner" or "lead"; the Lead says why,
-// and its line in the team's activity comes from the table of actions.
-func (f *Factory) PutBackSeat(by, folder, why string) (string, error) {
-	if by == "lead" && strings.TrimSpace(why) == "" {
+// folder in .rig-roll/retired/. Only the Lead asks for it: it says why, and
+// its line in the team's activity comes from the table of actions.
+func (f *Factory) PutBackSeat(folder, why string) (string, error) {
+	if strings.TrimSpace(why) == "" {
 		return "", errors.New("Say why, in a few plain words (reason); the owner reads it.")
 	}
 	seatMoves.Lock()
@@ -299,21 +299,14 @@ func (f *Factory) PutBackSeat(by, folder, why string) (string, error) {
 		os.Remove(filepath.Join(dir, p))
 	}
 
-	text := "You put " + s.DisplayName + " back."
-	if by == "lead" {
-		text = fmt.Sprintf("The Lead put %s back: %s", s.DisplayName, strings.TrimSuffix(strings.TrimSpace(why), ".")+".")
-	}
+	text := fmt.Sprintf("The Lead put %s back: %s", s.DisplayName, strings.TrimSuffix(strings.TrimSpace(why), ".")+".")
 	f.mu.Lock()
 	if f.st.Folds[s.Name] == "" {
 		f.st.Folds[s.Name] = "removed" // the fold card does not ask about it again
 	}
 	f.scaleLogLine(s.Name, text)
 	f.saveState()
-	lead := f.def.Foreman
 	f.mu.Unlock()
-	if by != "lead" {
-		f.emit(Event{Kind: "note", Member: lead, Text: text})
-	}
 	f.wakeScale()
 	f.changed()
 	return s.DisplayName + " is back in the team as it was. No stage of the blueprint names it, so it gets work only when someone writes to it.", nil
