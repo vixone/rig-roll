@@ -50,13 +50,13 @@ func slowBuild(t *testing.T, ms int, more ...pitest.Rule) {
 	pitest.Use(t, append(more, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: ms, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})...)
 }
 
-// otherMerge waits until one of two tasks has its merge card and the other
+// otherMerge waits until one of T-1 and T-2 has its merge card and the other
 // waits for it, and returns them in that order.
-func otherMerge(t *testing.T, f *Factory, a, b string) (string, string) {
+func otherMerge(t *testing.T, f *Factory) (string, string) {
 	t.Helper()
 	first, second := "", ""
 	waitFor(t, "one merge card and one task waiting for it", func() bool {
-		for _, p := range [][2]string{{a, b}, {b, a}} {
+		for _, p := range [][2]string{{"T-1", "T-2"}, {"T-2", "T-1"}} {
 			d := pending(item(t, f, p[0]))
 			if d != nil && d.Kind == "merge" && item(t, f, p[1]).Summary == "Waiting for the merge of "+p[0]+" first." {
 				first, second = p[0], p[1]
@@ -88,7 +88,7 @@ func TestTwoBuildersBuildTwoTasksAtOnce(t *testing.T) {
 		t.Fatalf("pill %q", s.Pill)
 	}
 	build.Open()
-	first, second := otherMerge(t, f, "T-1", "T-2")
+	first, second := otherMerge(t, f)
 	// Each copy worked its task in the task's own folder, in the role's
 	// session for that task.
 	for who, task := range busy {
@@ -163,7 +163,7 @@ func TestATaskWaitsForABusyReviewerAndSaysSo(t *testing.T) {
 	review.Next()
 	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer-1"] == waiting })
 	review.Open()
-	otherMerge(t, f, "T-1", "T-2")
+	otherMerge(t, f)
 	// The stage log says how long the review waited for the Reviewer.
 	log := item(t, f, waiting).Run.Log
 	if len(log) != 2 || log[1].Stage != "review" || log[1].Waited < 1 || log[0].Waited != 0 {
@@ -304,7 +304,7 @@ func TestATryAgainStaysWithTheTasksBuilder(t *testing.T) {
 	f.Say("lead", "Make beta", "")
 	waitFor(t, "a second builder on T-2", func() bool { return f.BusyWith()["builder-2"] == "T-2" })
 	build.Open()
-	otherMerge(t, f, "T-1", "T-2")
+	otherMerge(t, f)
 	if n := sentWith(t, log, `# T-2: Make beta\n\nStage \"build\"`); n != 2 {
 		t.Fatalf("T-2's brief was sent %d times, want 2", n)
 	}

@@ -64,7 +64,7 @@ func TestAMarkedPieceDoesNotWaitForTheCheckThatRuns(t *testing.T) {
 	if got := ran(file); !slices.Equal(got, []string{"p1.txt", all, all}) {
 		t.Errorf("check runs: %q", got)
 	}
-	r.merges(1)
+	r.merges()
 }
 
 // The check that passed no longer fits the branch: the piece goes back to

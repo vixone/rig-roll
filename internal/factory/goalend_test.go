@@ -57,12 +57,20 @@ type goalRig struct {
 // The rules of the fake Pi come before the split turn's.
 func startGoal(t *testing.T, blueprint, check string, rules []pitest.Rule, pieces ...Piece) *goalRig {
 	t.Helper()
+	return plannedGoal(t, blueprint, check, rules, 0, PlanAnswer{}, pieces...)
+}
+
+// plannedGoal is startGoal with the plan card's numbers, and a cost on the
+// split turn.
+func plannedGoal(t *testing.T, blueprint, check string, rules []pitest.Rule, splitCost float64, plan PlanAnswer, pieces ...Piece) *goalRig {
+	t.Helper()
 	workers := []string{"builder:implement:1:10"}
 	if blueprint == goalsReviewed {
 		workers = append(workers, "reviewer:review")
 	}
 	dir := project(t, blueprint, workers...)
 	sg, split := splitGate(t)
+	split.Cost = splitCost
 	r := &goalRig{t: t, dir: dir, rules: append(rules, split)}
 	r.log = pitest.Use(t, r.rules...)
 	r.open()
@@ -72,7 +80,7 @@ func startGoal(t *testing.T, blueprint, check string, rules []pitest.Rule, piece
 		}
 	}
 	d := planned(t, r.f, sg, pieces...)
-	if err := r.f.AnswerWith(d.ID, "yes", "", false); err != nil {
+	if err := r.f.AnswerWith(d.ID, "yes", "", false, plan); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the pieces", func() bool { return len(pieceTasks(t, r.f, "T-1")) == len(pieces) })
@@ -403,7 +411,7 @@ func TestWhatTheReviewFindsBecomesPiecesForTwoRounds(t *testing.T) {
 	}, parts(1, "")...)
 	r := startGoal(t, goalsReviewed, "true", rules, pc(1))
 	for round := 1; round <= goalRounds+1; round++ {
-		waitFor(t, "the Lead's judging turn", func() bool { return len(r.fixesAfter(t)) == round-1 && r.reporting() })
+		waitFor(t, "the Lead's judging turn", func() bool { return len(pieceTasks(t, r.f, "T-1")) == round && r.reporting() })
 		p := pc(1)
 		p.Key, p.Title, p.What = fmt.Sprintf("more%d", round), fmt.Sprintf("Thicken it %d", round), "Thicken it."
 		if _, err := r.f.GoalSplit("lead", "", []Piece{p}); err != nil {
@@ -507,7 +515,7 @@ func TestYesOnAClashedGoalIsOneMoreTry(t *testing.T) {
 // A piece that waited its turn to merge runs no check once it is stopped.
 func TestAStoppedPieceThatWaitedRunsNoCheck(t *testing.T) {
 	g := pitest.NewGate(t)
-	count, check := noting(t, "while [ ! -f '"+g.File+"' ]; do sleep 0.05; done")
+	count, check := noting(t, heldBy(g.File))
 	r := startGoal(t, goalsBlueprint, check, append([]pitest.Rule{reportRule}, parts(2, "")...), pc(1), pc(2))
 	waitFor(t, "one checks, one waits", func() bool {
 		p := pieceTasks(t, r.f, "T-1")
@@ -525,7 +533,7 @@ func TestAStoppedPieceThatWaitedRunsNoCheck(t *testing.T) {
 
 func TestAGoalPastTheSpendLimitAsksBeforeItsEnd(t *testing.T) {
 	g := pitest.NewGate(t)
-	count, check := noting(t, "while [ ! -f '"+g.File+"' ]; do sleep 0.05; done")
+	count, check := noting(t, heldBy(g.File))
 	r := startGoal(t, goalsBlueprint, check, append([]pitest.Rule{reportRule}, parts(1, "")...), pc(1))
 	waitFor(t, "the piece's check", func() bool { return runs(count) == 1 })
 	r.f.mu.Lock()
@@ -550,11 +558,6 @@ func (r *goalRig) reporting() bool {
 		}
 	}
 	return false
-}
-
-// fixesAfter are the pieces added after the plan's one.
-func (r *goalRig) fixesAfter(t *testing.T) []*Item {
-	return pieceTasks(t, r.f, "T-1")[1:]
 }
 
 func TestAYesAfterTheOwnersBranchMovedChecksAgain(t *testing.T) {

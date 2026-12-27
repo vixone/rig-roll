@@ -84,10 +84,10 @@ func TestOnlyTheLeadCarriesTheLeadsTools(t *testing.T) {
 		t.Errorf("a member that is not the Lead got %s", got)
 	}
 	got := strings.Split(extRunAs(t, true, "", list), "\n")
-	if len(got) != 2 || got[0] != strings.Join(append(append([]string{}, TeamToolNames...), LeadToolNames...), ",") && !sameNames(got[0], append(append([]string{}, TeamToolNames...), LeadToolNames...)) {
+	if len(got) != 2 || !sameSet(strings.Split(got[0], ","), append(append([]string{}, TeamToolNames...), LeadToolNames...)) {
 		t.Errorf("the Lead got %s", got)
 	}
-	if !sameNames(got[len(got)-1], LeadToolNames) {
+	if !sameSet(strings.Split(got[len(got)-1], ","), LeadToolNames) {
 		t.Errorf("marked Lead only: %s\nLeadToolNames:    %s", got[len(got)-1], strings.Join(LeadToolNames, ","))
 	}
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
@@ -96,20 +96,6 @@ func TestOnlyTheLeadCarriesTheLeadsTools(t *testing.T) {
 	if el, eb := strings.Join(f.memberEnv(f.member("lead")), " "), strings.Join(f.memberEnv(f.member("builder")), " "); !strings.Contains(el, "RIGROLL_LEAD=1") || strings.Contains(eb, "RIGROLL_LEAD") {
 		t.Errorf("env: lead %q builder %q", el, eb)
 	}
-}
-
-// sameNames says whether a comma list holds exactly these names.
-func sameNames(list string, names []string) bool {
-	got := strings.Split(list, ",")
-	if len(got) != len(names) {
-		return false
-	}
-	for _, n := range names {
-		if !contains(got, n) {
-			return false
-		}
-	}
-	return true
 }
 
 // run_checks runs only go vet and go test, with a package inside the folder.

@@ -159,7 +159,6 @@ func TestMergeCardWarnsWhenTheBranchWasRewritten(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "the branch", func() bool { _, ok := f.Item("S-1"); return ok })
 	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	if strings.Contains(strings.Join(pending(item(t, f, "T-1")).Evidence, "\n"), "rewrote") {
 		t.Fatal("a warning on a branch nobody rewrote")

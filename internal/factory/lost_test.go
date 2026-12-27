@@ -74,7 +74,7 @@ func TestAFailedCommitStopsTheCheck(t *testing.T) {
 	if err := f.Continue("T-1"); err != nil {
 		t.Fatal(err)
 	}
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 
 	// A second check, asked for on the open card, says it on the card.
 	_, unlock = cannotCommit(t, workDir(f, "T-1"))
@@ -103,7 +103,7 @@ func TestAFailedCommitStopsAMergeTogether(t *testing.T) {
 			for _, id := range []string{"T-2", "T-3", "T-4"} {
 				if id != bad {
 					others = append(others, id)
-					mergeCard(t, f, id)
+					cardShown(t, f, id, "merge")
 				}
 			}
 			sharedGroup(t, f, others...)
@@ -180,7 +180,7 @@ func TestACheckFileThatCannotBeWrittenIsTold(t *testing.T) {
 		t.Fatal(err)
 	}
 	build.Open()
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 	if it := item(t, f, "T-1"); !hasBlock(it, "could not write "+path+": ") {
 		t.Fatalf("nothing about check.txt: %+v", it.Blocks)
 	}
@@ -220,7 +220,7 @@ func TestADamagedNotesFileIsNotWrittenOver(t *testing.T) {
 	f := open(t, dir)
 	// The team opens and the member works.
 	f.Say("lead", "Make thing", "")
-	mergeCard(t, f, "T-1")
+	cardShown(t, f, "T-1", "merge")
 
 	named := func(what string, err error) {
 		t.Helper()

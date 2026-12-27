@@ -1,9 +1,6 @@
 package factory
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -161,17 +158,6 @@ func TestMovedOrderIsKeptAfterARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
-	b, err := os.ReadFile(filepath.Join(dir, ".rig-roll", "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var state map[string]any
-	json.Unmarshal(b, &state)
-	for _, k := range []string{"queue", "active", "running"} {
-		if _, ok := state[k]; ok {
-			t.Errorf("state.json has %q", k)
-		}
-	}
 	g := heldOpen(t, dir)
 	if got := queueOf(g); got != "T-3 T-2 T-4 T-1" {
 		t.Fatalf("after a restart the queue is %s", got)

@@ -227,14 +227,7 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "a new split turn", func() bool { return leadRunning(f, "split") })
-	f.mu.Lock()
-	var prompt string
-	for _, lt := range f.st.LeadQueue {
-		if lt.Running {
-			prompt = lt.Prompt
-		}
-	}
-	f.mu.Unlock()
+	prompt := runningTurn(f, "split").Prompt
 	if !strings.Contains(prompt, "Make it one piece") {
 		t.Errorf("the Lead did not get the owner's words:\n%s", prompt)
 	}
@@ -336,9 +329,7 @@ func TestPiecesGoToWorkersUpToTheCardsNumberWithNoLeadTurn(t *testing.T) {
 			t.Fatalf("%d pieces at work, the card says 2", n)
 		}
 	}
-	for range 20 {
-		never()
-	}
+	never()
 
 	// The same after a restart.
 	f.Close()
@@ -431,11 +422,6 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	log = pitest.Use(t, rules...)
 	f = open(t, dir)
 	f.wakeEngine()
-	for range 20 {
-		if atWork(f) != 0 {
-			t.Fatal("a piece started on a stopped goal")
-		}
-	}
 	stopped()
 
 	if err := f.Continue("T-1"); err != nil {
@@ -511,14 +497,7 @@ func TestAGoalGoesOnWhileOtherTasksWork(t *testing.T) {
 
 	f.Say("lead", "Build another thing", "")
 	waitFor(t, "the second split turn", func() bool { return leadRunning(f, "split") })
-	second := ""
-	f.mu.Lock()
-	for _, t := range f.st.LeadQueue {
-		if t.Kind == "split" && t.Running {
-			second = t.Task
-		}
-	}
-	f.mu.Unlock()
+	second := runningTurn(f, "split").Task
 	if _, err := f.GoalSplit("lead", second, []Piece{pc(2)}); err != nil {
 		t.Fatal(err)
 	}

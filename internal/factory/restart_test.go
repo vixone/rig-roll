@@ -56,7 +56,7 @@ func TestAMergeWaitEndsWithTheMerge(t *testing.T) {
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
-	first, second := otherMerge(t, f, "T-1", "T-2")
+	first, second := otherMerge(t, f)
 	stale := mergeWait(first)
 
 	gate, check := gateCheck(t)

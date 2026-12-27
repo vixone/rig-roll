@@ -199,8 +199,7 @@ func TestALinkedProjectFolderIsReadOnly(t *testing.T) {
 			}
 			// It is still refused after a restart.
 			f.Close()
-			f, _ = Open(Options{ID: "test", Name: "Test", Project: dir})
-			t.Cleanup(f.Close)
+			f = open(t, dir)
 			m := f.Member("builder")
 			m.mu.Lock()
 			m.dir = wt

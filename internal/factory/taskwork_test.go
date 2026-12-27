@@ -291,7 +291,7 @@ func TestAMemberResumesItsSessionInTheTasksFolder(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
-	d1 := cardShown(t, f, "T-1", "merge")
+	cardShown(t, f, "T-1", "merge")
 	f.Say("lead", "Make beta", "")
 	// Merge cards come one at a time: T-2 waits for T-1's.
 	waitFor(t, "T-2 waits for the merge of T-1", func() bool { return item(t, f, "T-2").Summary == "Waiting for the merge of T-1 first." })
@@ -300,7 +300,6 @@ func TestAMemberResumesItsSessionInTheTasksFolder(t *testing.T) {
 	}
 	// T-1 is stopped, and its folder goes. (A task in Done is final, so
 	// the owner's words start only a stopped one again, T-100.)
-	_ = d1
 	if err := f.SetItemState("T-1", "done"); err != nil {
 		t.Fatal(err)
 	}

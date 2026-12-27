@@ -87,7 +87,6 @@ func TestAutoModeNeverAnswersTheSpendCard(t *testing.T) {
 	if _, err := f.CardAnswer("lead", d.ID, "yes", ""); err == nil {
 		t.Fatal("the Lead answered the spend card")
 	}
-	f.Close()
 }
 
 func TestAutoModeAnswersTheVisitLimitTwiceThenAsks(t *testing.T) {
@@ -109,7 +108,6 @@ func TestAutoModeAnswersTheVisitLimitTwiceThenAsks(t *testing.T) {
 	if n != AutoLimit {
 		t.Fatalf("%d auto answers, want %d", n, AutoLimit)
 	}
-	f.Close()
 }
 
 func TestAutoModeIsSaved(t *testing.T) {
@@ -125,7 +123,6 @@ func TestAutoModeIsSaved(t *testing.T) {
 	if !f.Summary().Auto {
 		t.Fatal("auto mode was not kept")
 	}
-	f.Close()
 }
 
 // On main, auto mode still asks before merging: the owner's Yes is needed
