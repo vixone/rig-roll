@@ -84,6 +84,7 @@ show({ view: 'home', hub: { factories: [{ id: 'a', name: 'A', project: '/a', sta
 say($('card-a').textContent.includes('<b>2 wait</b>'), !q('#card-a b'));
 open({ leadWait: 'Waits for the <Lead>' });
 say(q('.lead-wait').textContent);
+S.modal = 'jump'; S.jump = 'door'; paint();
 say(q('[data-item="T-1"]').getAttribute('title').includes('Waits for the <Lead>'));
 `, `true true
 Waits for the <Lead>
