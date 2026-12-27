@@ -20,8 +20,8 @@ import (
 // long, and answers go on, steer or stop. The look itself does not reach the
 // member; only a steer does.
 
-// LongWatch is what a task's looks go by, kept in state.json.
-type LongWatch struct {
+// longWatch is what a task's looks go by, kept in state.json.
+type longWatch struct {
 	// Stage and Visit (the stages worked before it) name the stretch Worked
 	// counts; Worked and Next are seconds of work.
 	Stage  string  `json:"stage"`
@@ -34,8 +34,8 @@ type LongWatch struct {
 	Looks []string `json:"looks,omitempty"`
 }
 
-// LongLook is what a turn of kind long was asked about.
-type LongLook struct {
+// longLook is what a turn of kind long was asked about.
+type longLook struct {
 	Why     string `json:"why"`
 	Stage   string `json:"stage"`
 	Visit   int    `json:"visit"`
@@ -106,17 +106,17 @@ func (f *Factory) longWorker(it *Item) *Member {
 
 // longOf is a task's watch, its time new for a new stretch of work. Call
 // with f.mu held.
-func (f *Factory) longOf(it *Item) *LongWatch {
+func (f *Factory) longOf(it *Item) *longWatch {
 	w := f.st.Long[it.ID]
 	if w == nil {
-		w = &LongWatch{}
+		w = &longWatch{}
 		if f.st.Long == nil {
-			f.st.Long = map[string]*LongWatch{}
+			f.st.Long = map[string]*longWatch{}
 		}
 		f.st.Long[it.ID] = w
 	}
 	if r := it.Run; w.Stage != r.Stage || w.Visit != len(r.Log) {
-		w.Stage, w.Visit, w.Worked, w.Next = r.Stage, len(r.Log), 0, longLimits.Stage.Seconds()
+		w.Stage, w.Visit, w.Worked, w.Next = r.Stage, len(r.Log), 0, longLimits.stage.Seconds()
 	}
 	return w
 }
@@ -157,13 +157,13 @@ func (f *Factory) watchLong() {
 		w := f.longOf(it)
 		w.Worked += dt.Seconds()
 		save = save || dt > 0
-		open := slices.ContainsFunc(f.st.LeadQueue, func(t *LeadTurn) bool { return t.Kind == "long" && t.Task == id })
+		open := slices.ContainsFunc(f.st.LeadQueue, func(t *leadTurn) bool { return t.Kind == "long" && t.Task == id })
 		var why []string
 		m.mu.Lock()
 		for i := range m.calls {
 			c := &m.calls[i]
 			c.counted += dt
-			if c.counted < longLimits.Command || c.told {
+			if c.counted < longLimits.command || c.told {
 				continue
 			}
 			if open {
@@ -179,14 +179,14 @@ func (f *Factory) watchLong() {
 		if w.Worked >= w.Next {
 			why = append(why, fmt.Sprintf("the %s stage has been worked on for %s", w.Stage, minutes(seconds(w.Worked))))
 		}
-		if n := f.returns(it); !w.Returned && n >= longLimits.Returns {
+		if n := f.returns(it); !w.Returned && n >= longLimits.returns {
 			why = append(why, fmt.Sprintf("it has been sent back %d times", n))
 		}
 		if len(why) == 0 {
 			continue
 		}
-		f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Task: id, Kind: "long", At: now(),
-			Long: &LongLook{Why: strings.Join(why, "; "), Stage: w.Stage, Visit: w.Visit}})
+		f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Task: id, Kind: "long", At: now(),
+			Long: &longLook{Why: strings.Join(why, "; "), Stage: w.Stage, Visit: w.Visit}})
 		save, asked = true, append(asked, id)
 	}
 	if save {
@@ -206,7 +206,7 @@ func seconds(n float64) time.Duration { return time.Duration(n * float64(time.Se
 
 // longStill says whether a task is still in the stretch a look is about.
 // Call with f.mu held.
-func longStill(it *Item, l *LongLook) bool {
+func longStill(it *Item, l *longLook) bool {
 	if it == nil || it.Run == nil || l == nil {
 		return false
 	}
@@ -216,20 +216,20 @@ func longStill(it *Item, l *LongLook) bool {
 
 // longTake says whether a look is still due as the Lead takes it, and counts
 // what it shows as looked at. Call with f.mu held.
-func (f *Factory) longTake(t *LeadTurn) bool {
+func (f *Factory) longTake(t *leadTurn) bool {
 	it := f.items[t.Task]
 	if !longStill(it, t.Long) {
 		return false
 	}
 	w := f.longOf(it)
 	t.Long.Minutes = int(seconds(w.Worked) / time.Minute)
-	w.Next = w.Worked + longLimits.Again.Seconds()
-	w.Returned = w.Returned || f.returns(it) >= longLimits.Returns
+	w.Next = w.Worked + longLimits.again.Seconds()
+	w.Returned = w.Returned || f.returns(it) >= longLimits.returns
 	if m := f.holder(it.ID); m != nil {
 		m.mu.Lock()
 		for i := range m.calls {
 			c := &m.calls[i]
-			c.told = c.told || c.counted >= longLimits.Command
+			c.told = c.told || c.counted >= longLimits.command
 		}
 		m.mu.Unlock()
 	}
@@ -238,7 +238,7 @@ func (f *Factory) longTake(t *LeadTurn) bool {
 
 // longText is the Lead's turn: what it needs to judge without reading
 // session files. It takes f.mu itself, and runs git without it.
-func (f *Factory) longText(id string, l *LongLook) string {
+func (f *Factory) longText(id string, l *longLook) string {
 	f.loadArchive() // for the usual time
 	f.mu.Lock()
 	it := f.items[id]
@@ -322,7 +322,7 @@ func (f *Factory) longText(id string, l *LongLook) string {
 		"LOOK: go on 45\n  (look again after that many more minutes of work, %d to %d; without a number, %d)\n"+
 		"LOOK: steer: <words for %s; everything from here to the end of your reply is given to it>\n"+
 		"LOOK: stop: <why, in words the owner reads>\n",
-		who, int(longLimits.Least/time.Minute), int(longLimits.Most/time.Minute), int(longLimits.Again/time.Minute), who)
+		who, int(longLimits.least/time.Minute), int(longLimits.most/time.Minute), int(longLimits.again/time.Minute), who)
 	return b.String()
 }
 
@@ -378,7 +378,7 @@ func parseLook(reply string) (do string, after time.Duration, words string) {
 			return "", 0, ""
 		}
 		if n, err := strconv.Atoi(m[1]); err == nil {
-			after = min(max(time.Duration(min(n, 10000))*time.Minute, longLimits.Least), longLimits.Most)
+			after = min(max(time.Duration(min(n, 10000))*time.Minute, longLimits.least), longLimits.most)
 		}
 		return do, after, ""
 	}
@@ -418,7 +418,7 @@ func (f *Factory) ownerLoc() *time.Location {
 // longEnded carries out the Lead's answer. No answer, or one in no readable
 // form, counts as go on. Call with f.mu held, the turn out of the queue; what
 // it gives back runs without it.
-func (f *Factory) longEnded(t *LeadTurn, res leadResult) func() {
+func (f *Factory) longEnded(t *leadTurn, res leadResult) func() {
 	it, l := f.items[t.Task], t.Long
 	if it == nil || it.Run == nil || l == nil {
 		return func() {}
@@ -455,7 +455,7 @@ func (f *Factory) longEnded(t *LeadTurn, res leadResult) func() {
 		return func() { f.steerLook(id, l, start, words) }
 	default:
 		if after == 0 {
-			after = longLimits.Again
+			after = longLimits.again
 		}
 		w := f.longOf(it)
 		w.Next = w.Worked + after.Seconds()
@@ -470,7 +470,7 @@ func (f *Factory) longEnded(t *LeadTurn, res leadResult) func() {
 
 // steerLook gives the Lead's words to the member at work, or keeps them for
 // its next brief when no turn takes them.
-func (f *Factory) steerLook(id string, l *LongLook, start, words string) {
+func (f *Factory) steerLook(id string, l *longLook, start, words string) {
 	f.mu.Lock()
 	var m *Member
 	if it := f.items[id]; longStill(it, l) {

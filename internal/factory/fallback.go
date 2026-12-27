@@ -57,9 +57,9 @@ type FallbackPatch struct {
 	On       *bool   `json:"on"`
 }
 
-// LimitReading is what rig-roll last learned of a model's own usage limit.
+// limitReading is what rig-roll last learned of a model's own usage limit.
 // Only these numbers are kept, never the headers.
-type LimitReading struct {
+type limitReading struct {
 	Percent float64 `json:"percent"`           // 0-100
 	ResetAt string  `json:"resetAt,omitempty"` // RFC 3339; empty when not known
 	Seen    string  `json:"seen"`
@@ -182,7 +182,7 @@ type scopeUse struct {
 // readLimit turns one response's headers into the reading of the model's
 // own limit (nil when they name none) and the readings of other models'
 // scopes the response also reports, by scope.
-func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map[string]LimitReading) {
+func readLimit(h map[string]string, at time.Time) (own *limitReading, others map[string]limitReading) {
 	get := func(k string) string {
 		for key, v := range h {
 			if strings.EqualFold(key, k) {
@@ -191,8 +191,8 @@ func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map
 		}
 		return ""
 	}
-	reading := func(u scopeUse) LimitReading {
-		r := LimitReading{Percent: math.Round(u.Utilization*1000) / 10, Seen: at.UTC().Format(time.RFC3339), Scope: u.Scope}
+	reading := func(u scopeUse) limitReading {
+		r := limitReading{Percent: math.Round(u.Utilization*1000) / 10, Seen: at.UTC().Format(time.RFC3339), Scope: u.Scope}
 		if u.AtLimit && r.Percent < 100 {
 			r.Percent = 100
 		}
@@ -214,7 +214,7 @@ func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map
 			for id, u := range s.Others {
 				u.Scope = id
 				if others == nil {
-					others = map[string]LimitReading{}
+					others = map[string]limitReading{}
 				}
 				others[id] = reading(u)
 			}
@@ -248,16 +248,16 @@ func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map
 
 // LimitSeen takes the rate-limit headers of one model response a member's
 // Pi received.
-func (f *Factory) LimitSeen(copyName string, in LimitHeaders) (string, error) {
+func (f *Factory) LimitSeen(in LimitHeaders) string {
 	f.planSeen(in)
 	if in.Provider != "anthropic" {
-		return "Not an Anthropic model: nothing to keep.", nil
+		return "Not an Anthropic model: nothing to keep."
 	}
 	own, others := readLimit(in.Headers, limitClock())
 	model := in.Provider + "/" + in.Model
 	f.mu.Lock()
 	if f.st.Limits == nil {
-		f.st.Limits = map[string]*LimitReading{}
+		f.st.Limits = map[string]*limitReading{}
 	}
 	changed := false
 	if own != nil {
@@ -277,7 +277,7 @@ func (f *Factory) LimitSeen(copyName string, in LimitHeaders) (string, error) {
 	if changed {
 		f.changed()
 	}
-	return "Kept.", nil
+	return "Kept."
 }
 
 // isLimitError says whether a failed model call was Anthropic's usage limit.
@@ -289,33 +289,31 @@ func isLimitError(msg string) bool {
 // limitHit records that m's model failed on its limit. A reading of the
 // last two minutes that is below the rule's percent means the limit hit
 // was the account's, which another model shares: nothing is changed then.
-// It reports whether the member now has a fallback to go to.
-func (f *Factory) limitHit(m *Member) bool {
+func (f *Factory) limitHit(m *Member) {
 	at := limitClock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	base, rule := f.ruleOfLocked(m)
 	if rule == nil {
-		return false
+		return
 	}
 	key := base.String()
 	rd := f.st.Limits[key]
 	if rd != nil {
 		seen, _ := time.Parse(time.RFC3339, rd.Seen)
 		if at.Sub(seen) < 2*time.Minute && !rd.ErrorOnly {
-			return rd.Percent >= float64(rule.Percent)
+			return
 		}
 	}
 	if f.st.Limits == nil {
-		f.st.Limits = map[string]*LimitReading{}
+		f.st.Limits = map[string]*limitReading{}
 	}
-	nr := &LimitReading{Percent: 100, Seen: at.UTC().Format(time.RFC3339), ErrorOnly: true, ResetAt: at.Add(limitRetryWait).UTC().Format(time.RFC3339)}
+	nr := &limitReading{Percent: 100, Seen: at.UTC().Format(time.RFC3339), ErrorOnly: true, ResetAt: at.Add(limitRetryWait).UTC().Format(time.RFC3339)}
 	if rd != nil {
 		nr.Scope = rd.Scope
 	}
 	f.st.Limits[key] = nr
 	f.saveState()
-	return true
 }
 
 // ruleOfLocked is m's own model and the rule for it that is on, if any.
@@ -349,12 +347,12 @@ func (f *Factory) wantLocked(m *Member) (want *ModelRef, fallback bool, why stri
 	}
 	at := limitClock()
 	reset, err := time.Parse(time.RFC3339, rd.ResetAt)
-	if rd.ResetAt != "" && err == nil && !at.Before(reset) {
+	if err == nil && !at.Before(reset) {
 		return base, false, "" // it has reset
 	}
 	prov, id, _ := strings.Cut(rule.Fallback, "/")
 	back := ""
-	if rd.ResetAt != "" && err == nil {
+	if err == nil {
 		loc, zerr := time.LoadLocation(f.ownerZone())
 		if zerr != nil {
 			loc = time.Local

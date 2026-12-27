@@ -662,10 +662,8 @@ func (f *Factory) stopDesignLocked(copy string) string {
 			PID int `json:"pid"`
 		}
 		if raw, err := os.ReadFile(filepath.Join(dir, ".impeccable", "live", "server.json")); err == nil && json.Unmarshal(raw, &srv) == nil && srv.PID > 1 {
-			if platform.Alive(srv.PID) {
-				if p, err := os.FindProcess(srv.PID); err == nil {
-					p.Kill()
-				}
+			if p, err := os.FindProcess(srv.PID); err == nil {
+				p.Kill()
 			}
 			os.Remove(filepath.Join(dir, ".impeccable", "live", "server.json"))
 		}

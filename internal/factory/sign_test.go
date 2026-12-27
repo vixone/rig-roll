@@ -12,9 +12,9 @@ import (
 
 // The sign says, for each state, whether scaling is on and what to change.
 func TestTheScalingSignInEachState(t *testing.T) {
-	b := func(lo, hi int) signRole { return signRole{Label: "Builder", Lowest: lo, Highest: hi} }
-	r := func(lo, hi int) signRole { return signRole{Label: "Reviewer", Lowest: lo, Highest: hi} }
-	fix := func(s signRole, n int, by string) signRole { s.Pin = &Pin{N: n, By: by}; return s }
+	b := func(lo, hi int) signRole { return signRole{label: "Builder", lowest: lo, highest: hi} }
+	r := func(lo, hi int) signRole { return signRole{label: "Reviewer", lowest: lo, highest: hi} }
+	fix := func(s signRole, n int, by string) signRole { s.pin = &Pin{N: n, By: by}; return s }
 	capHold := ScaleHold{Role: "builder", Kind: "cap", Short: "the team cap of 6", Wait: "Waiting for Builder: the team is at its cap of 6 copies. Raise it in Settings, Scaling, or it goes on when a copy is free."}
 	limitHold := ScaleHold{Role: "builder", Kind: "limit", Short: "the daily spend limit", Wait: "Waiting for Builder: today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend."}
 	slowHold := ScaleHold{Role: "builder", Kind: "slow", Short: "the daily limit is near", Wait: "Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Spend."}
@@ -46,12 +46,12 @@ func TestTheScalingSignInEachState(t *testing.T) {
 		{"a role that cannot start is not held scaling", true, []signRole{b(1, 3)}, []ScaleHold{failHold}, 2, 6, "on",
 			"Scaling: on · 2 of 6 copies",
 			"rig-roll starts and stops copies of Builder by the work waiting, within each role's lowest and highest."},
-		{"all fixed", true, []signRole{fix(b(1, 3), 2, "owner"), fix(r(0, 2), 1, "lead"), signRole{Label: "Analyst", Lowest: 1, Highest: 1}}, nil, 4, 6, "fixed",
+		{"all fixed", true, []signRole{fix(b(1, 3), 2, "owner"), fix(r(0, 2), 1, "lead"), signRole{label: "Analyst", lowest: 1, highest: 1}}, nil, 4, 6, "fixed",
 			"Scaling: on · Builder is fixed at 2 by you, Reviewer is fixed at 1 by the Lead · no other role has room to grow",
 			"Open Settings, Members and choose “rig-roll decides” instead of “Fixed number” for Builder and Reviewer."},
 		// The starter team with Builder fixed: the switch is on, so the
 		// sign does not say off (T-60).
-		{"one role fixed, the others at 1 to 1", true, []signRole{signRole{Label: "Analyst", Lowest: 1, Highest: 1}, fix(b(1, 3), 4, "owner"), r(1, 1)}, nil, 5, 6, "fixed",
+		{"one role fixed, the others at 1 to 1", true, []signRole{signRole{label: "Analyst", lowest: 1, highest: 1}, fix(b(1, 3), 4, "owner"), r(1, 1)}, nil, 5, 6, "fixed",
 			"Scaling: on · Builder is fixed at 4 by you · no other role has room to grow",
 			"Open Settings, Members and choose “rig-roll decides” instead of “Fixed number” for Builder."},
 		{"no room", true, []signRole{b(1, 1), r(1, 1)}, nil, 3, 6, "noroom",

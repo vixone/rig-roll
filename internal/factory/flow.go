@@ -16,9 +16,9 @@ import (
 
 // Flow periods.
 const (
-	FlowToday = "today"
-	FlowWeek  = "7d"
-	FlowAll   = "all"
+	flowToday = "today"
+	flowWeek  = "7d"
+	flowAll   = "all"
 )
 
 // FlowPage is every figure of the Flow page for one period.
@@ -99,22 +99,22 @@ type FlowStand struct {
 // flowNow is the clock of the Flow page; tests set it.
 var flowNow = time.Now
 
-// FlowPeriod gives the period a word names; a bad or empty one is all.
-func FlowPeriod(p string) string {
+// flowPeriod gives the period a word names; a bad or empty one is all.
+func flowPeriod(p string) string {
 	switch p {
-	case FlowToday, FlowWeek:
+	case flowToday, flowWeek:
 		return p
 	}
-	return FlowAll
+	return flowAll
 }
 
 // flowSince is where a period starts; zero for all.
 func flowSince(period string, at time.Time) time.Time {
 	switch period {
-	case FlowToday:
+	case flowToday:
 		l := at.Local()
 		return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, time.Local)
-	case FlowWeek:
+	case flowWeek:
 		return at.Add(-7 * 24 * time.Hour)
 	}
 	return time.Time{}
@@ -140,7 +140,7 @@ type flowStay struct {
 
 // Flow gives the Flow page's figures for a period: today, 7d or all.
 func (f *Factory) Flow(period string) FlowPage {
-	period = FlowPeriod(period)
+	period = flowPeriod(period)
 	at := flowNow()
 	lanes, moves, tasks := f.flowInputs()
 	type seat struct {
@@ -206,7 +206,7 @@ func (f *Factory) flowInputs() ([]teamLane, []MoveLine, []flowTask) {
 // readMoves reads every move that happened, from every month of the moves
 // log, oldest first.
 func (f *Factory) readMoves() []MoveLine {
-	files, _ := monthFiles(filepath.Join(f.dir, "logs"), "moves-", ".jsonl")
+	files := monthFiles(filepath.Join(f.dir, "logs"), "moves-")
 	var out []MoveLine
 	for _, p := range files {
 		if b, err := os.ReadFile(p); err == nil {
@@ -294,7 +294,7 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 	// The lane table.
 	rows := map[string]*FlowLane{}
 	for _, l := range lanes {
-		if l.Kind == KindEnd || l.ID == LaneBacklog || l.ID == LaneHanded {
+		if l.Kind == kindEnd || l.ID == LaneBacklog || l.ID == LaneHanded {
 			continue
 		}
 		p.Lanes = append(p.Lanes, FlowLane{LaneID: l.ID, Name: l.Name})

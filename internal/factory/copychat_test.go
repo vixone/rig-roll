@@ -63,7 +63,7 @@ func TestAMessageToTheMemberReachesItsOwnChat(t *testing.T) {
 	// builder-1 goes into a stage, on the task's session.
 	f.mu.Lock()
 	f.busy["builder-1"] = "T-9"
-	f.putOnSession(f.copyNamed("builder-1"), f.ConversationSession("builder", "T-9"), "")
+	f.putOnSession(f.copyNamed("builder-1"), f.conversationSession("builder", "T-9"), "")
 	f.mu.Unlock()
 	if got := saidIn(t, f, log, "builder", "while one is busy"); got != chat {
 		t.Fatalf("holder busy: %s", got)
@@ -165,7 +165,7 @@ func TestTheMembersNameStandsForTheCopyOnItsChat(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
 	f := heldOpen(t, dir)
 	f.mu.Lock()
-	f.putOnSession(f.copyNamed("builder-1"), f.ConversationSession("builder", "T-9"), "")
+	f.putOnSession(f.copyNamed("builder-1"), f.conversationSession("builder", "T-9"), "")
 	f.putOnSession(f.copyNamed("builder-2"), f.chatSession("builder"), "")
 	f.mu.Unlock()
 	f.Close()

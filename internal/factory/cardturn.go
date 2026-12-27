@@ -21,37 +21,32 @@ import (
 
 // holdForLead holds a card that has just come to wait on the owner for the
 // Lead, when auto mode is on and the Lead may answer it, and queues its
-// turn. It says whether it did. Call with f.mu held, after d is on the item
-// with its id.
-func (f *Factory) holdForLead(it *Item, d *Decision) bool {
+// turn. Call with f.mu held, after d is on the item with its id.
+func (f *Factory) holdForLead(it *Item, d *Decision) {
 	if !f.st.Config.Auto || f.shut || d.To != "" || d.Passed || !d.open() {
-		return false
+		return
 	}
 	if ownerKeeps(d.Kind) || f.member(f.def.Foreman) == nil || f.leadMayAnswer(d, settleWith(d.Kind), true) != nil {
-		return false
+		return
 	}
 	d.To = "lead"
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: f.def.Foreman, At: now(),
 		Text: "Auto mode is on, so " + d.ID + f.named(" goes to the Lead to settle: ") + d.Question})
 	it.Summary = f.named("Waiting on the Lead: ") + d.Question
 	f.queueCardTurn(it, d)
-	return true
 }
 
 // ownerKeeps says whether cards of a kind stay with the owner in auto mode
-// whatever the Lead may answer: the owner's own Yes on something the Lead
-// asked (approve), a member's question (AskOwner holds it for the Lead
-// itself), the plan of a goal (plan: it is about money, and the Lead never
-// answers it; in auto mode rig-roll itself does, autoAnswer) and its pause (pieces), its spending cap (cap), a task moved to
-// the owner by hand or by the watchdog (hand,
-// lane), a change to the team (fold), the list of damaged files (damaged),
-// a retro's proposal (retro), the branches that were never merged
-// (branches), the old tasks of a team with no Lead (look), a schedule that
-// switched itself off (schedule), and a git address that refused the merged
-// work (refused): that takes a key or a permission.
+// too, though the Lead could answer them: nothing hands one to it unasked.
+// They are a member's question (AskOwner holds it for the Lead itself), a
+// task moved to the owner by hand or by the watchdog (hand, lane), a change
+// to the team (fold), the list of damaged files (damaged), the old tasks of a
+// team with no Lead (look) and a schedule that switched itself off
+// (schedule). The kinds the Lead may never answer are leadMayAnswer's to
+// refuse.
 func ownerKeeps(kind string) bool {
 	switch kind {
-	case "plan", "goal", "pieces", "cap", "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "schedule", "refused":
+	case "ask", "hand", "lane", "fold", "damaged", "look", "schedule":
 		return true
 	}
 	return false
@@ -76,7 +71,7 @@ func (f *Factory) queueCardTurn(it *Item, d *Decision) {
 			return
 		}
 	}
-	t := &LeadTurn{ID: f.nextID("L"), Task: it.ID, Kind: "card", Card: d.ID, Prompt: f.cardPrompt(it, d), At: now()}
+	t := &leadTurn{ID: f.nextID("L"), Task: it.ID, Kind: "card", Card: d.ID, Prompt: f.cardPrompt(it, d), At: now()}
 	f.st.LeadQueue = append(f.st.LeadQueue, t)
 	f.saveState()
 	f.leadChanged(it.ID)

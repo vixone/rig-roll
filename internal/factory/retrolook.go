@@ -63,7 +63,7 @@ type lookFinding struct {
 
 // seatLook makes the look's member. Its Pi starts only for a look. Call with
 // f.mu held.
-func (f *Factory) seatLook(r *Role) *Member {
+func (f *Factory) seatLook(r *role) *Member {
 	if f.looker == nil || f.looker.Name != r.Name {
 		f.looker = &Member{f: f, Name: r.Name, Copy: r.Name + "-look", N: 1, aside: true, look: true, session: "-", status: "idle", idle: closedChan()}
 	}

@@ -16,16 +16,16 @@ func init() {
 
 var t0 = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 
-// role is a ScaleRole for the table tests: copies busy or idle since t0.
-func sRole(name string, lo, hi, waiting int, busy ...bool) ScaleRole {
-	label := Title(name)
-	r := ScaleRole{Name: name, Label: label, Lowest: lo, Highest: hi, Waiting: waiting}
+// role is a scaleRole for the table tests: copies busy or idle since t0.
+func sRole(name string, lo, hi, waiting int, busy ...bool) scaleRole {
+	label := title(name)
+	r := scaleRole{Name: name, Label: label, Lowest: lo, Highest: hi, Waiting: waiting}
 	if waiting > 0 {
 		r.OldestWait = t0
 	}
 	for i, b := range busy {
 		n := i + 1
-		r.Copies = append(r.Copies, ScaleCopy{Name: name + "-" + strconv.Itoa(n), Label: label + "-" + strconv.Itoa(n), N: n, Busy: b, IdleSince: t0})
+		r.Copies = append(r.Copies, scaleCopy{Name: name + "-" + strconv.Itoa(n), Label: label + "-" + strconv.Itoa(n), N: n, Busy: b, IdleSince: t0})
 		if b {
 			r.Running++
 		}
@@ -33,26 +33,26 @@ func sRole(name string, lo, hi, waiting int, busy ...bool) ScaleRole {
 	return r
 }
 
-func lead() ScaleRole {
-	return ScaleRole{Name: "lead", Label: "Lead", Lead: true, Lowest: 1, Highest: 1, Copies: []ScaleCopy{{Name: "lead", Label: "Lead", N: 1}}}
+func lead() scaleRole {
+	return scaleRole{Name: "lead", Label: "Lead", Lead: true, Lowest: 1, Highest: 1, Copies: []scaleCopy{{Name: "lead", Label: "Lead", N: 1}}}
 }
 
-func input(now time.Time, roles ...ScaleRole) ScaleInput {
-	return ScaleInput{Now: now, TeamCap: 6, IdleWait: 10 * time.Minute, Limit: 10, SlowAt: 80, Roles: append([]ScaleRole{lead()}, roles...)}
+func input(now time.Time, roles ...scaleRole) scaleInput {
+	return scaleInput{now: now, teamCap: 6, idleWait: 10 * time.Minute, limit: 10, slowAt: 80, roles: append([]scaleRole{lead()}, roles...)}
 }
 
-func says(out ScaleOutput) string {
+func says(out scaleOutput) string {
 	var lines []string
-	for _, u := range out.Unpins {
-		lines = append(lines, u.Reason)
+	for _, u := range out.unpins {
+		lines = append(lines, u.reason)
 	}
-	for _, s := range out.Stops {
+	for _, s := range out.stops {
+		lines = append(lines, s.reason)
+	}
+	for _, s := range out.starts {
 		lines = append(lines, s.Reason)
 	}
-	for _, s := range out.Starts {
-		lines = append(lines, s.Reason)
-	}
-	for _, h := range out.Holds {
+	for _, h := range out.holds {
 		lines = append(lines, h.Log+" | "+h.Wait)
 	}
 	return strings.Join(lines, "\n")
@@ -60,19 +60,19 @@ func says(out ScaleOutput) string {
 
 func TestTheScalingLoop(t *testing.T) {
 	later := t0.Add(10 * time.Minute)
-	pinned := func(r ScaleRole, n int, by string) ScaleRole {
-		r.Pin = &ScalePin{N: n, By: by, At: t0}
+	pinned := func(r scaleRole, n int, by string) scaleRole {
+		r.Pin = &scalePin{N: n, By: by, At: t0}
 		return r
 	}
-	failing := func(r ScaleRole, n int, at time.Time) ScaleRole {
+	failing := func(r scaleRole, n int, at time.Time) scaleRole {
 		r.Fails, r.FailAt, r.FailErr = n, at, "no model"
 		return r
 	}
-	spend := func(in ScaleInput, v float64) ScaleInput { in.Spend = v; return in }
-	capped := func(in ScaleInput, n int) ScaleInput { in.TeamCap = n; return in }
+	spend := func(in scaleInput, v float64) scaleInput { in.spend = v; return in }
+	capped := func(in scaleInput, n int) scaleInput { in.teamCap = n; return in }
 	tests := []struct {
 		name string
-		in   ScaleInput
+		in   scaleInput
 		want string
 	}{
 		{"nothing waits: nothing changes", input(t0, sRole("builder", 1, 2, 0, false)), ""},
@@ -162,17 +162,17 @@ func TestTheScalingLoop(t *testing.T) {
 			input(t0.Add(3*time.Minute), failing(sRole("builder", 1, 2, 1, true), 5, t0)),
 			"Held Builder-2: Builder cannot start: no model. | Waiting for Builder: it cannot start (no model). Fix it in Models; rig-roll tries again in 1 minute."},
 		{"an idle copy that ended is stopped; started again under lowest",
-			input(t0, func() ScaleRole { r := sRole("analyst", 1, 1, 0, false); r.Copies[0].Ended = true; return r }()),
+			input(t0, func() scaleRole { r := sRole("analyst", 1, 1, 0, false); r.Copies[0].Ended = true; return r }()),
 			"Stopped Analyst-1: it ended unexpectedly.\nStarted Analyst-1 again: Analyst-1 ended unexpectedly."},
 		{"an ended copy above lowest is not started again",
-			input(t0, func() ScaleRole { r := sRole("builder", 1, 2, 0, false, false); r.Copies[1].Ended = true; return r }()),
+			input(t0, func() scaleRole { r := sRole("builder", 1, 2, 0, false, false); r.Copies[1].Ended = true; return r }()),
 			"Stopped Builder-2: it ended unexpectedly."},
 		{"the Lead is never scaled",
-			input(later, func() ScaleRole { l := lead(); l.Waiting = 3; return l }()), ""},
+			input(later, func() scaleRole { l := lead(); l.Waiting = 3; return l }()), ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := says(Scale(tc.in)); got != tc.want {
+			if got := says(scale(tc.in)); got != tc.want {
 				t.Fatalf("got\n%s\nwant\n%s", got, tc.want)
 			}
 		})
@@ -187,13 +187,13 @@ func TestRolesTakeTurnsByTheirOldestWaitingStage(t *testing.T) {
 	b := sRole("builder", 1, 2, 1, true)
 	b.OldestWait = t0
 	in := input(t0.Add(2*time.Minute), a, b)
-	in.TeamCap = 4
-	out := Scale(in)
-	if len(out.Starts) != 1 || out.Starts[0].Role != "builder" {
-		t.Fatalf("starts %+v", out.Starts)
+	in.teamCap = 4
+	out := scale(in)
+	if len(out.starts) != 1 || out.starts[0].Role != "builder" {
+		t.Fatalf("starts %+v", out.starts)
 	}
-	if len(out.Holds) != 1 || out.Holds[0].Role != "analyst" || out.Holds[0].Kind != "cap" {
-		t.Fatalf("holds %+v", out.Holds)
+	if len(out.holds) != 1 || out.holds[0].Role != "analyst" || out.holds[0].Kind != "cap" {
+		t.Fatalf("holds %+v", out.holds)
 	}
 }
 
@@ -211,14 +211,14 @@ func TestStartBackoff(t *testing.T) {
 // obeyed, and an idle extra copy stops after the idle wait.
 func TestScalingSwitchedOff(t *testing.T) {
 	later := t0.Add(10 * time.Minute)
-	off := func(in ScaleInput) ScaleInput { in.Off = true; return in }
-	pinned := func(r ScaleRole, n int) ScaleRole {
-		r.Pin = &ScalePin{N: n, By: "owner", At: t0}
+	off := func(in scaleInput) scaleInput { in.off = true; return in }
+	pinned := func(r scaleRole, n int) scaleRole {
+		r.Pin = &scalePin{N: n, By: "owner", At: t0}
 		return r
 	}
 	tests := []struct {
 		name string
-		in   ScaleInput
+		in   scaleInput
 		want string
 	}{
 		{"a stage waits and the copy is busy: no start, no hold",
@@ -237,7 +237,7 @@ func TestScalingSwitchedOff(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := says(Scale(tc.in)); got != tc.want {
+			if got := says(scale(tc.in)); got != tc.want {
 				t.Fatalf("got\n%s\nwant\n%s", got, tc.want)
 			}
 		})

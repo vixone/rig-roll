@@ -58,7 +58,7 @@ func TestTheModelComesBackInTheOwnersTime(t *testing.T) {
 	f, _ := fallbackTeam(t)
 	now := setClock(t, time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC))
 	f.SeenZone("Pacific/Kiritimati") // 14 hours ahead of UTC
-	f.LimitSeen("analyst", atUse(t, 0.95, now.Add(2*time.Hour)))
+	f.LimitSeen(atUse(t, 0.95, now.Add(2*time.Hour)))
 	if _, _, err := f.Member("analyst").ask("A job"); err != nil {
 		t.Fatal(err)
 	}
@@ -95,17 +95,17 @@ func TestAnUpdateOfAPromptSaysNothingAboutTools(t *testing.T) {
 // An idle wait of two and a half minutes is not rounded to three.
 func TestAnIdleWaitIsSaidAsItWasSet(t *testing.T) {
 	pinned := sRole("builder", 1, 2, 0, false)
-	pinned.Pin = &ScalePin{N: 2, By: "lead", At: t0}
+	pinned.Pin = &scalePin{N: 2, By: "lead", At: t0}
 	for wait, want := range map[time.Duration]string{
 		150 * time.Second: "2.5 minutes",
 		100 * time.Second: "1.67 minutes",
 		60 * time.Second:  "1 minute",
 		30 * time.Second:  "30 seconds",
 	} {
-		for _, r := range []ScaleRole{sRole("builder", 1, 2, 0, false, false), pinned} {
+		for _, r := range []scaleRole{sRole("builder", 1, 2, 0, false, false), pinned} {
 			in := input(t0.Add(wait), r)
-			in.IdleWait = wait
-			if got := says(Scale(in)); !strings.Contains(got, "for "+want+".") {
+			in.idleWait = wait
+			if got := says(scale(in)); !strings.Contains(got, "for "+want+".") {
 				t.Errorf("%v: %q lacks %q", wait, got, want)
 			}
 		}

@@ -86,7 +86,7 @@ func (f *Factory) merger() string {
 // aloneLeadBlock is leadBlock for an agent alone.
 var aloneLeadBlock = `## Your role as Lead
 
-You own "done" for every task. When a task starts, rig-roll asks you for its acceptance criteria: 1 to ` + strconv.Itoa(MaxCriteria) + ` numbered things someone can check in the result. They are kept in the task's brief.md, which you work to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it. The one exception: when the turn offers NOTHING TO DO and that is your answer, end with that line instead, with no CRITERIA: block.
+You own "done" for every task. When a task starts, rig-roll asks you for its acceptance criteria: 1 to ` + strconv.Itoa(maxCriteria) + ` numbered things someone can check in the result. They are kept in the task's brief.md, which you work to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it. The one exception: when the turn offers NOTHING TO DO and that is your answer, end with that line instead, with no CRITERIA: block.
 
 At the end of a task each criterion is judged: rig-roll asks you to judge each from the hand-overs, the check and the diff, and to end with one line per criterion and a VERDICT line exactly as asked.
 
@@ -136,7 +136,7 @@ func (f *Factory) aloneText(m *Member, text string) string {
 	}
 	pairs := []string{}
 	if webErr != nil { // Pi gets none of these tools then
-		pairs = append(pairs, ", "+strings.Join(WebToolNames, ", "), "")
+		pairs = append(pairs, ", "+strings.Join(webToolNames, ", "), "")
 	}
 	text = strings.Join(out, "\n\n")
 	s := strings.NewReplacer(append(pairs, alonePairs...)...).Replace(text)

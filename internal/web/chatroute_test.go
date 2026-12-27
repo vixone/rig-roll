@@ -55,7 +55,7 @@ func TestNothingStartsBeforeAPhoneMessageHasATeam(t *testing.T) {
 // its own h, S and phoneAwake.
 func phoneViewJS(t *testing.T, src string) string {
 	t.Helper()
-	return "const SET_FIELD = '';\nfunction closePhone() {}\n" + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone")
+	return "function closePhone() {}\n" + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "para") + fn(t, src, "viewPhone")
 }
 
 // The Phone window says where a message goes: the only team, the pinned one,

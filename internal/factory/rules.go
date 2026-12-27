@@ -21,9 +21,9 @@ func (f *Factory) workerPath(member string) string {
 	return filepath.Join(DefDir(f.Project), "workers", member, "worker.md")
 }
 
-// AddRule puts one rule at the end of a member's Rules section. A rule that
+// addRule puts one rule at the end of a member's Rules section. A rule that
 // is there already is not added again.
-func (f *Factory) AddRule(member, text string) error {
+func (f *Factory) addRule(member, text string) error {
 	if strings.TrimSpace(text) == "" {
 		return errors.New("The rule is empty.")
 	}
@@ -63,7 +63,7 @@ func addRules(path string, texts []string) error {
 	if sec["rules"] == was {
 		return nil
 	}
-	return WritePrompt(path, FormatSections(sec))
+	return writePrompt(path, FormatSections(sec))
 }
 
 // moveRules moves a member's rules out of its notes, where they were kept

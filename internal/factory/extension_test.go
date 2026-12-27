@@ -81,15 +81,15 @@ func TestOnlyTheLeadCarriesTheLeadsTools(t *testing.T) {
 	t.Setenv("RIGROLL_GOALS", "")
 	t.Setenv("RIGROLL_JUNK", "") // a member's shell has it
 	list := `console.log(Object.keys(tools).join(",") + "\n" + Object.values(tools).filter((t) => t.description.startsWith("Lead only.")).map((t) => t.name).join(","));`
-	if got := extRunAs(t, false, "", list); got != strings.Join(TeamToolNames, ",") {
+	if got := extRunAs(t, false, "", list); got != strings.Join(teamToolNames, ",") {
 		t.Errorf("a member that is not the Lead got %s", got)
 	}
 	got := strings.Split(extRunAs(t, true, "", list), "\n")
-	if len(got) != 2 || !sameSet(strings.Split(got[0], ","), append(append([]string{}, TeamToolNames...), LeadToolNames...)) {
+	if len(got) != 2 || !sameSet(strings.Split(got[0], ","), append(append([]string{}, teamToolNames...), leadToolNames...)) {
 		t.Errorf("the Lead got %s", got)
 	}
-	if !sameSet(strings.Split(got[len(got)-1], ","), LeadToolNames) {
-		t.Errorf("marked Lead only: %s\nLeadToolNames:    %s", got[len(got)-1], strings.Join(LeadToolNames, ","))
+	if !sameSet(strings.Split(got[len(got)-1], ","), leadToolNames) {
+		t.Errorf("marked Lead only: %s\nLeadToolNames:    %s", got[len(got)-1], strings.Join(leadToolNames, ","))
 	}
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
 	f.mu.Lock()

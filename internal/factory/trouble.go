@@ -318,12 +318,12 @@ func (f *Factory) tend(goal *Item) {
 		return
 	}
 	for _, p := range open {
-		if slices.ContainsFunc(f.st.LeadQueue, func(t *LeadTurn) bool {
+		if slices.ContainsFunc(f.st.LeadQueue, func(t *leadTurn) bool {
 			return t.Kind == "trouble" && t.Task == goal.ID && t.Piece == p.Task
 		}) {
 			continue
 		}
-		f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Task: goal.ID, Kind: "trouble", Piece: p.Task, ReplyTo: goal.ID, At: now()})
+		f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Task: goal.ID, Kind: "trouble", Piece: p.Task, ReplyTo: goal.ID, At: now()})
 		f.saveState()
 		f.leadChanged(goal.ID)
 		f.kickLead()
@@ -387,7 +387,7 @@ func (f *Factory) piecesAnswer(goal *Item, answer, text string) func() {
 
 // troubleTake writes a trouble turn's prompt as the Lead takes it, and says
 // false when there is nothing to settle now. Call with f.mu held.
-func (f *Factory) troubleTake(t *LeadTurn) bool {
+func (f *Factory) troubleTake(t *leadTurn) bool {
 	goal := f.items[t.Task]
 	if goal == nil || !released(goal) || goal.Lane == LaneStopped || goal.Lane == LaneDone || piecesPaused(goal) {
 		return false
@@ -432,7 +432,7 @@ Settle it in this turn with one goal_change call. Then answer in a line or two.`
 
 // troubleEnded counts the Lead's turn about a piece, failed or not, and looks
 // again. Call with f.mu held, the turn out of the queue.
-func (f *Factory) troubleEnded(t *LeadTurn) {
+func (f *Factory) troubleEnded(t *leadTurn) {
 	goal := f.items[t.Task]
 	if goal == nil || goal.Goal == nil {
 		return

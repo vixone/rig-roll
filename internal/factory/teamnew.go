@@ -18,7 +18,7 @@ func (f *Factory) MakesTeams() bool {
 func (f *Factory) OwnerTurn() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.ContainsFunc(f.st.LeadQueue, func(t *LeadTurn) bool {
+	return slices.ContainsFunc(f.st.LeadQueue, func(t *leadTurn) bool {
 		return t.Running && !t.Aside && t.Owner && t.Kind == "owner"
 	})
 }

@@ -25,12 +25,12 @@ import (
 //
 // A piece that was given to the Lead and not answered when the hub stopped
 // is still in the Lead's session as a prompt with no answer. The next
-// prompt says so (LeadCut), so the Lead never answers two pieces in one
+// prompt says so (leadCut), so the Lead never answers two pieces in one
 // reply (T-70: on Dec 21 the T-62 report, L-80, was cut by a restart and
 // the Lead answered it inside the T-63 size turn, L-81).
 
-// LeadTurn is one turn of the Lead, waiting or running.
-type LeadTurn struct {
+// leadTurn is one turn of the Lead, waiting or running.
+type leadTurn struct {
 	ID     string `json:"id"`
 	Task   string `json:"task,omitempty"` // empty for a turn about no task
 	Kind   string `json:"kind"`           // size gate route report stage card member note owner retro backlog look long
@@ -78,20 +78,20 @@ type LeadTurn struct {
 	Still int `json:"still,omitempty"`
 	// Long is what a turn of kind long is about; its prompt is written as
 	// the Lead takes it (longwatch.go).
-	Long *LongLook `json:"long,omitempty"`
+	Long *longLook `json:"long,omitempty"`
 	// NotesListed are the notes a retro's turn lists, by member and id, with
 	// each note's sum (cleanup.go).
 	NotesListed map[string]map[string]string `json:"notesListed,omitempty"`
 	// Listed are the Backlog's tasks a turn of kind backlog or look asks
 	// about; Ages the other tasks a look names, with the LaneAt of the stay it
 	// tells of (stale.go).
-	Listed []ListedTask      `json:"listed,omitempty"`
+	Listed []listedTask      `json:"listed,omitempty"`
 	Ages   map[string]string `json:"ages,omitempty"`
 }
 
-// LeadCut is a piece the Lead had been given and not answered when the
+// leadCut is a piece the Lead had been given and not answered when the
 // hub stopped.
-type LeadCut struct {
+type leadCut struct {
 	ID   string `json:"id"`
 	Task string `json:"task,omitempty"`
 	Kind string `json:"kind"`
@@ -142,7 +142,7 @@ func turnWords(kind string) string {
 // the pictures of the mail come back from lead-mail/.
 func (f *Factory) startLead() {
 	f.leadWait = map[string]chan leadResult{}
-	f.leadImgs = map[string][]Image{}
+	f.leadImgs = map[string][]image{}
 	f.leadWake = make(chan struct{}, 1)
 	for _, t := range f.st.LeadQueue {
 		if t.Running && t.Aside {
@@ -150,10 +150,10 @@ func (f *Factory) startLead() {
 			t.Running, t.Aside = false, false
 		} else if t.Running {
 			t.Running, t.Cut = false, true
-			f.st.LeadCut = append(f.st.LeadCut, LeadCut{ID: t.ID, Task: t.Task, Kind: t.Kind})
+			f.st.LeadCut = append(f.st.LeadCut, leadCut{ID: t.ID, Task: t.Task, Kind: t.Kind})
 		}
 		if t.Images {
-			var imgs []Image
+			var imgs []image
 			if _, err := store.ReadJSON(f.mailFile(t.ID), &imgs); err == nil && len(imgs) > 0 {
 				f.leadImgs[t.ID] = imgs
 			}
@@ -168,7 +168,7 @@ func (f *Factory) mailFile(id string) string {
 
 // keepImages puts a piece's pictures in memory and on disk. Call with f.mu
 // held.
-func (f *Factory) keepImages(t *LeadTurn, images []Image) {
+func (f *Factory) keepImages(t *leadTurn, images []image) {
 	if len(images) == 0 {
 		return
 	}
@@ -176,7 +176,6 @@ func (f *Factory) keepImages(t *LeadTurn, images []Image) {
 	if f.dir == "" {
 		return
 	}
-	os.MkdirAll(filepath.Dir(f.mailFile(t.ID)), 0o755)
 	if err := store.WriteJSON(f.mailFile(t.ID), images); err == nil {
 		t.Images = true
 	}
@@ -223,7 +222,7 @@ func (f *Factory) pruneLeadQueue() {
 
 // orphan says whether nothing will ever answer a waiting turn no run waits
 // for. Call with f.mu held.
-func (f *Factory) orphan(t *LeadTurn) bool {
+func (f *Factory) orphan(t *leadTurn) bool {
 	it := f.items[t.Task]
 	if t.Kind == "team" {
 		return false // it must arrive, also in a task closed since
@@ -265,9 +264,9 @@ func (f *Factory) kickLead() {
 // follow-ups, the owner's messages, then the rest as they came, and a retro
 // (retro.go), a look at the Backlog (backlogturn.go) or the weekly look
 // (stale.go) last of all. Call with f.mu held.
-func (f *Factory) leadOrder() []*LeadTurn {
-	out := append([]*LeadTurn(nil), f.st.LeadQueue...)
-	class := func(t *LeadTurn) int {
+func (f *Factory) leadOrder() []*leadTurn {
+	out := append([]*leadTurn(nil), f.st.LeadQueue...)
+	class := func(t *leadTurn) int {
 		switch {
 		case t.Running:
 			return 0
@@ -296,7 +295,7 @@ func lastOfAll(kind string) bool { return kind == "retro" || kind == "backlog" |
 // nextLeadTurn is the turn the Lead takes next, or nil. A task's turn
 // whose run has not asked again since a restart is passed over until it
 // does; a retro or a look at the Backlog waits for it too. Call with f.mu held.
-func (f *Factory) nextLeadTurn() *LeadTurn {
+func (f *Factory) nextLeadTurn() *leadTurn {
 	held := false
 	for _, t := range f.leadOrder() {
 		if t.Aside {
@@ -490,7 +489,7 @@ func (f *Factory) leadLoop() {
 // cutText tells the Lead, at the start of a turn, about the pieces it was
 // given and had not answered when the hub stopped: their prompts are still
 // in its session with no answer, and it must not answer them here.
-func cutText(t *LeadTurn, cut []LeadCut) string {
+func cutText(t *leadTurn, cut []leadCut) string {
 	var lines []string
 	if t.Cut {
 		lines = append(lines, fmt.Sprintf("The hub restarted while you were on %s, so it comes again here. Answer it once.", t.ID))
@@ -513,7 +512,7 @@ func cutText(t *LeadTurn, cut []LeadCut) string {
 }
 
 // turnHeader starts every Lead prompt: the task, the turn's id and kind.
-func turnHeader(t *LeadTurn) string {
+func turnHeader(t *leadTurn) string {
 	task := t.Task
 	if task == "" {
 		task = "rig-roll"
@@ -521,7 +520,7 @@ func turnHeader(t *LeadTurn) string {
 	return fmt.Sprintf("[%s · %s · %s]\n\n", task, t.ID, t.Kind)
 }
 
-func activityOf(t *LeadTurn) string {
+func activityOf(t *leadTurn) string {
 	on := ""
 	if t.Task != "" {
 		on = " for " + t.Task
@@ -562,9 +561,9 @@ func activityOf(t *LeadTurn) string {
 // leadTurn puts one of a task's turns in the Lead's queue and waits for
 // that turn's own answer. A turn of the same task and kind kept from
 // before a restart is taken over: it keeps its id and its place.
-func (f *Factory) leadTurn(task, kind, prompt string, images []Image, follow bool) (string, bool, error) {
+func (f *Factory) leadTurn(task, kind, prompt string, images []image, follow bool) (string, bool, error) {
 	f.mu.Lock()
-	var t *LeadTurn
+	var t *leadTurn
 	for _, x := range f.st.LeadQueue {
 		if x.Task == task && x.Kind == kind && driven(x.Kind) && f.leadWait[x.ID] == nil && !x.Running {
 			t = x
@@ -572,7 +571,7 @@ func (f *Factory) leadTurn(task, kind, prompt string, images []Image, follow boo
 		}
 	}
 	if t == nil {
-		t = &LeadTurn{ID: f.nextID("L"), Task: task, Kind: kind, At: now()}
+		t = &leadTurn{ID: f.nextID("L"), Task: task, Kind: kind, At: now()}
 		f.st.LeadQueue = append(f.st.LeadQueue, t)
 	}
 	t.Prompt, t.Follow, t.Running = prompt, follow, false
@@ -596,7 +595,7 @@ func (f *Factory) leadTurn(task, kind, prompt string, images []Image, follow boo
 // a member's question card, a message from a member, a note from rig-roll,
 // or the owner's own words (owner). replyTo is the task the Lead's answer
 // is shown in.
-func (f *Factory) queueLeadNote(task, kind, text, replyTo string, owner bool, images []Image) {
+func (f *Factory) queueLeadNote(task, kind, text, replyTo string, owner bool, images []image) {
 	f.mu.Lock()
 	lead := f.member(f.def.Foreman)
 	if lead == nil || f.shut {
@@ -608,10 +607,10 @@ func (f *Factory) queueLeadNote(task, kind, text, replyTo string, owner bool, im
 		f.mu.Unlock()
 		return
 	}
-	t := &LeadTurn{ID: f.nextID("L"), Task: task, Kind: kind, Prompt: text, Owner: owner, ReplyTo: replyTo, At: now()}
+	t := &leadTurn{ID: f.nextID("L"), Task: task, Kind: kind, Prompt: text, Owner: owner, ReplyTo: replyTo, At: now()}
 	f.st.LeadQueue = append(f.st.LeadQueue, t)
 	f.keepImages(t, images)
-	var running *LeadTurn
+	var running *leadTurn
 	for _, x := range f.st.LeadQueue {
 		if x.Running && !x.Aside {
 			running = x
@@ -662,7 +661,10 @@ func (f *Factory) dropLeadTurns(task string, idleOnly bool) {
 // touches. Call with f.mu held.
 func (f *Factory) leadChanged(tasks ...string) {
 	seen := map[string]bool{}
-	for _, t := range append(tasks, f.leadTasks()...) {
+	for _, t := range f.st.LeadQueue {
+		tasks = append(tasks, t.Task)
+	}
+	for _, t := range tasks {
 		if t == "" || seen[t] {
 			continue
 		}
@@ -671,14 +673,6 @@ func (f *Factory) leadChanged(tasks ...string) {
 			f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})
 		}
 	}
-}
-
-func (f *Factory) leadTasks() []string {
-	var out []string
-	for _, t := range f.st.LeadQueue {
-		out = append(out, t.Task)
-	}
-	return out
 }
 
 // LeadTurnInfo is one piece of the Lead's mail, for the page.
@@ -693,6 +687,12 @@ type LeadTurnInfo struct {
 	Images  bool   `json:"images,omitempty"`
 }
 
+// waitsForTask says whether a turn waits for its task, not for the Lead. Call
+// with f.mu held.
+func (f *Factory) waitsForTask(t *leadTurn) bool {
+	return !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t))
+}
+
 // leadQueueInfo is the mailbox in order, and the line that says what waits
 // on the Lead: "3 waiting on Lead: T-41 gate, T-42 report, T-43 route". A
 // turn that waits for its task, not for the Lead, is in the mailbox but
@@ -701,10 +701,9 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 	var out []LeadTurnInfo
 	var parts []string
 	for _, t := range f.leadOrder() {
-		held := !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t))
 		out = append(out, LeadTurnInfo{Turn: t.ID, Task: t.Task, Kind: t.Kind, Words: turnWords(t.Kind), Owner: t.Owner, Running: t.Running,
 			At: t.At, Images: t.Images || len(f.leadImgs[t.ID]) > 0})
-		if t.Running || held {
+		if t.Running || f.waitsForTask(t) {
 			continue
 		}
 		p := kindShort[t.Kind]
@@ -732,7 +731,7 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 func (f *Factory) leadWaitOf(task string) string {
 	ahead := 0
 	for _, t := range f.leadOrder() {
-		if !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t)) {
+		if f.waitsForTask(t) {
 			// Kept from before a restart, or held at a limit: it waits for
 			// its task, which says so itself, not for the Lead.
 			continue

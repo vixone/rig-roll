@@ -37,16 +37,16 @@ type commandRun struct {
 	failed []string // the tests its whole output names as failed
 }
 
-// runCommand runs command once in dir, for at most CheckTimeout. ctx stops it
+// runCommand runs command once in dir, for at most checkTimeout. ctx stops it
 // earlier.
 func runCommand(ctx context.Context, dir, command string) commandRun {
-	ctx, cancel := context.WithTimeout(ctx, CheckTimeout)
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = dir
 	// The check's test run goes before the Builders' own runs for the
 	// machine's test places (internal/pirun/pitest/slots.go).
-	cmd.Env = append(os.Environ(), FirstEnv+"=1")
+	cmd.Env = append(os.Environ(), firstEnv+"=1")
 	// The check's own children (go test starts many) are stopped with it,
 	// and a child that keeps the output open cannot hold the check. A stop
 	// is an interrupt first, so that go test removes its work folder, and
@@ -68,7 +68,7 @@ func runCommand(ctx context.Context, dir, command string) commandRun {
 		r.ok = true
 	case ctx.Err() != nil:
 		r.code = -1
-		r.err = fmt.Sprintf("%s%s and was stopped.", tookTooLong, CheckTimeout)
+		r.err = fmt.Sprintf("%s%s and was stopped.", tookTooLong, checkTimeout)
 	case errors.As(err, &exit):
 		r.code, r.exited = exit.ExitCode(), true
 	default:
@@ -128,7 +128,6 @@ func (f *Factory) secondPassed(r *CheckResult, id string, convs []string, first 
 	name := "check-first-" + short(r.Commit) + ".txt"
 	file := filepath.Join(f.convDir(convs[0]), name)
 	for _, c := range convs {
-		os.MkdirAll(f.convDir(c), 0o755)
 		store.WriteFile(filepath.Join(f.convDir(c), name), []byte(fmt.Sprintf("$ %s\n# on %s, the first run, FAILED (exit %d)\n%s", r.Command, r.Commit, first.code, first.out)))
 	}
 	var own, lucky []string
@@ -270,9 +269,6 @@ func testFuncs(project, rev, path string, names []string) (map[string]string, er
 	set := token.NewFileSet()
 	// A file that does not parse gives the part that does.
 	file, _ := parser.ParseFile(set, path, src, parser.SkipObjectResolution)
-	if file == nil {
-		return nil, nil
-	}
 	out := map[string]string{}
 	for _, d := range file.Decls {
 		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && slices.Contains(names, fn.Name.Name) {

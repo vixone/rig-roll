@@ -124,7 +124,7 @@ func (f *Factory) heldStep(it *Item) string {
 // but one of a linked team that the account's limit cut off would only be cut
 // again. While the team is paused every turn waits but the owner's own
 // message. Call with f.mu held.
-func (f *Factory) heldTurn(t *LeadTurn) bool {
+func (f *Factory) heldTurn(t *leadTurn) bool {
 	if f.st.Pause != nil && !(t.Owner && t.Kind == "owner") {
 		return true
 	}

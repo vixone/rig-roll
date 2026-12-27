@@ -61,7 +61,7 @@ func (f *Factory) dropPieceBranches(it *Item) {
 	}
 	for _, p := range it.Goal.Pieces {
 		x := f.find(p.Task)
-		if x == nil || x.Ended != EndOnGoal || x.Branch == "" {
+		if x == nil || x.Ended != endOnGoal || x.Branch == "" {
 			continue
 		}
 		if tip, err := worktree.Head(f.Project, "refs/heads/"+x.Branch); err == nil && worktree.Contains(f.Project, it.Branch, tip) {

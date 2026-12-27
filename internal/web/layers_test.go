@@ -32,16 +32,20 @@ func TestWindowsLieAboveThePage(t *testing.T) {
 		}
 	}
 
-	// The backdrop is the first element each window returns.
+	// The backdrop is the first element each window returns. Its class says
+	// which layer it is on, and no variant of the class may say another.
 	script := pageScript(t)
-	backdrop := regexp.MustCompile(`return h\('div', \{ style: '([^']*inset: 0;[^']*)'`)
-	for _, name := range []string{"viewSettings", "viewSwitcher", "viewNewFactory", "viewRemove", "viewSkill"} {
-		m := backdrop.FindStringSubmatch(fn(t, script, name))
-		if m == nil {
-			t.Errorf("%s has no backdrop", name)
-		} else if !strings.Contains(m[1], "z-index: var(--z-window)") {
-			t.Errorf("the backdrop of %s is not on the windows' layer: %s", name, m[1])
+	backdrop := regexp.MustCompile(`return h\('div', \{ class: 'veil(?: [a-z]+)*'`)
+	for _, name := range []string{"viewSettings", "viewSwitcher", "viewNewFactory", "viewRemove", "viewSkill", "viewKeys", "viewPhone", "viewPause", "viewCrew", "serverWindow"} {
+		if !backdrop.MatchString(fn(t, script, name)) {
+			t.Errorf("%s has no backdrop of the class veil", name)
 		}
+	}
+	if !regexp.MustCompile(`\n\.veil\{[^}]*z-index:var\(--z-window\)`).MatchString(src) {
+		t.Error("the windows' backdrop is not on the windows' layer")
+	}
+	if m := regexp.MustCompile(`\.veil\.[a-z]+\{[^}]*z-index`).FindString(src); m != "" {
+		t.Errorf("a variant of the backdrop picks a layer of its own: %s", m)
 	}
 	if !regexp.MustCompile(`\n\.toast\{[^}]*z-index:var\(--z-toast\)`).MatchString(src) {
 		t.Error("the error message is not on its own layer")

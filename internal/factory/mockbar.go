@@ -80,7 +80,7 @@ func servePage(w http.ResponseWriter, r *http.Request, dir, token string) bool {
 	if err != nil {
 		return false
 	}
-	out := withBar(raw, strings.TrimPrefix(name, "/"), token)
+	out := BeforeBodyEnd(raw, barHTML(strings.TrimPrefix(name, "/"), token))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Length", strconv.Itoa(len(out)))
 	w.WriteHeader(http.StatusOK)
@@ -88,11 +88,6 @@ func servePage(w http.ResponseWriter, r *http.Request, dir, token string) bool {
 		w.Write(out)
 	}
 	return true
-}
-
-// withBar puts the bar into the page.
-func withBar(page []byte, name, token string) []byte {
-	return BeforeBodyEnd(page, barHTML(name, token))
 }
 
 // BeforeBodyEnd puts add before the page's last </body>, or at its end.
@@ -122,8 +117,7 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
 (function () {
   var RR = RIGROLL_CFG;
   var host = document.getElementById("rigroll-bar");
-  if (!host) return;
-  var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+  var root = host.attachShadow({ mode: "open" });
   var css = document.createElement("style");
   css.textContent = ":host{all:initial}" +
     ".bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#1f2328;color:#f3f4f6;font:14px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 -2px 8px rgba(0,0,0,.25)}" +
@@ -150,14 +144,14 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
   var seen = {};
   var marks = document.querySelectorAll("[data-pick]");
   for (var i = 0; i < marks.length; i++) {
-    var v = (marks[i].getAttribute("data-pick") || "").trim();
+    const v = (marks[i].getAttribute("data-pick") || "").trim();
     if (!v || seen[v]) continue;
     seen[v] = true;
     var b = document.createElement("button");
     b.type = "button";
     b.className = "pick";
     b.textContent = "Pick " + v;
-    b.addEventListener("click", (function (v) { return function () { send({ pick: v }); }; })(v));
+    b.addEventListener("click", function () { send({ pick: v }); });
     bar.appendChild(b);
   }
   var box = document.createElement("input");
@@ -170,7 +164,6 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
   go.textContent = "Send";
   bar.appendChild(go);
   var st = document.createElement("span");
-  st.className = "st";
   st.setAttribute("role", "status");
   bar.appendChild(st);
   root.appendChild(bar);

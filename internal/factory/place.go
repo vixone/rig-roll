@@ -102,9 +102,6 @@ func (f *Factory) openTasks() int {
 // stageIndex is a stage's place in the blueprint, in the order of its
 // declaration; -1 when there is no such stage. The caller holds f.mu.
 func (f *Factory) stageIndex(name string) int {
-	if f.def.Blueprint == nil || f.def.Blueprint.Root == nil {
-		return -1
-	}
 	for i, s := range f.def.Blueprint.Root.Stages {
 		if s.Name == name {
 			return i
@@ -117,9 +114,6 @@ func (f *Factory) stageIndex(name string) int {
 // none does. The caller holds f.mu.
 func (f *Factory) limitLast() int {
 	last := -1
-	if f.def.Blueprint == nil || f.def.Blueprint.Root == nil {
-		return last
-	}
 	limit := map[string]bool{}
 	for _, r := range f.slotsRoles() {
 		limit[r.Name] = true
@@ -187,7 +181,7 @@ func (f *Factory) limitCount() int {
 
 // mostOf is the most copies a role may run now (mayRun, scaledown.go);
 // copies still at work above it finish first. The caller holds f.mu.
-func (f *Factory) mostOf(r *Role) int {
+func (f *Factory) mostOf(r *role) int {
 	var fixed *int
 	if p := f.st.Pins[r.Name]; p != nil {
 		fixed = &p.N
@@ -199,7 +193,7 @@ func (f *Factory) mostOf(r *Role) int {
 // limit seats' last) with more than twice its most copies of tasks waiting
 // for it or at work on it, and that number; nil when there is none. The
 // caller holds f.mu.
-func (f *Factory) laterFull() (*Role, int) {
+func (f *Factory) laterFull() (*role, int) {
 	last := f.limitLast()
 	if !f.git || last < 0 {
 		return nil, 0
@@ -239,7 +233,7 @@ func (f *Factory) laterFull() (*Role, int) {
 // counted as begun: later is the later seat that is full, or nil when the
 // limit seats are; n is how many tasks count there. held is false when a
 // new task may start. The caller holds f.mu.
-func (f *Factory) newTaskHold(ahead int) (later *Role, n int, held bool) {
+func (f *Factory) newTaskHold(ahead int) (later *role, n int, held bool) {
 	if n := f.limitCount(); n+ahead >= f.slots() {
 		return nil, n, true
 	}

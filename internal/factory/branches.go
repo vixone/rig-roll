@@ -146,7 +146,7 @@ func (f *Factory) branchesDo(card, answer, text string, on []CardBranch) (string
 		}
 		if keep[b.Name] {
 			if f.st.Tidy == nil {
-				f.st.Tidy = &TidyState{}
+				f.st.Tidy = &tidyState{}
 			}
 			if f.st.Tidy.Kept == nil {
 				f.st.Tidy.Kept = map[string]string{}

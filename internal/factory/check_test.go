@@ -145,7 +145,7 @@ func TestSoloTemplateRuns(t *testing.T) {
 	if err := CheckRunnable(def); err != nil {
 		t.Fatal(err)
 	}
-	if len(def.Workers) != 1 || !writes(extOf(def.Workers["solo"]).Tools) {
+	if len(def.Workers) != 1 || !writes(extOf(def.Workers["solo"]).tools) {
 		t.Fatalf("solo: %+v", def.Workers)
 	}
 }

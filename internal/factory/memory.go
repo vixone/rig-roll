@@ -3,7 +3,6 @@ package factory
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
@@ -190,9 +189,6 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 	}
 	note.ID, note.At = fmt.Sprintf("N-%d", n), now()
 	ns = append(ns, note)
-	if err := os.MkdirAll(filepath.Dir(f.notesPath(member)), 0o755); err != nil {
-		return Note{}, err
-	}
 	if err := store.WriteJSON(f.notesPath(member), ns); err != nil {
 		return Note{}, err
 	}

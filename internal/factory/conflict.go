@@ -21,7 +21,7 @@ import (
 func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 	r := it.Run
 	impl := f.implementStage()
-	if impl == nil || r.Fixes >= ConflictRounds || !f.git {
+	if impl == nil || r.Fixes >= conflictRounds || !f.git {
 		return false
 	}
 	if err := f.prepareWork(it); err != nil {
@@ -125,7 +125,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		c.Round++
 		c.Phase, c.Problem = "build", problem
 		f.advance(it, "work", impl.Name)
-		it.tell(fmt.Sprintf("%s Sending it back to %s (try %d of %d).", problem, who, c.Round, ConflictRounds))
+		it.tell(fmt.Sprintf("%s Sending it back to %s (try %d of %d).", problem, who, c.Round, conflictRounds))
 	}
 	if c.Phase == "review" {
 		v := verdict(r.Handover)
@@ -133,7 +133,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		switch {
 		case v == "ready":
 			f.advance(it, "merge", r.Stage)
-		case c.Round < ConflictRounds:
+		case c.Round < conflictRounds:
 			again("The Reviewer did not approve the resolution of the merge conflict.")
 		default:
 			c.Warning = "Warning: the Reviewer did not approve the resolution of the merge conflict. Read the merge commit before you merge."
@@ -166,7 +166,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		problem = strings.ReplaceAll(err.Error(), merged, target)
 	}
 	var undo error
-	giveUp := problem != "" && c.Round >= ConflictRounds
+	giveUp := problem != "" && c.Round >= conflictRounds
 	if giveUp {
 		undo = worktree.AbortMerge(work)
 	}
@@ -255,7 +255,7 @@ func workTitle(s *ofs.Stage, it *Item) string {
 		}
 		return "Fix the merge conflict for " + it.Title
 	}
-	return stageTitle(s, it)
+	return fmt.Sprintf("%s for %s", title(s.Name), it.Title)
 }
 
 // conflictPrompt is the Builder's brief for a merge conflict. The caller

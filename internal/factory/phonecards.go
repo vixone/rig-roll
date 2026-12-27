@@ -113,7 +113,7 @@ func (f *Factory) cardKind(d *Decision) string {
 	case "schedule":
 		return "Schedule switched off"
 	}
-	return "Decision from " + Title(f.def.Foreman)
+	return "Decision from " + title(f.def.Foreman)
 }
 
 // phoneCard is card id on an item, nil when it is not kept. A task that went

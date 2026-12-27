@@ -54,7 +54,7 @@ func TestOnlyTheLeadOfRigRollGetsHubRebuild(t *testing.T) {
 		if !strings.Contains(string(toolsExtension), "never in the middle of a task") {
 			t.Fatal("hub_rebuild does not say when to use it")
 		}
-		if strings.Contains(pl, SelfUpdateSentence) != can {
+		if strings.Contains(pl, selfUpdateSentence) != can {
 			t.Fatalf("can=%v: the prompt does not say auto mode updates rig-roll", can)
 		}
 	}

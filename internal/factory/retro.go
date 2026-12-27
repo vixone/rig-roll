@@ -19,8 +19,8 @@ import (
 // later retros are given those refusals. Each retro is one entry of kind
 // retro in the decisions log, written by rig-roll.
 
-// DefaultRetroEvery is how many merged tasks a retro comes after.
-const DefaultRetroEvery = 20
+// defaultRetroEvery is how many merged tasks a retro comes after.
+const defaultRetroEvery = 20
 
 // retroMost is how many proposals a retro may make.
 const retroMost = 3
@@ -31,13 +31,13 @@ const retroNo = "No to a retro proposal: "
 
 func (c Config) retroEvery() int {
 	if c.RetroEvery == nil {
-		return DefaultRetroEvery
+		return defaultRetroEvery
 	}
 	return *c.RetroEvery
 }
 
-// Retro is what is kept between retros, in state.json.
-type Retro struct {
+// retro is what is kept between retros, in state.json.
+type retro struct {
 	// Mark is how many tasks were merged when the last retro was asked for;
 	// it is saved together with the Lead's turn, so a restart asks for no
 	// second one.
@@ -49,7 +49,7 @@ type Retro struct {
 	At   string `json:"at,omitempty"`
 	Prev string `json:"prev,omitempty"`
 	// Last are the proposals of that retro.
-	Last []RetroProposal `json:"last,omitempty"`
+	Last []retroProposal `json:"last,omitempty"`
 	// Clean is the notes clean-up under way (cleanup.go).
 	Clean *noteClean `json:"clean,omitempty"`
 	// Look is the look at junk code for the retro under way, LookAt up to
@@ -59,17 +59,17 @@ type Retro struct {
 	Junk   string    `json:"junk,omitempty"`
 }
 
-// RetroProposal is one change the Lead proposes.
-type RetroProposal struct {
+// retroProposal is one change the Lead proposes.
+type retroProposal struct {
 	Shows  string      `json:"shows"`
-	Change RetroChange `json:"change"`
+	Change retroChange `json:"change"`
 	Figure string      `json:"figure"`
 	// Card is the card it became; rig-roll sets it.
 	Card string `json:"card,omitempty"`
 }
 
-// RetroChange is the change itself: a task, a setting or a rule.
-type RetroChange struct {
+// retroChange is the change itself: a task, a setting or a rule.
+type retroChange struct {
 	Type    string `json:"type"`              // task | setting | rule
 	Setting string `json:"setting,omitempty"` // team_size | model | check
 	Title   string `json:"title,omitempty"`   // task
@@ -83,7 +83,7 @@ type RetroChange struct {
 }
 
 // kind is the change as a card's Action.
-func (c RetroChange) kind() string {
+func (c retroChange) kind() string {
 	if c.Type == "setting" {
 		return c.Setting
 	}
@@ -111,7 +111,7 @@ func (f *Factory) mergedCount() int {
 // with f.mu held, or before the factory runs.
 func (f *Factory) initRetro() {
 	if f.st.Retro == nil {
-		f.st.Retro = &Retro{Mark: f.mergedCount()}
+		f.st.Retro = &retro{Mark: f.mergedCount()}
 	}
 	// A task file set aside as damaged takes its merge out of the count.
 	f.st.Retro.Mark = min(f.st.Retro.Mark, f.mergedCount())
@@ -182,7 +182,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 	}
 	// retroMu keeps a second one out meanwhile.
 	f.st.Retro.Mark = merged
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Kind: "retro", Prompt: prompt, At: at, NotesListed: listed})
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Kind: "retro", Prompt: prompt, At: at, NotesListed: listed})
 	lead := f.def.Foreman
 	f.newLook(at)
 	f.saveState()
@@ -197,7 +197,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 
 // retroPrompt is the turn of the retro after r, looking up to at, with the
 // members' notes.
-func (f *Factory) retroPrompt(r Retro, at, notes string) string {
+func (f *Factory) retroPrompt(r retro, at, notes string) string {
 	lanes, moves, tasks := f.flowInputs()
 	end := atTime(at)
 	var b strings.Builder
@@ -364,7 +364,7 @@ func sentBackOften(lanes []teamLane, moves []MoveLine, tasks []flowTask, since, 
 
 // retroLast is the last retro's proposals, each with its figure and what
 // the owner said.
-func (f *Factory) retroLast(r Retro) string {
+func (f *Factory) retroLast(r retro) string {
 	if r.At == "" {
 		return "Nothing yet: this is the first retro.\n"
 	}
@@ -395,7 +395,7 @@ func (f *Factory) retroLast(r Retro) string {
 // retroRefusals is what the owner said No to, newest first.
 func (f *Factory) retroRefusals() string {
 	const most = 50
-	p, err := f.LogSearch(LogQuery{Words: strings.TrimSpace(retroNo), Kind: "decision"})
+	p, err := f.logSearch(LogQuery{Words: strings.TrimSpace(retroNo), Kind: "decision"})
 	if err != nil {
 		return err.Error() + "\n"
 	}
@@ -456,7 +456,7 @@ func (f *Factory) roleModel(role string) string {
 
 // retroAnswer is the block the Lead's reply ends with.
 type retroAnswer struct {
-	Proposals []RetroProposal `json:"proposals"`
+	Proposals []retroProposal `json:"proposals"`
 	Last      string          `json:"last"`
 	Junk      string          `json:"junk"` // what follows from the look
 	Notes     json.RawMessage `json:"notes"`
@@ -498,15 +498,12 @@ func parseRetro(reply string) (retroAnswer, error) {
 		}
 		out, err = a, nil
 	}
-	if out.Proposals != nil {
-		return out, nil
-	}
 	return out, err
 }
 
 // checkProposal tidies a proposal and says what is wrong with it. Call with
 // f.mu held.
-func (f *Factory) checkProposal(p *RetroProposal) error {
+func (f *Factory) checkProposal(p *retroProposal) error {
 	c := &p.Change
 	p.Card = ""
 	for _, s := range []*string{&p.Shows, &p.Figure, &c.Type, &c.Setting, &c.Title, &c.Text, &c.Role, &c.Model, &c.Command, &c.Member} {
@@ -571,7 +568,7 @@ func (f *Factory) checkProposal(p *RetroProposal) error {
 }
 
 // changeWords says a change in one line, as what Yes does.
-func changeWords(c RetroChange, name func(string) string) string {
+func changeWords(c retroChange, name func(string) string) string {
 	switch c.kind() {
 	case "task":
 		return fmt.Sprintf("file the task “%s” in the Backlog", c.Title)
@@ -589,7 +586,7 @@ func changeWords(c RetroChange, name func(string) string) string {
 
 // changeFull is the change on the card: everything Yes puts in place, and
 // what is there now. Call with f.mu held.
-func (f *Factory) changeFull(c RetroChange) string {
+func (f *Factory) changeFull(c retroChange) string {
 	switch c.kind() {
 	case "task":
 		return fmt.Sprintf("a task in the Backlog. In auto mode %s may start it once the line is empty.\nTitle: %s\nText: %s", f.named("the Lead"), c.Title, c.Text)
@@ -612,7 +609,7 @@ func (f *Factory) changeFull(c RetroChange) string {
 // retroEnded takes the Lead's reply to a retro turn: it raises the cards
 // and gives back what is left to do without the lock (the log entry and the
 // activity). Call with f.notesMu and f.mu held, the turn out of the queue.
-func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
+func (f *Factory) retroEnded(t *leadTurn, res leadResult) func() {
 	f.initRetro()
 	r := f.st.Retro
 	n, lead := r.N+1, f.def.Foreman
@@ -630,7 +627,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 	}
 	r.N = n
 	ans, err := parseRetro(res.reply)
-	var good []RetroProposal
+	var good []retroProposal
 	var notes []string
 	if err == nil {
 		list := ans.Proposals
@@ -721,7 +718,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 
 // retroLog writes a retro's entry in the decisions log.
 func (f *Factory) retroLog(title, why string) {
-	if _, err := f.LogAdd("rig-roll", LogIn{Kind: "retro", Title: ClipRunes(oneLine(title), LogTitleMax), Why: ClipRunes(why, LogWhyMax), retro: true}); err != nil {
+	if _, err := f.logAdd("rig-roll", LogIn{Kind: "retro", Title: ClipRunes(oneLine(title), logTitleMax), Why: ClipRunes(why, logWhyMax), retro: true}); err != nil {
 		f.emit(Event{Kind: "error", Member: f.Lead(), Text: "The retro is not in the decisions log: " + err.Error()})
 	}
 }
@@ -732,7 +729,7 @@ func (f *Factory) retroLog(title, why string) {
 // recorded: Yes carries the change out, No writes the refusal to the
 // decisions log. It gives back what was done. Call without f.mu.
 func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
-	var p RetroProposal
+	var p retroProposal
 	if err := json.Unmarshal([]byte(args), &p); err != nil {
 		return "", errors.New("The proposal on this card could not be read.")
 	}
@@ -746,7 +743,7 @@ func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
 			why += "\nThe change in full: " + ClipRunes(full, 1200)
 		}
 		why += "\nThe figures showed: " + ClipRunes(p.Shows, 600) + "\nShould move: " + ClipRunes(p.Figure, 300) + "\nCard: " + card
-		e, err := f.LogAdd("owner", LogIn{Kind: "decision", Title: ClipRunes(retroNo+oneLine(changeWords(c, f.MemberName)), LogTitleMax), Why: ClipRunes(why, LogWhyMax)})
+		e, err := f.logAdd("owner", LogIn{Kind: "decision", Title: ClipRunes(retroNo+oneLine(changeWords(c, f.MemberName)), logTitleMax), Why: ClipRunes(why, logWhyMax)})
 		if err != nil {
 			return "", err
 		}
@@ -774,7 +771,7 @@ func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
 		if f.RoleOf(c.Member) == "" {
 			return "", fmt.Errorf("The team has no member %q any more.", c.Member)
 		}
-		if err := f.AddRule(c.Member, c.Text); err != nil {
+		if err := f.addRule(c.Member, c.Text); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("%s has the rule now, under Rules on its Prompt page.", f.MemberName(c.Member)), nil

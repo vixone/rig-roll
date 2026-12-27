@@ -64,7 +64,7 @@ func TestASizeTurnPassesALongTurnOfTheLead(t *testing.T) {
 	longTurn(t, f, log)
 	// News told only once: it is for the Lead's own session.
 	f.mu.Lock()
-	f.st.LeadCut = []LeadCut{{ID: "L-90", Kind: "note"}}
+	f.st.LeadCut = []leadCut{{ID: "L-90", Kind: "note"}}
 	f.mu.Unlock()
 	if _, err := f.Say(f.Lead(), "Second thing", ""); err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestAFailedSecondSessionLeavesTheTurnToTheLead(t *testing.T) {
 	waitFor(t, "the turn put back", func() bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		return slices.ContainsFunc(f.st.LeadQueue, func(x *LeadTurn) bool { return x.Main && !x.Running })
+		return slices.ContainsFunc(f.st.LeadQueue, func(x *leadTurn) bool { return x.Main && !x.Running })
 	})
 	long.Next()
 	waitFor(t, "T-2 sized", func() bool { return item(t, f, "T-2").Title == "Lead: sized beside" })

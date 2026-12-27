@@ -56,7 +56,7 @@ func (r *goalRig) onGoal(n int) {
 	waitFor(r.t, "pieces on the goal's branch", func() bool {
 		on := 0
 		for _, p := range pieceTasks(r.t, r.f, "T-1") {
-			if p.Ended == EndOnGoal {
+			if p.Ended == endOnGoal {
 				on++
 			}
 		}
@@ -97,7 +97,7 @@ func TestWaitingPiecesShareOneCheck(t *testing.T) {
 	}
 	goal := r.goal()
 	for _, p := range pieceTasks(t, r.f, "T-1") {
-		if p.Ended != EndOnGoal || p.Check == nil || !p.Check.OK {
+		if p.Ended != endOnGoal || p.Check == nil || !p.Check.OK {
 			t.Fatalf("%s: ended %q, check %+v", p.ID, p.Ended, p.Check)
 		}
 		if tree := git(t, r.dir, "rev-parse", goal.Branch+"^{tree}"); tree != git(t, r.dir, "rev-parse", p.Check.Commit+"^{tree}") {
@@ -181,9 +181,9 @@ func TestOneBadPieceGoesBackAndTheOthersGoOn(t *testing.T) {
 }
 
 func TestASharedCheckThatCouldNotRunSendsNoPieceBack(t *testing.T) {
-	was := CheckTimeout
-	CheckTimeout = 2 * time.Second
-	t.Cleanup(func() { CheckTimeout = was })
+	was := checkTimeout
+	checkTimeout = 2 * time.Second
+	t.Cleanup(func() { checkTimeout = was })
 	g := pitest.NewGate(t)
 	once := pitest.NewGate(t).File
 	_, check := pieceLog(t, "if mkdir '"+once+"' 2>/dev/null; then sleep 30; fi")
@@ -221,7 +221,7 @@ func TestAPieceThatClashesInTheTrialCopyIsLeftOut(t *testing.T) {
 	if got := ran(file); got[0] != "p1.txt p3.txt" || len(got) != 3 {
 		t.Errorf("check runs: %q", got)
 	}
-	if p := pieceTasks(t, r.f, "T-1")[1]; p.Run.Fixes != 1 || p.Ended != EndOnGoal {
+	if p := pieceTasks(t, r.f, "T-1")[1]; p.Run.Fixes != 1 || p.Ended != endOnGoal {
 		t.Errorf("p2: %d fixes, ended %q", p.Run.Fixes, p.Ended)
 	}
 	if got := git(t, r.dir, "show", r.goal().Branch+":p1.txt"); got != "p1\np2" {
@@ -239,7 +239,7 @@ func TestAPieceThatOnlyClashedWithABadOneGoesIn(t *testing.T) {
 	together(t, r, g, 2)
 	r.onGoal(1)
 	p := pieceTasks(t, r.f, "T-1")
-	if p[1].Ended != EndOnGoal || p[1].Run.Fixes != 0 || p[0].Run.PieceFails != 1 {
+	if p[1].Ended != endOnGoal || p[1].Run.Fixes != 0 || p[0].Run.PieceFails != 1 {
 		t.Errorf("p2 ended %q after %d fixes; p1 failed %d times", p[1].Ended, p[1].Run.Fixes, p[0].Run.PieceFails)
 	}
 }

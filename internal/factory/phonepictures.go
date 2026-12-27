@@ -15,7 +15,7 @@ var phoneExts = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "im
 // phonePictures saves the pictures of the message ref names and attaches them
 // to its words for the Lead, m: the whole message, the files, and the images
 // for a model that takes them. Call without f.mu held.
-func (f *Factory) phonePictures(m *Member, text, ref string, pictures [][]byte) (string, []string, []Image, error) {
+func (f *Factory) phonePictures(m *Member, text, ref string, pictures [][]byte) (string, []string, []image, error) {
 	number := ref[strings.LastIndex(ref, ":")+1:]
 	files, marks, list := []string{}, []int{}, []string{}
 	for i, data := range pictures {

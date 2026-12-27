@@ -22,7 +22,7 @@ func mayRun(fixed *int, off bool, lowest, highest int) int {
 // reachOf is a seat's count for the split rules: a number fixed below the
 // highest must not take them out of the Lead's prompt, which would start
 // its Pi again. Call with f.mu held.
-func (f *Factory) reachOf(r *Role) int {
+func (f *Factory) reachOf(r *role) int {
 	if f.st.Config.NoScale {
 		return f.mostOf(r)
 	}
@@ -31,7 +31,7 @@ func (f *Factory) reachOf(r *Role) int {
 
 // copiesAtWork counts a role's copies that are at work, but not but. Call
 // with f.mu held.
-func (f *Factory) copiesAtWork(r *Role, but *Member) int {
+func (f *Factory) copiesAtWork(r *role, but *Member) int {
 	n := 0
 	for _, c := range r.copies {
 		if c != but && (f.ending[c.Copy] != "" || f.copyBusy(c)) {
@@ -43,14 +43,14 @@ func (f *Factory) copiesAtWork(r *Role, but *Member) int {
 
 // seatFull says whether m gets nothing new: its seat runs more copies than
 // it may, and as many others as it may run are at work. Call with f.mu held.
-func (f *Factory) seatFull(r *Role, m *Member) bool {
+func (f *Factory) seatFull(r *role, m *Member) bool {
 	most := f.mostOf(r)
 	return len(r.copies) > most && f.copiesAtWork(r, m) >= most
 }
 
 // drainWaitText says what a task waits for while its seat drains, or "".
 // Call with f.mu held.
-func (f *Factory) drainWaitText(r *Role) string {
+func (f *Factory) drainWaitText(r *role) string {
 	most := f.mostOf(r)
 	if len(r.copies) <= most {
 		return ""

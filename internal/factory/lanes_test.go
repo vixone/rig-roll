@@ -80,10 +80,7 @@ func moveLines(t *testing.T, f *Factory) []MoveLine {
 // movesText is every month of the moves log, one after the other.
 func movesText(t *testing.T, f *Factory) string {
 	t.Helper()
-	files, err := monthFiles(filepath.Join(f.Dir(), "logs"), "moves-", ".jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
+	files := monthFiles(filepath.Join(f.Dir(), "logs"), "moves-")
 	var out strings.Builder
 	for _, p := range files {
 		b, err := os.ReadFile(p)
@@ -112,7 +109,7 @@ func snapshot(f *Factory) string {
 	b, _ := json.Marshal(struct {
 		Items map[string]*Item
 		Queue []string
-		Lead  []*LeadTurn
+		Lead  []*leadTurn
 		Busy  map[string]string
 	}{f.items, idsOf(f.line()), f.st.LeadQueue, f.busy})
 	return string(b)
@@ -412,8 +409,8 @@ func TestLeavingOwnerOrLeadClosesItsCardOrTurn(t *testing.T) {
 	}
 	hand(t, f, id, LaneLead, HandMove{})
 	f.mu.Lock()
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: "L-90", Task: id, Kind: "route", Prompt: "x"},
-		&LeadTurn{ID: "L-91", Task: id, Kind: "member", Prompt: "a member's message"})
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: "L-90", Task: id, Kind: "route", Prompt: "x"},
+		&leadTurn{ID: "L-91", Task: id, Kind: "member", Prompt: "a member's message"})
 	f.mu.Unlock()
 	hand(t, f, id, LaneReviewing, HandMove{})
 	f.mu.Lock()

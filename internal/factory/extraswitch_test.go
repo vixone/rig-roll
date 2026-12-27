@@ -59,7 +59,7 @@ func TestAPackageSwitchedOffLeavesTheMembersPi(t *testing.T) {
 		}
 		if i := strings.Index(a, `"--tools","`); i >= 0 {
 			allow, _, _ := strings.Cut(a[i+len(`"--tools","`):], `"`)
-			for _, n := range WebToolNames {
+			for _, n := range webToolNames {
 				if slices.Contains(strings.Split(allow, ","), n) {
 					t.Fatalf("%s off, allowed: %s", m, a)
 				}
@@ -73,7 +73,7 @@ func TestAPackageSwitchedOffLeavesTheMembersPi(t *testing.T) {
 				t.Fatalf("the Lead changed with the builder's switch:\n%s\n%s", before["lead"], a)
 			}
 		}
-		if r := rowOf(f, m, "web"); !r.Ready || r.From != "pi-web-access · from your Pi" || !slices.Equal(r.Tools, WebToolNames) {
+		if r := rowOf(f, m, "web"); !r.Ready || r.From != "pi-web-access · from your Pi" || !slices.Equal(r.Tools, webToolNames) {
 			t.Fatalf("the row while off: %+v", r)
 		}
 		switchExtras(t, f, m, "source_check")

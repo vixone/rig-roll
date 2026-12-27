@@ -20,7 +20,7 @@ import (
 // steeredWords is one steer Pi was given in the turn under way.
 type steeredWords struct {
 	stops  int     // m.stops when it was sent
-	images []Image // clear_queue gives back text only
+	images []image // clear_queue gives back text only
 }
 
 // errTurnOver is send's answer to a steer no run of this turn would read.
@@ -31,7 +31,7 @@ func (m *Member) noteSteer(cmd map[string]any) (*steeredWords, error) {
 	if !m.busy || m.ending {
 		return nil, errTurnOver
 	}
-	images, _ := cmd["images"].([]Image)
+	images, _ := cmd["images"].([]image)
 	w := &steeredWords{m.stops, images}
 	m.steered = append(m.steered, w)
 	return w, nil
@@ -138,7 +138,7 @@ func (m *Member) promptLeft(p *pirun.Proc) (bool, error) {
 // queue in order, so they are the last steers it was given, whatever it made of
 // their text. rig-roll's own notes were for the turn that ended, and what a
 // Stop dropped stays dropped.
-func stillSaid(queued []string, given []*steeredWords, stops int) (words []string, images []Image) {
+func stillSaid(queued []string, given []*steeredWords, stops int) (words []string, images []image) {
 	left := slices.DeleteFunc(slices.Clone(queued), func(t string) bool {
 		return strings.HasPrefix(t, midStageMark) || strings.HasPrefix(t, checkNoteMark) || strings.HasPrefix(t, criteriaNoteMark)
 	})
