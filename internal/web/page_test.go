@@ -1030,7 +1030,7 @@ console.log(r.join(' '));
 // new-task box, and send() posts no toLead.
 func TestAnOpenTaskHasNoReplyBox(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + paneJS(t, src) + fn(t, src, "decHead") + fn(t, src, "noReason") + fn(t, src, "replyBox") + fn(t, src, "composer") + fn(t, src, "attachButton") + fn(t, src, "send") + `
+	js := tagJS + paneJS(t, src) + fn(t, src, "decHead") + fn(t, src, "cardParts") + fn(t, src, "mergeAsk") + fn(t, src, "cardButtons") + fn(t, src, "noReason") + fn(t, src, "replyBox") + fn(t, src, "composer") + fn(t, src, "attachButton") + fn(t, src, "send") + `
 const I = {};
 function glyph() { return ''; } function seatRing() { return ''; } function lead() { return 'lead'; }
 const LEAD = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
