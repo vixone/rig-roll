@@ -2237,7 +2237,8 @@ come first, oldest first, and say in the warm colour what they ask ("Merge?",
 "The merge failed", "Your reply") and since when; then the tasks under way,
 those with someone at work first. More than three: "and N more". With none:
 "Nothing under way. Last done yesterday:" and that task's title, or "Nothing
-under way.", or "No task yet.". A paused team keeps its line with Resume. A
+under way.", or "No task yet.". A paused team says until when and why in one
+sentence, with Resume; pointing at it shows the whole text. A
 team that is held, cannot start, runs a check or is on a server not reached
 says so in a line above the tasks; with a server not reached the card keeps
 what was last heard, without times. A link reads "Sends work to …" or "Takes

@@ -182,3 +182,20 @@ factory b T-2`
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+// A paused team's card says until when and why in one sentence; the team's page
+// and the title say it all.
+func TestAPausedTeamsCardIsShort(t *testing.T) {
+	got := wired(t, homeJS+`
+const hub = HUB(), why = "The Claude account's weekly limit is at 90%. Resume uses up what is left.";
+Object.assign(hub.factories[2], { status: 'idle', pause: { at: '2026-12-27T15:29:18Z', by: 'rig-roll', until: '2027-01-02T12:00:00Z', why } });
+await home(hub);
+const line = $('paused-c').querySelector('span');
+say(line.textContent.startsWith('Until '), line.textContent.endsWith("limit is at 90%."), line.getAttribute('title').endsWith(why));
+hub.factories[2].pause = { at: '2026-12-27T15:29:18Z', by: 'you' }; await home(hub);
+say($('paused-c').querySelector('span').textContent.startsWith('By you'));
+`)
+	if want := "true true true\ntrue"; strings.TrimSpace(got) != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
