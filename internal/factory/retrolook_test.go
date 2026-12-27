@@ -312,3 +312,40 @@ func TestALookThatReadNothingLooksAgain(t *testing.T) {
 		t.Errorf("%d looks:\n%s", len(looks), looks[len(looks)-1])
 	}
 }
+
+// A pause starts no look and holds one under way, whose time limit does not
+// count the pause; Resume lets both go on.
+func TestAPauseStartsNoLookAndDoesNotFailOneUnderWay(t *testing.T) {
+	was := lookLongest
+	lookLongest = 4 * time.Second
+	t.Cleanup(func() { lookLongest = was })
+	gate := pitest.NewGate(t)
+	log := pitest.Use(t,
+		pitest.Rule{Match: junkLookMatch, Until: gate.File, Reply: findings(finding("unused", "a.go", "1", "grep: none"))},
+		pitest.Rule{Match: retroMatch, Reply: junkReply("No task.")},
+	)
+	f, dir := lookTeam(t)
+	mergedWork(t, f, dir, "T-1", "a.go", 3)
+	f.Pause("you", "", "")
+	retroNow(t, f)
+	time.Sleep(300 * time.Millisecond) // many ticks of the look's loop
+	if n := len(promptsMarked(t, log, junkLookMatch)); n != 0 {
+		t.Fatalf("a look started in a pause: %d", n)
+	}
+	f.Resume()
+	waitFor(t, "the look", func() bool { return len(promptsMarked(t, log, junkLookMatch)) == 1 })
+	f.Pause("you", "", "")
+	if got := f.Hold("lead-look"); got != "wait" {
+		t.Fatalf("the look's next model call: %q", got)
+	}
+	time.Sleep(lookLongest + 500*time.Millisecond)
+	f.Resume()
+	if got := f.Hold("lead-look"); got != "go" {
+		t.Fatalf("after Resume: %q", got)
+	}
+	gate.Open()
+	why := retroEntries(t, f, 1)[0].Why
+	if !strings.Contains(why, "(1 in 3 lines)") {
+		t.Errorf("the entry:\n%s", why)
+	}
+}
