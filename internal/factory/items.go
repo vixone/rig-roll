@@ -166,20 +166,20 @@ type Decision struct {
 	Into   string   `json:"into,omitempty"`   // fold: the role it would become a copy of
 	Listed []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about; look: the Backlog's tasks
 	// Branches are the branches a card of kind branches asks about (branches.go).
-	Branches   []CardBranch `json:"branches,omitempty"`
-	Gate       string       `json:"gate,omitempty"`
-	Question   string       `json:"question"`
+	Branches []CardBranch `json:"branches,omitempty"`
+	Gate     string       `json:"gate,omitempty"`
+	Question string       `json:"question"`
 	// Why it is asked, and what Yes and No each bring about (cardwords.go).
 	// Cards raised before rig-roll said them have none.
 	Why        string   `json:"why,omitempty"`
 	Yes        string   `json:"yes,omitempty"`
 	No         string   `json:"no,omitempty"`
 	Evidence   []string `json:"evidence"`
-	Choices    []string     `json:"choices,omitempty"`
-	Answer     string       `json:"answer"` // yes | no | other
-	Text       string       `json:"text,omitempty"`
-	AnsweredAt string       `json:"answeredAt"`
-	Used       bool         `json:"used,omitempty"` // the run has acted on the answer
+	Choices    []string `json:"choices,omitempty"`
+	Answer     string   `json:"answer"` // yes | no | other
+	Text       string   `json:"text,omitempty"`
+	AnsweredAt string   `json:"answeredAt"`
+	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
 	// Stage is the stage a member asked a question in; that stage waits
 	// for the answer (asking.go). Empty for a question outside a stage.
 	Stage string `json:"stage,omitempty"`

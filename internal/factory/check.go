@@ -326,6 +326,7 @@ func (f *Factory) recheck(id, when string) (back bool, err error) {
 	// restart cuts short leaves no stale result behind.
 	if d := it.pending(); d != nil && d.Kind == "merge" {
 		d.Check = nil
+		f.mergeWords(it, it.Run.Base, d)
 	}
 	f.saveItem(it)
 	f.job(func() { f.finishRecheck(id, f.recheckBranch(id), false) })
@@ -436,6 +437,9 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	d := it.pending()
 	if d != nil && d.Kind == "merge" {
 		d.Check = r
+		if it.Run != nil {
+			f.mergeWords(it, it.Run.Base, d)
+		}
 	}
 	if again && r != nil && d != nil && d.Kind == "merge" && d.open() &&
 		(d.Gen == 0 || d.Gen == it.Gen) {

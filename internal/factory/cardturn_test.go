@@ -118,7 +118,7 @@ func TestNoCardTurnWithAutoModeOff(t *testing.T) {
 func TestNoCardTurnForAnApproveCard(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
 	setAuto(t, f, true)
-	if _, err := f.AskApproval("settings.money", "Raise the daily limit to 20 USD", "the work needs it", `{"spendLimit":20}`, nil); err != nil {
+	if _, err := f.AskApproval("settings.money", "Raise the daily limit to 20 USD", "the work needs it", `{"spendLimit":20}`, "It is done.", nil); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(cardTurns(f)); n != 0 {

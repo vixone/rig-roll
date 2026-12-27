@@ -347,6 +347,7 @@ func (f *Factory) AskOwner(member string, w CardWords, evidence []string, about 
 		f.saveItem(target)
 		var b strings.Builder
 		fmt.Fprintf(&b, "[%s] %s asks (card %s): %s\n", target.ID, f.workerLabel(m), d.ID, question)
+		b.WriteString(d.partLines())
 		if len(ev) > 0 {
 			b.WriteString("Facts:\n")
 			for _, e := range ev {

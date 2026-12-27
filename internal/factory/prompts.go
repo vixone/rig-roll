@@ -267,12 +267,15 @@ What the owner asked for in the first place: %s
 
 Write the question for the owner, in plain words, answerable with Yes or No. Use exactly this form and nothing else:
 
-QUESTION: <one line>
+QUESTION: <one line that Yes and No both answer, clear to someone who knows nothing of the task, at most %d characters>
+WHY: <why the owner is asked, at most %d characters>
+YES: <what happens then, with its cost and anything that cannot be undone, at most %d characters>
+NO: <what happens then, at most %d characters>
 - <a fact the owner needs to decide, one per line, at most four>
 ASK: yes
 
 When the gate does not apply to this task (see "When it applies"), end with ASK: no instead.`,
-		it.ID, it.Title, s.Name, f.memberName(s.Worker), strings.TrimSpace(r.Handover), g.Name, strings.TrimSpace(g.Prompt), when, form, strings.TrimSpace(r.Request))
+		it.ID, it.Title, s.Name, f.memberName(s.Worker), strings.TrimSpace(r.Handover), g.Name, strings.TrimSpace(g.Prompt), when, form, strings.TrimSpace(r.Request), questionMost, whyMost, answerMost, answerMost)
 }
 
 func (f *Factory) routePrompt(it *Item, from string, edges []ofs.Edge) string {

@@ -99,7 +99,7 @@ func TestAPhoneAnswersATeamsCards(t *testing.T) {
 	if err := f.PatchConfig(factory.ConfigPatch{Auto: &auto}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.AskOwner("builder", "Which colour?", []string{"Two fit."}, ""); err != nil {
+	if _, err := f.AskOwner("builder", factory.CardWords{Question: "Which colour?", Why: "Only you know.", Yes: "It goes on.", No: "It stays."}, []string{"Two fit."}, ""); err != nil {
 		t.Fatal(err)
 	}
 	cards := f.PhoneCards()

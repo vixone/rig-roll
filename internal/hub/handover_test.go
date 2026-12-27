@@ -142,8 +142,8 @@ func TestAskFirstWaitsForYes(t *testing.T) {
 		return false
 	})
 	it := item(t, a, "T-1")
-	if it.State != "done" || !strings.HasPrefix(it.Decisions[len(it.Decisions)-1].Question, "Send T-1's result to B's Lead? Your instruction: Write the docs") {
-		t.Fatalf("A's task = %s %+v", it.State, it.Decisions)
+	if it.State != "done" || !strings.HasPrefix(it.Decisions[len(it.Decisions)-1].Question, "Send the result of T-1 ") || !strings.Contains(it.Decisions[len(it.Decisions)-1].Why, "Your instruction: Write the docs") {
+		t.Fatalf("A's task = %s %+v", it.State, it.Decisions[len(it.Decisions)-1])
 	}
 	if _, ok := b.Item("T-1"); ok {
 		t.Fatal("sent before the owner said Yes")

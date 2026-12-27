@@ -244,7 +244,7 @@ func TestContinueOnATaskTheWatchdogMoved(t *testing.T) {
 	id := newTask(f, "Moved")
 	hand(t, f, id, LaneLead, HandMove{})
 	f.mu.Lock()
-	f.toOwner(f.items[id], "The Lead did not answer. Go on?", nil, "", "No answer twice.")
+	f.toOwner(f.items[id], CardWords{Question: "The Lead did not answer. Go on?"}, nil, "", "No answer twice.")
 	f.mu.Unlock()
 	if got := laneOfTask(f, id); got != LaneOwner {
 		t.Fatalf("lane %s", got)
@@ -267,7 +267,7 @@ func TestAQuestionOnADoneTaskKeepsItDone(t *testing.T) {
 	id := newTask(f, "Over")
 	hand(t, f, id, LaneLead, HandMove{})
 	hand(t, f, id, LaneDone, HandMove{})
-	if _, err := f.AskOwner("builder", "Keep the old name?", nil, id); err != nil {
+	if _, err := f.AskOwner("builder", askWords("Keep the old name?"), nil, id); err != nil {
 		t.Fatal(err)
 	}
 	f.mu.Lock()

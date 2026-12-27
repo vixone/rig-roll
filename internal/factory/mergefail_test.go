@@ -50,7 +50,7 @@ func TestAMergeGitRefusesStaysInMerging(t *testing.T) {
 	if d.Kind != "merge" || d.To != "" || !words {
 		t.Fatalf("card %+v", d)
 	}
-	if !strings.Contains(strings.Join(d.Evidence, " "), "Yes tries the merge again") || !strings.Contains(strings.Join(d.Evidence, " "), "Other sends it back to Builder") {
+	if !strings.Contains(d.Yes, "tries the merge again") || !strings.Contains(strings.Join(d.Evidence, " "), "your words send it back to Builder") {
 		t.Fatalf("the card does not name the choices: %v", d.Evidence)
 	}
 	if git(t, dir, "rev-parse", "HEAD") != head {

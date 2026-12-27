@@ -81,7 +81,7 @@ func TestACardWithLongFactsIsStillOneMessage(t *testing.T) {
 	if r.count("Adopt the rule?") != 1 || r.count("fact of the card") != 1 || n > 4096 || n < 3000 {
 		t.Fatalf("%d units, %d messages", n, len(r.tg.Sent()))
 	}
-	if !strings.HasSuffix(m.Text, "\n"+restLine) || untapped(m) > 500 || !slices.Equal(m.Buttons, []string{"yes", "no"}) {
+	if !strings.HasSuffix(m.Text, "\n"+restLine) || untapped(m) > 950 || !slices.Equal(m.Buttons, []string{"yes", "no"}) {
 		t.Fatalf("card: …%q", m.Text[len(m.Text)-200:])
 	}
 }
@@ -94,7 +94,7 @@ func TestWhatShowsOfACardStaysShort(t *testing.T) {
 	r.hub.raise(chat.Card{ID: "D-1", Team: "alpha", TeamName: long("team"), Task: "T-3 " + long("task"), Kind: "Merge",
 		Question: long("question"), Why: long("why"), Yes: long("yes"), No: "Nothing changes.", Words: true, Facts: []string{"A fact."}})
 	m := r.card("Why: why")
-	if n := untapped(m); n > 468 || n < 400 {
+	if n := untapped(m); n > 918 || n < 850 {
 		t.Fatalf("%d units show: %q", n, m.Text)
 	}
 	// A short field is whole, a long one cut, and it stands in full first
@@ -108,12 +108,12 @@ func TestWhatShowsOfACardStaysShort(t *testing.T) {
 
 	r.tg.Press(standin.From{}, m.ID, "yes")
 	asked := r.shows(m.ID, "The check failed. Merge anyway?", "merge", "cancel")
-	if n := untapped(asked); n > 500 {
+	if n := untapped(asked); n > 950 {
 		t.Fatalf("%d units show: %q", n, asked.Text)
 	}
 	r.tg.Press(standin.From{}, m.ID, "merge")
 	end := r.shows(m.ID, "You answered: yes.")
-	if untapped(end) > 500 || len(end.Entities) != 2 || strings.Contains(end.Text, "Why:") || strings.Contains(end.Text, "A fact") {
+	if untapped(end) > 950 || len(end.Entities) != 2 || strings.Contains(end.Text, "Why:") || strings.Contains(end.Text, "A fact") {
 		t.Fatalf("settled: %q %q", end.Text, formatting(end))
 	}
 	has(t, end.Text, "team 🙂", "T-3 task", "question 🙂", "\n\nYou answered: yes.")

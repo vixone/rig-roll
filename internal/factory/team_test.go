@@ -100,7 +100,7 @@ func TestAskOwnerSendsTheAnswerBack(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	if _, err := f.AskOwner("builder", "Keep the old name?", []string{"Two callers use it."}, "T-1"); err != nil {
+	if _, err := f.AskOwner("builder", askWords("Keep the old name?"), []string{"Two callers use it."}, "T-1"); err != nil {
 		t.Fatal(err)
 	}
 	var d *Decision

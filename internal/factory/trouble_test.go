@@ -322,7 +322,7 @@ func TestAChangedPieceAtWorkStartsAgainAndOneThatGainsANeedWaits(t *testing.T) {
 	r.f.mu.Lock()
 	asker := r.f.holder(r.f.items["T-1"].Goal.Pieces[1].Task)
 	r.f.mu.Unlock()
-	if _, err := r.f.AskOwner(asker.Copy, "Which colour?", nil, ""); err != nil {
+	if _, err := r.f.AskOwner(asker.Copy, askWords("Which colour?"), nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	if pending(r.piece(2)) == nil {

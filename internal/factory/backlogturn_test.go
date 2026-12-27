@@ -292,7 +292,7 @@ func TestTheBacklogMayChangeDuringTheTurn(t *testing.T) {
 			}
 		}
 		// It asks the owner instead.
-		if _, err := f.AskOwner("lead", "Start T-3?", nil, own); err != nil {
+		if _, err := f.AskOwner("lead", askWords("Start T-3?"), nil, own); err != nil {
 			t.Error(err)
 		}
 	})

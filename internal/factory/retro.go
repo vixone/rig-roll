@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
-	)
+)
 
 // The retro (T-149, slice F4 of the flow design, §7). After every
 // Config.RetroEvery merged tasks, and on "Retro now", the Lead gets one turn

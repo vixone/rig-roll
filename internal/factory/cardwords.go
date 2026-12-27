@@ -31,6 +31,18 @@ func (d *Decision) say(w CardWords) {
 // words are the card's four parts.
 func (d *Decision) words() CardWords { return CardWords{d.Question, d.Why, d.Yes, d.No} }
 
+// partLines are a card's why, Yes and No in a Lead's turn on it; "" on a
+// card without them.
+func (d *Decision) partLines() string {
+	var b strings.Builder
+	for _, p := range [][2]string{{"Why", d.Why}, {"Yes", d.Yes}, {"No", d.No}} {
+		if p[1] != "" {
+			fmt.Fprintf(&b, "%s: %s\n", p[0], p[1])
+		}
+	}
+	return b.String()
+}
+
 // cutWords puts a part on one line of at most n characters: one that is too
 // long ends with the last sentence that fits, else after a word.
 func cutWords(s string, n int) string {
@@ -83,6 +95,9 @@ func (w CardWords) check() error {
 // cardName is a title or a name inside a card's sentence.
 func cardName(s string) string { return ClipRunes(oneLine(s), 40) }
 
+// shortName is a second name in one sentence.
+func shortName(s string) string { return ClipRunes(oneLine(s), 30) }
+
 // called names a task in a card's sentence: T-5 “title”.
 func called(it *Item) string {
 	if it.Title == "" {
@@ -109,7 +124,7 @@ func spendWords(name string, spent, limit float64) CardWords {
 // visitWords asks to run a stage that has run its most times.
 func (f *Factory) visitWords(it *Item, stage string) CardWords {
 	return CardWords{
-		Question: fmt.Sprintf("Let the stage “%s” run again on %s?", cardName(stage), called(it)),
+		Question: fmt.Sprintf("Run “%s” again on %s?", cardName(stage), called(it)),
 		Why:      fmt.Sprintf("It has run %d times on this task without finishing it.", visitLimit),
 		Yes:      "It runs again and the count starts over. That costs more model turns.",
 		No:       f.named("The run ends and the Lead writes a report."),
@@ -119,15 +134,19 @@ func (f *Factory) visitWords(it *Item, stage string) CardWords {
 // routeWords asks which stage comes after one; why is what stopped rig-roll
 // from choosing.
 func routeWords(it *Item, from string, choices []string, why string) CardWords {
+	done := "The stage “" + cardName(from) + "” is done. "
+	if from == "start" {
+		done = "The task is new. "
+	}
 	first := cardName(choices[0])
 	w := CardWords{
-		Question: fmt.Sprintf("Go on with “%s” after “%s” on %s?", first, cardName(from), called(it)),
-		Why:      why,
+		Question: fmt.Sprintf("Go on with “%s” on %s?", shortName(choices[0]), called(it)),
+		Why:      done + why,
 		Yes:      "The run goes on with “" + first + "”.",
 		No:       "The run ends here.",
 	}
 	if choices[0] == "end" {
-		w.Question, w.Yes = fmt.Sprintf("End the run of %s after “%s”?", called(it), cardName(from)), "The run ends here."
+		w.Question, w.Yes = fmt.Sprintf("End the run of %s?", called(it)), "The run ends here."
 		w.No = "The same: the run ends here."
 	}
 	if len(choices) > 1 {
@@ -165,6 +184,8 @@ func (f *Factory) mergeWords(it *Item, base string, d *Decision) {
 	}
 	check := "The check was not run."
 	switch c := d.Check; {
+	case c == nil && it.Checking:
+		check = "The check is running."
 	case c == nil && f.st.Config.Check == "":
 		check = "No check is set."
 	case c == nil:
@@ -194,23 +215,26 @@ func (f *Factory) mergeWords(it *Item, base string, d *Decision) {
 		}
 	}
 	if rewritten {
-		warn = append(warn, "The branch's history was rewritten.")
+		warn = append(warn, "history rewritten")
 	}
 	if unchecked {
-		warn = append(warn, "The newest "+cardName(base)+" was not checked.")
+		warn = append(warn, "newest base not checked")
 	}
 	if other {
-		warn = append(warn, "Read the warnings below.")
+		warn = append(warn, "see below")
 	}
-	does := "It goes into " + cardName(base) + "; rig-roll cannot undo that."
+	does := "It goes into " + shortName(base) + "; rig-roll cannot undo that."
 	if f.st.Send != nil {
-		does = "It goes into " + cardName(base) + " and to your git address; no undo."
+		does = "It goes into " + shortName(base) + " and to your git address; no undo."
+	}
+	if warn != nil {
+		does = "Warning: " + strings.Join(warn, ", ") + ". " + does
 	}
 	files := fmt.Sprintf("%d file%s", len(d.Files), plural2(len(d.Files), "", "s"))
 	d.say(CardWords{
-		Question: fmt.Sprintf("Merge %s into %s?", called(it), cardName(base)),
+		Question: fmt.Sprintf("Merge %s into %s?", called(it), shortName(base)),
 		Why:      fmt.Sprintf("%s changed: %s. %s", files, ClipRunes(oneLine(cmp.Or(it.Title, it.ID)), 80), check),
-		Yes:      strings.Join(append(warn, does), " "),
+		Yes:      does,
 		No:       "Nothing is merged; the task ends and its branch is kept.",
 	})
 }
@@ -218,7 +242,7 @@ func (f *Factory) mergeWords(it *Item, base string, d *Decision) {
 // failedWords is the card of a merge git refused.
 func failedWords(it *Item, base, said string) CardWords {
 	return CardWords{
-		Question: fmt.Sprintf("Git did not merge %s into %s. Try again?", called(it), cardName(base)),
+		Question: fmt.Sprintf("Git did not merge %s into %s. Try again?", called(it), shortName(base)),
 		Why:      "Nothing was merged. Git said: " + said,
 		Yes:      "rig-roll tries the merge again, so put right what git said first. A merge cannot be undone.",
 		No:       "It stays unmerged and the task ends; the branch is kept.",
@@ -270,17 +294,20 @@ func capWords(it *Item, spent, was, next float64) CardWords {
 // goalWords asks how a goal's end that did not come clean goes on. why is
 // what is left.
 func (f *Factory) goalWords(it *Item, why string) CardWords {
-	goOn, yes, _ := f.goalAfter(it)
+	_, yes, _ := f.goalAfter(it)
+	goOn := "Go on to merge it as it is?"
+	if handedIn(it) {
+		goOn, yes = "Hand it back as it is?", "It goes back to "+cardName(it.Origin.FactoryName)+" as it is."
+	}
 	w := CardWords{
-		Question: fmt.Sprintf("Goal %s is not all right yet. %s", called(it), goOn),
+		Question: fmt.Sprintf("Goal %s is not all right. %s", called(it), goOn),
 		Why:      why,
 		Yes:      yes,
 		No:       "The goal stops; its branch is kept.",
 	}
 	if it.Goal.Clashed != nil {
-		base := cardName(it.Run.Base)
-		w.Question = fmt.Sprintf("%s still clashes with goal %s. Try one more fix?", base, called(it))
-		w.Yes = "A worker tries once more to take " + base + " in. That costs more turns."
+		w.Question = fmt.Sprintf("Goal %s still clashes. Try one more fix?", called(it))
+		w.Yes = "A worker tries once more to take " + cardName(it.Run.Base) + " in. That costs more turns."
 	}
 	return w
 }
@@ -304,7 +331,7 @@ func (f *Factory) piecesWords(goal *Item, reached int, again string) CardWords {
 
 // handWords asks about a task that by moved to the owner.
 func handWords(it *Item, by, at string) CardWords {
-	why := CapitalFirst(by) + " moved it to you by hand."
+	why := CapitalFirst(cardName(by)) + " moved it to you by hand."
 	if by == "you" {
 		why = "You moved it to yourself by hand."
 	}
@@ -410,7 +437,7 @@ func foldWords(name, into string, most int) CardWords {
 	return CardWords{
 		Question: fmt.Sprintf("Make %s a second copy of %s?", name, into),
 		Why:      fmt.Sprintf("%s is never given work, and does the same kind of work as %s.", name, into),
-		Yes:      fmt.Sprintf("Its notes join %s's and its files move to .rig-roll/retired. Nothing is deleted; up to %d copies may run.", into, most),
+		Yes:      fmt.Sprintf("Its notes join %s's; its files go to .rig-roll/retired, none deleted. Up to %d copies may run.", into, most),
 		No:       name + " stays, and you are not asked again.",
 	}
 }
@@ -479,9 +506,8 @@ func partsWords(it *Item, n int) CardWords {
 // over a link with the instruction prompt. from is set for work from a
 // server; web says the report may hold text from the web.
 func LinkWords(from, task, title, to, prompt string, web bool) CardWords {
-	what := called(&Item{ID: task, Title: title})
 	w := CardWords{
-		Question: fmt.Sprintf("Send the result of %s to %s's Lead?", what, cardName(to)),
+		Question: fmt.Sprintf("Send the result of %s to %s's Lead?", called(&Item{ID: task, Title: title}), shortName(to)),
 		Why:      "Your link passes it on. Your instruction: " + prompt,
 		Yes:      "Their team gets it at once; that cannot be taken back.",
 		No:       "It stays here.",
@@ -490,7 +516,7 @@ func LinkWords(from, task, title, to, prompt string, web bool) CardWords {
 		w.Yes = "The report may hold web text. " + w.Yes
 	}
 	if from != "" {
-		w.Question = fmt.Sprintf("Send %s's result of %s to %s's Lead?", cardName(from), what, cardName(to))
+		w.Why = "It is work from " + cardName(from) + ". " + w.Why
 	}
 	return w
 }
@@ -523,7 +549,11 @@ func (f *Factory) approveWords(question, reason, yes string) CardWords {
 // own where it left one out. A risk stands first in Yes, so no cut takes it.
 func (f *Factory) retroWords(p retroProposal) CardWords {
 	c := p.Change
-	q := CapitalFirst(changeWords(c, f.memberName)) + "?"
+	name := func(n string) string { return cardName(f.memberName(n)) }
+	q := CapitalFirst(changeWords(c, name)) + "?"
+	if c.kind() == "rule" {
+		q = fmt.Sprintf("Give %s the rule “%s”?", name(c.Member), ClipRunes(oneLine(c.Text), 50))
+	}
 	yes := map[string]string{
 		"task":      "A task for this goes in the Backlog; building it costs model turns and ends on a merge card.",
 		"team_size": "The seat may run that many copies; more copies cost more at once.",
@@ -550,4 +580,3 @@ func (f *Factory) retroWords(p retroProposal) CardWords {
 		No:       cmp.Or(p.No, "Nothing changes, and your No goes into the decisions log."),
 	}
 }
-

@@ -95,7 +95,7 @@ func (h *Hub) OpenCards() []chat.Card {
 		}
 		for _, c := range f.PhoneCards() {
 			out = append(out, chat.Card{Team: cardTeam(e), TeamName: e.Name, ID: c.ID, Item: c.Item,
-				Task: c.Task, Kind: c.Kind, Question: c.Question, Facts: c.Facts, Words: c.Words})
+				Task: c.Task, Kind: c.Kind, Question: c.Question, Why: c.Why, Yes: c.Yes, No: c.No, Facts: c.Facts, Words: c.Words})
 		}
 	}
 	return out

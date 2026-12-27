@@ -366,10 +366,9 @@ func TestS5ATeamWithNoLeadGetsOneCard(t *testing.T) {
 // lookInOrder: the Backlog's task the question is about and what an answer
 // does come first, then the other task under a line of its own.
 func lookInOrder(ev []string, still string) bool {
-	return len(ev) == 5 && strings.HasPrefix(ev[0], "T-1 (Idea): in the Backlog for ") &&
-		strings.HasPrefix(ev[1], "Yes keeps it") && strings.HasPrefix(ev[2], "No changes nothing now") &&
-		ev[3] == "This task has also stood still for long; Yes and No change nothing about it:" &&
-		strings.HasPrefix(ev[4], still+" (Stands still): in Waiting to start for 4 days.")
+	return len(ev) == 3 && strings.HasPrefix(ev[0], "T-1 (Idea): in the Backlog for ") &&
+		ev[1] == "This task has also stood still for long; Yes and No change nothing about it:" &&
+		strings.HasPrefix(ev[2], still+" (Stands still): in Waiting to start for 4 days.")
 }
 
 // S5: a look at notes alone that failed does not say it is asked again: the
