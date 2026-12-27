@@ -144,6 +144,9 @@ type State struct {
 	// pause that ran out until the phone has it (pause.go).
 	Pause     *Pause `json:"pause,omitempty"`
 	PauseOver string `json:"pauseOver,omitempty"`
+	// LimitPaused are the account windows the team has paused for, with
+	// their resets (limitpause.go).
+	LimitPaused map[string]string `json:"limitPaused,omitempty"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
 	// Linked: work can be handed between this team and another (teamwords.go).
@@ -318,6 +321,9 @@ type Config struct {
 	TeamCap       *int     `json:"teamCap,omitempty"`
 	IdleSeconds   *float64 `json:"idleSeconds,omitempty"`
 	SlowAtPercent *int     `json:"slowAtPercent,omitempty"`
+	// PauseAtPercent is the share of an account's limit at which the team
+	// pauses until it resets (limitpause.go): nil is DefaultPauseAt, 0 off.
+	PauseAtPercent *int `json:"pauseAtPercent,omitempty"`
 	// LeadFree lists the actions that need the owner's approval by
 	// default which the owner lets the Lead do without asking ("The Lead
 	// may do without asking" in Settings), by action name.

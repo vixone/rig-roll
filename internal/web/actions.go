@@ -526,8 +526,8 @@ func init() {
 			Say: "change settings: name, team cap, idle wait, check, small route, retro rhythm, tasks at once, Scaling if asked",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
-				if p.SpendLimit != nil || p.SlowAtPercent != nil {
-					return "", errors.New("The daily limit and the slow-down point are changed with action money.")
+				if p.SpendLimit != nil || p.SlowAtPercent != nil || p.PauseAtPercent != nil {
+					return "", errors.New("The daily limit, the slow-down point and the pause at the account limit are changed with action money.")
 				}
 				if p.Auto != nil {
 					return "", errors.New("Auto mode is switched with action auto.")
@@ -550,12 +550,12 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "asked for a retro" }},
 		{Name: factory.ActMoney, Tool: "team_settings", Verb: "money", Route: "PATCH /api/f/{id}/config",
-			Say: "change the daily limit and the slow-down point", Ask: "The money is your hold on the team.",
+			Say: "change the daily limit, the slow-down point and the pause at the account limit", Ask: "The money is your hold on the team.",
 			run: func(c *actCtx) (string, error) {
-				if c.a.SpendLimit == nil && c.a.SlowAtPercent == nil {
-					return "", errors.New("Give spendLimit (USD a day, 0 for none) or slowAtPercent.")
+				if c.a.SpendLimit == nil && c.a.SlowAtPercent == nil && c.a.PauseAtPercent == nil {
+					return "", errors.New("Give spendLimit (USD a day, 0 for none), slowAtPercent or pauseAtPercent (0 for off).")
 				}
-				return c.s.patchConfigFor(c.f, factory.ConfigPatch{SpendLimit: c.a.SpendLimit, SlowAtPercent: c.a.SlowAtPercent})
+				return c.s.patchConfigFor(c.f, factory.ConfigPatch{SpendLimit: c.a.SpendLimit, SlowAtPercent: c.a.SlowAtPercent, PauseAtPercent: c.a.PauseAtPercent})
 			},
 			did: func(c *actCtx) string {
 				return "changed the money settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
@@ -1181,6 +1181,11 @@ func configFields(p factory.ConfigPatch) []string {
 	if p.SlowAtPercent != nil {
 		out = append(out, fmt.Sprintf("slow down at %d%%", *p.SlowAtPercent))
 	}
+	if v := p.PauseAtPercent; v != nil && *v == 0 {
+		out = append(out, "pause at the account limit off")
+	} else if v != nil {
+		out = append(out, fmt.Sprintf("pause at %d%% of the account limit", *v))
+	}
 	return out
 }
 
@@ -1442,7 +1447,7 @@ func (s *Server) teamRead(f *factory.Factory, crew bool, what, member string, li
 		out["scale"] = shortScale(f.Scale(), limit)
 	}
 	if want("money") || want("settings") {
-		out["money"] = map[string]any{"spentToday": sum.Spend, "dailyLimit": sum.SpendLimit, "setLimit": sum.BaseLimit, "slowAtPercent": sum.SlowAtPercent}
+		out["money"] = map[string]any{"spentToday": sum.Spend, "dailyLimit": sum.SpendLimit, "setLimit": sum.BaseLimit, "slowAtPercent": sum.SlowAtPercent, "pauseAtPercent": sum.PauseAtPercent}
 	}
 	if p := f.Plan(); want("money") && p != nil {
 		// What the owner's top bar shows. The Lead's turn never waits for a

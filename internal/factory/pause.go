@@ -27,6 +27,8 @@ type Pause struct {
 	// given again by themselves.
 	Chats []string `json:"chats,omitempty"`
 	Told  bool     `json:"told,omitempty"` // the phone has taken the notice
+	// Why names the account limit that paused the team (limitpause.go).
+	Why string `json:"why,omitempty"`
 }
 
 // pauseLineForLead names the pause among the Lead's tools (prompts.go).
@@ -76,7 +78,7 @@ func (f *Factory) pauseShown() *Pause {
 	if f.st.Pause == nil {
 		return nil
 	}
-	return &Pause{At: f.st.Pause.At, By: f.named(f.st.Pause.By), Until: f.st.Pause.Until}
+	return &Pause{At: f.st.Pause.At, By: f.named(f.st.Pause.By), Until: f.st.Pause.Until, Why: f.st.Pause.Why}
 }
 
 // noStarts says whether nothing new is sent to a member: a rebuild drains
@@ -186,16 +188,20 @@ func (f *Factory) Pause(by, until, from string) error {
 	if f.shut {
 		return errors.New("The team is closing.")
 	}
+	f.pauseLocked(by, until, from, "")
+	return nil
+}
+
+// pauseLocked pauses the team, or sets who paused it, its end and why anew.
+// Call with f.mu held.
+func (f *Factory) pauseLocked(by, until, from, why string) {
 	if p := f.st.Pause; p != nil {
-		p.Until = until
-		if from == "" {
-			p.By, p.From = by, ""
-		}
+		p.By, p.From, p.Until, p.Why = by, from, until, why
 		f.saveState()
 		f.changed()
-		return nil
+		return
 	}
-	f.st.Pause = &Pause{At: pauseNow().UTC().Format(time.RFC3339), By: by, Until: until, From: from}
+	f.st.Pause = &Pause{At: pauseNow().UTC().Format(time.RFC3339), By: by, Until: until, From: from, Why: why}
 	f.st.PauseOver = ""
 	f.pauseMark = time.Now()
 	f.openHold()
@@ -203,7 +209,6 @@ func (f *Factory) Pause(by, until, from string) error {
 	f.free.Broadcast() // a wait for a copy or an answer parks
 	f.saveState()
 	f.changed()
-	return nil
 }
 
 // pauseLine says that work is paused, since when, by whom and until when, in
@@ -218,7 +223,11 @@ func (f *Factory) pauseLine() string {
 	if p.Until != "" {
 		s += ", until " + at(p.Until)
 	}
-	return s + "."
+	s += "."
+	if p.Why != "" {
+		s += " " + p.Why
+	}
+	return s
 }
 
 // pausedAll is how long the team has been paused since it was opened. Call
@@ -298,6 +307,9 @@ func (f *Factory) endPause(timed bool) bool {
 		// The time tells two of them apart for the phone.
 		end, _ := time.Parse(time.RFC3339, p.Until)
 		line = "Work goes on: the pause ended at " + end.In(f.ownerLoc()).Format("Jan 2 15:04") + ", the time you named."
+		if p.Why != "" {
+			line = "Work goes on: the account limit reset at " + end.In(f.ownerLoc()).Format("Jan 2 15:04") + "."
+		}
 		if p.From == "" {
 			f.st.PauseOver = line
 		}

@@ -115,6 +115,8 @@ On a Mac, rig-roll keeps the computer awake while a member works or a check or m
 
 To stop all work for a while, for example before an account's limit is reached, tell the Lead "pause all work", on the page or the phone, or press *Pause* on the team's page. The team and the crews made for it start nothing new, and each member finishes the command it is in and waits before its next step. A check under way finishes; no merge happens. You can still add tasks and write to the Lead, which answers you. "Resume", said or pressed, goes on where everything was: the same session, the same folder with its uncommitted work. A pause stays through a restart, a rebuild and midnight. You can name an end, "until the 5-hour limit resets" or a time such as 18:00; work then goes on by itself and you are told.
 
+A team also pauses by itself when the 5-hour or the weekly limit of a Claude or ChatGPT plan its members run on reaches 90%, together with its crews, and goes on when that limit resets. You are told once, on the page and the phone. A weekly reset can be days away: *Resume* goes on at once and uses up what is left, and that limit does not pause the team again before it resets. Change the percent, or switch it off with 0, in *Settings > Spend*. When rig-roll does not know how full a limit is or when it resets, it does not pause.
+
 In a team member's shell, `stop`, `new`, `import`, `remove`, `restore`, `release` and `save --move` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
 
 ## A factory
@@ -237,7 +239,7 @@ The Lead of the team that works on rig-roll itself can also make a new team, or 
 
 A few things ask you first on a card, even in auto mode:
 
-- the daily limit and the slow-down point
+- the daily limit, the slow-down point and the pause at an account limit
 - auto mode on or off
 - removing the whole team
 - links to other teams

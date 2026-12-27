@@ -3582,7 +3582,7 @@ function spendBar(spent, limit) {
   return h('span', { class: 'bul', 'aria-hidden': 'true' }, h('i', { style: 'width: ' + part + '%' + (part >= 80 ? '; background: var(--you)' : '') }));
 }
 // ---------- the pause (pause.go) ----------
-function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.'; }
+function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.' + (p.why ? ' ' + p.why : ''); }
 // pauseLine stands on the team's page and on its card.
 function pauseLine(f, id, btn) {
   return h('div', { class: 'paused', id }, h('span', null, pauseWords(f.pause)),
@@ -6481,6 +6481,7 @@ function schedForm() {
 // opens it.
 function setSpend(f) {
   const spent = f.spend || 0, limit = f.spendLimit || 0, base = f.baseLimit === undefined ? 10 : f.baseLimit, slow = f.slowAtPercent || 80;
+  const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
   const share = limit ? Math.min(100, spent / limit * 100) : 0, at = limit > 0 && spent >= limit, past = limit > 0 && !at && share >= slow;
   const now = !limit ? 'No limit is set.' : at ? 'The limit is reached: the factory pauses and asks you.' : past ? 'Past the slow-down point: no extra copies start.' : 'No extra copies start past ' + money(limit * slow / 100) + '.';
   return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
@@ -6499,7 +6500,9 @@ function setSpend(f) {
         setRow({ label: 'Spend limit', forId: 'cfg-limit', help: 'For one day. 0 means no limit. At the limit the factory pauses and asks you.',
           ctl: cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) }) }),
         setRow({ label: 'Slow down at', forId: 'cfg-slow', help: 'A share of the spend limit. Past it no extra copies start; the ones running go on.',
-          ctl: cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }) })),
+          ctl: cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }) }),
+        setRow({ label: 'Pause at account limit', forId: 'cfg-pauseat', help: 'When the 5-hour or weekly limit of your Claude or ChatGPT plan reaches this, the team pauses until it resets. 0 switches it off.',
+          ctl: cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', unitWidth: '72px', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) }) })),
       h('span', { style: SET_HELP }, 'The team cap and the idle stop, which also hold copies back, are in ', setLink('Scaling', 'scale'), '.')));
 }
 // stageParts reads one line of f.stages, such as "build (builder), gate

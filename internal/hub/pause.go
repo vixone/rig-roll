@@ -54,7 +54,7 @@ func (h *Hub) PauseTeam(id, by, until string) (string, error) {
 			failed = append(failed, e.Name)
 			continue
 		}
-		if p := c.Paused(); p != nil && p.From != id {
+		if p := c.Paused(); p != nil && !goesWith(p, id, end) {
 			continue // paused on its own before: it stays so
 		}
 		if err := c.Pause(by, end, id); err != nil {
@@ -116,6 +116,10 @@ func pauseAsParent(from, crew *factory.Factory) error {
 	by := p.From
 	if by == "" {
 		by = from.ID
+	}
+	if p.Why != "" {
+		crew.PauseAtLimit(&factory.LimitHit{Until: p.Until, Why: p.Why, Windows: from.LimitWindows()}, by)
+		return nil
 	}
 	return crew.Pause(p.By, p.Until, by)
 }
