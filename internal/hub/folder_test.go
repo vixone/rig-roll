@@ -75,7 +75,7 @@ func TestAFailedCreateRemovesOnlyWhatItMade(t *testing.T) {
 	if len(h.Entries()) != 0 || h.Factory("rust") != nil {
 		t.Fatal("the factory is still listed")
 	}
-	// A folder that was there keeps today's behaviour, and no git.
+	// A folder that was there is left as it is: no git is made in it.
 	old := t.TempDir()
 	h.Create(CreateRequest{Name: "Old", Project: old, SpecDir: src})
 	if !there(old) || there(filepath.Join(old, ".git")) {

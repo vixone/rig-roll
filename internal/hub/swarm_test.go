@@ -218,7 +218,7 @@ func yes(t *testing.T, f *factory.Factory, card string) {
 	}
 }
 
-// pieces waits until the goal's pieces stand as said: p1 to p3 at work side
+// atWorkSideBySide waits until the goal's pieces stand as said: p1 to p3 at work side
 // by side, and p4 not started, since it needs p1.
 func atWorkSideBySide(t *testing.T, f *factory.Factory) {
 	t.Helper()

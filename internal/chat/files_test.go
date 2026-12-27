@@ -76,7 +76,7 @@ func (r *rig) files() (out []string) {
 	return out
 }
 
-// last waits for a message with these words, and gives it.
+// message waits for a message with these words, and gives it.
 func (r *rig) message(want string) string {
 	r.t.Helper()
 	var got string

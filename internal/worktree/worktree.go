@@ -1,13 +1,15 @@
 // Package worktree keeps the members of a factory out of the owner's checkout.
 //
-// For a git project rig-roll keeps one git worktree per factory (at
-// <project>/.rig-roll/work). Each conversation runs on its own branch in that
-// worktree, and when it ends with commits the owner can merge the branch into
-// the branch their own checkout is on. rig-roll pushes only that branch, and
-// only when the owner has turned sending on (remote.go).
+// For a git project each task works on its own branch in its own git
+// worktree, under <project>/.rig-roll/tasks (task.go). A member on no task,
+// and an old task with no branch of its own, works in <project>/.rig-roll/work.
+// When a task ends with commits the owner can merge its branch into the branch
+// their own checkout is on. rig-roll pushes only that branch, and only when
+// the owner has turned sending on (remote.go).
 //
-// Everything goes through the git command line, without a shell, so it works
-// the same on macOS and Linux.
+// Git is run as a command, without a shell, so it works the same on macOS and
+// Linux. Some plain answers are read from the files of the git folder instead
+// (quick.go), and answers about two commits are kept (held.go).
 package worktree
 
 import (
