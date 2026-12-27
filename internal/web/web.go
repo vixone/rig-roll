@@ -134,39 +134,39 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/setup", s.setup)
 	m.HandleFunc("POST /api/setup/login", s.linkLogin)
 	m.HandleFunc("POST /api/setup/install", s.installPi)
-	m.HandleFunc("GET /api/f/{id}", s.factory)
-	m.HandleFunc("GET /api/f/{id}/items/{item}", s.item)
-	m.HandleFunc("GET /api/f/{id}/events", s.events)
-	m.HandleFunc("POST /api/f/{id}/say", s.say)
-	m.HandleFunc("POST /api/f/{id}/pause", s.pauseTeam) // pause.go
-	m.HandleFunc("POST /api/f/{id}/resume", s.resumeTeam)
-	m.HandleFunc("POST /api/f/{id}/stop", s.stop)
-	m.HandleFunc("POST /api/f/{id}/decisions/{d}", s.answer)
-	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.itemState)
-	m.HandleFunc("POST /api/f/{id}/items/{item}/continue", s.itemContinue)
-	m.HandleFunc("POST /api/f/{id}/items/{item}/move", s.itemMove)
-	m.HandleFunc("POST /api/f/{id}/items/{item}/edit", s.itemEdit)
-	m.HandleFunc("GET /api/f/{id}/board", s.board)
-	m.HandleFunc("POST /api/f/{id}/items/{item}/lane", s.itemLane)
-	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
-	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
-	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
-	m.HandleFunc("POST /api/f/{id}/skills/preview", s.skillLook)
-	m.HandleFunc("POST /api/f/{id}/skills", s.skillAdd)
-	m.HandleFunc("DELETE /api/f/{id}/members/{m}/skills/{name}", s.skillRemove)
-	m.HandleFunc("POST /api/f/{id}/members/{m}/skills/{name}/undo", s.skillUndo)
+	m.HandleFunc("GET /api/f/{id}", s.onTeam(s.factory))
+	m.HandleFunc("GET /api/f/{id}/items/{item}", s.onTeam(s.item))
+	m.HandleFunc("GET /api/f/{id}/events", s.onTeam(s.events))
+	m.HandleFunc("POST /api/f/{id}/say", s.onTeam(s.say))
+	m.HandleFunc("POST /api/f/{id}/pause", s.onTeam(s.pauseTeam)) // pause.go
+	m.HandleFunc("POST /api/f/{id}/resume", s.onTeam(s.resumeTeam))
+	m.HandleFunc("POST /api/f/{id}/stop", s.onTeam(s.stop))
+	m.HandleFunc("POST /api/f/{id}/decisions/{d}", s.onTeam(s.answer))
+	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.onTeam(s.itemState))
+	m.HandleFunc("POST /api/f/{id}/items/{item}/continue", s.onTeam(s.itemContinue))
+	m.HandleFunc("POST /api/f/{id}/items/{item}/move", s.onTeam(s.itemMove))
+	m.HandleFunc("POST /api/f/{id}/items/{item}/edit", s.onTeam(s.itemEdit))
+	m.HandleFunc("GET /api/f/{id}/board", s.onTeam(s.board))
+	m.HandleFunc("POST /api/f/{id}/items/{item}/lane", s.onTeam(s.itemLane))
+	m.HandleFunc("GET /api/f/{id}/members/{m}", s.onTeam(s.member))
+	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.onTeam(s.patchMember))
+	m.HandleFunc("PUT /api/f/{id}/members-order", s.onTeam(s.putOrder))
+	m.HandleFunc("POST /api/f/{id}/skills/preview", s.onTeam(s.skillLook))
+	m.HandleFunc("POST /api/f/{id}/skills", s.onTeam(s.skillAdd))
+	m.HandleFunc("DELETE /api/f/{id}/members/{m}/skills/{name}", s.onTeam(s.skillRemove))
+	m.HandleFunc("POST /api/f/{id}/members/{m}/skills/{name}/undo", s.onTeam(s.skillUndo))
 	m.HandleFunc("POST /api/offered/{extra}/install", s.offeredInstall)
 	m.HandleFunc("DELETE /api/offered/{extra}", s.offeredRemove)
-	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
-	m.HandleFunc("GET /api/f/{id}/scale", s.scale)
-	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.putScale)
-	m.HandleFunc("DELETE /api/f/{id}/roles/{role}", s.removeSeat)
-	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.sendNow)
-	m.HandleFunc("POST /api/f/{id}/stages", s.addStage)
-	m.HandleFunc("DELETE /api/f/{id}/stages/{stage}", s.removeStage)
-	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
-	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
-	m.HandleFunc("POST /api/f/{id}/export", s.export)
+	m.HandleFunc("PATCH /api/f/{id}/config", s.onTeam(s.patchConfig))
+	m.HandleFunc("GET /api/f/{id}/scale", s.onTeam(s.scale))
+	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.onTeam(s.putScale))
+	m.HandleFunc("DELETE /api/f/{id}/roles/{role}", s.onTeam(s.removeSeat))
+	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.onTeam(s.sendNow))
+	m.HandleFunc("POST /api/f/{id}/stages", s.onTeam(s.addStage))
+	m.HandleFunc("DELETE /api/f/{id}/stages/{stage}", s.onTeam(s.removeStage))
+	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.onTeam(s.compact))
+	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.onTeam(s.fresh))
+	m.HandleFunc("POST /api/f/{id}/export", s.onTeam(s.export))
 	m.HandleFunc("POST /api/f/{id}/definition/preview", s.definition("preview"))
 	m.HandleFunc("POST /api/f/{id}/definition/update", s.definition("update"))
 	m.HandleFunc("POST /api/f/{id}/definition/undo", s.definition("undo"))
@@ -192,24 +192,24 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/builder/chats/{chat}/say", s.builderSay)
 	m.HandleFunc("POST /api/builder/chats/{chat}/confirm", s.builderConfirm)
 	m.HandleFunc("POST /api/builder/tool/{tool}", s.builderTool)
-	m.HandleFunc("GET /api/f/{id}/items/{item}/diff", s.itemDiff)
-	m.HandleFunc("GET /api/f/{id}/analytics", s.analytics)
-	m.HandleFunc("GET /api/f/{id}/analytics/seats/{seat}", s.analyticsSeat)
-	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}", s.analyticsConv)
-	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/item/{item}", s.analyticsItem)
-	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/find", s.analyticsFind)
-	m.HandleFunc("POST /api/f/{id}/retro", s.retroNow)
+	m.HandleFunc("GET /api/f/{id}/items/{item}/diff", s.onTeam(s.itemDiff))
+	m.HandleFunc("GET /api/f/{id}/analytics", s.onTeam(s.analytics))
+	m.HandleFunc("GET /api/f/{id}/analytics/seats/{seat}", s.onTeam(s.analyticsSeat))
+	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}", s.onTeam(s.analyticsConv))
+	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/item/{item}", s.onTeam(s.analyticsItem))
+	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/find", s.onTeam(s.analyticsFind))
+	m.HandleFunc("POST /api/f/{id}/retro", s.onTeam(s.retroNow))
 	s.scheduleRoutes(m)
-	m.HandleFunc("GET /api/f/{id}/archive", s.archived)
-	m.HandleFunc("GET /api/f/{id}/tidy", s.tidyPlan)
-	m.HandleFunc("POST /api/f/{id}/tidy", s.tidyNow)
-	m.HandleFunc("POST /api/f/{id}/items/{item}/check", s.recheck)
-	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
-	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
-	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
-	m.HandleFunc("GET /api/f/{id}/send", s.sendView)
-	m.HandleFunc("POST /api/f/{id}/send", s.sendSet)
-	m.HandleFunc("POST /api/f/{id}/send/key", s.sendKey)
+	m.HandleFunc("GET /api/f/{id}/archive", s.onTeam(s.archived))
+	m.HandleFunc("GET /api/f/{id}/tidy", s.onTeam(s.tidyPlan))
+	m.HandleFunc("POST /api/f/{id}/tidy", s.onTeam(s.tidyNow))
+	m.HandleFunc("POST /api/f/{id}/items/{item}/check", s.onTeam(s.recheck))
+	m.HandleFunc("POST /api/f/{id}/uploads", s.onTeam(s.upload))
+	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.onTeam(s.uploaded))
+	m.HandleFunc("POST /api/f/{id}/reveal", s.onTeam(s.reveal))
+	m.HandleFunc("GET /api/f/{id}/send", s.onTeam(s.sendView))
+	m.HandleFunc("POST /api/f/{id}/send", s.onTeam(s.sendSet))
+	m.HandleFunc("POST /api/f/{id}/send/key", s.onTeam(s.sendKey))
 	m.HandleFunc("POST /api/servers", s.addServer)
 	m.HandleFunc("GET /api/servers/ssh", s.sshHosts)
 	m.HandleFunc("POST /api/servers/test", s.testServer)
@@ -322,6 +322,24 @@ func (s *Server) fac(w http.ResponseWriter, r *http.Request) *factory.Factory {
 	return f
 }
 
+// onTeam hands a request's team to h; fac has answered for an unknown one.
+func (s *Server) onTeam(h func(http.ResponseWriter, *http.Request, *factory.Factory)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if f := s.fac(w, r); f != nil {
+			h(w, r, f)
+		}
+	}
+}
+
+// answer gives err with the status code, or v.
+func answer(w http.ResponseWriter, code int, v any, err error) {
+	if err != nil {
+		fail(w, code, err)
+		return
+	}
+	reply(w, 200, v)
+}
+
 func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, struct {
 		hub.Overview
@@ -366,19 +384,13 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) linkLogin(w http.ResponseWriter, r *http.Request) {
-	if err := s.Hub.LinkLogin(); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, s.Hub.CheckSetup())
+	err := s.Hub.LinkLogin()
+	answer(w, http.StatusConflict, s.Hub.CheckSetup(), err)
 }
 
 func (s *Server) installPi(w http.ResponseWriter, r *http.Request) {
-	if err := s.Hub.InstallPi(); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, s.Hub.CheckSetup())
+	err := s.Hub.InstallPi()
+	answer(w, http.StatusConflict, s.Hub.CheckSetup(), err)
 }
 
 func (s *Server) models(w http.ResponseWriter, r *http.Request) {
@@ -403,11 +415,7 @@ type FactoryView struct {
 	LeadAsk []ActionInfo `json:"leadAsk"`
 }
 
-func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) factory(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	v := FactoryView{Summary: f.Summary(), Items: f.Items(), StateDir: f.Dir(),
 		RevealLabel: platform.RevealLabel(), Address: s.browserHost() + "/f/" + f.ID, LeadAsk: askList(f)}
 	if v.Items == nil {
@@ -429,11 +437,7 @@ func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, v)
 }
 
-func (s *Server) item(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) item(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	it, ok := f.Item(r.PathValue("item"))
 	if !ok {
 		fail(w, http.StatusNotFound, fmt.Errorf("There is no item %s.", r.PathValue("item")))
@@ -442,11 +446,7 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, it)
 }
 
-func (s *Server) say(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) say(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct {
 		Member, Text, About string
 		Files               []string
@@ -466,34 +466,18 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 	} else {
 		id, err = f.SayWithMarks(in.Member, in.Text, in.About, in.Files, in.Marks, in.New)
 	}
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{"item": id})
+	answer(w, http.StatusConflict, map[string]string{"item": id}, err)
 }
 
-func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) stop(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct{ Member string }
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.Stop(in.Member); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusConflict, map[string]string{}, f.Stop(in.Member))
 }
 
-func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) answer(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct {
 		Answer, Text string
 		Confirm      bool
@@ -504,67 +488,36 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.AnswerWith(r.PathValue("d"), in.Answer, in.Text, in.Confirm, factory.PlanAnswer{Workers: in.Workers, Cap: in.Cap}); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	err := f.AnswerWith(r.PathValue("d"), in.Answer, in.Text, in.Confirm, factory.PlanAnswer{Workers: in.Workers, Cap: in.Cap})
+	answer(w, http.StatusConflict, map[string]string{}, err)
 }
 
-func (s *Server) itemState(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) itemState(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct{ State string }
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.SetItemState(r.PathValue("item"), in.State); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusConflict, map[string]string{}, f.SetItemState(r.PathValue("item"), in.State))
 }
 
 // itemContinue is the owner's Continue on a task that stopped.
-func (s *Server) itemContinue(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	if err := f.Continue(r.PathValue("item")); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+func (s *Server) itemContinue(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	answer(w, http.StatusConflict, map[string]string{}, f.Continue(r.PathValue("item")))
 }
 
 // itemMove is the owner's Run next, Move up and Move down on a task that
 // waits in line.
-func (s *Server) itemMove(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) itemMove(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct{ Where, Ref string }
 	if !read(w, r, &in) {
 		return
 	}
 	out, err := f.MoveTaskByOwner(r.PathValue("item"), in.Where, in.Ref)
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{"result": out})
+	answer(w, http.StatusConflict, map[string]string{"result": out}, err)
 }
 
 // board is every task in its lane, for the page's Board view.
-func (s *Server) board(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) board(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	reply(w, 200, f.Board())
 }
 
@@ -572,11 +525,7 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 // another lane through the same door as the Lead's task_move with a lane.
 // A move that would stop a copy's stage comes back with stops set, so the
 // page asks the owner and sends it again with sure.
-func (s *Server) itemLane(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) itemLane(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct {
 		Lane, Seen, Need string
 		Sure             bool
@@ -590,21 +539,13 @@ func (s *Server) itemLane(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusConflict, map[string]any{"error": err.Error(), "stops": true, "question": stops.Ask})
 		return
 	}
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{"result": out})
+	answer(w, http.StatusConflict, map[string]string{"result": out}, err)
 }
 
 // itemEdit is the owner's Edit on a task that waits in line or in Blocked
 // and has not started: a new title, a new text for the whole request and
 // the tasks it needs.
-func (s *Server) itemEdit(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) itemEdit(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct {
 		Title, Text string
 		Needs       *[]string
@@ -613,18 +554,10 @@ func (s *Server) itemEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := f.EditTaskByOwnerWith(r.PathValue("item"), factory.TaskEdit{Title: in.Title, Text: in.Text, Needs: in.Needs})
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{"result": out})
+	answer(w, http.StatusConflict, map[string]string{"result": out}, err)
 }
 
-func (s *Server) member(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) member(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	name := r.PathValue("m")
 	sec, path, err := f.PromptSections(name)
 	if err != nil {
@@ -642,107 +575,59 @@ func (s *Server) member(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, out)
 }
 
-func (s *Server) patchMember(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) patchMember(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in factory.MemberPatch
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.PatchMember(r.PathValue("m"), in); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusBadRequest, map[string]string{}, f.PatchMember(r.PathValue("m"), in))
 }
 
-func (s *Server) putOrder(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) putOrder(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct {
 		Order []string `json:"order"`
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.SetOrder(in.Order); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusBadRequest, map[string]string{}, f.SetOrder(in.Order))
 }
 
-func (s *Server) patchConfig(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) patchConfig(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in factory.ConfigPatch
 	if !read(w, r, &in) {
 		return
 	}
-	if err := s.patchTeam(f, in); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusBadRequest, map[string]string{}, s.patchTeam(f, in))
 }
 
 // scale is the Scaling list, with the roles, pins and holds.
-func (s *Server) scale(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) scale(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	reply(w, 200, f.Scale())
 }
 
 // sendNow gives a message that waits for a free copy to the copy named in
 // the body ({copy}) at once: "Send to Builder-1 now".
-func (s *Server) sendNow(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) sendNow(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct{ Copy string }
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.SendNow(r.PathValue("wait"), in.Copy); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusBadRequest, map[string]string{}, f.SendNow(r.PathValue("wait"), in.Copy))
 }
 
 // removeSeat is the owner's Remove this seat. A seat the team needs is
 // refused in plain words.
-func (s *Server) removeSeat(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) removeSeat(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	out, err := f.RemoveSeat("owner", r.PathValue("role"), "")
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{"result": out})
+	answer(w, http.StatusConflict, map[string]string{"result": out}, err)
 }
 
 // putScale sets how many copies a role runs. Three shapes: {pin: n} or
 // {pin: null} (a fixed number, or back to rig-roll decides; anyway to go
 // past its highest), {lowest, highest} (its range), or all three together,
 // which is the page's whole scale control saved in one call.
-func (s *Server) putScale(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) putScale(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct {
 		Pin             json.RawMessage
 		Anyway          bool
@@ -762,66 +647,38 @@ func (s *Server) putScale(w http.ResponseWriter, r *http.Request) {
 		}
 		n = &v
 	}
-	answer := func(out string, err error) {
+	sized := func(out string, err error) {
 		var past *factory.PastHighest
 		if errors.As(err, &past) {
 			// The page asks this and sends the same again with anyway.
 			reply(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "confirm": past.Ask})
 			return
 		}
-		if err != nil {
-			fail(w, http.StatusBadRequest, err)
-			return
-		}
-		reply(w, 200, map[string]string{"result": out})
+		answer(w, http.StatusBadRequest, map[string]string{"result": out}, err)
 	}
 	switch {
 	case (in.Lowest != nil || in.Highest != nil) && (in.Lowest == nil || in.Highest == nil):
 		fail(w, http.StatusBadRequest, errors.New("Give both lowest and highest."))
 	case in.Lowest != nil && len(in.Pin) > 0:
-		answer(f.SetSize(role, *in.Lowest, *in.Highest, n, in.Anyway))
+		sized(f.SetSize(role, *in.Lowest, *in.Highest, n, in.Anyway))
 	case in.Lowest != nil:
-		if err := f.SetBounds(role, *in.Lowest, *in.Highest); err != nil {
-			fail(w, http.StatusBadRequest, err)
-			return
-		}
-		reply(w, 200, map[string]string{})
+		answer(w, http.StatusBadRequest, map[string]string{}, f.SetBounds(role, *in.Lowest, *in.Highest))
 	case len(in.Pin) > 0:
-		answer(f.SetPin(role, n, "owner", in.Why, in.Anyway))
+		sized(f.SetPin(role, n, "owner", in.Why, in.Anyway))
 	default:
 		fail(w, http.StatusBadRequest, errors.New("Send a fixed number (or null), or lowest and highest."))
 	}
 }
 
-func (s *Server) compact(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	if err := f.Compact(r.PathValue("m"), ""); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+func (s *Server) compact(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	answer(w, http.StatusConflict, map[string]string{}, f.Compact(r.PathValue("m"), ""))
 }
 
-func (s *Server) fresh(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	if err := f.FreshStart(r.PathValue("m")); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+func (s *Server) fresh(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	answer(w, http.StatusConflict, map[string]string{}, f.FreshStart(r.PathValue("m")))
 }
 
-func (s *Server) export(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) export(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct{ Dir string }
 	if !read(w, r, &in) {
 		return
@@ -830,21 +687,13 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, errors.New("Name the folder to export to."))
 		return
 	}
-	if err := exportTo(f, in.Dir); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusBadRequest, map[string]string{}, exportTo(f, in.Dir))
 }
 
 // definition is the owner's "Update the team's definition" on Factory
 // config: preview, update or undo. The answer is {text}.
 func (s *Server) definition(what string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		f := s.fac(w, r)
-		if f == nil {
-			return
-		}
+	return s.onTeam(func(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 		var in struct {
 			Dir     string
 			Prompts bool
@@ -853,12 +702,8 @@ func (s *Server) definition(what string) http.HandlerFunc {
 			return
 		}
 		text, err := definitionDo(f, what, in.Dir, in.Prompts)
-		if err != nil {
-			fail(w, http.StatusBadRequest, err)
-			return
-		}
-		reply(w, 200, map[string]string{"text": text})
-	}
+		answer(w, http.StatusBadRequest, map[string]string{"text": text}, err)
+	})
 }
 
 func definitionDo(f *factory.Factory, what, dir string, prompts bool) (string, error) {
@@ -875,11 +720,7 @@ func definitionDo(f *factory.Factory, what, dir string, prompts bool) (string, e
 // confirm window. It changes nothing.
 func (s *Server) removal(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Hub.RemovalPreview(r.PathValue("id"))
-	if err != nil {
-		fail(w, http.StatusNotFound, err)
-		return
-	}
-	reply(w, 200, p)
+	answer(w, http.StatusNotFound, p, err)
 }
 
 // remove forgets a factory; with ?files=delete the team's own folder is
@@ -986,11 +827,7 @@ func (s *Server) appMark() string {
 // events streams one factory's events. An event's id is "<epoch>-<seq>";
 // a page that reconnects to a restarted server gets a reset first and then
 // everything again.
-func (s *Server) events(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) events(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var after int64
 	reset := false
 	if last := r.Header.Get("Last-Event-ID"); last != "" {

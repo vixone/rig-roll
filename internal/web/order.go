@@ -26,11 +26,7 @@ func (s *Server) swapFactories(w http.ResponseWriter, r *http.Request) {
 	case farA && farB && sa == sb:
 		err = s.swapOnServer(sa, a, b)
 	}
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusBadRequest, map[string]string{}, err)
 }
 
 func (s *Server) swapOnServer(server, a, b string) error {

@@ -91,18 +91,12 @@ func pinSendTo(c *actCtx) ([]string, string, error) {
 }
 
 // sendView is GET /api/f/{id}/send.
-func (s *Server) sendView(w http.ResponseWriter, r *http.Request) {
-	if f := s.fac(w, r); f != nil {
-		reply(w, 200, f.SendTo())
-	}
+func (s *Server) sendView(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	reply(w, 200, f.SendTo())
 }
 
 // sendSet is POST /api/f/{id}/send: the owner's own word, so main too.
-func (s *Server) sendSet(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) sendSet(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct{ Branch *string }
 	if !read(w, r, &in) {
 		return
@@ -111,26 +105,16 @@ func (s *Server) sendSet(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
 		return
 	}
-	if _, err := f.SetSendTo(*in.Branch); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, f.SendTo())
+	_, err := f.SetSendTo(*in.Branch)
+	answer(w, http.StatusConflict, f.SendTo(), err)
 }
 
 // sendKey is POST /api/f/{id}/send/key: a new key for the git address.
-func (s *Server) sendKey(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) sendKey(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in hub.GitSource
 	if !read(w, r, &in) {
 		return
 	}
-	if err := s.Hub.SetGitKey(f.ID, in); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, f.SendTo())
+	err := s.Hub.SetGitKey(f.ID, in)
+	answer(w, http.StatusBadRequest, f.SendTo(), err)
 }
