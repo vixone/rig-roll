@@ -223,6 +223,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* The bar under a team's page (T-399): what is under way, the box in one line
    that grows, and the week's limit. */
 .footbar{grid-area:foot;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px var(--column-pad);border-top:1px solid var(--line);background:var(--bg)}
+.footbar.all{padding-left:24px;padding-right:24px}
 .footbar .cbox{display:flex;align-items:flex-end}
 .footbar .cbox textarea{flex:1;min-width:0;padding:11px 14px}
 .footbar .cbox-foot{flex:none;flex-wrap:nowrap;padding:6px}
@@ -258,7 +259,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .home{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:16px 24px 32px;display:flex;flex-direction:column;gap:26px}
 .home h2{margin:0;font-size:14px;font-weight:600}
 .home-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px;min-height:28px}
-.sb-jump.hfind{width:190px;margin:0}
+.sb-jump.hfind{box-sizing:border-box;width:190px;margin:0}
 .hshow{display:inline-flex;gap:2px;margin-bottom:16px;padding:2px;border:1px solid var(--line2);border-radius:8px}
 .hshow button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:13px}
 .hshow button:hover{color:var(--ink)}
@@ -438,7 +439,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .lbar-teams{flex-direction:row;min-width:44px;min-height:0;overflow:auto hidden}
 .lbar hr{width:0;height:28px;margin:0 2px;border-top:0;border-left:1px solid var(--line2)}
 .lbar-views{flex-direction:row}.lbar-views:last-child{margin:0 0 0 auto}.view{width:auto;min-width:44px;padding:4px 6px}
-.home{padding:16px 14px 32px}
+.home{padding:16px 14px 32px}.footbar.all{padding-left:14px;padding-right:14px}
 .fgrid,.fgrid.withstrip{grid-template-rows:none}
 .strip-in{position:sticky;top:0;flex:none;max-height:calc(100vh / var(--scale))}
 .rbar.over{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-topbar)}
@@ -2622,7 +2623,7 @@ function homeFilters(all) {
 // today's money of all teams.
 function homeFoot() {
   const at = homeAll().filter((f) => !f.server).map((f) => f.pauseAtPercent);
-  return h('footer', { class: 'footbar', 'aria-label': 'Limits' },
+  return h('footer', { class: 'footbar all', 'aria-label': 'Limits' },
     weekRow({ all: true, spend: homeSpend(), pauseAtPercent: at.every((x) => x === at[0]) ? at[0] : 0 }));
 }
 // Settings are a team's: All factories asks which one, or goes to the only one.
