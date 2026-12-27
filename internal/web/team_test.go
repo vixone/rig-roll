@@ -599,7 +599,7 @@ func TestNotesHaveAnEndAndASearch(t *testing.T) {
 	if _, out := e.tool(id, "builder", "note_search", map[string]any{"words": "build MAKE"}); !strings.Contains(out, "N-2: Build with make.") || strings.Contains(out, "N-1") {
 		t.Fatalf("search: %s", out)
 	}
-	if _, out := e.tool(id, "builder", "note_search", map[string]any{"words": "nothing like this"}); !strings.Contains(out, "None of your notes holds all of these words.") {
+	if _, out := e.tool(id, "builder", "note_search", map[string]any{"words": "nothing like this"}); !strings.Contains(out, "None of your notes holds any of these words.") {
 		t.Fatalf("search with no match: %s", out)
 	}
 }

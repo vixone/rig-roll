@@ -3593,6 +3593,10 @@ know neither.
   paired phone reaches a Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the
   Lead makes it: no item of its own, marked "From your phone" on the page.
+  The turn's prompt also says that the owner reads the answer on their phone:
+  the answer first, at most about 600 characters, one idea to a line, no
+  tables, no paths or codes they do not need, more offered in a line and the
+  long version when they ask.
   The Lead's final reply of that turn goes back formatted, cut into messages
   of at most 4096 UTF-16 units, each with its own formatting. Nothing else of
   the turn does. The
@@ -3699,10 +3703,26 @@ again until it works).
   are said in plain words.
 - `/team`, `/unpin` and `/help` as above; any other command (`/word`) answers with the
   list and reaches no Lead. A reply to an open card still answers the card.
-- **Reports.** When a task ends (done, stopped or failed) its short report
-  goes to the phone once, with the team and the task. A choice in the Phone
-  window (`PUT /api/chat/reports`): tasks made with `/task` (at first), all
-  tasks of every team, or none.
+- **Reports.** When a task ends it is told to the phone once, in one message.
+  A choice in the Phone window (`PUT /api/chat/reports`): tasks made with
+  `/task` (at first), all tasks of every team, or none. Without a tap it shows:
+  - in bold, the team and how it ended: done and merged, done and not merged,
+    done (there was nothing to merge), failed, stopped or closed;
+  - the task's number and title;
+  - one sentence on what is different, or why it failed or stopped;
+  - "You need to: ...", only when there is something to do.
+
+  The whole report is under it, collapsed, cut at a sentence's end with "The
+  rest is on the page." when one message cannot hold it. A report gives the
+  two lines as `In short: ...` and `You need to: ...`; they are ordinary words
+  and stay on the page. The Lead's report turns ask for them, as do the review's
+  brief and a small task's build (rig-roll writes its own reports from those;
+  without one it says who built and who checked the work), and the list of a
+  clean-up has its own. A report without the first line shows its start, cut
+  at a sentence's end. A task that failed or stopped takes both from its
+  summary. rig-roll drops a need that only says to merge, and adds "answer its
+  card" while a card of the task waits. Another team gets the report without
+  the "You need to" line.
 - **Results of schedules.** With "Send me the result" on (8.4), the task's
   whole result goes instead, in as many messages as it takes, with the team
   and the schedule, whatever team is chosen and whatever the choice above.
@@ -3931,10 +3951,17 @@ team of decisions and findings.
   *replaced* when a later one names it in `replaces`, worked out on read.
 - **The id.** `E-n` (D, T, N, C, L, W and F are taken). n is the highest n
   in the file plus 1.
-- **The tools.** `log_search` for every member: `words` (all must match,
+- **The tools.** `log_search` for every member: `words` (any may match,
   case-insensitive, in id, title, why and task), optional `kind`, `task`,
-  `limit` (20, at most 100), newest first; with `id` it gives that one
-  entry in full. `log_add` for the Lead (kind, title, why, task, replaces);
+  `limit` (20, at most 100); with `id` it gives that one entry in full.
+  Without words the newest come first. With words the best fit comes first
+  (BM25, newest on a tie, `rank.go`): a word of three letters or more also
+  counts inside a longer one, one of two only whole, and words such as "the"
+  not at all. The best 8 show about 160 characters of why around the first
+  word found, the rest only the title, and a hit that lacks a word names it.
+  `note_search` matches and orders notes the same way and shows them whole.
+  It is counted from the file at each call; rig-roll's own searches (the
+  retro's refusals) still want every word, newest first. `log_add` for the Lead (kind, title, why, task, replaces);
   any other member is refused in plain words and told to put it under "For
   the decisions log:" in the hand-over. Both are rows of the action table
   (`internal/web/actions.go`). The page has no route for the log; a No to a

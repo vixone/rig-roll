@@ -26,6 +26,8 @@ type Note struct {
 	At   string `json:"at"`
 	// Until: the task whose merge ends the note (memory.go).
 	Until string `json:"until,omitempty"`
+	// Lacks is the words of a search this note does not hold.
+	Lacks []string `json:"-"`
 }
 
 // ToolInfo is one tool a member's Pi has, as the member's Pi reported it.
