@@ -239,7 +239,7 @@ type State struct {
 }
 
 // MemberState is what is kept about one role across restarts, for all its
-// copies. Exported for the storing trial (architecture/trials/store).
+// copies.
 type MemberState struct {
 	Worker      string    `json:"worker"`
 	DisplayName string    `json:"displayName"`

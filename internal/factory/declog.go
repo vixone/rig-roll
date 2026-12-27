@@ -21,8 +21,7 @@ import (
 // log_add, and a No to a retro proposal goes in as the owner's. There is no
 // page for it. Entries imported from the old mission store keep their source.
 
-// LogEntry is one entry of the decisions log. Exported for the storing trial
-// (architecture/trials/store).
+// LogEntry is one entry of the decisions log.
 type LogEntry struct {
 	ID       string `json:"id"`
 	Kind     string `json:"kind"` // decision | finding | retro (rig-roll's own, retro.go)

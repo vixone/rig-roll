@@ -36,8 +36,7 @@ type role struct {
 
 // SessionState is what is kept about one session line across restarts:
 // <factory>-<role> for a role's own chat, <factory>-<role>-<task> for a
-// task's. A fresh start moves the line on to <root>.<n>. Exported for the
-// storing trial (architecture/trials/store).
+// task's. A fresh start moves the line on to <root>.<n>.
 type SessionState struct {
 	ID       string `json:"id"`                 // the session in use now: the root, or root.<n> after fresh starts
 	Fresh    int    `json:"fresh,omitempty"`    // fresh starts within this line
