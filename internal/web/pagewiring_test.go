@@ -286,10 +286,9 @@ open({ decisions: [{ id: 'd1', action: 'skill.propose', question: 'Add the skill
 say('skill card', !!$('sk-read'));
 
 const app = { state: 'idle', newer: 0 };
-const plan = () => !!$('plan-panel') && $('plan-panel').style.left;
-show({ view: 'home', app }); say('home', plan(), !!$('app-button'));
+show({ view: 'home', app }); say('home', !!$('plan-panel'), !!$('app-button'));
 show({ app }, { heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '', enabled: true } });
-say('team', plan() || 'by CSS', ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
+say('team', ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
 say('spend', $('spend-open').textContent);
 click($('spend-open')); say('opens', S.settings, S.part);
 show({}, { scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true } }); say('no sign', !$('scale-sign'));
@@ -299,8 +298,8 @@ say('sign', !!$('owner-sign'));
 	want := `keys true
 skill true
 skill card true
-home 16px true
-team by CSS all
+home true true
+team all
 spend $0.00 today
 opens members part-spend
 no sign true

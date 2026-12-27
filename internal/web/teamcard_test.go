@@ -63,7 +63,7 @@ S.hub.factories = TEAMS = [team({ card: card() })]; tickChecks(); console.log('d
 		"Waits on you /  / T-9 ; Nine ; Merge? ; 2 h | T-7 ; Seven ; The merge failed ; 5 min | T-2 ; Two ; builder-2 ; 6 min / and 2 more / 3 under way · 1 done today · $2.50",
 		"fcard card you | Merge? | The merge failed | lead dim, builder",
 		"open a,lead,T-2 ; open a,,",
-		"At work /  / T-2 ; Two ; 7 min /  / 0 under way · 0 done today · $2.50",
+		"At work /  / T-2 ; Two ; 7 min /  / $2.50",
 		"drawn 1",
 		"drawn 1",
 	}, "\n")
@@ -94,18 +94,18 @@ show(team({ status: 'idle', teamHeld: true, activity: 'You stopped the team.', c
 show(team({ id: 's:a', server: { id: 's', name: 'mini', state: 'down' }, card: card({ under: 1, tasks: [{ id: 'T-2', title: 'Two', since: ago(6) }] }) }));
 `
 	want := strings.Join([]string{
-		"Idle /  /  / No task yet. / 0 under way · 0 done today · $2.50",
-		"Idle /  /  / Nothing under way. / 0 under way · 0 done today · $2.50",
-		"Idle /  /  / Nothing under way. Last done today: ; This morning / 0 under way · 0 done today · $2.50",
-		"Idle /  /  / Nothing under way. Last done yesterday: ; Fix it / 0 under way · 0 done today · $2.50",
-		"Idle /  /  / Nothing under way. Last done on Dec 20: ; Old one / 0 under way · 0 done today · $2.50",
+		"Idle /  /  / No task yet. / $2.50",
+		"Idle /  /  / Nothing under way. / $2.50",
+		"Idle /  /  / Nothing under way. Last done today: ; This morning / $2.50",
+		"Idle /  /  / Nothing under way. Last done yesterday: ; Fix it / $2.50",
+		"Idle /  /  / Nothing under way. Last done on Dec 20: ; Old one / $2.50",
 		"Idle / Builder works on T-2. /  /  / 2 open · 3 done",
 		"Idle / Waits for work. /  /  / No task yet",
 		"Cannot start / The folder is gone. /  /  / ",
-		"Paused /  /  / Nothing under way. / 2 on hold · 0 done today · $2.50",
+		"Paused /  /  / Nothing under way. / 2 on hold · $2.50",
 		"Paused by you.  ; Resume",
-		"Idle / You stopped the team. /  / Nothing under way. / 1 on hold · 0 done today · $2.50",
-		"Not reached / Not reached. This is what was last heard. / T-2 ; Two /  / 1 under way · 0 done today · $2.50",
+		"Idle / You stopped the team. /  / Nothing under way. / 1 on hold · $2.50",
+		"Not reached / Not reached. This is what was last heard. / T-2 ; Two /  / 1 under way · $2.50",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)

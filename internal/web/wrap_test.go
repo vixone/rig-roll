@@ -61,18 +61,20 @@ console.log(act.props.class, card.props.class.split(' ')[0]);
 	}
 }
 
-// The Waiting-for-you strip and the task's header in the centre wrap a long
-// title too.
-func TestALongTitleWrapsInTheStripAndTheHeader(t *testing.T) {
+// A question in the right bar and the task's header in the centre wrap a long
+// word too.
+func TestALongTitleWrapsInTheQuestionAndTheHeader(t *testing.T) {
 	src := pageScript(t)
-	js := paneStubs + wrapJS + paneJS(t, src) + fn(t, src, "homeWaits") + `
+	js := paneStubs + wrapJS + paneJS(t, src) + `
 const wraps = (n) => /overflow-wrap: anywhere/.test(style(n));
-const line = find(homeWaits([{ item: 'T-1', factory: 'a', factoryName: 'A', kind: 'Merge', question: long }]), (n) => n.props.class === 'wait-question');
 S.items['T-1'] = { id: 'T-1', kind: 'conversation', member: 'lead', title: long, state: 'open', run: { step: 'start' }, blocks: [] };
 const title = find(centrePane(LEAD, { color: '' }), (n) => n.props.id === 'item-title');
-console.log(wraps(line), text(line) === long, wraps(title), text(title) === long);
+console.log(wraps(title), text(title) === long);
 `
-	if got := node(t, js); got != "true true true true" {
+	if got := node(t, js); got != "true true" {
 		t.Errorf("got %q", got)
+	}
+	if page, _ := os.ReadFile("page.html"); !regexp.MustCompile(`\n\.askq\{[^}]*overflow-wrap:anywhere`).Match(page) {
+		t.Error("a long word in a question can leave the right bar")
 	}
 }
