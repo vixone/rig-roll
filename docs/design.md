@@ -2118,7 +2118,8 @@ address (`?view=`), so a reload and the browser's Back keep it.
   folded, a 48 px strip at the right edge (T-429): over 900 px from the top of
   the page to the bottom, the Lead's ring in the header's row and the line under
   it at the header's line; the header ends at the strip and keeps one row, its
-  signs cut short when they must. At 900 px and less it is under the header. One
+  signs and a long member name cut short when they must; under 1024 px, with
+  three signs or more, a task's path leaves out *Board*. At 900 px and less it is under the header. One
   ring for each member, or for each copy, the Lead first; the ring of the open
   chat is marked (every copy's when the chat shows all of a role's). A green
   dot says the seat works, a warm one that a card waits on the owner from it:

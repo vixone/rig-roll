@@ -461,13 +461,25 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .strip-in>.strip-seat{grid-row:1;place-self:center}
 .strip-list{grid-row:2 / -1;margin:-1px 0 8px}
 /* 48px narrower, the header still keeps one row: the signs give way. */
-.withstrip>.hd{flex-wrap:nowrap}.withstrip>.hd nav{flex:none}
+.withstrip>.hd{flex-wrap:nowrap}
+/* The path keeps 176px or its own width, and only the member's name in it is cut. */
+.withstrip>.hd nav{flex:99 0 176px;min-width:0;max-width:max-content}
+.withstrip>.hd nav>*{flex:none}
+.withstrip>.hd nav>:is(button:not(:first-child),.here:not(.mono)){flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .withstrip>.hd>.hd-team{flex-shrink:.6}
 .withstrip>.hd>.hv{flex:99 1 96px !important;max-width:max-content !important;padding-inline:6px !important}
 .withstrip>.hd>div#held-line{min-width:150px !important} /* wraps, never cut */
 .withstrip>.hd:has(>.paused){column-gap:4px}
 .withstrip>.hd>.paused{flex:99 1 134px;flex-wrap:nowrap;gap:6px;padding-inline:6px;min-width:min-content;max-width:max-content}
 .withstrip>.hd>.paused>span{flex:1 1 0;min-width:48px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}
+/* Three signs or more in a narrow window: a task's path leaves out Board, which
+   the thin bar says, and keeps less. */
+@media (min-width: 901px) and (max-width: 1023px){
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)){column-gap:4px}
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav{flex-basis:104px}
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav>button:first-child,
+.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav>button:first-child+span{display:none}
 }
 @media (max-width: 900px){
 .shell{flex-direction:column}
@@ -3794,9 +3806,9 @@ function headBar(f, where, extra, end) {
     teamName(f),
     h('nav', { 'aria-label': 'Where you are' }, where.map(([text, act, mono], i) => [
       i ? h('span', { 'aria-hidden': 'true', style: 'color: var(--dim)' }, '/') : null,
-      act ? h('button', { type: 'button', onclick: act }, text)
+      act ? h('button', { type: 'button', title: text, onclick: act }, text)
         : i < where.length - 1 ? h('span', null, text)
-        : h('span', { class: 'here ellip' + (mono ? ' mono' : ''), 'aria-current': 'page' }, text)])),
+        : h('span', { class: 'here ellip' + (mono ? ' mono' : ''), title: text, 'aria-current': 'page' }, text)])),
     extra || null,
     h('div', { style: 'flex: 1' }),
     pauseSign(f),
