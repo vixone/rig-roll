@@ -35,6 +35,13 @@ func rawLine(typ string, line []byte) []byte {
 	if json.Unmarshal(line, &rec) != nil {
 		return line
 	}
+	// A call another tool made has no message_end: its start and end are
+	// the only record of its arguments and result.
+	var parent string
+	json.Unmarshal(rec["parentToolCallId"], &parent) // absent for the model's own calls
+	if parent != "" && typ != "tool_execution_update" {
+		return line
+	}
 	for _, k := range cut {
 		delete(rec, k)
 	}

@@ -315,9 +315,10 @@ adds it to `.git/info/exclude` when the project is a git repository):
   once, in `message_end`: `message_start` keeps only its role, and `turn_end`,
   `agent_end` and the `tool_execution_*` records leave out their copies of
   messages, arguments and output, but not what only `tool_execution_end` holds
-  (such as a fetched page's full text in `structuredContent`). Streamed pieces
-  are not written; a line that cannot be read and a record of an unknown kind
-  are written whole.
+  (such as a fetched page's full text in `structuredContent`). A call another
+  tool made has no `message_end`, so its start and end records are whole.
+  Streamed pieces are not written; a line that cannot be read and a record of
+  an unknown kind are written whole.
 - `hub.lock`: the rig-roll that has the team open (below).
 - `backups/format-<n>-<UTC time>/`: the files before an upgrade (below).
 - `backups/notes-<UTC time>-<retro>/`: all members' notes before a retro's

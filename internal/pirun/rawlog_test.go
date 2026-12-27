@@ -122,3 +122,20 @@ func TestTheHubGetsEveryRecordWhole(t *testing.T) {
 		t.Errorf("the file got\n%s", file.String())
 	}
 }
+
+// A call another tool made has no message_end: its start and end are the only
+// record of its arguments and result.
+func TestARawLogKeepsANestedCallsStartAndEndWhole(t *testing.T) {
+	for typ, line := range map[string]string{
+		"tool_execution_start": `{"type":"tool_execution_start","toolCallId":"c1/1","parentToolCallId":"c1","args":{"command":"ls"}}`,
+		"tool_execution_end":   `{"type":"tool_execution_end","toolCallId":"c1/1","parentToolCallId":"c1","result":{"content":[{"type":"text","text":"` + long + `"}]}}`,
+	} {
+		if got := string(rawLine(typ, []byte(line))); got != line {
+			t.Errorf("%s: got %s", typ, got)
+		}
+	}
+	update := `{"type":"tool_execution_update","toolCallId":"c1/1","parentToolCallId":"c1","partialResult":{}}`
+	if got := string(rawLine("tool_execution_update", []byte(update))); strings.Contains(got, "partialResult") {
+		t.Errorf("tool_execution_update: got %s", got)
+	}
+}
