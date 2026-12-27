@@ -7,9 +7,9 @@ This document is the design of rig-roll, a hub of software factories. It is
 written so a new session can build from it without the task that produced it.
 
 Other designs and notes named here or in code comments (lanes, flow,
-autoscaling, task architecture and so on), and the acceptance notes of those
-builds, are no longer in the tree. They are in git at the tag `v0.1.0`, under
-`docs/superpowers/specs/` and `docs/acceptance/`.
+autoscaling, task architecture and so on) are no longer in the tree. They are
+in git at the tag `v0.1.0`, under `docs/superpowers/specs/`. Acceptance notes
+are not kept in the repository.
 
 ## 1. What is being built
 
@@ -3949,8 +3949,8 @@ team of decisions and findings.
   follows a script (answer, call a tool, stay busy, exit). The command used to
   start Pi comes from the environment variable `RIGROLL_PI`, default `pi`.
 - Each slice also has an acceptance run against real Pi with a cheap model
-  (`anthropic/claude-haiku-4-5`), looked at in a browser, written up in
-  `docs/acceptance/` with what was done and what was seen.
+  (`anthropic/claude-haiku-4-5`), looked at in a browser, written up in the
+  task's hand-over with what was done and what was seen.
 
 ### Acceptance for slice 1
 
