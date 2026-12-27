@@ -142,8 +142,10 @@ func (h *Hub) createFromGit(req CreateRequest) (_ *Created, failed error) {
 		return nil, err
 	}
 	req.Git = a.URL
-	if strings.HasPrefix(req.Branch, "-") || strings.ContainsFunc(req.Branch, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
-		return nil, fmt.Errorf("%q is not a branch name.", req.Branch)
+	if req.Branch != "" {
+		if err := worktree.CheckBranchName(req.Branch); err != nil {
+			return nil, err
+		}
 	}
 	if req.SendTo = strings.TrimSpace(req.SendTo); req.SendTo != "" {
 		if err := worktree.CheckBranchName(req.SendTo); err != nil {

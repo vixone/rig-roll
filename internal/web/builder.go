@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"rigroll/internal/builder"
+	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 )
 
@@ -27,11 +28,7 @@ func (s *Server) builderOpen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, err := s.Builder.Open(in.Kind)
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, c)
+	answer(w, http.StatusBadRequest, c, err)
 }
 
 func (s *Server) builderGet(w http.ResponseWriter, r *http.Request) {
@@ -55,11 +52,7 @@ func (s *Server) builderSay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Builder.SetLine(r.PathValue("chat"), in.Folder)
-	if err := s.Builder.Say(r.PathValue("chat"), in.Text); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusConflict, map[string]string{}, s.Builder.Say(r.PathValue("chat"), in.Text))
 }
 
 func (s *Server) builderConfirm(w http.ResponseWriter, r *http.Request) {
@@ -117,19 +110,11 @@ func (s *Server) builderTool(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, errors.New("There is no such tool."))
 		return
 	}
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{"result": out})
+	answer(w, http.StatusConflict, map[string]string{"result": out}, err)
 }
 
 // removeStage is the owner's Remove on a stage in Settings.
-func (s *Server) removeStage(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) removeStage(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	name := r.PathValue("stage")
 	if err := f.RemoveStage(name); err != nil {
 		fail(w, http.StatusConflict, err)
@@ -139,18 +124,10 @@ func (s *Server) removeStage(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{})
 }
 
-func (s *Server) addStage(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) addStage(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct{ After, Name, Worker, Prompt string }
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.AddStage(in.After, in.Name, in.Worker, in.Prompt); err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
+	answer(w, http.StatusConflict, map[string]string{}, f.AddStage(in.After, in.Name, in.Worker, in.Prompt))
 }

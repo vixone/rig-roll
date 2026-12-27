@@ -2,7 +2,6 @@ package hub
 
 import (
 	"errors"
-	"path/filepath"
 	"slices"
 
 	"rigroll/internal/store"
@@ -28,7 +27,7 @@ func (h *Hub) swapEntries(a, b string) error {
 	}
 	reg := slices.Clone(h.reg)
 	reg[i], reg[j] = reg[j], reg[i]
-	if err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), reg); err != nil {
+	if err := store.WriteJSON(h.registryPath(), reg); err != nil {
 		return err
 	}
 	h.reg = reg

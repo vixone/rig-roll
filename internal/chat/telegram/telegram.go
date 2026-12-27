@@ -54,8 +54,6 @@ func New(standIn string) *Bot {
 	}}
 }
 
-var errUnreachable = chat.ErrUnreachable
-
 func (b *Bot) call(ctx context.Context, wait time.Duration, token, method string, in, out any) error {
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
@@ -70,12 +68,12 @@ func (b *Bot) call(ctx context.Context, wait time.Duration, token, method string
 func (b *Bot) post(ctx context.Context, token, method, kind string, body []byte, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.base+"/bot"+token+"/"+method, bytes.NewReader(body))
 	if err != nil {
-		return errUnreachable
+		return chat.ErrUnreachable
 	}
 	req.Header.Set("Content-Type", kind)
 	resp, err := b.http.Do(req)
 	if err != nil {
-		return errUnreachable
+		return chat.ErrUnreachable
 	}
 	defer resp.Body.Close()
 	// Before the body is read: this answer may not be JSON.
@@ -90,14 +88,14 @@ func (b *Bot) post(ctx context.Context, token, method, kind string, body []byte,
 		} `json:"parameters"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&r); err != nil {
-		return errUnreachable
+		return chat.ErrUnreachable
 	}
 	if r.OK {
 		if out == nil {
 			return nil
 		}
 		if err := json.Unmarshal(r.Result, out); err != nil {
-			return errUnreachable
+			return chat.ErrUnreachable
 		}
 		return nil
 	}
@@ -271,7 +269,7 @@ func (b *Bot) Download(ctx context.Context, token, file string, limit int) ([]by
 	}
 	resp, err := b.http.Do(req)
 	if err != nil {
-		return nil, errUnreachable
+		return nil, chat.ErrUnreachable
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusTooManyRequests {

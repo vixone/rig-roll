@@ -5,7 +5,6 @@ package hub
 import (
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,14 +24,10 @@ func crewRules(delay int) []pitest.Rule {
 	}
 }
 
+// gitIn is gitOut without the white space around it.
 func gitIn(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=T", "-c", "user.email=t@example.com"}, args...)...)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
+	return strings.TrimSpace(gitOut(t, dir, args...))
 }
 
 func commitFile(t *testing.T, dir, name, text string) {

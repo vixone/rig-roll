@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 )
@@ -90,16 +89,7 @@ func (b *Bridge) SetReports(which string) error {
 	default:
 		return errors.New("Choose phone, all or none.")
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	was := b.st.Reports
-	b.st.Reports = which
-	if err := b.save(); err != nil {
-		b.st.Reports = was
-		return err
-	}
-	b.opt.Teams.Changed()
-	return nil
+	return b.change(func(st *state) { st.Reports = which }, nil)
 }
 
 // deliver does what a message from the phone asks. It gives what to answer,
@@ -243,10 +233,7 @@ func (b *Bridge) collectNews() {
 	b.collectFiles() // as for answers (collect)
 	for _, n := range news {
 		key := "news:" + n.Team + ":" + n.Item + ":" + n.Key
-		b.mu.Lock()
-		var err error
-		if !slices.Contains(b.st.Took, key) {
-			was := b.st
+		err := b.once(key, func() {
 			if b.st.Phone != nil && (n.Send || b.st.Reports == "all" || b.st.Reports == "" && n.Phone) {
 				from := teamKey{}
 				if t, ok := find(teams, teamKey{Team: n.Team}); ok {
@@ -257,16 +244,7 @@ func (b *Bridge) collectNews() {
 					b.buttons([]Button{{"Resume", resumeData + n.Team}})
 				}
 			}
-			b.st.Took = append(b.st.Took, key)
-			if i := len(b.st.Took) - keptRefs; i > 0 {
-				b.st.Took = b.st.Took[i:]
-			}
-			if err = b.save(); err != nil {
-				b.st = was
-				b.opt.Log("chat.json could not be saved: " + err.Error())
-			}
-		}
-		b.mu.Unlock()
+		})
 		if err == nil {
 			b.opt.Teams.NewsSent(n.Team, n.Item, n.Card)
 		}

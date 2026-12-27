@@ -45,7 +45,7 @@ per feature.
 
 ## 3. Facts checked on 2026-12-20
 
-Checked with Pi 1.10.0; the version rig-roll is tested with today is `TestedPi`
+Checked with Pi 1.10.0; the version rig-roll is tested with today is `testedPi`
 in `internal/hub/pi.go`. The documentation of the installed Pi is at
 `~/.pi/agent/install/releases/<version>/node_modules/@earendil-works/pi-coding-agent/docs/`
 (`rpc.md`, `rpc-commands.md`, `json.md`, `extensions.md`, `mcp.md`,
@@ -693,7 +693,7 @@ Each part is a package, so that it can be tested alone:
 | `internal/update` | Builds rig-roll from its own checkout and swaps the new program in |
 | `internal/testhub` | The test hub and its browser (8.9) |
 | `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts |
-| `internal/platform` | Process groups, background start, opening a browser or file manager |
+| `internal/platform` | Process groups, background start, opening a browser or file manager; random ids and the signal that wakes whoever listens for a change |
 
 The engine lives in `internal/factory`, not in a package of its own. It reads and changes the factory's members and
 items at every step, and the factory starts and resumes runs, so two packages
@@ -3597,7 +3597,7 @@ know neither.
   sent" with why. Teams with the same name are asked between, shown with their
   IDs. With several teams each message is confirmed with the team's name, and
   every answer starts with it. A team is saved as its computer, its ID and when
-  it was made. A team chosen before counts as talked with, not pinned. `/team`
+  it was made. `/team`
   lists the teams and marks the pinned one and the one talked with.
 - **Long polling.** rig-roll calls `getUpdates`, so no address is opened on
   the computer.

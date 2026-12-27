@@ -71,7 +71,7 @@ func (h *Hub) SaveTeam(id, file string, move bool) (_ *SavedTeam, err error) {
 			delete(h.factories, id)
 			h.mu.Unlock()
 			defer func() {
-				h.open(e)
+				h.open(e, "")
 				h.notify()
 			}()
 			f = nil
@@ -148,7 +148,7 @@ func (h *Hub) RestoreTeam(file, project string, goOn bool) (*RestoredTeam, error
 	h.mu.Lock()
 	h.orphanLocked(e.ID)
 	h.reg = append(h.reg, e)
-	if err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg); err != nil {
+	if err = store.WriteJSON(h.registryPath(), h.reg); err != nil {
 		h.reg = h.reg[:len(h.reg)-1]
 	}
 	started := h.started
@@ -161,7 +161,7 @@ func (h *Hub) RestoreTeam(file, project string, goOn bool) (*RestoredTeam, error
 	out := &RestoredTeam{ID: e.ID, Name: e.Name, Project: project, Held: !goOn,
 		Notes: append(r.Notes, m.Warnings...), SignIns: m.SignIns, Packages: m.Packages}
 	if started {
-		if _, err := h.open(e); err != nil {
+		if _, err := h.open(e, ""); err != nil {
 			out.Notes = append(out.Notes, "The team was restored, but it cannot start: "+err.Error())
 		}
 		h.notify()

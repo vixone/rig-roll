@@ -7,8 +7,6 @@ package factory
 // business (hub/farlinks.go): a team knows nothing of the link.
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -21,6 +19,7 @@ import (
 	"strings"
 	"unicode"
 
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
@@ -115,9 +114,7 @@ func (f *Factory) FeedNext(sub string, after int, join, leave bool) (id string, 
 		return d.ID, d.Last, nil, f.saveFeed(d)
 	case join:
 		if d.ID == "" {
-			b := make([]byte, 8)
-			rand.Read(b)
-			d.ID = hex.EncodeToString(b)
+			d.ID = platform.RandomHex(8)
 		}
 		if !known {
 			d.Subs[sub] = d.Last

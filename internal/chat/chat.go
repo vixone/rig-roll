@@ -212,8 +212,6 @@ type state struct {
 	Bot   string   `json:"bot,omitempty"`
 	Phone *phone   `json:"phone,omitempty"`
 	Code  *pairing `json:"code,omitempty"`
-	// Team was the one the phone talked to; New moves it to Talk.
-	Team string `json:"team,omitempty"`
 	// Pin is the team pinned with /team, Talk the one talked with last.
 	Pin  teamKey `json:"pin,omitzero"`
 	Talk talk    `json:"talk,omitzero"`
@@ -316,10 +314,6 @@ func New(opt Options) (*Bridge, error) {
 	if _, err := store.ReadJSON(b.file, &b.st); err != nil {
 		return nil, fmt.Errorf("%s is damaged: %w", b.file, err)
 	}
-	// A team chosen before is not pinned: it was talked with last.
-	if b.st.Team != "" {
-		b.st.Talk, b.st.Team = talk{teamKey{Team: b.st.Team}, b.st.SeqAt}, ""
-	}
 	b.ctx, b.stop = context.WithCancel(context.Background())
 	return b, nil
 }
@@ -348,6 +342,46 @@ func kick(c chan struct{}) {
 // save writes chat.json: store writes it readable by the owner only. Call
 // with b.mu held.
 func (b *Bridge) save() error { return store.WriteJSON(b.file, b.st) }
+
+// change is one change the page makes to chat.json: saved, or else the old
+// values are back. done, when given, runs after a good save, with b.mu held.
+func (b *Bridge) change(edit func(*state), done func()) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	was := b.st
+	edit(&b.st)
+	if err := b.save(); err != nil {
+		b.st = was
+		return err
+	}
+	if done != nil {
+		done()
+	}
+	b.opt.Teams.Changed()
+	return nil
+}
+
+// once runs add for key one time only, and saves what it lined up together
+// with the key. An error means neither is kept.
+func (b *Bridge) once(key string, add func()) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if slices.Contains(b.st.Took, key) {
+		return nil
+	}
+	was := b.st
+	add()
+	b.st.Took = append(b.st.Took, key)
+	if i := len(b.st.Took) - keptRefs; i > 0 {
+		b.st.Took = b.st.Took[i:]
+	}
+	err := b.save()
+	if err != nil {
+		b.st = was
+		b.opt.Log("chat.json could not be saved: " + err.Error())
+	}
+	return err
+}
 
 // --- what the page does ---
 
@@ -435,19 +469,11 @@ func (b *Bridge) NewCode() error {
 
 // Unpair forgets the phone: it is answered no more.
 func (b *Bridge) Unpair() error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	was := b.st
-	b.st.Phone, b.st.Code, b.st.Pending, b.st.Out, b.st.Team = nil, nil, nil, nil, ""
-	b.st.Cards, b.st.Press, b.st.Album = nil, nil, nil
-	b.st.Pin, b.st.Talk, b.st.Asked, b.st.From = teamKey{}, talk{}, nil, nil
-	if err := b.save(); err != nil {
-		b.st = was
-		return err
-	}
-	b.dropWork()
-	b.opt.Teams.Changed()
-	return nil
+	return b.change(func(st *state) {
+		st.Phone, st.Code, st.Pending, st.Out = nil, nil, nil, nil
+		st.Cards, st.Press, st.Album = nil, nil, nil
+		st.Pin, st.Talk, st.Asked, st.From = teamKey{}, talk{}, nil, nil
+	}, b.dropWork)
 }
 
 // Status is where the bridge stands.
@@ -891,25 +917,13 @@ func (b *Bridge) collect() {
 		replies := b.opt.Teams.OutsideReplies(t.ID)
 		b.collectFiles() // after the read: a file shown before an answer goes first
 		for _, r := range replies {
-			b.mu.Lock()
-			var err error
-			if !slices.Contains(b.st.Took, r.Ref) {
-				was := b.st
+			err := b.once(r.Ref, func() {
 				bot, _, _ := strings.Cut(b.st.Token, ":")
 				if p := b.st.Phone; p != nil && strings.HasPrefix(r.Ref, fmt.Sprintf("%s:%d:", bot, p.Chat)) {
 					b.put(keyOf(t), answer(label(teams, t), r, len(teams) > 1))
 					b.st.Talk = talk{keyOf(t), b.opt.Now()}
 				}
-				b.st.Took = append(b.st.Took, r.Ref)
-				if n := len(b.st.Took); n > keptRefs {
-					b.st.Took = b.st.Took[n-keptRefs:]
-				}
-				if err = b.save(); err != nil {
-					b.st = was
-					b.opt.Log("chat.json could not be saved: " + err.Error())
-				}
-			}
-			b.mu.Unlock()
+			})
 			if err == nil {
 				if err := b.opt.Teams.OutsideSent(t.ID, r.Ref); err != nil {
 					b.opt.Log("an answer could not be marked as sent: " + err.Error())

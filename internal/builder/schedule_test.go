@@ -1,15 +1,12 @@
 package builder
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"rigroll/internal/factory"
-	"rigroll/internal/hub"
-	"rigroll/internal/pirun/pitest"
 )
 
 // A research team and its schedule are proposed together: neither exists
@@ -22,18 +19,8 @@ func TestAProposalWithAScheduleMakesBothOnLaunch(t *testing.T) {
 	os.WriteFile(filepath.Join(pkg, "package.json"), []byte(`{"name":"pi-web-access","pi":{"extensions":["./index.js"]}}`), 0o644)
 	os.WriteFile(filepath.Join(pkg, "index.js"), []byte("export default function () {}\n"), 0o644)
 	os.WriteFile(filepath.Join(pi, "settings.json"), []byte(`{"packages":["npm:pi-web-access"]}`), 0o644)
-	pitest.Use(t)
 	t.Setenv("RIGROLL_OWNER_PI", pi)
-	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"research": os.DirFS("../../templates/research")}, Order: []string{"research"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
-	b, err := New(Options{Hub: h, URL: "http://127.0.0.1:1", Token: "t"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(b.Close)
+	b, h := newBuilder(t, "research")
 	c, _ := b.Open("factory")
 	folder := filepath.Join(t.TempDir(), "vacuum")
 	p := Proposal{Name: "Vacuum offers", Folder: folder, Template: "research"}
