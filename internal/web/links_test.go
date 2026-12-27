@@ -196,7 +196,7 @@ func TestALinkPassesWorkOnOverHTTP(t *testing.T) {
 	if resp, body := e.do("POST", "/api/f/"+a+"/decisions/"+w.Decision, e.origin(), map[string]any{"answer": "no"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("no: %d %s", resp.StatusCode, body)
 	}
-	waitUntil(t, "the note", func() bool { _, s := itemOver(t, e, a, "T-1"); return strings.Contains(s, "Not sent to B.") })
+	wait(t, "the note", func() bool { _, s := itemOver(t, e, a, "T-1"); return strings.Contains(s, "Not sent to B.") })
 	if code, _ := itemOver(t, e, b, "T-1"); code == 200 {
 		t.Fatal("B got work after No")
 	}
@@ -206,7 +206,7 @@ func TestALinkPassesWorkOnOverHTTP(t *testing.T) {
 	if resp, body := e.do("POST", "/api/f/"+a+"/decisions/"+w.Decision, e.origin(), map[string]any{"answer": "yes"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("yes: %d %s", resp.StatusCode, body)
 	}
-	waitUntil(t, "B's task", func() bool { code, _ := itemOver(t, e, b, "T-1"); return code == 200 })
+	wait(t, "B's task", func() bool { code, _ := itemOver(t, e, b, "T-1"); return code == 200 })
 	if _, s := itemOver(t, e, b, "T-1"); !strings.Contains(s, "From A T-2") || !strings.Contains(s, "check it") {
 		t.Fatalf("B's task:\n%s", s)
 	}
@@ -217,25 +217,13 @@ func TestALinkPassesWorkOnOverHTTP(t *testing.T) {
 		t.Fatalf("delete: %d", resp.StatusCode)
 	}
 	e.do("POST", "/api/f/"+a+"/decisions/"+w.Decision, e.origin(), map[string]any{"answer": "yes"}, nil)
-	waitUntil(t, "the note", func() bool {
+	wait(t, "the note", func() bool {
 		_, s := itemOver(t, e, a, w.Item)
 		return strings.Contains(s, "Not sent to B: the link was removed.")
 	})
 	if code, _ := itemOver(t, e, b, "T-2"); code == 200 {
 		t.Fatal("a removed link passed work on")
 	}
-}
-
-func waitUntil(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(25 * time.Second)
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	t.Fatalf("timed out waiting for %s", what)
 }
 
 // The Lead's team_links takes the prompt too: add with one, and the verb

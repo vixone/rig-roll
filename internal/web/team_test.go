@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"rigroll/internal/builder"
 	"rigroll/internal/factory"
@@ -161,15 +160,11 @@ func TestMembersCanBeReordered(t *testing.T) {
 func TestTaskCreateIsForTheLeadOnly(t *testing.T) {
 	e := start(t)
 	id := e.create("Tasks")
-	call := func(member string) int {
-		resp, _ := e.do("POST", "/api/agent/task_create", "", map[string]string{"text": "Fix the footer"},
-			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
-		return resp.StatusCode
-	}
-	if c := call("builder"); c != http.StatusConflict {
+	fix := map[string]string{"text": "Fix the footer"}
+	if c, _ := e.tool(id, "builder", "task_create", fix); c != http.StatusConflict {
 		t.Fatalf("builder: %d", c)
 	}
-	if c := call("lead"); c != 200 {
+	if c, _ := e.tool(id, "lead", "task_create", fix); c != 200 {
 		t.Fatalf("lead: %d", c)
 	}
 }
@@ -177,19 +172,14 @@ func TestTaskCreateIsForTheLeadOnly(t *testing.T) {
 func TestTaskStopIsForTheLeadOnly(t *testing.T) {
 	e := start(t)
 	id := e.create("Tasks")
-	call := func(member, tool string, body map[string]string) (int, string) {
-		resp, b := e.do("POST", "/api/agent/"+tool, "", body,
-			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
-		return resp.StatusCode, string(b)
-	}
-	if c, b := call("lead", "task_create", map[string]string{"text": "Fix the footer"}); c != 200 {
+	if c, b := e.tool(id, "lead", "task_create", map[string]string{"text": "Fix the footer"}); c != 200 {
 		t.Fatalf("create: %d %s", c, b)
 	}
 	stop := map[string]string{"id": "T-1", "reason": "not needed"}
-	if c, b := call("builder", "task_stop", stop); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can stop tasks.") {
+	if c, b := e.tool(id, "builder", "task_stop", stop); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can stop tasks.") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("lead", "task_stop", stop); c != 200 || !strings.Contains(b, "Stopped T-1.") {
+	if c, b := e.tool(id, "lead", "task_stop", stop); c != 200 || !strings.Contains(b, "Stopped T-1.") {
 		t.Fatalf("lead: %d %s", c, b)
 	}
 }
@@ -197,15 +187,11 @@ func TestTaskStopIsForTheLeadOnly(t *testing.T) {
 func TestCardAnswerIsForTheLeadOnly(t *testing.T) {
 	e := start(t)
 	id := e.create("Cards")
-	call := func(member string) (int, string) {
-		resp, b := e.do("POST", "/api/agent/card_answer", "", map[string]string{"card": "D-1", "answer": "yes"},
-			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
-		return resp.StatusCode, string(b)
-	}
-	if c, b := call("builder"); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can answer cards.") {
+	yes := map[string]string{"card": "D-1", "answer": "yes"}
+	if c, b := e.tool(id, "builder", "card_answer", yes); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can answer cards.") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("lead"); c != http.StatusConflict || !strings.Contains(b, "There is no decision D-1") {
+	if c, b := e.tool(id, "lead", "card_answer", yes); c != http.StatusConflict || !strings.Contains(b, "There is no decision D-1") {
 		t.Fatalf("lead: %d %s", c, b)
 	}
 }
@@ -213,28 +199,23 @@ func TestCardAnswerIsForTheLeadOnly(t *testing.T) {
 func TestTaskMoveAndListAreForTheLeadOnly(t *testing.T) {
 	e := start(t)
 	id := e.create("Line")
-	call := func(tool, member string, body map[string]string) (int, string) {
-		resp, b := e.do("POST", "/api/agent/"+tool, "", body,
-			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
-		return resp.StatusCode, string(b)
-	}
-	if c, b := call("task_move", "builder", map[string]string{"id": "T-1", "where": "first"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can move tasks.") {
+	if c, b := e.tool(id, "builder", "task_move", map[string]string{"id": "T-1", "where": "first"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can move tasks.") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("task_move", "lead", map[string]string{"id": "T-9", "where": "first"}); c != http.StatusConflict || !strings.Contains(b, "There is no task T-9.") {
+	if c, b := e.tool(id, "lead", "task_move", map[string]string{"id": "T-9", "where": "first"}); c != http.StatusConflict || !strings.Contains(b, "There is no task T-9.") {
 		t.Fatalf("lead: %d %s", c, b)
 	}
 	// By lane (lanes, L1): the same rules, and the lane must be one.
-	if c, b := call("task_move", "builder", map[string]string{"id": "T-1", "lane": "building", "seen": "waiting"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can move tasks.") {
+	if c, b := e.tool(id, "builder", "task_move", map[string]string{"id": "T-1", "lane": "building", "seen": "waiting"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can move tasks.") {
 		t.Fatalf("builder lane: %d %s", c, b)
 	}
-	if c, b := call("task_move", "lead", map[string]string{"id": "T-9", "lane": "building", "seen": "waiting"}); c != http.StatusConflict || !strings.Contains(b, "There is no task T-9.") {
+	if c, b := e.tool(id, "lead", "task_move", map[string]string{"id": "T-9", "lane": "building", "seen": "waiting"}); c != http.StatusConflict || !strings.Contains(b, "There is no task T-9.") {
 		t.Fatalf("lead lane: %d %s", c, b)
 	}
-	if c, b := call("task_list", "builder", map[string]string{}); c != http.StatusConflict {
+	if c, b := e.tool(id, "builder", "task_list", map[string]string{}); c != http.StatusConflict {
 		t.Fatalf("builder list: %d %s", c, b)
 	}
-	if c, b := call("task_list", "lead", map[string]string{}); c != 200 || !strings.Contains(b, "No tasks are waiting in line.") {
+	if c, b := e.tool(id, "lead", "task_list", map[string]string{}); c != 200 || !strings.Contains(b, "No tasks are waiting in line.") {
 		t.Fatalf("lead list: %d %s", c, b)
 	}
 }
@@ -362,27 +343,22 @@ func TestTheScaleControlSavesInOneCall(t *testing.T) {
 func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
 	e := start(t)
 	id := e.create("Scale")
-	call := func(member string, body map[string]any) (int, string) {
-		resp, b := e.do("POST", "/api/agent/scale_role", "", body,
-			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
-		return resp.StatusCode, string(b)
-	}
-	if c, b := call("builder-1", map[string]any{"role": "builder", "count": 1, "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can change how many copies") {
+	if c, b := e.tool(id, "builder-1", "scale_role", map[string]any{"role": "builder", "count": 1, "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can change how many copies") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": 4, "why": "four tasks"}); c != http.StatusConflict || !strings.Contains(b, "To go past them, use team_seat") {
+	if c, b := e.tool(id, "lead", "scale_role", map[string]any{"role": "builder", "count": 4, "why": "four tasks"}); c != http.StatusConflict || !strings.Contains(b, "To go past them, use team_seat") {
 		t.Fatalf("above highest: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": 1, "why": "one is enough"}); c != 200 || !strings.Contains(b, "Builder is fixed at 1") {
+	if c, b := e.tool(id, "lead", "scale_role", map[string]any{"role": "builder", "count": 1, "why": "one is enough"}); c != 200 || !strings.Contains(b, "Builder is fixed at 1") {
 		t.Fatalf("within: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != 200 || !strings.Contains(b, "back to rig-roll decides") {
+	if c, b := e.tool(id, "lead", "scale_role", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != 200 || !strings.Contains(b, "back to rig-roll decides") {
 		t.Fatalf("auto: %d %s", c, b)
 	}
 	if resp, b := e.do("PUT", "/api/f/"+id+"/roles/builder/scale", e.origin(), map[string]any{"pin": 1}, nil); resp.StatusCode != 200 {
 		t.Fatalf("owner pin: %d %s", resp.StatusCode, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != http.StatusConflict || !strings.Contains(b, "Builder is fixed by the owner. Only the owner can change that") {
+	if c, b := e.tool(id, "lead", "scale_role", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != http.StatusConflict || !strings.Contains(b, "Builder is fixed by the owner. Only the owner can change that") {
 		t.Fatalf("over the owner's pin: %d %s", c, b)
 	}
 }
@@ -469,11 +445,6 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 	plan := pitest.NewGate(t) // never opened: T-1 stays at work
 	pitest.Use(t, pitest.Rule{Match: `Stage "understand"`, Reply: "Plan.", Until: plan.File})
 	id := e.create("Edit")
-	call := func(tool, member string, body map[string]string) (int, string) {
-		resp, b := e.do("POST", "/api/agent/"+tool, "", body,
-			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
-		return resp.StatusCode, string(b)
-	}
 	f := e.hub.Factory(id)
 	// One Builder, and one Analyst before it, so T-2 waits in line while T-1
 	// runs.
@@ -483,38 +454,31 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 		}
 	}
 	for _, text := range []string{"Make alpha", "Make beta"} {
-		if c, b := call("task_create", "lead", map[string]string{"text": text}); c != 200 {
+		if c, b := e.tool(id, "lead", "task_create", map[string]string{"text": text}); c != 200 {
 			t.Fatalf("create: %d %s", c, b)
 		}
 	}
-	deadline := time.Now().Add(10 * time.Second)
-	for {
+	wait(t, "T-1 to start", func() bool {
 		it, _ := f.Item("T-1")
-		if it != nil && it.Branch != "" {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("T-1 did not start")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if c, b := call("task_edit", "builder", map[string]string{"id": "T-2", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can edit tasks.") {
+		return it != nil && it.Branch != ""
+	})
+	if c, b := e.tool(id, "builder", "task_edit", map[string]string{"id": "T-2", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can edit tasks.") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("task_edit", "lead", map[string]string{"id": "T-1", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "T-1 has already started, so its text is locked. Its title can still be changed.") {
+	if c, b := e.tool(id, "lead", "task_edit", map[string]string{"id": "T-1", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "T-1 has already started, so its text is locked. Its title can still be changed.") {
 		t.Fatalf("running: %d %s", c, b)
 	}
 	// The title of a started task still changes: task_edit, team_task edit.
-	if c, b := call("task_edit", "lead", map[string]string{"id": "T-1", "title": "Tasks: alpha is made"}); c != 200 || !strings.Contains(b, "Renamed T-1") {
+	if c, b := e.tool(id, "lead", "task_edit", map[string]string{"id": "T-1", "title": "Tasks: alpha is made"}); c != 200 || !strings.Contains(b, "Renamed T-1") {
 		t.Fatalf("lead rename: %d %s", c, b)
 	}
-	if c, b := call("team_task", "lead", map[string]string{"action": "edit", "id": "T-1", "title": "Tasks: alpha is made at last", "reason": "clearer"}); c != 200 {
+	if c, b := e.tool(id, "lead", "team_task", map[string]string{"action": "edit", "id": "T-1", "title": "Tasks: alpha is made at last", "reason": "clearer"}); c != 200 {
 		t.Fatalf("team_task rename: %d %s", c, b)
 	}
 	if t1, _ := f.Item("T-1"); t1.Title != "Tasks: alpha is made at last" || t1.Run.Request != "Make alpha" {
 		t.Fatalf("T-1 %q %q", t1.Title, t1.Run.Request)
 	}
-	if c, b := call("task_edit", "lead", map[string]string{"id": "T-2", "add": "in blue"}); c != 200 || !strings.Contains(b, "Edited T-2") {
+	if c, b := e.tool(id, "lead", "task_edit", map[string]string{"id": "T-2", "add": "in blue"}); c != 200 || !strings.Contains(b, "Edited T-2") {
 		t.Fatalf("lead: %d %s", c, b)
 	}
 	path := "/api/f/" + id + "/items/T-2/edit"
@@ -569,21 +533,16 @@ func TestSeatRemoveIsForTheLeadWithAReason(t *testing.T) {
 	e := start(t)
 	id := e.create("Seats")
 	f := addNearCopy(t, e, id)
-	call := func(member string, body map[string]any) (int, string) {
-		resp, b := e.do("POST", "/api/agent/seat_remove", "", body,
-			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
-		return resp.StatusCode, string(b)
-	}
-	if c, b := call("builder-1", map[string]any{"role": "builder2", "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can remove a seat.") {
+	if c, b := e.tool(id, "builder-1", "seat_remove", map[string]any{"role": "builder2", "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can remove a seat.") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder2"}); c != http.StatusConflict || !strings.Contains(b, "Say why") {
+	if c, b := e.tool(id, "lead", "seat_remove", map[string]any{"role": "builder2"}); c != http.StatusConflict || !strings.Contains(b, "Say why") {
 		t.Fatalf("no why: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "only seat for the") {
+	if c, b := e.tool(id, "lead", "seat_remove", map[string]any{"role": "builder", "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "only seat for the") {
 		t.Fatalf("builder seat: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder2", "why": "the owner asked"}); c != 200 || !strings.Contains(b, "Builder2 is removed.") {
+	if c, b := e.tool(id, "lead", "seat_remove", map[string]any{"role": "builder2", "why": "the owner asked"}); c != 200 || !strings.Contains(b, "Builder2 is removed.") {
 		t.Fatalf("remove: %d %s", c, b)
 	}
 	if f.Member("builder2") != nil {
@@ -626,30 +585,21 @@ func TestTheOwnerRemovesASeat(t *testing.T) {
 func TestNotesHaveAnEndAndASearch(t *testing.T) {
 	e := start(t)
 	id := e.create("Memory")
-	tool := func(name string, body map[string]any) string {
-		t.Helper()
-		resp, b := e.do("POST", "/api/agent/"+name, "", body,
-			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, "builder"), "X-Rigroll-Factory": id, "X-Rigroll-Member": "builder"})
-		if resp.StatusCode != 200 {
-			return "refused: " + string(b)
-		}
-		return string(b)
-	}
-	if out := tool("note_add", map[string]any{"text": "x", "until": "T-9"}); !strings.Contains(out, "There is no task T-9.") {
+	if _, out := e.tool(id, "builder", "note_add", map[string]any{"text": "x", "until": "T-9"}); !strings.Contains(out, "There is no task T-9.") {
 		t.Fatalf("an unknown task: %s", out)
 	}
-	tool("note_add", map[string]any{"text": "A changed behaviour has a test."})
-	tool("note_add", map[string]any{"text": "Build with make."})
-	list := tool("note_list", nil)
+	e.tool(id, "builder", "note_add", map[string]any{"text": "A changed behaviour has a test."})
+	e.tool(id, "builder", "note_add", map[string]any{"text": "Build with make."})
+	_, list := e.tool(id, "builder", "note_list", nil)
 	for _, want := range []string{"N-1: A changed behaviour has a test.", "N-2: Build with make."} {
 		if !strings.Contains(list, want) {
 			t.Fatalf("no %q in %s", want, list)
 		}
 	}
-	if out := tool("note_search", map[string]any{"words": "build MAKE"}); !strings.Contains(out, "N-2: Build with make.") || strings.Contains(out, "N-1") {
+	if _, out := e.tool(id, "builder", "note_search", map[string]any{"words": "build MAKE"}); !strings.Contains(out, "N-2: Build with make.") || strings.Contains(out, "N-1") {
 		t.Fatalf("search: %s", out)
 	}
-	if out := tool("note_search", map[string]any{"words": "nothing like this"}); !strings.Contains(out, "None of your notes holds all of these words.") {
+	if _, out := e.tool(id, "builder", "note_search", map[string]any{"words": "nothing like this"}); !strings.Contains(out, "None of your notes holds all of these words.") {
 		t.Fatalf("search with no match: %s", out)
 	}
 }

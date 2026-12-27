@@ -34,7 +34,7 @@ func TestTheSignCountsOnlyCardsOnTheOwner(t *testing.T) {
 		t.Fatalf("say: %d %s", resp.StatusCode, b)
 	}
 	var card string
-	waitUntil(t, "the merge card held for the Lead", func() bool {
+	wait(t, "the merge card held for the Lead", func() bool {
 		it, ok := f.Item("T-1")
 		if !ok {
 			return false

@@ -2,30 +2,19 @@ package web
 
 import (
 	"encoding/json"
-	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"rigroll/internal/chat"
-	"rigroll/internal/chat/telegram"
-	"rigroll/internal/chat/telegram/standin"
 )
 
 // The switch in the Phone window, as main.go wires it: with every team idle
 // the computer is held awake while it is on and a phone is paired.
 func TestThePhoneSwitchHoldsTheComputerAwake(t *testing.T) {
-	e := &phoneEnv{env: start(t), tg: standin.New()}
-	ts := httptest.NewServer(e.tg)
-	t.Cleanup(ts.Close)
-	b, err := chat.New(chat.Options{Home: e.hub.Home(), Teams: e.hub, Service: telegram.New(ts.URL), Retry: 5 * time.Millisecond, CanAwake: true, Log: func(string) {}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.srv.Chat = b
-	b.Start()
-	t.Cleanup(b.Close)
+	e := withPhone(t, func(o *chat.Options) { o.CanAwake = true })
+	b := e.srv.Chat
 	var held atomic.Int32
 	stop := e.hub.StayAwake(10*time.Millisecond, b.KeepsAwake, func() func() {
 		held.Add(1)
@@ -38,13 +27,6 @@ func TestThePhoneSwitchHoldsTheComputerAwake(t *testing.T) {
 			t.Fatalf("switch %v: %d %+v %s", on, code, st, msg)
 		}
 	}
-	pair := func() {
-		t.Helper()
-		e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken})
-		_, st, _ := e.api("POST", "/api/chat/code", nil)
-		e.tg.Say(standin.From{Text: "/start " + st.Code})
-		e.until("the pairing", func() bool { return b.Status().Paired })
-	}
 	holds := func(what string, n int32) {
 		t.Helper()
 		e.until(what, func() bool { return held.Load() == n })
@@ -55,7 +37,7 @@ func TestThePhoneSwitchHoldsTheComputerAwake(t *testing.T) {
 	if held.Load() != 0 {
 		t.Fatal("held with no phone paired")
 	}
-	pair()
+	e.pair()
 	holds("the hold", 1)
 	put(false)
 	holds("the release when off", 0)

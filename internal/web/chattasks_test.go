@@ -2,12 +2,9 @@ package web
 
 import (
 	"encoding/json"
-	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"rigroll/internal/chat"
 	"rigroll/internal/chat/telegram"
 	"rigroll/internal/chat/telegram/standin"
 	"rigroll/internal/pirun/pitest"
@@ -21,10 +18,7 @@ func TestATaskFromThePhoneAndItsReport(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "Count the pages", Reply: "Twelve pages.", Until: gate.File})
 	t.Cleanup(gate.Open)
 	id := e.create("Alpha")
-	e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken})
-	_, st, _ := e.api("POST", "/api/chat/code", nil)
-	e.tg.Say(standin.From{Text: "/start " + st.Code})
-	e.until("the pairing", func() bool { return len(e.tg.Sent()) == 1 })
+	e.pair()
 	said := func(n int) string {
 		e.until("an answer", func() bool { return len(e.tg.Sent()) > n })
 		return e.tg.Sent()[n].Text
@@ -60,16 +54,6 @@ func TestATaskFromThePhoneAndItsReport(t *testing.T) {
 // "Send me the result" needs a phone, on the page and for the Lead.
 func TestSendMeTheResultNeedsAPhone(t *testing.T) {
 	e := startLead(t)
-	tg := standin.New()
-	ts := httptest.NewServer(tg)
-	t.Cleanup(ts.Close)
-	b, err := chat.New(chat.Options{Home: e.hub.Home(), Teams: e.hub, Service: telegram.New(ts.URL), Retry: 5 * time.Millisecond, Log: func(string) {}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.srv.Chat = b
-	b.Start()
-	t.Cleanup(b.Close)
 	base := "/api/f/" + e.id
 	const first = "Pair your phone first: All factories, Phone."
 	add := map[string]any{"action": "add", "text": "Find offers", "kind": "daily", "at": "08:00", "reason": "you asked"}
@@ -95,20 +79,9 @@ func TestSendMeTheResultNeedsAPhone(t *testing.T) {
 	}
 	listed(false, false)
 
-	if err := b.SetToken(t.Context(), secretToken); err != nil {
-		t.Fatal(err)
-	}
-	if err := b.NewCode(); err != nil {
-		t.Fatal(err)
-	}
-	tg.Say(standin.From{Text: b.Status().Code})
-	deadline := time.Now().Add(15 * time.Second)
-	for !b.Paired() {
-		if time.Now().After(deadline) {
-			t.Fatal("not paired")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	phone := connectPhone(e.env)
+	b := phone.srv.Chat
+	phone.pair()
 	if got := e.lead("team_schedule", map[string]any{"action": "switch", "id": "SC-1", "send": true, "reason": "r"}); !strings.Contains(got, "goes to the owner's phone") {
 		t.Fatalf("switch: %s", got)
 	}

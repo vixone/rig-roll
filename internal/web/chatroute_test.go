@@ -16,10 +16,7 @@ func TestNothingStartsBeforeAPhoneMessageHasATeam(t *testing.T) {
 	e := withPhone(t)
 	prompts := pitest.Use(t)
 	alpha, beta := e.create("Alpha"), e.create("Beta")
-	e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken})
-	_, st, _ := e.api("POST", "/api/chat/code", nil)
-	e.tg.Say(standin.From{Text: "/start " + st.Code})
-	e.until("the pairing", func() bool { return len(e.tg.Sent()) == 1 })
+	e.pair()
 	ask := func(n int, text string) standin.Sent {
 		e.tg.Say(standin.From{Text: text})
 		e.until("the question", func() bool { return len(e.tg.Sent()) == n })

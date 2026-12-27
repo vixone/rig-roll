@@ -28,12 +28,22 @@ type phoneEnv struct {
 }
 
 // withPhone is a server with a phone bridge on a stand-in for Telegram.
-func withPhone(t *testing.T) *phoneEnv {
-	e := &phoneEnv{env: start(t), tg: standin.New()}
+func withPhone(t *testing.T, opts ...func(*chat.Options)) *phoneEnv {
+	return connectPhone(start(t), opts...)
+}
+
+// connectPhone wires a phone bridge on a stand-in for Telegram to on.
+func connectPhone(on *env, opts ...func(*chat.Options)) *phoneEnv {
+	t := on.t
+	e := &phoneEnv{env: on, tg: standin.New()}
 	ts := httptest.NewServer(e.tg)
 	t.Cleanup(ts.Close)
-	b, err := chat.New(chat.Options{Home: e.hub.Home(), Teams: e.hub, Service: telegram.New(ts.URL), Retry: 5 * time.Millisecond,
-		Log: func(s string) { e.mu.Lock(); defer e.mu.Unlock(); e.logs = append(e.logs, s) }})
+	o := chat.Options{Home: e.hub.Home(), Teams: e.hub, Service: telegram.New(ts.URL), Retry: 5 * time.Millisecond,
+		Log: func(s string) { e.mu.Lock(); defer e.mu.Unlock(); e.logs = append(e.logs, s) }}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	b, err := chat.New(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +63,18 @@ func (e *phoneEnv) api(method, path string, body any) (int, chat.Status, string)
 	}
 	json.Unmarshal(b, &out)
 	return resp.StatusCode, out.Status, out.Error
+}
+
+// pair pairs the stand-in phone and returns once the bot has answered it.
+func (e *phoneEnv) pair() {
+	e.t.Helper()
+	if code, _, msg := e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken}); code != 200 {
+		e.t.Fatalf("token: %d %q", code, msg)
+	}
+	_, st, _ := e.api("POST", "/api/chat/code", nil)
+	n := len(e.tg.Sent())
+	e.tg.Say(standin.From{Text: "/start " + st.Code})
+	e.until("the pairing", func() bool { return len(e.tg.Sent()) > n })
 }
 
 func (e *phoneEnv) until(what string, cond func() bool) {

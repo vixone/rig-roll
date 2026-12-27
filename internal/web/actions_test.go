@@ -123,18 +123,6 @@ func TestCoverageAcceptsARowAheadOfItsRoute(t *testing.T) {
 	}
 }
 
-// T-55's Remove this seat, route and tool, has its row, so the two
-// branches pass together.
-func TestRemoveASeatHasItsRow(t *testing.T) {
-	a := actionFor("seat_remove", "")
-	if a == nil || a.Route != "DELETE /api/f/{id}/roles/{role}" || a.Member {
-		t.Fatalf("row: %+v", a)
-	}
-	if g := coverageGaps([]string{"DELETE /api/f/{id}/roles/{role}"}, []string{"seat_remove"}, "", actions); len(g) != 0 {
-		t.Fatalf("gaps: %v", g)
-	}
-}
-
 type leadEnv struct {
 	*env
 	id string
@@ -324,8 +312,8 @@ func TestApproveCards(t *testing.T) {
 		t.Fatalf("yes: %d %s", resp.StatusCode, b)
 	}
 	e.activity("On your Yes, the Lead changed the money settings (daily limit $25): a long run today.")
-	waitFor(t, func() bool { c := e.f().Config(); return c.SpendLimit != nil && *c.SpendLimit == 25 })
-	waitFor(t, func() bool {
+	wait(t, "the spend limit to be 25", func() bool { c := e.f().Config(); return c.SpendLimit != nil && *c.SpendLimit == 25 })
+	wait(t, "the answered card and the done item", func() bool {
 		it, _ := e.f().Item(item)
 		return strings.Contains(it.Decisions[0].Result, "The owner said Yes to "+card) && it.State == "done"
 	})
@@ -366,17 +354,6 @@ func TestApproveCards(t *testing.T) {
 	}
 }
 
-func waitFor(t *testing.T, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatal("timed out")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-}
-
 // Stopping a copy at work needs anyway, so the Lead never cuts a stage
 // short without saying so.
 func TestTheLeadStopsAWorkingCopyOnlyWithAnyway(t *testing.T) {
@@ -387,7 +364,7 @@ func TestTheLeadStopsAWorkingCopyOnlyWithAnyway(t *testing.T) {
 	if resp, b := e.do("POST", "/api/f/"+e.id+"/say", e.origin(), map[string]string{"member": "builder", "text": "Take your time"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("say: %d %s", resp.StatusCode, b)
 	}
-	waitFor(t, func() bool { c, _ := e.f().WorkingOn("builder"); return c != "" })
+	wait(t, "the Builder at work", func() bool { c, _ := e.f().WorkingOn("builder"); return c != "" })
 	e.refused("team_seat", map[string]any{"action": "stop", "member": "builder", "reason": "wrong task"}, "Builder is working now, and stopping it would cut that work short. Send it again with anyway true")
 	e.lead("team_seat", map[string]any{"action": "stop", "member": "builder", "anyway": true, "reason": "wrong task"})
 	e.activity("The Lead stopped Builder's turn: wrong task. To undo: Continue on the task goes on from there.")

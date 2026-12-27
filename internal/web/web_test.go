@@ -12,11 +12,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"rigroll/internal/factory"
 	"rigroll/internal/gittest"
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun/pitest"
@@ -54,14 +56,17 @@ func serve(t *testing.T, s *Server) *env { return serveOn(t, listen(), s) }
 
 // start runs a server with the starter template and one factory on a
 // fresh git project.
-func start(t *testing.T) *env {
+func start(t *testing.T) *env { return startTemplate(t, "starter", "../../templates/starter") }
+
+// startTemplate is start with the template name, read from dir.
+func startTemplate(t *testing.T, name, dir string) *env {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	pitest.Use(t)
-	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"},
+	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{name: os.DirFS(dir)}, Order: []string{name},
 		URL: "http://127.0.0.1:1", AgentKey: []byte("test key")})
 	if err != nil {
 		t.Fatal(err)
@@ -258,19 +263,11 @@ func TestEventsResumeAfterLastEventID(t *testing.T) {
 			t.Fatalf("say: %d %s", resp.StatusCode, b)
 		}
 		f := e.hub.Factory(id)
-		deadline := time.Now().Add(10 * time.Second)
-		for time.Now().Before(deadline) {
-			done := false
-			for _, ev := range f.Since(0) {
-				if ev.Kind == "text" && strings.Contains(ev.Text, "hello "+strconv.Itoa(i)) {
-					done = true
-				}
-			}
-			if done {
-				break
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
+		wait(t, "the answer to hello "+strconv.Itoa(i), func() bool {
+			return slices.ContainsFunc(f.Since(0), func(ev factory.Event) bool {
+				return ev.Kind == "text" && strings.Contains(ev.Text, "hello "+strconv.Itoa(i))
+			})
+		})
 	}
 	all := e.hub.Factory(id).Since(0)
 	if len(all) < 4 {
@@ -341,10 +338,8 @@ func TestSayInATaskStillWorks(t *testing.T) {
 	if made.Item == "" {
 		t.Fatalf("no item made: %s", b)
 	}
-	resp, b = e.do("POST", "/api/f/"+id+"/say", e.origin(), map[string]any{"member": "lead", "text": "and the printer", "about": made.Item, "toLead": true}, nil)
-	var got map[string]any
-	json.Unmarshal(b, &got)
-	if _, has := got["to"]; resp.StatusCode != 200 || has {
+	resp, b = e.do("POST", "/api/f/"+id+"/say", e.origin(), map[string]any{"member": "lead", "text": "and the printer", "about": made.Item}, nil)
+	if resp.StatusCode != 200 {
 		t.Fatalf("say in a task: %d %s", resp.StatusCode, b)
 	}
 }

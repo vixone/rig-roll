@@ -102,10 +102,7 @@ func TestStatsOnThePhoneAreTheAnalyticsPagesFigures(t *testing.T) {
 	alpha := e.createSwept(t, "Alpha") // seedWeek writes sessions of tasks that are not there
 	e.create("Beta")
 	seedWeek(t, e, alpha)
-	e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken})
-	_, st, _ := e.api("POST", "/api/chat/code", nil)
-	e.tg.Say(standin.From{Text: "/start " + st.Code})
-	e.until("the pairing", func() bool { return len(e.tg.Sent()) == 1 })
+	e.pair()
 	say := func(text string) string {
 		n := len(e.tg.Sent())
 		e.tg.Say(standin.From{Text: text})

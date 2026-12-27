@@ -64,7 +64,7 @@ func (e *teamsEnv) ownerTurn() {
 	if resp, b := e.do("POST", "/api/f/"+e.self+"/say", e.origin(), map[string]any{"member": "lead", "text": "make me a team"}, nil); resp.StatusCode != 200 {
 		e.t.Fatalf("say: %d %s", resp.StatusCode, b)
 	}
-	waitFor(e.t, e.hub.Factory(e.self).OwnerTurn)
+	wait(e.t, "the owner's turn", e.hub.Factory(e.self).OwnerTurn)
 }
 
 func (e *teamsEnv) teamNew(body map[string]any) string {
@@ -163,7 +163,7 @@ func TestANewTeamOutsideTheOwnersTurnWaitsForHisYes(t *testing.T) {
 		if resp, b := e.do("POST", "/api/f/"+e.self+"/decisions/"+card, e.origin(), map[string]string{"answer": a}, nil); resp.StatusCode != 200 {
 			t.Fatalf("%s: %d %s", a, resp.StatusCode, b)
 		}
-		waitFor(t, func() bool { return e.cards() == 0 })
+		wait(t, "the card to be answered", func() bool { return e.cards() == 0 })
 	}
 	before := e.state()
 	answer(card(map[string]any{"action": "team", "name": "No thanks"}), "no")
@@ -188,9 +188,9 @@ func TestANewTeamOutsideTheOwnersTurnWaitsForHisYes(t *testing.T) {
 		t.Fatalf("the card keeps %q", kept)
 	}
 	answer(id, "yes")
-	waitFor(t, func() bool { return e.hub.Factory("yes-please") != nil })
+	wait(t, "the new team", func() bool { return e.hub.Factory("yes-please") != nil })
 	answer(card(map[string]any{"action": "crew", "name": "Helpers"}), "yes")
-	waitFor(t, func() bool { return e.hub.Factory("helpers") != nil && len(e.hub.Links()) == 1 })
+	wait(t, "the crew and its link", func() bool { return e.hub.Factory("helpers") != nil && len(e.hub.Links()) == 1 })
 }
 
 func TestARefusedNewTeamLeavesNothing(t *testing.T) {
