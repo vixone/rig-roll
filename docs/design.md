@@ -1997,7 +1997,8 @@ address (`?view=`), so a reload and the browser's Back keep it.
 
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
 Chat, Board, Analytics and Tasks, in three rows. Under 900 px of the page's own,
-where it flows, it sticks to the bottom, above the notices.
+where it flows, it sticks to the bottom, above the notices; a chat read at its end
+stays there, and what was just sent is scrolled into view.
 
 - **What is under way:** "8 under way. Next: <title>", counted as on the
   Board, and first in line. With nothing under way or nothing next it says so;

@@ -148,7 +148,7 @@ const S = { view: 'factory', fid: 'f', m: 'builder', mode: 'board', drafts: {}, 
 const type = () => { S.drafts.lead = 'Fix it [image-1]'; S.atts.lead = [{ path: '/up/1.png', isImage: true, n: 1 }]; };
 (async () => {
   type(); await send('tell');
-  console.log('[' + S.drafts.lead + '] ' + S.atts.lead.length + ' [' + box.value + '] ' + S.sending);
+  console.log('[' + S.drafts.lead + '] ' + S.atts.lead.length + ' [' + box.value + '] ' + S.sending + ' ' + S.toEnd);
   type(); answer = () => { throw new Error('refused'); }; await send('tell');
   console.log(S.drafts.lead + ' ' + S.atts.lead.length);
   type(); answer = () => { S.fid = 'g'; return {}; }; await send('tell');
@@ -157,7 +157,7 @@ const type = () => { S.drafts.lead = 'Fix it [image-1]'; S.atts.lead = [{ path: 
 		"/api/f/f/say lead Fix it [image-1] [\"/up/1.png\"] false",
 		"open chat lead",
 		"focus say",
-		"[] 0 [] false",
+		"[] 0 [] false true",
 		"/api/f/f/say lead Fix it [image-1] [\"/up/1.png\"] false",
 		"toast refused",
 		"Fix it [image-1] 1",
@@ -267,4 +267,17 @@ strip = { offsetHeight: 61 }; footPlace(); console.log(bar.style.bottom);
 innerWidth = 1440; footPlace(); console.log('[' + bar.style.bottom + ']');
 `,
 		"[]", "61px", "[]")
+}
+
+// Where the page flows, the chat is its scroll: a chat read at its end stays
+// there, and what was just sent is shown wherever the page stood.
+func TestWhereThePageFlowsTheChatStaysAtItsEnd(t *testing.T) {
+	want(t, barJS(t, "footFollows")+`
+let innerWidth = 1000; const p = { scrollHeight: 3000, scrollTop: 0, clientHeight: 900 };
+const document = { scrollingElement: p }, S = { mode: 'chat' };
+console.log(footFollows()); S.toEnd = true; console.log(footFollows() + ' ' + footFollows());
+p.scrollTop = 2100; console.log(footFollows());
+innerWidth = 1440; console.log(footFollows()); innerWidth = 1000;
+S.mode = 'board'; S.toEnd = true; console.log(footFollows() + ' ' + S.toEnd);
+`, "false", "true false", "true", "false", "false false")
 }

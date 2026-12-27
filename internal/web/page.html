@@ -1881,6 +1881,7 @@ async function send(mode) {
     drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
     const el = document.getElementById(reply ? 'reply' : tell ? 'tell' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
     if (tell && S.fid === fid && S.view === 'factory') { pickMember(to); focusAfterDraw('say'); }
+    if (!reply) S.toEnd = true; // footFollows shows what was just sent
     // A new task opens its page; a folded group of the list stays folded.
     if (r && r.item && S.fid === fid) { S.open[S.m] = S.reveal = r.item; loadItem(r.item); syncAddress(); }
     loadFactory();
@@ -4544,7 +4545,7 @@ function centrePane(mem) {
         dec ? h('li', { class: pendingDec && !dec.to ? 'now' : '' },
           h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { style: 'color: ' + (pendingDec && !dec.to ? 'var(--you)' : 'var(--soft)') }, decHead(dec, pendingDec, nameOf)), waited ? h('span', null, '· waiting ' + (waited === 'just now' ? 'since now' : waited)) : null),
           decisionCard(dec, it, pendingDec)) : null),
-      isConv && !it.archived ? h('p', { style: 'margin: 28px 0 0 30px; font-size: 13px; color: var(--mute)' }, 'Anything else about ' + it.id + '? Tell ' + nameOf(lead()) + ' in ', h('button', { class: 'lnk', type: 'button', id: 'to-chat', onclick: () => pickMember(lead()) }, 'Chat'), ' ', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'C')) : null)));
+      isConv && !it.archived ? h('p', { style: 'margin: 28px 0 0 30px; font-size: 13px; color: var(--mute)' }, 'Anything else about ' + it.id + '? Tell ' + nameOf(lead()) + ' in the box below, or in ', h('button', { class: 'lnk', type: 'button', id: 'to-chat', onclick: () => pickMember(lead()) }, 'Chat'), ' ', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'C')) : null)));
 }
 // The marks of a criterion: the glyph, its words for a screen reader and its
 // colour.
@@ -5184,6 +5185,15 @@ function weekRow(f) {
 function footPlace() {
   const bar = document.querySelector('.footbar'), strip = document.querySelector('.notices');
   if (bar) bar.style.bottom = strip && innerWidth <= 1125 ? strip.offsetHeight + 'px' : '';
+}
+
+// footFollows says whether the draw ends at the page's end: where the page
+// flows it is the chat's scroll, so a chat read at its end stays there, and
+// what was just sent is shown wherever the page stood.
+function footFollows() {
+  const p = document.scrollingElement, sent = S.toEnd;
+  S.toEnd = false;
+  return !!p && S.mode === 'chat' && innerWidth <= 1125 && (!!sent || p.scrollHeight - p.scrollTop - p.clientHeight < 80);
 }
 
 // ---------- the new factory dialog ----------
@@ -7954,7 +7964,7 @@ function draw() {
   const stick = !feedEl || feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 80;
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
-  const notices = viewNotices();
+  const notices = viewNotices(), follow = footFollows();
   // Drawn a quarter larger, 640px is 800 of the window: less with notices, so the strip stays in sight.
   const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); min-height: ' + (notices ? '480px' : '640px') + '; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
     S.stale ? stalePage() : null,
@@ -7980,6 +7990,7 @@ function draw() {
   anAfter();
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
+  if (follow) document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight;
   // An item opens at its latest point (its decision card, when it has one)
   // and stays there as blocks arrive, unless the owner has scrolled up.
   const ce = document.getElementById('centre-scroll');
