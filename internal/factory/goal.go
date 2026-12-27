@@ -620,7 +620,7 @@ func (f *Factory) goalHolds(it *Item) bool {
 	}
 	why := ""
 	if g.Lane == LaneStopped {
-		why = fmt.Sprintf("Held: its goal %s is stopped. Continue the goal to go on.", g.ID)
+		why = fmt.Sprintf(heldWord+": its goal %s is stopped. Continue the goal to go on.", g.ID)
 	} else if piecesPaused(g) {
 		why = pausedWait(g)
 	} else if stop := f.goalStop(g); stop != "" && !pastStages(it.Run.Step) {

@@ -102,3 +102,10 @@ func (f *Factory) restartAll() {
 
 // PictureTypes are the picture files a model is shown, by extension.
 var PictureTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+
+// heldWord starts the line of a task that is held: the line is read by this
+// word (place.go, side.go). heldSpend is that line at the daily spend limit.
+const (
+	heldWord  = "Held"
+	heldSpend = heldWord + ": today's spend limit is reached. Raise it in Settings, Spend, or answer the card."
+)

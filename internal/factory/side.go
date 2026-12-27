@@ -144,7 +144,7 @@ func (f *Factory) queuedText(it *Item) string {
 // its words. The caller holds f.mu.
 func (f *Factory) freshenLine() {
 	for _, it := range f.newLine() {
-		if strings.HasPrefix(it.Summary, "Held") && f.overLimit() {
+		if strings.HasPrefix(it.Summary, heldWord) && f.overLimit() {
 			continue
 		}
 		s := f.startLine(it)

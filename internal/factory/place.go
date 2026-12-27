@@ -334,7 +334,7 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 			p.Short, p.Text = "Paused", pauseSummary
 		case f.drain:
 			p.Short, p.Text = "Waits for the rebuild", drainWait+" no new stage starts."
-		case !strings.HasPrefix(p.Text, "Going back") && !strings.HasPrefix(p.Text, "Held"):
+		case !strings.HasPrefix(p.Text, "Going back") && !strings.HasPrefix(p.Text, heldWord):
 			p.Text = "Started: it goes on (" + f.named(runWord(r)) + ") before any task that has not started."
 		}
 	}
