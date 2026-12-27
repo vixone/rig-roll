@@ -298,7 +298,7 @@ func (b *Bridge) syncCards() {
 // may carry besides its own words.
 const (
 	visibleMost = 950 // four full parts, at their limits (factory/cardwords.go)
-	headMost    = 80 // the team and the kind
+	headMost    = 80  // the team and the kind
 	taskMost    = 100
 	ownWords    = "Or reply to this message with your own words."
 	onComputer  = "The rest is on the card in rig-roll on your computer."

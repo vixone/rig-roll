@@ -382,8 +382,8 @@ func TestTheOwnerIsAskedWhenTooManyPiecesNeedTheLead(t *testing.T) {
 			}
 			openGate(t, gate+"3")
 			d := r.card("pieces")
-			if !strings.Contains(d.Question, "3 of its 8 pieces") {
-				t.Errorf("asks %q", d.Question)
+			if !strings.Contains(d.Why, "3 of its 8 pieces") {
+				t.Errorf("says %q", d.Why)
 			}
 			if _, err := r.f.GoalChange("lead", GoalChange{Task: "T-1", Retry: []string{"p1"}}); err == nil || !strings.Contains(err.Error(), "paused") {
 				t.Errorf("change while paused: %v", err)
@@ -421,8 +421,8 @@ func TestTheOwnerIsAskedWhenTooManyPiecesNeedTheLead(t *testing.T) {
 				})
 				// The same trouble did not ask again: this card is about the
 				// Lead's two turns that settled nothing.
-				if d := pending(r.goal()); !strings.Contains(d.Question, "still in trouble") {
-					t.Errorf("asks %q", d.Question)
+				if d := pending(r.goal()); !strings.Contains(d.Why, "still in trouble") {
+					t.Errorf("says %q", d.Why)
 				}
 			}
 		})
@@ -439,8 +439,8 @@ func TestTheOwnerIsAskedAfterTwoTurnsThatSettleNothing(t *testing.T) {
 			rules := append([]pitest.Rule{turn, reportRule, wrong("p1")}, parts(2, "")...)
 			r := startGoal(t, goalsBlueprint, "true", rules, pc(1), pc(2))
 			d := r.card("pieces")
-			if !strings.Contains(d.Question, "p1 is still in trouble after 2 turns") {
-				t.Errorf("asks %q", d.Question)
+			if !strings.Contains(d.Why, "p1 is still in trouble after 2 turns") {
+				t.Errorf("says %q", d.Why)
 			}
 			if p := r.goal().Goal.Pieces[0]; p.Turns != 2 {
 				t.Errorf("%d turns", p.Turns)

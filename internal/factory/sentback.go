@@ -25,9 +25,14 @@ var (
 	decisionWhys = []string{"Sent back to ", "The Lead is choosing", "The Lead answered: ", "You answered: ", "Auto mode answered: "}
 )
 
-// routeAsk is in the reason of a move that put a route card. The moves after it
-// need not say who answered, so it counts anywhere on the way from the review.
-const routeAsk = "Where should the run go after "
+// One of routeAsks is in the reason of a move that put a route card; the first
+// is in logs from before cards said what Yes does. The moves after it need not
+// say who answered, so it counts anywhere on the way from the review.
+var routeAsks = []string{"Where should the run go after ", routeNext, routeEnd}
+
+func asksRoute(why string) bool {
+	return slices.ContainsFunc(routeAsks, func(a string) bool { return strings.Contains(why, a) })
+}
 
 func startsWithOne(s string, prefixes []string) bool {
 	return slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(s, p) })
@@ -76,7 +81,7 @@ func fromReview(ls []MoveLine, review map[string]bool) bool {
 	if ls[i].From == LaneMerging {
 		return i > 0 && review[ls[i-1].From] && ls[i-1].To == LaneMerging && atTime(ls[i].At).Sub(atTime(ls[i-1].At)) <= 5*time.Second
 	}
-	for ; !strings.Contains(ls[i].Why, routeAsk); i-- {
+	for ; !asksRoute(ls[i].Why); i-- {
 		if i == 0 || ls[i].From != LaneLead && ls[i].From != LaneOwner && ls[i].From != LaneStopped {
 			return review[ls[i].From]
 		}

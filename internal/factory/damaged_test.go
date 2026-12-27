@@ -63,7 +63,7 @@ func TestDamagedItemFilesAreMovedAndTheOwnerGetsOneCard(t *testing.T) {
 		t.Fatalf("%d cards", len(cards))
 	}
 	d := pending(cards[0])
-	if d == nil || d.To != "" || !strings.Contains(d.Question, "1 saved file could not be read and was moved to .rig-roll/items/damaged/") || !strings.HasPrefix(d.Evidence[0], bad+".json: ") {
+	if d == nil || d.To != "" || !strings.Contains(d.Question, "1 saved file could not be read and was set aside") || !strings.Contains(d.Yes, ".rig-roll/items/damaged/") || !strings.HasPrefix(d.Evidence[0], bad+".json: ") {
 		t.Fatalf("the card: %+v", d)
 	}
 	if w := f.Summary().Waiting; len(w) != 1 || w[0].Kind != "Damaged files" {

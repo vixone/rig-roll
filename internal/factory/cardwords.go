@@ -131,6 +131,13 @@ func (f *Factory) visitWords(it *Item, stage string) CardWords {
 	}
 }
 
+// A route card's question starts with one of these. sentback.go finds the
+// card in a move's reason by them.
+const (
+	routeNext = "Go on with “"
+	routeEnd  = "End the run of "
+)
+
 // routeWords asks which stage comes after one; why is what stopped rig-roll
 // from choosing.
 func routeWords(it *Item, from string, choices []string, why string) CardWords {
@@ -140,13 +147,13 @@ func routeWords(it *Item, from string, choices []string, why string) CardWords {
 	}
 	first := cardName(choices[0])
 	w := CardWords{
-		Question: fmt.Sprintf("Go on with “%s” on %s?", shortName(choices[0]), called(it)),
+		Question: fmt.Sprintf(routeNext+"%s” on %s?", shortName(choices[0]), called(it)),
 		Why:      done + why,
 		Yes:      "The run goes on with “" + first + "”.",
 		No:       "The run ends here.",
 	}
 	if choices[0] == "end" {
-		w.Question, w.Yes = fmt.Sprintf("End the run of %s?", called(it)), "The run ends here."
+		w.Question, w.Yes = fmt.Sprintf(routeEnd+"%s?", called(it)), "The run ends here."
 		w.No = "The same: the run ends here."
 	}
 	if len(choices) > 1 {

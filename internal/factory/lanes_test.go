@@ -599,8 +599,8 @@ func TestContinueGoesBackToTheLaneItStoppedIn(t *testing.T) {
 	run(f)
 	waitFor(t, "the owner's card", func() bool { c := runCard(item(t, f, id)); return c != nil && c.Kind == "lane" })
 	c := runCard(item(t, f, id))
-	if !strings.Contains(c.Question, "is gone") || laneOfTask(f, id) != LaneOwner {
-		t.Fatalf("card %q in %s", c.Question, laneOfTask(f, id))
+	if !strings.Contains(c.Why, "is gone") || laneOfTask(f, id) != LaneOwner {
+		t.Fatalf("card %q in %s", c.Why, laneOfTask(f, id))
 	}
 }
 

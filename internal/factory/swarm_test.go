@@ -81,7 +81,7 @@ func TestAHandedGoalThatDidNotPassSaysSoInItsReport(t *testing.T) {
 		return d != nil && d.Kind == "goal"
 	})
 	d := pending(item(t, f, "T-1"))
-	if all := d.Question + strings.Join(d.Evidence, " "); strings.Contains(all, "merge") || !strings.Contains(d.Question, "Hand it back to A") {
+	if all := d.Question + d.Why + d.Yes + d.No + strings.Join(d.Evidence, " "); strings.Contains(all, "merge") || !strings.Contains(d.Yes, "back to A") {
 		t.Errorf("the card says %q", all)
 	}
 	if err := f.AnswerWith(d.ID, "yes", "", false); err != nil {

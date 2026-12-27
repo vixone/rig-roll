@@ -258,3 +258,13 @@ func TestACardFromBeforeTheUpdateStillShowsAndIsAnswered(t *testing.T) {
 		t.Fatal(err, f.PhoneCards())
 	}
 }
+
+// The send-back count finds a route card by its question.
+func TestARouteCardIsKnownInAMovesReason(t *testing.T) {
+	it := &Item{ID: "T-3", Title: "Fix it"}
+	for _, choices := range [][]string{{"build"}, {"end"}, {"review", "end"}} {
+		if q := routeWords(it, "review", choices, "Why.").Question; !asksRoute("Waiting on the Lead: " + q) {
+			t.Errorf("not known as a route card: %s", q)
+		}
+	}
+}
