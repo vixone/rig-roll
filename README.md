@@ -1,6 +1,8 @@
 # rig-roll
 
-Roll your own rig. A local hub for software factories: standing teams of [Pi](https://pi.dev) agents, each working on one project folder, watched and steered from one browser page.
+**Roll your own AI team.** One agent does a bit of everything. rig-roll gives you a team built for the job: a Lead to talk to, and specialists who plan, build and check. Let it run on its own, or steer it as it goes.
+
+The teams are made of [Pi](https://pi.dev) agents. Each works on one project folder, and you watch and steer them all from one browser page on your own computer.
 
 This is rig-roll version 0.1.0. You build it from a clone, in Docker or directly on macOS or Linux.
 
@@ -30,7 +32,7 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
 
        docker compose exec -it rig-roll pi --agent-dir /home/rigroll/.rig-roll/pi-agent
 
-4. **First team.** Open http://127.0.0.1:4600. Press *New factory*, then *Pick a template or import a folder*. Type `/projects/demo` as the project folder (it is made for you, as `~/code/demo` on your computer), give the team a name, pick *Starter team* and press *Launch factory*.
+4. **First team.** Open http://127.0.0.1:4600. Press *New team*, pick *Starter team*, type `/projects/demo` at *Works on* (it is made for you, as `~/code/demo` on your computer), give the team a name and press *Start the team*.
 
 5. **First task.** Open *Chat* and tell the Lead what you want, or press *New task* on the *Board*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
 
@@ -59,7 +61,7 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
 4. **Start.** `rig-roll up` opens http://127.0.0.1:4600, or prints the address. If the page shows *Set up*, press *Yes, use my Pi login*.
 
-5. **First team.** Press *New factory*, then *Pick a template or import a folder*. Type `~/code/demo` as the project folder (it is made for you), give the team a name, pick *Starter team* and press *Launch factory*.
+5. **First team.** Press *New team*, pick *Starter team*, type `~/code/demo` at *Works on* (it is made for you), give the team a name and press *Start the team*.
 
 6. **First task.** Open *Chat* and tell the Lead what you want, or press *New task* on the *Board*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
 
@@ -67,15 +69,15 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
 ## Using it
 
-![The page: the bar with every factory at the left, For you with the cards that wait, and the chat with the Lead](docs/screenshots/hub.png)
+![The page: the bar with every team at the left, For you with the cards that wait, and the chat with the Lead](docs/screenshots/hub.png)
 
-The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
+The hub opens at http://127.0.0.1:4600. Each team works on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
 
 The page is served on 127.0.0.1, and a rig-roll on a server answers only with its key ([On a server](#on-a-server-that-others-reach)). It checks the Host and Origin of every request, and the page never loads anything from another host. The server calls Telegram only once you give it a bot ([Your phone](#your-phone)).
 
 ### The page
 
-The page is made for a computer's screen. At the left is one bar with everything that is not the page itself. The rig-roll logo at its top opens *Phone*, *Servers*, *Keys* and *Rebuild*. *For you* lists what waits on you in every factory, with its buttons, and what ended since you last looked. Under it stand your factories, a line each; the open one shows its members and what each works on, its Board, its Analytics and its links. The ⋯ on a line holds what you can do to that factory: pause it, link it, make a crew, move it or remove it. `` ` `` folds the bar to a strip. A factory has four views:
+The page is made for a computer's screen. At the left is one bar with everything that is not the page itself. The rig-roll logo at its top opens *Phone*, *Servers*, *Keys* and *Rebuild*. *For you* lists what waits on you in every team, with its buttons, and what ended since you last looked. Under it stand your teams, a line each; the open one shows its members and what each works on, its Board, its Analytics and its links. The ⋯ on a line holds what you can do to that team: pause it, link it, edit its members, move it or remove it. `` ` `` folds the bar to a strip. A factory has four views:
 
 - **Tasks.** One task's page. Open it from the Board, or find it with *Jump to a task* (the search button at the top, or `/`). It tells its story from top to bottom: what you asked, how it is judged, who worked on it, and the card that wants your answer.
 - **Chat.** Your talk with one member, the Lead for most things. Pick a member in the bar to read or write in its session while it works. `F` shows the chat alone, without the bar, and `F` again brings it back.
@@ -95,9 +97,9 @@ Keys take you around. None of them answers a card.
 | `W` | what waits on you, and with each press the next |
 | `J` `K` | the next or previous task |
 | `1` to `9` | that member's chat |
-| `[` `]` | the factory above or below |
+| `[` `]` | the team above or below |
 | `` ` `` | fold or unfold the bar |
-| `N` | a new factory |
+| `N` | a new team |
 | `/` | find a task |
 | `,` | Settings |
 | `?` | the whole list |
@@ -107,42 +109,50 @@ Keys take you around. None of them answers a card.
 On a Mac, rig-roll keeps the computer awake while a member works or a check or merge runs (it runs `caffeinate`), and lets it sleep again when every team is idle, unless you turned on the switch for your phone ([Your phone](#your-phone)). The screen can still go dark. On Linux and in Docker it does nothing about sleep, so there you keep the computer awake yourself.
 
     rig-roll stop    # stop the server and every team, at once
-    rig-roll list    # factories and what they are doing
+    rig-roll list    # teams and what they are doing
     rig-roll log merge check    # search the team's decisions log, from its project folder
 
 `rig-roll stop` and Ctrl-C do not wait for running commands, checks or merges.
 
-To stop all work for a while, for example before an account's limit is reached, tell the Lead "pause all work", on the page or the phone, or choose *Pause all work* in the ⋯ menu of its line in the bar. The team and the crews made for it start nothing new, and each member finishes the command it is in and waits before its next step. A check under way finishes; no merge happens. You can still add tasks and write to the Lead, which answers you. "Resume", said or pressed, goes on where everything was: the same session, the same folder with its uncommitted work. A pause stays through a restart, a rebuild and midnight. You can name an end, "until the 5-hour limit resets" or a time such as 18:00; work then goes on by itself and you are told.
+To stop all work for a while, for example before an account's limit is reached, tell the Lead "pause all work", on the page or the phone, or choose *Pause all work* in the ⋯ menu of its line in the bar. The team, and a crew its Lead made for it, start nothing new, and each member finishes the command it is in and waits before its next step. A check under way finishes; no merge happens. You can still add tasks and write to the Lead, which answers you. "Resume", said or pressed, goes on where everything was: the same session, the same folder with its uncommitted work. A pause stays through a restart, a rebuild and midnight. You can name an end, "until the 5-hour limit resets" or a time such as 18:00; work then goes on by itself and you are told.
 
 A team also pauses by itself when the 5-hour or the weekly limit of a Claude or ChatGPT plan its members run on reaches 90%, together with its crews, and goes on when that limit resets. You are told once, on the page and the phone. A weekly reset can be days away: *Resume* goes on at once and uses up what is left, and that limit does not pause the team again before it resets. Change the percent, or switch it off with 0, in *Settings > Members*, under *Spend*. When rig-roll does not know how full a limit is or when it resets, it does not pause.
 
 In a team member's shell, `stop`, `new`, `import`, `remove`, `restore`, `release` and `save --move` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
 
-## A factory
+## A team
 
-A factory is one team on one project folder. You tell its Lead what you want, the team builds each task on a branch of its own, and nothing reaches your checkout until you say Yes on the merge card. A Lead whose team can work on several tasks at once splits what you ask: parts that can be built side by side become tasks of their own and are filed at once, a part waits for another only when it needs its code, and small or tangled work stays one task.
+A team works on one project folder. You tell its Lead what you want, the team builds each task on a branch of its own, and nothing reaches your checkout until you say Yes on the merge card. A Lead whose team can work on several tasks at once splits what you ask: parts that can be built side by side become tasks of their own and are filed at once, a part waits for another only when it needs its code, and small or tangled work stays one task.
 
 ![A task that waits for its merge: the request, the criteria, who worked on it, and the card with the changed file and the three answers](docs/screenshots/merge-card.png)
 
 ### Making one
 
-Press *New factory* and describe the work. A builder agent proposes a team, or you pick a template yourself:
+Press *New team* (`N`). Pick a template from the list, or type a few letters or what is wrong, such as "it crashes", and the list shows what fits. Then say which folder it works on and give it a name:
 
 - *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.
-- *Lead and workers*: a Lead and one Worker, two when tasks wait. Each Worker checks its own, and the Lead judges it.
+- *Lead and workers*: a Lead and one Worker, two when tasks wait, more if you raise it. Each Worker checks its own, and the Lead judges it. For much work side by side.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
-- *Swarm crew*: a Lead and one to ten Workers, for one big goal. See [A swarm crew](#a-swarm-crew).
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
 
-A new team starts with one copy of each member and *Scaling* off, so nothing grows by itself. Switch it on in *Settings > Members*, under *Scaling*, or ask your Lead, and rig-roll adds copies while work waits, up to each member's highest. *Lead and workers* and *Swarm crew* start with it on, and so does a team you asked for with several copies; the card says so before your Yes. Teams you already have keep what they have.
+A new team starts with one copy of each member and *Scaling* off, so nothing grows by itself. Switch it on in *Settings > Members*, under *Scaling*, or ask your Lead, and rig-roll adds copies while work waits, up to each member's highest. *Lead and workers* starts with it on, and so does a team you asked for with several copies; the card says so before your Yes. Teams you already have keep what they have.
 
-A template is the builder's first choice. For other work it builds a team of its own: as few members as do the job, each with its own prompt, tools and extras, and a check that can send the work back. Press a member on the card to read its whole prompt and tools before you launch, and ask in the chat for a change.
+**Describe it instead.** Press *Describe the team you need…* and say in a sentence what it is for. rig-roll proposes a team: a template when one fits, else as few members as do the job, each with its own prompt, tools and extras, and a check that can send the work back. Press a member on the card to read its whole prompt and tools before you start it, and ask in the chat for a change. *Import a team folder…* takes a team someone gave you.
 
-**From a git address.** Instead of a project folder you can give an `https://…`, `ssh://…` or `git@host:owner/repository` address and, if you want, a branch: switch *New factory* to *Git address*, or run `rig-roll new --git ADDR --branch NAME`. rig-roll clones the repository into its projects folder (`~/rig-roll-projects`, in Docker `/projects`), into a folder named after the repository, and makes the team on that clone. It never clones over a folder that is there already, and a clone that fails leaves nothing behind. The team's work stays in the clone unless you turn on *Send merged work to*, below; the window has a field for it.
+**A second team on the same project.** One folder has one team. Name a folder where a team works already, and the new team gets its own copy of the project, as last committed, in `~/rig-roll-projects`. The copy cannot send anything back by itself; link the two teams if one should pass work to the other ([Links](#how-the-team-works)).
 
-A private repository needs an access token (https) or a deploy key without a passphrase (ssh). Give it in the window, or with `--token-file FILE` or `--key-file FILE` (`-` reads it from stdin). rig-roll keeps it in `~/.rig-roll/keys/`, readable by your user only, and deletes it when you remove the factory. **Every member of every team on this computer can read this key**, because members run as your user. Use a key for this one repository only. Read access is enough to clone; sending merged work back needs write access.
+**From a git address.** Instead of a project folder you can give an `https://…`, `ssh://…` or `git@host:owner/repository` address and, if you want, a branch: press *Use a git address* in *New team*, or run `rig-roll new --git ADDR --branch NAME`. rig-roll clones the repository into its projects folder (`~/rig-roll-projects`, in Docker `/projects`), into a folder named after the repository, and makes the team on that clone. It never clones over a folder that is there already, and a clone that fails leaves nothing behind. The team's work stays in the clone unless you turn on *Send merged work to*, below; the window has a field for it.
+
+A private repository needs an access token (https) or a deploy key without a passphrase (ssh). Give it in the window, or with `--token-file FILE` or `--key-file FILE` (`-` reads it from stdin). rig-roll keeps it in `~/.rig-roll/keys/`, readable by your user only, and deletes it when you remove the team. **Every member of every team on this computer can read this key**, because members run as your user. Use a key for this one repository only. Read access is enough to clone; sending merged work back needs write access.
+
+### Adding and removing members
+
+*Edit members* in the ⋯ menu of a team's line opens *Settings > Members*, where each member's model, thinking and copies are.
+
+- **Add a member** asks what it should do. Type it in your own words, "find security holes" or "translate to French", and rig-roll shows the ready-made members that fit: Tester, Security reviewer, Design reviewer, Docs writer, Researcher, Architect, Translator and more. Each comes with a prompt of its own and the tools for its job. If none fits, rig-roll makes one from your words. You choose its name and where in the team's work it steps in, and tasks go past it from then on.
+- **Remove from the team** is in the ⋯ of each member but the Lead. Its stage goes too, so tasks go straight on to the next one; the window says so when that leaves nobody to review. Its files are kept in `.rig-roll/retired/`.
 
 ### Where it works
 
@@ -170,7 +180,7 @@ What this does not stop: members are refused `git push` from your checkout and i
 
 ### The merge card
 
-The merge card shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout. No member runs it. A check that fails is run once more on the same commit before it counts. If the second run passes, the card names the tests that failed the first time, and the Lead is told of each once, to have it fixed. A test that the task's own branch adds or changes still counts as failed. In that second run the limit on a test's time (see the guard below) fails nothing: when all that is wrong there is tests over the limit, the check passes, the card names each with its seconds, and the Lead is told of each once. A test over the limit that the task's own branch adds or changes still counts as failed. A failed check needs a second Yes.
+The merge card shows the files the branch changed, with their diffs, and the result of the team's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout. No member runs it. A check that fails is run once more on the same commit before it counts. If the second run passes, the card names the tests that failed the first time, and the Lead is told of each once, to have it fixed. A test that the task's own branch adds or changes still counts as failed. In that second run the limit on a test's time (see the guard below) fails nothing: when all that is wrong there is tests over the limit, the check passes, the card names each with its seconds, and the Lead is told of each once. A test over the limit that the task's own branch adds or changes still counts as failed. A failed check needs a second Yes.
 
 *Merge into main* is your Yes. *Send back* returns the work to the team with your words. *Do not merge* ends the task and keeps its branch.
 
@@ -182,30 +192,18 @@ The merge card shows the files the branch changed, with their diffs, and the res
 - **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
 - **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
 - **Rules.** Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page. Only you change them, or say Yes to one a retro proposes.
-- **Spend.** Each factory has a daily spend limit (10 USD unless you change it; a new [swarm crew](#a-swarm-crew) starts at 150). At the limit it pauses and asks you.
+- **Spend.** Each team has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
 - **Plan limits.** Signed in with a Claude or ChatGPT subscription, point at the small line under the message box (or reach it with the keyboard), to see how much of each limit is used and when it starts over. From 80% it says so without pointing. The Lead reads the same figures. The dollars are list prices, not a bill. rig-roll takes the figures from your members' model answers; for what they do not give it asks `api.anthropic.com/api/oauth/usage` or `chatgpt.com/backend-api/wham/usage`, at most once in five minutes. Neither address is documented for other programs, so they may change or stop; the figures then read as not known. It reads Pi's sign-in token for this and never renews or keeps it.
 - **Notifications.** Each card that waits on you shows as a notice in the open page until you open it, close the notice or answer it. The tab title counts them, and the browser can notify you of each new one. *Settings* > *Notifications and hotkeys* says whether the browser allows that and sends a test notification.
-- **Links.** Drag a factory's line in the bar onto another's, or choose *Link to…* in its ⋯ menu, and say what should happen between the two. The link then stands as a line under both; click it to change or remove it. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*; the link a crew comes with starts as *Automatic*.
-- **Handing work to a team.** Pick *What the Lead hands over* when you link two teams whose folders are clones of one repository. Such a link passes nothing by itself: say "pass T-5 and T-8 to the crew" or "give this goal to the crew", and the Lead hands them over. The task stays on your Board and says how far it is over there. While it is there, the two Leads can write to each other about it, at most 20 messages a day for each such task, and both tasks show what was said. When the other team is done, its work comes back to your team, which reviews, checks and asks you to merge it. You can take a task back at any time.
-- **A crew.** To have a second team on the same project, press *Make a crew* in the ⋯ menu of a factory's line in the bar, or in *New factory*, and pick a template and a name. rig-roll clones the project's last commit into `~/rig-roll-projects`, makes the team there with the same check command and links the two so that you can hand work over. A crew starts on auto mode, whatever its template, and work you tell your Lead to hand over goes to it without a card. You can switch either back: *Auto* on the crew's page, *Ask me first* on the link. Crews you already have get both once, at the first start of the new rig-roll, and say so in their activity. Changes not committed and files git ignores are not in the clone. The crew has its own daily limit, and both teams share one model sign-in, so together they reach its usage limit sooner. The project must be a git repository on this computer. Removing a crew keeps its clone on disk.
+- **Links.** Drag a team's line in the bar onto another's, or choose *Link to…* in its ⋯ menu, and say what should happen between the two. The link then stands as a line under both; click it to change or remove it. Each finished task of the first team then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*.
+- **Handing work to a team.** Pick *What the Lead hands over* when you link two teams whose folders are clones of one repository. Such a link passes nothing by itself: say "pass T-5 and T-8 to the other team", and the Lead hands them over. The task stays on your Board and says how far it is over there. While it is there, the two Leads can write to each other about it, at most 20 messages a day for each such task, and both tasks show what was said. When the other team is done, its work comes back to your team, which reviews, checks and asks you to merge it. You can take a task back at any time.
+- **To have a second team on the same project,** make it with *New team* on the same folder: it gets a copy. Then link the two with *What the Lead hands over*. Both teams share one model sign-in, so together they reach its usage limit sooner.
 
 ### Cards of a team that was given work
 
 A card about work your Lead handed to a linked team, and every card of a crew, goes to your Lead instead of you: it is not sent to your phone and not counted in *Waiting on you*. Your Lead answers it, also a plan, a higher spending cap or the daily limit, within what you said about the work, and the card there says so. You can still open that team and answer the card first.
 
 Some things your Lead can refuse or pass on to you, but not approve: links, a git address, deleting branches that were never merged, installing something or adding a skill from the internet, and removing a team. A card your Lead passes on reaches you once, as a card of your own team. If your team cannot take a card (it was removed, is held, or the link is gone), the card comes to you.
-
-### A swarm crew
-
-A swarm crew takes one big goal. Its Lead cuts it into pieces that do not edit the same files, up to ten Workers build the pieces side by side, and the Lead judges the finished goal. It has been tried only with a stand-in model, not yet with a real one.
-
-- **Make one.** *New factory*, the *Swarm crew* template, on a git project.
-- **What you send.** One goal in words, such as "add user accounts with sign up, sign in and password reset".
-- **The plan.** A swarm crew runs on auto mode, so the plan of your goal starts by itself, with 6 Workers at once and a spending cap of $100, or the numbers your words name ("10 workers", "no cap"). The plan card stays on the task, quotes the words it took each number from, and says when the number of Workers was lowered to the most the crew can run. *Stop goal* stops it. With *Auto* on the crew's page switched off, the card asks first: you can change both numbers, 0 as the cap means no cap, and nothing is built before your Yes.
-- **The cards you answer.** At the end a merge card comes only when auto mode does not answer it: the check failed or there is none, or the merge goes into `main`. In between a card asks only when something is stuck: many pieces in trouble, the cap reached, or a result that is still not clean.
-- **What it costs.** Six Workers cost about $40 an hour at list prices with Claude Sonnet. The crew's daily limit starts at $150, because the usual $10 would stop it in about 15 minutes. *Settings* changes it.
-- **Stopping.** *Stop goal* on the goal stops every unfinished piece and keeps the work; *Continue* goes on.
-- **Linked to your team.** In the ⋯ menu of your team's card press *Make a crew* and pick *Swarm crew*. Then tell your Lead "give this goal to the crew". The hand-over goes without a card. The crew's cards, the plan card first, then go to your Lead, not to you ([more](#cards-of-a-team-that-was-given-work)); your task says when a card waits there. There is no merge card in the crew: the finished work comes back to your team as one branch, which your team reviews, checks and asks you to merge. To stop it, take the task back.
 
 ### Schedules
 
@@ -215,7 +213,7 @@ rig-roll must be running (`rig-roll up`, or on a server). A time it missed becau
 
 ### Research
 
-A Research team answers a question from the web. Tell *New factory* what you want in a sentence ("every morning, the three best offers for a cordless vacuum cleaner"): the builder asks what is missing, such as country and budget, and proposes the team with its schedule. Each task ends in a result you read on the task and find as a file in the `results` folder of the team's folder: a short answer first, then each finding with its link, what the page says and the day it was seen, what could not be confirmed, and what changed since the run before. A second member checks the figures against the pages. There is no merge and no check of code, and the team never buys, orders, signs up or fills in a form.
+A Research team answers a question from the web. Tell *New team* what you want in a sentence ("every morning, the three best offers for a cordless vacuum cleaner"): the builder asks what is missing, such as country and budget, and proposes the team with its schedule. Each task ends in a result you read on the task and find as a file in the `results` folder of the team's folder: a short answer first, then each finding with its link, what the page says and the day it was seen, what could not be confirmed, and what changed since the run before. A second member checks the figures against the pages. There is no merge and no check of code, and the team never buys, orders, signs up or fills in a form.
 
 ### What the Lead can do
 
@@ -234,7 +232,7 @@ Whatever you can do to a team on the page, the Lead can do with its tools when y
 
 Each change shows in the team's activity with the Lead's reason.
 
-The Lead of the team that works on rig-roll itself can also make a new team, or a crew for its own: write "make a research team for ~/notes" and it does, then tells you the folder and the page's address. When the idea is not from a message of yours, it asks you on a card first. It never takes a key in the chat; a git address that needs one goes through *New factory*. No other team's Lead can do this.
+The Lead of the team that works on rig-roll itself can also make a new team, or a crew for its own: write "make a research team for ~/notes" and it does, then tells you the folder and the page's address. When the idea is not from a message of yours, it asks you on a card first. It never takes a key in the chat; a git address that needs one goes through *New team*. No other team's Lead can do this.
 
 A few things ask you first on a card, even in auto mode:
 
@@ -303,9 +301,9 @@ Before you add it, you see where it comes from, its licence, what it costs per t
 
 ### Removing one
 
-Press *Remove* in the ⋯ menu of its line in the bar, or *Remove factory* at the bottom of *Settings > Definition*. A window names what stops: the tasks running now and the links to other factories.
+Press *Remove* in the ⋯ menu of its line in the bar, or *Remove team* at the bottom of *Settings > Definition*. A window names what stops: the tasks running now and the links to other teams.
 
-- *Remove factory* keeps the team's files in the project's `.rig-roll` folder. Make a new factory on the same folder, and the team is back with its tasks, chats and notes.
+- *Remove team* keeps the team's files in the project's `.rig-roll` folder. Make a new team on the same folder, and the team is back with its tasks, chats and notes.
 - *Remove and delete files* (tick the box) also deletes that folder: definition, tasks, chats, notes and worktrees. This cannot be undone. The window names the tasks whose uncommitted changes would be lost.
 - Your project's own files and its git branches stay in both cases, so committed work that is not merged is still on its branch.
 - On the command line: `rig-roll remove ID`, or `rig-roll remove ID --delete-files`.
@@ -333,7 +331,7 @@ The team is an [Open Factory Spec](https://github.com/warpdotdev/open-factory-sp
 
 ### Importing a team
 
-To make a team from a folder you already have, choose *New factory* > *Pick a template or import a folder* and fill in *Or import a factory folder*, or run `rig-roll import DIR --project DIR`. rig-roll reads the versions `"0.2.0"`, `"0.1"` and `v1alpha1`, and lists what it left out. Two things stop an import before anything is made, and the message names each one:
+To make a team from a folder you already have, choose *New team* > *Pick a template or import a folder* and fill in *Or import a team folder*, or run `rig-roll import DIR --project DIR`. rig-roll reads the versions `"0.2.0"`, `"0.1"` and `v1alpha1`, and lists what it left out. Two things stop an import before anything is made, and the message names each one:
 
 - **Hooks.** rig-roll does not run hooks, and the folder's author may have made them a condition. If the team may work without them, click *Import without these hooks*, or add `--without-hooks` on the command line. The import then converts the folder to what rig-roll uses, and the report names each hook left out.
 - **Shared parts** (`extends`, `imports/`, shared workers, runners or model routers). rig-roll does not fetch them, and there is no way round it: in the folder, write each shared part out in full where it is used, delete `imports/` and every `workers/@` folder, and try again.
@@ -405,9 +403,9 @@ A new team runs on the latest models of a provider you are signed in to: the Lea
 | Gemini | latest Carbon | latest Neon |
 | Grok | latest Grok | latest Grok |
 
-The New factory window shows each member's model before you launch, and with several sign-ins you choose the provider there. A member stays on the latest: when Pi offers a newer version, it moves to it at its next fresh session, never in the middle of a task, and the team's activity says so. If the provider refuses the new one, it goes back to the one before. A model you pick by hand stays; pick *Latest Opus* and its like to go back. Teams you already have keep their models.
+The New team window says which models the members will run on, and with several sign-ins you choose the provider there; each member's own model is changed later, under *Edit members*. A member stays on the latest: when Pi offers a newer version, it moves to it at its next fresh session, never in the middle of a task, and the team's activity says so. If the provider refuses the new one, it goes back to the one before. A model you pick by hand stays; pick *Latest Opus* and its like to go back. Teams you already have keep their models.
 
-The builder of *New factory* runs on the Lead's model of your provider, or on `--model` when given.
+The builder of *New team* runs on the Lead's model of your provider, or on `--model` when given.
 
 Flags given when rig-roll starts win over this: `--model` for members with no model of their own, `--strong-model` (for Leads) and `--review-model` (for Reviewers). A folder that names a model Pi offers keeps it. Signed in to none of the four, members get `--model`, the remembered strong or review model, or Pi's own default. Every member's model can be changed on the page. rig-roll runs members with its own Pi folder (`~/.rig-roll/pi-agent`) that shares your Pi sign-in.
 
@@ -467,7 +465,7 @@ One command puts rig-roll on an Ubuntu or Debian server, x86-64 or ARM, and puts
         ssh -t root@203.0.113.7 pi --agent-dir /home/rigroll/.rig-roll/pi-agent
 
    Open the address it shows in your own browser. If the browser then cannot reach the page it is sent to, paste that page's address back into Pi.
-4. **First team and task.** On your page, press *New factory* and pick the server under *Where*. Give a folder such as `/home/rigroll/demo`, or a git address. Launch, press *New task*, and say Yes on the cards as at home.
+4. **First team and task.** On your page, press *New team* and pick the server under *Where*. Give a folder such as `/home/rigroll/demo`, or a git address. Press *Start the team*, then *New task*, and say Yes on the cards as at home.
 
 **Getting the work back.** If the project has a git address and you name a branch under [*Send merged work to*](#send-merged-work-to), rig-roll sends merged work there. Otherwise it stays in the project folder on the server. To get it from there the first time, for a folder you have no copy of, clone it on your computer:
 
@@ -529,7 +527,7 @@ The first time it reaches a server your ssh does not know, the page shows the se
 
 The server's teams show under *Remote server* with its name. While the server cannot be reached, its cards stay and say since when; they come back by themselves, and your own teams are not affected. If the two computers run different versions of rig-roll, the page says which one to update.
 
-**Making a team there.** With a server connected, *New factory* asks *Where*: this computer or one of your servers. For a server, the builder, its models, the templates, the folders and the git address are that server's, and the team is made and runs there. A token or deploy key you give goes to that server only and is kept there. If Pi or a model sign-in is missing, the window says which command to run on the server. If the connection drops while the server clones or makes the team, it may still be made: look under *Remote server* before you try again. To remove the team, press *Remove* in the ⋯ menu of its card; the window names the server, and nothing on your computer is removed.
+**Making a team there.** With a server connected, *New team* asks *Where*: this computer or one of your servers. For a server, the builder, its models, the templates, the folders and the git address are that server's, and the team is made and runs there. A token or deploy key you give goes to that server only and is kept there. If Pi or a model sign-in is missing, the window says which command to run on the server. If the connection drops while the server clones or makes the team, it may still be made: look under *Remote server* before you try again. To remove the team, press *Remove* in the ⋯ menu of its card; the window names the server, and nothing on your computer is removed.
 
 **When a key is needed.** Not through SSH or a tunnel to a server started as above. A server started with `--allow-host` or a wider `--listen` (below) asks for its rig-roll key: give it with the server. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
 
@@ -568,7 +566,7 @@ In a Unix shell (macOS, Linux):
 
 On Linux, first run the `printf` line of step 2 in the [quick start](#quick-start-with-docker-windows-macos-linux): it saves `RIGROLL_UID` and `RIGROLL_GID` in `.env`, so the files the team makes in your folder are yours. Every `up` needs them, updates too: without them the image is built for user 1000, which may not be able to write your folder or what the volumes already hold. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address, so it needs no key. Publish it no wider as it is: from inside the container rig-roll cannot see that others reach it (an edited `ports` line, or a plain `docker run -p 4600:4600`), and it would ask them for no key. On a server others reach, set `--allow-host` in `compose.yaml` to the address they use ([On a server](#on-a-server-that-others-reach)); make the first key with `docker compose run --rm rig-roll key`, and replace it later with `docker compose exec rig-roll rig-roll key`. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
 
-**Projects.** Inside the container your projects are under `/projects`. With `RIGROLL_PROJECTS` set, that is a folder of your computer (`C:\code` above): `C:\code\my-app` is `/projects/my-app`, and that is the path you give a new factory. Without it, `/projects` is a Docker volume of its own (named `projects`): faster on Windows and macOS. To put a repository there, give the new factory its git address ([Making one](#making-one)), or clone it from inside, `docker compose exec rig-roll git clone <url> /projects/my-app`. A new factory in Docker must be on a folder under `/projects`; rig-roll refuses any other, except `/rig-roll` in the development way below (a `~` path is a folder inside the container, not on your computer). What your own git sees of a project folder on your computer: the branches and commits the team makes, as usual. The task worktrees, though, are registered with their inside paths (`/projects/…`), so your git lists them as missing: **never run `git worktree prune` on your computer**, or the team loses them.
+**Projects.** Inside the container your projects are under `/projects`. With `RIGROLL_PROJECTS` set, that is a folder of your computer (`C:\code` above): `C:\code\my-app` is `/projects/my-app`, and that is the path you give a new team. Without it, `/projects` is a Docker volume of its own (named `projects`): faster on Windows and macOS. To put a repository there, give the new team its git address ([Making one](#making-one)), or clone it from inside, `docker compose exec rig-roll git clone <url> /projects/my-app`. A new team in Docker must be on a folder under `/projects`; rig-roll refuses any other, except `/rig-roll` in the development way below (a `~` path is a folder inside the container, not on your computer). What your own git sees of a project folder on your computer: the branches and commits the team makes, as usual. The task worktrees, though, are registered with their inside paths (`/projects/…`), so your git lists them as missing: **never run `git worktree prune` on your computer**, or the team loses them.
 
 **Languages and tools.** Members run without root, so they cannot use `apt`. What your projects need goes in a file `.env` beside `compose.yaml` (git and Docker ignore it). For a Rust project:
 
@@ -600,7 +598,7 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 
     docker compose -f compose.yaml -f compose.dev.yaml up --build -d
 
-This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with the template *rig-roll's own team*). *Rebuild* runs `go build` there, inside the container, keeps the binary on the volume `bin`, and restarts only rig-roll: the container stays, and the members go on where they were. A rebuilt rig-roll is still the one that runs after `docker compose down` and `up`; `up --build` brings the image's own build again.
+This clone is then mounted at `/rig-roll` (make the team on `/rig-roll` with the template *rig-roll's own team*). *Rebuild* runs `go build` there, inside the container, keeps the binary on the volume `bin`, and restarts only rig-roll: the container stays, and the members go on where they were. A rebuilt rig-roll is still the one that runs after `docker compose down` and `up`; `up --build` brings the image's own build again.
 
 **Checking the image.** `go run ./scripts/dockertest` builds the image from a fresh clone of the committed HEAD and tries both ways on port 4697: the page from this computer only, a team running a task through build and check, *Rebuild* in the same container, and everything still there after `down` and `up`. It also checks that a package from `.env`, what `RIGROLL_SETUP` installs and what a member installs with cargo, `npm -g` and pip still run after `down` and `up --build`. Those runs use a fake Pi. One more task runs on the image's own Pi, from your message to the merge: a small stand-in model server inside the container plays the models, so nobody signs in and no provider is called. At the end, also after a failure or Ctrl-C, it removes its containers, volumes, clone and images. It builds under image names of its own, so `rig-roll:local` stays as it was, and it leaves the images of earlier runs and Docker's build cache. With `-keep` all it made stays, and it says how to remove it.
 
