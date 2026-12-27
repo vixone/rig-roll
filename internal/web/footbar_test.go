@@ -239,22 +239,20 @@ r.props.onclick(); console.log(opened);
 		"spend")
 }
 
-// The panel opens above the bar's row, from its left edge and whole on the
-// screen; under the header of All factories it still opens downwards.
+// The panel opens above the bar's row, its right edge on the spend line's,
+// placed by CSS alone; under the header of All factories it still opens
+// downwards.
 func TestThePlanPanelOpensUpwardsFromTheBar(t *testing.T) {
 	want(t, planJS(t)+`
 const pop = (v) => v.kids[1].props.style;
 const up = planBox(h('button'), true), down = planBox(h('button'));
-console.log(up.props.class + ' ' + /bottom: 100%; padding-bottom: 8px/.test(pop(up)) + ' ' + /top: 100%/.test(pop(up)));
-console.log(down.props.class + ' ' + /top: 100%; padding-top: 8px/.test(pop(down)));
-let w;
+console.log(up.props.class + ' ' + /right: 0; bottom: 100%; padding-bottom: 8px/.test(pop(up)) + ' ' + /left:|top: 100%/.test(pop(up)));
+console.log(down.props.class + ' ' + /left: 0; top: 100%; padding-top: 8px/.test(pop(down)));
+const w = { className: up.props.class, getBoundingClientRect: () => ({ left: 200, right: 900 }), lastChild: { style: {} } };
 const document = { documentElement: { clientWidth: 1000 }, querySelector: () => w };
-for (const l of [200, 900]) {
-  w = { className: up.props.class, getBoundingClientRect: () => ({ left: l, right: l + 80 }), lastChild: { style: {} } };
-  planPlace(); console.log(l + parseFloat(w.lastChild.style.left));
-}
+planPlace(); console.log('left' in w.lastChild.style);
 `,
-		"planwrap up true false", "planwrap true", "200", "664")
+		"planwrap up true false", "planwrap true", "false")
 }
 
 // Where the page flows the bar sticks to the bottom, above the notices.
