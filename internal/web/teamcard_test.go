@@ -26,7 +26,7 @@ const openFactory = (...a) => did.push('open ' + a.join(',')), render = () => dr
 const openCrew = (...a) => did.push('crew ' + a.join(',')), openRemove = (f, from) => did.push('remove ' + f.id + ',' + from), keyPick = (id) => did.push('move ' + id);
 const armWire = (...a) => did.push('wire ' + a.join(',')), connEl = () => ({ focus() { did.push('connector'); } });
 const liveLinks = () => LINKS, factoryName = (id) => id.toUpperCase(), homeAll = () => TEAMS, serverOf = (id) => id.startsWith('s:') ? 's' : '';
-const homePath = (p) => p, serverState = () => 'Not reached', statusOf = () => 'Idle', pauseLine = () => h('div', { class: 'paused' }, 'Paused by you. ', h('button', {}, 'Resume'));
+const homePath = (p) => p, serverState = () => 'Not reached', statusOf = () => 'Idle';
 const menuBox = (label, entries) => h('menu', { entries });
 const members = [{ name: 'lead', displayName: 'Lead', lead: true, status: 'idle' }, { name: 'builder', displayName: 'Builder', status: 'working' }];
 const team = (more) => Object.assign({ id: 'a', name: 'A', project: '/p', open: 2, done: 3, status: 'working', members, activity: 'Builder works on T-2.', spend: 2.5 }, more);
@@ -87,8 +87,7 @@ show(team({ status: 'idle' }));
 show(team({ status: 'idle', open: 0, done: 0, activity: 'Waits for work.' }));
 show(team({ status: 'idle', error: 'The folder is gone.', activity: 'The folder is gone.', open: 0, done: 0 }));
 // Paused and held teams count "on hold".
-const paused = show(team({ status: 'idle', pause: { by: 'you' }, card: card({ under: 2 }) }));
-console.log(say(cls(paused, 'paused')));
+show(team({ status: 'idle', pause: { by: 'you' }, card: card({ under: 2 }) }));
 show(team({ status: 'idle', teamHeld: true, activity: 'You stopped the team.', card: card({ under: 1 }) }));
 // Not reached: what was last heard, without times.
 show(team({ id: 's:a', server: { id: 's', name: 'mini', state: 'down' }, card: card({ under: 1, tasks: [{ id: 'T-2', title: 'Two', since: ago(6) }] }) }));
@@ -103,7 +102,6 @@ show(team({ id: 's:a', server: { id: 's', name: 'mini', state: 'down' }, card: c
 		"Idle / Waits for work. /  /  / No task yet",
 		"Cannot start / The folder is gone. /  /  / ",
 		"Paused /  /  / Nothing under way. / 2 on hold · $2.50",
-		"Paused by you.  ; Resume",
 		"Idle / You stopped the team. /  / Nothing under way. / 1 on hold · $2.50",
 		"Not reached / Not reached. This is what was last heard. / T-2 ; Two /  / 1 under way · $2.50",
 	}, "\n")

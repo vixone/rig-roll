@@ -286,11 +286,13 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .gbtn:disabled{opacity:.5;cursor:default}
 /* All factories: the filters, then the wall. */
 .home{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:16px 24px 32px;display:flex;flex-direction:column;gap:26px}
-.footbar.all{padding-left:24px;padding-right:24px}
+.hd .week{width:auto;gap:8px;flex-wrap:nowrap;padding:6px 8px;font-size:13px;white-space:nowrap;cursor:default}
+.hd .week .wk-bar{flex:0 0 60px}.hd .week .spent{margin:0}
+.hfilter{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
 .home h2{margin:0;font-size:14px;font-weight:600}
 .home-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px;min-height:28px}
 .sb-jump.hfind{box-sizing:border-box;width:190px;margin:0}
-.hshow{display:inline-flex;gap:2px;margin-bottom:16px;padding:2px;border:1px solid var(--line2);border-radius:8px}
+.hshow{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line2);border-radius:8px}
 .hshow button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:13px}
 .hshow button:hover{color:var(--ink)}
 .hshow button[aria-pressed=true]{background:var(--lit);color:var(--ink)}
@@ -317,12 +319,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ftasks .t .mono{min-width:6ch;font-size:11.5px;color:var(--mute)}
 .ftasks .t .ask{font-size:12px;font-weight:500;color:var(--you)}
 .ftasks .t .age{min-width:48px;text-align:right;font-size:12px;color:var(--mute)}
-.ftasks .paused{margin:0 0 4px}
 .fquiet{margin:0;padding:5px 8px;color:var(--mute)}.fquiet b{display:block;font-weight:400;color:var(--soft);overflow-wrap:anywhere}
 .flink{display:flex;align-items:center;gap:6px;margin:0;padding:0 14px 9px;font-size:12px;color:var(--accent)}.flink span{min-width:0;overflow-wrap:anywhere}.flink.warm{color:var(--you)}
 .fstate{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;line-height:20px}
-.paused{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;box-sizing:border-box;min-width:0;padding:5px 6px 5px 10px;border-radius:7px;font-size:13px;line-height:18px;color:var(--you);background:var(--you-tint)}
-.paused span{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.apppop.note{width:340px;gap:8px;font-size:13px;line-height:1.5}.note b{font-size:14px}.note p{margin:0;overflow-wrap:anywhere}
+.note ul{list-style:none;margin:4px 0 0;padding:0}.note li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.note li>span{flex:1;min-width:0}
 .fact2{margin:5px 8px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .ffoot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;border-top:1px solid var(--line);padding:9px 14px;font-size:12px;color:var(--mute)}
 .ffoot .rings{display:flex;flex-wrap:wrap;gap:4px}.ffoot .num{margin-left:auto;font-variant-numeric:tabular-nums}
@@ -495,18 +496,14 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .withstrip>.hd nav>:is(button:not(:first-child),.here:not(.mono)){flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .withstrip>.hd>.hd-team{flex-shrink:.6}
 .withstrip>.hd>.hv{flex:99 1 96px !important;max-width:max-content !important;padding-inline:6px !important}
-.withstrip>.hd>div#held-line{min-width:150px !important} /* wraps, never cut */
-.withstrip>.hd:has(>.paused){column-gap:4px}
-.withstrip>.hd>.paused{flex:99 1 134px;flex-wrap:nowrap;gap:6px;padding-inline:6px;min-width:min-content;max-width:max-content}
-.withstrip>.hd>.paused>span{flex:1 1 0;min-width:48px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 }
 /* Three signs or more in a narrow window: a task's path leaves out Board, which
    the thin bar says, and keeps less. */
 @media (min-width: 901px) and (max-width: 1023px){
-.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)){column-gap:4px}
-.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav{flex-basis:104px}
-.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav>button:first-child,
-.withstrip>.hd:has(>:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)~:is(.hv,.paused,#held-line)) nav>button:first-child+span{display:none}
+.withstrip>.hd:has(>:is(.hv,.noted)~:is(.hv,.noted)~:is(.hv,.noted)){column-gap:4px}
+.withstrip>.hd:has(>:is(.hv,.noted)~:is(.hv,.noted)~:is(.hv,.noted)) nav{flex-basis:104px}
+.withstrip>.hd:has(>:is(.hv,.noted)~:is(.hv,.noted)~:is(.hv,.noted)) nav>button:first-child,
+.withstrip>.hd:has(>:is(.hv,.noted)~:is(.hv,.noted)~:is(.hv,.noted)) nav>button:first-child+span{display:none}
 }
 @media (max-width: 900px){
 .shell{flex-direction:column}
@@ -514,7 +511,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .lbar-teams{flex-direction:row;min-width:44px;min-height:0;overflow:auto hidden}
 .lbar hr{width:0;height:28px;margin:0 2px;border-top:0;border-left:1px solid var(--line2)}
 .lbar-views{flex-direction:row}.lbar-views:last-child{margin:0 0 0 auto}.view{width:auto;min-width:44px;padding:4px 6px}
-.home{padding:16px 14px 32px}.footbar.all{padding-left:14px;padding-right:14px}
+.home{padding:16px 14px 32px}
 .fgrid,.fgrid.withstrip{grid-template-rows:auto 1fr auto}
 .fgrid.withstrip{grid-template-areas:"head head" "body strip" "foot strip"}
 .strip-in{position:sticky;top:0;flex:none;max-height:calc(100vh / var(--scale))}
@@ -1134,7 +1131,7 @@ const S = {
   lastFid: '', boxes: {}, keptPrompts: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
-  jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), teamItems: {}, partsAll: false, setBack: '',
+  jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), teamItems: {}, note: '', partsAll: false, setBack: '',
   barOver: false, newsOpen: {}, newsAll: false,
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
@@ -1595,14 +1592,14 @@ function planAsk() {
 }
 // planBox puts the panel above the spend, right edges together: the spend line
 // ends where its row does.
-function planBox(button) {
+function planBox(button, down) {
   const opened = (ev, el) => {
     if (el.contains(ev.relatedTarget)) return;
     if (S.planShut) { S.planShut = false; render(); }
     planAsk();
   };
-  return h('div', { class: 'planwrap up' + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
-    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; right: 0; bottom: 100%; padding-bottom: 8px; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
+  return h('div', { class: 'planwrap ' + (down ? 'down' : 'up') + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
+    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; right: 0; ' + (down ? 'top: 100%; padding-top' : 'bottom: 100%; padding-bottom') + ': 8px; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px var(--shade); max-height: calc(70vh / var(--scale)); overflow: auto' }, planPanel(S.hub && S.hub.plan))));
 }
 function planEscape() {
@@ -1898,10 +1895,10 @@ function enter() {
   else { connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
 }
-function goHome() { if (promptKeep()) return; S.view = 'home'; S.barOver = false; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
+function goHome() { if (promptKeep()) return; S.view = 'home'; S.note = ''; S.barOver = false; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) forgetTeam();
-  S.view = 'factory'; S.fid = id; S.barOver = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
+  S.view = 'factory'; S.fid = id; S.note = ''; S.barOver = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows its page,
   // so its card can be answered; a factory alone keeps the view.
   if (open) { showColumns(); if (!m) m = hubLead(id); }
@@ -2489,6 +2486,7 @@ document.addEventListener('keydown', (ev) => {
     else if (S.modal === 'jump') { ev.preventDefault(); if (S.jump) jumpClear(); else S.modal = null; render(); }
     else if (S.modal === 'crew') { ev.preventDefault(); closeCrew(); }
     else if (planEscape()) ev.preventDefault();
+    else if (S.note) { ev.preventDefault(); const back = S.note; S.note = ''; focusAfterDraw(back); }
     else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
     else if (moreEscape()) ev.preventDefault();
     else if (memberEscape()) ev.preventDefault();
@@ -2710,13 +2708,18 @@ function homeFilters(all) {
     h('button', { type: 'button', id: 'show-' + id, 'aria-pressed': String(S.homeFilter === id), onclick: () => { S.homeFilter = id; render(); } },
       label, h('span', null, String(id === 'all' ? all.length : all.filter((f) => f.status === id).length)))));
 }
-// homeFoot is the bar at the foot of All factories: the week's limit, marked
-// where the teams pause when all of this computer's pause at one point, and
-// today's money of all teams.
-function homeFoot() {
-  const at = homeAll().filter((f) => !f.server).map((f) => f.pauseAtPercent);
-  return h('footer', { class: 'footbar all', 'aria-label': 'Limits' },
-    weekRow({ all: true, spend: homeSpend(), pauseAtPercent: at.every((x) => x === at[0]) ? at[0] : 0 }));
+// homeLimits are the week's limit and today's money of all teams, in the
+// header; pointing at it opens the panel of all limits under it.
+function homeLimits() {
+  const w = weekOf(S.hub && S.hub.plan), week = w && w.week, other = w && w.other;
+  const leftOf = (x) => Math.max(0, 100 - Math.floor(x.l.percent)), warm = (x) => x.l.percent >= S.hub.plan.warnAt ? 'color: var(--you)' : null;
+  const spent = money(homeSpend()) + ' today';
+  return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel',
+    'aria-label': [week ? (w.several ? week.p.name + ' this' : 'This') + ' week: ' + leftOf(week) + '% left' + fullAgain(week.l.resetAt) : '', other ? other.p.name + ' ' + other.l.label + ' limit: ' + leftOf(other) + '% left' : '', spent + ', all teams'].filter(Boolean).join('. ') },
+    week ? [h('span', { class: 'wk-bar', 'aria-hidden': 'true' }, h('i', { style: 'width: ' + leftOf(week) + '%' + (warm(week) ? '; background: var(--you)' : '') })),
+      h('span', { style: warm(week) }, leftOf(week) + '% left')] : null,
+    other ? h('span', { style: 'color: var(--you)' }, other.l.label + ' ' + leftOf(other) + '%') : null,
+    h('span', { class: 'spent' }, spent)), true);
 }
 // Settings are a team's: All factories asks which one, or goes to the only one.
 function askSettings() {
@@ -2749,20 +2752,21 @@ function viewHome() {
       h('header', { class: 'hd' },
         h('h1', { class: 'here para' }, 'All factories'),
         S.hub ? h('span', { class: 'hd-count' }, all.length + (all.length === 1 ? ' team, ' : ' teams, ') + working + ' at work') : null,
+        homePaused(all),
         h('div', { style: 'flex: 1' }),
-        !many && !S.homeFind ? null : h('label', { class: 'sb-jump hfind', title: 'Find a team (/)' }, icon(I.find, 13, { sw: '2' }),
-          h('input', { id: 'home-find', value: S.homeQuery, oninput: (ev) => { S.homeQuery = ev.target.value; render(); }, 'aria-label': 'Find a team', 'aria-keyshortcuts': '/', placeholder: 'Find a team' })),
+        S.hub ? homeLimits() : null,
         appButton(),
         h('button', { class: 'hbtn ink', id: 'new-factory', type: 'button', title: 'New factory (N)', 'aria-keyshortcuts': 'N', onclick: () => openNewFactory() }, icon(I.plus, 14, { sw: '2.4' }), 'New factory'),
         barButton()),
       h('main', { class: 'fbody' }, setupBanner(),
         h('div', { class: 'home' },
           h('section', { 'aria-label': 'Factories' },
-            many ? homeFilters(all) : null,
+            many || S.homeFind ? h('div', { class: 'hfilter' }, many ? homeFilters(all) : null,
+      h('label', { class: 'sb-jump hfind', title: 'Find a team (/)' }, icon(I.find, 13, { sw: '2' }),
+          h('input', { id: 'home-find', value: S.homeQuery, oninput: (ev) => { S.homeQuery = ev.target.value; render(); }, 'aria-label': 'Find a team', 'aria-keyshortcuts': '/', placeholder: 'Find a team' }))) : null,
             h('div', { class: 'wall', 'data-wall': '' }, here),
             !S.hub || shown.length ? null : h('p', { style: 'margin: 0; color: var(--mute)' }, plain ? 'No team yet. New factory makes one.' : 'No team matches.')),
           hubServers().map((s) => serverSection(s, shown)))),
-      homeFoot(),
       rightBar(null, since)),
     S.drag && S.drag.how === 'key' ? viewMoveHint() : null);
 }
@@ -3114,7 +3118,6 @@ function factoryCard(f) {
     h('span', { class: 'mono ellip fpath', title: f.project }, f.server ? f.server.name + ' · ' + f.project : homePath(f.project)),
     h('div', { class: 'ftasks' },
       line ? h('p', { class: 'fact2', style: away ? 'color: var(--you)' : f.busy || f.error ? '-webkit-line-clamp: none' : null }, line) : null,
-      f.pause && !away ? pauseLine(f, 'paused-' + f.id, 'tiny', true) : null,
       !c ? null : !c.tasks.length ? cardQuiet(c) : [c.tasks.map((t) => cardTask(f, t, away)), c.more ? h('p', { class: 'fquiet' }, 'and ' + c.more + ' more') : null]),
     linkMarks(f),
     // A team that cannot start may have neither seats nor figures.
@@ -3145,6 +3148,7 @@ function cardQuiet(c) {
 function cardMore(f) {
   const open = S.moreOpen === f.id, id = 'more-card-' + f.id;
   const entries = [
+    f.pause && !f.error && !(f.server && f.server.state !== 'ok') ? { label: 'Resume', title: 'Go on with the work now', act: () => setPause(f.id, 'resume') } : null,
     f.server ? null : { label: 'Make a crew', title: 'Make a second team that takes work from this one', act: () => openCrew(f.id, id) },
     linkable(f.id) ? { label: 'Link to another team', title: 'Then click the dot of the team to pass work to', act: () => linkFrom(f.id) } : null,
     { label: 'Move', small: 'M', title: 'Swap places with another card', act: () => keyPick(f.id) },
@@ -3880,8 +3884,8 @@ function headBar(f, where, extra, end) {
     lateSign(f),
     busySign(f),
     scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.text + ' ' + f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN + signStyle(f.scaling.waiting ? 'held' : f.scaling.state) }, f.scaling.text) : null,
-    // A held team's line is never cut: it holds the command to type.
-    f.teamHeld ? h('div', { id: 'held-line', style: 'flex: 0 1 auto; min-width: min(100%, 280px); max-width: 420px; padding: 6px 10px; border-radius: 7px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; color: var(--you); background: var(--you-tint)' }, f.heldLine)
+    // The panel holds a held team's line whole: it has the command to type.
+    f.teamHeld ? noteChip('held-line', 'On hold', 'var(--you)', 'The team is on hold', h('p', null, f.heldLine))
       : f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => showItem(f.heldItem) : null, style: SIGN + 'color: var(--you); background: transparent; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
     findButton(),
     S.mode === 'board' ? h('button', { class: 'hbtn', id: 'new-task', type: 'button', title: 'New task (T on Tasks). Or ask ' + theLead() + ' in Chat', onclick: newConversation }, icon(I.plus, 14, { sw: '2.2' }), 'New task') : null,
@@ -3906,18 +3910,44 @@ function findButton() {
     q ? h('button', { class: 'hbtn', id: 'jump-reset', type: 'button', title: 'Clear the search', 'aria-label': 'Clear the search', onclick: () => { jumpClear(); render(); } }, icon(I.x, 12, { sw: '2.2' })) : null);
 }
 // ---------- the pause (pause.go) ----------
-function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.' + (p.why ? ' ' + p.why : ''); }
-// pauseShort is the same for a team's card, whose sign says Paused already: how
-// long, and the first sentence of why.
-function pauseShort(p) { return (p.until ? 'Until ' + scaleTime(p.until) : 'By ' + p.by + sinceWords(p.at)) + '.' + (p.why ? ' ' + p.why.split(/(?<=\.)\s/)[0] : ''); }
-// pauseLine stands on the team's page and, short, on its card.
-function pauseLine(f, id, btn, short) {
-  const all = pauseWords(f.pause);
-  return h('div', { class: 'paused', id }, h('span', { title: all }, short ? pauseShort(f.pause) : all),
-    h('button', { class: 'gbtn ' + btn, type: 'button', id: id + '-resume', title: short ? all : null, onclick: () => setPause(f.id, 'resume') }, 'Resume'));
+// A state that needs a reason (paused, on hold) is a chip in the header, of the
+// size of its buttons, so the header keeps its one row; a click opens a panel
+// under it with the reason in full and what can be done (S.note is the open one).
+function noteChip(id, word, colour, title, ...body) {
+  const open = S.note === id;
+  return h('div', { class: 'appwrap noted' },
+    h('button', { class: 'hbtn', id, type: 'button', style: colour ? 'color: ' + colour : null, 'aria-haspopup': 'dialog', 'aria-expanded': String(open), onclick: () => { S.note = open ? '' : id; render(); } },
+      glyph('stop'), word, icon(I.down, 12, { stroke: 'var(--mute)' })),
+    open ? h('div', { class: 'apppop note', role: 'dialog', 'aria-label': title }, h('b', null, title), body) : null);
+}
+function noteOutside(ev) {
+  if (!S.note || (ev.target && ev.target.closest && ev.target.closest('.noted'))) return;
+  S.note = ''; render();
+}
+document.addEventListener('pointerdown', noteOutside, true);
+function pauseUntil(p) { const at = p.until ? resetWhen(p.until) : ''; return at ? ' until ' + at.replace(/^(on|at) /, '') : ''; }
+function pauseWords(p) {
+  const since = sinceWords(p.at).trim();
+  return [h('p', null, 'By ' + p.by + (since ? ' ' + since : '') + '. ' + (p.until ? 'Work goes on by itself at ' + scaleTime(p.until) + '.' : 'Work goes on when you press Resume.')),
+    p.why ? h('p', { class: 'quiet' }, p.why) : null];
+}
+function resumeButton(f, id) {
+  return h('button', { class: 'gbtn small', type: 'button', id, 'aria-label': 'Resume ' + f.name, onclick: () => { S.note = ''; setPause(f.id, 'resume'); } }, 'Resume');
+}
+// homePaused says once, for all teams, what is paused; the cards say only
+// Paused. Teams paused for one reason until one time share its words.
+function homePaused(all) {
+  const off = all.filter((f) => f.pause && !f.error && !(f.server && f.server.state !== 'ok'));
+  if (!off.length) return null;
+  const groups = new Map();
+  off.forEach((f) => { const k = [f.pause.by, f.pause.until, f.pause.why].join('\n'); groups.set(k, (groups.get(k) || []).concat(f)); });
+  const word = off.length === all.length ? 'Paused' : off.length + ' paused';
+  return noteChip('pause-line', word + (new Set(off.map((f) => f.pause.until || '')).size === 1 ? pauseUntil(off[0].pause) : ''), '', 'Work is paused',
+    [...groups.values()].map((fs) => [pauseWords(fs[0].pause),
+      h('ul', null, fs.map((f) => h('li', null, h('span', { class: 'ellip' }, f.name), resumeButton(f, 'resume-' + f.id))))]));
 }
 function pauseSign(f) {
-  if (f.pause) return pauseLine(f, 'pause-line', 'small');
+  if (f.pause) return noteChip('pause-line', 'Paused' + pauseUntil(f.pause), '', 'Work is paused', pauseWords(f.pause), h('div', { class: 'foot one' }, resumeButton(f, 'pause-line-resume')));
   // A held team works nowhere, and a server's team is paused on its server.
   return f.teamHeld || f.far ? null : h('button', { class: 'hbtn', id: 'pause-btn', type: 'button', title: 'Pause all work: nothing new starts, and each running turn stops before its next step', onclick: () => { S.modal = 'pause'; focusAfterDraw('pause-open'); } }, 'Pause');
 }
@@ -5750,21 +5780,20 @@ function fullAgain(at) { const when = resetWhen(at); return when && ', full agai
 // weekRow is what is left of the week's plan limit, with a mark where the
 // team pauses, and today's spend; a server's limits are not known here.
 // Pointing at it shows all the limits, a click opens Settings, Members, under
-// Limits. On All factories (f.all) it stands for all teams, and a click opens
-// no one team's Settings.
+// Limits.
 function weekRow(f) {
   const w = f.far ? null : weekOf(S.hub && S.hub.plan), week = w && w.week, other = w && w.other;
   const leftOf = (x) => Math.max(0, 100 - Math.floor(x.l.percent));
   const high = !!week && week.l.percent >= S.hub.plan.warnAt;
   const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
-  const mark = week && pauseAt > 0 ? (f.all ? 'The teams pause with ' : 'The team pauses with ') + (100 - pauseAt) + '% left' : '';
+  const mark = week && pauseAt > 0 ? 'The team pauses with ' + (100 - pauseAt) + '% left' : '';
   const name = !w ? '' : w.several && week ? week.p.name + ' this week' : 'This week';
   const left = !w ? '' : week ? leftOf(week) + '% left' + fullAgain(week.l.resetAt) : 'not known yet';
   const short = other ? (w.several ? other.p.name + ' ' : '') + other.l.label + ' limit: ' + leftOf(other) + '% left' : '';
-  const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + (f.all ? ' today, all teams' : ' today');
+  const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + ' today';
   const says = [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ');
-  return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: f.all ? null : () => openSettings('spend'),
-    style: f.all ? 'cursor: default' : null, 'aria-label': says + (f.all ? '' : '. Open Settings, Members, under Limits') },
+  return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: () => openSettings('spend'),
+    'aria-label': says + '. Open Settings, Members, under Limits' },
     w ? h('span', null, name) : null,
     week ? h('span', { class: 'wk-bar', 'aria-hidden': 'true', title: mark }, h('i', { style: 'width: ' + leftOf(week) + '%' + (high ? '; background: var(--you)' : '') }),
       pauseAt > 0 ? h('u', { style: 'left: ' + (100 - pauseAt) + '%' }) : null) : null,

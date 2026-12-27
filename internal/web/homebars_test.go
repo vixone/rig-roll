@@ -109,7 +109,7 @@ All7 For you3 At work1 Idle3
 Alpha,Beta,Delta
 Beta | For you3
 true
-$4.00 today, all teams | false 
+$4.00 today | false 
 home 
 fgrid withbar true
 false 3
@@ -183,19 +183,34 @@ factory b T-2`
 	}
 }
 
-// A paused team's card says until when and why in one sentence; the team's page
-// and the title say it all.
-func TestAPausedTeamsCardIsShort(t *testing.T) {
+// What is paused is said once in the header, with the reason and Resume in its
+// panel; a card says only Paused, and its menu has Resume too.
+func TestAPauseIsAChipWithItsReasonInAPanel(t *testing.T) {
 	got := wired(t, homeJS+`
-const hub = HUB(), why = "The Claude account's weekly limit is at 90%. Resume uses up what is left.";
-Object.assign(hub.factories[2], { status: 'idle', pause: { at: '2026-12-27T15:29:18Z', by: 'rig-roll', until: '2027-01-02T12:00:00Z', why } });
+const hub = HUB(), pause = { at: '2026-12-27T15:29:18Z', by: 'rig-roll', until: '2999-01-02T12:00:00Z', why: 'The limit is at 90%.' };
+hub.factories.slice(1).forEach((f) => Object.assign(f, { status: 'idle', pause }));
 await home(hub);
-const line = $('paused-c').querySelector('span');
-say(line.textContent.startsWith('Until '), line.textContent.endsWith("limit is at 90%."), line.getAttribute('title').endsWith(why));
-hub.factories[2].pause = { at: '2026-12-27T15:29:18Z', by: 'you' }; await home(hub);
-say($('paused-c').querySelector('span').textContent.startsWith('By you'));
+say($('pause-line').textContent.replace(new Date(pause.until).toLocaleDateString([], { month: 'short', day: 'numeric' }), 'Jan 2'), '|', !!q('.note'), q('.home').textContent.includes('90%'));
+click($('pause-line')); paint();
+say(q('.note').textContent.split('The limit is at 90%.').length - 1, q('.note').querySelectorAll('li').map((l) => l.textContent).join());
+press('Escape'); paint(); say(!!q('.note'), document.activeElement.id);
+click($('pause-line')); paint(); calls.length = 0; click($('resume-c')); await settle(); paint(); say(calls.filter((c) => c.startsWith('POST')).join(), !!q('.note'));
+click($('more-card-b')); paint(); calls.length = 0; click(button('Resume', q('.fmore').parentNode.parentNode.parentNode)); await settle(); say(calls.filter((c) => c.startsWith('POST')).join());
+// Different ends are not given one date.
+hub.factories[2].pause = { at: pause.at, by: 'you' }; await home(hub); say($('pause-line').textContent);
+// A held team's page keeps its command in the panel.
+show({ view: 'factory' }, { teamHeld: true, heldLine: 'Type: rig-roll release' });
+say($('held-line').textContent, q('.hd').textContent.includes('Type:')); click($('held-line')); paint(); say(q('.note').textContent);
 `)
-	if want := "true true true\ntrue"; strings.TrimSpace(got) != want {
+	want := `2 paused until Jan 2 | false false
+1 BetaResume,GammaResume
+false pause-line
+POST /api/f/c/resume {} false
+POST /api/f/b/resume {}
+2 paused
+On hold false
+The team is on holdType: rig-roll release`
+	if strings.TrimSpace(got) != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
