@@ -365,6 +365,8 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 			from.GoalMoved(id, a.Key, t.Goal, true)
 			from.SetAway(id, a.Key, func(x *factory.Away) { x.Status, x.Trouble, x.Told = factory.AwayReturning, "", "" })
 		}
+	case t.Ended == factory.EndListed:
+		trouble(theirs + " changed nothing: it listed junk code there. " + t.Summary)
 	case t.Ended == factory.EndNothingBuilt:
 		trouble(theirs + " had nothing to do. " + t.Summary)
 	case t.At == factory.LaneStopped:

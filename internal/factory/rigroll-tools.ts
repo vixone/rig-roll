@@ -344,6 +344,31 @@ export default function (pi: any) {
 		},
 	});
 
+	// A team that works on code (junk.go). The guide is a skill's, so it loads
+	// only when a clean-up runs.
+	if (process.env.RIGROLL_JUNK === "1") registerTool({
+		name: "junk_list",
+		label: "Clean-up list",
+		description: "The list of a clean-up of junk code; use it only as clean-up.md of your slop-check skill says.",
+		parameters: {
+			type: "object",
+			properties: {
+				action: { type: "string", enum: ["size", "show", "add", "check", "keep", "file"] },
+				list: opt("The clean-up's name"),
+				paths: needs("size, show: only these files or folders"),
+				since: opt("size: only files changed since, as git reads a date"),
+				findings: { type: "array", items: { type: "object" }, description: "add" },
+				verdicts: { type: "array", items: { type: "object" }, description: "check; keep: [{id, why}]" },
+				groups: { type: "array", items: { type: "object" }, description: "file: [{title, ids}]" },
+				card: opt("file: the owner's Yes; keep: his No"),
+			},
+			required: ["action"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("junk_list", p));
+		},
+	});
+
 	// Only a team whose blueprint asks for goals has this one.
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_split",

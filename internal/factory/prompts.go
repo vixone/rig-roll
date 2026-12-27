@@ -69,7 +69,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	} else if f.git {
 		fmt.Fprintf(&b, "Each task has its own git worktree and branch; the stage brief names them. Work only in the worktree the brief names, and outside a task in %s. Commit your changes on the task's branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in a worktree, not there.\n\n", f.work, f.Project)
 	} else if f.def.Report {
-		fmt.Fprintf(&b, "Work in %s. This team's tasks end in a result, not in a change to code.\n\n", f.Project)
+		fmt.Fprintf(&b, "Work in %s. This team's tasks end in a result, not in a change to code. Asked to find or clean up junk code, search nothing and say plainly that a research team has no code to clean.\n\n", f.Project)
 	} else {
 		fmt.Fprintf(&b, "Work in %s. It is not a git repository, so change only what your stage needs.\n\n", f.Project)
 	}

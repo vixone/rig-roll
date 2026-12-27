@@ -939,7 +939,7 @@ function theLead() {
 // grey; one that ended with nothing merged reads so in amber. An open task
 // that nothing will run reads Not in line. An open task that somebody
 // works on says who (it.atWork, from the server).
-const ENDED = { merged: 'Merged', 'on-goal': 'On the goal’s branch', refused: 'Not merged', 'not-merged': 'Not merged', 'nothing-built': 'Nothing built', stopped: 'Stopped', closed: 'Closed' };
+const ENDED = { merged: 'Merged', 'on-goal': 'On the goal’s branch', refused: 'Not merged', 'not-merged': 'Not merged', 'nothing-built': 'Nothing built', stopped: 'Stopped', closed: 'Closed', listed: 'Listed' };
 function slOf(it) {
   const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
@@ -949,7 +949,7 @@ function slOf(it) {
   if (it.goal && it.goal.ask && it.state !== 'done') return SL.waiting; // a piece of it may ask
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
   if (it.state === 'waiting' && (up || it.wait === 'lead' || onLead)) return ['Waiting on ' + (up ? up + "'s Lead" : theLead()), 'var(--accent)', 'var(--accent-tint)'];
-  if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
+  if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' || it.ended === 'listed' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', 'var(--mute)', 'var(--lit)'];
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, 'var(--you)', 'var(--you-tint)'] : [it.place, 'var(--accent)', 'var(--accent-tint)'];
   if (it.state !== 'done' && it.stuck) return ['Not in line', 'var(--you)', 'var(--you-tint)'];
@@ -3496,7 +3496,7 @@ function rowEnd(it, group) {
   if (group === 'waiting') return words(cardWord(it.id) || (it.goal ? 'reply' : ''));
   if (group === 'next') return it.queue === 1 ? words('next') : it.queue > 1 ? words(String(it.queue)) : words('waits');
   if (group === 'still') return words(it.stuck ? 'stuck' : 'stopped', it.stuck ? 'var(--you)' : '');
-  if (group === 'done') return it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? words((ENDED[it.ended] || it.ended).toLowerCase()) : null;
+  if (group === 'done') return it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' && it.ended !== 'listed' ? words((ENDED[it.ended] || it.ended).toLowerCase()) : null;
   const a = it.atWork;
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? words('trouble', 'var(--you)') : words('handed');
   if (!a) return /^Wait/.test(it.place || '') ? words('waits') : null;
@@ -3781,7 +3781,7 @@ function waitList(needs, held, go) {
     return h('li', { class: n.lost ? 'lost' : n.met ? 'met' : null },
       n.met ? icon(I.check, 13, { sw: '2.6' }) : icon('circle:12,12,7.5', 13, { sw: '2.6', stroke: n.lost ? 'var(--you)' : 'var(--accent)' }),
       click ? h('button', { type: 'button', onclick: click }, n.id) : h('span', null, n.id),
-      h('span', null, n.met ? (n.onGoal ? 'on the goal’s branch' : merged) : n.lost ? n.place.toLowerCase() : 'in ' + n.place));
+      h('span', null, n.met ? (n.onGoal ? 'on the goal’s branch' : n.listed ? 'listed' : merged) : n.lost ? n.place.toLowerCase() : 'in ' + n.place));
   };
   return h('div', { class: 'waits' }, h('p', null, head),
     h('ul', null, open.map(item), all.filter((n) => n.met).map(item)),
@@ -4424,7 +4424,7 @@ function centrePane(mem, lk) {
   const goal = (line && line.goal) || it.view;
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const acts = taskActs(it), open = !!S.moreOpen && acts.menu.length > 0;
-  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' && !goal || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
+  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' && it.ended !== 'listed' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' && !goal || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
   const seats = Object.keys(r.members || {}).map((role) => seatOf(r.members[role]) || seatOf(role)).filter(Boolean);
   if (!seats.length && !isConv) { const own = seatOf(it.member); if (own) seats.push(own); }
   const fact = (name, ...kids) => h('div', null, h('dt', null, name), h('dd', null, kids));

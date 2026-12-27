@@ -133,10 +133,12 @@ func (f *Factory) readyPieces(command string, group []*waitingPiece) (need []*wa
 		case err != nil:
 			w.release(false, err)
 		case nothing:
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})
-			f.finish(it, EndNothingBuilt)
-			f.dropWork(it)
-			f.saveItem(it)
+			if !f.junkPiece(it, w.goal) {
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})
+				f.finish(it, EndNothingBuilt)
+				f.dropWork(it)
+				f.saveItem(it)
+			}
 			w.release(false, nil)
 		case in || p.Fix || command == "":
 			w.release(f.landPiece(it, w.goal, in))

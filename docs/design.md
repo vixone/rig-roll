@@ -2227,7 +2227,7 @@ that name is loaded in its place.
   merged. Reopen and a message on a stopped task do the same. On a task that
   a hand or the watchdog moved to the owner, Continue is the Yes of its card.
 - A finished task records how it ended (`Item.ended`: merged,
-  not-merged, nothing-built, stopped, closed; `refused` only on tasks
+  not-merged, nothing-built, listed (8.13), stopped, closed; `refused` only on tasks
   from before T-130, when a merge git refused ended the task). The page says
   Merged in grey, and Not merged, Nothing built, Stopped or Closed in the warm
   colour.
@@ -3172,7 +3172,7 @@ the same id), so rig-roll records the folder of each member's session
   others, and goes back to its worker to take in the goal's branch only if it
   clashes with that. A failed check of a piece alone sends it back once with
   the output; the second time it goes to the Lead as a piece in trouble
-  (5.1; Continue allows one more round). A piece with no commits ends as nothing built. A fix piece
+  (5.1; Continue allows one more round). A piece with no commits ends as nothing built (one that only listed junk code lands on its goal, 8.13). A fix piece
   and a team without a check command run no check.
 - A marked piece (5.1) that changed only files it owns runs no check either,
   and does not stand in that line: it is merged as soon as it is finished,
@@ -3782,6 +3782,53 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   the owner is told in one line, on the page and the phone.
 - **Shown** with since when and by whom, and *Resume* beside it: the team's
   header, its card on the wall, `/status` and the phone's notice.
+
+### 8.13 Cleaning up junk code (T-323)
+
+One sentence to the Lead ("find the slop", "only the tests", "only what
+changed this month"), or the same words in a schedule, starts a clean-up as
+ordinary tasks. How to run one is in the slop-check skill's `clean-up.md`,
+which loads only then; rig-roll keeps the list and holds its rules
+(`internal/factory/junk.go`). A research team has neither: it says it has no
+code to clean.
+
+- **The list** is `.rig-roll/cleanup/<name>.json` with a readable `<name>.md`,
+  beside `stays.jsonl`. Nothing of it is in the project's git. Every member of
+  a team that works on code has the tool `junk_list`: `size`, `show`, `add`,
+  `check`, `keep`, `file`.
+- **Size.** Up to 10,000 tracked text lines in scope is one part: one member
+  finds in one go. More is cut into parts of up to 10,000 lines that run side
+  by side, and the owner is told in the Lead's chat what finding will cost, at
+  $5 per 10,000 lines, fixing extra. A trial of T-323 cost $0.74 for 1,650
+  lines; T-305, with web research, about $10 per 10,000.
+- **A second look.** A finding is removable only after someone who did not
+  write it checked it: another member, or in a team of one a fresh session.
+  rig-roll refuses a check by the copy that wrote it, in the task it wrote it
+  or in the Pi session it wrote it in. Only the Lead keeps one session from
+  task to task, so on such a refusal rig-roll starts it on a fresh one, with
+  a handover note, after the step under way.
+- **Stays.** What is kept on purpose, proved wrong, or declined by the owner
+  is saved with its reason and its text. The Lead records his No with `keep`,
+  naming the card he answered. A later run cannot add it again while that text still
+  stands in the file, wherever in it.
+- **Listed.** A task that found or checked and made no commits ends as
+  `listed`, not as nothing built: its empty branch goes, needs on it are met,
+  and the list is its result. A goal's piece like that lands on its goal. Once
+  nothing waits for a check, rig-roll tells the Lead to go on.
+- **Fixing.** `file` turns groups of checked findings into tasks, in the order
+  given; groups that share a file need each other in that order, also across
+  clean-ups, so they never run side by side. A feature, something users see or
+  something other programs may use is filed only with the card on which the
+  owner himself said Yes, naming the finding and the clean-up: auto mode's
+  answer does not count. With auto mode off the Lead asks which groups to
+  file. A fix whose findings prove wrong and that commits nothing ends as
+  `listed`: what needs it goes on, it counts as nothing removed, and what it
+  left can be filed again.
+- **The report.** When the last fix ends, rig-roll posts found, proved wrong,
+  removed, lines gone, the cost of the clean-up's tasks and what is left, on
+  that task and in the Lead's chat. A fix that is only paused (Stopped with no
+  end word) has not ended: it holds back the report, and the others on its
+  files. One that was stopped and goes on again gets a new report.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 
