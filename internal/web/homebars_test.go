@@ -61,6 +61,7 @@ const HUB = () => ({ factories: [team_('a', 'Alpha', { status: 'waiting' }), tea
   news: [news_('a', 'Alpha', 2, '2026-12-01T10:00:00Z', 'Older'), news_('b', 'Beta', 2, '2026-12-03T10:00:00Z', 'Newest')],
   servers: [{ id: 'lab', name: 'Lab', state: 'ok', address: 'x', factories: [team_('a', 'Delta', { status: 'waiting' })], links: [],
     waiting: [waits_('a', 'Delta', 'Delta asks?')], news: [news_('a', 'Delta', 2, '2026-12-02T10:00:00Z', 'Middle')] }] });
+answers['GET /api/chat'] = { set: false };
 answers['GET /api/f/a/items/T-1'] = task_('Alpha asks?');
 answers['GET /api/f/b/items/T-1'] = task_('Beta asks?');
 const home = async (hub) => { answers['GET /api/hub'] = hub || HUB(); Object.assign(S, { view: 'home', fid: '', app: { state: 'idle', newer: 0 } }); await loadHub(); await settle(); await settle(); paint(); };
@@ -71,6 +72,8 @@ const sent = () => calls.filter((c) => c.startsWith('POST') && c.includes('decis
 func TestAllFactoriesHasTheBarsOfATeamsPage(t *testing.T) {
 	got := wired(t, homeJS+`
 await home();
+say($('phone-button').textContent, '|', $('connect-server').textContent);
+S.hub.servers[0].state = 'down'; paint(); say($('connect-server').textContent); S.hub.servers[0].state = 'ok'; paint();
 say(!!q('.lbar'), !!q('.sb'), !!q('.fnew'), !!q('#spend-all'), q('.lbar').querySelectorAll('[aria-current="page"]').map((e) => e.id).join());
 say(q('.hd').querySelector('h1').textContent, '|', q('.hd-count').textContent);
 say(q('.hshow').querySelectorAll('button').map((b) => b.textContent).join(' '));
@@ -93,7 +96,9 @@ click($('open-settings')); paint(); say(S.modal, q('[role="dialog"]').querySelec
 answers['GET /api/f/b'] = team({ id: 'b', name: 'Beta' });
 click($('so-b')); for (let i = 0; i < 5; i++) await settle(); say(S.view, S.fid, S.settings, S.modal);
 `)
-	want := `true false false false go-home
+	want := `Phonenot set up | Servers1
+Servers1 not reached
+true false false false go-home
 All factories | 4 teams, 1 at work
 All4 For you3 At work1 Idle0
 Alpha,Beta,Delta

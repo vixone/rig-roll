@@ -180,7 +180,7 @@ func weekJS(t *testing.T) string {
 	t.Helper()
 	return barJS(t, "weekRow", "weekOf", "fullAgain", "planKnown", "money") + `
 let opened = '';
-const openSettings = (p) => { opened = p; }, planBox = (b, up) => Object.assign(b, { up });
+const openSettings = (p) => { opened = p; }, planBox = (b) => b;
 const at = '2999-01-02T12:00:00Z', past = new Date(Date.now() - 3600e3).toISOString();
 const day = new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' });
 const lim = (label, percent, resetAt) => ({ label, percent, resetAt: resetAt === undefined ? at : resetAt });
@@ -228,29 +228,23 @@ say({});
 func TestTheWeekRowOpensThePanelAndSettings(t *testing.T) {
 	want(t, weekJS(t)+`
 const r = row({ spendLimit: 200 }, claude(lim('Weekly', 74)));
-console.log([r.props.id, r.tag, r.up, r.props['aria-describedby']].join(' '));
+console.log([r.props.id, r.tag, r.props['aria-describedby']].join(' '));
 console.log(r.props['aria-label'].split(day).join('DAY'));
 r.props.onclick(); console.log(opened);
 `,
-		"spend-open button true plan-panel",
+		"spend-open button plan-panel",
 		"This week: 26% left, full again on DAY. The team pauses with 10% left. $178.00 of $200.00 today. Open Settings, Members, under Spend",
 		"spend")
 }
 
 // The panel opens above the bar's row, its right edge on the spend line's,
-// placed by CSS alone; under the header of All factories it still opens
-// downwards.
+// placed by CSS alone.
 func TestThePlanPanelOpensUpwardsFromTheBar(t *testing.T) {
 	want(t, planJS(t)+`
-const pop = (v) => v.kids[1].props.style;
-const up = planBox(h('button'), true), down = planBox(h('button'));
-console.log(up.props.class + ' ' + /right: 0; bottom: 100%; padding-bottom: 8px/.test(pop(up)) + ' ' + /left:|top: 100%/.test(pop(up)));
-console.log(down.props.class + ' ' + /left: 0; top: 100%; padding-top: 8px/.test(pop(down)));
-const w = { className: up.props.class, getBoundingClientRect: () => ({ left: 200, right: 900 }), lastChild: { style: {} } };
-const document = { documentElement: { clientWidth: 1000 }, querySelector: () => w };
-planPlace(); console.log('left' in w.lastChild.style);
+const up = planBox(h('button')), pop = up.kids[1].props.style;
+console.log(up.props.class + ' ' + /right: 0; bottom: 100%; padding-bottom: 8px/.test(pop) + ' ' + /left:|top: 100%/.test(pop));
 `,
-		"planwrap up true false", "planwrap true", "false")
+		"planwrap up true false")
 }
 
 // Where the page flows the bar sticks to the bottom, above the notices.

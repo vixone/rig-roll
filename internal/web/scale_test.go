@@ -55,15 +55,15 @@ func TestTheWindowLimitsOfThePage(t *testing.T) {
 // a place on the screen. What is drawn there needs it in the page's pixels.
 func TestAPlaceOnTheScreenBecomesOneOnThePage(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "pg") + fn(t, src, "connMid") + fn(t, src, "planPlace") + `
-let zoom = 1.25; const panel = { style: {} };
+	js := fn(t, src, "pg") + fn(t, src, "connMid") + `
+let zoom = 1.25;
 const at = { left: 250, top: 125, right: 1450, width: 50, height: 25 };
 const connEl = () => ({ getBoundingClientRect: () => at });
-const document = { documentElement: { get currentCSSZoom() { return zoom; }, clientWidth: 1500 }, querySelector: () => ({ getBoundingClientRect: () => at, lastChild: panel }) };
+const document = { documentElement: { get currentCSSZoom() { return zoom; }, clientWidth: 1500 } };
 const r = [];
-for (zoom of [1.25, 1, undefined]) { const m = connMid('a'); planPlace(); r.push(pg(100) + ' ' + m.x + ',' + m.y + ' ' + panel.style.left); }
+for (zoom of [1.25, 1, undefined]) { const m = connMid('a'); r.push(pg(100) + ' ' + m.x + ',' + m.y); }
 console.log(r.join(' | '));`
-	want := "80 220,110 640px | 100 275,138 880px | 100 275,138 880px"
+	want := "80 220,110 | 100 275,138 | 100 275,138"
 	if got := node(t, js); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}

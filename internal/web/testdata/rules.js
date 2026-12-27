@@ -150,7 +150,7 @@ async (page, { url, team, long, width, part }) => {
   // parts.
   // shut closes every window, so the next one opens on a plain page.
   const shut = () => page.evaluate(() => {
-    Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', sideOpen: false, moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null, jump: '' });
+    Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null, jump: '' });
     render();
   });
   const window_ = async (view, open, win, see = win) => { await show(view, open, see, win); await shut(); await settle(); };
@@ -328,9 +328,13 @@ async (page, { url, team, long, width, part }) => {
     await plan('The plan pop-up', '#spend-open');
     await go(url + '/')();
     await page.locator('[data-card]').first().waitFor();
-    // A narrow page folds Home's menu under a button.
-    if (width <= 900) await window_("Home's menu", () => page.locator('#side-open').click(), '.sb.open', '.sb.open .sb-jump');
-    await plan('The plan pop-up on Home', '#spend-all');
+    await plan('The plan pop-up on Home', '#spend-open');
+    // Where Home's right bar is away, its button lays it over the page.
+    if (width <= 1180) {
+      await show("Home's right bar", () => page.locator('#bar-toggle').click(), '#rbar .foryou');
+      await page.evaluate(() => { S.barOver = false; render(); });
+    }
+    await window_('Settings of which team', () => page.evaluate(() => { S.modal = 'settings-of'; render(); }), '#so-title');
   }
   return { browser, faults, missing };
 }

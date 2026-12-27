@@ -254,7 +254,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .gbtn.small{height:32px;padding:0 12px;font-size:13px}
 .gbtn.tiny{height:28px;padding:0 10px;font-size:12px}
 .gbtn:disabled{opacity:.5;cursor:default}
-/* All factories: what waits on the owner as a list, then the wall. */
+/* All factories: the filters, then the wall. */
 .home{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:16px 24px 32px;display:flex;flex-direction:column;gap:26px}
 .home h2{margin:0;font-size:14px;font-weight:600}
 .home-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px;min-height:28px}
@@ -290,7 +290,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .swbtn .tgl{width:36px;height:20px;border-radius:10px}.swbtn .tgl i{left:3px;top:3px;width:14px;height:14px}
 .swbtn[aria-checked=true] .tgl{background:var(--accent)}.swbtn[aria-checked=true] .tgl i{left:19px;background:var(--bg)}
 .setwin .gbtn{font-size:13px}
-
 /* A task: one centred column, its story on a line. */
 .col{box-sizing:border-box;width:100%;max-width:784px;margin:0 auto;padding:28px 32px 56px}
 .props{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 0;font-size:13px}
@@ -418,7 +417,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .nmore p,.foryou p{margin:0}
 .rbar .askcard{padding:12px;gap:8px;line-height:1.5;color:var(--soft);overflow-wrap:anywhere}
 .rbar .askcard p b{color:var(--ink);font-weight:600}
-.askq{display:flex;flex-direction:column;gap:3px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mute);font-size:12px;text-align:left}
+.askq{display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mute);font-size:12px;text-align:left}
 .askq b{font-size:14px;font-weight:600;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 .askq:hover b{text-decoration:underline;text-underline-offset:2px}
 .askbtns{display:flex;flex-wrap:wrap;gap:8px}
@@ -448,7 +447,6 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .hd{padding:8px 12px}
 .col{padding:20px 16px 40px}
 }
-
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
    Two short lanes share a column, and an empty lane is only its header. */
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
@@ -1048,7 +1046,7 @@ const S = {
   lastFid: '', boxes: {}, keptPrompts: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
-  jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
+  jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), away: {}, partsAll: false, setBack: '',
   barOver: false, newsOpen: {}, newsAll: false,
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
@@ -1200,7 +1198,7 @@ function forgetTeam() {
   }
   Object.assign(S, {
     fac: null, board: null, items: {}, open: {}, m: '', an: null, jumpAll: false, jump: '', partsAll: false, moreOpen: false, switcher: false,
-    boardOpen: '', boardAsk: null, boardFound: '', boardSel: '', findNext: '', edit: null, otherOpen: false, otherText: '', confirmMerge: '', away: {}, later: false, copySel: {}, critOpen: {}, diffs: {}, openFiles: {},
+    boardOpen: '', boardAsk: null, boardFound: '', boardSel: '', findNext: '', edit: null, otherOpen: false, otherText: '', confirmMerge: '', later: false, copySel: {}, critOpen: {}, diffs: {}, openFiles: {},
     settings: null, setBack: '', barOver: false, newsOpen: {}, newsAll: false, seatNext: '', scale: null, scaleDraft: {}, scaleAsk: null, flowFailed: false, orderNote: '',
     prompt: null, promptFor: '', promptLeave: false, agName: undefined, agNameFor: undefined,
     schedules: null, sch: null, sf: null, def: null, exportDir: '',
