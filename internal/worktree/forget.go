@@ -3,6 +3,7 @@ package worktree
 import (
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // Inside reports whether path is dir or lies in it, following symbolic
@@ -55,7 +56,10 @@ func Forget(project string, paths []string) error {
 		}
 		// Twice --force: a locked worktree is forgotten too.
 		if _, err := git(project, "worktree", "remove", "--force", "--force", p); err != nil && first == nil {
-			first = err
+			// A prune beside this may have dropped the record already.
+			if all, lerr := trees(project); lerr != nil || slices.ContainsFunc(all, func(t tree) bool { return t.path == p }) {
+				first = err
+			}
 		}
 	}
 	return first
