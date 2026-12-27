@@ -5095,7 +5095,7 @@ function viewNewFactory() {
       : h('div', { style: 'display: flex; flex-direction: column; gap: 18px' },
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
-          h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, placeholder: 'Notes Factory', style: 'height: 36px; box-sizing: border-box; padding: 0 11px; border-radius: 7px; border: 1px solid ' + (nf.nameError ? 'var(--bad)' : 'var(--edge)') + '; background: var(--bg)' }),
+          h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, placeholder: 'Notes Factory', class: 'field short auto', style: nf.nameError ? 'border-color: var(--bad)' : null }),
           nf.nameError ? h('span', { style: 'font-size: 13px; color: var(--bad)' }, 'Give the factory a name.') : null,
           h('span', { class: 'mono quiet' }, location.host + '/f/' + teamID(nf.where, slug(nf.name) || 'your-factory'))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },

@@ -26,7 +26,7 @@ func TestASharedLookIsSetInOnePlace(t *testing.T) {
 		"a window's box":       `border: 1px solid var\(--line2\); background: var\(--pop\); overflow: hidden|border-radius: 14px; border: 1px solid var\(--line2\)`,
 		"a paragraph":          `h\('(p|h[1-6])', \{[^}\n]*style: '[^'\n]*margin: 0; font-size: 13px`,
 		"small grey text":      `h\('[a-z0-9]+', \{[^\n]{0,80}style: '[^'\n]*font-size: 12px;[^'\n]*color: var\(--mute\)`,
-		"a text field":         `SET_FIELD|popArea|border-radius: 7px; border: 1px solid var\(--edge\); background: var\(--bg\); (resize|font|padding)`,
+		"a text field":         `SET_FIELD|popArea|border-radius: 7px; border: 1px solid ' \+|border-radius: 7px; border: 1px solid var\(--edge\); background: var\(--bg\); (resize|font|padding)`,
 		"a window's foot":      `justify-content: flex-end; gap: 8px; flex-wrap: wrap|flex-wrap: wrap; justify-content: flex-end; gap: 8px'|justify-content: flex-end; gap: 8px' \}`,
 		"text cut off":         `style: '[^'\n]*text-overflow: ellipsis`,
 		"a phone's choice row": `align-items: flex-start; cursor: pointer`,
