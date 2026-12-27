@@ -161,9 +161,8 @@ type Block struct {
 	Result bool `json:"result,omitempty"`
 	// Team marks a message between two linked Leads (teamwords.go).
 	Team *TeamWord `json:"team,omitempty"`
-	// AfterEnd marks words that moved nothing on an ended task, and the
-	// answer to them (wordsonly.go).
-	AfterEnd bool `json:"afterEnd,omitempty"`
+	// NoReport marks the answer to words that moved nothing (wordsonly.go).
+	NoReport bool `json:"noReport,omitempty"`
 }
 
 // Decision is a card waiting for the owner's Yes, No or Other.
@@ -511,11 +510,12 @@ func idNum(id string) int {
 func (f *Factory) addBlock(id string, b Block) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	id, only := replyTask(id)
 	if it := f.items[id]; it != nil {
 		if b.At == "" {
 			b.At = now()
 		}
-		lateAnswer(it, &b)
+		b.NoReport = b.NoReport || only
 		it.Blocks = append(it.Blocks, b)
 		f.saveItem(it)
 	}
@@ -649,8 +649,11 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		return "", errDone(it.ID)
 	}
 	if isConv {
-		it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: text, At: now(), AfterEnd: only && ended(it)})
+		it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: text, At: now()})
 		replyTo = it.ID
+		if only {
+			replyTo += onlyMark
+		}
 		if r := it.Run; r != nil && !only {
 			switch {
 			case it.Lane == LaneStopped:
@@ -806,7 +809,7 @@ const nothingSaid = "(none)"
 
 func lastFrom(it *Item, who string) string {
 	for _, v := range slices.Backward(it.Blocks) {
-		if v.Who == who && !v.AfterEnd {
+		if v.Who == who && !v.NoReport {
 			return v.Text
 		}
 	}

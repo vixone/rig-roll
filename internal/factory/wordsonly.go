@@ -1,6 +1,9 @@
 package factory
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
 
 // SayOnly gives the owner's words about a task to the Lead and moves nothing:
 // no restart, no carrying on and no reopening, also on a task that is done or
@@ -13,20 +16,20 @@ func (f *Factory) SayOnly(member, text, about string, files []string, marks []in
 	return err
 }
 
-// ended says whether nothing more is done on the task unless it is moved.
-func ended(it *Item) bool { return it.Lane == LaneDone || it.Lane == LaneStopped }
+// onlyMark stands behind the task's id in a turn's replyTo, where the Lead's
+// answer goes, when the words moved nothing: the answer is then no report of
+// the work (lastFrom), in any lane. It goes wherever replyTo goes, so it holds
+// after a restart and a cut turn too.
+const onlyMark = " only"
 
-// lateAnswer marks what a member says on an ended task in answer to such
-// words, so lastFrom does not take it for the report of the work. Call with
-// f.mu held.
-func lateAnswer(it *Item, b *Block) {
-	if b.Who == "you" || b.Who == "rig-roll" || !ended(it) {
-		return
-	}
-	for i := len(it.Blocks) - 1; i >= 0; i-- {
-		if v := it.Blocks[i]; v.Who == "you" {
-			b.AfterEnd = v.AfterEnd
-			return
-		}
-	}
+// answeringOnly says whether the member's turn answers such words on the task,
+// so what it shows there is no report either.
+func (m *Member) answeringOnly(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.replyTo == id+onlyMark
 }
+
+// replyTask is the task a replyTo shows the answer in, and whether it is an
+// answer to such words.
+func replyTask(replyTo string) (id string, only bool) { return strings.CutSuffix(replyTo, onlyMark) }

@@ -1828,8 +1828,9 @@ under an open task.
   task stays done. With `only: true`, which the Board panel's box sends to the
   Lead for a task nobody works on, the words move nothing: a Backlog, blocked,
   stopped or done task stays in its lane and nothing starts on it. The Lead's
-  answer is recorded in the task, and on a done or stopped task it is not
-  taken for the report of the work (`internal/factory/wordsonly.go`).
+  answer is recorded in the task and, in any lane, is not taken for the report
+  of the work, also when it comes after the report; nor is a file the Lead
+  shows with it (`internal/factory/wordsonly.go`).
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
 - A message about a task for a seat goes to the copy on that task; while
@@ -2252,7 +2253,9 @@ a message box at the bottom.
   it. Nothing of the Lead's chat is there. The box says "Tell the Lead about
   T-n" and writes to the Lead about the task; the words move nothing, and the
   panel stays open and shows them and the answer. The Lead counts as working
-  on a task only where it is the whole team.
+  on a task only where it is the whole team. The story opens at its top; after
+  that it scrolls to a card that opens, and else to its end when a word is
+  added.
 
 The box's draft belongs to the task. When a copy starts or ends its work while
 the panel is open, the row, the middle and the name on the box change, the typed

@@ -4636,6 +4636,17 @@ function panelStory(t, it) {
       r.handover && r.from ? blockEntry({ who: r.from, text: r.handover, label: 'last hand-over' }) : null,
       talk.map(blockEntry)));
 }
+// storyPlace moves the panel's story, which opens at its top, to what is new: a
+// card that opens, else the end when a word is added (the owner's, or the
+// Lead's answer).
+function storyPlace() {
+  const story = document.getElementById('panel-story'), said = story && story.getAttribute('data-said');
+  const before = S.said, card = story && story.querySelector('[data-decision]');
+  S.said = said === null || !story ? null : { id: S.boardOpen, n: +said, card: card ? card.getAttribute('data-decision') : '' };
+  if (!before || !S.said || before.id !== S.said.id) return;
+  if (card && S.said.card !== before.card) story.scrollTop = card.parentNode.offsetTop - story.offsetTop;
+  else if (S.said.n > before.n) story.scrollTop = story.scrollHeight;
+}
 // panelBox is the panel's box. Whom it writes to is set as it is drawn and
 // named on it, so the words never go to anyone else. Its draft is the task's
 // own, and stays when a copy starts or ends its work.
@@ -8466,12 +8477,7 @@ function draw() {
     ce.scrollTop = (S.toBottom || S.centreShown !== shownId) && opensAtTop(shownId) ? 0 : ce.scrollHeight;
     S.toBottom = false;
   }
-  // The panel's story opens at its top, and goes to its end when a word is
-  // added: the owner's, or the Lead's answer.
-  const story = document.getElementById('panel-story'), said = story && story.getAttribute('data-said');
-  const before = S.said;
-  S.said = said === null || !story ? null : { id: S.boardOpen, n: +said };
-  if (before && S.said && before.id === S.said.id && S.said.n > before.n) story.scrollTop = story.scrollHeight;
+  storyPlace();
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // The open team's square is brought into sight, once for each team and each

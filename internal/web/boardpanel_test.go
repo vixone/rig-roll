@@ -140,3 +140,28 @@ console.log(text(find(panel(), (n) => n.props.id === 'say-to')));
 		"solo | Steer Solo | To Solo | Stop,Steer",
 		"To the Lead, about T-5")
 }
+
+// A card that opens in the panel is scrolled to, also when words come with
+// it; else new words take the story to its end.
+func TestTheStoryShowsACardThatOpens(t *testing.T) {
+	want(t, fn(t, pageScript(t), "storyPlace")+`
+const S = { boardOpen: 'T-6', said: null };
+let said = 1, dec = 'D-1';
+const story = { offsetTop: 100, scrollTop: 0, scrollHeight: 900, getAttribute: () => String(said),
+  querySelector: () => dec ? { getAttribute: () => dec, parentNode: { offsetTop: 140 } } : null };
+const document = { getElementById: () => story };
+const at = (n, d) => { said = n; dec = d; story.scrollTop = 500; storyPlace(); console.log(n + ' ' + (d || 'no card') + ': ' + story.scrollTop); };
+at(1, 'D-1'); // opened: left as it is
+at(2, ''); // Yes, the owner's word
+at(2, 'D-2'); // the next card
+at(3, 'D-2'); // the Lead's answer
+at(4, 'D-3'); // a card and words at once
+S.boardOpen = 'T-7'; at(9, 'D-4'); // another task
+`,
+		"1 D-1: 500",
+		"2 no card: 900",
+		"2 D-2: 40",
+		"3 D-2: 900",
+		"4 D-3: 40",
+		"9 D-4: 500")
+}

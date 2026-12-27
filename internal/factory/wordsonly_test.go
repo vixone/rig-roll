@@ -2,6 +2,7 @@ package factory
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -52,9 +53,7 @@ func TestWordsOnlyNeverMoveATask(t *testing.T) {
 		if b := it.Blocks[len(it.Blocks)-2]; b.Who != "you" || b.Text != "About it, "+id {
 			t.Errorf("%s: the words are not on the task: %+v", id, b)
 		}
-		// An answer on an ended task is no report of its work.
-		late := id == stopped || id == done
-		if got := lastFrom(it, "lead"); (got == "Noted: nothing moves.") == late {
+		if got := lastFrom(it, "lead"); got == "Noted: nothing moves." {
 			t.Errorf("%s: the report reads %q", id, got)
 		}
 	}
@@ -67,5 +66,42 @@ func TestWordsOnlyNeverMoveATask(t *testing.T) {
 		if err := f.SayOnly(c.member, "About it", c.about, nil, nil); err == nil {
 			t.Errorf("%+v was taken", c)
 		}
+	}
+}
+
+// The answer is no report of the work also when it comes after the report, on
+// a task that waits for Merge; nor is a file the Lead shows with it.
+func TestAnAnswerAfterTheReportIsNoReport(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	shown := pitest.NewGate(t)
+	pitest.Use(t,
+		pitest.Rule{Match: "About it", Reply: "Noted: nothing moves.", Until: shown.File},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+	)
+	f := open(t, dir)
+	f.Say("lead", "Add a file", "")
+	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
+	was := item(t, f, "T-1")
+	report := lastFrom(was, "lead")
+	if err := f.SayOnly("lead", "About it", "T-1", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	lead := f.member("lead")
+	f.mu.Unlock()
+	waitFor(t, "the Lead on the words", func() bool { return lead.answerAbout() == "T-1" })
+	shot := filepath.Join(dir, "shot.txt")
+	os.WriteFile(shot, []byte("shot\n"), 0o644)
+	if _, err := f.SendFile(lead.Name, shot, "Here it is.", "T-1", 0); err != nil {
+		t.Fatal(err)
+	}
+	shown.Next()
+	waitFor(t, "the Lead's answer", func() bool { return lastBlock(item(t, f, "T-1")).Text == "Noted: nothing moves." })
+	it := item(t, f, "T-1")
+	if got := lastFrom(it, "lead"); got != report {
+		t.Errorf("the report reads %q, was %q", got, report)
+	}
+	if it.Lane != was.Lane || it.Run.Step != was.Run.Step {
+		t.Errorf("T-1 moved: %s → %s, step %s → %s", was.Lane, it.Lane, was.Run.Step, it.Run.Step)
 	}
 }

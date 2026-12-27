@@ -436,7 +436,7 @@ func (f *Factory) SendFile(member, path, caption, about string, phoneLimit int) 
 	where := "in your live session (it stands on no task)"
 	if conv != nil {
 		where = "on " + conv.ID
-		conv.Blocks = append(conv.Blocks, Block{Who: member, To: "you", Text: caption, Files: []string{abs}, At: now()})
+		conv.Blocks = append(conv.Blocks, Block{Who: member, To: "you", Text: caption, Files: []string{abs}, At: now(), NoReport: m.answeringOnly(conv.ID)})
 		f.saveItem(conv)
 	}
 	phone := f.forPhone(member, abs, caption, info.Size(), phoneLimit)
