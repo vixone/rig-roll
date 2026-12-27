@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"rigroll/internal/chat"
 )
@@ -241,12 +242,13 @@ func (b *Bot) Receive(ctx context.Context, token string, after int64) ([]chat.Me
 	return out, nil
 }
 
-// Send sends plain text: no parse_mode, so nothing in it is read as markup.
-func (b *Bot) Send(ctx context.Context, token string, to int64, text string, buttons []chat.Button) (int64, error) {
+// Send sends plain words and says where they are formatted (entities): no
+// parse_mode, so nothing in them is read as markup.
+func (b *Bot) Send(ctx context.Context, token string, to int64, text chat.Text, buttons []chat.Button) (int64, error) {
 	var sent struct {
 		ID int64 `json:"message_id"`
 	}
-	err := b.call(ctx, 15*time.Second, token, "sendMessage", words(map[string]any{"chat_id": to, "text": text}, buttons), &sent)
+	err := b.call(ctx, 15*time.Second, token, "sendMessage", words(map[string]any{"chat_id": to}, text, buttons), &sent)
 	return sent.ID, err
 }
 
@@ -321,8 +323,8 @@ func (b *Bot) SendFile(ctx context.Context, token string, to int64, u chat.Uploa
 
 // Edit rewrites a message the bot sent. Without buttons it loses those it
 // had.
-func (b *Bot) Edit(ctx context.Context, token string, to, id int64, text string, buttons []chat.Button) error {
-	return b.call(ctx, 15*time.Second, token, "editMessageText", words(map[string]any{"chat_id": to, "message_id": id, "text": text}, buttons), nil)
+func (b *Bot) Edit(ctx context.Context, token string, to, id int64, text chat.Text, buttons []chat.Button) error {
+	return b.call(ctx, 15*time.Second, token, "editMessageText", words(map[string]any{"chat_id": to, "message_id": id}, text, buttons), nil)
 }
 
 // Ack ends a press: the phone stops waiting and shows text, if any.
@@ -339,8 +341,69 @@ func (b *Bot) SetCommands(ctx context.Context, token string, commands []chat.Com
 	return b.call(ctx, 15*time.Second, token, "setMyCommands", map[string]any{"commands": list}, nil)
 }
 
-// words adds a message's buttons: two in one row, more one under another.
-func words(in map[string]any, buttons []chat.Button) map[string]any {
+// entity is one formatted place, counted in UTF-16 units.
+type entity struct {
+	Type   string `json:"type"`
+	Offset int    `json:"offset"`
+	Length int    `json:"length"`
+}
+
+// entities are t's marks as Telegram takes them. It allows no code inside a
+// quote, and no bold around or inside code: that one is cut around it.
+func entities(t chat.Text) (out []entity) {
+	units := func(i int) (n int) {
+		for _, r := range t.Text[:i] {
+			n += utf16.RuneLen(r)
+		}
+		return n
+	}
+	add := func(kind string, from, to int) {
+		if from < to {
+			out = append(out, entity{kind, units(from), units(to) - units(from)})
+		}
+	}
+	var quoted, code []chat.Mark
+	for _, m := range t.Marks {
+		if m.Kind == chat.Details {
+			quoted = append(quoted, m)
+			add("expandable_blockquote", m.At, m.At+m.Len)
+		}
+	}
+	for _, m := range t.Marks {
+		inQuote := slices.ContainsFunc(quoted, func(q chat.Mark) bool { return m.At < q.At+q.Len && q.At < m.At+m.Len })
+		if (m.Kind == chat.Code || m.Kind == chat.Block) && !inQuote {
+			kind := "code"
+			if m.Kind == chat.Block || strings.Contains(t.Text[m.At:m.At+m.Len], "\n") {
+				kind = "pre"
+			}
+			code = append(code, m)
+			add(kind, m.At, m.At+m.Len)
+		}
+	}
+	slices.SortFunc(code, func(a, b chat.Mark) int { return a.At - b.At })
+	for _, m := range t.Marks {
+		if m.Kind != chat.Bold {
+			continue
+		}
+		from, to := m.At, m.At+m.Len
+		for _, c := range code {
+			if c.At < to && from < c.At+c.Len {
+				add("bold", from, min(c.At, to))
+				from = c.At + c.Len
+			}
+		}
+		add("bold", from, to)
+	}
+	return out
+}
+
+// words adds a message's text, its formatting and its buttons: two in one
+// row, more one under another.
+func words(in map[string]any, text chat.Text, buttons []chat.Button) map[string]any {
+	in["text"] = text.Text
+	if e := entities(text); len(e) > 0 {
+		in["entities"] = e
+	}
 	if len(buttons) == 0 {
 		return in
 	}

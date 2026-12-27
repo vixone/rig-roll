@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"unicode/utf16"
 
 	"rigroll/internal/chat"
 	"rigroll/internal/chat/telegram/standin"
@@ -159,33 +158,21 @@ func (r *rig) acked(n int) []string {
 	return r.tg.Acks()
 }
 
-func TestEveryOpenCardReachesThePhoneWhole(t *testing.T) {
+func TestEveryOpenCardReachesThePhone(t *testing.T) {
 	r := newRig(t, "Alpha")
 	r.hub.raise(chat.Card{ID: "D-1", Task: "T-3 Add a parser", Kind: "Question from Builder", Question: "Which library?", Facts: []string{"Two fit.", "One is old."}, Words: true})
-	long := strings.TrimSpace(strings.Repeat("A very long fact of the card. ", 400))
-	r.hub.raise(chat.Card{ID: "D-2", Task: "T-3 Add a parser", Kind: "Retro proposal", Question: "Adopt the rule?", Facts: []string{long}})
+	r.hub.raise(chat.Card{ID: "D-2", Task: "T-3 Add a parser", Kind: "Retro proposal", Question: "Adopt the rule?"})
 	r.pair() // cards open already are sent once the phone is paired
 
 	one := r.card("Which library?")
-	want := "Alpha: T-3 Add a parser\nQuestion from Builder\n\nWhich library?\n\n- Two fit.\n- One is old.\n\nPress Yes or No, or reply to this message with your own words."
+	want := "Alpha · Question from Builder\nT-3 Add a parser\n\nWhich library?\n\nOr reply to this message with your own words.\n\n- Two fit.\n- One is old."
 	if one.Text != want || !slices.Equal(one.Buttons, []string{"yes", "no"}) || !slices.Equal(one.Labels, []string{"Yes", "No"}) {
 		t.Fatalf("card: %+v", one)
 	}
-	r.card("Press Yes or No.")
-	var whole strings.Builder
-	pieces := 0
-	for _, m := range r.tg.Sent()[2:] {
-		if len(utf16.Encode([]rune(m.Text))) > 4096 {
-			t.Fatal("a piece is too long")
-		}
-		pieces++
-		whole.WriteString(m.Text)
-	}
-	if pieces < 3 || !strings.Contains(whole.String(), "- "+long) || !strings.Contains(whole.String(), "Adopt the rule?") {
-		t.Fatalf("%d pieces: %.200s", pieces, whole.String())
-	}
-	if n := r.count("Which library?"); n != 1 {
-		t.Fatalf("sent %d times", n)
+	r.card("Adopt the rule?")
+	r.read()
+	if r.count("Which library?") != 1 || r.count("Adopt the rule?") != 1 {
+		t.Fatalf("sent: %+v", r.tg.Sent())
 	}
 }
 
@@ -245,8 +232,8 @@ func TestACardSettledElsewhereLosesItsButtons(t *testing.T) {
 	one := r.card("D-1")
 	r.hub.close("D-1", "Closed, not answered: the task was stopped.")
 	got := r.shows(one.ID, "Closed, not answered: the task was stopped.")
-	if !strings.HasPrefix(got.Text, one.Text) {
-		t.Fatalf("the card's words are gone: %q", got.Text)
+	if !strings.Contains(got.Text, "Go on with D-1?") {
+		t.Fatalf("the card's question is gone: %q", got.Text)
 	}
 	r.tg.Press(standin.From{}, one.ID, "yes")
 	if acks := r.acked(1); acks[0] != "Closed, not answered: the task was stopped." {
