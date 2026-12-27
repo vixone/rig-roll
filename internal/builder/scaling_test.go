@@ -37,8 +37,8 @@ func TestSeveralCopiesSwitchScalingOn(t *testing.T) {
 		want   bool
 	}{
 		{"none", nil, false},
-		{"one", []CopySpec{{Name: "builder", Highest: num(1)}}, false},
-		{"several", []CopySpec{{Name: "builder", Highest: num(5)}}, true},
+		{"one", []CopySpec{{Name: "builder", Highest: new(1)}}, false},
+		{"several", []CopySpec{{Name: "builder", Highest: new(5)}}, true},
 	} {
 		folder := filepath.Join(t.TempDir(), c.name)
 		said, on, _ := scalingOf(t, b, h, Proposal{Name: c.name, Folder: folder, Template: "starter", Copies: c.copies})

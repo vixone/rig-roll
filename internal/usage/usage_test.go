@@ -3,6 +3,7 @@ package usage
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -21,15 +22,7 @@ func write(t *testing.T, dir, name, text string) {
 
 // ask is an assistant's line: what was sent and what came back.
 func ask(id, at string, context int, content string) string {
-	return `{"type":"message","id":"` + id + `","timestamp":"` + at + `","message":{"role":"assistant","content":[` + content + `],"usage":{"input":10,"output":5,"cacheRead":` + itoa(context-10) + `,"cacheWrite":0,"cost":{"total":0.5}}}}` + "\n"
-}
-
-func itoa(n int) string {
-	b := []byte{}
-	for ; n > 0; n /= 10 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-	}
-	return string(b)
+	return `{"type":"message","id":"` + id + `","timestamp":"` + at + `","message":{"role":"assistant","content":[` + content + `],"usage":{"input":10,"output":5,"cacheRead":` + strconv.Itoa(context-10) + `,"cacheWrite":0,"cost":{"total":0.5}}}}` + "\n"
 }
 
 const (
@@ -100,7 +93,7 @@ func TestAConversationSaysWhatEachRequestHeld(t *testing.T) {
 	}
 	var got []string
 	for _, it := range c.Items {
-		s := []string{itoa(it.Cat + 1), it.Label, itoa(it.From + 1)}
+		s := []string{strconv.Itoa(it.Cat + 1), it.Label, strconv.Itoa(it.From + 1)}
 		if it.Copy > 1 {
 			s = append(s, map[bool]string{true: "changed", false: "same"}[it.Changed])
 		}
@@ -163,7 +156,7 @@ func TestAToolTakenAwayStaysInTheContext(t *testing.T) {
 	var got []string
 	for _, it := range c.Items {
 		if it.Cat == catTools {
-			got = append(got, it.Label+"|"+itoa(it.From+1)+"|"+itoa(it.Until+2)+"|"+itoa(it.Removed+1))
+			got = append(got, it.Label+"|"+strconv.Itoa(it.From+1)+"|"+strconv.Itoa(it.Until+2)+"|"+strconv.Itoa(it.Removed+1))
 		}
 	}
 	if want := "bash|1|1|1 browser|1|1|3 bash|2|1|1"; strings.Join(got, " ") != want {

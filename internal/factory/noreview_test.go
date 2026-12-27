@@ -31,7 +31,7 @@ func TestAGoalsEndSpeaksOfAReviewOnlyWithAReviewStage(t *testing.T) {
 			r.card("merge")
 			b, _ := os.ReadFile(r.log)
 			var turn string
-			for _, line := range strings.Split(string(b), "\n") {
+			for line := range strings.SplitSeq(string(b), "\n") {
 				if strings.Contains(line, `"type":"prompt"`) && strings.Contains(line, reportAsk) {
 					turn = line
 				}

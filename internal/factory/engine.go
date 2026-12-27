@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -273,12 +274,10 @@ func (f *Factory) loop() {
 				break
 			}
 			// Each task is driven on its own, side by side with the others.
-			f.engine.Add(1)
-			go func() {
-				defer f.engine.Done()
+			f.engine.Go(func() {
 				f.drive(id)
 				f.wakeEngine() // a place is free
-			}()
+			})
 		}
 		f.backlogAsk()
 	}
@@ -419,7 +418,7 @@ func (f *Factory) drive(id string) {
 		}
 	}
 	f.mu.Unlock()
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		select {
 		case <-f.closed:
 			return
@@ -1873,8 +1872,8 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 }
 
 func lastGate(it *Item, gate string) *Decision {
-	for i := len(it.Decisions) - 1; i >= 0; i-- {
-		if d := it.Decisions[i]; d.Kind == "gate" && d.Gate == gate {
+	for _, d := range slices.Backward(it.Decisions) {
+		if d.Kind == "gate" && d.Gate == gate {
 			return d
 		}
 	}
@@ -1882,8 +1881,8 @@ func lastGate(it *Item, gate string) *Decision {
 }
 
 func lastKind(it *Item, kind string) *Decision {
-	for i := len(it.Decisions) - 1; i >= 0; i-- {
-		if d := it.Decisions[i]; d.Kind == kind {
+	for _, d := range slices.Backward(it.Decisions) {
+		if d.Kind == kind {
 			return d
 		}
 	}
@@ -1898,7 +1897,7 @@ var (
 
 func (f *Factory) askLeadGate(task, prompt string, g ofs.Gate) (string, []string, bool, error) {
 	var reply string
-	for try := 0; try < 2; try++ {
+	for try := range 2 {
 		text, _, err := f.leadTurn(task, "gate", prompt, nil, try > 0)
 		if err != nil {
 			return "", nil, false, err
@@ -1922,7 +1921,7 @@ func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
 		q = strings.TrimSpace(mm[1])
 	}
 	var ev []string
-	for _, line := range strings.Split(reply, "\n") {
+	for line := range strings.SplitSeq(reply, "\n") {
 		t := strings.TrimSpace(line)
 		if strings.HasPrefix(t, "- ") || strings.HasPrefix(t, "* ") {
 			ev = append(ev, strings.TrimSpace(t[2:]))
@@ -1982,7 +1981,7 @@ func (f *Factory) leadImages(paths []string) []image {
 }
 
 func (f *Factory) askLeadRoute(task, prompt string, edges []ofs.Edge, images []image) (string, error) {
-	for try := 0; try < 2; try++ {
+	for try := range 2 {
 		text, _, err := f.leadTurn(task, "route", prompt, images, try > 0)
 		images = nil
 		if err != nil {
@@ -2014,7 +2013,7 @@ func choiceList(edges []ofs.Edge) string {
 
 func firstLine(s string) string {
 	s = strings.TrimSpace(s)
-	for _, line := range strings.Split(s, "\n") {
+	for line := range strings.SplitSeq(s, "\n") {
 		t := strings.TrimSpace(strings.TrimLeft(line, "#*- "))
 		if t != "" {
 			return ClipRunes(t, 140)

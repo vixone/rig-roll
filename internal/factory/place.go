@@ -218,10 +218,7 @@ func (f *Factory) laterFull() (*role, int) {
 		if r.Name == f.def.Foreman || !ok || i <= last {
 			continue
 		}
-		most := f.mostOf(r)
-		if most < 1 {
-			most = 1
-		}
+		most := max(f.mostOf(r), 1)
 		if count[r.Name] > 2*most {
 			return r, count[r.Name]
 		}

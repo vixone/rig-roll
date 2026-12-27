@@ -2,6 +2,7 @@ package factory
 
 import (
 	"bytes"
+	"maps"
 	"runtime"
 	"strings"
 	"testing"
@@ -117,9 +118,7 @@ func TestALateCostReportStaysWithItsSession(t *testing.T) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		sessions = map[string]float64{}
-		for k, v := range m.state().SessionCost {
-			sessions[k] = v
-		}
+		maps.Copy(sessions, m.state().SessionCost)
 		return m.state().Cost, f.st.Spend[today()], sessions
 	}
 	seat, day, _ := total()

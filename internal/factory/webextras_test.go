@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,7 +155,7 @@ func TestWebEnableFindsEveryToolItTurnsOn(t *testing.T) {
 		t.Fatalf("pi-web-access is not loaded: %v", args)
 	}
 	for _, want := range []string{"web_enable", "web_search", "source_check", "fetch_content", "get_search_content"} {
-		if !contains(allow, want) {
+		if !slices.Contains(allow, want) {
 			t.Errorf("the Lead's --tools lacks %s, so web_enable cannot turn the web tools on: %v", want, allow)
 		}
 	}

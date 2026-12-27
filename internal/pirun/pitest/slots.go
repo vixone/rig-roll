@@ -94,7 +94,7 @@ func lineUp(rank int, short bool, late func() bool) (release func()) {
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
-		for i := 0; i < n; i++ {
+		for i := range n {
 			f, err := os.OpenFile(filepath.Join(dir, strconv.Itoa(i)), os.O_CREATE|os.O_RDWR, 0o600)
 			if err != nil {
 				// No places on this machine: run without one.

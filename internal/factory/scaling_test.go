@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -8,12 +9,10 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 // quickIdle sets the idle wait to 100 ms.
 func quickIdle(t *testing.T, f *Factory) {
 	t.Helper()
-	if err := f.PatchConfig(ConfigPatch{IdleMinutes: ptr(0.1 / 60)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{IdleMinutes: new(0.1 / 60)}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -22,19 +21,14 @@ func quickIdle(t *testing.T, f *Factory) {
 func sizeLog(f *Factory) []string {
 	var out []string
 	es := f.Scale().Entries
-	for i := len(es) - 1; i >= 0; i-- {
-		out = append(out, es[i].Text)
+	for _, e := range slices.Backward(es) {
+		out = append(out, e.Text)
 	}
 	return out
 }
 
 func hasLine(f *Factory, line string) bool {
-	for _, l := range sizeLog(f) {
-		if l == line {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(sizeLog(f), line)
 }
 
 func waitLine(t *testing.T, f *Factory, line string) {
@@ -101,12 +95,7 @@ func TestTwoQueuedTasksBringUpASecondBuilderThatStopsWhenIdle(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "a Lead prompt with the team line", func() bool {
-		for _, id := range sentTo(t, log, "Team: Builder ×1 (1 to 2; stopped Builder-") {
-			if id == "test-lead" {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(sentTo(t, log, "Team: Builder ×1 (1 to 2; stopped Builder-"), "test-lead")
 	})
 }
 
@@ -119,7 +108,7 @@ func TestACopyInAStageIsNeverStopped(t *testing.T) {
 	quickIdle(t, f)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder at work", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
-	if _, err := f.SetPin("builder", ptr(0), "owner", "", false); err != nil {
+	if _, err := f.SetPin("builder", new(0), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
@@ -175,7 +164,7 @@ func TestARestartWithTwoStagesRunning(t *testing.T) {
 		return b["builder-1"] != "" && b["builder-2"] != ""
 	})
 	waitFor(t, "both briefs sent", func() bool { return len(sentTo(t, log, `Stage \"build\"`)) == 2 })
-	if _, err := f.SetPin("builder", ptr(2), "owner", "", false); err != nil {
+	if _, err := f.SetPin("builder", new(2), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	f.Close()
@@ -217,7 +206,7 @@ func TestTheSlowDownPointHoldsANewCopy(t *testing.T) {
 	f.Say("lead", "Make beta", "")
 	want := "Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Spend."
 	waitFor(t, "T-2 held by the spend", func() bool { return item(t, f, "T-2").Summary == want })
-	if err := f.PatchConfig(ConfigPatch{SpendLimit: ptr(100.0)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{SpendLimit: new(100.0)}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "T-2 on Builder-2", func() bool { return f.BusyWith()["builder-2"] == "T-2" })
@@ -234,26 +223,26 @@ func TestPinsAndBounds(t *testing.T) {
 			t.Fatalf("got %v, want %q", err, want)
 		}
 	}
-	_, err := f.ScaleRole("lead", "builder", ptr(3), "three tasks")
+	_, err := f.ScaleRole("lead", "builder", new(3), "three tasks")
 	refused(err, "Builder can be fixed between 1 and 2 copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.")
-	_, err = f.ScaleRole("lead", "builder", ptr(2), "")
+	_, err = f.ScaleRole("lead", "builder", new(2), "")
 	refused(err, "Say why, in a few plain words (why); it is kept in the Scaling log.")
-	_, err = f.ScaleRole("builder-1", "builder", ptr(2), "more")
+	_, err = f.ScaleRole("builder-1", "builder", new(2), "more")
 	refused(err, "Only the Lead can change how many copies a member runs.")
-	_, err = f.ScaleRole("lead", "lead", ptr(1), "me")
+	_, err = f.ScaleRole("lead", "lead", new(1), "me")
 	refused(err, "Lead leads the team and always runs as exactly one, so it cannot be scaled.")
-	if _, err := f.ScaleRole("lead", "builder", ptr(2), "two tasks need building"); err != nil {
+	if _, err := f.ScaleRole("lead", "builder", new(2), "two tasks need building"); err != nil {
 		t.Fatal(err)
 	}
 	waitLine(t, f, "Started Builder-2: Builder is fixed at 2.")
 	if !hasLine(f, "Fixed Builder at 2, by the Lead: two tasks need building.") {
 		t.Fatalf("%v", sizeLog(f))
 	}
-	_, err = f.SetPin("builder", ptr(3), "owner", "", false)
+	_, err = f.SetPin("builder", new(3), "owner", "", false)
 	refused(err, "Builder's highest is 2. Fix it at 3 anyway? Send it again with anyway, or raise the highest.")
-	_, err = f.SetPin("builder", ptr(6), "owner", "", true)
+	_, err = f.SetPin("builder", new(6), "owner", "", true)
 	refused(err, "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Settings, Scaling first.")
-	if _, err := f.SetPin("builder", ptr(3), "owner", "", true); err != nil {
+	if _, err := f.SetPin("builder", new(3), "owner", "", true); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.ScaleRole("lead", "builder", nil, "back to normal")
@@ -272,7 +261,7 @@ func TestPinsAndBounds(t *testing.T) {
 	if !hasLine(f, "Reviewer's lowest is now 0 and its highest 3, by you.") {
 		t.Fatalf("%v", sizeLog(f))
 	}
-	for _, bad := range []ConfigPatch{{TeamCap: ptr(0)}, {IdleMinutes: ptr(-1.0)}, {SlowAtPercent: ptr(101)}} {
+	for _, bad := range []ConfigPatch{{TeamCap: new(0)}, {IdleMinutes: new(-1.0)}, {SlowAtPercent: new(101)}} {
 		if err := f.PatchConfig(bad); err == nil {
 			t.Fatalf("%+v was taken", bad)
 		}
@@ -285,7 +274,7 @@ func TestALeadPinEndsByItself(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	quickIdle(t, f)
-	if _, err := f.ScaleRole("lead", "builder", ptr(2), "a burst is coming"); err != nil {
+	if _, err := f.ScaleRole("lead", "builder", new(2), "a burst is coming"); err != nil {
 		t.Fatal(err)
 	}
 	waitLine(t, f, "Builder is back to rig-roll decides: the Lead's fixed number ended, as nothing waited for Builder for 0.1 seconds.")

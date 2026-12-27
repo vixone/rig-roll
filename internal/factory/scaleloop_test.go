@@ -167,7 +167,7 @@ func TestAPinPastTheHighestRunsTwo(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:1")
 	build := heldBuild(t)
 	f := open(t, dir)
-	if _, err := f.SetPin("builder", ptr(2), "owner", "", true); err != nil {
+	if _, err := f.SetPin("builder", new(2), "owner", "", true); err != nil {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make alpha", "")
@@ -189,7 +189,7 @@ func TestScalingOffStartsNoSecondCopy(t *testing.T) {
 	review := pitest.NewGate(t)
 	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(false)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make alpha", "")
@@ -250,11 +250,11 @@ func TestAFixedNumberBelowTheCopiesStopsTheIdleOneAtOnce(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:3")
 	pitest.Use(t)
 	f := open(t, dir)
-	if _, err := f.SetPin("builder", ptr(2), "owner", "", false); err != nil {
+	if _, err := f.SetPin("builder", new(2), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "two builders", func() bool { return copiesOf(f, "builder") == "builder-1 builder-2" })
-	out, err := f.SetPin("builder", ptr(1), "owner", "", false)
+	out, err := f.SetPin("builder", new(1), "owner", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

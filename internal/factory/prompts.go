@@ -2,8 +2,9 @@ package factory
 
 import (
 	"fmt"
+	"maps"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 
 	"rigroll/internal/ofs"
@@ -82,19 +83,19 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("Your tools only read: you cannot change files or run commands. These tools are your role's on purpose: work with them.\n\n")
 		} else if len(extras) == 0 {
 			b.WriteString("Your tools only read (" + strings.Join(extOf(w).tools, ", ") + "): you cannot change files or run commands. Read, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
-		} else if contains(extras, "shell") {
+		} else if slices.Contains(extras, "shell") {
 			b.WriteString("Your tools read (" + strings.Join(extOf(w).tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "). Read, check, judge and report. These tools are your role's on purpose: work with them.\n\n")
 		} else {
 			b.WriteString("Your tools only read (" + strings.Join(extOf(w).tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "): you cannot change files, and you run only what those tools run. Read, check, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
 		}
 	}
 	b.WriteString(extrasText(extras, f.scratchOf(m)))
-	if contains(extras, "design") {
+	if slices.Contains(extras, "design") {
 		if _, err := f.findImpeccable(); err != nil {
 			b.WriteString("Right now design cannot run: " + err.Error() + " Tell the owner so if a mock is asked for.\n\n")
 		}
 	}
-	if contains(extras, "web") {
+	if slices.Contains(extras, "web") {
 		if _, err := f.findWebAccess(); err != nil {
 			b.WriteString("Right now web_search and fetch_content cannot run: " + err.Error() + " Say so in your hand-over when a question needs the web.\n\n")
 		}
@@ -437,16 +438,10 @@ func sectionKey(name string) string {
 // member, for the refusal.
 func mergeSections(who, body string, sent map[string]string) (string, []string, error) {
 	const rule = "A section is named by its heading or its key: %s. Nothing was changed."
-	names := make([]string, 0, len(sent))
-	for n := range sent {
-		names = append(names, n)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(sent))
 	old := ParseSections(body)
 	sec, by := map[string]string{}, map[string]string{}
-	for k, v := range old {
-		sec[k] = v
-	}
+	maps.Copy(sec, old)
 	for _, n := range names {
 		k := sectionKey(n)
 		if k == "" {

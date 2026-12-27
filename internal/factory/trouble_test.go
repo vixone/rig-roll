@@ -388,7 +388,7 @@ func TestTheOwnerIsAskedWhenTooManyPiecesNeedTheLead(t *testing.T) {
 			if _, err := r.f.GoalChange("lead", GoalChange{Task: "T-1", Retry: []string{"p1"}}); err == nil || !strings.Contains(err.Error(), "paused") {
 				t.Errorf("change while paused: %v", err)
 			}
-			if err := func() error { _, err := r.f.LeadAnswer(d.ID, "yes", "", false); return err }(); err == nil {
+			if _, err := r.f.LeadAnswer(d.ID, "yes", "", false); err == nil {
 				t.Error("the Lead answered the owner's card")
 			}
 			// Turns under way finish; a piece that waits starts no more.

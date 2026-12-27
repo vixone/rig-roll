@@ -225,7 +225,7 @@ func TestACardNobodyAnswersGoesToTheOwner(t *testing.T) {
 	waitFor(t, "the copy to go to the owner", func() bool { return toOwner(a, d.ID) })
 	s, _ := os.ReadFile(log)
 	turns := 0
-	for _, line := range strings.Split(string(s), "\n") {
+	for line := range strings.SplitSeq(string(s), "\n") {
 		if strings.Contains(line, `"type":"prompt"`) && strings.Contains(line, "waits on you: B, ") {
 			turns++
 		}

@@ -260,7 +260,7 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 		if !started(it) && f.inLine(it) {
 			line = 1
 			for _, x := range f.items {
-				if x != it && f.inLine(x) && !started(x) && byRank(x, it) {
+				if x != it && f.inLine(x) && !started(x) && byRank(x, it) < 0 {
 					line++
 				}
 			}

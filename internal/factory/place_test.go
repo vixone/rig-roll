@@ -3,6 +3,7 @@ package factory
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,8 +170,8 @@ func TestAHoldThatFlickersWritesOneLine(t *testing.T) {
 	f.mu.Lock()
 	f.scaleQuiet = true
 	f.holdShown, f.holdGone = nil, map[string]time.Time{}
-	for i := len(f.st.ScaleLog) - 1; i >= 0; i-- {
-		if f.st.ScaleLog[i].Role == "builder" {
+	for i, v := range slices.Backward(f.st.ScaleLog) {
+		if v.Role == "builder" {
 			f.st.ScaleLog = append(f.st.ScaleLog[:i], f.st.ScaleLog[i+1:]...)
 		}
 	}
@@ -198,7 +199,7 @@ func TestAHoldThatFlickersWritesOneLine(t *testing.T) {
 		f.logHolds(hs, at)
 		f.mu.Unlock()
 	}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		pass(true, 0)
 		pass(false, 100*time.Millisecond)
 	}

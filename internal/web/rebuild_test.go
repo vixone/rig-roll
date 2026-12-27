@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"net/http"
 	"os"
@@ -203,11 +204,7 @@ func TestFailedRebuildTellsTheLeadAndRestartsNothing(t *testing.T) {
 	}
 }
 
-var errNoGo = errorString("Go is not installed, or not on the server's PATH, so rig-roll cannot be built.")
-
-type errorString string
-
-func (e errorString) Error() string { return string(e) }
+var errNoGo = errors.New("Go is not installed, or not on the server's PATH, so rig-roll cannot be built.")
 
 // A rebuild set by the Lead drains every team: no new stage starts while
 // it waits. Cancelled, or not started, the line goes on at once.

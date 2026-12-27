@@ -181,7 +181,7 @@ func clashRun(t *testing.T, fix pitest.Rule) (*Factory, string, pitest.Gate) {
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
 	)
 	f := open(t, dir)
-	f.PatchConfig(ConfigPatch{Route: ptr(false)})
+	f.PatchConfig(ConfigPatch{Route: new(false)})
 	f.Say("lead", "Change the readme", "")
 	waitFor(t, "the plan", func() bool { return f.BusyWith()["analyst-1"] == "T-1" })
 	moveBase(t, dir, "README.md", "from the owner\n")

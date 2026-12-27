@@ -2,6 +2,7 @@ package factory
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,9 +52,7 @@ func junkCall(t *testing.T, f *Factory, who, req string) string {
 func junkFound(t *testing.T, from, to int, extra map[string]any) string {
 	t.Helper()
 	x := map[string]any{"type": "dead code", "file": "a.go", "from": from, "to": to, "what": "old does nothing", "proof": "grep finds no caller", "action": "delete", "risk": "low", "lines": to - from + 1}
-	for k, v := range extra {
-		x[k] = v
-	}
+	maps.Copy(x, extra)
 	b, err := json.Marshal(x)
 	if err != nil {
 		t.Fatal(err)

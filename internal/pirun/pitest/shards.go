@@ -77,13 +77,7 @@ func countFrom(env string) int {
 			return n
 		}
 	}
-	n := runtime.NumCPU() / 2
-	if n > 8 {
-		n = 8
-	}
-	if n < 1 {
-		n = 1
-	}
+	n := max(min(runtime.NumCPU()/2, 8), 1)
 	return n
 }
 
@@ -182,9 +176,7 @@ func runSplit() (code int, split bool) {
 		return len(queue)
 	}
 	for i := 0; i < n; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			mine := rank()
 			for left() > 0 {
 				clock.add(0, 1)
@@ -232,7 +224,7 @@ func runSplit() (code int, split bool) {
 				}
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	saveTimes(file, ran)
@@ -262,7 +254,7 @@ func listTests(pattern string) ([]string, error) {
 		return nil, err
 	}
 	var names []string
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "Test") && !strings.ContainsAny(line, " \t") {
 			names = append(names, line)
@@ -311,7 +303,7 @@ func (in *inputs) add(log string) {
 	b, _ := os.ReadFile(log)
 	os.Remove(log)
 	moved := bytes.Contains(b, []byte("\nchdir "))
-	for _, l := range strings.Split(string(b), "\n") {
+	for l := range strings.SplitSeq(string(b), "\n") {
 		if l == "" || strings.HasPrefix(l, "#") || (!moved && in.seen[l]) {
 			continue
 		}

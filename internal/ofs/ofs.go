@@ -5,6 +5,7 @@
 package ofs
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -213,12 +215,8 @@ func Load(root string) (*Factory, error) {
 	l.validateResources()
 	l.collectAdvisories()
 	if len(l.problems) != 0 {
-		sort.Slice(l.problems, func(i, j int) bool {
-			a, b := l.problems[i], l.problems[j]
-			if a.File != b.File {
-				return a.File < b.File
-			}
-			return a.Message < b.Message
+		slices.SortFunc(l.problems, func(a, b Problem) int {
+			return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Message, b.Message))
 		})
 		return nil, &InvalidError{Problems: l.problems}
 	}

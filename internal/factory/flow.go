@@ -2,11 +2,12 @@ package factory
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"time"
 )
 
@@ -157,7 +158,7 @@ func (f *Factory) Flow(period string) FlowPage {
 	f.mu.Unlock()
 	// One order each time: of two tasks as old as each other, the page names
 	// the same one on every look.
-	sort.Slice(tasks, func(i, j int) bool { return idNum(tasks[i].id) < idNum(tasks[j].id) })
+	slices.SortFunc(tasks, func(a, b flowTask) int { return cmp.Compare(idNum(a.id), idNum(b.id)) })
 	p := f.flowSpent(flowOf(lanes, period, at, moves, tasks), flowSince(period, at), at)
 	for _, s := range seats {
 		row := FlowSeat{Seat: s.role, Name: s.name, Cost: cents(s.cost)}
@@ -166,11 +167,8 @@ func (f *Factory) Flow(period string) FlowPage {
 		}
 		p.Seats = append(p.Seats, row)
 	}
-	sort.Slice(p.Seats, func(i, j int) bool {
-		if p.Seats[i].Cost != p.Seats[j].Cost {
-			return p.Seats[i].Cost > p.Seats[j].Cost
-		}
-		return p.Seats[i].Seat < p.Seats[j].Seat
+	slices.SortFunc(p.Seats, func(a, b FlowSeat) int {
+		return cmp.Or(cmp.Compare(b.Cost, a.Cost), cmp.Compare(a.Seat, b.Seat))
 	})
 	return p
 }
@@ -220,7 +218,7 @@ func (f *Factory) readMoves() []MoveLine {
 // lines that do not parse, such as a cut last line, are left out.
 func parseMoves(b []byte) []MoveLine {
 	var out []MoveLine
-	for _, line := range bytes.Split(b, []byte("\n")) {
+	for line := range bytes.SplitSeq(b, []byte("\n")) {
 		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
@@ -274,7 +272,7 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 	var stays []flowStay
 	for _, id := range order {
 		ls := perTask[id]
-		sort.SliceStable(ls, func(i, j int) bool { return ls[i].At < ls[j].At })
+		slices.SortStableFunc(ls, func(a, b MoveLine) int { return cmp.Compare(a.At, b.At) })
 		lane, start := "", time.Time{}
 		for _, l := range ls {
 			t, err := time.Parse(time.RFC3339, l.At)
@@ -344,7 +342,7 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 	for i := range p.Lanes {
 		r := &p.Lanes[i]
 		ls := lengths[r.LaneID]
-		sort.Float64s(ls)
+		slices.Sort(ls)
 		r.Stays = len(ls)
 		r.Median, r.Under90 = math.Round(quantile(ls, 0.5)), math.Round(quantile(ls, 0.9))
 		r.Total = math.Round(r.Total)
@@ -352,11 +350,8 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 			best, p.Amber = r.Total, r.LaneID
 		}
 	}
-	sort.SliceStable(p.Longest, func(i, j int) bool {
-		if p.Longest[i].Seconds != p.Longest[j].Seconds {
-			return p.Longest[i].Seconds > p.Longest[j].Seconds
-		}
-		return p.Longest[i].ID < p.Longest[j].ID
+	slices.SortStableFunc(p.Longest, func(a, b FlowStand) int {
+		return cmp.Or(cmp.Compare(b.Seconds, a.Seconds), cmp.Compare(a.ID, b.ID))
 	})
 	if len(p.Longest) > 5 {
 		p.Longest = p.Longest[:5]
@@ -384,7 +379,7 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 			toMerge = append(toMerge, t.seconds)
 		}
 	}
-	sort.Float64s(toMerge)
+	slices.Sort(toMerge)
 	p.ToMerge = math.Round(quantile(toMerge, 0.5))
 	if allS > 0 {
 		p.WorkShare = math.Round(workS/allS*1000) / 1000

@@ -3,6 +3,7 @@ package web
 import (
 	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -23,7 +24,7 @@ func TestEveryColourIsAToken(t *testing.T) {
 		t.Fatal("the tokens hold no colours")
 	}
 	style := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(strings.Replace(all[open:end], tokens, "", 1), "")
-	for _, line := range strings.Split(style, "\n") {
+	for line := range strings.SplitSeq(style, "\n") {
 		if m := raw.FindString(line); m != "" {
 			t.Errorf("the style has the colour %s outside the tokens: %.120s", m, line)
 		}
@@ -31,7 +32,7 @@ func TestEveryColourIsAToken(t *testing.T) {
 	src := pageScript(t)
 	src = regexp.MustCompile(`(?s)\nconst ROLES = \{.*?\n\};`).ReplaceAllString(src, "")
 	src = regexp.MustCompile(`\nconst (EXTRA|LINK_COLOURS|AN_CATS|SEAT_FILLS) = .*`).ReplaceAllString(src, "")
-	for _, line := range strings.Split(src, "\n") {
+	for line := range strings.SplitSeq(src, "\n") {
 		if m := raw.FindString(line); m != "" && !strings.HasPrefix(strings.TrimSpace(line), "//") {
 			t.Errorf("the script has the colour %s: %.160s", m, strings.TrimSpace(line))
 		}
@@ -68,12 +69,9 @@ func TestTheInksAreReadable(t *testing.T) {
 }
 
 func rgb(hex string) (c [3]float64) {
+	n, _ := strconv.ParseUint(hex, 16, 32)
 	for i := range c {
-		n := 0
-		for _, r := range strings.ToLower(hex[i*2 : i*2+2]) {
-			n = n*16 + strings.IndexRune("0123456789abcdef", r)
-		}
-		c[i] = float64(n) / 255
+		c[i] = float64(n>>(16-8*i)&255) / 255
 	}
 	return c
 }

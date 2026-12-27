@@ -48,7 +48,7 @@ func TestTalkPausesAfterTheLimit(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	for i := 0; i < talkLimit; i++ {
+	for i := range talkLimit {
 		if _, err := f.MessageMember("analyst", "builder", "ping", "T-1", false); err != nil {
 			t.Fatalf("message %d: %v", i+1, err)
 		}

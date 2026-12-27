@@ -117,28 +117,16 @@ func (f *Factory) mergeWaitWords(it *Item, ahead string) string {
 		}
 		return ahead + why + " and both change " + fileList(files) + "."
 	}
-	if it.Run != nil && len(it.Run.Together) > 1 && contains(it.Run.Together, ahead) {
+	if it.Run != nil && len(it.Run.Together) > 1 && slices.Contains(it.Run.Together, ahead) {
 		return togetherWords(it)
 	}
 	return mergeWait(ahead)
 }
 
-func sameList(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 // hasShared says whether a task holds the result of the shared check of
 // its group, by the saved fields only (no git). The caller holds f.mu.
 func hasShared(it *Item) bool {
-	return it.Run != nil && len(it.Run.Together) > 0 && it.Check != nil && sameList(it.Check.Together, it.Run.Together)
+	return it.Run != nil && len(it.Run.Together) > 0 && it.Check != nil && slices.Equal(it.Check.Together, it.Run.Together)
 }
 
 // passesInGroup says whether a task behind head in the merge line may go
@@ -146,7 +134,7 @@ func hasShared(it *Item) bool {
 // holds its result. The caller holds f.mu.
 func passesInGroup(it, head *Item) bool {
 	return head != nil && head.Run != nil && len(it.Run.Together) > 1 &&
-		sameList(head.Run.Together, it.Run.Together) && hasShared(it)
+		slices.Equal(head.Run.Together, it.Run.Together) && hasShared(it)
 }
 
 // groupAhead is, for a task of head's group that may go on, the task of the
@@ -161,7 +149,7 @@ func groupAhead(it *Item, line []string) string {
 		if id == it.ID {
 			break
 		}
-		if contains(it.Run.Together, id) {
+		if slices.Contains(it.Run.Together, id) {
 			return id
 		}
 	}
@@ -171,7 +159,7 @@ func groupAhead(it *Item, line []string) string {
 // sharedResult is the task's shared check result when it still counts for
 // its branch as it is now, else nil. The caller holds f.mu.
 func (f *Factory) sharedResult(it *Item) *CheckResult {
-	if !hasShared(it) || !contains(it.Run.Together, it.ID) || it.Check.Command != f.st.Config.Check {
+	if !hasShared(it) || !slices.Contains(it.Run.Together, it.ID) || it.Check.Command != f.st.Config.Check {
 		return nil
 	}
 	if head, err := worktree.Head(f.Project, it.Branch); err != nil || head != it.Check.Head {
@@ -316,7 +304,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 	// The members still waiting for this result: a move by hand meanwhile
 	// took a task out.
 	still := func(x *Item) bool {
-		return x.Gen == gens[x.ID] && openTask(x) && x.Run.Step == "merge" && sameList(x.Run.Together, ids)
+		return x.Gen == gens[x.ID] && openTask(x) && x.Run.Step == "merge" && slices.Equal(x.Run.Together, ids)
 	}
 	byBranch := map[string]string{}
 	var branches []string

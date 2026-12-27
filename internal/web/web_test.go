@@ -257,7 +257,7 @@ func readSSE(t *testing.T, e *env, path, last string, n int) []sseEvent {
 func TestEventsResumeAfterLastEventID(t *testing.T) {
 	e := start(t)
 	id := e.create("Notes")
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		resp, b := e.do("POST", "/api/f/"+id+"/say", e.origin(), map[string]string{"member": "builder", "text": "hello " + strconv.Itoa(i)}, nil)
 		if resp.StatusCode != 200 {
 			t.Fatalf("say: %d %s", resp.StatusCode, b)

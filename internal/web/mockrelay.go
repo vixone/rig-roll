@@ -1,7 +1,7 @@
 package web
 
 import (
-	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -137,7 +137,7 @@ func (s *Server) retryMocks(ctx context.Context, rm *remote) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(orElse(s.RemoteRetry, 5*time.Second)):
+		case <-time.After(cmp.Or(s.RemoteRetry, 5*time.Second)):
 		}
 		rm.fetching.Lock() // as fetch does, so an old list of teams never wins
 		rm.mu.Lock()
@@ -310,7 +310,7 @@ func (s *Server) passMock(rm *remote, team, part string, port, helperPort int) h
 			}
 			h.Set("Content-Length", strconv.Itoa(len(b)))
 			w.WriteHeader(resp.StatusCode)
-			io.Copy(w, bytes.NewReader(b))
+			w.Write(b)
 			return
 		}
 		w.WriteHeader(resp.StatusCode)

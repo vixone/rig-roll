@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -211,7 +212,7 @@ func (f *Factory) retroPrompt(r retro, at, notes string) string {
 	}
 	b.WriteString(flowText(f.flowSpent(flowBetween(lanes, since, end, moves, tasks), since, end), true))
 	if r.At != "" {
-		fmt.Fprintf(&b, "\n## The same figures for the period before (%s to %s)\n\n", firstNonEmpty(r.Prev, "the beginning"), r.At)
+		fmt.Fprintf(&b, "\n## The same figures for the period before (%s to %s)\n\n", cmp.Or(r.Prev, "the beginning"), r.At)
 		b.WriteString(flowText(f.flowSpent(flowBetween(lanes, retroFrom(r.Prev), atTime(r.At), moves, tasks), retroFrom(r.Prev), atTime(r.At)), false))
 	}
 
@@ -260,13 +261,6 @@ func retroFrom(at string) time.Time {
 		return t
 	}
 	return t.Add(time.Second)
-}
-
-func firstNonEmpty(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // flowText is a period's Flow figures as lines. live adds where the tasks
@@ -428,7 +422,7 @@ func (f *Factory) retroTeam() string {
 		}
 		fmt.Fprintf(&b, "- %s (%s): %s, model %s.\n", r.Name, f.memberName(r.Name), size, f.roleModel(r.Name))
 	}
-	fmt.Fprintf(&b, "- The check command: %s\n", firstNonEmpty(f.st.Config.Check, "none"))
+	fmt.Fprintf(&b, "- The check command: %s\n", cmp.Or(f.st.Config.Check, "none"))
 	return b.String()
 }
 
@@ -438,7 +432,7 @@ func (f *Factory) retroRules() string {
 	defer f.mu.Unlock()
 	var b strings.Builder
 	for _, r := range f.roles {
-		rules := firstNonEmpty(ParseSections(f.def.Workers[r.Name].Prompt)["rules"], "None.")
+		rules := cmp.Or(ParseSections(f.def.Workers[r.Name].Prompt)["rules"], "None.")
 		fmt.Fprintf(&b, "%s (%s):\n%s\n\n", r.Name, f.memberName(r.Name), rules)
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n"
@@ -599,7 +593,7 @@ func (f *Factory) changeFull(c retroChange) string {
 	case "model":
 		return fmt.Sprintf("%s runs on %s (now %s).", f.memberName(c.Role), c.Model, f.roleModel(c.Role))
 	case "check":
-		return fmt.Sprintf("the check command, which rig-roll runs on this computer, becomes:\n%s\nNow: %s", c.Command, firstNonEmpty(f.st.Config.Check, "none"))
+		return fmt.Sprintf("the check command, which rig-roll runs on this computer, becomes:\n%s\nNow: %s", c.Command, cmp.Or(f.st.Config.Check, "none"))
 	case "rule":
 		return fmt.Sprintf("a rule for %s, added to the Rules on its Prompt page and in every session in full:\n%s", f.memberName(c.Member), c.Text)
 	}
@@ -739,7 +733,7 @@ func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
 		if reason != "" {
 			why = "The owner's reason: " + ClipRunes(reason, 1500)
 		}
-		if full := firstNonEmpty(c.Text, c.Command); full != "" {
+		if full := cmp.Or(c.Text, c.Command); full != "" {
 			why += "\nThe change in full: " + ClipRunes(full, 1200)
 		}
 		why += "\nThe figures showed: " + ClipRunes(p.Shows, 600) + "\nShould move: " + ClipRunes(p.Figure, 300) + "\nCard: " + card

@@ -86,7 +86,7 @@ func (o Options) check(ctx context.Context) (facts, error) {
 		return facts{}, stopped(ctx, err)
 	}
 	said := map[string]string{}
-	for _, line := range strings.Split(out.String(), "\n") {
+	for line := range strings.SplitSeq(out.String(), "\n") {
 		if k, v, ok := strings.Cut(strings.TrimSpace(line), "="); ok {
 			said[k] = v
 		}

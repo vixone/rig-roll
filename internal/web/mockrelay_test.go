@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -255,12 +256,7 @@ func TestAServersMockOpensOnThisComputer(t *testing.T) {
 	wait(t, "the mock's tab", func() bool {
 		mockOpened.Lock()
 		defer mockOpened.Unlock()
-		for _, u := range mockOpened.list {
-			if u == site+"/index.html" {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(mockOpened.list, site+"/index.html")
 	})
 
 	// impeccable's bar: its script, a preflight, a message and its stream.

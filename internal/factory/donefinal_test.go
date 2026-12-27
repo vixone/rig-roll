@@ -2,6 +2,7 @@ package factory
 
 import (
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -99,7 +100,7 @@ func TestAStoppedTaskStillGoesBackToWaiting(t *testing.T) {
 	hand(t, f, id, LaneBuilding, HandMove{})
 	hand(t, f, id, LaneStopped, HandMove{})
 	for _, c := range f.Board().Tasks {
-		if c.ID == id && !contains(c.MayGo, LaneWaiting) {
+		if c.ID == id && !slices.Contains(c.MayGo, LaneWaiting) {
 			t.Errorf("Stopped card may go to %v", c.MayGo)
 		}
 	}

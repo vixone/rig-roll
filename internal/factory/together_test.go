@@ -3,6 +3,7 @@ package factory
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -111,12 +112,12 @@ func sharedGroup(t *testing.T, f *Factory, want ...string) []string {
 		t.Fatalf("the shared check holds %v, want %v", group, want)
 	}
 	for _, id := range want {
-		if !contains(group, id) {
+		if !slices.Contains(group, id) {
 			t.Fatalf("the shared check holds %v, want %v", group, want)
 		}
 		it := item(t, f, id)
 		d := lastKind(it, "merge")
-		if d == nil || d.Check == nil || !d.Check.OK || !sameList(d.Check.Together, group) {
+		if d == nil || d.Check == nil || !d.Check.OK || !slices.Equal(d.Check.Together, group) {
 			t.Fatalf("%s's merge card has check %+v, want the shared check of %v", id, d.Check, group)
 		}
 		words := "Checked together with " + strings.Join(others(group, id), ", ") + "."

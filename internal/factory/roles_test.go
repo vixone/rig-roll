@@ -35,7 +35,7 @@ func sentTo(t *testing.T, log, text string) []string {
 func listedIn(log, text string) []string {
 	b, _ := os.ReadFile(log)
 	var out []string
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		id, cmd, _ := strings.Cut(line, " ")
 		if (strings.Contains(cmd, `"type":"prompt"`) || strings.Contains(cmd, `"type":"steer"`)) && strings.Contains(cmd, text) {
 			out = append(out, id)

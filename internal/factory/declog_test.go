@@ -46,15 +46,13 @@ func TestTwoAddsAtOnceBothLand(t *testing.T) {
 	var wg sync.WaitGroup
 	ids := make([]string, 20)
 	for i := range ids {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
+		wg.Go(func() {
 			e, err := f.logAdd("lead", LogIn{Kind: "finding", Title: fmt.Sprintf("finding %d", i)})
 			if err != nil {
 				t.Error(err)
 			}
 			ids[i] = e.ID
-		}(i)
+		})
 	}
 	wg.Wait()
 	seen := map[string]bool{}

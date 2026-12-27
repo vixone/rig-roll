@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -88,15 +89,7 @@ func version(s string) []int {
 // atLeast reports whether version a is b or newer.
 func atLeast(a, b string) bool {
 	va, vb := version(a), version(b)
-	if va == nil || vb == nil {
-		return false
-	}
-	for i := 0; i < 3; i++ {
-		if va[i] != vb[i] {
-			return va[i] > vb[i]
-		}
-	}
-	return true
+	return va != nil && vb != nil && slices.Compare(va, vb) >= 0
 }
 
 func run(name string, args ...string) string {

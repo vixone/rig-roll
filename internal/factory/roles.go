@@ -3,6 +3,7 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -567,7 +568,7 @@ func (f *Factory) busyLine(r *role) string {
 		if t != "" || f.copyBusy(m) {
 			n++
 		}
-		if t != "" && !contains(tasks, t) {
+		if t != "" && !slices.Contains(tasks, t) {
 			tasks = append(tasks, t)
 		}
 	}

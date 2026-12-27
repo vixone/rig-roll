@@ -1,8 +1,9 @@
 package factory
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -147,11 +148,8 @@ func (f *Factory) clashOf(it *Item) (id string, files []string, trial bool) {
 			first, since[x] = append(first, x), at
 		}
 	}
-	sort.Slice(first, func(i, j int) bool {
-		if a, b := since[first[i]], since[first[j]]; !a.Equal(b) {
-			return a.Before(b)
-		}
-		return idNum(first[i].ID) < idNum(first[j].ID)
+	slices.SortFunc(first, func(a, b *Item) int {
+		return cmp.Or(since[a].Compare(since[b]), cmp.Compare(idNum(a.ID), idNum(b.ID)))
 	})
 	for _, x := range first {
 		mine, theirs := f.filesOf(it), f.filesOf(x)
@@ -259,7 +257,7 @@ func (c *ConflictFix) allFiles() []string {
 func (f *Factory) newerBase(it *Item, impl *ofs.Stage) bool {
 	c := it.Run.Conflict
 	work := f.workOf(it)
-	if m, err := worktree.LastMerge(work); err == nil && m != "" && !contains(c.Commits, m) {
+	if m, err := worktree.LastMerge(work); err == nil && m != "" && !slices.Contains(c.Commits, m) {
 		c.Commits = append(c.Commits, m)
 	}
 	tip, err := worktree.Head(f.Project, c.Target)

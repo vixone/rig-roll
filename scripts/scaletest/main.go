@@ -769,7 +769,7 @@ func (h *hub) close(now bool) []int {
 		}
 	}
 	var left []int
-	for try := 0; try < 50; try++ {
+	for range 50 {
 		// The server first, so that it starts nothing again.
 		select {
 		case <-h.ended:

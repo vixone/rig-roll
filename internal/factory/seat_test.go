@@ -3,6 +3,7 @@ package factory
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,8 +19,7 @@ func TestRemoveANearCopySeat(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, dir)
 	card, _ := foldCard(t, f)
-	zero := 0
-	if _, err := f.SetPin("builder2", &zero, "owner", "", false); err != nil {
+	if _, err := f.SetPin("builder2", new(0), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	if b2 := roleInfo(t, f, "builder2"); !b2.Removable || b2.NearOf != "Builder" {
@@ -60,7 +60,7 @@ func TestRemoveANearCopySeat(t *testing.T) {
 	f.mu.Lock()
 	_, inMembers := f.st.Members["builder2"]
 	_, inPins := f.st.Pins["builder2"]
-	inOrder := strings.Contains(strings.Join(f.st.Order, ","), "builder2")
+	inOrder := slices.Contains(f.st.Order, "builder2")
 	fold := f.st.Folds["builder2"]
 	logged := false
 	for _, e := range f.st.ScaleLog {

@@ -42,7 +42,7 @@ func TestTasksStartedAtOnceSetting(t *testing.T) {
 	setAtOnce(t, f, "3")
 	setAtOnce(t, f, "null") // leaves it
 	for _, bad := range []string{"0", "-1", "1.5", `"two"`, `"3"`, "true", "99999999999999999999"} {
-		err := f.PatchConfig(ConfigPatch{Name: ptr("Other"), TasksAtOnce: json.RawMessage(bad)})
+		err := f.PatchConfig(ConfigPatch{Name: new("Other"), TasksAtOnce: json.RawMessage(bad)})
 		if err == nil || err.Error() != "Tasks started at once is a whole number, 1 or more, or empty for rig-roll to decide." {
 			t.Fatalf("%s: %v", bad, err)
 		}

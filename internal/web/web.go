@@ -370,8 +370,7 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		}
 		// Only hooks can be left out on the owner's word, so only then does
 		// the answer carry them; the page offers the import without them.
-		var stop *hub.HooksError
-		if errors.As(err, &stop) {
+		if stop, ok := errors.AsType[*hub.HooksError](err); ok {
 			reply(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "hooks": stop.Hooks})
 			return
 		}
@@ -539,8 +538,7 @@ func (s *Server) itemLane(w http.ResponseWriter, r *http.Request, f *factory.Fac
 		return
 	}
 	out, err := f.MoveLaneByOwner(r.PathValue("item"), in.Lane, factory.HandMove{Seen: in.Seen, Need: in.Need, Sure: in.Sure})
-	var stops *factory.ErrMoveStops
-	if errors.As(err, &stops) {
+	if stops, ok := errors.AsType[*factory.ErrMoveStops](err); ok {
 		reply(w, http.StatusConflict, map[string]any{"error": err.Error(), "stops": true, "question": stops.Ask})
 		return
 	}
@@ -647,8 +645,7 @@ func (s *Server) putScale(w http.ResponseWriter, r *http.Request, f *factory.Fac
 		n = &v
 	}
 	sized := func(out string, err error) {
-		var past *factory.PastHighest
-		if errors.As(err, &past) {
+		if past, ok := errors.AsType[*factory.PastHighest](err); ok {
 			// The page asks this and sends the same again with anyway.
 			reply(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "confirm": past.Ask})
 			return

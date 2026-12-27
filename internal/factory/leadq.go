@@ -1,11 +1,12 @@
 package factory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -265,7 +266,7 @@ func (f *Factory) kickLead() {
 // (retro.go), a look at the Backlog (backlogturn.go) or the weekly look
 // (stale.go) last of all. Call with f.mu held.
 func (f *Factory) leadOrder() []*leadTurn {
-	out := append([]*leadTurn(nil), f.st.LeadQueue...)
+	out := slices.Clone(f.st.LeadQueue)
 	class := func(t *leadTurn) int {
 		switch {
 		case t.Running:
@@ -279,12 +280,8 @@ func (f *Factory) leadOrder() []*leadTurn {
 		}
 		return 3
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		ci, cj := class(out[i]), class(out[j])
-		if ci != cj {
-			return ci < cj
-		}
-		return idNum(out[i].ID) < idNum(out[j].ID)
+	slices.SortStableFunc(out, func(a, b *leadTurn) int {
+		return cmp.Or(cmp.Compare(class(a), class(b)), cmp.Compare(idNum(a.ID), idNum(b.ID)))
 	})
 	return out
 }
@@ -323,13 +320,7 @@ func (f *Factory) nextLeadTurn() *leadTurn {
 }
 
 func (f *Factory) removeTurn(id string) {
-	kept := f.st.LeadQueue[:0]
-	for _, t := range f.st.LeadQueue {
-		if t.ID != id {
-			kept = append(kept, t)
-		}
-	}
-	f.st.LeadQueue = kept
+	f.st.LeadQueue = slices.DeleteFunc(f.st.LeadQueue, func(t *leadTurn) bool { return t.ID == id })
 	f.forgetImages(id)
 }
 

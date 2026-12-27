@@ -62,7 +62,7 @@ func fallbackTeam(t *testing.T, rules ...pitest.Rule) (*Factory, string) {
 	}
 	t.Cleanup(f.Close)
 	on := true
-	if err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: ptr(opus), On: &on}}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: new(opus), On: &on}}); err != nil {
 		t.Fatal(err)
 	}
 	return f, log
@@ -74,7 +74,7 @@ func modelsSent(t *testing.T, log, member string) []string {
 	t.Helper()
 	b, _ := os.ReadFile(log)
 	var out []string
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		sess, _, _ := strings.Cut(line, " ")
 		if sess != "test-"+member && !strings.Contains(sess, "-"+member+"-") && !strings.HasSuffix(sess, "-"+member) {
 			continue
@@ -188,11 +188,11 @@ func TestAMemberOnAnotherModelIsUntouched(t *testing.T) {
 		t.Fatalf("builder %v", got)
 	}
 	// A rule for a model of another provider is refused.
-	err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: gpt, Fallback: ptr(opus)}})
+	err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: gpt, Fallback: new(opus)}})
 	if err == nil || !strings.Contains(err.Error(), "only for Anthropic") {
 		t.Fatalf("rule for gpt: %v", err)
 	}
-	if err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: ptr(fable)}}); err == nil {
+	if err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: new(fable)}}); err == nil {
 		t.Fatal("a fallback to itself was taken")
 	}
 	if p := 0; f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Percent: &p}}) == nil {
@@ -270,7 +270,7 @@ func TestTheFallbackSettingSurvivesARestart(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	p := 90
-	if err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: ptr(opus), Percent: &p}}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: new(opus), Percent: &p}}); err != nil {
 		t.Fatal(err)
 	}
 	f.LimitSeen(atUse(t, 0.5, time.Now().Add(time.Hour)))

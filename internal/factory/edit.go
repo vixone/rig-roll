@@ -3,6 +3,7 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -55,7 +56,8 @@ func (f *Factory) EditTaskByOwnerWith(id string, e TaskEdit) (string, error) {
 // titleOf makes a task's title from the words given: the first line, no
 // closing full stop, at most 60 characters.
 func titleOf(s string) string {
-	title := strings.TrimSpace(strings.SplitN(strings.TrimSpace(s), "\n", 2)[0])
+	first, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	title := strings.TrimSpace(first)
 	return ClipRunes(strings.TrimRight(title, ".!?"), 60)
 }
 
@@ -202,7 +204,7 @@ func (f *Factory) editTask(who, id string, e TaskEdit) (string, error) {
 // sameSet says whether two lists hold the same names, in any order.
 func sameSet(a, b []string) bool {
 	for _, x := range a {
-		if !contains(b, x) {
+		if !slices.Contains(b, x) {
 			return false
 		}
 	}

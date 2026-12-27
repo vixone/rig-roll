@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -223,8 +224,8 @@ func moveSeat(files []seatFile) (undo func() error, err error) {
 	var moved []seatFile
 	undo = func() error {
 		var errs []error
-		for i := len(moved) - 1; i >= 0; i-- {
-			errs = append(errs, renameSeat(moved[i].to, moved[i].from))
+		for _, m := range slices.Backward(moved) {
+			errs = append(errs, renameSeat(m.to, m.from))
 		}
 		return errors.Join(errs...)
 	}

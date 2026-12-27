@@ -263,7 +263,7 @@ func TestABadSettingChangesNothing(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	pitest.Use(t)
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{Name: ptr("New name"), TeamCap: ptr(0)}); err == nil {
+	if err := f.PatchConfig(ConfigPatch{Name: new("New name"), TeamCap: new(0)}); err == nil {
 		t.Fatal("a team cap of 0 was taken")
 	}
 	if f.Name != "Test" {

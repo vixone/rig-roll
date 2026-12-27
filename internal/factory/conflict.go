@@ -96,7 +96,7 @@ var (
 // is no such line or it holds other words too ("ready once T-1 is merged").
 func verdict(text string) string {
 	said := ""
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		if !verdictLineRE.MatchString(line) {
 			continue
 		}

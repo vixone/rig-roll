@@ -1,6 +1,8 @@
 package worktree
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,7 +53,7 @@ func Under(project, dir string) []string {
 func Forget(project string, paths []string) error {
 	var first error
 	for _, p := range paths {
-		if _, err := os.Lstat(p); !os.IsNotExist(err) {
+		if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		// Twice --force: a locked worktree is forgotten too.

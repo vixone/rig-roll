@@ -30,7 +30,7 @@ func acceptRig(t *testing.T, rules ...pitest.Rule) (*Factory, string) {
 	dir := project(t, verdictWays, "builder:implement", "reviewer:review")
 	log := pitest.Use(t, acceptRules(rules...)...)
 	f := open(t, dir)
-	f.PatchConfig(ConfigPatch{Check: ptr("exit 0")})
+	f.PatchConfig(ConfigPatch{Check: new("exit 0")})
 	return f, log
 }
 
@@ -251,7 +251,7 @@ func TestTheLeadSendsAMissedCriterionBack(t *testing.T) {
 func onABranch(t *testing.T, f *Factory) {
 	t.Helper()
 	git(t, f.Project, "checkout", "-q", "-b", "work")
-	f.PatchConfig(ConfigPatch{Auto: ptr(true)})
+	f.PatchConfig(ConfigPatch{Auto: new(true)})
 }
 
 // A send-back past the limit, or to a stage the task has not been through,
@@ -346,7 +346,7 @@ func TestNoLeadNoAcceptance(t *testing.T) {
 	dir := project(t, verdictWays, "builder:implement", "reviewer:review")
 	log := pitest.Use(t, acceptRules(pitest.Rule{Match: `Stage "review"`, Reply: "Fine.\nVERDICT: ready"})...)
 	f := open(t, dir)
-	f.PatchConfig(ConfigPatch{Route: ptr(false)}) // no Lead to ask for a size
+	f.PatchConfig(ConfigPatch{Route: new(false)}) // no Lead to ask for a size
 	f.mu.Lock()
 	f.def.Foreman = ""
 	f.mu.Unlock()
@@ -400,7 +400,7 @@ func TestResultsCountEverySendBack(t *testing.T) {
 		want   int
 	}{{"", 0}, {"build review", 0}, {"review", 0}, {"build build", 1}, {"build review build build review", 2}, {"build gone review", 0}} {
 		var log []StageRun
-		for _, s := range strings.Fields(c.stages) {
+		for s := range strings.FieldsSeq(c.stages) {
 			log = append(log, StageRun{Stage: s})
 		}
 		if n := f.sentBack(log); n != c.want {

@@ -57,8 +57,8 @@ func TestAPackageSwitchedOffLeavesTheMembersPi(t *testing.T) {
 		if want := `"--exclude-tools","source_check,web_search,fetch_content,get_search_content,web_enable"`; !strings.Contains(a, want) {
 			t.Fatalf("%s off, excluded: %s", m, a)
 		}
-		if i := strings.Index(a, `"--tools","`); i >= 0 {
-			allow, _, _ := strings.Cut(a[i+len(`"--tools","`):], `"`)
+		if _, after, ok := strings.Cut(a, `"--tools","`); ok {
+			allow, _, _ := strings.Cut(after, `"`)
 			for _, n := range webToolNames {
 				if slices.Contains(strings.Split(allow, ","), n) {
 					t.Fatalf("%s off, allowed: %s", m, a)
