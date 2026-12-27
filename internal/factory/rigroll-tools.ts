@@ -271,7 +271,7 @@ export default function (pi: any) {
 	registerTool({
 		name: "note_search",
 		label: "Search my notes",
-		description: "Find the notes you keep that hold every word you give, newest first. Your notes are not in your prompt.",
+		description: "Find the notes you keep that hold any of the words you give, best first: add other words that may have been used. Your notes are not in your prompt.",
 		parameters: { type: "object", properties: { words: str("Words to look for, e.g. T-9 or merge check") }, required: ["words"] },
 		async execute(_id: string, p: any) {
 			return text(await call("note_search", p));
@@ -851,7 +851,7 @@ export default function (pi: any) {
 		name: "log_search",
 		label: "Search the decisions log",
 		description:
-			"Search the team's decisions log: the decisions and findings the team has recorded, newest first. words: all must match, any case, in the id, title, reason and task; no words lists the latest. kind: decision, finding or retro. task: e.g. T-12. id: one entry, e.g. E-7, in full. limit: how many (20, at most 100). An entry a later one replaced is left out; id still finds it.",
+			"Search the team's decisions log: the decisions and findings the team has recorded. words: any may match, best first, any case, in the id, title, reason and task, so add other words and names that may have been used; no words lists the latest. kind: decision, finding or retro. task: e.g. T-12. id: one entry, e.g. E-7, in full. limit: how many (20, at most 100). An entry a later one replaced is left out; id still finds it.",
 		promptSnippet: "Search the team's decisions log",
 		parameters: {
 			type: "object",

@@ -170,7 +170,7 @@ func TestASearchByWordsIsNewestFirst(t *testing.T) {
 		t.Fatalf("order: %+v", p.Entries)
 	}
 	out, _ := f.LogSearchTool(LogQuery{Words: "scaling"})
-	if !strings.HasPrefix(out, "10 entries match, newest first:") || strings.Index(out, "E-1000") > strings.Index(out, "E-900") {
+	if !strings.HasPrefix(out, "10 entries match, best first:") || strings.Index(out, "E-1000") > strings.Index(out, "E-900") {
 		t.Fatalf("tool: %s", out)
 	}
 	if out, _ := f.LogSearchTool(LogQuery{Words: "nothing here"}); out != "No entry matches (the log has 1000)." {
