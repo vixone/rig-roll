@@ -56,7 +56,7 @@ func busyCount(f *Factory, role string) int {
 // drains, Builder goes back to one copy (whichever sat idle longest goes
 // first, so the one left may be any of them).
 func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildOnly, "builder:implement:1:3")
 	build := heldBuild(t)
 	f := open(t, dir)
@@ -102,7 +102,7 @@ func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 // A role other than Builder scales the same way once its highest is
 // raised: two reviews waiting bring up a second Reviewer.
 func TestTwoReviewsBringUpASecondReviewer(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
 	review := pitest.NewGate(t)
 	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
@@ -120,7 +120,7 @@ func TestTwoReviewsBringUpASecondReviewer(t *testing.T) {
 // At its highest a role says so, in the task's line and the Scaling
 // list; the task goes on when the copy is free.
 func TestAtItsHighestAWaitingStageSaysSo(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review")
 	review := pitest.NewGate(t)
 	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
@@ -149,7 +149,7 @@ func TestAtItsHighestAWaitingStageSaysSo(t *testing.T) {
 // Builder 1..1: the second task waits in line and says it is Builder's
 // highest; it starts when the first one ends.
 func TestAtBuildersHighestTheSecondTaskWaitsAndSaysWhy(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildOnly, "builder:implement:1:1")
 	build := heldBuild(t)
 	f := open(t, dir)
@@ -168,7 +168,7 @@ func TestAtBuildersHighestTheSecondTaskWaitsAndSaysWhy(t *testing.T) {
 
 // The owner's pin past the highest gives as many places and copies.
 func TestAPinPastTheHighestRunsTwo(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildOnly, "builder:implement:1:1")
 	build := heldBuild(t)
 	f := open(t, dir)
@@ -190,7 +190,7 @@ func TestAPinPastTheHighestRunsTwo(t *testing.T) {
 // Scaling switched off: no second copy starts, and the waiting stage says
 // so.
 func TestScalingOffStartsNoSecondCopy(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
 	review := pitest.NewGate(t)
 	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
@@ -224,7 +224,7 @@ func TestScalingOffStartsNoSecondCopy(t *testing.T) {
 
 // Without git the Scaling list says once why tasks run one at a time.
 func TestWithoutGitTheTeamSizeListSaysWhy(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := plainProject(t, buildOnly, "builder:implement:1:3")
 	pitest.Use(t)
 	f := open(t, dir)
@@ -237,7 +237,7 @@ func TestWithoutGitTheTeamSizeListSaysWhy(t *testing.T) {
 // A Builder2 seat beside Builder copies is a member of its own: tasks run
 // on Builder copies, and nothing breaks.
 func TestABuilder2SeatBesideBuilderCopies(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildOnly, "builder:implement:1:2", "builder2:implement")
 	build := heldBuild(t)
 	f := open(t, dir)
@@ -255,7 +255,7 @@ func TestABuilder2SeatBesideBuilderCopies(t *testing.T) {
 // A fixed number below the running copies stops an idle copy at once, not
 // after the idle wait (T-60).
 func TestAFixedNumberBelowTheCopiesStopsTheIdleOneAtOnce(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildOnly, "builder:implement:1:3")
 	pitest.Use(t)
 	f := open(t, dir)

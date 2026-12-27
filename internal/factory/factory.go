@@ -127,7 +127,7 @@ type State struct {
 	Members map[string]*MemberState `json:"members"`
 	// Limits is the last reading of each Anthropic model's own usage
 	// limit, by provider/id (fallback.go).
-	Limits map[string]*LimitReading `json:"limits,omitempty"`
+	Limits map[string]*limitReading `json:"limits,omitempty"`
 
 	// Provider is the maker the team was made on, for the members added
 	// later; Refused when a provider last refused a model (latest.go).
@@ -152,11 +152,11 @@ type State struct {
 	// Linked: work can be handed between this team and another (teamwords.go).
 	Linked bool `json:"linked,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
-	LeadQueue []*LeadTurn `json:"leadQueue,omitempty"`
-	// LeadCut are the turns the Lead was given and had not answered when
+	LeadQueue []*leadTurn `json:"leadQueue,omitempty"`
+	// leadCut are the turns the Lead was given and had not answered when
 	// the hub stopped: the next turn tells the Lead not to answer them
 	// there (leadq.go).
-	LeadCut []LeadCut `json:"leadCut,omitempty"`
+	LeadCut []leadCut `json:"leadCut,omitempty"`
 	// OutsideTaken are the messages from outside the page the Lead was
 	// given, OutsideReplies its answers not sent back yet (outside.go).
 	OutsideTaken   []string       `json:"outsideTaken,omitempty"`
@@ -189,7 +189,7 @@ type State struct {
 	HeldNotes []HeldNote `json:"heldNotes,omitempty"`
 	// Long is what the looks at a task that takes long go by, by task
 	// (longwatch.go).
-	Long map[string]*LongWatch `json:"long,omitempty"`
+	Long map[string]*longWatch `json:"long,omitempty"`
 	// Told are the cards waiting on the owner that the Lead was told of,
 	// by card id (stuck.go, leadCardsLine).
 	Told map[string]bool `json:"told,omitempty"`
@@ -202,16 +202,16 @@ type State struct {
 	// FlakyTold are the tests the Lead was told fail by luck (flaky.go).
 	FlakyTold map[string]bool `json:"flakyTold,omitempty"`
 	// Send is "Send merged work to" while it is on (send.go).
-	Send *Send `json:"send,omitempty"`
+	Send *send `json:"send,omitempty"`
 	// SwitchesInFolder is always set, for older builds: without it they take
 	// the team for one from before the small route and auto mode moved to the
 	// folder, and write their old values into factory.yaml.
 	SwitchesInFolder bool `json:"switchesInFolder,omitempty"`
 	// AddedSkills are the skills the owner added from the internet, with the
 	// roles that have each (skills.go).
-	AddedSkills []*AddedSkill `json:"addedSkills,omitempty"`
+	AddedSkills []*addedSkill `json:"addedSkills,omitempty"`
 	// Retro is what is kept between the Lead's retros (retro.go).
-	Retro *Retro `json:"retro,omitempty"`
+	Retro *retro `json:"retro,omitempty"`
 	// MergedOld are the archived tasks that were merged, which the retro's
 	// count still counts without reading the archive (archive.go).
 	MergedOld []string `json:"mergedOld,omitempty"`
@@ -219,7 +219,7 @@ type State struct {
 	// before tasks: they are not counted as done tasks.
 	WorkOld []string `json:"workOld,omitempty"`
 	// Tidy is what is kept between sweeps (tidy.go).
-	Tidy *TidyState `json:"tidy,omitempty"`
+	Tidy *tidyState `json:"tidy,omitempty"`
 	// LinkedFolders are the project folders of the teams that passed work
 	// here: this team reads them and does not change them (guard.go).
 	LinkedFolders []string `json:"linkedFolders,omitempty"`
@@ -236,7 +236,7 @@ type State struct {
 }
 
 // MemberState is what is kept about one role across restarts, for all its
-// copies.
+// copies. Exported for the storing trial (architecture/trials/store).
 type MemberState struct {
 	Worker      string    `json:"worker"`
 	DisplayName string    `json:"displayName"`
@@ -332,14 +332,14 @@ type Config struct {
 	// hub's, that a member's browser may open (http://localhost:3000).
 	BrowserAllow []string `json:"browserAllow,omitempty"`
 	// PageFiles are the files whose change changes how a page looks
-	// (shots.go): nil is DefaultPageFiles, an empty list switches the
+	// (shots.go): nil is defaultPageFiles, an empty list switches the
 	// screenshot rule off. An entry ending in "/" is a folder.
 	PageFiles *[]string `json:"pageFiles,omitempty"`
 	// ModelFallbacks are the owner's rules for models with a usage limit
 	// of their own (fallback.go); the spec's apply to models not named here.
 	ModelFallbacks []ModelFallback `json:"modelFallbacks,omitempty"`
 	// RetroEvery is how many merged tasks the Lead's retro comes after
-	// (retro.go): nil is DefaultRetroEvery, 0 means only on Retro now.
+	// (retro.go): nil is defaultRetroEvery, 0 means only on Retro now.
 	RetroEvery *int `json:"retroEvery,omitempty"`
 	// TasksAtOnce is the owner's limit on tasks started at once (slots,
 	// side.go): nil means rig-roll counts it from the members' highest.
@@ -356,13 +356,13 @@ func (c Config) spendLimit() float64 {
 	return *c.SpendLimit
 }
 
-// DefaultHandoverAt is a member's fresh-start number unless set: the same
+// defaultHandoverAt is a member's fresh-start number unless set: the same
 // limit as the owner's auto-handover extension.
-const DefaultHandoverAt = 175000
+const defaultHandoverAt = 175000
 
 func (ms *MemberState) handoverAt() int {
 	if ms == nil || ms.HandoverAt == nil {
-		return DefaultHandoverAt
+		return defaultHandoverAt
 	}
 	return *ms.HandoverAt
 }
@@ -439,7 +439,7 @@ type Factory struct {
 	leadLineKey string
 	def         *ofs.Factory
 	st          State
-	roles       []*Role
+	roles       []*role
 	members     []*Member // every copy of every role, in the roles' order
 	items       map[string]*Item
 	log         eventLog
@@ -469,7 +469,7 @@ type Factory struct {
 	// leadImgs the pictures sent with a turn; leadWake starts the Lead's
 	// queue (leadq.go). Guarded by mu.
 	leadWait map[string]chan leadResult
-	leadImgs map[string][]Image
+	leadImgs map[string][]image
 	leadWake chan struct{}
 	// The scaling loop (scaling.go): scaleWake has it look again; holds
 	// are the roles it holds back now; fails the roles' start failures;
@@ -612,12 +612,11 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.leftOut = importLeftOut(f.dir)
 	f.work = opt.Project
-	if repo && !f.git {
+	if repo {
 		worktree.Exclude(opt.Project, "/.rig-roll/")
 	}
 	if f.git {
 		f.work = filepath.Join(f.dir, "work")
-		worktree.Exclude(opt.Project, "/.rig-roll/")
 		if err := worktree.Ensure(opt.Project, f.work); err != nil {
 			return nil, err
 		}
@@ -636,6 +635,9 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	if f.st.Spend == nil {
 		f.st.Spend = map[string]float64{}
+	}
+	if f.st.Folds == nil {
+		f.st.Folds = map[string]string{}
 	}
 	if f.st.Pause != nil {
 		f.pauseMark = time.Now()
@@ -1049,7 +1051,7 @@ func (f *Factory) Since(seq int64) []Event { return f.log.since(seq) }
 // Subscribe returns a channel that is signalled when events are added.
 func (f *Factory) Subscribe() (chan struct{}, func()) { return f.log.bell.Subscribe() }
 
-func (f *Factory) emit(e Event) Event { return f.log.add(e) }
+func (f *Factory) emit(e Event) { f.log.add(e) }
 
 // loadEvents reads the last 2,000 events of every member so the live
 // session pane has its history after a restart.
@@ -1074,8 +1076,8 @@ func (f *Factory) loadEvents() {
 	f.log.mu.Unlock()
 }
 
-// ConversationSession is the session a role uses for one conversation,
+// conversationSession is the session a role uses for one conversation,
 // whichever of its copies works it.
-func (f *Factory) ConversationSession(role, conv string) string {
+func (f *Factory) conversationSession(role, conv string) string {
 	return f.ID + "-" + role + "-" + conv
 }

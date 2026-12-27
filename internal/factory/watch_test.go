@@ -131,7 +131,7 @@ func TestATaskOutOfLineIsRepairedTwiceThenAsked(t *testing.T) {
 				}
 			}
 			pass(f, id, c.harm)
-			words := "stands still in " + LaneName(c.lane)
+			words := "stands still in " + laneName(c.lane)
 			oneCard(t, f, id, yesWords[c.lane], id, words)
 		})
 	}
@@ -213,7 +213,7 @@ func TestADrivenTaskNobodyWorksOnIsRepaired(t *testing.T) {
 			}
 			pass(f, id, nil)
 			pass(f, id, nil)
-			oneCard(t, f, id, yesWords[lane], "stands still in "+LaneName(lane))
+			oneCard(t, f, id, yesWords[lane], "stands still in "+laneName(lane))
 		})
 	}
 }
@@ -241,7 +241,7 @@ func TestADrainRepairsNoDrivenTask(t *testing.T) {
 func TestWorkUnderWayIsLeftAlone(t *testing.T) {
 	turn := func(began time.Time) func(*Factory, *Item) {
 		return func(f *Factory, it *Item) {
-			f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: "L-90", Task: it.ID, Kind: "route", Running: true, Began: began.UTC().Format(time.RFC3339Nano)})
+			f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: "L-90", Task: it.ID, Kind: "route", Running: true, Began: began.UTC().Format(time.RFC3339Nano)})
 		}
 	}
 	for _, c := range []struct {

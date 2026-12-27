@@ -14,10 +14,10 @@ import (
 // working ones never; within it the idle wait holds.
 func TestScalingDownStopsIdleCopiesFirst(t *testing.T) {
 	later := t0.Add(10 * time.Minute)
-	off := func(in ScaleInput) ScaleInput { in.Off = true; return in }
+	off := func(in scaleInput) scaleInput { in.off = true; return in }
 	for _, tc := range []struct {
 		name string
-		in   ScaleInput
+		in   scaleInput
 		want string
 	}{
 		{"a low idle copy goes, the busy ones stay",
@@ -37,7 +37,7 @@ func TestScalingDownStopsIdleCopiesFirst(t *testing.T) {
 			off(input(t0, sRole("worker", 1, 3, 1, true, false))),
 			"Stopped Worker-2: scaling is switched off, so Worker stays at its lowest of 1."},
 	} {
-		if got := says(Scale(tc.in)); got != tc.want {
+		if got := says(scale(tc.in)); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
 	}

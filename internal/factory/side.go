@@ -23,7 +23,7 @@ func (f *Factory) slots() int { return f.slotsBy(f.mostOf) }
 
 // slotsBy is slots with each seat counted as most says. The caller holds
 // f.mu.
-func (f *Factory) slotsBy(most func(*Role) int) int {
+func (f *Factory) slotsBy(most func(*role) int) int {
 	if !f.git {
 		return 1
 	}
@@ -42,7 +42,7 @@ func (f *Factory) slotsBy(most func(*Role) int) int {
 
 // floorOf is how many copies of a role run with Scaling off: its fixed
 // number, else its lowest, and at least one. The caller holds f.mu.
-func (f *Factory) floorOf(r *Role) int {
+func (f *Factory) floorOf(r *role) int {
 	if p := f.st.Pins[r.Name]; p != nil {
 		return p.N
 	}
@@ -165,11 +165,11 @@ const noGitNote = "Tasks run one at a time: " + noGitWhy
 // those with the implement role that a blueprint stage names, or the one
 // other seat that may run more copies than they may (copiesSeat). The
 // caller holds f.mu.
-func (f *Factory) slotsRoles() []*Role { return f.slotsRolesBy(f.mostOf) }
+func (f *Factory) slotsRoles() []*role { return f.slotsRolesBy(f.mostOf) }
 
-func (f *Factory) slotsRolesBy(most func(*Role) int) []*Role {
+func (f *Factory) slotsRolesBy(most func(*role) int) []*role {
 	used := f.stageWorkers()
-	var out []*Role
+	var out []*role
 	for _, r := range f.roles {
 		if r.Kind == "implement" && r.Name != f.def.Foreman && used[r.Name] {
 			out = append(out, r)
@@ -194,7 +194,7 @@ func (f *Factory) slotsWhy() string {
 
 // mostWhy says what sets the most copies of one role, as mostOf counts it.
 // The caller holds f.mu.
-func (f *Factory) mostWhy(r *Role) string {
+func (f *Factory) mostWhy(r *role) string {
 	label := f.memberName(r.Name)
 	if p := f.st.Pins[r.Name]; p != nil {
 		return label + " is " + p.words()
@@ -207,14 +207,14 @@ func (f *Factory) mostWhy(r *Role) string {
 
 // laterWhy says that a later seat holds new tasks back: "5 tasks are at
 // the Reviewer, and 2 is Reviewer's highest". The caller holds f.mu.
-func (f *Factory) laterWhy(r *Role, n int) string {
+func (f *Factory) laterWhy(r *role, n int) string {
 	return fmt.Sprintf("%d %s at the %s, and %s", n, plural2(n, "task is", "tasks are"), f.memberName(r.Name), f.mostWhy(r))
 }
 
 // limitWhy is what keeps a role from running more copies than it has now:
 // its pin, scaling switched off, or its highest. Empty when the loop may
 // still start one. The caller holds f.mu.
-func (f *Factory) limitWhy(r *Role) string {
+func (f *Factory) limitWhy(r *role) string {
 	label := f.memberName(r.Name)
 	n := len(r.copies)
 	if p := f.st.Pins[r.Name]; p != nil {
@@ -306,8 +306,8 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 // had before, then one already on the task's session, then the first one
 // not in a turn, then any not in a stage; never one a draining seat gives
 // nothing new (seatFull). Call with f.mu held.
-func (f *Factory) freeCopy(it *Item, r *Role) *Member {
-	sess := f.ConversationSession(r.Name, it.ID)
+func (f *Factory) freeCopy(it *Item, r *role) *Member {
+	sess := f.conversationSession(r.Name, it.ID)
 	free := func(m *Member) bool {
 		return f.busy[m.Copy] == "" && f.ending[m.Copy] == "" && (m.coming == 0 || m.sessKey() == sess) && !f.seatFull(r, m)
 	}
@@ -343,7 +343,7 @@ func (f *Factory) freeCopy(it *Item, r *Role) *Member {
 }
 
 // waitText says plainly what a task waits for.
-func (f *Factory) waitText(id string, r *Role) string {
+func (f *Factory) waitText(id string, r *role) string {
 	var tasks []string
 	all := true
 	for _, m := range r.copies {

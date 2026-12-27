@@ -118,14 +118,14 @@ func TestAMemberAtThePercentTakesItsNextTurnOnTheFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Below the percent: it stays.
-	f.LimitSeen("analyst", atUse(t, 0.94, reset))
+	f.LimitSeen(atUse(t, 0.94, reset))
 	if _, _, err := f.Member("analyst").ask("First job"); err != nil {
 		t.Fatal(err)
 	}
 	if got := modelsSent(t, log, "analyst"); strings.Join(got, " ") != "prompt" {
 		t.Fatalf("below the percent: %v", got)
 	}
-	f.LimitSeen("analyst", atUse(t, 0.95, reset))
+	f.LimitSeen(atUse(t, 0.95, reset))
 	if _, _, err := f.Member("analyst").ask("Second job"); err != nil {
 		t.Fatal(err)
 	}
@@ -162,11 +162,11 @@ func TestALowerReadingSeenOnTheFallbackBringsItBack(t *testing.T) {
 	f, log := fallbackTeam(t)
 	now := setClock(t, time.Now())
 	f.LiveModel("analyst")
-	f.LimitSeen("analyst", atUse(t, 0.97, now.Add(time.Hour)))
+	f.LimitSeen(atUse(t, 0.97, now.Add(time.Hour)))
 	f.Member("analyst").ask("One")
 	// On Opus, a response says Fable's scope is lower now.
 	h := limitSample(t, "opus-200.json")
-	f.LimitSeen("analyst", h)
+	f.LimitSeen(h)
 	f.Member("analyst").ask("Two")
 	if got := modelsSent(t, log, "analyst"); strings.Join(got, " ") != opus+" prompt "+fable+" prompt" {
 		t.Fatalf("models %v", got)
@@ -180,7 +180,7 @@ func TestAMemberOnAnotherModelIsUntouched(t *testing.T) {
 	if err := f.PatchMember("builder", MemberPatch{Model: &gpt}); err != nil {
 		t.Fatal(err)
 	}
-	f.LimitSeen("analyst", atUse(t, 1, time.Now().Add(time.Hour)))
+	f.LimitSeen(atUse(t, 1, time.Now().Add(time.Hour)))
 	if _, _, err := f.Member("builder").ask("A job"); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestARuleSwitchedOffKeepsTheModel(t *testing.T) {
 	if err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, On: &off}}); err != nil {
 		t.Fatal(err)
 	}
-	f.LimitSeen("analyst", atUse(t, 0.99, time.Now().Add(time.Hour)))
+	f.LimitSeen(atUse(t, 0.99, time.Now().Add(time.Hour)))
 	f.Member("analyst").ask("A job")
 	if got := modelsSent(t, log, "analyst"); strings.Join(got, " ") != "prompt" {
 		t.Fatalf("off: %v", got)
@@ -256,7 +256,7 @@ func TestTheAccountsLimitIsNotFablesOwn(t *testing.T) {
 	f, log := fallbackTeam(t, pitest.Rule{Match: "A job", Fail: fable429})
 	setClock(t, time.Now())
 	f.LiveModel("analyst")
-	f.LimitSeen("analyst", atUse(t, 0.4, time.Now().Add(time.Hour)))
+	f.LimitSeen(atUse(t, 0.4, time.Now().Add(time.Hour)))
 	if _, _, err := f.Member("analyst").ask("A job"); err == nil {
 		t.Fatal("the failed turn passed")
 	}
@@ -273,7 +273,7 @@ func TestTheFallbackSettingSurvivesARestart(t *testing.T) {
 	if err := f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: ptr(opus), Percent: &p}}); err != nil {
 		t.Fatal(err)
 	}
-	f.LimitSeen("analyst", atUse(t, 0.5, time.Now().Add(time.Hour)))
+	f.LimitSeen(atUse(t, 0.5, time.Now().Add(time.Hour)))
 	f.Close()
 	g := open(t, dir)
 	fb := g.Fallbacks()

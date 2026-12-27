@@ -82,7 +82,7 @@ func TestS4EachLaneHasItsLimit(t *testing.T) {
 	f := idleTeam(t)
 	day := 24 * 60
 	want := map[string]int{LaneBacklog: 0, LaneWaiting: 3 * day, LaneBlocked: 14 * day, LanePlanning: day, LaneBuilding: day, LaneReviewing: day,
-		LaneLead: 60, LaneOwner: 7 * day, LaneMerging: int(mergeLimits.InLane / time.Minute), LaneDone: 0, LaneStopped: 30 * day}
+		LaneLead: 60, LaneOwner: 7 * day, LaneMerging: int(mergeLimits.inLane / time.Minute), LaneDone: 0, LaneStopped: 30 * day}
 	got := map[string]int{}
 	for _, l := range f.Board().Lanes {
 		got[l.ID] = l.Late

@@ -205,10 +205,8 @@ func (f *Factory) fixStep(it *Item) (over bool) {
 	stage := f.laneStage(it.Lane)
 	switch {
 	case it.Lane == LaneMerging:
-		if r.Step != "goalsync" {
-			f.advance(it, "merge", r.Stage)
-		}
-	case it.Lane == LaneLead && (r.Stage == "" || f.stageOf(r.Stage) != nil):
+		f.advance(it, "merge", r.Stage)
+	case it.Lane == LaneLead && f.stageOf(r.Stage) != nil:
 		f.advance(it, "route", r.Stage)
 	case it.Lane == LaneLead:
 		f.advance(it, "route", "")
@@ -255,7 +253,7 @@ func (f *Factory) askOwnerOn(it *Item, what string, late bool) {
 		yes = "Yes starts it without waiting for " + strings.Join(it.Needs, ", ") + "."
 		why = CapitalFirst(what) + "."
 	case late:
-		q = fmt.Sprintf("%s did not answer %s's %s twice. Go on (ask again)?", f.named("The Lead"), id, strings.TrimPrefix(what, f.named("the Lead did not answer the ")))
+		q = fmt.Sprintf("%s did not answer %s's %s twice. Go on (ask again)?", f.named("The Lead"), id, turnWords(f.leadStale(id)))
 		yes = "Yes asks again at " + at + "."
 		why = CapitalFirst(what) + " twice. Continue, or move it by hand."
 	case f.isActive(id):

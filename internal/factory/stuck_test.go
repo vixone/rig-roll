@@ -348,8 +348,8 @@ func TestAScaleStopSparesACopyWithAnOpenQuestion(t *testing.T) {
 	m.mu.Lock()
 	m.current = "T-9"
 	m.mu.Unlock()
-	scalePass = func(in ScaleInput) ScaleOutput {
-		return ScaleOutput{Stops: []ScaleStop{{Role: "builder", Copy: "builder-1", Reason: "Stopped Builder-1: idle."}}}
+	scalePass = func(in scaleInput) scaleOutput {
+		return scaleOutput{stops: []scaleStop{{role: "builder", copy: "builder-1", reason: "Stopped Builder-1: idle."}}}
 	}
 	f.mu.Unlock()
 	f.scaleOnce()
@@ -368,7 +368,7 @@ func TestALeadTurnAtAnotherStepIsDropped(t *testing.T) {
 	f.items["T-1"] = conv("T-1", "open", "", &Run{Step: "work", Stage: "build"})
 	f.items["T-2"] = conv("T-2", "open", "", &Run{Step: "route"})
 	f.items["T-1"].Lane, f.items["T-2"].Lane = LaneBuilding, LaneLead
-	f.st.LeadQueue = []*LeadTurn{
+	f.st.LeadQueue = []*leadTurn{
 		{ID: "L-1", Task: "T-1", Kind: "route"},
 		{ID: "L-2", Task: "T-2", Kind: "route"},
 		{ID: "L-3", Task: "T-1", Kind: "stage"},
@@ -416,14 +416,14 @@ func TestTheLeadIsToldACardIsItsToSettle(t *testing.T) {
 	f.mu.Lock()
 	lead, builder := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
 	f.mu.Unlock()
-	if !strings.Contains(lead, CardSettleRule) || strings.Contains(builder, CardSettleRule) {
-		t.Fatalf("the rule is in the Lead's prompt %v, in the Builder's %v", strings.Contains(lead, CardSettleRule), strings.Contains(builder, CardSettleRule))
+	if !strings.Contains(lead, cardSettleRule) || strings.Contains(builder, cardSettleRule) {
+		t.Fatalf("the rule is in the Lead's prompt %v, in the Builder's %v", strings.Contains(lead, cardSettleRule), strings.Contains(builder, cardSettleRule))
 	}
 	b, err := os.ReadFile(filepath.Join("..", "..", "factory", "workers", "lead", "worker.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), CardSettleRule) {
+	if !strings.Contains(string(b), cardSettleRule) {
 		t.Error("factory/workers/lead/worker.md lacks the rule")
 	}
 }

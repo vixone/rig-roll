@@ -767,13 +767,10 @@ func (r *shRun) refusal(d string) string {
 		// The repository d belongs to: a worktree or a clone has a .git
 		// of its own; any other folder in the checkout is the checkout.
 		for a := d; ; a = filepath.Dir(a) {
-			if _, err := os.Lstat(filepath.Join(a, ".git")); err == nil || same(a, r.fc.root) {
-				if same(a, r.fc.root) {
-					return onlyByMerge + " Run it in your worktree: " + r.fc.work
-				}
-				break
+			if same(a, r.fc.root) {
+				return onlyByMerge + " Run it in your worktree: " + r.fc.work
 			}
-			if filepath.Dir(a) == a {
+			if _, err := os.Lstat(filepath.Join(a, ".git")); err == nil || filepath.Dir(a) == a {
 				break
 			}
 		}

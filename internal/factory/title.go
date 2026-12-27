@@ -16,15 +16,15 @@ import (
 // titleConvention is the only text of the rule: the size and brief prompts,
 // the Lead's prompt section on writing tasks and the check all use it.
 
-// MaxTitle is the most characters a title of the Lead's may have.
-const MaxTitle = 50
+// maxTitle is the most characters a title of the Lead's may have.
+const maxTitle = 50
 
 // titleAreas are the parts of rig-roll the owner looks at.
 var titleAreas = []string{"Board", "Lanes", "Tasks", "Cards", "Chat", "Top bar", "Settings", "Scaling", "Lead", "Links", "Mocks", "Install", "Hub", "Docs"}
 
 // titleConvention is the rule for a task's title, in one place.
 var titleConvention = fmt.Sprintf("A task's title has the form \"Area: what is different when it is done\". Area is the part of the project the owner would look at, one of: %s; name a new area only when none fits. The whole title is at most %d characters, in plain words; task ids and build codes (such as L1 or B2) belong in the text, not the title. A task that only writes a design ends its title with \"(design)\".",
-	strings.Join(titleAreas, ", "), MaxTitle)
+	strings.Join(titleAreas, ", "), maxTitle)
 
 // titleAsk is the part of the size and brief prompts that asks for a title.
 func titleAsk(cur string) string {
@@ -41,8 +41,8 @@ func checkTitle(s string) (string, error) {
 	switch {
 	case s == "":
 		return "", errors.New("The title cannot be empty.")
-	case len([]rune(s)) > MaxTitle:
-		return s, fmt.Errorf("The title %q has %d characters; at most %d are allowed.", s, len([]rune(s)), MaxTitle)
+	case len([]rune(s)) > maxTitle:
+		return s, fmt.Errorf("The title %q has %d characters; at most %d are allowed.", s, len([]rune(s)), maxTitle)
 	case !titleStart.MatchString(s):
 		return s, fmt.Errorf("The title %q does not start with an area and a colon, such as \"Tasks: \".", s)
 	}

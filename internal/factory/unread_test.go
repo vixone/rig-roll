@@ -30,7 +30,7 @@ func settling(t *testing.T, fail string) (f *Factory, log string, gate pitest.Ga
 
 func TestWordsSentAsATurnEndsAreRead(t *testing.T) {
 	f, log, gate, turn := settling(t, "")
-	picture := []Image{{Type: "image", Data: "aGVyb24=", MimeType: "image/png"}}
+	picture := []image{{Type: "image", Data: "aGVyb24=", MimeType: "image/png"}}
 	if err := f.Member("builder").sayWith(unreadWords, "", picture); err != nil {
 		t.Fatal(err)
 	}
@@ -94,14 +94,14 @@ func TestWordsStoppedAsATurnEndsStayDropped(t *testing.T) {
 // What clear_queue gives back is the last steers Pi was given: rig-roll's own
 // notes are left behind, and each text keeps its picture and its Stop.
 func TestStillSaid(t *testing.T) {
-	a, b := Image{Data: "a"}, Image{Data: "b"}
-	given := []*steeredWords{{0, []Image{a}}, {1, nil}, {1, []Image{b}}}
+	a, b := image{Data: "a"}, image{Data: "b"}
+	given := []*steeredWords{{0, []image{a}}, {1, nil}, {1, []image{b}}}
 	words, images := stillSaid([]string{midStageMark + " x", "expanded", checkNoteMark + " y", "last"}, given, 1)
-	if !slices.Equal(words, []string{"expanded", "last"}) || !slices.Equal(images, []Image{b}) {
+	if !slices.Equal(words, []string{"expanded", "last"}) || !slices.Equal(images, []image{b}) {
 		t.Fatal(words, images)
 	}
 	words, images = stillSaid([]string{"first", "second", "third"}, given, 1)
-	if !slices.Equal(words, []string{"second", "third"}) || !slices.Equal(images, []Image{b}) {
+	if !slices.Equal(words, []string{"second", "third"}) || !slices.Equal(images, []image{b}) {
 		t.Fatal(words, images)
 	}
 }
@@ -144,7 +144,7 @@ func TestWordsReadAfterAFailedTurnDoNotPassIt(t *testing.T) {
 			if !refused && (got.err == nil || !strings.Contains(got.err.Error(), fail)) {
 				t.Fatalf("the turn: %q: %v", got.reply, got.err)
 			}
-			if refused && (got.err != nil || len(sentAs(log, "prompt", refusedGoOn[:20])) != 1) {
+			if refused && (got.err != nil || len(sentAs(log, "prompt", RefusedGoOn[:20])) != 1) {
 				t.Fatalf("not tried again: %q: %v", got.reply, got.err)
 			}
 		})

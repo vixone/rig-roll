@@ -67,7 +67,7 @@ func (r *goalRig) script(rules ...pitest.Rule) {
 
 func (r *goalRig) onGoalAlready(n int) {
 	r.t.Helper()
-	waitFor(r.t, "the piece on the goal", func() bool { return r.piece(n).Ended == EndOnGoal })
+	waitFor(r.t, "the piece on the goal", func() bool { return r.piece(n).Ended == endOnGoal })
 }
 
 func TestEveryRoadTakesOnlyThatPieceToTheLead(t *testing.T) {
@@ -139,7 +139,7 @@ func TestEveryRoadTakesOnlyThatPieceToTheLead(t *testing.T) {
 			r.change(GoalChange{Retry: []string{"p1"}})
 			lead.Open()
 			r.card("merge")
-			if p := r.goal().Goal.Pieces[0]; p.Trouble != "" || !p.Reached || r.piece(1).Ended != EndOnGoal {
+			if p := r.goal().Goal.Pieces[0]; p.Trouble != "" || !p.Reached || r.piece(1).Ended != endOnGoal {
 				t.Errorf("piece after the retry: %+v, ended %q", p, r.piece(1).Ended)
 			}
 			if got := r.piece(1).Run; got.Ran >= c.ran.Seconds() || got.Spent >= c.cost {

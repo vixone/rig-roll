@@ -304,7 +304,7 @@ func (f *Factory) stopTestHubs() {
 
 var gitRef = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$`)
 
-var gitTimeout = 30 * time.Second
+const gitTimeout = 30 * time.Second
 
 // GitView shows git's log, diff or status of the copy's folder, read only.
 // The diff and log are against the base the task's branch started from.

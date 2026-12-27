@@ -59,14 +59,12 @@ func movesFile(dir, month string) string {
 
 func eventsName(role, month string) string { return role + ".events-" + month + ".jsonl" }
 
-// monthFiles are the files <prefix><month>[.n]<ext> in dir, oldest first.
-func monthFiles(dir, prefix, ext string) ([]string, error) {
+// monthFiles are the files <prefix><month>[.n].jsonl in dir, oldest first;
+// none when dir cannot be read.
+func monthFiles(dir, prefix string) []string {
 	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
 	if err != nil {
-		return nil, err
+		return nil
 	}
 	type file struct {
 		path, month string
@@ -75,7 +73,10 @@ func monthFiles(dir, prefix, ext string) ([]string, error) {
 	var files []file
 	for _, e := range entries {
 		mid, ok := strings.CutPrefix(e.Name(), prefix)
-		if mid, ok = cutSuffix(mid, ext, ok); !ok {
+		if !ok {
+			continue
+		}
+		if mid, ok = strings.CutSuffix(mid, ".jsonl"); !ok {
 			continue
 		}
 		month, num, _ := strings.Cut(mid, ".")
@@ -95,20 +96,13 @@ func monthFiles(dir, prefix, ext string) ([]string, error) {
 	for _, x := range files {
 		out = append(out, x.path)
 	}
-	return out, nil
-}
-
-func cutSuffix(s, ext string, ok bool) (string, bool) {
-	if !ok {
-		return s, false
-	}
-	return strings.CutSuffix(s, ext)
+	return out
 }
 
 // tailEvents are the last n events of a role, oldest first, from as many
 // months as that takes.
 func tailEvents(dir, role string, n int) [][]byte {
-	files, _ := monthFiles(dir, role+".events-", ".jsonl")
+	files := monthFiles(dir, role+".events-")
 	var out [][]byte
 	for i := len(files) - 1; i >= 0 && len(out) < n; i-- {
 		lines, _ := store.Tail(files[i], n-len(out))

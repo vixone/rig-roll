@@ -26,7 +26,7 @@ func (f *Factory) extraMissing(extras []string) []string {
 // only when its spec asks for web and the package is installed. Its tools
 // switched off in Settings go to --exclude-tools like any other.
 func (f *Factory) webExtension(m *Member) string {
-	if !f.opt.TeamTools || !contains(extOf(f.def.Workers[m.Name]).Extras, "web") {
+	if !f.opt.TeamTools || !contains(extOf(f.def.Workers[m.Name]).extras, "web") {
 		return ""
 	}
 	dir, err := f.findWebAccess()

@@ -244,7 +244,7 @@ func TestTheHoldNamesTheNarrowSeat(t *testing.T) {
 // Two Reviewers review two tasks side by side: each copy in its own task's
 // worktree and in the Reviewer's own session for that task (T-71, (c)).
 func TestTwoReviewersWorkSideBySideApart(t *testing.T) {
-	scalePass = Scale
+	scalePass = scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
 	review := pitest.NewGate(t)
 	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
@@ -267,7 +267,7 @@ func TestTwoReviewersWorkSideBySideApart(t *testing.T) {
 		}
 	}
 	f.mu.Lock()
-	s1, s2 := f.ConversationSession("reviewer", "T-1"), f.ConversationSession("reviewer", "T-2")
+	s1, s2 := f.conversationSession("reviewer", "T-1"), f.conversationSession("reviewer", "T-2")
 	f.mu.Unlock()
 	if s1 == s2 {
 		t.Fatalf("one session for both reviews: %s", s1)

@@ -128,7 +128,7 @@ func TestABrokenBaseDoesNotSendTheTaskRoundInCircles(t *testing.T) {
 func TestAnUncheckedBaseIsSaidOnTheCard(t *testing.T) {
 	f, dir, gate := mergedBuild(t, "true", pitest.Write{Path: "README.md", Text: "from the team\n"})
 	f.mu.Lock()
-	f.items["T-1"].Run.Fixes = ConflictRounds
+	f.items["T-1"].Run.Fixes = conflictRounds
 	f.mu.Unlock()
 	ownerAdds(t, dir, "README.md", "from the owner\n")
 	gate.Open()
@@ -316,7 +316,7 @@ func TestAnUnsolvedClashAfterASolvedOneEndsAtACard(t *testing.T) {
 		warned = warned || strings.HasPrefix(e, "Warning: the merge conflict with ")
 	}
 	// The one that solved it, then the newer clash and its two tries.
-	if n := count(t, log, fixBrief); !warned || n != 2+ConflictRounds {
+	if n := count(t, log, fixBrief); !warned || n != 2+conflictRounds {
 		t.Fatalf("%d fix briefs, card %v", n, d.Evidence)
 	}
 }

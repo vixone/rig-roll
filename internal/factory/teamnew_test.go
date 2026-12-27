@@ -75,17 +75,17 @@ func TestOwnerTurnIsHisOwnMessage(t *testing.T) {
 	f := openTeam(t, project(t, linear, "analyst:spec", "builder:implement"))
 	t.Cleanup(f.Close)
 	for _, c := range []struct {
-		turn LeadTurn
+		turn leadTurn
 		want bool
 	}{
-		{LeadTurn{Kind: "owner", Owner: true, Running: true}, true},
-		{LeadTurn{Kind: "owner", Owner: true}, false},
-		{LeadTurn{Kind: "note", Owner: true, Running: true}, false},
-		{LeadTurn{Kind: "gate", Running: true}, false},
-		{LeadTurn{Kind: "owner", Owner: true, Running: true, Aside: true}, false},
+		{leadTurn{Kind: "owner", Owner: true, Running: true}, true},
+		{leadTurn{Kind: "owner", Owner: true}, false},
+		{leadTurn{Kind: "note", Owner: true, Running: true}, false},
+		{leadTurn{Kind: "gate", Running: true}, false},
+		{leadTurn{Kind: "owner", Owner: true, Running: true, Aside: true}, false},
 	} {
 		f.mu.Lock()
-		f.st.LeadQueue = []*LeadTurn{&c.turn}
+		f.st.LeadQueue = []*leadTurn{&c.turn}
 		f.mu.Unlock()
 		got := f.OwnerTurn()
 		f.mu.Lock()

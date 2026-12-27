@@ -106,7 +106,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var out any
+	var out string
 	switch tool {
 	case "guard":
 		out = f.Guard(copyName, in.Tool, in.Path, in.Command)
@@ -142,7 +142,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			out = "Removed " + in.ID + "."
 		}
 	case "limit_seen":
-		out, err = f.LimitSeen(copyName, factory.LimitHeaders{Provider: in.Provider, Model: in.Model, Headers: in.Headers})
+		out = f.LimitSeen(factory.LimitHeaders{Provider: in.Provider, Model: in.Model, Headers: in.Headers})
 	case "testhub":
 		out, err = f.TestHub(copyName, in.Action)
 	case "browser":

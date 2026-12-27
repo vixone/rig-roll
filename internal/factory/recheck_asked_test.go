@@ -13,7 +13,7 @@ import (
 func TestARestartKeepsTheClashLimit(t *testing.T) {
 	f, dir, count, hang := cardOnList(t)
 	f.mu.Lock()
-	f.items["T-1"].Run.Fixes = ConflictRounds
+	f.items["T-1"].Run.Fixes = conflictRounds
 	f.mu.Unlock()
 	os.WriteFile(hang, nil, 0o644)
 	if _, err := f.Recheck("T-1"); err != nil { // saves the used-up tries too

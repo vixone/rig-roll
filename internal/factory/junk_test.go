@@ -289,7 +289,7 @@ func TestJunkGoalPiecesThatOnlyListLand(t *testing.T) {
 		build.Next()
 	}
 	junkAt(0, junkAddCall("all"))
-	waitFor(t, "p1 on the goal", func() bool { return item(t, f, tasks[0].ID).Ended == EndOnGoal })
+	waitFor(t, "p1 on the goal", func() bool { return item(t, f, tasks[0].ID).Ended == endOnGoal })
 	junkAt(1, `{"action":"check","list":"all","verdicts":[]}`)
 	waitFor(t, "the goal listed", func() bool { return item(t, f, "T-1").Ended == EndListed })
 	for _, x := range pieceTasks(t, f, "T-1") {

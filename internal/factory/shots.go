@@ -16,10 +16,10 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// DefaultPageFiles are the files whose change is a change to how a page
+// defaultPageFiles are the files whose change is a change to how a page
 // looks, unless the team sets its own list. An entry ending in "/" is a
 // folder.
-var DefaultPageFiles = []string{"internal/web/page.html", "docs/mockup/"}
+var defaultPageFiles = []string{"internal/web/page.html", "docs/mockup/"}
 
 // shotMissing is said to the Builder, and on the merge card, when a page
 // change was handed over with no new screenshot.
@@ -29,7 +29,7 @@ const shotMissing = "A screenshot of the page change is missing."
 // none (the rule off) when set empty.
 func (c Config) pageFiles() []string {
 	if c.PageFiles == nil {
-		return DefaultPageFiles
+		return defaultPageFiles
 	}
 	return *c.PageFiles
 }

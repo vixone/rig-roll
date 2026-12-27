@@ -14,7 +14,7 @@ func TestAMessageDoesNotOvertakeAFreshStartAskedFor(t *testing.T) {
 	settled(t, n.Factory, "builder")
 	m := n.Member("builder")
 	m.askMu.Lock() // the turn that is ending
-	if err := m.Fresh("the test asks"); err != nil {
+	if err := m.fresh("the test asks"); err != nil {
 		t.Fatal(err)
 	}
 	m.askMu.Unlock() // it had looked for requests already

@@ -276,10 +276,10 @@ func (f *Factory) tellStill(goal *Item, block bool, piece string, since time.Tim
 		s.Blockers = append(s.Blockers, piece)
 	}
 	// A turn about an earlier one that still waits is not due any more.
-	f.st.LeadQueue = slices.DeleteFunc(f.st.LeadQueue, func(t *LeadTurn) bool {
+	f.st.LeadQueue = slices.DeleteFunc(f.st.LeadQueue, func(t *leadTurn) bool {
 		return t.Kind == "still" && t.Task == goal.ID && !t.Running
 	})
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Task: goal.ID, Kind: "still", Still: s.N, ReplyTo: goal.ID, At: now()})
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Task: goal.ID, Kind: "still", Still: s.N, ReplyTo: goal.ID, At: now()})
 	f.saveItem(goal)
 	f.saveState()
 	f.leadChanged(goal.ID)
@@ -288,7 +288,7 @@ func (f *Factory) tellStill(goal *Item, block bool, piece string, since time.Tim
 
 // stillHeld says whether the turn about a standstill waits: there is a
 // reason for the goal to stand. Call with f.mu held.
-func (f *Factory) stillHeld(t *LeadTurn) bool {
+func (f *Factory) stillHeld(t *leadTurn) bool {
 	goal := f.items[t.Task]
 	if t.Kind != "still" || goal == nil || goal.Goal == nil {
 		return false
@@ -299,7 +299,7 @@ func (f *Factory) stillHeld(t *LeadTurn) bool {
 
 // stillTake writes the prompt of a turn about a standstill as the Lead takes
 // it, and says false when it is over. Call with f.mu held.
-func (f *Factory) stillTake(t *LeadTurn) bool {
+func (f *Factory) stillTake(t *leadTurn) bool {
 	goal := f.items[t.Task]
 	if goal == nil || !released(goal) || goal.Lane == LaneStopped || goal.Lane == LaneDone || goal.Origin == nil {
 		return false
@@ -328,7 +328,7 @@ func (f *Factory) stillTake(t *LeadTurn) bool {
 
 // stillEnded keeps the Lead's answer, or why there is none. Call with f.mu
 // held.
-func (f *Factory) stillEnded(t *LeadTurn, res leadResult) {
+func (f *Factory) stillEnded(t *leadTurn, res leadResult) {
 	goal := f.items[t.Task]
 	if goal == nil || goal.Goal == nil || goal.Goal.Still == nil || goal.Goal.Still.N != t.Still {
 		return

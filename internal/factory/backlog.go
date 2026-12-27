@@ -3,7 +3,6 @@ package factory
 import (
 	"errors"
 	"fmt"
-	"math"
 	"sort"
 	"strings"
 	"time"
@@ -61,7 +60,7 @@ func newTaskLane(lane string) (string, error) {
 func (f *Factory) backlogTasks() []*Item {
 	var out []*Item
 	for _, it := range f.items {
-		if it.Kind == "conversation" && inBacklog(it) {
+		if inBacklog(it) {
 			out = append(out, it)
 		}
 	}
@@ -77,7 +76,7 @@ func (f *Factory) backlogTasks() []*Item {
 // backlogAge is how long a task has been in the Backlog, in whole days: a
 // finer age would change "The line now" (memory.go) at every turn.
 func backlogAge(it *Item) string {
-	n := int(math.Floor(ageOf(it.LaneAt, time.Now()) / (24 * 60 * 60)))
+	n := int(ageOf(it.LaneAt, time.Now()) / (24 * 60 * 60))
 	if n < 1 {
 		return "less than a day"
 	}

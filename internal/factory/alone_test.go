@@ -32,7 +32,7 @@ var (
 )
 
 func knownTool(name string) bool {
-	all := slices.Concat(TeamToolNames, LeadToolNames, GoalToolNames, WebToolNames, []string{"hub_rebuild", "team_new"}, extraToolNames(extraOrder))
+	all := slices.Concat(teamToolNames, leadToolNames, goalToolNames, webToolNames, []string{"hub_rebuild", "team_new"}, extraToolNames(extraOrder))
 	return slices.Contains(all, name)
 }
 
@@ -81,7 +81,7 @@ func TestAnAgentAloneHearsOnlyOfWhatItHas(t *testing.T) {
 				}
 			}
 			if c.web && slices.Contains(extras, "web") {
-				has = append(has, WebToolNames...)
+				has = append(has, webToolNames...)
 			}
 			for _, n := range toolSaid.FindAllString(prompt, -1) {
 				if knownTool(n) && !slices.Contains(has, n) {
@@ -174,7 +174,7 @@ func TestALeadWithMembersKeepsItsTools(t *testing.T) {
 	if !strings.Contains(args, `"skip":""`) || !strings.Contains(args, "task-writing") {
 		t.Errorf("the Lead's args: %s", args)
 	}
-	for _, n := range append(slices.Clone(TeamToolNames), LeadToolNames...) {
+	for _, n := range append(slices.Clone(teamToolNames), leadToolNames...) {
 		if !strings.Contains(args, n) {
 			t.Errorf("not allowed: %s", n)
 		}
@@ -228,7 +228,7 @@ func TestAnAgentAloneIsAskedOnlyForToolsItHas(t *testing.T) {
 		}
 		delete(f.items, it.ID)
 		f.mu.Unlock()
-		turns["retro"] = f.retroPrompt(Retro{}, now(), "## Solo\n\nN-1: a note\n") // takes f.mu itself
+		turns["retro"] = f.retroPrompt(retro{}, now(), "## Solo\n\nN-1: a note\n") // takes f.mu itself
 		for name, p := range turns {
 			for _, n := range toolSaid.FindAllString(p, -1) {
 				if slices.Contains(aloneDrops, n) {

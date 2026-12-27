@@ -107,7 +107,7 @@ func TestAnAddedSlopCheckStandsInForTheBuiltIn(t *testing.T) {
 	f := openWithHome(t, dir, home)
 	// Added before rig-roll carried one, which it now refuses.
 	f.mu.Lock()
-	f.st.AddedSkills = []*AddedSkill{{SkillRow: SkillRow{Name: "slop-check"}, Folder: "own", Roles: []string{"builder"}}}
+	f.st.AddedSkills = []*addedSkill{{SkillRow: SkillRow{Name: "slop-check"}, Folder: "own", Roles: []string{"builder"}}}
 	f.mu.Unlock()
 	if m := memberOf(f, "builder"); slices.Contains(m.Skills, "slop-check") || len(m.AddedSkills) != 1 {
 		t.Fatalf("the builder: built in %v, added %v", m.Skills, m.AddedSkills)

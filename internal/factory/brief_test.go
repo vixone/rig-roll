@@ -196,7 +196,7 @@ func TestTheLeadBlockAndStandingCriteria(t *testing.T) {
 		pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: ready"},
 	)
 	f := open(t, dir)
-	if err := f.SetPromptSections("lead", map[string]string{"role": "You lead.", "done": "- Always: the tests pass\n- Usually: tidy\n- Always: the readme is current"}); err != nil {
+	if err := f.setPromptSections("lead", map[string]string{"role": "You lead.", "done": "- Always: the tests pass\n- Usually: tidy\n- Always: the readme is current"}); err != nil {
 		t.Fatal(err)
 	}
 	sec, _, _ := f.PromptSections("lead")

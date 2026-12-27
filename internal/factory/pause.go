@@ -359,7 +359,7 @@ func (f *Factory) pauseHeld(m *Member) {
 		}
 		return
 	}
-	var running *LeadTurn
+	var running *leadTurn
 	waits := false
 	for _, t := range f.st.LeadQueue {
 		if t.Running && !t.Aside {

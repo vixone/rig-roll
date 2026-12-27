@@ -55,10 +55,7 @@ func (f *Factory) offerFolds() {
 		}
 		into := near[n]
 		nn, in := f.memberName(n), f.memberName(into)
-		hi := 1
-		if w := f.def.Workers[into]; w != nil {
-			hi = w.Highest
-		}
+		hi := f.def.Workers[into].Highest
 		id := f.nextID("C")
 		it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: nn + " and " + in, State: "open", Created: now()}
 		d := &Decision{Kind: "fold", From: n, Into: into,
@@ -71,9 +68,6 @@ func (f *Factory) offerFolds() {
 		f.items[id] = it
 		it.tell(d.Question)
 		f.raiseCard(it, d)
-		if f.st.Folds == nil {
-			f.st.Folds = map[string]string{}
-		}
 		f.st.Folds[n] = "asked"
 	}
 }
@@ -86,9 +80,6 @@ func (f *Factory) offerFolds() {
 // answer is recorded.
 func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), error) {
 	near, into := d.From, d.Into
-	if f.st.Folds == nil {
-		f.st.Folds = map[string]string{}
-	}
 	if d.Used {
 		return nil, fmt.Errorf("%s is being made a copy of %s now.", f.memberName(near), f.memberName(into))
 	}
@@ -121,7 +112,7 @@ func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), erro
 // it was, with a line saying why, and the error is returned for the page.
 // Call with f.mu held.
 func (f *Factory) foldDone(it *Item, d *Decision, err error) error {
-	nearName, intoName := Title(d.From), Title(d.Into)
+	nearName, intoName := title(d.From), title(d.Into)
 	if err != nil {
 		d.Used = false
 		f.st.Folds[d.From] = "asked"
@@ -152,7 +143,7 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	r := f.role(name)
 	if r == nil {
 		f.mu.Unlock()
-		return "", fmt.Errorf("%s is not in the team any more", Title(name))
+		return "", fmt.Errorf("%s is not in the team any more", title(name))
 	}
 	stop := append([]*Member(nil), r.copies...)
 	if r.parked != nil {
@@ -235,9 +226,6 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	delete(f.st.Members, name)
 	delete(f.st.Pins, name)
 	f.st.Order = without(f.st.Order, name)
-	if f.st.Folds == nil {
-		f.st.Folds = map[string]string{}
-	}
 	if f.st.Folds[name] != "yes" {
 		// Put back by hand, it is not asked about again.
 		f.st.Folds[name] = "removed"
@@ -291,7 +279,7 @@ func (f *Factory) joinNotes(near, into string) error {
 			n = k + 1
 		}
 	}
-	mark := "(from " + Title(near) + ") "
+	mark := "(from " + title(near) + ") "
 	for _, x := range from {
 		if have[note{mark + x.Text, x.At}] {
 			continue

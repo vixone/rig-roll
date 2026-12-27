@@ -198,7 +198,7 @@ func (r *goalRig) fixes() []Piece {
 func (r *goalRig) quietPieces() {
 	r.t.Helper()
 	for _, p := range pieceTasks(r.t, r.f, "T-1") {
-		if p.Ended != EndOnGoal || len(p.Decisions) != 0 || p.Report != "" || p.Result != nil || p.News {
+		if p.Ended != endOnGoal || len(p.Decisions) != 0 || p.Report != "" || p.Result != nil || p.News {
 			r.t.Errorf("piece %s: ended %q, %d cards, report %q, result %v, news %v", p.ID, p.Ended, len(p.Decisions), p.Report, p.Result != nil, p.News)
 		}
 	}
@@ -280,7 +280,7 @@ func TestAPieceThatClashesOrFailsGoesBackToItsWorker(t *testing.T) {
 			{Match: "Add p1 part", Reply: "Built it.", Write: &pitest.Write{Path: "same.txt", Text: "p1\n"}},
 		}
 		r := startGoal(t, goalsBlueprint, "true", rules, pc(1), pc(2))
-		waitFor(t, "p1 on the goal", func() bool { return pieceTasks(t, r.f, "T-1")[0].Ended == EndOnGoal })
+		waitFor(t, "p1 on the goal", func() bool { return pieceTasks(t, r.f, "T-1")[0].Ended == endOnGoal })
 		g.Open()
 		r.card("merge")
 		r.quietPieces()

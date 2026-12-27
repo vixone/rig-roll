@@ -90,7 +90,7 @@ func (f *Factory) Board() Board {
 		if l.ID == LaneHanded && !f.anyHanded() {
 			continue
 		}
-		bl := BoardLane{ID: l.ID, Name: f.boardName(l.ID), Kind: l.Kind, Role: l.Worker, Fold: l.Kind == KindEnd || l.ID == LaneBacklog, Acts: f.laneActs(l)}
+		bl := BoardLane{ID: l.ID, Name: f.boardName(l.ID), Kind: l.Kind, Role: l.Worker, Fold: l.Kind == kindEnd || l.ID == LaneBacklog, Acts: f.laneActs(l)}
 		bl.Late = int(laneLimit(l) / time.Minute)
 		b.Lanes = append(b.Lanes, bl)
 	}
@@ -158,7 +158,7 @@ func (f *Factory) boardOwner(it *Item) (string, string) {
 			if it.Ended == EndMerged {
 				return "Merged", ""
 			}
-			if it.Ended == EndOnGoal {
+			if it.Ended == endOnGoal {
 				return "On the goal's branch", ""
 			}
 			return "Closed", ""
@@ -194,7 +194,7 @@ func (f *Factory) laneActs(l teamLane) string {
 	case l.ID == LaneMerging && f.st.Config.Auto:
 		// In auto mode a merge that stops moving is the Lead's (T-127).
 		return f.named("rig-roll, then the Lead")
-	case l.Kind != KindWork:
+	case l.Kind != kindWork:
 		return f.named(laneActs[l.ID])
 	}
 	if who == f.def.Foreman && f.leadWorks() {

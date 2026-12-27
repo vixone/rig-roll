@@ -23,7 +23,7 @@ import (
 //     so too when the task's branch is far behind (baseBehind, baseAge), and
 //     before the check for a merge card whichever files changed (merged.go).
 //     A clean merge is only noted; a conflict goes back to the Builder,
-//     sharing the ConflictRounds limit with conflicts found at the merge.
+//     sharing the conflictRounds limit with conflicts found at the merge.
 
 // branchFiles is the files a task's branch changes against its base, or
 // nil. The caller holds f.mu.
@@ -188,7 +188,7 @@ func hasBlockText(it *Item, text string) bool {
 // changed, so the result is about its newest commit. "asked" is a recheck the owner or the Lead asked for; "recheck"
 // is one rig-roll started itself (the watchdog, a restart). At the start of
 // a stage, the review among them, a branch far behind (far) takes it too.
-// With no fix rounds left (ConflictRounds) they still take a clean
+// With no fix rounds left (conflictRounds) they still take a clean
 // merge. A clash then goes back to the Builder when asked for, as their
 // asking is the decision the limit waits for; rig-roll's own undoes it, and
 // the task says its check lacks the branch.
@@ -207,7 +207,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || f.onGoalRoad(it) {
 		return false
 	}
-	spent := r.Fixes >= ConflictRounds && !asked
+	spent := r.Fixes >= conflictRounds && !asked
 	if spent && !always {
 		return false
 	}
@@ -283,7 +283,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 		return false
 	}
 	if spent {
-		text := fmt.Sprintf("%s %s, and merging it into the task's branch conflicts in %s. This task's %d tries to fix a clash are used up, so rig-roll undid that merge and runs the check on the branch as it is: the result does not cover the newest %s, and a Yes will meet the clash.", r.Base, did, fileList(files), ConflictRounds, r.Base)
+		text := fmt.Sprintf("%s %s, and merging it into the task's branch conflicts in %s. This task's %d tries to fix a clash are used up, so rig-roll undid that merge and runs the check on the branch as it is: the result does not cover the newest %s, and a Yes will meet the clash.", r.Base, did, fileList(files), conflictRounds, r.Base)
 		if err := worktree.AbortMerge(work); err != nil {
 			text += " Undoing the merge failed: " + err.Error()
 		}

@@ -49,7 +49,7 @@ func (f *Factory) NewOutsideTask(text, ref string, pictures [][]byte) (id string
 	full := words
 	var files []string
 	if len(pictures) > 0 {
-		var images []Image
+		var images []image
 		if full, files, images, err = f.phonePictures(m, words, ref, pictures); err != nil {
 			return "", false, err
 		}

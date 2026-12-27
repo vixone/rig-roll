@@ -87,7 +87,7 @@ func TestASeatsDayFilesMoveWithItAndComeBack(t *testing.T) {
 		gone(t, filepath.Join(agents, n))
 		there(t, filepath.Join(dir, ".rig-roll", "retired", "helper", "agents", n))
 	}
-	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+	if _, err := f.PutBackSeat("helper", "it is needed"); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range names {

@@ -21,21 +21,21 @@ import (
 // netMu (one talk with the address at a time), gitMu (one change of the
 // checkout's branch), f.mu.
 
-// Send is the setting while it is on, with what still waits to go.
-type Send struct {
+// send is the setting while it is on, with what still waits to go.
+type send struct {
 	URL    string     `json:"url"`
 	Local  string     `json:"local"`  // the checkout's branch that is sent
 	Branch string     `json:"branch"` // the branch at the address
-	Tasks  []SendTask `json:"tasks,omitempty"`
+	Tasks  []sendTask `json:"tasks,omitempty"`
 	Why    string     `json:"why,omitempty"` // why they wait
 	// Key is that the team had a key of its own: without the file nothing
 	// is sent with the owner's own git setup in its place.
 	Key bool `json:"key,omitempty"`
 }
 
-// SendTask is a merged task that has not been sent: it is merged once the
+// sendTask is a merged task that has not been sent: it is merged once the
 // checkout's branch holds Tip, its own branch's last commit.
-type SendTask struct {
+type sendTask struct {
 	Task string `json:"task"`
 	Tip  string `json:"tip"`
 }
@@ -81,7 +81,7 @@ func (f *Factory) kickSend() {
 }
 
 // sendSetting is a copy of the setting, or nil when sending is off.
-func (f *Factory) sendSetting() *Send {
+func (f *Factory) sendSetting() *send {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.st.Send == nil {
@@ -94,13 +94,13 @@ func (f *Factory) sendSetting() *Send {
 
 // stillSet says whether the setting is still the one s was read from. Call
 // with f.mu held.
-func (f *Factory) stillSet(s Send) bool {
+func (f *Factory) stillSet(s send) bool {
 	return f.st.Send != nil && f.st.Send.URL == s.URL && f.st.Send.Local == s.Local && f.st.Send.Branch == s.Branch
 }
 
 // talk is the one way to the git address: every fetch and push starts here.
 // It says why there can be none. Call without f.mu held.
-func (f *Factory) talk(s Send) (a worktree.Address, acc worktree.Access, err error) {
+func (f *Factory) talk(s send) (a worktree.Address, acc worktree.Access, err error) {
 	if f.Held() {
 		err = f.errHeld()
 		return
@@ -162,7 +162,7 @@ func (f *Factory) mergeTask(id, branch string) (into string, err error) {
 	f.mu.Lock()
 	if s := f.st.Send; s != nil && s.Local == into {
 		if tip, err := worktree.Head(f.Project, branch); err == nil {
-			s.Tasks = append(slices.DeleteFunc(s.Tasks, func(t SendTask) bool { return t.Task == id }), SendTask{id, tip})
+			s.Tasks = append(slices.DeleteFunc(s.Tasks, func(t sendTask) bool { return t.Task == id }), sendTask{id, tip})
 			f.saveState()
 		}
 	}
@@ -171,7 +171,7 @@ func (f *Factory) mergeTask(id, branch string) (into string, err error) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if s := f.st.Send; s != nil {
-			s.Tasks = slices.DeleteFunc(s.Tasks, func(t SendTask) bool { return t.Task == id })
+			s.Tasks = slices.DeleteFunc(s.Tasks, func(t sendTask) bool { return t.Task == id })
 			f.saveState()
 		}
 	}
@@ -203,7 +203,7 @@ func (f *Factory) sendNote(id, text string) *Item {
 
 // push sends the checkout's branch, as it is, to the branch in s, and notes
 // on the merged tasks that they went. netMu is held.
-func (f *Factory) push(ctx context.Context, s Send) error {
+func (f *Factory) push(ctx context.Context, s send) error {
 	a, acc, err := f.talk(s)
 	if err != nil {
 		return err
@@ -211,13 +211,13 @@ func (f *Factory) push(ctx context.Context, s Send) error {
 	// Under gitMu no merge is half way: a task not in the branch was not merged.
 	f.send.gitMu.Lock()
 	head, err := worktree.Head(f.Project, s.Local)
-	var merged []SendTask
-	var was *Send // the setting this push is for
+	var merged []sendTask
+	var was *send // the setting this push is for
 	if err == nil {
 		f.mu.Lock()
 		was = f.st.Send
 		if f.st.Send != nil && f.st.Send.Local == s.Local {
-			f.st.Send.Tasks = slices.DeleteFunc(f.st.Send.Tasks, func(t SendTask) bool { return !worktree.Contains(f.Project, head, t.Tip) })
+			f.st.Send.Tasks = slices.DeleteFunc(f.st.Send.Tasks, func(t sendTask) bool { return !worktree.Contains(f.Project, head, t.Tip) })
 			merged = slices.Clone(f.st.Send.Tasks)
 			f.saveState()
 		}
@@ -250,7 +250,7 @@ func (f *Factory) push(ctx context.Context, s Send) error {
 	// Set to another branch meanwhile: these still wait for that one.
 	if f.st.Send == was {
 		f.st.Send.Why = ""
-		f.st.Send.Tasks = slices.DeleteFunc(f.st.Send.Tasks, func(t SendTask) bool { return slices.Contains(merged, t) })
+		f.st.Send.Tasks = slices.DeleteFunc(f.st.Send.Tasks, func(t sendTask) bool { return slices.Contains(merged, t) })
 	}
 	for _, t := range merged {
 		if it := f.sendNote(t.Task, fmt.Sprintf("Sent to %s at %s.", s.Branch, s.URL)); it != nil && strings.HasPrefix(it.Summary, "Merged into ") {
@@ -347,7 +347,7 @@ func (f *Factory) dropSendCard(why string) {
 
 // askSend raises the card about sending, unless it is open already. Call
 // with f.mu held.
-func (f *Factory) askSend(kind string, s Send, said string) {
+func (f *Factory) askSend(kind string, s send, said string) {
 	if _, d := f.sendCard(); d != nil {
 		if d.Kind == kind || d.doing {
 			return
@@ -443,7 +443,7 @@ func (f *Factory) sendAnswer(kind, answer, text string) (string, error) {
 
 // takeTheirs merges the commits of the branch at the address into the
 // checkout's branch. netMu is held.
-func (f *Factory) takeTheirs(ctx context.Context, s Send) error {
+func (f *Factory) takeTheirs(ctx context.Context, s send) error {
 	a, acc, err := f.talk(s)
 	if err != nil {
 		return err
@@ -561,7 +561,7 @@ func (f *Factory) sendOff() {
 // It says what is set now.
 func (f *Factory) SetSendTo(branch string) (string, error) {
 	branch = strings.TrimSpace(branch)
-	var on *Send
+	var on *send
 	if branch != "" {
 		if !f.git {
 			return "", errors.New("The project folder is not a git repository, so there is nothing to send.")
@@ -578,7 +578,7 @@ func (f *Factory) SetSendTo(branch string) (string, error) {
 			return "", errors.New("The checkout is not on a branch, so there is nothing to send. Check one out first.")
 		}
 		acc := f.gitAccess(a)
-		on = &Send{URL: a.URL, Local: local, Branch: branch, Key: acc.TokenFile != "" || acc.KeyFile != ""}
+		on = &send{URL: a.URL, Local: local, Branch: branch, Key: acc.TokenFile != "" || acc.KeyFile != ""}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
