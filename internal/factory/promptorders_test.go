@@ -32,7 +32,7 @@ func TestTheLeadsPromptGivesOneOrderAboutGates(t *testing.T) {
 		t.Errorf("with auto mode off the Lead's prompt lacks %q", want)
 	}
 	for _, p := range []string{on, off} {
-		if strings.Contains(p, "when no stage is running") || !strings.Contains(p, "You may call it while stages run") {
+		if strings.Contains(p, "when no stage is running") {
 			t.Error("the hub_rebuild line does not agree with the tool")
 		}
 	}

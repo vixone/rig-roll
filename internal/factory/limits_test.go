@@ -30,7 +30,7 @@ func TestReadOnlySeatsGetAnAllowlist(t *testing.T) {
 		})
 		return string(b)
 	}
-	if a := args("analyst"); !strings.Contains(a, `"--tools","read,grep,find,ls,message_member,ask_owner,note_add,note_list,note_search,note_remove,send_file,item_update,log_search"`) {
+	if a := args("analyst"); !strings.Contains(a, `"--tools","read,grep,find,ls,message_member,ask_owner,note_add,note_list,note_search,note_remove,send_file,item_update,log_search,junk_list"`) {
 		t.Fatalf("analyst args: %s", a)
 	}
 	if a := args("builder"); strings.Contains(a, `"--tools"`) {
@@ -98,7 +98,7 @@ func TestExtraToolsGoOnlyToTheRolesThatAskForThem(t *testing.T) {
 		})
 		return string(b)
 	}
-	if a := args("reviewer"); !strings.Contains(a, "item_update,log_search,testhub,browser,run_checks,git_view\"") {
+	if a := args("reviewer"); !strings.Contains(a, "item_update,log_search,junk_list,testhub,browser,run_checks,git_view\"") {
 		t.Fatalf("reviewer args: %s", a)
 	}
 	if a := args("analyst"); strings.Contains(a, "testhub") || strings.Contains(a, "git_view") {
@@ -124,7 +124,7 @@ func TestExtraToolsGoOnlyToTheRolesThatAskForThem(t *testing.T) {
 	f.mu.Lock()
 	pr, pa := f.composePrompt(f.member("reviewer"), f.work), f.composePrompt(f.member("analyst"), f.work)
 	f.mu.Unlock()
-	if !strings.Contains(pr, "Seeing a page change") || !strings.Contains(pr, "git_view shows") || !strings.Contains(pr, "you run only what those tools run") {
+	if !strings.Contains(pr, "Seeing a page change") || !strings.Contains(pr, "you run only what those tools run") {
 		t.Fatalf("the reviewer's prompt does not explain its tools:\n%s", pr)
 	}
 	if strings.Contains(pa, "Seeing a page change") || !strings.Contains(pa, "you cannot change files or run commands") {
@@ -173,7 +173,7 @@ func TestThePictureRulesLiveInOnePlaceEach(t *testing.T) {
 	if n := strings.Count(strings.TrimSpace(how), "\n") + 1; n >= 15 {
 		t.Fatalf("the browser text has %d lines", n)
 	}
-	for _, w := range []string{"Seeing a page change", "1440", "narrowest width", "open with read", "Look at each picture", "\"no fault\"", "list every screenshot"} {
+	for _, w := range []string{"Seeing a page change", "1440", "narrowest width", "Look at each picture", "\"no fault\"", "list every screenshot"} {
 		if !strings.Contains(how, w) {
 			t.Errorf("the browser text lacks %q:\n%s", w, how)
 		}

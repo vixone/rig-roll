@@ -34,6 +34,7 @@ type Member struct {
 	Index int    // the role's place in the team
 	role  *Role
 	aside bool // the Lead's second session (aside.go)
+	look  bool // with aside: the retro's look at junk code (retrolook.go)
 	// session is the session line the copy is on (a key of State.Sessions);
 	// empty for its role's own chat. Guarded by the factory's mu.
 	session string
@@ -189,6 +190,7 @@ func (f *Factory) memberEnv(m *Member) []string {
 		// The copy's own name: its tools act as that copy, of its role.
 		env = append(env, f.opt.Env(m.Copy)...)
 	}
+	env = append(env, f.junkEnv()...)
 	if m.Name == f.def.Foreman {
 		// The extension registers the Lead's own tools for the Lead alone.
 		env = append(env, "RIGROLL_LEAD=1")
@@ -310,6 +312,10 @@ func (m *Member) startWith(own bool) error {
 	ms := *m.state()
 	ms.Model = f.seatModelLocked(m)
 	toolsOff, skillArgs := f.toolsOff(m.Name), f.skillArgs(m.Name, dir)
+	lookSkill := ""
+	if m.look {
+		lookSkill = f.lookSkill()
+	}
 	drops := f.droppedAlone()
 	sess := m.sess()
 	sessionID := sess.ID
@@ -368,11 +374,20 @@ func (m *Member) startWith(own bool) error {
 	}
 	if m.aside {
 		skillArgs, webExt = []string{"--no-skills"}, ""
-		args = append(args, "--tools", strings.Join(f.asideTools(extOf(f.def.Workers[m.Name]).Tools), ","))
+		may := f.asideTools(extOf(f.def.Workers[m.Name]).Tools)
+		if m.look {
+			// It reads the code and the log, and writes nothing.
+			may = slices.DeleteFunc(may, func(t string) bool { return t != "log_search" && !slices.Contains(ReadOnlyTools, t) })
+			if lookSkill != "" {
+				skillArgs = append(skillArgs, "--skill", lookSkill)
+			}
+		}
+		args = append(args, "--tools", strings.Join(may, ","))
 	} else if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
 			allow = append(append([]string(nil), allow...), TeamToolNames...)
+			allow = append(allow, f.junkTools()...)
 			if m.Name == f.def.Foreman {
 				allow = append(allow, LeadToolNames...)
 				if f.def.Goals {

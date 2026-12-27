@@ -108,7 +108,7 @@ func (f *Factory) goalSection() string {
 	if !f.def.Goals {
 		return ""
 	}
-	return "- goal_split: in this team every task is a goal, one handed over from another team too: that one goes back to them as its branch, with no merge card here. rig-roll asks you to split it: file all its pieces in one call (pieces, each with key, title, what, done, files and needs, and noCheck for one that changes nothing the check could test). It refuses two pieces that could run together and own the same file, and needs that go in a circle; correct the split and call it again. When the goal's words name a number of workers or a spending cap, give it as workers or cap with those words. rig-roll puts the plan on one card, which you cannot answer: in auto mode the pieces then start by themselves, unless another team gave the goal; else after a Yes. They go to free workers without a turn of yours. Stopping the goal stops its pieces. At a goal's end goal_split adds small pieces for what must still be fixed. When a piece is in trouble, rig-roll gives you a turn that says what happened: settle it in that turn with one goal_change call (retry, drop, change or add pieces).\n"
+	return "- In this team every task is a goal, one handed over from another team too: that one goes back to them as its branch, with no merge card here. You split it with goal_split.\n"
 }
 
 // goalMove is why a goal cannot be moved by hand to a lane, or "". Its

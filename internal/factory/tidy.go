@@ -355,7 +355,7 @@ func (f *Factory) stands(id string, a aside) standing {
 	}
 	s := standing{known: true, stopped: it.Lane == LaneStopped}
 	s.since, _ = time.Parse(time.RFC3339, at)
-	how := map[string]string{EndMerged: "was merged", EndClosed: "was closed", EndNothingBuilt: "ended with nothing built", EndHandedBack: "was handed back", EndOnGoal: "is on the branch of its goal"}[it.Ended]
+	how := map[string]string{EndMerged: "was merged", EndClosed: "was closed", EndNothingBuilt: "ended with nothing built", EndHandedBack: "was handed back", EndListed: "is listed", EndOnGoal: "is on the branch of its goal"}[it.Ended]
 	if how == "" {
 		if how = "ended without a merge"; s.stopped {
 			how = "was stopped"

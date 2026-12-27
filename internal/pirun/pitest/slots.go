@@ -22,7 +22,8 @@ import (
 // Who waits stands in a line (ticket), and a place that comes free goes to
 // the front of it. The line has these parts:
 //
-//   - a member's short run that holds a short lane (shortrun.go);
+//   - a member's run that holds a short lane: a short one, or a longer one
+//     that has waited (shortrun.go);
 //   - a run that rig-roll started as a check (firstEnv is set): a task
 //     waits in Merging for it;
 //   - a run from outside a team: the owner's own;
@@ -53,10 +54,11 @@ func rank() int {
 	return rankMember
 }
 
-func takeSlotAs(rank int) (release func()) { return lineUp(rank, false) }
+func takeSlotAs(rank int) (release func()) { return lineUp(rank, false, nil) }
 
-// lineUp is takeSlotAs for a run that may be short.
-func lineUp(rank int, short bool) (release func()) {
+// lineUp is takeSlotAs for a run that may take a short lane: a short one, or
+// one whose late (lateRun) says it has waited long enough.
+func lineUp(rank int, short bool, late func() bool) (release func()) {
 	n := slots()
 	dir := filepath.Join(os.TempDir(), "rigroll-test-slots")
 	queue := filepath.Join(dir, "line")
@@ -74,14 +76,24 @@ func lineUp(rank int, short bool) (release func()) {
 	}
 	mine, leave := ticket(dir, queue, rank)
 	defer func() { leave() }()
-	var lane *os.File
+	var lane, long *os.File
 	start, yield := time.Now(), time.Duration(0)
 	if rank == rankTurned {
 		yield = laneYield
 	}
 	for {
-		if short && lane == nil && time.Since(start) >= yield {
-			if lane = takeLane(dir, n); lane != nil {
+		if lane == nil && time.Since(start) >= yield {
+			if short {
+				lane = takeLane(dir, n)
+			} else if late != nil && late() {
+				if long = lockFree(filepath.Join(dir, "long")); long != nil {
+					if lane = takeLane(dir, n); lane == nil {
+						long.Close()
+						long = nil
+					}
+				}
+			}
+			if lane != nil {
 				leave()
 				rank = rankShort
 				mine, leave = ticket(dir, queue, rank)
@@ -98,7 +110,14 @@ func lineUp(rank int, short bool) (release func()) {
 				return func() {}
 			}
 			if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
-				return func() { f.Close(); lane.Close() }
+				got := time.Now()
+				return func() {
+					f.Close()
+					lane.Close()
+					if long != nil {
+						restLongLane(long, time.Since(got))
+					}
+				}
 			}
 			f.Close()
 		}

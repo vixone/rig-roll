@@ -97,7 +97,7 @@ func runSolo(m *testing.M) (code int) {
 	// Only while it waits: a test may send this process a signal of its own.
 	off := clock.sayOnStop(stops...)
 	clock.add(0, 1)
-	release := lineUp(rank(), short)
+	release := lineUp(rank(), short, lateRun(&clock, short))
 	clock.add(1, -1)
 	off()
 	// A member's run says it now, as it cannot when it is stopped later.
