@@ -33,3 +33,14 @@ func split(s string, n int) []string {
 	}
 	return out
 }
+
+// pieces cuts t as split cuts its words, each with its part of the marks.
+func pieces(t Text, n int) (out []Text) {
+	at := 0
+	for _, s := range split(t.Text, n) {
+		at += strings.Index(t.Text[at:], s)
+		out = append(out, t.slice(at, at+len(s)))
+		at += len(s)
+	}
+	return out
+}

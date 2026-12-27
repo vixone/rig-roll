@@ -239,7 +239,7 @@ func (b *Bridge) collectNews() {
 				if t, ok := find(teams, teamKey{Team: n.Team}); ok {
 					from = keyOf(t)
 				}
-				b.put(from, newsText(n))
+				b.putText(from, newsText(n))
 				if n.Item == "pause" && n.How == "paused" {
 					b.buttons([]Button{{"Resume", resumeData + n.Team}})
 				}
@@ -261,13 +261,20 @@ var howWords = map[string]string{
 }
 
 // newsText is the message of a piece of news: the whole result for a schedule
-// that sends it, else the short report.
-func newsText(n News) string {
+// that sends it, else the short report. The members' words are formatted.
+func newsText(n News) Text {
 	if n.Item == "pause" {
-		return n.TeamName + ": " + n.Report
+		return plain(n.TeamName + ": " + n.Report)
+	}
+	under := func(head, body string) Text {
+		head = strings.TrimSpace(head)
+		if strings.TrimSpace(body) == "" {
+			return plain(head)
+		}
+		return join(plain(head+"\n\n"), formatted(body))
 	}
 	if !n.Send {
-		return strings.TrimSpace(n.TeamName + ": " + n.Task + "\n" + howWords[n.How] + "\n\n" + n.Report)
+		return under(n.TeamName+": "+n.Task+"\n"+howWords[n.How], n.Report)
 	}
 	head := n.TeamName + ", schedule " + n.Schedule + " (" + n.When + ")\n" + n.Task
 	if n.How != "done" {
@@ -277,5 +284,5 @@ func newsText(n News) string {
 	if strings.TrimSpace(body) == "" {
 		body = n.Report
 	}
-	return strings.TrimSpace(head + "\n\n" + body)
+	return under(head, body)
 }

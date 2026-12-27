@@ -43,11 +43,48 @@ type Sent struct {
 	// Buttons are the data of its buttons, in order; Labels their words.
 	Buttons []string `json:"buttons,omitempty"`
 	Labels  []string `json:"labels,omitempty"`
+	// Entities are its formatting, as Telegram got it.
+	Entities []Entity `json:"entities,omitempty"`
 	// Of a file: the method that sent it, its name and what it holds. Text
 	// is its caption.
 	Method string `json:"method,omitempty"`
 	File   string `json:"file,omitempty"`
 	Data   []byte `json:"-"`
+}
+
+// Entity is one formatted place of a message, counted in UTF-16 units.
+type Entity struct {
+	Type   string `json:"type"`
+	Offset int    `json:"offset"`
+	Length int    `json:"length"`
+}
+
+// takes says whether Telegram would take these entities on text: inside it,
+// no half of a character, and nested as it allows. rig-roll sends no other
+// kinds, and no code inside a quote.
+func takes(text string, entities []Entity) bool {
+	u := utf16.Encode([]rune(text))
+	inside := func(i int) bool { return i <= 0 || i >= len(u) || u[i] < 0xdc00 || u[i] > 0xdfff }
+	code := func(e Entity) bool { return e.Type == "code" || e.Type == "pre" }
+	for i, a := range entities {
+		end := a.Offset + a.Length
+		if !slices.Contains([]string{"bold", "code", "pre", "expandable_blockquote"}, a.Type) ||
+			a.Offset < 0 || a.Length <= 0 || end > len(u) || !inside(a.Offset) || !inside(end) {
+			return false
+		}
+		for _, b := range entities[i+1:] {
+			last := b.Offset + b.Length
+			if end <= b.Offset || last <= a.Offset {
+				continue
+			}
+			holds := a.Offset <= b.Offset && last <= end || b.Offset <= a.Offset && end <= last
+			// Only bold nests: not with code, and a quote not in a quote.
+			if !holds || code(a) || code(b) || a.Type != "bold" && b.Type != "bold" {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // From is who a message is from. The zero value is one person, ID 1000, in
@@ -349,7 +386,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Message int64  `json:"message_id"`
 		Ack     string `json:"callback_query_id"`
 		File    string `json:"file_id"`
-		Menu    []struct {
+		// Entities format the text; ParseMode is refused, so that no
+		// words are ever read as markup.
+		Entities  []Entity `json:"entities"`
+		ParseMode string   `json:"parse_mode"`
+		Menu      []struct {
 			Command string `json:"command"`
 		} `json:"commands"`
 		Markup struct {
@@ -412,13 +453,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		answer(w, 200, map[string]any{"file_id": in.File, "file_size": len(data), "file_path": "files/" + in.File})
 	case method == "sendMessage":
-		if in.Text == "" || len([]rune(in.Text)) > 4096 {
+		if in.Text == "" || len(utf16.Encode([]rune(in.Text))) > 4096 || in.ParseMode != "" || !takes(in.Text, in.Entities) {
 			answer(w, 400, nil)
 			return
 		}
 		s.mu.Lock()
 		s.seq++
-		m := Sent{Chat: in.ChatID, Text: in.Text, ID: int64(s.seq), Buttons: buttons, Labels: labels}
+		m := Sent{Chat: in.ChatID, Text: in.Text, ID: int64(s.seq), Buttons: buttons, Labels: labels, Entities: in.Entities}
 		s.sent = append(s.sent, m)
 		s.mu.Unlock()
 		answer(w, 200, map[string]any{"message_id": m.ID})
@@ -437,9 +478,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		i := slices.IndexFunc(s.sent, func(m Sent) bool { return m.ID == in.Message && m.Chat == in.ChatID })
 		// As at Telegram: nothing to change is an error too.
-		ok := i >= 0 && in.Text != "" && len([]rune(in.Text)) <= 4096 && (s.sent[i].Text != in.Text || !slices.Equal(s.sent[i].Buttons, buttons))
+		ok := i >= 0 && in.Text != "" && len(utf16.Encode([]rune(in.Text))) <= 4096 && in.ParseMode == "" && takes(in.Text, in.Entities) &&
+			(s.sent[i].Text != in.Text || !slices.Equal(s.sent[i].Buttons, buttons) || !slices.Equal(s.sent[i].Entities, in.Entities))
 		if ok {
-			s.sent[i].Text, s.sent[i].Buttons, s.sent[i].Labels = in.Text, buttons, labels
+			s.sent[i].Text, s.sent[i].Buttons, s.sent[i].Labels, s.sent[i].Entities = in.Text, buttons, labels, in.Entities
 		}
 		s.mu.Unlock()
 		if !ok {

@@ -53,7 +53,7 @@ func TestAPhoneAnswersATeamsCards(t *testing.T) {
 
 	f.Say("lead", "Add a file", "")
 	gate := e.card("Show the owner the plan")
-	if !strings.HasPrefix(gate.Text, "Alpha: T-1 Add a file\n") {
+	if !strings.HasPrefix(gate.Text, "Alpha · Decision from Lead\nT-1 Add a file\n") {
 		t.Fatalf("the card: %q", gate.Text)
 	}
 	e.tg.Press(standin.From{}, gate.ID, "yes")
