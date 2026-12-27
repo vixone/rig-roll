@@ -2109,7 +2109,10 @@ and Tasks, the team.
   With the chat alone there is no bar.
 
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
-Chat, Board, Analytics and Tasks, in three rows. Under 900 px of the page's own,
+Chat, Board, Analytics and Tasks, in three rows. The rows are one column, 720 px
+wide and centred under the view, or in a narrower window all but 16 px at each
+side; in Chat its edges are the conversation's, also when that scrolls. Under 900
+px of the page's own,
 where it flows, it sticks to the bottom, above the notices (while a menu is open it
 stands at the page's end, so it does not lie over the menu); a chat read at its end
 stays there, except while a menu is open, and what was just sent

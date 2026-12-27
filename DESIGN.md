@@ -252,14 +252,14 @@ The page is made for a computer's screen. It fills the window, and each part scr
 |---|---|---|
 | Left bar | 68px | a square for each team, a plus for a new factory, Chat, Board and Analytics, and at the foot All factories and Settings |
 | Header | 48px high | the team's name and folder or server, where you are (not repeated when the left bar says it), then the signs, Jump to a task, New task on the Board, Auto, Rebuild and the button that folds the right bar |
-| Bar | under the view, 8 by 16px inside | what is under way and next, the box, what is left of the week's limit and today's spend |
-| Column | 720px, centred | the open task, or a chat |
+| Bar | under the view, its rows in the column | what is under way and next, the box, what is left of the week's limit and today's spend |
+| Column | 720px, centred | the open task, a chat, and the rows of the bar |
 | Right bar | 312px | the news since you last looked, the cards that wait on you and, in Chat and Tasks, every member and what it does, what the chosen member did, today's figures |
 
 - **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box of its own; the bar's writes to the Lead, and *Board* in the header leads back. You make a task in the Lead's chat or with *New task* on the Board.
 - **The left bar** is Side with a Line at its right. A team's square is 38px with its letters, never the same for two teams; the open one has an Accent line, and a warm dot says a card waits on you. With more teams than fit, only the squares scroll. A view is its icon over its word.
 - **The chat alone** (`F`, or the button at the end of its line) has no left bar and no right bar, only the header, the chat's line, the column and the box. What waits on you then stands in the header. The other views always keep the left bar.
-- **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. At 1125px and less, where the page stacks, it stays at the bottom of the window.
+- **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. Its rows are one column, the same shape in every view, centred under the view; in a chat their edges are the conversation's. A window too narrow for the column is used up to 16px at each side. At 1125px and less, where the page stacks, it stays at the bottom of the window.
 - **The right bar** stands beside the header, the view and the bar, on Side with a Line at its left. The fold button puts it away, and while it is away the button shows how many cards wait. News are plain rows; a card that waits is an ask card with its buttons sharing the width.
 - **The Board** takes all the width the right bar leaves. A card opens its task in a 420px panel over the right side of the Board, beside the right bar.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and one thing takes the warm colour: the small arrow and figure of a conversation that went past the handover limit, in the list and at the fact that says when.
