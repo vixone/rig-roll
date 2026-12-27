@@ -197,7 +197,7 @@ func TestScalingOffStartsNoSecondCopy(t *testing.T) {
 	var waiting string
 	waitFor(t, "a task waiting for the Reviewer", func() bool {
 		for _, id := range []string{"T-1", "T-2"} {
-			if strings.HasSuffix(item(t, f, id).Summary, "and scaling is switched off in Settings, Scaling. It goes on when one is free.") {
+			if strings.HasSuffix(item(t, f, id).Summary, "and scaling is switched off in Settings, Members, under Scaling. It goes on when one is free.") {
 				waiting = id
 				return true
 			}

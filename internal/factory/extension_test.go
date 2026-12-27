@@ -163,8 +163,8 @@ console.log(Object.keys(p).join(",") + "|" + p.member.description + "|" + p.limi
 // and task_list's backlog and archive; task_create says when to use the lane.
 func TestTheLeadsToolsKnowTheBacklog(t *testing.T) {
 	got := extRun(t, "", `const p = (n) => tools[n].parameters.properties;
-console.log([p("task_create").lane.enum, p("team_task").lane.enum, p("task_move").lane.description.includes("backlog"), p("task_list").backlog.type, p("task_list").archived.type, p("task_list").words.type, p("team_links").into.enum].join("|"));`)
-	if got != "waiting,backlog|waiting,backlog|true|boolean|boolean|string|waiting,backlog" {
+console.log([p("task_create").lane.enum, p("task_move").lane.description.includes("backlog"), p("task_list").backlog.type, p("task_list").archived.type, p("task_list").words.type, p("team_links").into.enum].join("|"));`)
+	if got != "waiting,backlog|true|boolean|boolean|string|waiting,backlog" {
 		t.Fatalf("schemas: %s", got)
 	}
 	got = extRun(t, "", `console.log(tools.task_create.description);`)

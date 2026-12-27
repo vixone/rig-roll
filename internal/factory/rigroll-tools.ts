@@ -162,19 +162,19 @@ function loadLater(pi: any, ctx: any, later: Set<string>, before: string[]): Set
 
 // What a description says of the Lead and other members, and what an agent
 // alone in its team reads instead (alone.go; named_test.go reads them all).
-const ALONE: [string, string][] = [
+export const ALONE: [string, string][] = [
 	["Lead only. ", ""],
 	["another member of your rig-roll team", "the Lead of a team linked to yours"],
 	["ask a member something", "ask them something"],
-	["The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2, or a linked team's name", "A linked team's name"],
+	["A member's worker name, e.g. builder (its copy on the task gets it), or one copy, e.g. builder-2, or a linked team's name", "A linked team's name"],
 	["the Lead's files also go", "your files also go"],
 	["the first member gets the new words", "the new words are what gets built"],
 	["(message the member working on it, or stop it)", "(stop it if the change cannot wait)"],
 	["stop a member's stage", "stop a running stage"],
-	["a member's stage on the task stops", "the stage running on the task stops"],
 	["(a member, the Lead, the merge or the owner;", "(your own work, the merge or the owner;"],
 	["its member's turn ends", "its running turn ends"],
 	["members' questions, merge", "questions, merge"],
+	[" In auto mode a member's question comes to you first: answer it for the owner; a message_member reply does not answer a card. The asker gets your answer as the owner's.", ""],
 	["once no member is working", "once you are not working"],
 	["its builder sees this", "whoever builds it sees this"],
 ];
@@ -238,23 +238,23 @@ export default function (pi: any) {
 	});
 	registerTool({
 		name: "message_member",
-		label: "Message a team member",
+		label: "Send a message",
 		description:
-			"Send a message to another member of your rig-roll team. It reaches them at once: as a steer while they work, as a new request when they are idle. Use it to ask a member something or hand them information; they answer with message_member too." +
+			"Send a message to another member of your rig-roll team. It arrives at once: as a steer while they work, as a new request when idle. Use it to ask a member something or hand them information; they answer with message_member too." +
 			(LEAD ? " To write to the Lead of a team you share handed work with, give that team's name as to and your task as about." : ""),
-		promptSnippet: "Send a message to another member of the team",
+		promptSnippet: "Send a message to another member of your rig-roll team",
 		parameters: {
 			type: "object",
 			properties: {
-				to: str("The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2" + (LEAD ? ", or a linked team's name" : "")),
+				to: str("A member's worker name, e.g. builder (its copy on the task gets it), or one copy, e.g. builder-2" + (LEAD ? ", or a linked team's name" : "")),
 				text: str("The message"),
-				about: opt("The task or item it is about, e.g. T-3 (optional; defaults to the one you work on)"),
+				about: opt("The task or item, e.g. T-3 (optional; default: the one you work on)"),
 				...(LEAD
 					? {
 							end_command: {
 								type: "boolean",
 								description:
-									"Off by default: the message waits until the command the member runs has ended. true ends every command it is running, with the processes it started, so it reads the message at once. That can leave work half done: use it only for a wait (a sleep, polling) or a run whose result no longer matters. An edit or another tool that is not a command is left to finish.",
+									"Default false: the message waits until the recipient's running command ends. true ends every command it runs, with the processes they started, so it reads the message at once. That can leave work half done: use it only for a wait (a sleep, polling) or a run whose result no longer matters. Edits and other tools are left to finish.",
 							},
 						}
 					: {}),
@@ -270,17 +270,17 @@ export default function (pi: any) {
 		name: "ask_owner",
 		label: "Ask the owner",
 		description:
-			"Ask the person who owns the project a question that only they can decide. It becomes a decision card with Yes, No and a free answer, read on a phone by someone who knows nothing of your task: use plain words. With several options, the question names the one you recommend, and no says what is done instead. A missing or too long part is refused, and you are told what to change. The answer is sent back to you as a message. Do not poll for it. If what you do next depends on the answer, end your turn: the answer will start your next one. Asked in a stage, the stage then waits for it, and that turn's last message is the hand-over.",
+			"Ask the person who owns the project what only they can decide. It becomes a card with Yes, No and a free answer, read on a phone by someone who knows nothing of your task: use plain words. With several options, the question names the one you recommend and no says what is done instead. A missing or too long part is refused, and you are told what to change. The answer comes to you as a message; do not poll. If your next step depends on it, end your turn: the answer starts your next one. Asked in a stage, the stage then waits for it, and that turn's last message is the hand-over.",
 		promptSnippet: "Ask the owner to decide something",
 		parameters: {
 			type: "object",
 			properties: {
-				question: str("One line that yes and no both answer, at most 120 characters"),
-				why: str("Why the owner is asked, one or two sentences, at most 200 characters"),
-				yes: str("What happens on yes, with cost and anything that cannot be undone, at most 150 characters"),
+				question: str("One line yes and no both answer, at most 120 characters"),
+				why: str("Why the owner is asked, 1 or 2 sentences, at most 200 characters"),
+				yes: str("What happens on yes, with cost and what cannot be undone, at most 150 characters"),
 				no: str("What happens on no, at most 150 characters"),
-				evidence: list("Up to five short facts the owner needs to decide"),
-				about: opt("The task or item it is about, e.g. T-3 (optional)"),
+				evidence: list("Up to five short facts the owner needs"),
+				about: opt("The task or item, e.g. T-3 (optional)"),
 			},
 			required: ["question", "why", "yes", "no"],
 		},
@@ -400,16 +400,16 @@ export default function (pi: any) {
 	registerTool({
 		name: "task_create",
 		label: "Create a task",
-		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description, and say in your reply which tasks you made. Agreed work goes to waiting (the default), or waits for the tasks it needs: name them in needs, never only in the text (words in the text hold nothing back), and it sits in Blocked and goes to waiting by itself once they are all merged. Lane backlog is only for an idea still to be decided (file it there as a task, not as a note; it costs nothing): it is not in line and never starts by itself; you decide it later (task_move), and in auto mode rig-roll asks you about it when nothing waits to start.",
+		description: "Lead only. Start a new task. When the owner asks for several separate things in one message, make one task per thing, each with a full, self-contained description, and say in your reply which you made. Agreed work goes to waiting (the default), or waits for the tasks it needs: name them in needs, never only in the text (words there hold nothing back); it sits in Blocked and goes to waiting by itself once they are all merged. Lane backlog is only for an idea still to be decided (file it there, not as a note; it costs nothing): it never starts by itself; you decide it later (task_move), and in auto mode rig-roll asks you about it when nothing waits to start.",
 		parameters: {
 			type: "object",
 			properties: {
-				text: str("What the task is, with all the context it needs"),
+				text: str("The task, with all the context it needs"),
 				title: opt("A short title (optional)"),
-				about: opt("The task this one is split from, e.g. T-14 (optional)"),
-				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (the default) puts it in line; or backlog" },
-				needs: list("The tasks that must be merged before it starts, e.g. [\"T-9\"] (optional)"),
-				noMerge: { type: "boolean", description: "Not for merging: for a study, an audit or a trial, something to read. It runs as usual, but has no merge card; it ends Done with its work kept on its branch (optional)" },
+				about: opt("The task this is split from, e.g. T-14 (optional)"),
+				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (default) or backlog" },
+				needs: list("Tasks that must be merged before it starts, e.g. [\"T-9\"] (optional)"),
+				noMerge: { type: "boolean", description: "\"Not for merging\": a study, audit or trial. It runs as usual but has no merge card; it ends Done with its work kept on its branch (optional)" },
 			},
 			required: ["text"],
 		},
@@ -546,19 +546,19 @@ export default function (pi: any) {
 		name: "task_edit",
 		label: "Edit a task",
 		description:
-			"Lead only. Change a task. One that waits in line or in Blocked and has not started yet takes a new title, a new whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. A task in the Backlog can be edited the same way. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. What counts as done on a started task that has not ended can be replaced: send id, criteria (the whole new list, 1 to 5; the team's standing criteria stay by themselves) and reason, which the owner reads in the task's chat. Do it when the owner cuts or changes what a started task must do, or the work shows a criterion is wrong, never only to get it passed. Whoever works on it is told without being stopped, marks already given go and are judged again, and brief.md, the review, your judging and the merge card use the new list. With auto mode off the owner says Yes on a card first. The title follows the title rule in your prompt. needs replaces the list of tasks it waits for: it sits in Blocked until they are all merged. When a needed task is stopped or closed without a merge, the task stays in Blocked and you are told once: change its needs, or stop it.",
+			"Lead only. Change a task. One waiting in line or Blocked and not started yet, and any in the Backlog (one parked part way too), takes a new title, a new whole request (text) or a dated correction (add); it keeps its id and place, and the first member gets the new words. When the owner changes their mind about such a task, edit it; do not stop it and create a new one. A started task outside the Backlog keeps its text (message the member working on it, or stop it), but its title can still change: send id and title only. Its criteria (what counts as done) can be replaced until it ends: send id, criteria (the whole new list, 1 to 5; the team's standing criteria stay by themselves) and reason, nothing else. Do it when the owner cuts or changes what it must do, or the work shows a criterion is wrong, never only to get it passed. With auto mode off the owner says Yes on a card first. Whoever works on it is told without being stopped, marks already given go and are judged again, and brief.md, the review, your judging and the merge card use the new list. Titles follow the title rule in your prompt. needs replaces the tasks it waits for: it sits in Blocked until all are merged. If a needed one is stopped or closed without a merge, it stays in Blocked and you are told once: change its needs, or stop it.",
 		promptSnippet: "Change a waiting task, or a started task's criteria",
 		parameters: {
 			type: "object",
 			properties: {
 				id: str("The task, e.g. T-7"),
 				title: opt("A new title (optional)"),
-				text: opt("A new text for the whole request (optional)"),
+				text: opt("A new whole request (optional)"),
 				add: opt("A short correction added to the end of the request, dated (optional)"),
-				needs: list("The whole new list of tasks that must be merged before it starts; [] drops them (optional)"),
-				noMerge: { type: "boolean", description: "Set (true) or take off (false) \"not for merging\", for a study, an audit or a trial: no merge card, the task ends Done with its work kept on its branch. Works on a started task too, until it ends (optional)" },
-				criteria: list("The whole new list of what counts as done, for a started task; send it with reason and nothing else (optional)"),
-				reason: opt("Why the criteria change; the owner reads it (with criteria only)"),
+				needs: list("The whole new list of tasks it waits for; [] drops them (optional)"),
+				noMerge: { type: "boolean", description: "true sets, false takes off \"not for merging\" (study, audit or trial: no merge card, ends Done, work kept on its branch); on a started task too, until it ends (optional)" },
+				criteria: list("The new list, for a started task (optional)"),
+				reason: opt("Why the criteria change; the owner reads it in the task's chat (with criteria only)"),
 			},
 			required: ["id"],
 		},
@@ -625,18 +625,18 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that (task_edit). The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, the name of a stage of the blueprint such as build, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it. A task the owner put in the Backlog is started or closed only on the owner's word: put it to them with ask_owner. rig-roll refuses a move the lanes do not allow.",
+			"Lead only. Move a task. where reorders tasks not started yet (first, last, or before or after another such task): use it when the owner asks for something sooner; the answer shows the new line. A started task is never in line: it goes on before every one not started. A place in line does not make a task wait for a merge: use needs (task_edit). lane, instead of where, moves it to another lane by hand, with seen; a move that would stop a member's stage is refused until you add sure true. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog to waiting, or to done to close it. A task the owner put in the Backlog is started or closed only on the owner's word: put it to them with ask_owner. rig-roll refuses a move the lanes do not allow.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",
 			properties: {
 				id: str("The task to move, e.g. T-7"),
-				where: { type: "string", enum: ["first", "last", "before", "after"], description: "Where it goes in line (or give lane)" },
-				ref: opt("The other task, with before or after, e.g. T-5"),
-				lane: opt("Move the task to this lane by hand instead: backlog, waiting, blocked, a stage's name such as build, lead, owner, merging, done or stopped"),
-				seen: opt("With lane: the lane you saw the task in; a task that moved meanwhile is not moved"),
-				need: opt("With lane blocked: the task it waits for, e.g. T-5"),
-				sure: { type: "boolean", description: "With lane: go on although a member's stage on the task stops" },
+				where: { type: "string", enum: ["first", "last", "before", "after"], description: "Its new place in line (or give lane)" },
+				ref: opt("With before or after: the other task"),
+				lane: opt("backlog, waiting, blocked, a stage's name such as build, lead, owner, merging, done or stopped"),
+				seen: opt("With lane: the lane you saw it in; a task that moved meanwhile is not moved"),
+				need: opt("With lane blocked, required: the task it waits for"),
+				sure: { type: "boolean" },
 			},
 			required: ["id"],
 		},
@@ -648,9 +648,9 @@ export default function (pi: any) {
 	registerTool({
 		name: "task_list",
 		label: "See the line of tasks",
-		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting. The Backlog (work kept for later) is one line with its count and the age of the oldest; backlog true names its tasks. Tasks done more than 30 days ago are in the archive and not in this list: archived true lists them instead, words finds one; it can be read, not started again.",
+		description: "Lead only. See the tasks running, the started ones and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), those not started, in the order they start, the open ones not in line (stopped or stuck), and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting. The Backlog (work kept for later) shows as its count and the oldest's age.",
 		promptSnippet: "See the line of tasks",
-		parameters: { type: "object", properties: { backlog: { type: "boolean", description: "Name every task in the Backlog too (optional)" }, archived: { type: "boolean", description: "List the archived tasks instead: those done more than 30 days ago (optional)" }, words: { type: "string", description: "With archived: only tasks whose id, title or messages hold every one of these words (optional)" } } },
+		parameters: { type: "object", properties: { backlog: { type: "boolean", description: "Name every Backlog task too (optional)" }, archived: { type: "boolean", description: "List instead the archive: tasks done over 30 days ago, which can be read, not started again (optional)" }, words: { type: "string", description: "With archived: only tasks whose id, title or messages hold all these words (optional)" } } },
 		async execute(_id: string, p: any) {
 			return text(await call("task_list", p));
 		},
@@ -660,7 +660,7 @@ export default function (pi: any) {
 		name: "card_answer",
 		label: "Answer a member's question",
 		description:
-			"Lead only. In auto mode, a member's ask_owner question comes to you first, as a message naming its card (D-n). Answer it for the owner: yes, no, or other with your own words in text; a message_member reply does not answer a card. The member gets your answer as if the owner gave it. Pass it on to the owner with answer owner only when it truly needs them.",
+			"Lead only. Old name: use team_card (action answer or pass).",
 		promptSnippet: "Answer a member's question card",
 		parameters: {
 			type: "object",
@@ -683,7 +683,7 @@ export default function (pi: any) {
 	const reason = str("Why, in a few plain words; the owner reads it in the team's activity");
 	const num = (description: string) => ({ type: "number", description });
 	const bool = (description: string) => ({ type: "boolean", description });
-	const group = (name: string, label: string, description: string, actions: string[], properties: any, needReason = true) =>
+	const group = (name: string, label: string, description: string, actions: string[] | string, properties: any, needReason = true) =>
 		registerTool({
 			name,
 			label,
@@ -691,7 +691,7 @@ export default function (pi: any) {
 			promptSnippet: label,
 			parameters: {
 				type: "object",
-				properties: { action: { type: "string", enum: actions, description: "What to do" }, ...properties, ...(needReason ? { reason } : {}) },
+				properties: { action: typeof actions === "string" ? str(actions) : { type: "string", enum: actions, description: "What to do" }, ...properties, ...(needReason ? { reason } : {}) },
 				required: needReason ? ["action", "reason"] : ["action"],
 			},
 			async execute(_id: string, p: any) {
@@ -731,19 +731,16 @@ export default function (pi: any) {
 	group(
 		"team_task",
 		"Change a task",
-		"Lead only. Do to a task what the owner can on the page. create (title, text, about, needs, lane: waiting or backlog), edit a task that has not started (id, title, text or add, needs), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again), hand (team, then ids for tasks that have not started, or title and text for a new goal: a linked team does the work and it comes back here for review and merge; only when the owner asked you to), take_back (id: a task another team has comes back to Waiting and that team stops).",
-		["create", "edit", "close", "reopen", "stop", "continue", "move", "recheck", "hand", "take_back"],
+		"Lead only. close: any task or item; a running one stops, nothing is merged. reopen: back in line. continue: a stopped task goes on. recheck: run its check again. hand: a linked team does the work and it comes back here for review and merge; give team and ids (tasks not started), or title and text (a new goal); only when the owner asked you to. take_back: a task another team has comes back to Waiting, and that team stops. To create, edit, move or stop a task use task_create, task_edit, task_move or task_stop.",
+		// No enum: a team whose prompt still says create, edit, move or stop
+		// keeps working (the hub runs them). The verbs stay quoted here for
+		// the table of actions (actions.go).
+		["close", "reopen", "continue", "recheck", "hand", "take_back"].join(", "),
 		{
 			id: opt("The task, e.g. T-7"),
-			title: opt("create, edit: the title"),
-			text: opt("create, edit: the whole request"),
-			add: opt("edit: a small dated correction"),
-			needs: list("create, edit: the tasks that must be merged before it starts; on edit the whole new list, [] drops them"),
-			noMerge: bool("create, edit (until it ends), hand: \"not for merging\", for a study, an audit or a trial: no merge card, its work stays on its branch; false takes it off"),
-			about: opt("create: the task it comes from"),
-			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; or backlog" },
-			where: opt("move: first, last, before or after"),
-			ref: opt("move: the other task"),
+			title: opt("hand: the new goal's title"),
+			text: opt("hand: the new goal"),
+			noMerge: bool("hand: \"not for merging\" (study, audit or trial): no merge card, its work stays on its branch; false takes it off"),
 			team: opt("hand: the linked team, by name or id"),
 			ids: list("hand: the tasks, e.g. [\"T-5\", \"T-8\"]"),
 		},
@@ -752,15 +749,15 @@ export default function (pi: any) {
 	group(
 		"team_card",
 		"Answer a card",
-		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner, with reason saying why only the owner can decide it. A card of a team you gave work to is yours to answer for the owner; with Yes on its plan or cap card, workers and cap change the numbers. Cards asking the owner to approve something you asked for, your retro's proposals, and the card about unmerged branches are theirs alone; spend and link cards need the owner's leave in Settings.",
+		"Lead only. Answer any open card as the owner could: members' questions, merge, gate, team change (fold) and conflict cards (yes, no or other with text). In auto mode a member's question comes to you first: answer it for the owner; a message_member reply does not answer a card. The asker gets your answer as the owner's. pass hands a card you hold to the owner, only when it truly needs them, with reason saying why. A card of a team you gave work to is yours to answer for the owner. Theirs alone: cards asking to approve what you asked for, your retro's proposals and the card about unmerged branches; spend and link cards need the owner's leave in Settings.",
 		["answer", "pass"],
 		{
 			card: str("The card, e.g. D-12"),
-			answer: { type: "string", enum: ["yes", "no", "other"], description: "answer: yes, no or other" },
-			text: opt("answer: your own words, with other"),
-			confirm: bool("answer: merge although the check failed"),
-			workers: { type: "integer", description: "answer: the number of workers on a plan card" },
-			cap: { type: "number", description: "answer: the cap in USD on a plan or cap card" },
+			answer: { type: "string", enum: ["yes", "no", "other"] },
+			text: opt("With other: your own words"),
+			confirm: bool("Merge although the check failed"),
+			workers: { type: "integer", description: "With yes on a plan card: the number of workers" },
+			cap: { type: "number", description: "With yes on a plan or cap card: the cap in USD" },
 		},
 	);
 
@@ -901,13 +898,13 @@ export default function (pi: any) {
 		name: "team_read",
 		label: "See the team as the owner does",
 		description:
-			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the Analytics page's flow figures (time per lane, tasks sent back, cost by seat and the tasks standing longest), and your actions (one with no how is done at once; the others say how they ask the owner). Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log.",
+			"Lead only. The team as the owner's page shows it: seats with their copies and what each does, tasks and the line, open cards with who each waits on, holds, Scaling, today's spend and limits, settings and your actions (one with no how is done at once; the others say how they ask the owner). Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats come without their prompts and tools.",
 		promptSnippet: "See the team as the owner does",
 		parameters: {
 			type: "object",
 			properties: {
-				what: opt("all (the default), team, tasks, cards, scale, money, settings, flow, usage or actions; all leaves out flow and usage. usage: what was spent by seat, day, task and tool, and how much was read from the cache"),
-				team: opt("A crew made for your team (name or id), shown the same way; no other team, a linked one neither. Leave out for your own team"),
+				what: opt("all (default), team, tasks, cards, scale, money, settings, flow, usage or actions; all leaves out flow and usage. flow: time per lane, tasks sent back, cost by seat, tasks standing longest. usage: spend by seat, day, task and tool, and what was read from the cache"),
+				team: opt("A crew made for your team (name or id), shown the same way; no other team, not even a linked one. Leave out for your own"),
 				member: opt("with what team: that one seat (or a copy's seat) in full, e.g. builder: its prompt sections, its tools and the ones switched off, and how many notes it has"),
 				limit: num("with what scale: how many Scaling lines (10 by default)"),
 				period: opt("with what flow or usage: today, 7d or all (the default)"),
@@ -924,16 +921,16 @@ export default function (pi: any) {
 		name: "log_search",
 		label: "Search the decisions log",
 		description:
-			"Search the team's decisions log: the decisions and findings the team has recorded. words: any may match, best first, any case, in the id, title, reason and task, so add other words and names that may have been used; no words lists the latest. kind: decision, finding or retro. task: e.g. T-12. id: one entry, e.g. E-7, in full. limit: how many (20, at most 100). An entry a later one replaced is left out; id still finds it.",
+			"Search the team's decisions log: the decisions and findings it recorded. words: any may match, best first, any case, in the id, title, reason and task, so add other words and names that may have been used; no words lists the latest. An entry a later one replaced is left out; id still finds it.",
 		promptSnippet: "Search the team's decisions log",
 		parameters: {
 			type: "object",
 			properties: {
 				words: opt("Words to search for (optional)"),
 				kind: opt("decision, finding or retro (optional)"),
-				task: opt("Only entries from this task, e.g. T-12 (optional)"),
-				id: opt("One entry, e.g. E-7 (optional)"),
-				limit: { type: "integer", description: "How many entries, 20 by default, at most 100" },
+				task: opt("Only this task's entries, e.g. T-12 (optional)"),
+				id: opt("One entry in full, e.g. E-7 (optional)"),
+				limit: { type: "integer", description: "How many, 20 by default, at most 100" },
 			},
 		},
 		async execute(_id: string, p: any) {

@@ -661,8 +661,8 @@ for weeks with nobody told.
   Each is a turn of its own kind.
 
 **Needs (T-152, build L4; `internal/factory/needs.go`).** A task can name the
-tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
-`team_task`, or the Needs field of the page's Edit form, while it has not
+tasks it needs (`Item.Needs`): `needs` in `task_create` and `task_edit`,
+or the Needs field of the page's Edit form, while it has not
 started. It sits in Blocked until every one of them is merged (without git:
 until its run ended; a task not for merging, 5.1: until it is done), then
 rig-roll puts it at the end of the line. An unknown
@@ -905,7 +905,7 @@ order).
   counted, kept Builders idle (Dec 22: three of four idle, five tasks in
   line). Without git every open task counts, as tasks share one folder.
 - **[default]** The owner may set that number (T-154): "Tasks started at
-  once" in Settings > Scaling (`Config.TasksAtOnce`), or the Lead with
+  once" in Settings > Members, under Scaling (`Config.TasksAtOnce`), or the Lead with
   `team_settings`. Empty, the default, is the limit seat's highest as above.
   A number replaces it, lower or higher; the members' highest numbers, the
   rule for later seats and what counts as started stay the same, and
@@ -1466,7 +1466,7 @@ about an existing item. The engine then walks the factory's blueprint:
 **Not for merging (T-385, `internal/factory/nomerge.go`).** A study, an audit
 or a trial is something to read. The Lead marks such a task when he files it,
 hands it to another team or while it is under way (`noMerge` in `task_create`,
-`task_edit` and `team_task`), and the owner with "Not for merging" in the
+`task_edit` and `team_task hand`), and the owner with "Not for merging" in the
 task's More menu; "Merge as usual" takes the mark off. Both work until the
 task has ended (a stopped one has not). A marked task runs like any other up
 to its last review. It then has no merge card, rig-roll neither brings its
@@ -2066,7 +2066,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
   on · 3 of 6 copies", "Scaling: on, held by the team cap of 6 · 6 of 6
-  copies", or "Scaling: off · 2 tasks wait"; a click opens Settings, Scaling.
+  copies", or "Scaling: off · 2 tasks wait"; a click opens Settings, Members, under Scaling.
   It shows while it is held, or off with tasks waiting because of that, so a
   team that scales as it should, or has nothing waiting, has no sign.
   While no member works and rig-roll checks or merges (T-337), the team's word
@@ -2132,7 +2132,7 @@ is scrolled into view.
   is said too. With no plan limit, and for a team on a server, whose limits
   this computer does not know, it shows only the spend. Pointing at the row, or
   reaching it by keyboard, opens the panel of all limits (8.6) upwards; a click
-  opens Settings, Spend.
+  opens Settings, Members, under Spend.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
@@ -2237,7 +2237,7 @@ picked, each with its latest work.
 
 **Settings** is a window with a fixed size, at most 1120 by 820px. The list at
 the left has the member's pages (Agent, Prompt, Tools and skills), the team's
-(Members, Scaling, Spend, How work runs, Schedules), the factory's (Definition,
+(Members, How work runs, Schedules), the factory's (Definition,
 Tidy) and the app's (Notifications and hotkeys). The list and the title stay
 put; the page scrolls, and starts at the top. A field saves on its own. A page
 with one Save for all of it (Prompt) keeps that in a footer that is always in
@@ -2253,8 +2253,13 @@ The copies window has a box for each copy (its task, which the box opens,
 "idle", "busy", or dashed for room for one more), one status line, red only
 when a copy cannot start, and the two choices in a row each. The row not chosen
 is dimmed, and changing its number chooses it.
-Scaling has the switch, the team cap, how long an idle copy stays, the
-slow-down point, the tasks started at once, and every change with its time.
+Under the members, the same page has a part Scaling (the switch, the team cap,
+how long an idle copy stays, the tasks started at once, the notes, "Held now"
+and "How this works") and a part Spend (today's bar, the spend limit, the
+slow-down point and the pause at the account limit): one line for each setting,
+changed in a window at its value, which holds the longer help. A reason why a
+setting has no effect stays on the line. The old names, Scaling and Spend,
+open Members with that part in sight.
 
 **Keys.** `?` shows them on the page; the list is `keyRows` in `page.html`. On
 the Board, after `/`, `Enter` closes the window and goes to the first card
@@ -2415,9 +2420,9 @@ that name is loaded in its place.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
   the Lead first: the card shows "waiting on the Lead", is left out of the
   owner's waiting list, and the Lead gets the question and its facts as a
-  message. The Lead answers with `card_answer` (yes, no, other with text),
+  message. The Lead answers with `team_card` (yes, no, other with text),
   and the member gets the answer as if the owner gave it; the card shows
-  "Answered by the Lead". `card_answer` with answer `owner` passes it on to
+  "Answered by the Lead". `team_card pass` with a reason passes it on to
   the owner. The owner can still answer such a card; the first answer
   wins and the later one is refused ("This was already answered by …").
   The Lead's own questions, spend-limit cards and every card with auto
@@ -3116,7 +3121,7 @@ Each point names its decision.
   Each look leaves one line in the task's chat.
 
 **Daily spend limit (`.53` point 2).**
-- Settings > Spend has a limit in USD per day: 10 by default, 0 for none. A
+- Settings > Members, under Spend, has a limit in USD per day: 10 by default, 0 for none. A
   new Swarm crew team starts at 150 (5.1).
 - Spend is what Pi reports per session, counted on the day it was reported.
   It is already kept for the meter.
@@ -3128,7 +3133,7 @@ Each point names its decision.
     day;
   - members finish the turn they are in; nothing new starts. Queued
     tasks say they are held, and only one card asks at a time;
-  - raising the limit in Settings > Spend answers the open spend cards, and
+  - raising the limit in Settings > Members, under Spend, answers the open spend cards, and
     the runs go on.
 - The owner's own messages to a member are not blocked: the owner is the
   one deciding to spend.
@@ -3195,7 +3200,7 @@ true`, as Swarm crew (1 to 10 Workers) and Lead and workers (1 to 2) do.
 The team's own settings hold the switch from then on: an update from the
 template or a move to another computer keeps it, and a team that exists
 has it on unless someone switched it off. The owner switches it in
-Settings, Scaling; the Lead with `team_settings` (`scaling`), only when the
+Settings, Members, under Scaling; the Lead with `team_settings` (`scaling`), only when the
 owner asks. A switch starts the Lead's Pi again on the same session before
 its next turn, so its prompt says what now holds. Off, every member stays
 at its fixed number, else its lowest and at least one; copies at work
@@ -3254,8 +3259,8 @@ finish their stage first.
      words and asked for once more; then the present title stays. When there
      is no size turn, the brief turn asks for the title the same way.
    - A started task's text is locked, but its title can still be changed
-     by the owner (Rename on the page) and by the Lead (`task_edit`,
-     `team_task` edit, with the title only).
+     by the owner (Rename on the page) and by the Lead (`task_edit`, with
+     the title only).
    - Small work goes straight to the implement stage, then the check and
      the merge card. The task says so in a rig-roll line.
 3. *Hand-overs as files.*
@@ -3416,9 +3421,15 @@ The Lead's tools are grouped (`team_seat`, `team_task`, `team_card`,
 `team_settings`, `team_schedule`, `team_links`, `team_notes`), each with an
 `action` field; `team_read` gives the page's picture. Their actions and parts
 are listed in `internal/factory/rigroll-tools.ts`. `skill_propose` proposes a
-skill from the internet for a member. The older tools (`task_*`, `scale_role`,
-`card_answer`, `hub_rebuild`) keep working. Every change needs a reason; it
-goes into the team's activity as "The Lead …: reason.", with how to undo it
+skill from the internet for a member.
+
+There is one way to do each thing (T-409): `task_create`, `task_edit`,
+`task_move` and `task_stop` create, edit, move and stop a task; `team_task`
+does the rest; `team_card` answers and passes on cards. The old names
+(`team_task` create, edit, stop and move, and `card_answer`) still work, for
+a team whose own prompt names them, but no text offers them. `team_task`'s
+`action` therefore has no list of values that Pi would check. A grouped
+tool's change needs a reason; it goes into the team's activity as "The Lead …: reason.", with how to undo it
 where it can be undone.
 
 **Needs the owner's approval.** These do not run when the Lead calls them.
@@ -4052,7 +4063,7 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   no such window or an API key pauses nothing, and a model's own limit does
   not count.
   - The percent is `pauseAtPercent`, beside the daily limit in Settings,
-    Spend: 90 unless set, 0 for off. The Lead changes it with `money`, on the
+    Members, under Spend: 90 unless set, 0 for off. The Lead changes it with `money`, on the
     owner's Yes. Changing it ends no running pause.
   - The owner is told once, on the page and the phone: which limit, its
     percent and when work goes on; for the weekly window also that Resume uses

@@ -291,7 +291,7 @@ show({ view: 'home', app }); say('home', plan(), !!$('app-button'));
 show({ app }, { heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '', enabled: true } });
 say('team', plan() || 'by CSS', ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
 say('spend', $('spend-open').textContent);
-click($('spend-open')); say('opens', S.settings);
+click($('spend-open')); say('opens', S.settings, S.part);
 show({}, { scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true } }); say('no sign', !$('scale-sign'));
 show({ mode: 'chat', chatAlone: true }, { status: 'waiting', pill: 'Waiting on you', pillItem: 'T-1' });
 say('sign', !!$('owner-sign'));
@@ -302,7 +302,7 @@ skill card true
 home 16px true
 team by CSS all
 spend $0.00 today
-opens spend
+opens members part-spend
 no sign true
 sign true`
 	if strings.TrimSpace(got) != want {
@@ -426,10 +426,10 @@ seat(); S.moreOpen = true; S.settings = null; S.mode = 'chat'; S.m = 'builder'; 
 say('strip', !!$('copy-all'));
 click(app.querySelectorAll('[role="menuitem"]').find((b) => b.textContent.startsWith('How many copies'))); say('copies', S.settings, S.cell);
 
-show({ settings: 'scale', scale: { roles: [], holds: [], tasks: [{ id: 'T-9', short: 'Door', text: 'waits' }] } });
-say('team', ['cfg-cap', 'cfg-idle', 'cfg-atonce', 'scale-help', 'scale-switch'].filter((id) => !$(id)).join() || 'all', q('.scale-task').textContent);
+show({ settings: 'members', cell: 'set-scaling', scale: { roles: [], holds: [], tasks: [{ id: 'T-9', short: 'Door', text: 'waits' }] } });
+say('team', ['set-cap', 'set-idle', 'set-atonce', 'scale-help', 'scale-switch'].filter((id) => !$(id)).join() || 'all', !!q('.scale-task'));
 calls.length = 0; click($('scale-switch')); say('switch', sent());
-show({ settings: 'spend' }); say('limits', !!$('cfg-slow'), !!$('cfg-limit'));
+show({ settings: 'members' }); say('limits', !!$('set-slow'), !!$('set-limit'));
 
 modelDetails = () => h('small', { id: 'marker-model' });
 show({ settings: 'agent', models: [{ provider: 'anthropic', id: 'claude-opus', name: 'Opus' }] }); say('model details', !!$('marker-model'));
@@ -445,7 +445,7 @@ yes true
 no 
 strip true
 copies members ms-builder
-team all T-9Doorwaits
+team all false
 switch PATCH /api/f/team/config {"scaling":false}
 limits true true
 model details true
@@ -477,7 +477,7 @@ S.nf.seats = null; say('code proposal', off(), card().textContent.includes('More
 calls.length = 0; click(button('Launch this factory', card())); await settle(); say('confirm', posted().includes('"provider":"chatgpt"'));
 S.modal = null;
 
-const scale = (more) => { show({ settings: 'scale', scale: { roles: [], holds: [], tasks: [] } }, Object.assign({ git: false }, more)); return $('cfg-atonce').closest('.sgrp').textContent; };
+const scale = (more) => { show({ settings: 'members', scale: { roles: [], holds: [], tasks: [] } }, Object.assign({ git: false }, more)); return $('set-atonce').closest('.mset').textContent; };
 say('no git', scale({ report: true }).includes('A research team runs one task'), scale().includes('This folder has no git'));
 for (const report of [true, false]) {
   show({ open: {} }, { report }); const task = app.textContent.includes('find out');
