@@ -245,7 +245,7 @@ func TestABuilder2SeatBesideBuilderCopies(t *testing.T) {
 }
 
 // A fixed number below the running copies stops an idle copy at once, not
-// after the idle wait (T-60).
+// after the idle wait.
 func TestAFixedNumberBelowTheCopiesStopsTheIdleOneAtOnce(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:3")
 	pitest.Use(t)

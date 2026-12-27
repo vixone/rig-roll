@@ -21,7 +21,7 @@ import (
 const (
 	goalWorkers     = 6
 	goalMostWorkers = 10
-	goalCap         = 100.0 // dollars; only saved for now
+	goalCap         = 100.0 // dollars; the cap a plan proposes when the goal names none
 )
 
 // goalToolNames are the Lead's tools of a team with goals.

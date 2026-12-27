@@ -133,7 +133,7 @@ func TestLinearRunMergesOnYes(t *testing.T) {
 }
 
 // Without a member who implements, nobody can fix a conflict: the task
-// stays in Merging with a card that says what git said (T-130), and only
+// stays in Merging with a card that says what git said, and only
 // the owner's No ends it unmerged.
 func TestRefusedMergeChangesNothing(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:spec")
@@ -513,7 +513,7 @@ func TestNotGitWorksInTheFolder(t *testing.T) {
 	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
 }
 
-// sessionsOf lists the session ids a fake Pi was prompted in, per member
+// promptedSessions lists the session ids a fake Pi was prompted in, per member
 // prefix, in order.
 func promptedSessions(t *testing.T, log string) []string {
 	t.Helper()

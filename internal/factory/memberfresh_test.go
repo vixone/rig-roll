@@ -10,7 +10,7 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// Each member has its own fresh-start number (T-281).
+// Each member has its own fresh-start number.
 
 // freshAt sets one member's fresh-start number.
 func freshAt(t *testing.T, f *Factory, member string, at int) {

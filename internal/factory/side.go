@@ -538,7 +538,7 @@ func (f *Factory) Busy() []string {
 		out = append(out, fmt.Sprintf("%s %q is running", it.ID, it.Title))
 	}
 	// A check or a merge counts whatever the task's cards and words say:
-	// a rebuild must not cut them (T-125).
+	// a rebuild must not cut them.
 	return append(out, f.checksAndMerges()...)
 }
 

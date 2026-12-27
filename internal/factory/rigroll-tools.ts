@@ -60,8 +60,6 @@ const opt = (description: string) => ({ type: "string", description });
 const list = (description: string) => ({ type: "array", items: { type: "string" }, description });
 const flag = (description: string) => ({ type: "boolean", description });
 
-// What a description says of the Lead and other members, and what an agent
-// alone in its team reads instead (alone.go; named_test.go reads them all).
 // A message of the Lead's can end a running command (endcmd.go). Pi can only
 // end a whole turn, so each shell call runs with an abort signal of its own:
 // Pi then kills that command's processes and the turn goes on.
@@ -119,6 +117,8 @@ async function endableShells(pi: any, ctx: any, ends: ReturnType<typeof ender>) 
 	}
 }
 
+// What a description says of the Lead and other members, and what an agent
+// alone in its team reads instead (alone.go; named_test.go reads them all).
 const ALONE: [string, string][] = [
 	["Lead only. ", ""],
 	["another member of your rig-roll team", "the Lead of a team linked to yours"],

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// The Flow page (T-132, slice F1 of the flow design, §4): where tasks
+// The Flow page (flow design §4): where tasks
 // stand, for how long, and what each seat costs. Everything is computed on
 // each read from the moves log and the task files; nothing new is stored.
 
@@ -37,8 +37,8 @@ type FlowPage struct {
 	WorkShare float64 `json:"workShare"`
 	Spend     float64 `json:"spend"`
 	PerMerged float64 `json:"perMerged"`
-	// Lanes is one row per lane in the board's order (Backlog, Done and
-	// Stopped are not rows). Amber is the lane with the largest total, "" when
+	// Lanes is one row per lane in the board's order (Backlog, Handed,
+	// Done and Stopped are not rows). Amber is the lane with the largest total, "" when
 	// no lane has any time.
 	Lanes []FlowLane `json:"lanes"`
 	Amber string     `json:"amber"`

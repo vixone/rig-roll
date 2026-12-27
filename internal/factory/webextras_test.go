@@ -126,8 +126,7 @@ func TestAMissingWebPackageIsSaidPlainly(t *testing.T) {
 
 // web_enable in pi-web-access turns on all of the package's tools or none:
 // if one is not in the member's --tools it fails with "Cannot enable
-// unavailable tools: source_check." and search and fetch never come (Dec 22,
-// T-107). A member with an allowlist and the extra web is allowed every tool
+// unavailable tools: source_check." and search and fetch never come. A member with an allowlist and the extra web is allowed every tool
 // web_enable asks for (as in pi-web-access 0.49.0), the loader too.
 func TestWebEnableFindsEveryToolItTurnsOn(t *testing.T) {
 	_, pkg := fakeOwnerPi(t, true, true)

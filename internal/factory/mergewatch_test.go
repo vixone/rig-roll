@@ -84,7 +84,7 @@ func (r *mergeRig) set(id string, do func(it *Item)) {
 }
 
 // openCard raises a merge card on the task, asked at t0.
-// In auto mode a merge card goes to the Lead first (T-124) and leaves
+// In auto mode a merge card goes to the Lead first and leaves
 // Merging; it stays there only once the Lead passed it to the owner, so
 // the card here is a passed one.
 func (r *mergeRig) openCard(id string) {

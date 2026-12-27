@@ -10,8 +10,7 @@ import (
 
 // A stuck task is open, yet nothing will ever run it: it sits in Waiting on
 // the owner with no card, or it has no run at all. Being in line is the lane
-// itself (line.go), so a task can no longer be open and out of line. The
-// watchdog puts a card on the first kind (lanes.go); until then the owner
+// itself (line.go). The watchdog puts a card on the first kind (lanes.go); until then the owner
 // has the buttons Run it and Close, and the Lead task_list and task_stop.
 
 // stuckOf says whether a task is stuck. The caller holds f.mu.

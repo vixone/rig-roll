@@ -1,6 +1,6 @@
 package factory
 
-// Model fallback (T-81): an Anthropic model with a usage limit of its own
+// Model fallback: an Anthropic model with a usage limit of its own
 // (Fable) moves its members to another model (Opus 5.5) just before that
 // limit is reached, and back once it resets.
 //

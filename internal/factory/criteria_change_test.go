@@ -10,7 +10,7 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// The Lead replaces the criteria of a started task (criteria.go, T-300).
+// The Lead replaces the criteria of a started task (criteria.go).
 
 const (
 	newMet  = "Fine.\n1: met – seen the new one\n2: met – seen the other\nVERDICT: ready"

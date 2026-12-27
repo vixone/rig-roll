@@ -1,6 +1,6 @@
 package factory
 
-// Seeing page changes (T-106): a task that changes a page file is seen as
+// Seeing page changes: a task that changes a page file is seen as
 // pictures. The Builder's hand-over without a new screenshot goes back once,
 // the Reviewer's brief asks for its own screenshots, and the report lists
 // the task's screenshots by path.
