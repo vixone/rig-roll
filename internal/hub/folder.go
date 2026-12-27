@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
@@ -22,7 +23,7 @@ func Folder(p string) (dir string, isNew bool, err error) {
 	if p == "" {
 		return "", false, errors.New("Name the project folder the factory works in.")
 	}
-	if p, err = expandHome(p); err != nil {
+	if p, err = platform.ExpandHome(p); err != nil {
 		return "", false, err
 	}
 	if !filepath.IsAbs(p) {
@@ -39,18 +40,6 @@ func Folder(p string) (dir string, isNew bool, err error) {
 		return "", false, fmt.Errorf("%s cannot be used: %v.", p, err)
 	}
 	return p, true, nil
-}
-
-// expandHome turns a leading ~ into the home folder.
-func expandHome(p string) (string, error) {
-	if p != "~" && !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
-		return p, nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, p[1:]), nil
 }
 
 // makeFolder makes project and the missing folders above it, one at a time.
@@ -124,11 +113,8 @@ func (h *Hub) forget(id string) error {
 	defer h.mu.Unlock()
 	delete(h.factories, id)
 	delete(h.broken, id)
-	for i, e := range h.reg {
-		if e.ID == id {
-			h.reg = append(h.reg[:i:i], h.reg[i+1:]...)
-			break
-		}
+	if i := h.entryLocked(id); i >= 0 {
+		h.reg = append(h.reg[:i:i], h.reg[i+1:]...)
 	}
 	return store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
 }

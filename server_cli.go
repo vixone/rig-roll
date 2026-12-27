@@ -18,6 +18,7 @@ import (
 	"syscall"
 
 	"rigroll/internal/hub"
+	"rigroll/internal/platform"
 	"rigroll/internal/serversetup"
 	"rigroll/internal/sshlink"
 	"rigroll/internal/update"
@@ -266,7 +267,7 @@ func shellWord(path string) string {
 	if rest, ok := strings.CutPrefix(path, "~/"); ok {
 		home, path = "~/", rest
 	}
-	return home + "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
+	return home + platform.ShellQuote(path)
 }
 
 // serverChange updates or removes a server of the list.

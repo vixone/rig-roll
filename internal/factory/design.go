@@ -39,13 +39,11 @@ var ownerPiDir = func() string {
 	if d := os.Getenv("RIGROLL_OWNER_PI"); d != "" {
 		return d
 	}
-	home, _ := os.UserHomeDir()
 	if d := os.Getenv("PI_CODING_AGENT_DIR"); d != "" {
-		if rest, ok := strings.CutPrefix(d, "~/"); ok {
-			return filepath.Join(home, rest)
-		}
+		d, _ = platform.ExpandHome(d)
 		return d
 	}
+	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".pi", "agent")
 }
 

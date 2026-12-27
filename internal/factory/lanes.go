@@ -564,13 +564,6 @@ func (f *Factory) refresh(it *Item) {
 	if !isTask(it) {
 		return
 	}
-	if it.Lane == "" {
-		if it.Ended == "" {
-			it.Ended = endedOf(it)
-		}
-		lane, _ := f.laneOf(it)
-		f.goLane(it, lane)
-	}
 	f.derive(it)
 	it.LaneOwner = f.ownerOf(it, it.Lane)
 	if s := f.laneWords(it.Summary); s != "" {
@@ -607,61 +600,9 @@ func (f *Factory) moved(it *Item, g int, what string) bool {
 	return true
 }
 
-// --- moving the live team over (§7) ---
-
-// laneOf is the lane of a task saved before lanes, read once from what its
-// run said then. A rank says it was in line (format.go, toFormat3).
-func (f *Factory) laneOf(it *Item) (string, string) {
-	lane, why := f.oldPlace(it)
-	return realLane(teamLanes(f.def, f.git), lane, it.Run.Stage), why
-}
-
-func (f *Factory) oldPlace(it *Item) (string, string) {
-	r := it.Run
-	switch {
-	case r.Step != "done" && (r.Paused == "stopped" || r.Paused == "declined" || r.Paused == "closed"):
-		return LaneStopped, "it was stopped"
-	case it.State == "done":
-		if it.Ended == EndClosed {
-			return LaneStopped, "it was closed"
-		}
-		return LaneDone, "it was done"
-	case r.Step == "done":
-		return LaneDone, "its run was finished"
-	}
-	if r.Paused == "decision" {
-		if c := runCard(it); c != nil {
-			who := "waits on you"
-			if c.To == "lead" {
-				who = f.named("waits on the Lead")
-			} else if c.To == "parent" && !c.Relayed {
-				who = "waits on " + leadOf(c.Up)
-			}
-			return f.cardLane(c), "its card " + c.ID + " " + who
-		}
-	}
-	switch r.Step {
-	case "merge", "conflict", "goalsync":
-		return LaneMerging, "it was at the merge"
-	case "size", "route", "gates", "report":
-		return LaneLead, f.named("it was at the Lead's ") + r.Step + " step"
-	case "work":
-		return stageLane(teamLanes(f.def, f.git), r.Stage), "it was at the stage " + r.Stage
-	case "start", "restart":
-		if it.Rank > 0 || r.Step == "start" {
-			return LaneWaiting, "it was in line"
-		}
-	}
-	if it.Rank > 0 && r.Stage != "" {
-		return stageLane(teamLanes(f.def, f.git), r.Stage), "it was running at " + r.Stage
-	}
-	return LaneOwner, "Moved to lanes; its place was unclear."
-}
-
-// seatLanes makes the tasks agree with their lanes when the team opens: a
-// task with no lane gets one, once, from its old place; one in a line lane
-// with no rank goes to the end of the line, by its number; and the derived
-// fields are set again. Call with f.mu held, after loadItems.
+// seatLanes makes the tasks agree with their lanes when the team opens: one in
+// a line lane with no rank goes to the end of the line, by its number; and the
+// derived fields are set again. Call with f.mu held, after loadItems.
 func (f *Factory) seatLanes() {
 	var ids []string
 	for id, it := range f.items {
@@ -672,14 +613,7 @@ func (f *Factory) seatLanes() {
 	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
 	for _, id := range ids {
 		it := f.items[id]
-		if it.Lane == "" {
-			lane, why := f.laneOf(it)
-			if !strings.HasSuffix(why, ".") {
-				why = "Seated from its old place: " + why + "."
-			}
-			f.shift(it, lane, "rig-roll", why)
-			f.saveItem(it)
-		} else if it.Rank == 0 && !parked(it.Lane) {
+		if it.Rank == 0 && !parked(it.Lane) {
 			it.Rank = f.nextRank()
 			f.saveItem(it)
 		}

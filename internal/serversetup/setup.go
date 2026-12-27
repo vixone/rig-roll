@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"rigroll/internal/platform"
 	"strconv"
 	"strings"
 	"time"
@@ -56,7 +57,7 @@ type facts struct {
 
 // sh runs a script in sh, as root when root is set.
 func (o Options) sh(ctx context.Context, f facts, script string, stdin io.Reader, stdout io.Writer) error {
-	command := "sh -c " + quote("set -e\numask 022\nexec 2>&1\n"+script)
+	command := "sh -c " + platform.ShellQuote("set -e\numask 022\nexec 2>&1\n"+script)
 	if f.sudo {
 		command = "sudo -n " + command
 	}
@@ -81,7 +82,7 @@ func end(s string) string {
 // check reads the server and refuses one that setup cannot work on.
 func (o Options) check(ctx context.Context) (facts, error) {
 	var out bytes.Buffer
-	if err := o.Run(ctx, "sh -c "+quote(checkScript), nil, &out); err != nil {
+	if err := o.Run(ctx, "sh -c "+platform.ShellQuote(checkScript), nil, &out); err != nil {
 		return facts{}, stopped(ctx, err)
 	}
 	said, taken := map[string]string{}, ""
@@ -269,7 +270,7 @@ lost with them. The Debian packages stay.`)
 // save saves a team on the server and copies the file here, readable by the
 // owner only.
 func (o Options) save(ctx context.Context, f facts, t team, file string) error {
-	said, err := o.read(ctx, f, "rm -f "+saved+"\n/usr/local/bin/rig-roll save "+quote(t.ID)+" "+saved)
+	said, err := o.read(ctx, f, "rm -f "+saved+"\n/usr/local/bin/rig-roll save "+platform.ShellQuote(t.ID)+" "+saved)
 	if err != nil {
 		return err
 	}

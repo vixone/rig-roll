@@ -1,7 +1,6 @@
 package factory
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +8,6 @@ import (
 
 	"rigroll/internal/pirun/pitest"
 	"rigroll/internal/skills"
-	"rigroll/internal/store"
 )
 
 // builtInSkill is what Pi gets with --skill for task-writing.
@@ -95,60 +93,5 @@ func TestTaskWritingSwitchedOffStaysOff(t *testing.T) {
 	t.Cleanup(g.Close)
 	if got := argsNow(t, g, dir, "lead"); len(got) != 0 {
 		t.Fatalf("the skill came back after a restart: %v", got)
-	}
-}
-
-// A seat that had the owner's writing-for-agents switched off, under either
-// name, starts with task-writing off; the copy its Pi had found is not
-// loaded beside the new skill. A seat without the extra keeps its own.
-func TestAnOldWritingSwitchSwitchesTaskWritingOff(t *testing.T) {
-	for _, stored := range []string{"skill:writing-for-agents", "writing-for-agents"} {
-		dir := webTeam(t)
-		found := filepath.Join(t.TempDir(), "writing-for-agents", "SKILL.md")
-		os.MkdirAll(filepath.Dir(found), 0o755)
-		os.WriteFile(found, []byte(skillText("writing-for-agents")), 0o644)
-		member := func(name string) map[string]any {
-			return map[string]any{"worker": name, "toolsOff": []string{stored}, "skills": map[string]string{"writing-for-agents": found}}
-		}
-		if err := store.WriteJSON(filepath.Join(dir, ".rig-roll", "state.json"), map[string]any{"format": FileFormat, "switchesInFolder": true,
-			"members": map[string]any{"lead": member("lead"), "builder": member("builder")}}); err != nil {
-			t.Fatal(err)
-		}
-		pitest.Use(t)
-		f := openTeam(t, dir)
-		if got := argsNow(t, f, dir, "lead"); len(got) != 0 {
-			t.Fatalf("%s: the Lead got %v", stored, got)
-		}
-		m := memberOf(f, "lead")
-		if strings.Join(m.ToolsOff, " ") != "skill:task-writing" || strings.Join(m.Skills, " ") != "slop-check task-writing" {
-			t.Fatalf("%s: off %v, skills %v", stored, m.ToolsOff, m.Skills)
-		}
-		if b := memberOf(f, "builder"); strings.Join(b.Skills, " ") != "slop-check writing-for-agents" || strings.Join(b.ToolsOff, " ") != "skill:writing-for-agents" {
-			t.Fatalf("%s: the builder has off %v, skills %v", stored, b.ToolsOff, b.Skills)
-		}
-		f.Close()
-	}
-}
-
-// A writing-for-agents the owner added himself keeps its own switch.
-func TestAnAddedWritingForAgentsKeepsItsSwitch(t *testing.T) {
-	dir, home := webTeam(t), t.TempDir()
-	pitest.Use(t)
-	f := openWithHome(t, dir, home)
-	r := look(t, f, skillText("writing-for-agents"), "lead")
-	if _, err := f.AddSkill(context.Background(), r, []string{"lead"}); err != nil {
-		t.Fatal(err)
-	}
-	off := []string{"skill:writing-for-agents"}
-	if err := f.PatchMember("lead", MemberPatch{ToolsOff: &off}); err != nil {
-		t.Fatal(err)
-	}
-	f.Close()
-	g := openWithHome(t, dir, home)
-	if got := strings.Join(argsNow(t, g, dir, "lead"), " "); got != builtInSkill(dir) {
-		t.Fatalf("the Lead's skills: %s", got)
-	}
-	if m := memberOf(g, "lead"); strings.Join(m.ToolsOff, " ") != "skill:writing-for-agents" {
-		t.Fatalf("off %v", m.ToolsOff)
 	}
 }
