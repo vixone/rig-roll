@@ -22,7 +22,8 @@ import (
 // leadq.go). Each is saved in mail.json before its sender is answered, and
 // one member's messages reach it in the order they were sent. A message ends
 // with a mark, and has arrived once a user line in a session file holds it:
-// it stays in the file until that and its turn's end.
+// it stays in the file until that and its turn's end. One that arrived but
+// whose turn was cut becomes one "go on".
 
 // mail is one message on its way.
 type mail struct {
@@ -45,6 +46,8 @@ type mail struct {
 	// Resend is set on one the hub's stop or a Pi's end left over: it waits
 	// for a stage that is about to be asked again.
 	Resend bool `json:"resend,omitempty"`
+	// GoOn: rig-roll's own words to go on with a turn that was cut (cutMail).
+	GoOn bool `json:"goOn,omitempty"`
 
 	images    []image
 	sending   bool        // on its way to a copy now
@@ -92,6 +95,8 @@ func (e *mail) dead() bool {
 
 func (e *mail) free() bool { return e.State == mailWaiting && !e.sending }
 
+func newMark() string { return fmt.Sprintf("m-%08x", rand.Uint32()) }
+
 func (f *Factory) mailImages(id string) string { return filepath.Join(f.dir, "mail", id+".json") }
 
 // saveMail writes the line. Call with f.mu held.
@@ -122,10 +127,13 @@ func (f *Factory) loadMail() error {
 func (f *Factory) settleMail() {
 	f.judgeMail(func(e *mail) bool { return e.State == mailHanded || e.State == mailArrived },
 		func(e *mail, found, done bool) []func() {
-			if found {
-				f.removeMail(e)
-			} else {
+			switch {
+			case !found:
 				f.backInMail(e)
+			case done:
+				f.removeMail(e)
+			default:
+				f.cutMail(e)
 			}
 			return nil
 		})
@@ -146,7 +154,7 @@ func (f *Factory) keepMail(e *mail, images []image) error {
 	}
 	f.box.Seq++
 	e.ID = fmt.Sprintf("W-%d", f.box.Seq)
-	e.Mark, e.State = fmt.Sprintf("m-%08x", rand.Uint32()), mailWaiting
+	e.Mark, e.State = newMark(), mailWaiting
 	// A new message tries the older ones for that member again at once.
 	for _, o := range f.box.Mail {
 		if sameMember(o, e) {
@@ -250,6 +258,9 @@ func (f *Factory) pickMail(e *mail) (*Member, func()) {
 	}
 	if m == nil {
 		return nil, nil
+	}
+	if e.GoOn && m.sessKey() != e.Session && f.busy[m.Copy] == "" && !f.copyBusy(m) {
+		f.putOnSession(m, e.Session, "")
 	}
 	return m, f.reserve(m)
 }
@@ -361,7 +372,7 @@ func (f *Factory) mailSaid(m *Member, text string, err error) bool {
 	mine := func(o *mail) bool { return o == e }
 	// Its Pi or its turn may have ended already.
 	if dead {
-		f.mailAfterPi(mine, true)
+		f.mailAfterPi(mine, true, "")
 	} else if !busy {
 		f.mailAfterTurn(m, mine, false, false)
 	}
@@ -543,19 +554,23 @@ func (f *Factory) mailAfterTurn(m *Member, which func(*mail) bool, aborted, midN
 }
 
 // mailPiEnded looks at what a Pi that ended had been handed. alone is a Pi
-// rig-roll did not stop.
-func (f *Factory) mailPiEnded(p *pirun.Proc, alone bool) {
+// rig-roll did not stop, driven the session a stage drove it on.
+func (f *Factory) mailPiEnded(p *pirun.Proc, alone bool, driven string) {
 	if f.isClosed() {
 		return // the next start looks
 	}
-	f.mailAfterPi(func(e *mail) bool { return e.p == p && !e.sending }, alone)
+	f.mailAfterPi(func(e *mail) bool { return e.p == p && !e.sending }, alone, driven)
 }
 
-func (f *Factory) mailAfterPi(which func(*mail) bool, alone bool) {
+func (f *Factory) mailAfterPi(which func(*mail) bool, alone bool, driven string) {
 	f.judgeMail(func(e *mail) bool { return (e.State == mailHanded || e.State == mailArrived) && which(e) },
 		func(e *mail, found, done bool) []func() {
 			if found {
-				f.removeMail(e)
+				if done || e.Session == driven {
+					f.removeMail(e)
+				} else {
+					f.cutMail(e)
+				}
 				return nil
 			}
 			f.backInMail(e)
@@ -570,12 +585,43 @@ func (f *Factory) mailAfterPi(which func(*mail) bool, alone bool) {
 		})
 }
 
+// cutMail is for a message that arrived but whose turn was cut: it becomes
+// one "go on" in its place in the line. None where rig-roll asks that session
+// again itself, or one waits for it already. Call with f.mu held.
+func (f *Factory) cutMail(e *mail) {
+	if e.GoOn || f.asksAgain(e) || slices.ContainsFunc(f.box.Mail, func(o *mail) bool { return o.GoOn && o.Session == e.Session }) {
+		f.removeMail(e)
+		return
+	}
+	text := "Go on where you were: your turn was cut before you had answered."
+	if s := f.st.Sessions[e.Session]; s != nil && s.ID != e.SessionID {
+		text += " Your session is a new one, so here is the message again:\n\n" + e.Text
+	} else if e.Images {
+		os.Remove(f.mailImages(e.ID)) // the session has them
+		e.images, e.Images = nil, false
+	}
+	e.GoOn, e.Text, e.From, e.Skip = true, text, "", ""
+	e.Named, e.SessionID, e.Tries, e.Mark = e.Copy, "", 0, newMark()
+	f.backInMail(e)
+	e.Resend = true
+}
+
+// asksAgain says whether rig-roll itself goes on with the session e was cut
+// in: a stage on its task, or Resume after a pause. Call with f.mu held.
+func (f *Factory) asksAgain(e *mail) bool {
+	if p := f.st.Pause; p != nil && slices.Contains(p.Chats, e.Copy) {
+		return true
+	}
+	task, ok := strings.CutPrefix(e.Session, f.conversationSession(e.To, ""))
+	return ok && f.stageResumes(&mail{To: e.To, Task: task})
+}
+
 // mailStopped drops, for good, what a Stop of the copy drops.
 func (f *Factory) mailStopped(copy string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, e := range slices.Clone(f.box.Mail) {
-		if e.Copy == copy && e.State != mailHeld && e.SessionID != "" {
+		if e.Copy == copy && e.State != mailHeld && (e.SessionID != "" || e.GoOn) {
 			f.removeMail(e)
 		}
 	}
@@ -658,8 +704,17 @@ func (f *Factory) mailStep() {
 		}
 		// Never twice: one that was handed out before may be in that
 		// session by now.
-		if found, _ := f.inSession(e.SessionID, e.Mark); found {
-			f.removeMail(e)
+		if found, done := f.inSession(e.SessionID, e.Mark); found {
+			switch m := f.copyNamed(e.Copy); {
+			case done:
+				f.removeMail(e)
+			case m != nil && m.sessKey() == e.Session && m.Busy():
+				e.State, e.taken, e.p = mailArrived, true, m.running() // its turn runs
+				f.saveMail()
+			default:
+				f.cutMail(e)
+				f.saveMail()
+			}
 			continue
 		}
 		m, given := f.pickMail(e)

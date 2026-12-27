@@ -571,6 +571,13 @@ func (m *Member) stderrTail() string {
 }
 
 func (m *Member) exited(p *pirun.Proc) {
+	// Read before the stage's goroutine learns of the end and may let go.
+	m.f.mu.Lock()
+	driven := ""
+	if task := m.f.busy[m.Copy]; task != "" {
+		driven = m.f.conversationSession(m.Name, task)
+	}
+	m.f.mu.Unlock()
 	m.mu.Lock()
 	if m.proc != p {
 		m.mu.Unlock()
@@ -597,7 +604,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	}
 	m.f.emitMember(m)
 	go m.f.stopTestHub(m)
-	m.f.mailPiEnded(p, !closing)
+	m.f.mailPiEnded(p, !closing, driven)
 	if was {
 		m.f.turnEnded(m)
 	}

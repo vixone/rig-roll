@@ -253,7 +253,7 @@ func TestMailOverStops(t *testing.T) {
 					s.send(t, f, c, "")
 				}
 				goOns := 0
-				if state == "working" {
+				if state != "accepted" { // a turn was running: it was cut
 					goOns = len(mailCopies)
 				}
 				for end := time.Now().Add(6 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
