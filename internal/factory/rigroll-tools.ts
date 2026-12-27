@@ -57,7 +57,7 @@ function shot(answer: string) {
 
 const str = (description: string) => ({ type: "string", description });
 const opt = (description: string) => ({ type: "string", description });
-const needs = (description: string) => ({ type: "array", items: { type: "string" }, description });
+const list = (description: string) => ({ type: "array", items: { type: "string" }, description });
 const flag = (description: string) => ({ type: "boolean", description });
 
 // What a description says of the Lead and other members, and what an agent
@@ -229,7 +229,7 @@ export default function (pi: any) {
 			type: "object",
 			properties: {
 				question: str("One question, answerable with yes or no or a short answer"),
-				evidence: { type: "array", items: { type: "string" }, description: "Up to five short facts the owner needs to decide" },
+				evidence: list("Up to five short facts the owner needs to decide"),
 				about: opt("The task or item it is about, e.g. T-3 (optional)"),
 			},
 			required: ["question"],
@@ -335,7 +335,7 @@ export default function (pi: any) {
 				title: opt("A short title (optional)"),
 				about: opt("The task this one is split from, e.g. T-14 (optional)"),
 				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (the default) puts it in line; or backlog" },
-				needs: needs("The tasks that must be merged before it starts, e.g. [\"T-9\"] (optional)"),
+				needs: list("The tasks that must be merged before it starts, e.g. [\"T-9\"] (optional)"),
 			},
 			required: ["text"],
 		},
@@ -355,7 +355,7 @@ export default function (pi: any) {
 			properties: {
 				action: { type: "string", enum: ["size", "show", "add", "check", "keep", "file"] },
 				list: opt("The clean-up's name"),
-				paths: needs("size, show: only these files or folders"),
+				paths: list("size, show: only these files or folders"),
 				since: opt("size: only files changed since, as git reads a date"),
 				findings: { type: "array", items: { type: "object" }, description: "add" },
 				verdicts: { type: "array", items: { type: "object" }, description: "check; keep: [{id, why}]" },
@@ -387,8 +387,8 @@ export default function (pi: any) {
 							title: str("A short title"),
 							what: str("What the piece is"),
 							done: str("How to tell it is done"),
-							files: needs("The files or folders it owns"),
-							needs: needs("The keys of the pieces it needs first (optional)"),
+							files: list("The files or folders it owns"),
+							needs: list("The keys of the pieces it needs first (optional)"),
 							noCheck: flag("Changes nothing the check could test (optional)"),
 						},
 						required: ["key", "title", "what", "done", "files"],
@@ -424,8 +424,8 @@ export default function (pi: any) {
 			type: "object",
 			properties: {
 				task: opt("The goal, e.g. T-4; left out, the goal of the turn you are on"),
-				retry: needs("Keys of pieces in trouble to try again as they are, keeping their branch and work (optional)"),
-				drop: needs("Keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs (optional)"),
+				retry: list("Keys of pieces in trouble to try again as they are, keeping their branch and work (optional)"),
+				drop: list("Keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs (optional)"),
 				change: {
 					type: "array",
 					items: {
@@ -435,8 +435,8 @@ export default function (pi: any) {
 							title: opt("A new title (optional)"),
 							what: opt("What the piece is now (optional)"),
 							done: opt("How to tell it is done now (optional)"),
-							files: needs("The files or folders it owns now (optional)"),
-							needs: needs("The keys of the pieces it needs now; an empty list for none (optional)"),
+							files: list("The files or folders it owns now (optional)"),
+							needs: list("The keys of the pieces it needs now; an empty list for none (optional)"),
 							noCheck: flag("Sets or clears: changes nothing the check could test (optional)"),
 						},
 						required: ["key"],
@@ -452,8 +452,8 @@ export default function (pi: any) {
 							title: str("A short title"),
 							what: str("What the piece is"),
 							done: str("How to tell it is done"),
-							files: needs("The files or folders it owns"),
-							needs: needs("The keys of the pieces it needs first (optional)"),
+							files: list("The files or folders it owns"),
+							needs: list("The keys of the pieces it needs first (optional)"),
 							replaces: opt("The piece this one stands in for; pieces that needed it need this one (optional)"),
 							noCheck: flag("Changes nothing the check could test (optional)"),
 						},
@@ -481,8 +481,8 @@ export default function (pi: any) {
 				title: opt("A new title (optional)"),
 				text: opt("A new text for the whole request (optional)"),
 				add: opt("A short correction added to the end of the request, dated (optional)"),
-				needs: needs("The whole new list of tasks that must be merged before it starts; [] drops them (optional)"),
-				criteria: { type: "array", items: { type: "string" }, description: "The whole new list of what counts as done, for a started task; send it with reason and nothing else (optional)" },
+				needs: list("The whole new list of tasks that must be merged before it starts; [] drops them (optional)"),
+				criteria: list("The whole new list of what counts as done, for a started task; send it with reason and nothing else (optional)"),
 				reason: opt("Why the criteria change; the owner reads it (with criteria only)"),
 			},
 			required: ["id"],
@@ -636,9 +636,9 @@ export default function (pi: any) {
 			thinking: opt("set: off, minimal, low, medium, high, xhigh or max"),
 			handoverTokens: num("set: context tokens before the member starts fresh, 0 for never, your own too; all its copies share it"),
 			displayName: opt("set: the name shown"),
-			toolsOff: { type: "array", items: { type: "string" }, description: "set: everything to switch off, the whole list: tool names, skill:<name>, and extra:web or extra:design for a whole package (web search, or mock pages with impeccable). ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on" },
+			toolsOff: list("set: everything to switch off, the whole list: tool names, skill:<name>, and extra:web or extra:design for a whole package (web search, or mock pages with impeccable). ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on"),
 			sections: { type: "object", additionalProperties: { type: "string" }, description: "set: the prompt sections to change, name → new text. By key (heading), either one in any case: role (Role), does (What it does), never (What it must not do), report (How it reports), done (When the work counts as done), facts (Project facts). The sections you do not send are kept; empty text removes a section; any other name is refused. The section rules (Rules) is the owner's: a change to it is refused" },
-			order: { type: "array", items: { type: "string" }, description: "order: the members in tab order" },
+			order: list("order: the members in tab order"),
 			count: { anyOf: [{ type: "integer", minimum: 0 }, { type: "string", enum: ["auto"] }], description: "scale: copies, or \"auto\"" },
 			lowest: num("bounds: lowest copies"),
 			highest: num("bounds: highest copies"),
@@ -663,13 +663,13 @@ export default function (pi: any) {
 			title: opt("create, edit: the title"),
 			text: opt("create, edit: the whole request"),
 			add: opt("edit: a small dated correction"),
-			needs: needs("create, edit: the tasks that must be merged before it starts; on edit the whole new list, [] drops them"),
+			needs: list("create, edit: the tasks that must be merged before it starts; on edit the whole new list, [] drops them"),
 			about: opt("create: the task it comes from"),
 			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; or backlog" },
 			where: opt("move: first, last, before or after"),
 			ref: opt("move: the other task"),
 			team: opt("hand: the linked team, by name or id"),
-			ids: { type: "array", items: { type: "string" }, description: "hand: the tasks, e.g. [\"T-5\", \"T-8\"]" },
+			ids: list("hand: the tasks, e.g. [\"T-5\", \"T-8\"]"),
 		},
 	);
 
@@ -1112,7 +1112,7 @@ export default function (pi: any) {
 					action: str("write, start, open, run, status or stop"),
 					path: opt("write, start, open: a file in the mocks folder, e.g. index.html"),
 					text: opt("write: the file's whole text"),
-					args: { type: "array", items: { type: "string" }, description: "run: impeccable's verb and arguments, one per item" },
+					args: list("run: impeccable's verb and arguments, one per item"),
 				},
 				required: ["action"],
 			},
