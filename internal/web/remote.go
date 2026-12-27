@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net"
 	"net/http"
@@ -278,9 +279,7 @@ func (rm *remote) call(ctx context.Context, method, path string, body io.Reader,
 		return nil, err
 	}
 	req.ContentLength = length
-	for k, v := range hdr {
-		req.Header[k] = v
-	}
+	maps.Copy(req.Header, hdr)
 	if e.Host != "" {
 		req.Host = e.Host
 	}
@@ -326,8 +325,7 @@ func (rm *remote) lost(err error) *farError {
 		}
 		return &farError{"unreachable", "The SSH connection to " + d.Host + " is not open."}
 	}
-	var cert *tls.CertificateVerificationError
-	if errors.As(err, &cert) {
+	if _, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
 		return &farError{"unreachable", "This computer does not trust the certificate of " + e.URL + "."}
 	}
 	words := "Nothing answers at " + e.URL + "."

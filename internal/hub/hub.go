@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -321,10 +322,8 @@ func (h *Hub) Start() {
 		h.open(e, "")
 	}
 	h.startOldCrews()
-	h.handing.Add(1)
-	go func() { defer h.handing.Done(); h.loop(handEvery, h.handKick, h.handRound) }()
-	h.handing.Add(1)
-	go func() { defer h.handing.Done(); h.limitLoop() }() // limitpause.go
+	h.handing.Go(func() { ; h.loop(handEvery, h.handKick, h.handRound) })
+	h.handing.Go(func() { ; h.limitLoop() }) // limitpause.go
 }
 
 // open opens one factory; provider, when not "", is the maker a team being
@@ -404,13 +403,9 @@ func (h *Hub) Overview() Overview {
 	h.mu.Lock()
 	reg := append([]Entry(nil), h.reg...)
 	fs := map[string]*factory.Factory{}
-	for k, v := range h.factories {
-		fs[k] = v
-	}
+	maps.Copy(fs, h.factories)
 	broken := map[string]string{}
-	for k, v := range h.broken {
-		broken[k] = v
-	}
+	maps.Copy(broken, h.broken)
 	h.mu.Unlock()
 	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links(), Plan: h.plan.View()}
 	for _, e := range reg {
@@ -795,8 +790,7 @@ func (h *Hub) Close() {
 	h.clones.Wait()
 	var wg sync.WaitGroup
 	for _, f := range h.allFactories() {
-		wg.Add(1)
-		go func() { defer wg.Done(); f.Close() }()
+		wg.Go(func() { ; f.Close() })
 	}
 	wg.Wait()
 	h.removals.Wait()

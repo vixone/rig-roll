@@ -120,7 +120,7 @@ var alonePairs = []string{
 func (f *Factory) aloneText(m *Member, text string) string {
 	_, webErr := f.findWebAccess()
 	var out []string
-	for _, p := range strings.Split(text, "\n\n") {
+	for p := range strings.SplitSeq(text, "\n\n") {
 		switch {
 		case strings.HasPrefix(p, "You are "):
 			p = fmt.Sprintf("You are %s, the only agent of the factory %q, working on the project at %s. rig-roll runs you; the person who owns the project watches you and can write to you.", m.displayName(), f.Name, f.Project)

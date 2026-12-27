@@ -93,7 +93,7 @@ func tidyLog(t *testing.T, f *Factory) []TidyLine {
 	var out []TidyLine
 	for _, p := range files {
 		b, _ := os.ReadFile(p)
-		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
 			var l TidyLine
 			if err := json.Unmarshal([]byte(line), &l); err != nil {
 				t.Fatalf("%q: %v", line, err)

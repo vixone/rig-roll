@@ -369,7 +369,7 @@ func TestTheMailboxKeepsItsMailOverARestart(t *testing.T) {
 	}
 	b, _ := os.ReadFile(log)
 	found := false
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		if strings.Contains(line, "look at this picture") && strings.Contains(line, "aGVsbG8=") {
 			found = true
 		}

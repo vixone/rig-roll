@@ -2,6 +2,8 @@ package factory
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,12 +71,7 @@ func (f *Factory) sharedActive() bool {
 
 // isActive says whether a task is being driven now. The caller holds f.mu.
 func (f *Factory) isActive(id string) bool {
-	for _, a := range f.active {
-		if a == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(f.active, id)
 }
 
 func (f *Factory) dropActive(id string) {
@@ -426,9 +423,7 @@ func (f *Factory) BusyWith() map[string]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := map[string]string{}
-	for k, v := range f.busy {
-		out[k] = v
-	}
+	maps.Copy(out, f.busy)
 	return out
 }
 

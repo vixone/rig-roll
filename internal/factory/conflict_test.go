@@ -3,6 +3,7 @@ package factory
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -304,9 +305,9 @@ func TestADirtyCheckoutStillRefuses(t *testing.T) {
 }
 
 func lastClash(it *Item) string {
-	for i := len(it.Blocks) - 1; i >= 0; i-- {
-		if strings.HasPrefix(it.Blocks[i].Text, "Clash with work merged meanwhile") {
-			return it.Blocks[i].Text
+	for _, v := range slices.Backward(it.Blocks) {
+		if strings.HasPrefix(v.Text, "Clash with work merged meanwhile") {
+			return v.Text
 		}
 	}
 	return ""

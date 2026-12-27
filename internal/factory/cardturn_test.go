@@ -197,7 +197,7 @@ func TestAutoOffHandsAHeldCardToTheOwner(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")
 	setAuto(t, f, true)
 	id, card := cardTask(t, f, "Add a file")
-	if err := f.PatchConfig(ConfigPatch{Auto: ptr(false)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Auto: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 	f.mu.Lock()

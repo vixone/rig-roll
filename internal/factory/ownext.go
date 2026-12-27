@@ -329,7 +329,7 @@ func ownLine(e offered.OwnExt, said string) string {
 	for _, file := range e.Files {
 		names = append(names, paths(file)...)
 	}
-	for _, line := range strings.Split(said, "\n") {
+	for line := range strings.SplitSeq(said, "\n") {
 		if slices.ContainsFunc(names, func(n string) bool { return strings.Contains(line, n) }) {
 			return ClipRunes(strings.TrimSpace(line), 300)
 		}

@@ -3,6 +3,7 @@ package platform
 import (
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,12 +14,7 @@ func TestMain(m *testing.M) { pitest.Main(m) }
 
 func onPath(names ...string) func(string) bool {
 	return func(n string) bool {
-		for _, x := range names {
-			if x == n {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(names, n)
 	}
 }
 

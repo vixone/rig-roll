@@ -196,7 +196,7 @@ func (c Client) config(ctx context.Context, path string, d Dest) (map[string][]s
 		return nil, &Error{"", "Your ssh config cannot be read: " + lastLine(out)}
 	}
 	conf := map[string][]string{}
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		k, v, _ := strings.Cut(strings.TrimSpace(line), " ")
 		conf[k] = append(conf[k], v)
 	}
@@ -533,7 +533,7 @@ func (c Client) Hosts() []string {
 		if err != nil || depth > 8 {
 			return
 		}
-		for _, line := range strings.Split(string(b), "\n") {
+		for line := range strings.SplitSeq(string(b), "\n") {
 			words := strings.Fields(strings.NewReplacer(`"`, "", "=", " ").Replace(line))
 			if len(words) < 2 {
 				continue

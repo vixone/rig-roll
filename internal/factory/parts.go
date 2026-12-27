@@ -133,7 +133,7 @@ func planParts(plan string) ([]Part, string) {
 	var pieces []Piece
 	seen := map[string]bool{}
 	bad := ""
-	for _, line := range strings.Split(plan[last[1]:], "\n") {
+	for line := range strings.SplitSeq(plan[last[1]:], "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "```") || line == "" && len(pieces) == 0 && bad == "" {
 			continue
@@ -289,7 +289,7 @@ func readSplit(reply string, parts []Part, criteria int) (yes bool, why string) 
 	got := map[string][]string{}
 	covered := map[int]bool{}
 	key := ""
-	for _, line := range strings.Split(reply[last[1]:], "\n") {
+	for line := range strings.SplitSeq(reply[last[1]:], "\n") {
 		line = strings.TrimSpace(line)
 		if m := coversRow.FindStringSubmatch(line); m != nil {
 			key = strings.ToUpper(m[1])

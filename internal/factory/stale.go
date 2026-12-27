@@ -353,8 +353,8 @@ func (f *Factory) lookAnswered(d *Decision, answer string) string {
 // that changed them, or when the task was made.
 func writtenAt(it *Item) string {
 	text := it.Run.Request
-	for i := len(it.Edits) - 1; i >= 0; i-- {
-		if e := it.Edits[i]; strings.TrimSpace(e.Text) != strings.TrimSpace(text) {
+	for _, e := range slices.Backward(it.Edits) {
+		if strings.TrimSpace(e.Text) != strings.TrimSpace(text) {
 			return e.At
 		}
 	}

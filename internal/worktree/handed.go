@@ -14,7 +14,7 @@ func SameRepo(project, other string) bool {
 	if err != nil {
 		return false
 	}
-	for _, root := range strings.Fields(out) {
+	for root := range strings.FieldsSeq(out) {
 		if _, err := git(other, "cat-file", "-e", root+"^{commit}"); err == nil {
 			return true
 		}

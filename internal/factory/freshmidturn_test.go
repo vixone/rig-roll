@@ -34,7 +34,7 @@ func stepRule(match string, g pitest.Gate) pitest.Rule {
 func sentAs(log, typ, words string) []string {
 	b, _ := os.ReadFile(log)
 	var out []string
-	for _, l := range strings.Split(string(b), "\n") {
+	for l := range strings.SplitSeq(string(b), "\n") {
 		if strings.Contains(l, `"type":"`+typ+`"`) && strings.Contains(l, words) {
 			out = append(out, l)
 		}

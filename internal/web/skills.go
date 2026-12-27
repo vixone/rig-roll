@@ -27,8 +27,7 @@ func (s *Server) skillLook(w http.ResponseWriter, r *http.Request, f *factory.Fa
 		return
 	}
 	sk, err := f.ReadSkill(r.Context(), in.Request, in.Member)
-	var several *skills.Several
-	if errors.As(err, &several) {
+	if several, ok := errors.AsType[*skills.Several](err); ok {
 		reply(w, 200, map[string]any{"repo": several.Repo, "choices": several.Choices})
 		return
 	}
@@ -76,8 +75,7 @@ func pinSkill(c *actCtx) ([]string, string, error) {
 	}
 	c.a.Commit, c.a.Hash = "", ""
 	sk, err := c.f.ReadSkill(context.Background(), c.proposal(), c.target())
-	var several *skills.Several
-	if errors.As(err, &several) {
+	if several, ok := errors.AsType[*skills.Several](err); ok {
 		return nil, "", fmt.Errorf("%s Call skill_propose again with the folder as path.", several.Error())
 	}
 	if err != nil {

@@ -3,6 +3,7 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -364,10 +365,8 @@ func (f *Factory) narrowPoint(limit []*role) string {
 		}
 		return f.named(fmt.Sprintf("%d %s for the Lead, who runs as one.", k, plural2(k, "task waits", "tasks wait")))
 	}
-	for _, r := range limit {
-		if r == best {
-			return ""
-		}
+	if slices.Contains(limit, best) {
+		return ""
 	}
 	text := fmt.Sprintf("%d %s for the %s", k, plural2(k, "task waits", "tasks wait"), f.memberName(best.Name))
 	if why := f.limitWhy(best); why != "" {
@@ -830,8 +829,8 @@ func (f *Factory) Scale() ScaleView {
 			v.Holds = append(v.Holds, h)
 		}
 	}
-	for i := len(f.st.ScaleLog) - 1; i >= 0; i-- {
-		v.Entries = append(v.Entries, f.st.ScaleLog[i])
+	for _, v0 := range slices.Backward(f.st.ScaleLog) {
+		v.Entries = append(v.Entries, v0)
 	}
 	v.Tasks = append([]TaskPlace{}, f.places()...)
 	if f.drain {

@@ -958,8 +958,7 @@ func importRead(root *os.Root, name string) ([]byte, error) {
 }
 
 func plainErr(err error) string {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		err = pe.Err
 	}
 	return err.Error()

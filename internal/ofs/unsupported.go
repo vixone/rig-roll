@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -154,10 +155,8 @@ func (u *unsupportedFinder) add(file, format string, args ...any) {
 }
 
 func (u *unsupportedFinder) put(p Problem) {
-	for _, had := range u.problems {
-		if had == p {
-			return
-		}
+	if slices.Contains(u.problems, p) {
+		return
 	}
 	u.problems = append(u.problems, p)
 }

@@ -207,7 +207,7 @@ func cloneWords(a Address, branch, dir, said string, acc Access) error {
 	}
 	// git's last word of its own, without the token.
 	last := ""
-	for _, l := range strings.Split(strings.TrimSpace(said), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(said), "\n") {
 		if l = strings.TrimSpace(l); last == "" || strings.HasPrefix(l, "fatal:") || strings.HasPrefix(l, "error:") {
 			last = l
 		}

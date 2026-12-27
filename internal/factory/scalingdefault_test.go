@@ -17,7 +17,7 @@ func init() { scaleNewTeams = true }
 // setScaling is the switch in Settings, Scaling.
 func setScaling(t *testing.T, f *Factory, on bool) {
 	t.Helper()
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(on)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(on)}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -113,7 +113,7 @@ func TestScalingOffCountsTheLowestAndFixedNumbers(t *testing.T) {
 	setAtOnce(t, f, `""`)
 	want("on", 3)
 	setScaling(t, f, false)
-	if _, err := f.SetPin("builder", ptr(2), "owner", "", false); err != nil {
+	if _, err := f.SetPin("builder", new(2), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	want("off, fixed at 2", 2)
@@ -199,7 +199,7 @@ func TestTheLeadLearnsOfTheScalingSwitch(t *testing.T) {
 		lead.mu.Lock()
 		lead.needRestart = false
 		lead.mu.Unlock()
-		if err := f.PatchConfig(ConfigPatch{Scaling: ptr(on), ByLead: true}); err != nil {
+		if err := f.PatchConfig(ConfigPatch{Scaling: new(on), ByLead: true}); err != nil {
 			t.Fatal(err)
 		}
 		word := map[bool]string{true: "on", false: "off"}[on]

@@ -2,6 +2,7 @@ package ofs
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -238,9 +239,7 @@ func TestSharedPartsStopEvenAnImportWithoutHooks(t *testing.T) {
 					"factory.yaml":           "schemaVersion: " + version + "\nname: t\nrepositories: []\nworkerDefaults: {model: m}\n" + c.top,
 					"workers/lead/worker.md": lead,
 				}
-				for k, v := range c.files {
-					files[k] = v
-				}
+				maps.Copy(files, c.files)
 				writeFiles(t, src, files)
 				for _, do := range []func(src, dst string) (*ImportReport, error){Import, ImportWithoutHooks} {
 					parent := t.TempDir()

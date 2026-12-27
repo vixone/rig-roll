@@ -64,7 +64,7 @@ func sentWith(t *testing.T, log, s string) int {
 	t.Helper()
 	b, _ := os.ReadFile(log)
 	n := 0
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		if strings.Contains(line, `"type":"prompt"`) && strings.Contains(line, s) {
 			n++
 		}
@@ -441,7 +441,7 @@ func TestARestartKeepsEveryPartOnce(t *testing.T) {
 			f.engine.Add(1)
 			go f.leadLoop()
 			id := newTask(f, "Write a and b")
-			for i := 0; i < 20; i++ {
+			for range 20 {
 				if it := item(t, f, id); it.Split != nil {
 					break
 				}

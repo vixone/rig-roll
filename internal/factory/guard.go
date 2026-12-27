@@ -152,7 +152,7 @@ func absPath(cwd, path string) string {
 // realPath follows the links in an absolute path, also a link whose target
 // is not there yet; what does not exist stays as written.
 func realPath(p string) string {
-	for hops := 0; hops < 40; hops++ {
+	for range 40 {
 		done := filepath.VolumeName(p) + string(filepath.Separator)
 		rest := strings.Split(strings.TrimPrefix(p, done), string(filepath.Separator))
 		followed := false

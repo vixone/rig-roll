@@ -440,8 +440,7 @@ func templates() (map[string]fs.FS, []string) {
 // the terminal and does not stop rig-roll.
 func tiersFor(strong, review string) (map[string]string, error) {
 	tiers, err := hub.SaveTiers(strong, review)
-	var damaged *hub.DamagedSettings
-	if errors.As(err, &damaged) {
+	if damaged, ok := errors.AsType[*hub.DamagedSettings](err); ok {
 		fmt.Fprintln(os.Stderr, "rig-roll:", damaged)
 		return tiers, nil
 	}

@@ -68,7 +68,7 @@ func hand(t *testing.T, f *Factory, id, to string, o HandMove) {
 func moveLines(t *testing.T, f *Factory) []MoveLine {
 	t.Helper()
 	var out []MoveLine
-	for _, line := range strings.Split(movesText(t, f), "\n") {
+	for line := range strings.SplitSeq(movesText(t, f), "\n") {
 		var l MoveLine
 		if json.Unmarshal([]byte(line), &l) == nil {
 			out = append(out, l)

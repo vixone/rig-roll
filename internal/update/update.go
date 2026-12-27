@@ -122,7 +122,7 @@ func IsRigRoll(dir string) bool {
 	if err != nil {
 		return false
 	}
-	for _, l := range strings.Split(string(b), "\n") {
+	for l := range strings.SplitSeq(string(b), "\n") {
 		if strings.TrimSpace(l) == "module rigroll" {
 			return true
 		}

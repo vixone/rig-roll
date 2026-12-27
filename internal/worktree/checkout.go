@@ -50,7 +50,7 @@ func Look(project, skip string) (Checkout, error) {
 			rel = filepath.ToSlash(in) + "/"
 		}
 	}
-	for _, e := range strings.Split(out, "\x00") {
+	for e := range strings.SplitSeq(out, "\x00") {
 		if len(e) < 4 || rel != "" && strings.HasPrefix(e[3:], rel) {
 			continue
 		}

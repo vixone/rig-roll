@@ -91,7 +91,7 @@ func atLeast(a, b string) bool {
 	if va == nil || vb == nil {
 		return false
 	}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if va[i] != vb[i] {
 			return va[i] > vb[i]
 		}

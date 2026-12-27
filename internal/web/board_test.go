@@ -170,7 +170,7 @@ func TestRuleLOnTheBoardTheMoveIsSavedThenLoggedWithTheOwner(t *testing.T) {
 	}
 	log, _ := os.ReadFile(filepath.Join(f.Dir(), "logs", "moves-"+time.Now().UTC().Format("2006-01")+".jsonl"))
 	var last factory.MoveLine
-	for _, l := range strings.Split(strings.TrimSpace(string(log)), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(string(log)), "\n") {
 		var m factory.MoveLine
 		if json.Unmarshal([]byte(l), &m) == nil && m.Task == "T-1" && !m.Refused && m.From != m.To {
 			last = m

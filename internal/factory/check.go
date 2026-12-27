@@ -401,9 +401,7 @@ func (f *Factory) recheckAfterRestart() {
 	if len(ids) == 0 {
 		return
 	}
-	f.engine.Add(1)
-	go func() {
-		defer f.engine.Done()
+	f.engine.Go(func() {
 		for _, id := range ids {
 			// Only now, as a card before this one may have merged meanwhile.
 			f.mu.Lock()
@@ -417,7 +415,7 @@ func (f *Factory) recheckAfterRestart() {
 			}
 			f.finishRecheck(id, f.recheckBranch(id), true)
 		}
-	}()
+	})
 }
 
 // finishRecheck puts a recheck's result on the task's open merge card. A

@@ -549,7 +549,7 @@ type tailWriter struct {
 
 func (t *tailWriter) Write(b []byte) (int, error) {
 	t.m.mu.Lock()
-	for _, line := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimRight(string(b), "\n"), "\n") {
 		if strings.TrimSpace(line) != "" {
 			t.m.tail = append(t.m.tail, line)
 		}
@@ -882,8 +882,8 @@ func argsSaid(args map[string]any) string {
 		if v, ok := args[k].(string); ok && v != "" {
 			v = strings.TrimSpace(v)
 			if k == "code" {
-				lines := strings.Split(v, "\n")
-				for _, l := range lines {
+				lines := strings.SplitSeq(v, "\n")
+				for l := range lines {
 					if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "// @options") {
 						v = t
 						break
@@ -901,12 +901,7 @@ func argsSaid(args map[string]any) string {
 }
 
 func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, s)
 }
 
 // statsAnswered is a test seam: called with Pi's answer on the usage in hand,

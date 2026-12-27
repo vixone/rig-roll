@@ -138,8 +138,8 @@ type Restored struct {
 
 // Undo takes back what the restore made.
 func (r *Restored) Undo() {
-	for i := len(r.undo) - 1; i >= 0; i-- {
-		r.undo[i]()
+	for _, v := range slices.Backward(r.undo) {
+		v()
 	}
 	r.undo = nil
 }

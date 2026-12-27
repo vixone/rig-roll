@@ -50,7 +50,7 @@ func takeLock(dir, own string) (*hubLock, error) {
 		return nil, err
 	}
 	path := lockPath(dir)
-	for try := 0; try < 100; try++ {
+	for range 100 {
 		fh, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
 			_, err = fh.Write(append(b, '\n'))

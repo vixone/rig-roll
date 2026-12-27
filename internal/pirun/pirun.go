@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"strconv"
@@ -185,9 +186,7 @@ func (p *Proc) Call(ctx context.Context, cmd map[string]any) (Response, error) {
 	p.waiting[id] = c
 	p.mu.Unlock()
 	msg := make(map[string]any, len(cmd)+1)
-	for k, v := range cmd {
-		msg[k] = v
-	}
+	maps.Copy(msg, cmd)
 	msg["id"] = id
 	if err := p.write(msg); err != nil {
 		p.mu.Lock()

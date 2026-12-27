@@ -286,7 +286,7 @@ func (f *Factory) junkLines(it *Item, file string) ([]string, error) {
 // stays are the lines of stays.jsonl. One that cannot be read is passed over.
 func (f *Factory) junkStays() (out []junkStay) {
 	b, _ := os.ReadFile(filepath.Join(f.junkDir(), "stays.jsonl"))
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		var s junkStay
 		if json.Unmarshal([]byte(line), &s) == nil && s.File != "" && s.Text != "" {
 			out = append(out, s)

@@ -61,7 +61,7 @@ func TestATeamFromBeforeTheFirstReleaseDoesNotOpen(t *testing.T) {
 	}
 	const want = "This team's files are from before the first release of rig-roll. Start the team once with rig-roll v0.1.0, which brings them up to date, then start it here again. Nothing was changed."
 	os.MkdirAll(filepath.Dir(item), 0o755)
-	for n := 0; n < factory.OldestFormat; n++ { // 0 is no number
+	for n := range factory.OldestFormat { // 0 is no number
 		for _, file := range []string{"state.json", "one item"} {
 			os.WriteFile(state, saved, 0o644)
 			os.Remove(item)

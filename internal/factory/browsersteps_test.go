@@ -60,7 +60,7 @@ esac
 		os.Remove(log)
 		var out []string
 		session := "-s=" + f.session(m) + " "
-		for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		for l := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
 			if l != "" {
 				out = append(out, strings.TrimSpace(strings.Replace(l, session, "", 1)))
 			}
@@ -207,13 +207,11 @@ func TestBrowserCallsOfOneCopyRunOneAfterAnother(t *testing.T) {
 	f, ran := browserFake(t)
 	var wg sync.WaitGroup
 	for _, keys := range [][]string{{"a", "b"}, {"c", "d"}} {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			if _, err := steps(f, testhub.Call{Action: "press", Key: keys[0]}, testhub.Call{Action: "press", Key: keys[1]}); err != nil {
 				t.Error(err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	var got string

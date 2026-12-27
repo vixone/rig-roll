@@ -20,7 +20,7 @@ func Lines(repo, since string, paths []string) (map[string]int, error) {
 		return nil, err
 	}
 	lines := map[string]int{}
-	for _, row := range strings.Split(out, "\n") {
+	for row := range strings.SplitSeq(out, "\n") {
 		if name, n, ok := strings.Cut(row, "\x00"); ok {
 			lines[name], _ = strconv.Atoi(n)
 		}

@@ -289,7 +289,7 @@ func TestCriteriaChangeAsksTheOwner(t *testing.T) {
 		pitest.Rule{Match: "Then judge each criterion", Reply: "Report.\n1: met – new\n2: met – new\nVERDICT: accept"},
 	)...)
 	f := open(t, dir)
-	f.PatchConfig(ConfigPatch{Check: ptr("exit 0")})
+	f.PatchConfig(ConfigPatch{Check: new("exit 0")})
 	f.Say("lead", "Make it", "")
 	gateUp := func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "gate" }
 	waitFor(t, "the gate", gateUp)

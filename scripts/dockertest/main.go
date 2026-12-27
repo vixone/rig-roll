@@ -513,7 +513,7 @@ func (t *try) noSource() error {
 		return err
 	}
 	v := map[string]string{}
-	for _, l := range strings.Split(env, "\n") {
+	for l := range strings.SplitSeq(env, "\n") {
 		if k, val, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
 			v[k] = val
 		}

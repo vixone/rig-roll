@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -359,9 +360,9 @@ func diffLines(a, b string) []string {
 	for i := range lcs {
 		lcs[i] = make([]int, len(y)+1)
 	}
-	for i := len(x) - 1; i >= 0; i-- {
+	for i, v := range slices.Backward(x) {
 		for j := len(y) - 1; j >= 0; j-- {
-			if x[i] == y[j] {
+			if v == y[j] {
 				lcs[i][j] = lcs[i+1][j+1] + 1
 			} else {
 				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
@@ -550,8 +551,8 @@ func lastBackup(backups string) (string, UpdateBackup, error) {
 	// Names are times, so the newest sorts last; a "-n" suffix comes after
 	// its own second.
 	sort.Slice(names, func(i, j int) bool { return backupKey(names[i]) < backupKey(names[j]) })
-	for k := len(names) - 1; k >= 0; k-- {
-		dir := filepath.Join(backups, names[k])
+	for _, name := range slices.Backward(names) {
+		dir := filepath.Join(backups, name)
 		b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 		if err != nil {
 			continue

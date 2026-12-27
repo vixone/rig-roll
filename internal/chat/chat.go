@@ -527,8 +527,7 @@ func (b *Bridge) wait(d time.Duration, wake chan struct{}) bool {
 
 // after is how long to wait after the n-th failure in a row.
 func (b *Bridge) after(err error, n int) time.Duration {
-	var r RetryAfter
-	if errors.As(err, &r) {
+	if r, ok := errors.AsType[RetryAfter](err); ok {
 		return time.Duration(r)
 	}
 	if errors.Is(err, ErrTaken) {

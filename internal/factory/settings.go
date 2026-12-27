@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -445,14 +446,10 @@ func (f *Factory) Config() Config {
 		c.IdleSeconds = &x
 	}
 	c.LeadFree = make(map[string]bool, len(f.st.Config.LeadFree))
-	for k, v := range f.st.Config.LeadFree {
-		c.LeadFree[k] = v
-	}
+	maps.Copy(c.LeadFree, f.st.Config.LeadFree)
 	c.ModelFallbacks = append([]ModelFallback(nil), f.st.Config.ModelFallbacks...)
 	c.Raised = make(map[string]float64, len(f.st.Config.Raised))
-	for k, v := range f.st.Config.Raised {
-		c.Raised[k] = v
-	}
+	maps.Copy(c.Raised, f.st.Config.Raised)
 	return c
 }
 

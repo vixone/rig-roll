@@ -128,7 +128,7 @@ func TestOnlyTheSwarmTemplateStartsWithAHigherLimit(t *testing.T) {
 // promptsWith are the prompts in the stand-in's log that hold text.
 func promptsWith(log, text string) (out []string) {
 	b, _ := os.ReadFile(log)
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		if strings.Contains(line, `"type":"prompt"`) && strings.Contains(line, text) {
 			out = append(out, line)
 		}

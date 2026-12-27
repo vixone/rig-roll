@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -421,9 +422,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	if it.Run != nil {
 		r := *it.Run
 		r.Visits = make(map[string]int, len(it.Run.Visits))
-		for k, v := range it.Run.Visits {
-			r.Visits[k] = v
-		}
+		maps.Copy(r.Visits, it.Run.Visits)
 		r.Notes = append([]string(nil), it.Run.Notes...)
 		r.Answers = append([]string(nil), it.Run.Answers...)
 		r.Told = append([]string(nil), it.Run.Told...)
@@ -782,9 +781,9 @@ const continuedNote = "This task was stopped earlier and has now been continued.
 const nothingSaid = "(none)"
 
 func lastFrom(it *Item, who string) string {
-	for i := len(it.Blocks) - 1; i >= 0; i-- {
-		if it.Blocks[i].Who == who {
-			return it.Blocks[i].Text
+	for _, v := range slices.Backward(it.Blocks) {
+		if v.Who == who {
+			return v.Text
 		}
 	}
 	return nothingSaid
@@ -1587,9 +1586,9 @@ func (f *Factory) memberInfo(r *role) MemberInfo {
 		if h, ok := f.holds[r.Name]; ok {
 			info.Hold = &h
 		}
-		for i := len(f.st.ScaleLog) - 1; i >= 0; i-- {
-			if f.st.ScaleLog[i].Role == r.Name {
-				info.ScaleWhy = f.st.ScaleLog[i].Text
+		for _, v := range slices.Backward(f.st.ScaleLog) {
+			if v.Role == r.Name {
+				info.ScaleWhy = v.Text
 				break
 			}
 		}

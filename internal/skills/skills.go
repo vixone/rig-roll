@@ -409,7 +409,7 @@ func (g *repo) fetch(ref string) error {
 	if err != nil {
 		return g.failed(ref, said, err)
 	}
-	for _, line := range strings.Split(string(out), "\x00") {
+	for line := range strings.SplitSeq(string(out), "\x00") {
 		meta, p, ok := strings.Cut(line, "\t")
 		f := strings.Fields(meta)
 		if !ok || len(f) != 4 {
@@ -631,7 +631,7 @@ func safePath(p string) bool {
 			return false
 		}
 	}
-	for _, part := range strings.Split(p, "/") {
+	for part := range strings.SplitSeq(p, "/") {
 		if strings.EqualFold(part, ".git") || strings.HasSuffix(part, ".") || strings.TrimSpace(part) != part {
 			return false
 		}

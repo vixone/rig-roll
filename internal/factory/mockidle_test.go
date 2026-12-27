@@ -135,11 +135,11 @@ func TestTheMockStopsByItselfWhenUnused(t *testing.T) {
 	// between two uses.
 	times(1200*time.Millisecond, 1200*time.Millisecond)
 	design("open")
-	for i := 0; i < 7; i++ {
+	for range 7 {
 		stays("although a page was loaded", 200*time.Millisecond)
 		load()
 	}
-	for i := 0; i < 7; i++ {
+	for range 7 {
 		stays("although the owner sent something", 200*time.Millisecond)
 		if c := say(pick, ""); c != 200 {
 			t.Fatalf("a pick again: %d", c)

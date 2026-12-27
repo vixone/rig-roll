@@ -22,7 +22,7 @@ type sent struct{ sess, text string }
 func promptsOn(t *testing.T, log, prefix string) (out []sent, steered bool) {
 	t.Helper()
 	b, _ := os.ReadFile(log)
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		sess, raw, ok := strings.Cut(line, " ")
 		if !ok || sess != prefix && !strings.HasPrefix(sess, prefix+".") {
 			continue
@@ -243,7 +243,7 @@ func TestNoIdleFreshStartWhenTheLimitIsOff(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
 	f := open(t, dir)
 	setHandover(t, f, 0)
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		if _, _, err := f.leadTurn("", "check", "lead words", nil, false); err != nil {
 			t.Fatal(err)
 		}
@@ -382,7 +382,7 @@ func TestNoHandoverAtStartUp(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
 	f := open(t, dir)
 	setHandover(t, f, 100000)
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		if _, _, err := f.leadTurn("", "check", "lead words", nil, false); err != nil {
 			t.Fatal(err)
 		}

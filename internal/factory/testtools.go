@@ -296,8 +296,7 @@ func (f *Factory) stopTestHubs() {
 	f.tests.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, h := range hubs {
-		wg.Add(1)
-		go func() { defer wg.Done(); h.Stop() }()
+		wg.Go(func() { ; h.Stop() })
 	}
 	wg.Wait()
 }

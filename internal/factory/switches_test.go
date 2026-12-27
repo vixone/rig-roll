@@ -123,7 +123,7 @@ func TestADefinitionUpdateKeepsTheSwitches(t *testing.T) {
 func TestAFlipAndANewStageKeepBoth(t *testing.T) {
 	f, dir := held(t, linear, "analyst:spec", "builder:implement")
 	yes := true
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		on := i%2 == 0
 		var wg sync.WaitGroup
 		wg.Add(2)

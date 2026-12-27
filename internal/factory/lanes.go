@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -89,8 +90,8 @@ var runKinds = map[string]bool{"plan": true, "gate": true, "limit": true, "route
 
 // runCard is the open card that holds the run, or nil.
 func runCard(it *Item) *Decision {
-	for i := len(it.Decisions) - 1; i >= 0; i-- {
-		if d := it.Decisions[i]; runKinds[d.Kind] && d.open() {
+	for _, d := range slices.Backward(it.Decisions) {
+		if runKinds[d.Kind] && d.open() {
 			return d
 		}
 	}

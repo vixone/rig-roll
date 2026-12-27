@@ -162,10 +162,8 @@ func (x *Index) start() {
 	}
 	close(jobs)
 	var wg sync.WaitGroup
-	for i := 0; i < parallel; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range parallel {
+		wg.Go(func() {
 			for n := range jobs {
 				f := summarise(filepath.Join(x.Dir, n))
 				if f == nil {
@@ -178,7 +176,7 @@ func (x *Index) start() {
 				x.read++
 				x.mu.Unlock()
 			}
-		}()
+		})
 	}
 	go func() {
 		wg.Wait()

@@ -220,7 +220,7 @@ func (f *Factory) readMoves() []MoveLine {
 // lines that do not parse, such as a cut last line, are left out.
 func parseMoves(b []byte) []MoveLine {
 	var out []MoveLine
-	for _, line := range bytes.Split(b, []byte("\n")) {
+	for line := range bytes.SplitSeq(b, []byte("\n")) {
 		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}

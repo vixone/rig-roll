@@ -2,6 +2,7 @@ package factory
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"sort"
 	"strings"
@@ -442,9 +443,7 @@ func mergeSections(who, body string, sent map[string]string) (string, []string, 
 	sort.Strings(names)
 	old := ParseSections(body)
 	sec, by := map[string]string{}, map[string]string{}
-	for k, v := range old {
-		sec[k] = v
-	}
+	maps.Copy(sec, old)
 	for _, n := range names {
 		k := sectionKey(n)
 		if k == "" {

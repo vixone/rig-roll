@@ -34,11 +34,9 @@ func (f *Factory) job(fn func()) bool {
 		return false
 	}
 	// Close takes f.mu before it waits, so this Add comes before the wait.
-	f.engine.Add(1)
-	go func() {
-		defer f.engine.Done()
+	f.engine.Go(func() {
 		fn()
-	}()
+	})
 	return true
 }
 

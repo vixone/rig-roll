@@ -2,9 +2,11 @@ package factory
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -345,9 +347,7 @@ func (r *shRun) run(command string) {
 			return
 		case s.open:
 			vars := map[string]string{}
-			for k, v := range r.vars {
-				vars[k] = v
-			}
+			maps.Copy(vars, r.vars)
 			subs = append(subs, saved{r.cwd, vars})
 		case s.close:
 			if n := len(subs); n > 0 {
@@ -437,9 +437,7 @@ prefix:
 		}
 	}
 	if len(words) == 0 {
-		for k, v := range env {
-			r.vars[k] = v
-		}
+		maps.Copy(r.vars, env)
 		return
 	}
 	name, args := path.Base(words[0]), words[1:]
@@ -626,10 +624,8 @@ func (r *shRun) git(args []string, env map[string]string) {
 	}
 	has := func(flags ...string) bool {
 		for _, a := range rest {
-			for _, f := range flags {
-				if a == f {
-					return true
-				}
+			if slices.Contains(flags, a) {
+				return true
 			}
 		}
 		return false

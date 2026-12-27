@@ -285,9 +285,7 @@ func (s *Store) Refresh(ctx context.Context) {
 		if !ask {
 			continue
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			rs, err := s.ask(ctx, id, in)
 			s.mu.Lock()
 			delete(s.busy, id)
@@ -299,7 +297,7 @@ func (s *Store) Refresh(ctx context.Context) {
 			}
 			s.mu.Unlock()
 			s.changed()
-		}()
+		})
 	}
 	wg.Wait()
 }

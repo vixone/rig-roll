@@ -46,7 +46,7 @@ func TestSetSizeSavesTheRangeAndTheChoiceTogether(t *testing.T) {
 	}
 
 	// The range and a fixed number in one call.
-	out, err := f.SetSize("builder", 1, 3, ptr(2), false)
+	out, err := f.SetSize("builder", 1, 3, new(2), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,12 +62,12 @@ func TestSetSizeSavesTheRangeAndTheChoiceTogether(t *testing.T) {
 
 	// Nothing changed: no new line.
 	n := lines()
-	if out, err := f.SetSize("builder", 1, 3, ptr(2), false); err != nil || out != "Nothing changed." || lines() != n {
+	if out, err := f.SetSize("builder", 1, 3, new(2), false); err != nil || out != "Nothing changed." || lines() != n {
 		t.Fatalf("%q %v, %d lines (was %d)", out, err, lines(), n)
 	}
 
 	// Past the new highest asks first, and changes nothing until asked.
-	_, err = f.SetSize("builder", 1, 2, ptr(3), false)
+	_, err = f.SetSize("builder", 1, 2, new(3), false)
 	var past *PastHighest
 	if !errors.As(err, &past) || past.Ask != "Builder's highest is 2. Fix it at 3 anyway?" {
 		t.Fatalf("got %v", err)
@@ -81,11 +81,11 @@ func TestSetSizeSavesTheRangeAndTheChoiceTogether(t *testing.T) {
 		n      *int
 		want   string
 	}{
-		{1, 3, ptr(6), "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Settings, Scaling first."},
+		{1, 3, new(6), "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Settings, Scaling first."},
 		{3, 2, nil, "Builder: highest must be at least lowest."},
 		{-1, 2, nil, "Builder: lowest must be 0 or more."},
 		{0, 0, nil, "Builder: highest must be at least 1."},
-		{1, 3, ptr(-1), "A fixed number is 0 or more."},
+		{1, 3, new(-1), "A fixed number is 0 or more."},
 	} {
 		if _, err := f.SetSize("builder", c.lo, c.hi, c.n, true); err == nil || err.Error() != c.want {
 			t.Fatalf("%+v: got %v", c, err)
@@ -99,7 +99,7 @@ func TestSetSizeSavesTheRangeAndTheChoiceTogether(t *testing.T) {
 	}
 
 	// Anyway: past the highest is taken.
-	if _, err := f.SetSize("builder", 1, 2, ptr(3), true); err != nil {
+	if _, err := f.SetSize("builder", 1, 2, new(3), true); err != nil {
 		t.Fatal(err)
 	}
 	if lo, hi := bounds(); lo != 1 || hi != 2 || pin().N != 3 {
@@ -124,7 +124,7 @@ func TestSetSizePutsTheRangeBackWhenTheSecondStepFails(t *testing.T) {
 	f := open(t, dir)
 	sizePinFails = func() error { return errors.New("the disk is full") }
 	defer func() { sizePinFails = nil }()
-	if _, err := f.SetSize("builder", 0, 3, ptr(2), false); err == nil || err.Error() != "the disk is full" {
+	if _, err := f.SetSize("builder", 0, 3, new(2), false); err == nil || err.Error() != "the disk is full" {
 		t.Fatalf("got %v", err)
 	}
 	for _, r := range f.Scale().Roles {

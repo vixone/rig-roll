@@ -57,7 +57,7 @@ func Branches(project string) ([]Branch, error) {
 		}
 		// Without a commit to compare with, none counts as merged.
 		if m, err := git(project, "for-each-ref", "--merged=HEAD", "--format=%(refname)", under); err == nil {
-			for _, r := range strings.Fields(m) {
+			for r := range strings.FieldsSeq(m) {
 				merged[r] = true
 			}
 			// HEAD has a commit, so it was the field git did not know.
@@ -71,7 +71,7 @@ func Branches(project string) ([]Branch, error) {
 		return nil, err
 	}
 	var all []Branch
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		p := strings.Fields(line)
 		if len(p) < 3 {
 			continue
@@ -111,7 +111,7 @@ func trees(project string) ([]tree, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, line := range strings.Split(out, "\n") {
+		for line := range strings.SplitSeq(out, "\n") {
 			if path, ok := strings.CutPrefix(line, "worktree "); ok {
 				all = append(all, tree{path: path})
 			} else if b, ok := strings.CutPrefix(line, "branch "+headsPrefix); ok && len(all) > 0 {

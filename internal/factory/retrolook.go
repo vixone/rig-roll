@@ -400,7 +400,7 @@ func (f *Factory) stays(dir string, files []worktree.Standing) []stay {
 		return nil
 	}
 	var out []stay
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		var s stay
 		if json.Unmarshal([]byte(line), &s) != nil || s.Text == "" ||
 			!slices.ContainsFunc(files, func(x worktree.Standing) bool { return x.File == s.File }) {

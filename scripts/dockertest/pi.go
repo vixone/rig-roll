@@ -103,7 +103,7 @@ EOF`); err != nil {
 	}
 	stages := map[string]bool{}
 	offered := false
-	for _, l := range strings.Split(asked, "\n") {
+	for l := range strings.SplitSeq(asked, "\n") {
 		var r struct {
 			Stage string
 			Tools []string

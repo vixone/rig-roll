@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -93,10 +94,8 @@ func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), erro
 	if r == nil || f.role(into) == nil {
 		return nil, fmt.Errorf("%s or %s is no longer in the team, so there is nothing to change.", f.memberName(near), f.memberName(into))
 	}
-	for _, m := range r.copies {
-		if f.copyBusy(m) {
-			return nil, fmt.Errorf("%s is working. Answer again when it is idle.", f.memberName(near))
-		}
+	if slices.ContainsFunc(r.copies, f.copyBusy) {
+		return nil, fmt.Errorf("%s is working. Answer again when it is idle.", f.memberName(near))
 	}
 	d.Used = true // under way: a second Yes waits for this one
 	nearName, intoName := f.memberName(near), f.memberName(into)

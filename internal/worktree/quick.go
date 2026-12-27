@@ -83,7 +83,7 @@ func placeOf(dir string) (p place, ok bool) {
 	if err != nil {
 		return p, false
 	}
-	for _, line := range strings.Split(strings.ToLower(string(config)), "\n") {
+	for line := range strings.SplitSeq(strings.ToLower(string(config)), "\n") {
 		line = trim(line)
 		switch {
 		// core.bare, core.worktree and every extension (the ref format,
@@ -126,7 +126,7 @@ func plainBranch(name string) bool {
 // "refs/heads/x", or "HEAD" and the like, which each worktree has for
 // itself. found is false when there is no such ref.
 func (p place) ref(name string) (id string, found, ok bool) {
-	for hop := 0; hop < 5; hop++ {
+	for range 5 {
 		if !plain(name) || ownRefs.MatchString(name) {
 			return "", false, false
 		}
@@ -161,7 +161,7 @@ func (p place) ref(name string) (id string, found, ok bool) {
 		if err != nil {
 			return "", false, errors.Is(err, os.ErrNotExist)
 		}
-		for _, line := range strings.Split(string(packed), "\n") {
+		for line := range strings.SplitSeq(string(packed), "\n") {
 			if id, n, _ := strings.Cut(line, " "); n == name && fullID.MatchString(id) {
 				return id, true, true
 			}

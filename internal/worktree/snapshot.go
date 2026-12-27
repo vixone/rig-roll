@@ -33,7 +33,7 @@ type Snap struct {
 func (s Snap) Objects() []string {
 	ids := []string{s.Head, s.Tree}
 	ids = append(ids, strings.Fields(s.MergeHead)...)
-	for _, e := range strings.Split(string(s.Index), "\x00") {
+	for e := range strings.SplitSeq(string(s.Index), "\x00") {
 		// "<mode> <id> <stage>\t<path>"; a submodule's commit is not ours.
 		if f := strings.Fields(e); len(f) > 2 && f[0] != "160000" {
 			ids = append(ids, f[1])
@@ -91,7 +91,7 @@ func Refs(project string) (map[string]string, error) {
 		return nil, err
 	}
 	refs := map[string]string{}
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if f := strings.Fields(line); len(f) == 2 { // 3: a symbolic ref, as origin/HEAD
 			refs[f[1]] = f[0]
 		}
@@ -110,7 +110,7 @@ func HeadOf(dir string) (branch, head string, err error) {
 // Snapshot reads the worktree at dir without writing its index or a ref. A
 // commit or a merge made while it reads has it read again.
 func Snapshot(dir string) (s Snap, err error) {
-	for try := 0; try < 3; try++ {
+	for range 3 {
 		if s, err = snapshot(dir); err != nil {
 			continue
 		}
@@ -166,7 +166,7 @@ func snapshot(dir string) (s Snap, err error) {
 		return s, err
 	}
 	add := []string{"add", "-A", "--", "."}
-	for _, p := range strings.Split(others.String(), "\x00") {
+	for p := range strings.SplitSeq(others.String(), "\x00") {
 		if folder, ok := strings.CutSuffix(p, "/"); ok {
 			s.Skipped = append(s.Skipped, folder)
 			add = append(add, ":(exclude,literal)"+folder)

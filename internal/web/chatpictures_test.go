@@ -31,7 +31,7 @@ func TestPicturesFromThePhoneReachTheLeadAsImages(t *testing.T) {
 	})
 	e.until("the prompt", func() bool {
 		b, _ := os.ReadFile(promptLog)
-		for _, l := range strings.Split(string(b), "\n") {
+		for l := range strings.SplitSeq(string(b), "\n") {
 			if strings.Contains(l, "both of these") && strings.Contains(l, base64.StdEncoding.EncodeToString(one)) &&
 				strings.Contains(l, base64.StdEncoding.EncodeToString(two)) {
 				return true

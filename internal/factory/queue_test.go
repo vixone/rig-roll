@@ -189,7 +189,7 @@ func TestAMoveWritesOneTaskAndNeverRunsOutOfRoom(t *testing.T) {
 		t.Fatalf("ranks %v, were %v", now, old)
 	}
 	want := []string{"T-1", "T-3", "T-2"}
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		// The last one goes between the first two, each time in a gap half
 		// as wide.
 		if _, err := f.MoveTask("lead", want[2], "after", want[0]); err != nil {

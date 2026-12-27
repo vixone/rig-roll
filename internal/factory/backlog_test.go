@@ -71,7 +71,7 @@ func TestABacklogTaskIsNotCounted(t *testing.T) {
 	}
 	moves := len(moveLines(t, f))
 	f.mu.Lock()
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		f.watchOnce()
 	}
 	it := f.items["T-2"]

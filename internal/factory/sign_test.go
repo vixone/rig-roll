@@ -84,13 +84,13 @@ func TestTheSummaryCarriesTheScalingSign(t *testing.T) {
 	if s := sign(); s.State != "on" || s.Text != "Scaling: on · 3 of 6 copies" || !s.Enabled {
 		t.Fatalf("on: %+v", s)
 	}
-	if _, err := f.SetPin("builder", ptr(2), "owner", "", false); err != nil {
+	if _, err := f.SetPin("builder", new(2), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
 	if s := sign(); s.State != "fixed" || s.Text != "Scaling: on · Builder is fixed at 2 by you · no other role has room to grow" {
 		t.Fatalf("fixed: %+v", s)
 	}
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(false)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 	if s := sign(); s.State != "off" || s.Enabled {
@@ -99,7 +99,7 @@ func TestTheSummaryCarriesTheScalingSign(t *testing.T) {
 	if !hasLine(f, "Scaling was switched off, by you: every role stays at its lowest.") {
 		t.Fatalf("%v", sizeLog(f))
 	}
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(true)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.SetBounds("builder", 1, 1); err != nil {
@@ -116,7 +116,7 @@ func TestTheSignSaysHeldByTheCap(t *testing.T) {
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:2")
 	heldBuild(t)
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(3)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{TeamCap: new(3)}); err != nil {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make alpha", "")
@@ -135,7 +135,7 @@ func TestSwitchingScalingOffAndOn(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:2")
 	heldBuild(t)
 	f := open(t, dir)
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(false)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make alpha", "")
@@ -146,7 +146,7 @@ func TestSwitchingScalingOffAndOn(t *testing.T) {
 	if c := copiesOf(f, "builder"); c != "builder-1" {
 		t.Fatalf("a copy started while scaling was off: %q", c)
 	}
-	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(true)}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Scaling: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	waitLine(t, f, "Started Builder-2: 1 stage waiting for Builder.")

@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,9 +85,7 @@ type send func(e *promptEnv, sections map[string]string, more map[string]any) (b
 var promptWays = map[string]send{
 	"page": func(e *promptEnv, sections map[string]string, more map[string]any) (bool, string) {
 		body := map[string]any{"sections": sections}
-		for k, v := range more {
-			body[k] = v
-		}
+		maps.Copy(body, more)
 		resp, b := e.do("PATCH", "/api/f/"+e.id+"/members/builder", e.origin(), body, nil)
 		var out struct{ Error string }
 		json.Unmarshal(b, &out)
@@ -94,9 +93,7 @@ var promptWays = map[string]send{
 	},
 	"team_seat": func(e *promptEnv, sections map[string]string, more map[string]any) (bool, string) {
 		body := map[string]any{"action": "set", "member": "builder", "reason": "a test", "sections": sections}
-		for k, v := range more {
-			body[k] = v
-		}
+		maps.Copy(body, more)
 		c, b := e.call("lead", "team_seat", body)
 		return c == 200, b
 	},

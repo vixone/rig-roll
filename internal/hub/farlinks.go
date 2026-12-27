@@ -159,8 +159,7 @@ func (h *Hub) saveFar() error {
 // on until the hub closes.
 func (h *Hub) SetFar(c FarCaller) {
 	h.far.caller = c
-	h.far.done.Add(1)
-	go func() { defer h.far.done.Done(); h.loop(10*time.Second, h.far.kick, h.farRound) }()
+	h.far.done.Go(func() { ; h.loop(10*time.Second, h.far.kick, h.farRound) })
 }
 
 // FarKick has waiting work tried now: something happened that may move it.

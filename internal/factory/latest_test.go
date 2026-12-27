@@ -18,7 +18,7 @@ import (
 func refs(lines ...string) (out []ModelRef) {
 	for _, l := range lines {
 		p, ids, _ := strings.Cut(l, ": ")
-		for _, id := range strings.Fields(ids) {
+		for id := range strings.FieldsSeq(ids) {
 			out = append(out, ModelRef{p, id})
 		}
 	}

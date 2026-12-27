@@ -74,7 +74,7 @@ func parseCron(line string) (*cronLine, error) {
 			n, err := strconv.Atoi(v)
 			return n, err == nil && n >= to.lo && n <= to.hi
 		}
-		for _, part := range strings.Split(f[i], ",") {
+		for part := range strings.SplitSeq(f[i], ",") {
 			span, step, stepped := strings.Cut(part, "/")
 			by := 1
 			if stepped {

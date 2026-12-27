@@ -126,8 +126,7 @@ func (f *Factory) landPiece(it, goal *Item, there bool) (bool, error) {
 		dir := f.workOf(goal)
 		worktree.AbortMerge(dir)
 		err := worktree.Merge(dir, it.Branch)
-		var ce *worktree.ConflictError
-		if errors.As(err, &ce) {
+		if ce, ok := errors.AsType[*worktree.ConflictError](err); ok {
 			return f.pieceClash(it, goal.Branch, ce.Files), nil
 		}
 		if err != nil {

@@ -286,7 +286,7 @@ func relIn(roots []string, name string) (rel, outside string, ok bool) {
 }
 
 func hiddenPath(rel string) bool {
-	for _, part := range strings.Split(rel, "/") {
+	for part := range strings.SplitSeq(rel, "/") {
 		if strings.HasPrefix(part, ".") {
 			return true
 		}

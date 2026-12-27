@@ -809,8 +809,7 @@ func (f *Factory) close() {
 	f.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, m := range ms {
-		wg.Add(1)
-		go func() { defer wg.Done(); m.shutdown() }()
+		wg.Go(func() { ; m.shutdown() })
 	}
 	wg.Wait()
 	f.stopTestHubs()

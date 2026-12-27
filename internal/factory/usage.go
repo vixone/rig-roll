@@ -384,7 +384,7 @@ func fillBars(bars map[int64]map[string]float64, hourly bool, since time.Time) [
 		out = append(out, b)
 	}
 	if hourly {
-		for h := 0; h < 24; h++ {
+		for h := range 24 {
 			put(time.Date(since.Year(), since.Month(), since.Day(), h, 0, 0, 0, time.Local))
 		}
 		return out

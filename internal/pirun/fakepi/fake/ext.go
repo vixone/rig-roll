@@ -44,7 +44,7 @@ func loadExtensions(args []string) {
 		if err != nil {
 			continue
 		}
-		for _, line := range strings.Split(string(raw), "\n") {
+		for line := range strings.SplitSeq(string(raw), "\n") {
 			if words, ok := strings.CutPrefix(strings.TrimSpace(line), "// fakepi: "); ok {
 				f := strings.Fields(words)
 				e.marks[f[0]] = true
