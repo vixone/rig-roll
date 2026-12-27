@@ -917,8 +917,9 @@ order).
   Lead's split rules (T-280) still count a member fixed below its highest at
   its highest, so that fixing a number does not start the Lead's Pi again.
 - When a run ends with commits on its branch, rig-roll itself raises a
-  decision card: "Merge `<branch>` into `<current branch>`?" with the commit
-  count and changed files. Yes: rig-roll merges in the owner's checkout.
+  decision card: "Merge T-3 “its title” into `<current branch>`?", with the
+  count of changed files, the check and the criteria in *Why*, and the commit
+  count and changed files as details. Yes: rig-roll merges in the owner's checkout.
   No: the branch is kept and the task ends unmerged. Other: the text goes
   back to the Lead and the blueprint runs again on the same branch.
   rig-roll never forces a push, rebases or rewrites a branch's history. It
@@ -1412,8 +1413,11 @@ about an existing item. The engine then walks the factory's blueprint:
    something, the hand-over is that text, a line from rig-roll saying that
    what follows counts, and all it said after.
 4. Gates of the stage, in order: the Lead is asked to write the question for
-   the owner from the gate's text and the hand-over, ending with the line
-   `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
+   the owner from the gate's text and the hand-over, as the lines `QUESTION:`,
+   `WHY:`, `YES:`, `NO:` and up to four facts, ending with the line
+   `ASK: yes` or `ASK: no` (no means the gate does not apply here). Without a
+   `QUESTION:` line the card asks the gate's text if that is a question, else
+   whether to pass the gate. On yes a
    decision card is created, the task becomes "Waiting on you" and the
    run pauses on disk. The owner's answer (Yes, No, or other text) resumes it.
    A gate's `outputs`, the form of the answer, go into the Lead's question
@@ -1733,6 +1737,7 @@ Every member has a list in the left pane:
  "blocks":[{"who":"You","to":"Lead","text":"...","at":"..."},
            {"who":"Lead","to":"you","text":"...","at":"..."}],
  "decisions":[{"id":"D-1","gate":"plan-approval","question":"Start building tags?",
+               "why":"...","yes":"...","no":"...",
                "evidence":["..."],"answer":"","answeredAt":""}],
  "run":{"stage":"understand","handover":"...","visits":{"understand":1},"paused":"decision"}}
 ```
@@ -2028,7 +2033,16 @@ More for the rest (Edit or Rename, Run next, Move up and down, Close or Stop).
 With no task open, the page is the box that starts one: Attach, *Later
 (Backlog)* and *Start it*. Most tasks start in the Lead's chat.
 
-**Decision card.** The question, how many criteria are met, what speaks for it,
+**Decision card.** Every card says four short parts (T-388,
+`cardwords.go`): a *question* that Yes and No both answer (at most 120
+characters), *Why* it is asked (200), what *Yes* brings about, with its cost
+and anything that cannot be undone (150), and what *No* does (150); a card
+with choices says in Yes and No what each does. The facts under them are its
+details. rig-roll writes the parts of its own cards, a member gives them with
+`ask_owner`, the Lead with a gate and a retro proposal. A title or name in
+them is shortened so the sentence stays whole, and a part that is still too
+long is cut with "…". A card from before has none and shows as it did: the
+question, how many criteria are met, what speaks for it. Then come
 the check (with *Run the check again* where there is one), the changed files
 with their diffs, then the answers. The buttons say what they do ("Merge into
 main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
@@ -2209,7 +2223,10 @@ that name is loaded in its place.
   so there is no MCP fallback.
 - The tools, their parameters and who gets each are defined in
   `internal/factory/rigroll-tools.ts`. `ask_owner` makes a decision card
-  ("Question from <member>") whose answer goes back to that member as a message
+  ("Question from <member>") from its question, why, yes and no (6.3, all
+  required, with up to five facts); a missing or too long part raises no card
+  and the member is told in one sentence what to change. The answer goes back
+  to that member as a message
   and does not touch the run (a question asked inside a stage is different, see
   the next point). The files the Lead sends with `send_file` also go to the
   paired phone (8.11). `task_create`, the Lead's only, starts a new task, or
@@ -3433,7 +3450,12 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   retro; each seat's size and model and the check command; and the notes to
   clean up (below).
 - **The answer.** One json block: `{"proposals": [{"shows", "change",
-  "figure"}], "last", "notes"}`. A change has a `type`: `task` (title, text),
+  "figure", "question", "why", "yes", "no", "risk"}], "last", "notes"}`. The
+  last five are the card's words (6.3): the question asks for the change
+  itself, not for filing a task, and `risk` is what a Yes does that is risky
+  or cannot be undone, which stands first in *Yes*. A part left out is filled
+  by rig-roll and one too long is cut; so is a rule over 4,000 characters.
+  A change has a `type`: `task` (title, text),
   `setting` (`team_size` with role, lowest, highest; `model` with role,
   model; `check` with command) or `rule` (member, text). The first three
   count and a fourth is dropped; no proposal is a valid answer. A proposal
@@ -3441,7 +3463,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   no readable block, or with none of its proposals readable, makes no card,
   says so in the activity, and leaves its period and the earlier proposals
   to the next retro.
-- **The cards.** Kind `retro`, on a team item, with three lines: what the
+- **The cards.** Kind `retro`, on a team item, with the four parts (6.3)
+  and three lines of details: what the
   figures show, the change in full with what is there now, and the figure
   that should move. They wait on the owner in auto mode too, and hold up no
   task: neither auto mode nor the Lead answers them, and the Lead cannot
@@ -3754,9 +3777,9 @@ cards through its own bot.
 - **The message (T-387)** is always one, with *Yes* and *No* under it. In
   order: the team and the kind in bold; the task's number and title; the
   question in bold; *Why:*, *Yes:* and *No:*, each only when the card has it
-  (`chat.Card`); for a card that takes the owner's own words, a line that
+  (`chat.Card`, from the card's parts of 6.3); for a card that takes the owner's own words, a line that
   says so; then the facts in a quote that stays collapsed until tapped. What
-  shows without a tap is at most 500 UTF-16 units. A question, *Why*, *Yes* or
+  shows without a tap is at most 950 UTF-16 units, room for four full parts. A question, *Why*, *Yes* or
   *No* too long for that is cut with "…" and stands in full first in the
   quote. Facts that do not fit in the message are cut, and its last line says
   that the rest is on the card in rig-roll on his computer. A merge card also

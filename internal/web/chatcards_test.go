@@ -52,7 +52,7 @@ func TestAPhoneAnswersATeamsCards(t *testing.T) {
 	e.pair()
 
 	f.Say("lead", "Add a file", "")
-	gate := e.card("Show the owner the plan")
+	gate := e.card("Pass the gate “plan-approval”")
 	if !strings.HasPrefix(gate.Text, "Alpha · Decision from Lead\nT-1 Add a file\n") {
 		t.Fatalf("the card: %q", gate.Text)
 	}
@@ -99,7 +99,7 @@ func TestAPhoneAnswersATeamsCards(t *testing.T) {
 	if err := f.PatchConfig(factory.ConfigPatch{Auto: &auto}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.AskOwner("builder", "Which colour?", []string{"Two fit."}, ""); err != nil {
+	if _, err := f.AskOwner("builder", factory.CardWords{Question: "Which colour?", Why: "Only you know.", Yes: "It goes on.", No: "It stays."}, []string{"Two fit."}, ""); err != nil {
 		t.Fatal(err)
 	}
 	cards := f.PhoneCards()

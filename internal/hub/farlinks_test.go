@@ -291,7 +291,7 @@ func TestServerWorkAsksOnTheLaptop(t *testing.T) {
 	p.wait("the card", func() bool { card, _ = openCard(p.lb); return card != "" })
 	p.rounds()
 	_, w := openCard(p.lb)
-	if len(p.lb.Summary().Waiting) != 1 || !strings.Contains(w.Question, "Send A on Lab T-1's result to B's Lead? Your instruction: Write the docs") {
+	if len(p.lb.Summary().Waiting) != 1 || !strings.HasPrefix(w.Question, "Send the result of T-1 ") || !strings.HasSuffix(w.Question, "to B's Lead?") {
 		t.Fatalf("cards = %+v", p.lb.Summary().Waiting)
 	}
 	if c, _ := openCard(p.sa); c != "" {

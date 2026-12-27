@@ -396,8 +396,9 @@ func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
 }
 
 // splitShown adds a proposed split to a gate card's lines, before the line on
-// the answer's form. Call with f.mu held, for the card being raised.
-func (f *Factory) splitShown(it *Item, ev []string) []string {
+// the answer's form, and to its Yes. Call with f.mu held, for the card being
+// raised.
+func (f *Factory) splitShown(it *Item, ev []string, w *CardWords) []string {
 	s := it.Split
 	if s == nil || s.One || s.Filed {
 		return ev
@@ -407,7 +408,8 @@ func (f *Factory) splitShown(it *Item, ev []string) []string {
 	if at > 0 && strings.HasPrefix(ev[at-1], "The answer should be: ") {
 		at--
 	}
-	return slices.Insert(ev, at, append(s.lines(), "Yes keeps the split. Your own words build it as one task. No builds nothing.")...)
+	w.Yes = fmt.Sprintf("The split into %d parts is kept. %s", len(s.Parts), w.Yes)
+	return slices.Insert(ev, at, append(s.lines(), "Other: your own words build it as one task.")...)
 }
 
 // lines say a proposed split in plain words.
@@ -457,9 +459,10 @@ func (f *Factory) splitSettled(it *Item) bool {
 	if s.OK || f.st.Config.Auto {
 		return true
 	}
-	f.raise(it, &Decision{Kind: "gate", Gate: partsGate,
-		Question: fmt.Sprintf("Build this plan as %d tasks side by side?", len(s.Parts)),
-		Evidence: append(s.lines(), "Yes files the parts. No, or your own words, builds it as one task.")})
+	d := &Decision{Kind: "gate", Gate: partsGate,
+		Evidence: append(s.lines(), "Other: your own words build it as one task too.")}
+	d.say(partsWords(it, len(s.Parts)))
+	f.raise(it, d)
 	return false
 }
 

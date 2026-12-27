@@ -25,7 +25,7 @@ func TestAChatTurnAfterAnEndedPiGoesOnInAFreshSession(t *testing.T) {
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the stage", func() bool { return len(sentAs(log, "prompt", `Stage \"build\"`)) == 1 })
-	if _, err := f.AskOwner("builder", "Which?", nil, ""); err != nil {
+	if _, err := f.AskOwner("builder", askWords("Which?"), nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	stage.Open()

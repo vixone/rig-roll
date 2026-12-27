@@ -89,6 +89,7 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 	if it.Title != "" {
 		fmt.Fprintf(&b, "Task: %s\n", it.Title)
 	}
+	b.WriteString(d.partLines())
 	if len(d.Evidence) > 0 {
 		b.WriteString("Evidence:\n")
 		for _, e := range d.Evidence {

@@ -3860,7 +3860,7 @@ function boardCard(c, now, late) {
   const needs = c.needs || [];
   // "Blocked: it needs T-9 merged first." and a merge wait say no more than
   // the checklist.
-  const why = c.held || (needs.length || c.goal) && /^Blocked: it needs /.test(c.why || '') || /^Merge \S+ into \S+\?$/.test(c.why || '') ? '' : c.why;
+  const why = c.held || (needs.length || c.goal) && /^Blocked: it needs /.test(c.why || '') || /^Merge .+ into \S+\?$/.test(c.why || '') ? '' : c.why;
   const find = (n) => { const t = !n.met && ((S.board && S.board.tasks) || []).find((x) => x.id === n.id); return t ? () => findCard(t) : null; };
   const waits = boardWaits(c), who = seatOf(c.owner) || seatOf(c.ownerRole);
   const amber = pastLate(c.since, now, late);
@@ -4410,17 +4410,26 @@ function planSent(dec) {
   const d = planDraft(dec), w = Number(d.workers), c = d.cap.trim() === '' ? -1 : Number(d.cap);
   return { workers: Number.isInteger(w) ? w : 0, cap: Number.isFinite(c) ? c : -1 };
 }
-// decisionCard is the task's card: the question, what speaks for it, and
-// the answers, or how it was answered.
+// cardParts are why the card is asked and what Yes and No each bring about,
+// as the phone shows them; a card from before them has none.
+function cardParts(dec) {
+  if (!dec.why && !dec.yes && !dec.no) return null;
+  return h('dl', { class: 'cardparts', style: 'margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere' },
+    [['Why', dec.why], ['Yes', dec.yes], ['No', dec.no]].filter((p) => p[1]).map((p) => [h('dt', { style: 'font-weight: 600' }, p[0]), h('dd', { style: 'margin: 0' }, linkify(p[1]))]));
+}
+// decisionCard is the task's card: the question, why, Yes and No, the
+// details under them, and the answers, or how it was answered.
 function decisionCard(dec, it, pending) {
   const [yes, no, other] = cardWords(dec, it), merge = dec.kind === 'merge', met = merge ? metWords(dec.criteria) : '';
+  const parts = cardParts(dec);
   const evidence = (dec.evidence || []).filter((t) => !(met && /^Met \d+ of \d+\.$/.test(t)));
   const kind = dec.crew ? dec.crew.kind : dec.kind, numbers = kind === 'plan' || kind === 'cap';
   const plain = kind === 'look' || kind === 'schedule' || kind === 'retro';
   return h('section', { id: pending ? 'decision-card' : null, 'data-decision': pending ? dec.id : null, class: 'askcard' + (pending && !dec.to ? ' open' : ''), 'aria-label': decHead(dec, pending, nameOf) },
     h('div', { style: 'display: flex; flex-direction: column; gap: 5px' },
-      h('h2', { style: 'margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere' }, linkify(cardQuestion(dec)), met ? h('span', { style: 'font-weight: 400; color: var(--mute)' }, ' ' + met) : null),
+      h('h2', { style: 'margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere' }, linkify(cardQuestion(dec)), met && !parts ? h('span', { style: 'font-weight: 400; color: var(--mute)' }, ' ' + met) : null),
       pending && dec.to ? h('span', { style: 'font-size: 13px; color: var(--mute)' }, (dec.relayed ? dec.up + "'s Lead passed this on to you, so it is on that team's page too." : dec.to === 'parent' ? dec.up + "'s Lead gave this team its work, so it answers this for you." : dec.crew ? dec.crew.name + ' works for this team, so ' + theLead() + ' answers this for you.' : 'Auto mode is on, so ' + theLead() + ' decides this for you.') + (dec.relayed ? ' Answer it in either place.' : ' You can still answer it yourself.')) : null),
+    parts,
     merge ? criteriaBox(dec.id, dec.criteria, true) : null,
     evidence.length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px' },
       evidence.map((t) => h('li', { style: 'display: flex; gap: 9px; align-items: flex-start; color: var(--soft)' }, h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 4px; height: 4px; margin: 8px 3px 0; border-radius: 50%; background: var(--thumb)' }), h('span', { style: (dec.kind === 'retro' ? 'min-width: 0; white-space: pre-wrap; ' : '') + 'overflow-wrap: anywhere' }, linkify(t))))) : null,

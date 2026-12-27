@@ -297,8 +297,8 @@ func (b *Bridge) syncCards() {
 // What shows of a card without a tap, in UTF-16 units, and the lines a card
 // may carry besides its own words.
 const (
-	visibleMost = 500
-	headMost    = 80 // the team and the kind
+	visibleMost = 950 // four full parts, at their limits (factory/cardwords.go)
+	headMost    = 80  // the team and the kind
 	taskMost    = 100
 	ownWords    = "Or reply to this message with your own words."
 	onComputer  = "The rest is on the card in rig-roll on your computer."

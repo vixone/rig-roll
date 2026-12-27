@@ -405,13 +405,14 @@ func (f *Factory) settle(s *Schedule) bool {
 func (f *Factory) scheduleCard(s *Schedule) {
 	id := f.nextID("C")
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: "Schedule " + s.ID + " is switched off", State: "open", Created: now()}
-	d := &Decision{Kind: "schedule", Args: s.ID, Question: fmt.Sprintf("Schedule %s failed %d times in a row, so it is switched off. Switch it on again?", s.ID, len(s.Failed))}
+	d := &Decision{Kind: "schedule", Args: s.ID}
+	d.say(scheduleWords(s))
 	for _, task := range s.Failed {
 		if t := f.find(task); t != nil {
 			d.Evidence = append(d.Evidence, ClipRunes(task+": "+t.Summary, 300))
 		}
 	}
-	d.Evidence = append(d.Evidence, "The task: "+ClipRunes(s.Text, 200), "Yes switches it on again. No leaves it off; you can switch it on in Settings, Schedules.")
+	d.Evidence = append(d.Evidence, "The task: "+ClipRunes(s.Text, 200))
 	it.tell(d.Question)
 	f.items[id] = it
 	f.raiseCard(it, d)

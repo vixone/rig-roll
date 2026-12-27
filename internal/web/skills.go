@@ -93,7 +93,7 @@ func pinSkill(c *actCtx) ([]string, string, error) {
 }
 
 var skillPropose = &action{Name: factory.ActSkill, Tool: "skill_propose", Route: "POST /api/f/{id}/skills", Always: true,
-	Say: "give a member a skill from the internet", Ask: "A skill is text from strangers that your members act on.",
+	Say: "give a member a skill from the internet", Ask: "A skill is text from strangers that your members act on.", Back: "You can remove it on the member's Tools and skills page.",
 	before: pinSkill,
 	run: func(c *actCtx) (string, error) {
 		return c.f.AddSkill(context.Background(), c.proposal(), []string{c.target()})

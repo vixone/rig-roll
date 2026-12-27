@@ -117,8 +117,9 @@ func TestTheNoteLimitCountsCharacters(t *testing.T) {
 		if _, _, err := cleanNotes(nil, add, map[string]string{}, now()); (err == nil) != ok {
 			t.Errorf("a cleanup's note of %d letters: %v", n, err)
 		}
+		// A retro's rule that is too long is cut, not thrown away.
 		p := &retroProposal{Shows: "x", Figure: "y", Change: retroChange{Type: "rule", Member: "builder", Text: ae(n)}}
-		if err := f.checkProposal(p); (err == nil) != ok {
+		if err := f.checkProposal(p); err != nil || utf8.RuneCountInString(p.Change.Text) != 4000 {
 			t.Errorf("a rule of %d letters: %v", n, err)
 		}
 	}

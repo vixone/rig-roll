@@ -122,7 +122,7 @@ func TestAPieceThatAsksMakesItsGoalWaitOnTheOwner(t *testing.T) {
 	r := startGoal(t, goalsBlueprint, "", parts(2, g.File), pc(1), pc(2))
 	r.waitStates("working working")
 	piece := r.piece(2).ID
-	if _, err := r.f.AskOwner("builder", "Which colour?", nil, piece); err != nil {
+	if _, err := r.f.AskOwner("builder", askWords("Which colour?"), nil, piece); err != nil {
 		t.Fatal(err)
 	}
 	if v := r.view(); !v.Ask || v.Why != piece+" waits on you: Which colour?" {
@@ -131,7 +131,7 @@ func TestAPieceThatAsksMakesItsGoalWaitOnTheOwner(t *testing.T) {
 	if _, cards := boardCards(r.f); !cards["T-1"].ForYou {
 		t.Error("the goal's card does not wait on the owner")
 	}
-	if _, err := r.f.AskOwner("lead", "Ship it today?", nil, "T-1"); err != nil {
+	if _, err := r.f.AskOwner("lead", askWords("Ship it today?"), nil, "T-1"); err != nil {
 		t.Fatal(err)
 	}
 	if v := r.view(); v.Why != "Ship it today?" {

@@ -45,6 +45,6 @@ When the list is checked (rig-roll tells you):
 1. Group the removable findings into tasks, best first: one kind of clean-up in one group, findings in the same file in the same group where they fit, no group too big to review.
 2. Auto mode off: tell the owner the best groups with their ids, and file only what he picks. On: file them all.
 3. `junk_list file` with `list` and `groups`: `[{title, ids}]`, best first. rig-roll files the tasks and makes those that share a file wait for each other.
-4. A finding with `owner` is never filed without his word, in auto mode too. Ask with `ask_owner`, naming the ids and the list's name in the question; after his Yes, `file` them with `card` set to that card's id. After his No, call `junk_list keep` with that `card`, the `list` and `verdicts`: `{id, why}`, his reason, so that no later run asks him again.
+4. A finding with `owner` is never filed without his word, in auto mode too. Ask with `ask_owner`, with the list's name in the question, the ids in `evidence`, and `why`, `yes` and `no` filled in; after his Yes, `file` them with `card` set to that card's id. After his No, call `junk_list keep` with that `card`, the `list` and `verdicts`: `{id, why}`, his reason, so that no later run asks him again.
 
 rig-roll posts the report itself when the last fix ends: found, removed, lines gone, cost and what is left. Do not write your own.

@@ -190,7 +190,7 @@ func TestALinkPassesWorkOnOverHTTP(t *testing.T) {
 
 	// No sends nothing.
 	w := runToLinkCard(t, e, a)
-	if w.Item != "T-1" || !strings.Contains(w.Question, "Send T-1's result to B's Lead?") {
+	if w.Item != "T-1" || !strings.HasPrefix(w.Question, "Send the result of T-1 ") || !strings.HasSuffix(w.Question, "to B's Lead?") {
 		t.Fatalf("card = %+v", w)
 	}
 	if resp, body := e.do("POST", "/api/f/"+a+"/decisions/"+w.Decision, e.origin(), map[string]any{"answer": "no"}, nil); resp.StatusCode != 200 {

@@ -51,7 +51,7 @@ func TestAutoModeQuestionGoesToTheLead(t *testing.T) {
 	f := open(t, dir)
 	conversation(t, f)
 	setAuto(t, f, true)
-	out, err := f.AskOwner("builder", "Keep the old name?", []string{"Two callers use it."}, "T-1")
+	out, err := f.AskOwner("builder", askWords("Keep the old name?"), []string{"Two callers use it."}, "T-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestAutoModeOffQuestionGoesToTheOwner(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	out, err := f.AskOwner("builder", "Keep the old name?", nil, "T-1")
+	out, err := f.AskOwner("builder", askWords("Keep the old name?"), nil, "T-1")
 	if err != nil || !strings.Contains(out, "The owner has been asked") {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -123,7 +123,7 @@ func TestOwnerAnsweringFirstBeatsTheLead(t *testing.T) {
 	conversation(t, f)
 	cardShown(t, f, "T-1", "merge")
 	setAuto(t, f, true)
-	f.AskOwner("builder", "Keep the old name?", nil, "T-1")
+	f.AskOwner("builder", askWords("Keep the old name?"), nil, "T-1")
 	d := askCard(t, f, "T-1")
 	waitFor(t, "the question with the Lead", func() bool { return logHas(t, log, "asks (card") })
 	if err := f.Answer(d.ID, "no", ""); err != nil {
@@ -163,7 +163,7 @@ func TestOnlyTheLeadAnswersCards(t *testing.T) {
 	f := open(t, dir)
 	conversation(t, f)
 	setAuto(t, f, true)
-	f.AskOwner("builder", "Keep the old name?", nil, "T-1")
+	f.AskOwner("builder", askWords("Keep the old name?"), nil, "T-1")
 	d := askCard(t, f, "T-1")
 	for _, m := range []string{"analyst", "builder"} {
 		if _, err := f.CardAnswer(m, d.ID, "yes", ""); err == nil || err.Error() != "Only the Lead can answer cards." {
@@ -190,7 +190,7 @@ func TestTheLeadPassesAQuestionOn(t *testing.T) {
 	f := open(t, dir)
 	conversation(t, f)
 	setAuto(t, f, true)
-	f.AskOwner("builder", "Delete the old data?", nil, "T-1")
+	f.AskOwner("builder", askWords("Delete the old data?"), nil, "T-1")
 	d := askCard(t, f, "T-1")
 	if _, err := f.CardAnswer("lead", d.ID, "owner", ""); err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func TestTheLeadsOwnQuestionGoesToTheOwner(t *testing.T) {
 	f := open(t, dir)
 	conversation(t, f)
 	setAuto(t, f, true)
-	if _, err := f.AskOwner("lead", "Ship it today?", nil, "T-1"); err != nil {
+	if _, err := f.AskOwner("lead", askWords("Ship it today?"), nil, "T-1"); err != nil {
 		t.Fatal(err)
 	}
 	if d := askCard(t, f, "T-1"); d.To != "" || !inWaiting(f, d.ID) {
@@ -227,7 +227,7 @@ func TestSwitchingAutoOffHandsLeadCardsToTheOwner(t *testing.T) {
 	f := open(t, dir)
 	conversation(t, f)
 	setAuto(t, f, true)
-	f.AskOwner("builder", "Keep the old name?", nil, "T-1")
+	f.AskOwner("builder", askWords("Keep the old name?"), nil, "T-1")
 	off := false
 	if err := f.PatchConfig(ConfigPatch{Auto: &off}); err != nil {
 		t.Fatal(err)

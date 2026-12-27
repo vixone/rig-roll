@@ -121,16 +121,11 @@ func (f *Factory) watchOnce() {
 			continue
 		}
 		if it.Lane == LaneOwner {
-			q := "Nothing was asked about " + id + "; what next?"
-			if it.LaneWhy == stageGone {
-				q = id + ": " + stageGone + " What next?" // laneupgrade.go
-			}
 			if f.fixStep(it) {
 				f.saveItem(it)
 				continue
 			}
-			f.toOwner(it, fmt.Sprintf("%s Yes goes on at %s.", q, where(it.Run)),
-				[]string{"Yes goes on at " + where(it.Run) + ".", noStops, "Or move it by hand."}, "", "Nothing was asked of you.")
+			f.toOwner(it, unaskedWords(it, where(it.Run)), []string{"Or move it by hand."}, "", "Nothing was asked of you.")
 			f.logMove(MoveLine{Task: id, From: it.Lane, To: it.Lane, Who: "rig-roll", Why: "Repair: " + what + "; asked you on a card.", Gen: it.Gen})
 			continue
 		}
@@ -235,31 +230,31 @@ func (f *Factory) askOwnerOn(it *Item, what string, late bool) {
 		return
 	}
 	id, at := it.ID, where(it.Run)
-	q := fmt.Sprintf("%s stands still in %s, and two repairs did not help. Go on (try again)?", id, f.laneName(it.Lane))
-	yes := "Yes tries again at " + at + "."
+	q := fmt.Sprintf("Try %s again? It stands still in %s.", called(it), cardName(f.laneName(it.Lane)))
+	yes := "It is tried again at " + cardName(at) + "."
 	switch it.Lane { // the run's stage is the last one worked, not what comes next
 	case LaneWaiting:
-		yes = "Yes puts it back in line to start."
+		yes = "It goes back in line to start."
 	case LaneLead:
-		yes = f.named("Yes hands it to the Lead again.")
+		yes = f.named("The Lead gets it again.")
 	case LaneMerging:
-		yes = "Yes tries the merge again."
+		yes = "The merge is tried again."
 	}
 	why := CapitalFirst(what) + ". Two repairs did not help."
 	switch {
 	case it.Lane == LaneBlocked:
 		gone := f.needsGone(it)
-		q = fmt.Sprintf("%s waits for %s, which is gone. Start it anyway?", id, gone)
-		yes = "Yes starts it without waiting for " + strings.Join(it.Needs, ", ") + "."
+		q = fmt.Sprintf("Start %s without waiting for %s, which is gone?", called(it), cardName(gone))
+		yes = "It starts without waiting for " + cardName(strings.Join(it.Needs, ", ")) + "."
 		why = CapitalFirst(what) + "."
 	case late:
-		q = fmt.Sprintf("%s did not answer %s's %s twice. Go on (ask again)?", f.named("The Lead"), id, turnWords(f.leadStale(id)))
-		yes = "Yes asks again at " + at + "."
+		q = fmt.Sprintf("%s did not answer twice on %s. Ask again?", f.named("The Lead"), called(it))
+		yes = "It is asked again at " + cardName(at) + "."
 		why = CapitalFirst(what) + " twice. Continue, or move it by hand."
 	case f.isActive(id):
 		f.letGo(it)
 	}
-	f.toOwner(it, q, []string{yes, noStops, "Or move it by hand."}, "", why)
+	f.toOwner(it, CardWords{q, why, yes, stopsIt}, []string{"Or move it by hand."}, "", why)
 	f.free.Broadcast()
 }
 
