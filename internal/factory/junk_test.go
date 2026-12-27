@@ -614,4 +614,13 @@ func TestJunkTheOwnersNoIsKept(t *testing.T) {
 		t.Fatalf("stays: %+v", s)
 	}
 	refused("lead", `{"action":"file","list":"all","card":"D-90","groups":[{"title":"Drop API","ids":["F2"]}]}`, "stays")
+
+	// The next run finds the same place: it does not come up again.
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	next := &junkList{Name: "next"}
+	out, err := f.junkAdd(next, &junkBy{}, nil, []*junkFinding{{Type: "dead code", File: "a.go", From: 10, To: 11, What: "API has no caller", Proof: "grep", Action: "delete", Risk: "low"}})
+	if err != nil || len(next.Findings) != 0 || !strings.Contains(out, "scripts call it") {
+		t.Fatalf("the next run: %v %s", err, out)
+	}
 }
