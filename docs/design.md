@@ -2088,18 +2088,22 @@ address (`?view=`), so a reload and the browser's Back keep it.
   a cross stands beside the header's button. `Esc` clears them, then closes.
   With the box empty the window holds *Show older* (T-99); with words it offers
   to search the older tasks too.
-- **Header** (`headBar`): the team's name with its folder or server, which
-  opens the switcher, then where you are; on a task's page *Board* leads back.
-  A place of one word (*Board*, *Analytics*) is left to the left bar, the team's
-  name and the Board's count give way, and the search button shows no words (on
-  the Board the count says them), so the header keeps one row from 800 px up,
-  with the right bar open or away.
-  At the right come the signs, only when they have something to say, then the
-  search button, *New task* on the Board, Auto and the button of rig-roll itself
-  (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while
-  a restart waits, 8.1). Last comes the button that folds the right bar away
-  and brings it back; while the bar is away it shows how many cards of this
-  team wait on the owner.
+- **Header** (`headBar`): no line and no frames; what is read fades away under
+  it. In Chat it begins with who you talk to (`chatWho`: the ring, the name, a
+  click opens the switcher) and what that copy does. In the other views it says
+  where you are; on a task's page *Board* leads back. The team is the marked
+  square of the left bar; with the chat alone its name stands here. It keeps
+  one row from 800 px up, with the right bar open or away: what the member
+  does and the Board's count give way first.
+  At the right come the signs, only when they have something to say, *New
+  task* on the Board, the search button and ⋯ (`teamMore`). Last comes the
+  button that folds the right bar away and brings it back; while the bar is
+  away it shows how many cards of this team wait on the owner.
+  ⋯ holds, in Chat, what you can do to the member (below), then *Pause all
+  work* (a paused team's chip has *Resume*), *Rebuild rig-roll* and *Full
+  screen*. The button of rig-roll itself (*Update · 3 new*, *Restart waits for
+  2* while a restart waits, 8.1) stands in the header only while it has
+  something to say (`appNews`) or its panel is open.
 - **Signs in the header.** The tasks that waited too long (4.3). What is held:
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
@@ -2120,8 +2124,8 @@ address (`?view=`), so a reload and the browser's Back keep it.
   no strip.
 - **Strip** (`seatStrip`, T-413): in Chat and Tasks, while the right bar is
   folded, a 48 px strip at the right edge (T-429): over 900 px from the top of
-  the page to the bottom, the Lead's ring in the header's row and the line under
-  it at the header's line; the header ends at the strip and keeps one row, its
+  the page to the bottom, the Lead's ring in the header's row;
+  the header ends at the strip and keeps one row, its
   signs and a long member name cut short when they must; under 1024 px, with
   three signs or more, a task's path leaves out *Board*. At 900 px and less it is under the header. One
   ring for each member, or for each copy, the Lead first; the ring of the open
@@ -2297,30 +2301,31 @@ with their diffs, then the answers. The buttons say what they do ("Merge into
 main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
 (5.2). No key answers a card.
 
-**Chat.** One member's session in the same column. The row over it has two
-lines beside the ring: the copy's name, and under it a dot (green at work) with
-the task it is on, by id and name, which opens on a click; then the short model
-and thinking, which give way first when room is short (T-319). Without a task
-the line says it in words; with no copy running, "None runs now. One starts when
-work comes." or that the seat is off. On its right are the copy's context, with
-a mark where the member's chat is full (fresh start or compaction, 4.7), More
-and Full screen. The row shows what is and More holds what you can do, at every
-width (T-412): Change model, *Compact* and *Fresh start*, with the number at
-which one of the two comes by itself under that one, How many copies (Settings,
-Members, with that seat in view; T-112), and Settings for the member. A *Compact* or *Fresh start* that is asked for and has not begun is said
-beside the context and on its entry, which is off. With two or more copies a
-strip under the row has *All* and a number with a dot for each; a number's
-tooltip and label name the copy and its task, and a click shows only that copy's
-work. With *All* picked there is no context, *Compact* or *Fresh start*. A line
-of its own comes when a copy cannot start, in
-red, or when the member runs on another model; work that only waits says
-nothing here (Settings and the line show it).
+**Chat.** One member's session in the same column. Who it is stands in the
+header: the copy's name, and after it a dot (green at work) with the task it is
+on, by id and name, which opens on a click (T-319). Without a task it says so
+in words; with no copy running, "None runs now. One starts when work comes." or
+that the seat is off. What holds for the next message stands in the box, under
+the text (`chatSet`): the short model and thinking, which opens the model in
+Settings; *Auto*; and the copy's context, with a mark where the member's chat is
+full (fresh start or compaction, 4.7). The box to the Lead in the other views
+has *Auto* too. The header's ⋯ holds what you can do (T-412): *Compact* and
+*Fresh start*, with the number at which one of the two comes by itself under
+that one, How many copies (Settings, Members, with that seat in view; T-112),
+and Settings for the member. A *Compact* or *Fresh start* that is asked for and
+has not begun is said beside the context and on its entry, which is off. With
+two or more copies a strip over the messages has *All* and a number with a dot
+for each; a number's tooltip and label name the copy and its task, and a click
+shows only that copy's work. With *All* picked there is no context, *Compact*
+or *Fresh start*. A line of its own comes when a copy cannot start, in red, or
+when the member runs on another model; work that only waits says nothing here
+(Settings and the line show it).
 Finished steps in a row fold into one line; a
 step that runs or failed stays in sight. The box, in the bar, holds Send,
 Steer and Stop, and Attach. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
-`F`, or the button at the end of the line, shows the chat alone: the left bar,
+`F`, or *Full screen* in ⋯, shows the chat alone: the left bar,
 the right bar and the small line under the box go, and the sign for what waits
 on the owner moves into the header (`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
 the Chat view only, so a reload or a look at the Board does not lose it. `/`

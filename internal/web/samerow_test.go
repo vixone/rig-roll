@@ -34,7 +34,7 @@ console.log(all(title, (n) => n.tag === 'button').map((b) => b.props.id).join(',
 `
 	panel := "|opus-5-5 · 12k of 1M > more-btn,chat-full right: 16px\n"
 	chat := func(name, does, ids string) string {
-		return name + does + "· opus-5-5|12k of 1M · fresh at 175k > " + ids + "more-btn,chat-full right: 16px\n"
+		return name + does + "|opus-5-5Auto12k of 1M · fresh at 175k > fac-switch," + ids + "chat-model,auto-toggle right: 0\n"
 	}
 	fast := chat("Builder", "T-5 Make the parser <b>fast</b>", "chat-task,")
 	want := "Builder-1|building · 2 h" + panel +

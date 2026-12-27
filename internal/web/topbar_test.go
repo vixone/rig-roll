@@ -135,13 +135,16 @@ console.log([null, 'on', 'fixed', 'noroom', 'held', 'off'].map((s) => s ? s + '=
 	}
 }
 
-// The header of a page: the team and where you are on the left, then what
-// needs a look, the search, New task on the Board, Auto and Rebuild. The thin
+// The header of a page: who you talk to in Chat, or where you are, on the
+// left, then what needs a look, Rebuild with news, New task on the Board, the
+// search and the ⋯ menu. The thin
 // bar holds the teams, the views, and at its foot All factories and Settings.
 func TestTheHeaderAndTheBarsOrder(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + fn(t, src, "headBar") + fn(t, src, "teamName") + fn(t, src, "findButton") + fn(t, src, "railBar") + `
+	js := treeJS + fn(t, src, "headBar") + fn(t, src, "findButton") + fn(t, src, "railBar") + `
 const mark = (id) => () => h('i', { id }), none = () => null;
+let news = false;
+const chatWho = mark('who'), teamMore = mark('team-more'), appNews = () => news, chatAlone = () => false;
 const lateSign = mark('late-sign'), appButton = mark('app-button'), viewSwitch = mark('views');
 const pauseSign = none, busySign = none, planSign = none, goHome = none, jumpClear = none;
 const scaleShown = () => true, signStyle = () => '', SIGN = '', planBox = (x) => x, planWarn = () => '', money = () => '', homePath = (p) => p;
@@ -149,14 +152,14 @@ const homeAll = () => [{ id: 'team', name: 'Team', project: '/p' }], teamLetters
 const S = { hub: { waiting: [] }, fid: 'team', jump: '', mode: 'chat' }, location = { host: 'THE-ADDRESS' };
 const f = { name: 'Team', project: '/p', heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '' } };
 const order = (v) => all(v, (n) => n.props.id || n.props['aria-label'] === 'Where you are' || n.props.style === 'flex: 1').map((n) => n.props.id || n.props['aria-label'] || 'space').join(' ');
-const head = headBar(f, [['Team']]), rail = railBar();
+const head = headBar(f, [['Chat']], null, null, { name: 'lead' }), rail = railBar();
 console.log(order(head));
-S.mode = 'board'; S.jump = 'door'; console.log(order(headBar(f, [['Board']])));
+S.mode = 'board'; news = true; S.jump = 'door'; console.log(order(headBar(f, [['Board']])));
 console.log(order(rail));
 console.log(JSON.stringify([head, rail]).includes('THE-ADDRESS'));
 `
-	want := "fac-switch Where you are space late-sign scale-sign held-line jump-open auto-toggle app-button\n" +
-		"fac-switch Where you are space late-sign scale-sign held-line jump-open jump-reset new-task auto-toggle app-button\n" +
+	want := "who space late-sign scale-sign held-line jump-open team-more\n" +
+		"Where you are space late-sign scale-sign held-line app-button new-task jump-open jump-reset team-more\n" +
 		"rail-team rail-new views go-home open-settings\n" +
 		"false"
 	if got := node(t, js); got != want {

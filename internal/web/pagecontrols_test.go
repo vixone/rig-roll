@@ -14,12 +14,12 @@ func wantSaid(t *testing.T, steps, want string) {
 	}
 }
 
-func TestThePageAutoModeIsInTheHeaderAndInSettings(t *testing.T) {
+func TestThePageAutoModeIsInTheBoxAndInSettings(t *testing.T) {
 	wantSaid(t, `
 const sent = () => calls.filter((c) => c.startsWith('PATCH')).join(' ; ');
-show(); const b = $('auto-toggle'); say(b.getAttribute('aria-pressed'), b.getAttribute('title'));
+show({ mode: 'chat' }); const b = $('auto-toggle'); say(b.getAttribute('aria-pressed'), b.getAttribute('title'));
 calls.length = 0; click(b); say(sent());
-show({ settings: 'work' }, { auto: true });
+show({ mode: 'board', settings: 'work' }, { auto: true });
 say($('auto-toggle').getAttribute('aria-pressed'), $('cfg-auto').getAttribute('aria-checked'));
 calls.length = 0; click($('cfg-auto')); say(sent());
 `, `false Auto mode: the team goes on without asking, except when really blocked

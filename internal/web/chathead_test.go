@@ -25,7 +25,7 @@ const menu = (mem) => { S.moreOpen = true; const m = menuOf(draw(mem)); S.moreOp
 }
 
 // The row is the copy's name and, under it, the task it is on, which opens on
-// a click; the model and thinking follow.
+// a click.
 func TestTheChatsRowNamesTheCopyAndItsTask(t *testing.T) {
 	js := chatHeadJS(t) + `
 for (const sel of ['builder-1', 'builder-3', '']) { S.copySel.builder = sel; console.log(name(TWO) + ' / ' + does(TWO)); }
@@ -41,15 +41,15 @@ console.log(name(LEAD) + ' / ' + does(LEAD));
 console.log(name(NONE) + ' / ' + does(NONE));
 console.log(does(Object.assign({}, NONE, { pin: { n: 0, by: 'owner' } })));
 `
-	want := "Builder-1 / T-5 Make the parser <b>fast</b>· opus-5-5\n" +
-		"Builder-3 / Idle, ready for the next task· opus-5-5\n" +
-		"All 2 Builders / 1 at work, 1 idle. Everything they do, in one chat.· opus-5-5\n" +
+	want := "Builder-1 / T-5 Make the parser <b>fast</b>\n" +
+		"Builder-3 / Idle, ready for the next task\n" +
+		"All 2 Builders / 1 at work, 1 idle. Everything they do, in one chat.\n" +
 		"lead T-5 Open T-5 Make the parser <b>fast</b>\n" +
 		"true\nfalse\n" +
-		"Builder / T-5 Make the parser <b>fast</b>· opus-5-5, thinking xhigh\n" +
-		"Lead / idle· opus-5-5\n" +
-		"Builder / None runs now. One starts when work comes.· opus-5-5\n" +
-		"Off: fixed at 0 copies by you. No work goes to this seat.· opus-5-5"
+		"Builder / T-5 Make the parser <b>fast</b>\n" +
+		"Lead / idle\n" +
+		"Builder / None runs now. One starts when work comes.\n" +
+		"Off: fixed at 0 copies by you. No work goes to this seat."
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -68,13 +68,13 @@ console.log(figure(NONE) + ' ' + ids(NONE));
 S.copySel.builder = 'builder-3';
 console.log(menu(TWO));
 `
-	acts := "more-btn,chat-full\n"
-	want := "19k of 1M · fresh at 175k chat-task," + acts +
-		"96k of 1M · fresh at 175k " + acts +
-		"none more-btn,chat-full\n" +
-		"Change model | - | How many copies | Settings for Builder\n" +
-		"none more-btn,chat-full\n" +
-		"Change model | - | Compact | Fresh start | - | How many copies | Settings for Builder"
+	acts := "chat-model,auto-toggle\n"
+	want := "19k of 1M · fresh at 175k fac-switch,chat-task," + acts +
+		"96k of 1M · fresh at 175k fac-switch," + acts +
+		"none fac-switch," + acts +
+		"How many copies | Settings for Builder\n" +
+		"none fac-switch," + acts +
+		"Compact | Fresh start | - | How many copies | Settings for Builder"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
