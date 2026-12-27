@@ -3714,6 +3714,8 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
     within 30 minutes are one window), so the owner's Resume wins, also after
     a restart. The next window pauses again. A crew counts its team's windows
     as its own.
+  - A crew keeps its own percent: with the team's off or set higher, a crew
+    can still pause alone, and Resume on the team does not wake it.
   - The hub looks every 5 seconds, a team before its crews
     (`internal/hub/limitpause.go`), at the figures it has; nothing more is
     asked of the providers. Crews are paused with the team. A pause by the

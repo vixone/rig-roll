@@ -25,3 +25,18 @@ func TestTheLeadChangesThePauseAtALimitOnTheOwnersYes(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A value typed for one team is not saved to or shown for the next one.
+func TestEveryTeamSettingDraftIsDroppedOnAnotherTeam(t *testing.T) {
+	src := pageScript(t)
+	forget := fn(t, src, "forgetTeam")
+	keys := regexp.MustCompile(`key: '(cfg\w+)'`).FindAllStringSubmatch(src, -1)
+	if len(keys) == 0 {
+		t.Fatal("no setting drafts found")
+	}
+	for _, m := range keys {
+		if !strings.Contains(forget, m[1]+": null") {
+			t.Errorf("forgetTeam keeps %s", m[1])
+		}
+	}
+}
