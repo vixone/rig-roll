@@ -27,7 +27,7 @@ for (const [name, go] of ways) {
   }
   // A click on a card, with the Builder at work on it and with nobody.
   for (const id of ['T-1', 'T-2']) {
-    start({ mode: 'board', m: 'lead', boardOpen: '' }); openBoardChat({ id }); paint(); const was = S.m;
+    start({ mode: 'board', m: 'lead', boardOpen: '' }); openCard(id); paint(); const was = S.m;
     go(); paint(); say(name, 'card', id, was, '->', S.mode, S.m, '[' + S.boardOpen + ']');
   }
 }
@@ -37,13 +37,13 @@ start({ mode: 'chat', m: 'lead' }); document.activeElement.blur(); press('c'); p
 C board chat lead true
 C analytics chat lead true
 C chat chat lead true
-C card T-1 builder -> chat lead []
-C card T-2 lead -> chat lead [T-2]
+C card T-1 lead -> chat lead []
+C card T-2 lead -> chat lead []
 line tasks chat lead true
 line board chat lead true
 line analytics chat lead true
 line chat chat lead true
-line card T-1 builder -> chat lead []
+line card T-1 lead -> chat lead []
 line card T-2 lead -> chat lead []
 in the Lead’s chat chat lead say`
 	if strings.TrimSpace(got) != want {
@@ -53,17 +53,12 @@ in the Lead’s chat chat lead say`
 
 func TestWhatNamesAMemberStillOpensThatMember(t *testing.T) {
 	got := wired(t, chatStripJS+`
-start({ mode: 'board' }); openBoardChat({ id: 'T-1' }); paint();
-// Full screen, from the Board's panel: the same button, without drawing the panel.
-const full = fullButton(); app.appendChild(full); click(full); paint(); say('full screen', S.mode, S.m, S.chatAlone, S.boardOpen);
-S.chatAlone = false;
 start({ mode: 'tasks', m: 'builder' }); click(button('Builder', q('.hd'))); paint(); say('name', S.mode, S.m);
 for (const k of ['2', '3', '1']) { start({ mode: 'board' }); press(k); paint(); say(k, S.mode, S.m); }
 location.pathname = '/f/team'; location.search = '?m=builder&view=chat'; S.m = 'lead'; S.mode = 'tasks'; readAddress(); say('reload', S.mode, S.m);
 start({ mode: 'chat', m: 'builder' }); location.search = '?m=reviewer&view=chat'; fire('popstate', window); say('back', S.mode, S.m);
 `)
-	want := `full screen chat builder true T-1
-name chat builder
+	want := `name chat builder
 2 chat builder
 3 chat reviewer
 1 chat lead

@@ -186,7 +186,7 @@ The page is `internal/web/page.html`. Its colours are CSS variables with the nam
 - **Bg** (#111014): the page, and the inside of a field.
 - **Card** (#17161B): cards, groups of settings, a message box in the page.
 - **Ask** (#19171D): a card that asks you something.
-- **Pop** (#1A1920): menus and windows. **Raised** (#1D1C22) is a card that was found or picked and the box that floats under a view or in the Board's panel, **Tip** (#1E1C24) the figures over a chart.
+- **Pop** (#1A1920): menus and windows. **Raised** (#1D1C22) is a card that was found or picked and the box that floats under a view, **Tip** (#1E1C24) the figures over a chart.
 - **Lit** and **Hover** are 7% and 5% white over any of them: the current row, and the row under the pointer.
 
 ### Lines
@@ -268,7 +268,7 @@ The page is made for a computer's screen. It fills the window, and each part scr
 - **The chat alone** (`F`, or *Full screen* in ⋯) has no bar at the left, only the header, the column and the box. What waits on you then stands in the header. The other views always keep the bar.
 - **The bar** stands under the view of a team's page, never over its end, and shows no bar: no line across the view and no band of another colour. Its box floats, and in a chat or on a task's page the text runs up to the box and goes away behind its top edge; on the Board and in Analytics the view ends a little above it. The box is the only one for its member: the chat has none of its own. In a chat the box has two rows: the text, and under it what holds for the next message (the model, Auto, the member's context) with Attach and Send at the right. Under the box, on the page's own background, one small quiet line. A narrow line cuts the next task's name first, then leaves out the day the week starts over; a warning is never cut, and the line wraps for it. Box and line are one column, the same shape in every view, centred under the view; in a chat their edges are the conversation's. A window too narrow for the column is used up to 16px at each side. At 900px and less, where the page stacks, it stays at the bottom of the window.
 - **The header** keeps one row from 800px up. Its signs and a long member name are cut short with "…" when they must. Under 1024px, with three signs or more, a task's path leaves out *Board*.
-- **The Board** takes all the width the bar leaves. A card opens its task in a 420px panel over the right side of the Board. The panel has the same four parts on every card: the task's number and title with Open and Close, one row for who has it, the middle, and a message box at the bottom. The middle is the chat of the copy at work, or else the task's own story as a short timeline. The bar under the page does not change with the card.
+- **The Board** takes all the width the bar leaves. A card opens its task over the Board: a sheet at the right, 820px wide at most, with the Board dark behind it (**Veil**). Its top row has Previous and Next, the task's number, Full page and Close; under it is the same task page as on its own. The one message box stays in the bar under the page and names the open task.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and one thing takes the warm colour: the small arrow and figure of a conversation that went past the handover limit, in the list and at the fact that says when.
 - **A state that needs a reason** (paused, on hold) is a chip in the header, as high as its buttons: a sign, the word and until when. A click opens a panel under it with the reason and the button that ends it. A reason is never written out in the header or on a card.
 - **With no team** the page says how to make the first one: the logo, a heading, a sentence and *New team*. Else it opens on the team used last.
@@ -280,7 +280,7 @@ At 1180px and less the bar is folded, and unfolded it lies over the page from to
 
 ## Depth
 
-A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), the Board's side panel (`-12px 0 32px`), the bar and *For you* over the page (`16px 0 32px`), a line being dragged in the bar (`0 8px 24px`), the figures over a chart (`0 8px 24px`) and the arrow back to the newest over a chat (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
+A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), a task over the Board (`-12px 0 32px`), the bar and *For you* over the page (`16px 0 32px`), a line being dragged in the bar (`0 8px 24px`), the figures over a chart (`0 8px 24px`) and the arrow back to the newest over a chat (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
 
 Every z-index is one of the `--z-` names in `page.html`, never a number. `layers_test.go` checks it.
 
@@ -334,7 +334,7 @@ Ask fill and a warm line round it until it is answered. The question comes first
 A small popover beside the line it belongs to. A new link asks one question, *What should happen between these two?*, with one text box and *Cancel* and *Link*. An existing one, opened from its line in the bar, holds the same text, *Ask me first* or *Automatic*, and *Remove*. The line is warm when the link has trouble.
 
 ### Message box
-One box with the text on top and its controls inside at the bottom: Attach, what else applies, and the main button. In the message bar outside Chat it starts one line high, with the controls beside the text; at the second line the text takes the whole width and the controls go in a row under it, until the box is empty again. Text that scrolls stops short of the box's top edge. There and in the Board's panel it floats: Raised, a Line2 edge, 14px corners. Attached files are inside it, above the text. Its line turns Accent while you write in it.
+One box with the text on top and its controls inside at the bottom: Attach, what else applies, and the main button. In the message bar outside Chat it starts one line high, with the controls beside the text; at the second line the text takes the whole width and the controls go in a row under it, until the box is empty again. Text that scrolls stops short of the box's top edge. There it floats: Raised, a Line2 edge, 14px corners. Attached files are inside it, above the text. Its line turns Accent while you write in it.
 
 ### Steps
 Finished steps in a row fold into one line, for example *12 steps · read 5, bash 4*. A step that runs or that failed stays in sight.

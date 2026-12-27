@@ -565,7 +565,7 @@ console.log([roleStatus(fixed), scaleChoice(fixed),
 		"starts when needed | true | cannot start | Fixed at 2 by the Lead | rig-roll decides, 1 to 3 | " +
 		"Idle | false | Send to Builder-1 now"
 	// The scale control takes it that its seat is not the Lead: both ways in leave him out.
-	for _, guard := range []string{"own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem)", "memberCopies(m)))\n          : cell('ms-' + m.name, 'Copies'"} {
+	for _, guard := range []string{"!mem.lead ? { label: 'How many copies', small: scaleChoice(mem)", "memberCopies(m)))\n          : cell('ms-' + m.name, 'Copies'"} {
 		if !strings.Contains(src, guard) {
 			t.Errorf("the Lead may reach the scale control: the page lacks %q", guard)
 		}

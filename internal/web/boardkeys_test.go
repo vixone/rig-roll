@@ -43,7 +43,7 @@ document.activeElement = document.body;
 document.addEventListener = (_, f) => { keydown = f; };
 document.querySelectorAll = () => columns().map((c) => Object.assign(wrap(c, 0), { querySelectorAll: () => stops(c), querySelector: () => wrap(find(c, (n) => is(n, 'blane')), 0) }));
 document.querySelector = (q) => drawn().flat().find((e) => q.includes('"' + e.id + '"')) || null;
-const walkRows = () => [{ member: 'lead', id: 'T-1' }, { member: 'lead', id: 'T-2' }], curOpenId = () => 'T-1';
+const walkRows = () => [{ member: 'lead', id: 'T-1' }, { member: 'lead', id: 'T-2' }];
 const planEscape = () => false, pickEscape = () => false, memberEscape = () => false, navKey = () => false;
 ` + keys + `
 S.view = 'factory'; S.boardSel = '';
@@ -95,19 +95,16 @@ board(card('T-9', 'backlog')); S.boardSel = ''; console.log('empty', walk('Arrow
 	}
 }
 
-// Enter opens the chosen card's chat or unfolds the chosen lane, Esc returns
+// Enter opens the chosen card's task or unfolds the chosen lane, Esc returns
 // to the card, and the keys keep their use elsewhere. No key moves a card.
 func TestEnterAndEscOnAChosenCard(t *testing.T) {
 	js := boardKeysJS(t) + `
 S.boardSel = 'T-2';
 console.log('enter', press('Enter'), S.boardOpen, S.boardSel);
-// In the chat, on the text behind the panel: nothing acts.
+// Over the Board, on the task's text: the arrows are the text's, J and K go to the next task.
 document.activeElement = document.body;
-console.log('chat', press('ArrowDown'), press('j'), press('Enter'), S.boardSel, opened.length);
+console.log('task', press('ArrowDown'), press('Enter'), press('j'), S.boardOpen, S.boardSel, press('k'), S.boardOpen, opened.length);
 console.log('esc', press('Escape'), S.boardOpen || '-', document.activeElement.id);
-// From a card beside the open chat the arrows still choose.
-S.boardOpen = 'T-2'; console.log('beside', press('ArrowDown'), S.boardSel, S.boardOpen);
-S.boardOpen = '';
 const was = S.boardSel, took = [];
 const tryAll = (what, more) => { for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'j', 'k', 'Enter']) if (press(k, more) || S.boardSel !== was || S.boardOpen) took.push(what + ' ' + k); };
 for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) tryAll(tagName, { target: { tagName } });
@@ -129,9 +126,8 @@ S.boardUnfold = {}; S.boardSel = 'T-2'; fold().props.onclick({ detail: 1 }); con
 console.log(calls.length);
 `
 	want := "enter true T-2 T-2\n" +
-		"chat false false false T-2 0\n" +
+		"task false false true T-3 T-3 true T-2 0\n" +
 		"esc true - T-2\n" +
-		"beside true T-3 T-2\n" +
 		"none\n" +
 		"button false -\n" +
 		"tasks lead T-2 false\n" +
@@ -145,9 +141,9 @@ console.log(calls.length);
 	}
 }
 
-// Enter on a focused card opens its chat. The page hears every key at the
+// Enter on a focused card opens its task. The page hears every key at the
 // document, so the card's own handler cannot ask for currentTarget.
-func TestEnterOnAFocusedCardOpensItsChat(t *testing.T) {
+func TestEnterOnAFocusedCardOpensItsTask(t *testing.T) {
 	js := boardKeysJS(t) + `
 const shownCard = byData(boardView({ name: S.m }, {}), 'card', 'T-2');
 shownCard.__on = { keydown: shownCard.props.onkeydown };
@@ -182,31 +178,6 @@ console.log('old', !!byData(boardView({ name: S.m }, {}), 'card', 'T-139'));
 		"folded T-5 lane:done\n" +
 		"gone - true T-1\n" +
 		"old true"
-	if got := node(t, js); got != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
-// With a chat open, a press focuses a card before it clicks it, so focus alone
-// must not move the lanes; an arrow makes room beside the panel.
-func TestOnlyAKeyMakesRoomBesideTheOpenChat(t *testing.T) {
-	js := boardKeysJS(t) + `
-const view = () => boardView({ name: S.m }, {});
-const style = () => find(view(), (n) => n.props.id === 'board').props.style;
-const room = () => style().includes('padding-right: 440px');
-S.boardOpen = S.boardSel = 'T-2';
-byData(view(), 'card', 'T-5').props.onfocusin(); console.log('card', S.boardSel, room());
-find(view(), (n) => n.props['data-stop'] === 'lane:done').props.onfocusin(); console.log('lane', S.boardSel, room());
-document.querySelector('[data-stop="T-2"]').focus(); press('ArrowDown'); console.log('arrow', S.boardSel, room());
-openBoardChat(boardTask('T-4')); console.log('opened', S.boardOpen, room());
-// A lane unfolded by key chooses a card, which must show beside the panel.
-find(view(), (n) => n.props['data-stop'] === 'lane:done').props.onclick({ detail: 0 }); console.log('unfolded', S.boardSel, room());
-`
-	want := "card T-5 false\n" +
-		"lane lane:done false\n" +
-		"arrow T-3 true\n" +
-		"opened T-4 false\n" +
-		"unfolded T-7 true"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -251,7 +222,7 @@ for (const r of keyRows().kids) console.log(r.kids.map(text).join(': '));
 	got := node(t, js)
 	for _, line := range []string{
 		"↑ ↓ ← →: On the Board: choose a card; Enter opens it, or a folded lane",
-		"J / K: Open the next or previous task: waiting on you, in progress, up next, then stopped (on the Board: the card below or above)",
+		"J / K: Open the next or previous task: waiting on you, in progress, up next, then stopped (on the Board: the card below or above, or the next task while one is open)",
 	} {
 		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(line) + `$`).MatchString(got) {
 			t.Errorf("missing %q in\n%s", line, got)

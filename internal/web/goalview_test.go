@@ -75,7 +75,7 @@ let open = 'T-1', opened = [], sent = [], asked = [], shown = [], yes = true;
 function curOpenId() { return open; }
 function stateButton(it) { return it.state === 'done' ? 'Reopen' : 'Stop'; }
 function waitList() { return h('div', { class: 'waits' }); }
-function openItem(m, id) { opened.push(id); } function setItemState(id, s) { sent.push(id + ' ' + s); } function continueItem(id) { sent.push(id + ' continue'); }
+function followTask(id) { opened.push(id); } function setItemState(id, s) { sent.push(id + ' ' + s); } function continueItem(id) { sent.push(id + ' continue'); }
 function confirm(q) { asked.push(q); return yes; } function render() {} function showOnBoard(it) { shown.push(it.id + ' ' + it.lane); }
 const item = (more) => Object.assign({ id: 'T-1', kind: 'conversation', member: 'lead', title: 'All', state: 'open', lane: 'blocked', run: { step: 'start' }, blocks: [] }, more);
 const line = (more) => Object.assign({ id: 'T-1', summary: 'Pieces are at work.', needs: [{ id: 'T-3' }], limit: 'a limit', goal: GOAL }, more);
@@ -151,22 +151,9 @@ func pieceStates(t *testing.T, src string) string {
 	return m[1]
 }
 
-func TestAGoalOpensAtItsTopUnlessACardWaits(t *testing.T) {
-	src := pageScript(t)
-	js := fn(t, src, "opensAtTop") + `
-const S = { fac: { items: [{ id: 'T-1', goal: {} }, { id: 'T-2' }] }, items: { 'T-1': {}, 'T-2': {}, 'T-3': { view: {} } } };
-console.log(['T-1', 'T-2', 'T-3'].map(opensAtTop).join());
-S.items['T-1'] = { decisions: [{ answer: 'Yes' }, {}] };
-console.log(opensAtTop('T-1'));
-`
-	if got, want := node(t, js), "true,false,true\nfalse"; got != want {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-}
-
-// Through openItem and draw: a goal opens at its top, also from its own page's
-// "Part of"; a task and a goal with a card open at their latest point.
-func TestOpeningAGoalScrollsToItsTop(t *testing.T) {
+// Through openItem and draw: a task or goal opens at its top, one with a card
+// that waits on the owner at that card.
+func TestOpeningATaskScrollsToItsTopOrItsCard(t *testing.T) {
 	src := pageScript(t)
 	js := fn(t, src, "opensAtTop") + fn(t, src, "openItem") + fn(t, src, "draw") + `
 const ce = { scrollTop: 0, scrollHeight: 2000, clientHeight: 500 }, app = { firstChild: {} };
@@ -184,7 +171,7 @@ for (const id of ['T-1', 'T-2', 'T-1', 'T-3']) { openItem('lead', id); console.l
 // Scrolled up, a redraw leaves it there.
 draw(); console.log(ce.scrollTop);
 `
-	if got, want := node(t, js), "T-1 0\nT-2 2000\nT-1 0\nT-3 2000\n700"; got != want {
+	if got, want := node(t, js), "T-1 0\nT-2 0\nT-1 0\nT-3 2000\n700"; got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }

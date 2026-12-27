@@ -76,8 +76,8 @@ numberKey('3', MS); console.log(said() + ' ' + pushed.length);
 	want := []string{
 		"chat builder /f/team?m=builder&view=chat [] null /f/team?m=builder&view=chat replace",
 		"chat lead /f/team?m=lead&view=chat [] null",
-		"board lead /f/team?m=lead&view=board [T-5] [object Object] 1",
-		"board lead /f/team?m=lead&view=board [T-5] [object Object] 1",
+		"board lead /f/team?m=lead&open=T-5&view=board [T-5] [object Object] 1",
+		"board lead /f/team?m=lead&open=T-5&view=board [T-5] [object Object] 1",
 	}
 	if got := node(t, js); got != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", got, strings.Join(want, "\n"))

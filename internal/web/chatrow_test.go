@@ -18,7 +18,7 @@ const NONE = seat(0, { status: 'idle', context: {} });
 // above the pane, with the header's menu.
 const draw = (mem) => {
   S.m = mem.name; S.mode = 'chat';
-  const pane = chatPane(mem, LK, true), menu = S.moreOpen ? menuBox('More', moreEntries(chatMine(mem), true, chatCopy(mem)), '0') : null;
+  const pane = chatPane(mem, LK), menu = S.moreOpen ? menuBox('More', moreEntries(chatMine(mem), chatCopy(mem)), '0') : null;
   return Object.assign({}, pane, { kids: [h('div', { 'data-row': 'who' }, chatWho(mem), chatSet(mem), menu)].concat(pane.kids) });
 };
 const cls = (n, c) => find(n, (x) => (x.props.class || '').split(' ').includes(c));
@@ -62,16 +62,6 @@ S.copySel.builder = '';
 const pane = draw(seat(1)), row = pane.kids[0];
 console.log(row.props['data-row'] + ' ' + all(row, (n) => n.tag === 'button').map((b) => b.props.id + '=' + (b.props['aria-label'] || text(b))).join(',')
   + ' ' + all(pane, (n) => n.tag === 'button' && text(n) === 'Settings').length);
-// The same code draws the Board's row.
-S.mode = 'board'; S.boardOpen = 'T-5';
-console.log(text(panelWho(BUILDER, NOW)));
-S.boardOpen = '';
-// The context keeps its colours there, and only the model gives way to it.
-S.boardOpen = 'T-5';
-const ctx = (tokens) => cls(panelWho(seat(1, { context: { tokens, window: 1000000 } }), NOW), 'panel-ctx').props.style;
-console.log(ctx(12000) + ', ' + ctx(150000) + ', ' + ctx(175000));
-const q = cls(panelWho(seat(1), NOW), 'panel-quiet');
-console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.props.style.split(';')[0]).join(' | '));
 `
 	const acts = "12k of 1M · fresh at 175k"
 	const task = "T-5 Make the parser <b>fast</b>|opus-5-5Auto" + acts
@@ -90,10 +80,7 @@ console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.
 		"chosen copy gone: " + all +
 		"a,b\n" +
 		"Builder-1 is working, Builder is working, none\n" +
-		"who chat-task=T-5 Make the parser <b>fast</b>,chat-model=opus-5-5,auto-toggle=Auto 0\n" +
-		"Builder-1building · 2 hopus-5-5 · 12k of 1M\n" +
-		"null, color: var(--you), color: var(--bad)\n" +
-		"opus-5-5 ·  [panel-model] flex: 1 1 0 | 12k of 1M [] flex: none"
+		"who chat-task=T-5 Make the parser <b>fast</b>,chat-model=opus-5-5,auto-toggle=Auto 0"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -127,7 +114,7 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
   S.moreOpen = true; moreOutside({ target: { closest: () => true } }); const inside = S.moreOpen;
   moreOutside({ target: { closest: () => null } });
   console.log(inside + ' ' + S.moreOpen);
-  S.moreOpen = true; setMode('board'); setMode('chat', 'builder');
+  S.moreOpen = true; setMode('board'); setMode('chat'); S.m = 'builder';
   console.log(S.mode + ' ' + S.moreOpen + ' ' + say(idle));
 }
 `
@@ -168,18 +155,14 @@ for (const name of ['builder-2', 'builder-3', '']) {
 console.log(act(draw(seat(3, { status: 'idle', copies: idle }))));
 console.log(act(draw(seat(1, { status: 'idle', copies: [idle[2]] }))));
 console.log(act(draw(LEAD)));
-// The Board's panel names the copy on its task, chosen chip or not.
-S.mode = 'board'; S.m = 'builder'; S.boardOpen = 'T-6'; S.copySel.builder = 'builder-1';
-console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), NOW)));
 `
-	own := "More: builder-2/compact {}, builder-2/fresh {}\n" +
+	want := "More: builder-2/compact {}, builder-2/fresh {}\n" +
 		"More: builder-3/compact {}, builder-3/fresh {}\n" +
 		"More: nothing\n" +
 		"More: nothing\n" +
 		"More: builder-3/compact {}, builder-3/fresh {}\n" +
 		"More: lead/compact {}, lead/fresh {}\n"
-	want := own + "More for Builder-2: builder-2/compact {}, builder-2/fresh {}"
-	if got := node(t, js); got != want {
+	if got := node(t, js) + "\n"; got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }

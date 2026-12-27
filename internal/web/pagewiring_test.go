@@ -164,7 +164,7 @@ func TestThePageEscapeAndAPressOutsideCloseOnlyWhatIsOpen(t *testing.T) {
 	got := wired(t, `
 show({ mode: 'board', boardOpen: 'T-1', moreOpen: true });
 press('Escape'); say('more', S.moreOpen, S.boardOpen);
-press('Escape'); say('panel', S.boardOpen === '');
+press('Escape'); say('task', S.boardOpen === '');
 show({ moreOpen: true }); pressOutside(); say('more outside', S.moreOpen);
 
 show({ settings: 'members', cell: 'mfb-builder' });
@@ -180,7 +180,7 @@ show({ settings: 'tools', modal: 'skill', sk: skill });
 press('Escape'); say('skill', S.sk, S.modal, S.settings, S.focusNext);
 `)
 	want := `more false T-1
-panel true
+task true
 more outside false
 line true members
 line outside true members
@@ -318,12 +318,12 @@ const nav = (name) => app.querySelectorAll('button').find((b) => b.textContent.s
 show(); click(nav('Analytics')); paint(); say('analytics', S.mode, !!$('marker-analytics'));
 show({ settings: 'agent' }); click(button('Tidy')); paint(); say('tidy', S.settings, !!$('marker-tidy'));
 show({ mode: 'board' }); click(q('[data-member="lead"]')); say('bar', S.mode);
-show({ mode: 'board', boardOpen: 'T-1' }, { members: [member('lead'), member('builder', { copies: [{ name: 'builder-1', displayName: 'Builder 1', task: 'T-1', status: 'working' }] })] }); click($('chat-full')); say('full', S.mode);
+show({ mode: 'board', boardOpen: 'T-1' }); click($('card-page')); say('full', S.mode, S.open.lead);
 `)
 	want := `analytics analytics true
 tidy tidy true
 bar chat
-full chat`
+full tasks T-1`
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

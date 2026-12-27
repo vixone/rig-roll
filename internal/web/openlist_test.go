@@ -34,13 +34,13 @@ func openListJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	keys := regexp.MustCompile(`(?s)\ndocument\.addEventListener\('keydown', \(ev\) => \{.*?\n\}\);\n`).FindString(src)
-	partOf := regexp.MustCompile(`id: 'part-of', [^\n]*?onclick: (\(\) => openItem\(lead\(\), it\.parent \|\| it\.partOf\)) \}`).FindStringSubmatch(src)
+	partOf := regexp.MustCompile(`id: 'part-of', [^\n]*?onclick: (\(\) => followTask\(it\.parent \|\| it\.partOf\)) \}`).FindStringSubmatch(src)
 	if keys == "" || partOf == nil {
 		t.Fatal("the page lacks the keys or the Part of link")
 	}
 	js := sideJS(t, src)
 	for _, f := range []string{"pickMember", "showColumns", "openItem", "showItem", "openFactory", "forgetTeam", "readAddress", "address", "syncAddress", "viewOf",
-		"loadFactory", "openBoardChat", "closeBoardChat", "showOlder", "openOlder", "send"} {
+		"loadFactory", "openCard", "closeCard", "followTask", "backToCard", "boardStop", "boardTask", "showOlder", "openOlder", "send"} {
 		js += fn(t, src, f)
 	}
 	return js + `
