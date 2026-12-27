@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Needs (lanes spec §5, build L4): the tasks a task waits for. While one of
+// Needs (lanes spec §5): the tasks a task waits for. While one of
 // them is not merged the task sits in Blocked; then rig-roll puts it at the
 // end of the line. needsMoved looks right after a needed task moved, the
 // watchdog again every 30 s, so nothing is missed over a restart. A task

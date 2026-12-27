@@ -352,7 +352,7 @@ func (f *Factory) places() []TaskPlace {
 	return append(append(run, wait...), line...)
 }
 
-// Places is every open task's place, for the API and tests.
+// Places is every open task's place, for tests.
 func (f *Factory) Places() []TaskPlace {
 	f.mu.Lock()
 	defer f.mu.Unlock()

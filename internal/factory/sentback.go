@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Sent back (T-246): the moves log read for two things a figure says apart,
+// Sent back: the moves log read for two things a figure says apart,
 // how often a review's verdict and how often a clash with merged work sent a
 // task back to an implement stage. A task the Lead or the owner sent back on
 // their own counts as neither.

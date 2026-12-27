@@ -20,13 +20,6 @@ import (
 // touched. After the files are written the definition is loaded again;
 // every member is marked to restart, which happens only when it is idle
 // (Member.ensure), so no working copy is cut.
-//
-// The Lead's worker keeps extras [git] in rig-roll's own factory/: the
-// Lead has no task folder of its own, a test hub does not start from the
-// owner's checkout, and the browser only opens a test hub, so a browser
-// would give the Lead nothing. It sees pages in the screenshots the
-// Builder and the Reviewer send. The extra "shell" (bash) needs no task
-// folder: it works in .rig-roll/lead-scratch (scratchOf), so the Lead has it.
 
 // defBackups is where the files an update replaced are kept.
 func defBackups(project string) string {
@@ -213,6 +206,9 @@ func (f *Factory) toolChanges(p *ofs.UpdatePlan) string {
 			lines = append(lines, f.MemberName(fu.Worker)+" "+strings.Join(parts, " and ")+".")
 		}
 	}
+	// The Lead has no browser: it has no task folder of its own, a test hub
+	// does not start from the owner's checkout, and the browser only opens a
+	// test hub. The extra "shell" (bash) needs no task folder (scratchOf).
 	if w := def.Workers[def.Foreman]; len(lines) > 0 && w != nil && len(def.Workers) > 1 && !slices.Contains(extOf(w).extras, "browser") {
 		lines = append(lines, "The Lead gets no browser: it has no test hub of its own, so it sees pages in the screenshots the other members send.")
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 // A team whose build stage, with a gate after it, is taken out while a saved
-// task names it (T-168).
+// task names it.
 const goneBefore = `  start:
     to: understand
   stages:
@@ -408,7 +408,7 @@ func TestAStageGoneDuringItsWait(t *testing.T) {
 			f.mu.Unlock()
 			return nil
 		}},
-		// The check runs beside the review (T-200), so the wait is the
+		// The check runs beside the review, so the wait is the
 		// held verdict. The words before it, "rig-roll is checking the
 		// work", last a few milliseconds: too short to wait for.
 		{"check", "review", "Reviewed; rig-roll's check still runs.", 1, func(f *Factory, it *Item) {

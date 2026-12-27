@@ -833,7 +833,13 @@ func (f *Factory) junkEnd(it *Item) bool {
 	short := junkShort(l)
 	f.finish(it, EndListed)
 	it.Summary = fmt.Sprintf("Listed: %d finding%s can be removed, %d %s your word, %d not checked yet.", len(removable), plural2(len(removable), "", "s"), len(owner), plural2(len(owner), "needs", "need"), waiting)
-	it.Report = "# Clean-up " + l.Name + "\n\n" + short
+	head := fmt.Sprintf("In short: The junk code is listed, and %d finding%s can be removed.\n", len(removable), plural2(len(removable), "", "s"))
+	if n := len(owner); n == 1 {
+		head += "You need to: say whether the finding that needs your word can go.\n"
+	} else if n > 1 {
+		head += fmt.Sprintf("You need to: say which of the %d findings that need your word can go.\n", n)
+	}
+	it.Report = "# Clean-up " + l.Name + "\n\n" + head + "\n" + short
 	it.Run.Work = it.Report // what the phone gets, not the finder's hand-over
 	text := it.Report
 	if waiting == 0 {

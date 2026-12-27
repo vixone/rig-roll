@@ -181,7 +181,7 @@ func TestTheLeadsAnswersAndReportsAreFormatted(t *testing.T) {
 	r.hub.tell(x)
 	r.sent(n + 1)
 	m = r.tg.Sent()[n]
-	if m.Text != "Alpha: T-3 Find offers\nDone.\n\nFound three." || !slices.Equal(formatting(m), []string{"bold:Found", "code:three"}) {
+	if m.Text != "Alpha · Done\nT-3 Find offers\n\nFound three." || !slices.Equal(formatting(m), []string{"bold:Alpha · Done", "bold:Found", "code:three"}) {
 		t.Fatalf("report: %q %q", m.Text, formatting(m))
 	}
 	n = len(r.tg.Sent())

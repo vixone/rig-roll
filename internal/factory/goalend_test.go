@@ -132,13 +132,13 @@ func (r *goalRig) quiet() {
 
 func (r *goalRig) goal() *Item { return item(r.t, r.f, "T-1") }
 
-// card waits for the goal's open card of one kind.
 func (r *goalRig) needs() []Need {
 	r.f.mu.Lock()
 	defer r.f.mu.Unlock()
 	return r.f.needsOf(r.f.items["T-1"])
 }
 
+// card waits for the goal's open card of one kind.
 func (r *goalRig) card(kind string) *Decision {
 	r.t.Helper()
 	waitFor(r.t, "a "+kind+" card on the goal", func() bool {

@@ -138,7 +138,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		}
 	case "note_search":
 		if _, err = f.ReadNotes(member); err == nil {
-			out = notesText(f.SearchNotes(member, in.Words), "None of your notes holds all of these words.")
+			out = notesText(f.SearchNotes(member, in.Words), "None of your notes holds any of these words.")
 		}
 	case "note_remove":
 		if err = f.RemoveOwnNote(member, in.ID); err == nil {

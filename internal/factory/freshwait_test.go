@@ -12,12 +12,12 @@ import (
 )
 
 // A message that arrives as a turn ends waits for the fresh start or the
-// compaction asked for in it (T-302).
+// compaction asked for in it.
 
 const waitingWords = "What did you build?"
 
 // endingTurn is a builder whose turn has ended, with a fresh start or a
-// compaction asked for in it, and that has not yet let go of it (T-302).
+// compaction asked for in it, and that has not yet let go of it.
 // say gives it a message and returns once that found it so; release lets go.
 func endingTurn(t *testing.T, press string, rules ...pitest.Rule) (f *Factory, log string, say, release func()) {
 	t.Helper()

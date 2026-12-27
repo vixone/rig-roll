@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// A restart of rig-roll cuts no running command (T-273). Every build
+// A restart of rig-roll cuts no running command. Every build
 // starts while the members work. Once it works, and before the binary is
 // swapped, the updater calls WaitForMembers: running checks and merges end
 // while the members work, then every member finishes the command it is in and

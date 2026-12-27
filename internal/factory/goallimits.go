@@ -1,6 +1,6 @@
 package factory
 
-// A goal rests at its limits and goes on (T-257). No new turn of a goal
+// A goal rests at its limits and goes on. No new turn of a goal
 // starts at its spending cap, or while its account is at its usage limit;
 // no new worker starts while free memory or the account's window is short.
 // Turns under way finish, and all work is kept.

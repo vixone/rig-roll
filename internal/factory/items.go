@@ -126,10 +126,11 @@ type Item struct {
 	// while the Lead has said that it stays there (backlogturn.go).
 	Filed string `json:"filed,omitempty"`
 	Kept  *Kept  `json:"kept,omitempty"`
-	// The Merging lane's watchdog (mergewatch.go), all cleared on every
-	// move: AgeTold is the LaneAt the Lead was told for (once per stay, in any
-	// lane: stale.go), MergeIdle when the task was first seen not moving, MergeRepaired when
-	// rig-roll ran its check again, MergeTried what came of that.
+	// The Merging lane's watchdog (mergewatch.go): AgeTold is the LaneAt the
+	// Lead was told for (once per stay, in any lane: stale.go), MergeIdle
+	// when the task was first seen not moving, MergeRepaired when rig-roll
+	// ran its check again, MergeTried what came of that. Every move clears
+	// the last three.
 	AgeTold       string `json:"ageTold,omitempty"`
 	MergeIdle     string `json:"mergeIdle,omitempty"`
 	MergeRepaired string `json:"mergeRepaired,omitempty"`
@@ -165,7 +166,7 @@ type Block struct {
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID     string   `json:"id"`
-	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches | look | schedule | crew
+	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches | look | schedule | crew | cap | diverged | goal | hand | lane | pieces | plan | refused
 	From   string   `json:"from,omitempty"`   // ask: the role whose copy asked; fold: the near-copy
 	Into   string   `json:"into,omitempty"`   // fold: the role it would become a copy of
 	Listed []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about; look: the Backlog's tasks
@@ -218,10 +219,11 @@ type Decision struct {
 	// (leadacts.go). Args is the Lead's call as JSON.
 	Action string `json:"action,omitempty"`
 	Args   string `json:"args,omitempty"`
-	// Result is what came of an approve card's Yes.
+	// Result is what came of the answer on an approve, retro, branches, look,
+	// diverged or refused card.
 	Result string `json:"result,omitempty"`
-	// doing is set while the owner's answer to a retro proposal is being
-	// carried out, so a second answer does not do it twice.
+	// doing is set while an answer on a retro, branches, diverged, refused or
+	// crew card is being carried out, so a second answer does not do it twice.
 	doing bool
 	// Gen is the task's move count the card was raised at (lanes.go): an
 	// answer after a later move is dropped. Resume "start" makes Yes on a
@@ -1436,8 +1438,7 @@ func (f *Factory) aheadOf(id string) string {
 	return ""
 }
 
-// Waiting lists the decisions that wait for the owner. A member's question
-// the Lead holds in auto mode is not among them.
+// Waiting is one decision that waits for the owner.
 type Waiting struct {
 	Item     string `json:"item"`
 	Decision string `json:"decision"`
@@ -1445,6 +1446,8 @@ type Waiting struct {
 	Question string `json:"question"`
 }
 
+// waiting lists the decisions that wait for the owner. A member's question
+// the Lead holds in auto mode is not among them.
 func (f *Factory) waiting() []Waiting {
 	var out []Waiting
 	for _, it := range f.items {

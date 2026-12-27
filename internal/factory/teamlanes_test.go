@@ -169,8 +169,8 @@ func TestAProjectWithNoGitHasNoMergingLane(t *testing.T) {
 	}
 }
 
-// The table for any team gives the answers the table of three fixed lanes
-// gave (copied here as it was before this change).
+// Pins the table of moves: for a team with the stages planning, building
+// and reviewing, the table for any team gives these answers.
 func TestTheTableGivesTheAnswersOfTheThreeFixedLanes(t *testing.T) {
 	old := map[string][]string{
 		"backlog":   {"waiting", "handed", "done"},

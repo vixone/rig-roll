@@ -12,7 +12,7 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// T-269: a recheck the Lead or the owner asks for sends a clash to the
+// A recheck the Lead or the owner asks for sends a clash to the
 // Builder, also when the task's tries to fix one are used up.
 func TestAnAskedRecheckSendsAClashBackWithTheTriesUsedUp(t *testing.T) {
 	count := filepath.ToSlash(filepath.Join(t.TempDir(), "count"))

@@ -36,6 +36,8 @@ type LogEntry struct {
 	// ReplacedBy is worked out on read, never written: the later entry
 	// that names this one in replaces.
 	ReplacedBy string `json:"replacedBy,omitempty"`
+	// Lacks is the words of a ranked search this entry does not hold.
+	Lacks []string `json:"-"`
 }
 
 // LogIn is what an add gives.
@@ -47,15 +49,18 @@ type LogIn struct {
 
 // LogQuery is a search of the log.
 type LogQuery struct {
-	Words string // all must match, any case, in id, title, why and task
+	Words string // all must match (any one when ranked), any case, in id, title, why and task
 	Kind  string // decision | finding | retro | "" for all
 	Task  string
 	ID    string // one entry
 	Limit int    // 0: all
 	now   bool   // leave out the entries a later one replaced; ID still finds one
+	// ranked: any word may match, best first (rank.go). Only the tool asks
+	// for it; rig-roll's own searches want every word, newest first.
+	ranked bool
 }
 
-// logPage is a search's answer: the newest Limit matches, how many match
+// logPage is a search's answer: the first Limit matches, how many match
 // and how many entries the log has.
 type logPage struct {
 	Entries []LogEntry `json:"entries"`
@@ -171,7 +176,7 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 }
 
 // logAdd adds an entry for by (a member, "owner" or "rig-roll") and gives it
-// back. Who may add is checked by the callers (LogAddTool, the page).
+// back. LogAddTool refuses every member but the Lead.
 func (f *Factory) logAdd(by string, in LogIn) (LogEntry, error) {
 	f.logMu.Lock()
 	defer f.logMu.Unlock()
@@ -213,7 +218,8 @@ func (f *Factory) logAdd(by string, in LogIn) (LogEntry, error) {
 	return e, nil
 }
 
-// logSearch searches the log: the newest matches first.
+// logSearch searches the log: the newest matches first, or the best when
+// ranked.
 func (f *Factory) logSearch(q LogQuery) (logPage, error) {
 	f.logMu.Lock()
 	entries, _, err := f.readLog()
@@ -237,7 +243,7 @@ func logSearch(entries []LogEntry, q LogQuery) logPage {
 			(q.now && id == "" && e.ReplacedBy != "") {
 			continue
 		}
-		if hasAll(e.ID+"\n"+e.Title+"\n"+e.Why+"\n"+e.Task, words) {
+		if q.ranked || hasAll(logHay(e), words) {
 			hits = append(hits, e)
 		}
 	}
@@ -248,6 +254,9 @@ func logSearch(entries []LogEntry, q LogQuery) logPage {
 		}
 		return logNum(hits[i].ID) > logNum(hits[j].ID)
 	})
+	if q.ranked {
+		hits = ranked(hits, q.Words, logHay, func(e *LogEntry, lacks []string) { e.Lacks = lacks })
+	}
 	p.Total = len(hits)
 	if q.Limit > 0 && q.Limit < len(hits) {
 		hits = hits[:q.Limit]
@@ -257,6 +266,9 @@ func logSearch(entries []LogEntry, q LogQuery) logPage {
 	}
 	return p
 }
+
+// logHay is what of an entry a search looks in.
+func logHay(e LogEntry) string { return e.ID + "\n" + e.Title + "\n" + e.Why + "\n" + e.Task }
 
 // LogAddTool is log_add: the Lead adds, anyone else is refused.
 func (f *Factory) LogAddTool(member string, in LogIn) (string, error) {
@@ -276,7 +288,8 @@ func (f *Factory) LogAddTool(member string, in LogIn) (string, error) {
 
 // LogSearchTool is log_search, as text for a member: at most 100 entries,
 // 20 by default, without those a later one replaced; with id, that one entry
-// in full.
+// in full. With words any of them may match and the best fit comes first,
+// with text for the first 8 only.
 func (f *Factory) LogSearchTool(q LogQuery) (string, error) {
 	switch {
 	case q.Limit <= 0:
@@ -285,6 +298,7 @@ func (f *Factory) LogSearchTool(q LogQuery) (string, error) {
 		q.Limit = 100
 	}
 	q.now = true
+	q.ranked = strings.TrimSpace(q.ID) == "" && strings.TrimSpace(q.Words) != ""
 	p, err := f.logSearch(q)
 	if err != nil {
 		return "", err
@@ -299,14 +313,32 @@ func (f *Factory) LogSearchTool(q LogQuery) (string, error) {
 		return fmt.Sprintf("No entry matches (the log has %d).", p.All), nil
 	}
 	var b strings.Builder
-	if p.Total > len(p.Entries) {
-		fmt.Fprintf(&b, "%d entries match; the newest %d, newest first:\n\n", p.Total, len(p.Entries))
-	} else {
-		fmt.Fprintf(&b, "%d %s, newest first:\n\n", p.Total, plural2(p.Total, "entry matches", "entries match"))
+	order, the := "newest first", "the newest"
+	if q.ranked {
+		order, the = "best first", "the best"
 	}
-	for _, e := range p.Entries {
-		b.WriteString(logText(e, q.ID != ""))
+	if p.Total > len(p.Entries) {
+		fmt.Fprintf(&b, "%d entries match; %s %d, %s:\n\n", p.Total, the, len(p.Entries), order)
+	} else {
+		fmt.Fprintf(&b, "%d %s, %s:\n\n", p.Total, plural2(p.Total, "entry matches", "entries match"), order)
+	}
+	terms := queryTerms(q.Words)
+	for i, e := range p.Entries {
+		full := q.ID != ""
+		if q.ranked {
+			// The best 8 show the text around a word, the rest only the title.
+			full = true
+			if i < 8 {
+				e.Why = around(e.Why, terms)
+			} else {
+				e.Why = ""
+			}
+		}
+		b.WriteString(logText(e, full))
 		b.WriteString("\n")
+	}
+	if q.ranked {
+		b.WriteString("Ask for an id to read an entry in full.")
 	}
 	return strings.TrimRight(b.String(), "\n"), nil
 }
@@ -340,6 +372,9 @@ func logText(e LogEntry, full bool) string {
 	}
 	if e.Source != "" {
 		tags = append(tags, "from "+e.Source)
+	}
+	if len(e.Lacks) > 0 {
+		tags = append(tags, "lacks: "+strings.Join(e.Lacks, ", "))
 	}
 	if len(tags) > 0 {
 		b.WriteString(" (" + strings.Join(tags, "; ") + ")")

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// T-125: a task waiting for its merge holds auto mode's self-update, and a
+// A task waiting for its merge holds auto mode's self-update, and a
 // check counts as busy whatever the task's words say.
 func TestATaskWaitingForItsMergeIsNotQuiet(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:2")

@@ -28,7 +28,7 @@ type fakeUpdater struct {
 	output string
 	// wait, when set, is waited for after the build, as update.Updater waits.
 	wait func() bool
-	// newer, head and errStr are the checkout's status (T-125).
+	// newer, head and errStr are the checkout's status.
 	newer  int
 	head   string
 	errStr string

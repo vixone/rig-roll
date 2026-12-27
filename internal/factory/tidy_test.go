@@ -824,7 +824,7 @@ func TestI20PromptFilesOfStoppedCopiesGo(t *testing.T) {
 }
 
 // I22: a copy is let go when its stage ends, also when a move by hand ends
-// it. (The watchdog that looks for one still held is build L3.)
+// it. (watch.go looks for one still held.)
 func TestI22ACopyIsLetGoWhenItsTaskMovesOn(t *testing.T) {
 	f, _ := team(t)
 	id, _, _ := built(t, f, "Moved")

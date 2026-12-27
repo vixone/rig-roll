@@ -233,7 +233,7 @@ func (f *Factory) logHolds(holds map[string]ScaleHold, now time.Time) bool {
 // a stage in its line and every copy busy, or, for a role that sets how
 // many tasks run at once, with a new task in line that may not start. That
 // is so when the limit seats are full (the role is at its highest then) or
-// when a later seat has more than twice its highest waiting (T-111), idle
+// when a later seat has more than twice its highest waiting, idle
 // copies or not. The pure loop has nothing to start there; this only says
 // why. A pin or scaling switched off is said elsewhere. Call with f.mu held.
 func (f *Factory) highestHold(r *role) (ScaleHold, bool) {

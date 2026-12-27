@@ -51,7 +51,7 @@ type Hub struct {
 	mu   sync.Mutex
 }
 
-// Timeouts, variables so tests can shorten them.
+// How long a build, a start and a stop may take.
 var (
 	buildTimeout = 5 * time.Minute
 	startTimeout = 60 * time.Second

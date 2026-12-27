@@ -271,7 +271,7 @@ func TestABuilderOfOneCopyGetsNoPartsTurn(t *testing.T) {
 	}
 }
 
-// askCard answers T-1's card of a kind and gate.
+// gateCard waits for T-1's card of a gate and gives it back.
 func gateCard(t *testing.T, f *Factory, gate string) *Decision {
 	t.Helper()
 	waitFor(t, "the "+gate+" card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Gate == gate })

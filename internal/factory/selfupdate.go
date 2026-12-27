@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// What a rebuild of rig-roll, the Lead's or auto mode's own (T-125), needs
+// What a rebuild of rig-roll, the Lead's or auto mode's own, needs
 // to know of a team: whether a check or a merge runs or waits to run, and
 // whether the team is quiet.
 

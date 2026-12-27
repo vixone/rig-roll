@@ -8,7 +8,7 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// task_edit's criteria and reason reach the factory (T-300). T-1 is not
+// task_edit's criteria and reason reach the factory. T-1 is not
 // there, so the answer says which of the two it missed.
 func TestCriteriaPassThroughTheTool(t *testing.T) {
 	e := start(t)

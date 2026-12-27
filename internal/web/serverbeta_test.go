@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Server support is beta (T-213): the page says so where servers are.
+// Server support is beta: the page says so where servers are.
 
 func TestTheServerWindowAndAServersHeadingSayBeta(t *testing.T) {
 	src := pageScript(t)

@@ -51,22 +51,26 @@ func (f *Factory) AddNoteWith(member, text, until string) (Note, error) {
 	return f.addNote(member, Note{Text: text, Until: until}, false)
 }
 
-// SearchNotes gives a member's notes that hold every word, newest first.
+// SearchNotes gives a member's notes that hold any of the words, the best
+// fit first and newest first on a tie; without words, all of them, newest
+// first.
 func (f *Factory) SearchNotes(member, words string) []Note {
-	want := strings.Fields(strings.ToLower(words))
-	var out []Note
-	for _, n := range f.Notes(member) {
-		if hasAll(n.ID+" "+n.Text+" "+n.Until, want) {
-			out = append(out, n)
-		}
+	ns := slices.Clone(f.Notes(member))
+	slices.Reverse(ns)
+	if strings.TrimSpace(words) == "" {
+		return ns
 	}
-	slices.Reverse(out)
-	return out
+	return ranked(ns, words, func(n Note) string { return n.ID + " " + n.Text + " " + n.Until },
+		func(n *Note, lacks []string) { n.Lacks = lacks })
 }
 
 // NoteLine is one note as note_list and note_search print it.
 func NoteLine(n Note) string {
-	return n.ID + noteMark(n) + ": " + n.Text
+	lacks := ""
+	if len(n.Lacks) > 0 {
+		lacks = " (lacks: " + strings.Join(n.Lacks, ", ") + ")"
+	}
+	return n.ID + noteMark(n) + lacks + ": " + n.Text
 }
 
 func noteMark(n Note) string {

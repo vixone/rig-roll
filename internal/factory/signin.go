@@ -1,6 +1,6 @@
 package factory
 
-// Pi with no sign-in, or one that has expired or been refused (T-183): its
+// Pi with no sign-in, or one that has expired or been refused: its
 // own error is replaced by plain words with the command that signs in.
 
 import (

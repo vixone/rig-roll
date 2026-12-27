@@ -63,6 +63,8 @@ COPY docker/entrypoint.sh /usr/local/bin/rig-roll-docker
 RUN chmod 755 /usr/local/bin/rig-roll-docker
 
 USER rigroll
+# The home folder is a volume, so the image's programs come first on PATH: an
+# older copy kept there never hides what a new image brings.
 ENV HOME=/home/rigroll \
     RIGROLL_HOME=/home/rigroll/.rig-roll \
     RIGROLL_DOCKER=1 \
@@ -72,8 +74,6 @@ ENV HOME=/home/rigroll \
     NPM_CONFIG_PREFIX=/home/rigroll/.local \
     PIP_BREAK_SYSTEM_PACKAGES=1 \
     PATH=/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/home/rigroll/.cargo/bin:/home/rigroll/.local/bin:/home/rigroll/go/bin
-# The home folder is a volume, so the image's programs come first on PATH: an
-# older copy kept there never hides what a new image brings.
 # The module cache the development way builds with starts filled.
 COPY --chown=rigroll:rigroll go.mod go.sum /tmp/mods/
 RUN cd /tmp/mods && go mod download && rm -rf /tmp/mods
