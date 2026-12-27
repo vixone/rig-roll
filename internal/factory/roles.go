@@ -412,14 +412,6 @@ func (f *Factory) routeCopySkip(r *role, task, skip string) *Member {
 	return nil
 }
 
-// waitMsg is a message waiting for a free copy of its role.
-type waitMsg struct {
-	id, role, task, text, replyTo string
-	skip                          string // the sender's own copy, never given it
-	images                        []image
-	taken                         bool // given to a copy, or by SendNow
-}
-
 // deliver gives a message to the role, about a task or to its own chat,
 // on the copy routeCopySkip picks. While every copy is busy it waits in line
 // for the first one that is free, and wait names it (W-n). The Lead takes
@@ -433,81 +425,15 @@ func (f *Factory) deliver(role, task, text, replyTo string, images []image) (wai
 func (f *Factory) deliverFrom(role, task, text, replyTo string, images []image, skip string) (wait string, err error) {
 	f.mu.Lock()
 	r := f.role(role)
+	f.mu.Unlock()
 	if r == nil {
-		f.mu.Unlock()
 		return "", fmt.Errorf("There is no member %q.", role)
 	}
-	m := f.routeCopySkip(r, task, skip)
-	var given func()
-	if m != nil {
-		given = f.reserve(m)
+	e := &mail{To: role, Task: task, Text: text, ReplyTo: replyTo, Skip: skip}
+	if err := f.keepMail(e, images); err != nil {
+		return "", err
 	}
-	if m != nil && task != "" {
-		m.mu.Lock()
-		m.current = task
-		m.mu.Unlock()
-	}
-	var w *waitMsg
-	if m == nil {
-		// It waits for a free copy, and counts as work waiting for the role.
-		f.msgWait[role]++
-		f.waitSeq++
-		w = &waitMsg{id: fmt.Sprintf("W-%d", f.waitSeq), role: role, task: task, text: text, replyTo: replyTo, images: images, skip: skip}
-		f.waits[w.id] = w
-		f.wakeScale()
-	}
-	f.mu.Unlock()
-	if m != nil {
-		return "", m.sayThen(text, replyTo, images, given)
-	}
-	go f.deliverLater(w)
-	return w.id, nil
-}
-
-// deliverLater waits for a free copy of the role and gives it the message,
-// unless the owner sent it on with SendNow first.
-func (f *Factory) deliverLater(w *waitMsg) {
-	defer func() {
-		f.mu.Lock()
-		w.taken = true
-		delete(f.waits, w.id)
-		if f.msgWait[w.role]--; f.msgWait[w.role] <= 0 {
-			delete(f.msgWait, w.role)
-		}
-		f.mu.Unlock()
-		f.changed()
-	}()
-	for {
-		select {
-		case <-f.closed:
-			return
-		case <-time.After(deliverPoll):
-		}
-		f.mu.Lock()
-		r := f.role(w.role)
-		if r == nil || w.taken {
-			f.mu.Unlock()
-			return
-		}
-		m := f.routeCopySkip(r, w.task, w.skip)
-		var given func()
-		if m != nil {
-			given = f.reserve(m)
-			w.taken = true
-			if w.task != "" {
-				m.mu.Lock()
-				m.current = w.task
-				m.mu.Unlock()
-			}
-		}
-		f.mu.Unlock()
-		if m != nil {
-			if err := m.sayThen(w.text, w.replyTo, w.images, given); err != nil && !isSignIn(err) {
-				f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "A message waiting for a free copy could not be given: " + err.Error()})
-			}
-			return
-		}
-	}
+	return f.dispatch(e, nil, nil)
 }
 
 // SendNow is the owner's "Send to Builder-1 now" on a message that waits
@@ -515,24 +441,39 @@ func (f *Factory) deliverLater(w *waitMsg) {
 // it is not given again when a copy is free.
 func (f *Factory) SendNow(id, copy string) error {
 	f.mu.Lock()
-	w := f.waits[id]
-	if w == nil || w.taken {
+	var e *mail
+	for _, x := range f.box.Mail {
+		if x.ID == id && x.free() && x.Named == "" {
+			e = x
+		}
+	}
+	if e == nil {
 		f.mu.Unlock()
 		return errors.New("That message is no longer waiting: it has been given to a copy already.")
 	}
 	m := f.copyNamed(copy)
-	if m == nil || m.Name != w.role || m.Name == f.def.Foreman {
+	if m == nil || m.Name != e.To || m.Name == f.def.Foreman {
 		f.mu.Unlock()
-		return fmt.Errorf("There is no copy %q of %s.", copy, f.memberName(w.role))
+		return fmt.Errorf("There is no copy %q of %s.", copy, f.memberName(e.To))
 	}
-	w.taken = true
-	delete(f.waits, id)
+	e.Named = m.Copy
+	f.onItsWay(e, m)
 	label := m.copyLabel()
 	f.mu.Unlock()
-	if err := m.sayWith(w.text, w.replyTo, w.images); err != nil {
+	if err := f.giveMail(e, m, func() {}); err != nil {
 		return err
 	}
-	f.emit(Event{Kind: "note", Member: w.role, Copy: m.Copy, Text: "Sent to " + label + " now."})
+	f.mu.Lock()
+	failed, held := e.failed, e.Phase == mailHeld
+	f.mu.Unlock()
+	switch {
+	case held:
+		return fmt.Errorf("It could not be given to %s in %d tries, so it is set aside: %w", label, mailTries, failed)
+	case failed != nil:
+		f.changed()
+		return fmt.Errorf("It could not be given to %s now. It is saved and tried again: %w", label, failed)
+	}
+	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Sent to " + label + " now."})
 	f.changed()
 	return nil
 }
@@ -541,22 +482,13 @@ func (f *Factory) SendNow(id, copy string) error {
 // role, oldest first. Call with f.mu held.
 func (f *Factory) waitsFor(role string) []string {
 	out := []string{}
-	for id, w := range f.waits {
-		if w.role == role && !w.taken {
-			out = append(out, id)
+	for _, e := range f.box.Mail {
+		if e.To == role && e.free() && e.Named == "" {
+			out = append(out, e.ID)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return waitNum(out[i]) < waitNum(out[j]) })
 	return out
 }
-
-func waitNum(id string) int {
-	n, _ := strconv.Atoi(strings.TrimPrefix(id, "W-"))
-	return n
-}
-
-// deliverPoll is how often a message waiting for a free copy looks again.
-var deliverPoll = 250 * time.Millisecond
 
 // busyLine says for whom a message waits: "Builder (2 busy: T-31, T-32)".
 // Call with f.mu held.

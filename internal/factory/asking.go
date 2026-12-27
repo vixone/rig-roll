@@ -117,6 +117,7 @@ func (f *Factory) briefGiven(m *Member, task string) {
 	if task == "" {
 		return
 	}
+	f.mailBriefed(m.Name, task)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it := f.items[task]

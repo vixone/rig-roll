@@ -83,7 +83,13 @@ func (m *Member) readLeft(p *pirun.Proc, settled pirun.Event) {
 	default:
 	}
 	if err != nil {
-		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.Named("What was written to this member as its turn ended may not have been read. Write it again. ") + m.signInRefusal(err).Error()})
+		// A member's messages are saved, and go again unless its session
+		// has them (mail.go). The Lead's are steers of rig-roll's own.
+		again := "Messages its session does not have are sent again. "
+		if m.Name == m.f.def.Foreman {
+			again = "Write it again. "
+		}
+		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.Named("What was written to this member as its turn ended may not have been read. ") + again + m.signInRefusal(err).Error()})
 	}
 	m.onEvent(settled)
 }
