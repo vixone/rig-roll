@@ -118,6 +118,48 @@ async function endableShells(pi: any, ctx: any, ends: ReturnType<typeof ender>) 
 	}
 }
 
+// The names of the tools the session has declared to the model and not taken
+// back: what it loaded stays loaded when it resumes.
+function declared(branch: any[]): Set<string> {
+	const had = new Set<string>();
+	for (const e of branch) {
+		if (e.type !== "message" || e.message.role !== "system") continue;
+		for (const t of e.message.toolsRemoved ?? []) had.delete(t.name);
+		for (const t of e.message.toolsAdded ?? []) had.add(t.name);
+	}
+	return had;
+}
+
+const WEB = ["web_search", "source_check", "fetch_content", "get_search_content"];
+
+// loadLater leaves out of what Pi declares the tools that load when needed,
+// but for those the session loaded before, and answers their names. Pi loads
+// every name of --tools, deferred ones too, so this runs at each start.
+// before is what was loaded before bash was registered again.
+function loadLater(pi: any, ctx: any, later: Set<string>, before: string[]): Set<string> {
+	const all: any[] = pi.getAllTools?.() ?? [];
+	let active: string[] = pi.getActiveTools?.() ?? [];
+	const out = new Set<string>();
+	// Registering bash again made Pi load all of --tools, also the web tools
+	// pi-web-access had left out. web_enable loads them only when all are there.
+	if (before.includes("web_enable") && WEB.every((n) => all.some((t) => t.name === n))) {
+		active = active.filter((n) => !WEB.includes(n) || before.includes(n));
+		WEB.forEach((n) => out.add(n));
+	}
+	// A Pi that does not know "deferred" reports no exposure: it keeps them all
+	// loaded, as does one without tool_search.
+	const deferred: string[] = all.filter((t) => later.has(t.name) && t.exposure === "deferred").map((t) => t.name);
+	if (deferred.length && all.some((t) => t.name === "tool_search")) {
+		const had = declared(ctx.sessionManager.getBranch());
+		active = [...active.filter((n) => !deferred.includes(n)), ...deferred.filter((n) => had.has(n)), "tool_search"];
+		deferred.forEach((n) => out.add(n));
+	} else {
+		active = [...active, ...deferred];
+	}
+	if (deferred.length || out.size) pi.setActiveTools([...new Set(active)]);
+	return out;
+}
+
 // What a description says of the Lead and other members, and what an agent
 // alone in its team reads instead (alone.go; named_test.go reads them all).
 const ALONE: [string, string][] = [
@@ -152,9 +194,13 @@ export default function (pi: any) {
 	// used or not.
 	// An agent alone in its team goes without the tools about others (alone.go).
 	const skip = (process.env.RIGROLL_SKIP || "").split(",");
+	// The tools a Lead rarely uses load when needed (later.go): Pi declares a
+	// "deferred" tool only once its tool_search has loaded it.
+	const later = new Set((LEAD ? process.env.RIGROLL_LATER || "" : "").split(",").filter(Boolean));
 	const registerTool = (tool: any) => {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		if (skip.includes(tool.name)) return;
+		if (later.has(tool.name)) tool = { ...tool, exposure: "deferred" };
 		// item_update goes only when the agent is alone.
 		pi.registerTool(skip.includes("item_update") ? plain(tool) : tool);
 	};
@@ -1214,6 +1260,8 @@ export default function (pi: any) {
 
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async (_event: any, ctx: any) => {
+		const before: string[] = pi.getActiveTools?.() ?? [];
+		let waiting = new Set<string>(); // the tools that load when needed
 		try {
 			await endableShells(pi, ctx, ends);
 		} catch (err: any) {
@@ -1221,9 +1269,15 @@ export default function (pi: any) {
 			console.error(`rig-roll: a running command cannot be ended: ${err?.message ?? err}`);
 		}
 		try {
+			if (LEAD) waiting = loadLater(pi, ctx, later, before);
+		} catch (err: any) {
+			console.error(`rig-roll: every tool stays loaded: ${err?.message ?? err}`);
+		}
+		try {
 			const active = new Set<string>(pi.getActiveTools?.() ?? []);
 			const all = (pi.getAllTools?.() ?? []).map((t: any) => ({
 				active: active.has(String(t.name ?? "")),
+				later: waiting.has(String(t.name ?? "")),
 				name: String(t.name ?? ""),
 				description: String(t.description ?? ""),
 				parameters: t.parameters ? JSON.stringify(t.parameters) : "",
