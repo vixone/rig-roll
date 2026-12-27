@@ -74,7 +74,7 @@ func (f *Factory) offerFolds() {
 				fmt.Sprintf("No: %s stays as it is, and you are not asked again. You can still remove it later with Remove this seat in Settings, Members.", nn),
 			}}
 		f.items[id] = it
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
+		it.tell(d.Question)
 		f.raiseCard(it, d)
 		if f.st.Folds == nil {
 			f.st.Folds = map[string]string{}
@@ -100,7 +100,7 @@ func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), erro
 	if answer != "yes" {
 		f.st.Folds[near] = "no"
 		d.Used = true
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s stays its own member. You are not asked again.", f.memberName(near)), At: now()})
+		it.tell(fmt.Sprintf("%s stays its own member. You are not asked again.", f.memberName(near)))
 		return nil, nil
 	}
 	r := f.role(near)
@@ -131,13 +131,13 @@ func (f *Factory) foldDone(it *Item, d *Decision, err error) error {
 		d.Used = false
 		f.st.Folds[d.From] = "asked"
 		text := fmt.Sprintf("%s could not be made a copy of %s: %s.", nearName, intoName, strings.TrimRight(err.Error(), "."))
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text + " The card stays open; answer it again once that is put right.", At: now()})
+		it.tell(text + " The card stays open; answer it again once that is put right.")
 		f.saveItem(it)
 		f.saveState()
 		return errors.New(text + " The card stays open.")
 	}
 	f.st.Folds[d.From] = "yes"
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s became a second copy of %s.", nearName, intoName), At: now()})
+	it.tell(fmt.Sprintf("%s became a second copy of %s.", nearName, intoName))
 	return nil
 }
 

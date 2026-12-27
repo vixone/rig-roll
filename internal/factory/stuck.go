@@ -58,7 +58,7 @@ func (f *Factory) backInLine(it *Item, how string) error {
 	}
 	if it.Lane == LaneBlocked {
 		it.Summary = f.blockedText(it)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: how + " " + it.Summary, At: now()})
+		it.tell(how + " " + it.Summary)
 		f.saveItem(it)
 		f.saveState()
 		return nil
@@ -68,7 +68,7 @@ func (f *Factory) backInLine(it *Item, how string) error {
 	if r.Step != "restart" {
 		at = where(r)
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: how + " " + it.ID + " is back in the queue and goes on at " + at + ".", At: now()})
+	it.tell(how + " " + it.ID + " is back in the queue and goes on at " + at + ".")
 	f.saveItem(it)
 	f.saveState()
 	return nil
@@ -101,7 +101,7 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 	if !backlog { // from there it goes to Done, which is final
 		kept += " Reopen it to put it back in line."
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept, At: now()})
+	it.tell(said + " " + kept)
 	f.dropWork(it)
 	f.dropLeadTurns(it.ID, true)
 	f.free.Broadcast()

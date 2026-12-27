@@ -270,7 +270,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 		}
 		r.Criteria = marks
 		r.Refused = fmt.Sprintf("Warning: %s wanted to send this back to %s because criterion %d was not met. rig-roll did not: %s.", f.named("the Lead"), back, n, no)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: strings.TrimPrefix(r.Refused, "Warning: "), At: now()})
+		it.tell(strings.TrimPrefix(r.Refused, "Warning: "))
 		return false
 	}
 	r.SentBack++
@@ -282,7 +282,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 	}
 	r.Notes = append(r.Notes, note)
 	r.clearMarks()
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Lead sent it back to %s (%s): criterion %d not met: %s.", f.memberName(to.Worker), to.Name, n, why), At: now()})
+	it.tell(fmt.Sprintf("Lead sent it back to %s (%s): criterion %d not met: %s.", f.memberName(to.Worker), to.Name, n, why))
 	it.Summary = fmt.Sprintf("Sent back to %s: criterion %d was not met.", to.Name, n)
 	f.goTo(it, to.Name)
 	return true

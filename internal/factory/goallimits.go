@@ -244,7 +244,7 @@ func (f *Factory) restTurn(task string, m *Member, msg string) bool {
 	g.RestUntil = until.UTC().Format(time.RFC3339)
 	g.Summary = f.goalStop(g)
 	if !on {
-		g.Blocks = append(g.Blocks, Block{Who: "rig-roll", To: "you", Text: g.Summary, At: now()})
+		g.tell(g.Summary)
 	}
 	g.LimitSaid = true
 	f.saveItem(g)

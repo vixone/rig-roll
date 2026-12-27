@@ -145,7 +145,7 @@ func (f *Factory) routeUp(it *Item, d *Decision) bool {
 		return false
 	}
 	f.sendUp(it, d, p)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.ID + " goes to " + leadOf(p.Name) + ": " + d.Question, At: now()})
+	it.tell(d.ID + " goes to " + leadOf(p.Name) + ": " + d.Question)
 	return true
 }
 
@@ -273,7 +273,7 @@ func (f *Factory) ReleaseUp(card, why string) {
 		return
 	}
 	d.To, d.Up = "", ""
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: why + " So " + d.ID + " waits on you: " + d.Question, At: now()})
+	it.tell(why + " So " + d.ID + " waits on you: " + d.Question)
 	it.Summary = d.Question
 	if s, _ := askWait(it); s != "" {
 		it.Summary = s // a stage waits for it (asking.go)
@@ -411,7 +411,7 @@ func (f *Factory) CloseMirror(card string, s CrewState) {
 	}
 	f.setState(it, "done")
 	it.Summary = said
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
+	it.tell(said)
 	f.saveItem(it)
 	f.pruneLeadQueue()
 	f.saveState()
@@ -455,7 +455,7 @@ func (f *Factory) crewTurnEnded(card string) {
 	}
 	d.To, d.Passed, d.Reason = "", true, f.named("The Lead's turns on it ended with no answer")
 	d.Evidence = append([]string{d.Reason + "."}, d.Evidence...)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Reason + ", so " + d.ID + " waits on you: " + d.Question, At: now()})
+	it.tell(d.Reason + ", so " + d.ID + " waits on you: " + d.Question)
 	it.Summary = d.Question
 	f.saveItem(it)
 }

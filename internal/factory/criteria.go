@@ -147,10 +147,7 @@ func (f *Factory) applyCriteria(it *Item, next []string, reason string) string {
 		r.Criteria = append(r.Criteria, Criterion{Text: t})
 	}
 	f.writeBrief(it, assumptions)
-	say := func(text string) {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
-	}
-	say(fmt.Sprintf("%s changed what counts as done (%s): %s.", f.named("The Lead"), which, strings.TrimRight(reason, ".")))
+	it.tell(fmt.Sprintf("%s changed what counts as done (%s): %s.", f.named("The Lead"), which, strings.TrimRight(reason, ".")))
 	out := fmt.Sprintf("Changed what counts as done for %s (%s). brief.md and every later stage use the new criteria.", it.ID, which)
 
 	if s := it.Split; s != nil && !s.Filed && !s.One {
@@ -161,7 +158,7 @@ func (f *Factory) applyCriteria(it *Item, next []string, reason string) string {
 		if d := lastGate(it, partsGate); d != nil && !d.Used {
 			d.Used, d.Withdrawn, d.By, d.Text = true, true, "rig-roll", "the criteria changed"
 		}
-		say("The criteria changed, so the plan is built as one task.")
+		it.tell("The criteria changed, so the plan is built as one task.")
 		out += " The proposed split is off: it is built as one task."
 	}
 
@@ -259,7 +256,7 @@ func (f *Factory) voidStale(it *Item, stage string, who string, notes []string) 
 	r.noAsk()
 	r.Notes = append(notes, r.Notes...)
 	it.Summary = "What counts as done changed. The review starts again."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("What counts as done changed while %s reviewed, and its verdict does not say it judged the new criteria, so that review does not count. It starts again.", f.memberName(who)), At: now()})
+	it.tell(fmt.Sprintf("What counts as done changed while %s reviewed, and its verdict does not say it judged the new criteria, so that review does not count. It starts again.", f.memberName(who)))
 	f.saveItem(it)
 }
 

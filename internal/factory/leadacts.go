@@ -216,7 +216,7 @@ func (f *Factory) approved(item, card, action, args, question, answer, text, who
 					d.Result = line
 				}
 			}
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
+			it.tell(line)
 			it.Summary = line
 			f.saveItem(it)
 		}

@@ -85,7 +85,7 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	if goal {
 		kept = "Its unfinished pieces stop too; their work stays on their branches. Continue the goal to go on with them."
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept, At: now()})
+	it.tell(said + " " + kept)
 	m := f.cutTurn(it)
 	f.saveItem(it)
 	f.saveState()

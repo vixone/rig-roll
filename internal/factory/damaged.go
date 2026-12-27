@@ -89,7 +89,7 @@ func (f *Factory) offerDamaged() {
 		"These tasks are not in the lists now. Every other task is open as before, and a task's branch and folder are kept.",
 		"To bring one back: stop rig-roll, repair the file or take an older one from .rig-roll/backups/, put it in .rig-roll/items/ and start rig-roll.",
 		"Any answer closes this card. The files stay where they are.")
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
+	it.tell(d.Question)
 	if d.ID == "" {
 		f.items[it.ID] = it
 		f.raiseCard(it, d)

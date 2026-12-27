@@ -1280,7 +1280,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		f.setState(it, "done")
 		d.Used = true
 		it.Summary = d.Result
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Result, At: now()})
+		it.tell(d.Result)
 	case "damaged", "schedule", "crew":
 		f.setState(it, "done") // any answer closes it (damaged.go)
 		d.Used = true
@@ -1349,7 +1349,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			case answer == "no":
 				f.park(it, LaneStopped, "")
 				it.Summary = "Stopped: " + whoName + " said No on " + d.ID + ". Press Continue to go on."
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+				it.tell(it.Summary)
 			case answer == "yes" && d.Resume == "start":
 				f.freshStart(it, "The owner started this task again after its folder or branch was lost.")
 			case answer == "other":
@@ -1364,7 +1364,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			d.Used = true
 			f.park(it, LaneStopped, "")
 			it.Summary = "Stopped at today's spend limit. Press Continue to be asked again."
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Settings, Spend, or press Continue to be asked again.", At: now()})
+			it.tell("Stopped at today's spend limit. Raise the limit in Settings, Spend, or press Continue to be asked again.")
 			break
 		}
 		if d.Kind == "spend" && answer == "yes" {
@@ -1384,7 +1384,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 				next = "Queued behind " + ahead + ". Going back to the team with your answer."
 			}
 			it.Summary = next
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: next, At: now()})
+			it.tell(next)
 		}
 	}
 	f.saveItem(it)

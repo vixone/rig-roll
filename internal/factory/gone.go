@@ -62,7 +62,7 @@ func (f *Factory) tellGone(it *Item) bool {
 	if it.Branch != "" {
 		kept = "branch and hand-overs"
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The stage %s is no longer in the team. The task keeps its %s. When it goes on, %s.", r.Stage, kept, next), At: now()})
+	it.tell(fmt.Sprintf("The stage %s is no longer in the team. The task keeps its %s. When it goes on, %s.", r.Stage, kept, next))
 	return true
 }
 

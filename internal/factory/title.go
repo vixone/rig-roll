@@ -86,7 +86,7 @@ func (f *Factory) renameTask(it *Item, title, who string) {
 	if who != "you" {
 		by = f.named("the Lead")
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Title changed by %s at %s: it was %q.", by, time.Now().Format("15:04"), old), At: at})
+	it.tell(fmt.Sprintf("Title changed by %s at %s: it was %q.", by, time.Now().Format("15:04"), old))
 	for _, wi := range f.items {
 		if wi.Parent == it.ID && wi.Kind == "work" && strings.Contains(wi.Title, old) {
 			wi.Title = strings.Replace(wi.Title, old, title, 1)
@@ -130,7 +130,7 @@ func (f *Factory) titleFromReply(it *Item, reply string) bool {
 			title, err = checkTitle(raw2)
 		}
 		if err != nil {
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s's title for %s was refused twice, so it keeps its title %q. %s", f.named("The Lead"), it.ID, it.Title, f.named(err.Error())), At: now()})
+			it.tell(fmt.Sprintf("%s's title for %s was refused twice, so it keeps its title %q. %s", f.named("The Lead"), it.ID, it.Title, f.named(err.Error())))
 			return true
 		}
 	}

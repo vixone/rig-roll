@@ -395,7 +395,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 				for _, d := range it.Decisions {
 					if d.Answer == "" && !d.Withdrawn && d.To == "lead" && d.Crew == nil {
 						d.To = ""
-						it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode was switched off, so " + d.ID + " now waits on you: " + d.Question, At: now()})
+						it.tell("Auto mode was switched off, so " + d.ID + " now waits on you: " + d.Question)
 						it.Summary = d.Question
 						if s, _ := askWait(it); s != "" {
 							it.Summary = s // a stage waits for it (asking.go)
@@ -435,7 +435,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 					continue
 				}
 				d.Answer, d.Text, d.AnsweredAt, d.Used = "other", "The limit was changed in Settings, Spend.", now(), true
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The spend limit was changed in Settings, Spend, so the run goes on.", At: now()})
+				it.tell("The spend limit was changed in Settings, Spend, so the run goes on.")
 				it.Summary = "Going on under the new spend limit."
 				f.seatCard(it)
 				f.saveItem(it)

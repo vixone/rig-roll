@@ -395,7 +395,7 @@ func (f *Factory) recheckAfterRestart() {
 		}
 		it.Checking, it.Check = true, nil // CheckStopped stays: the page tells the second run apart
 		it.Summary = againWords
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "A restart cut the check on this merge card short. " + againWords, At: now()})
+		it.tell("A restart cut the check on this merge card short. " + againWords)
 		f.saveItem(it)
 		ids = append(ids, id)
 	}

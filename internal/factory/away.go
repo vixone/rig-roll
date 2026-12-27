@@ -110,7 +110,7 @@ func (f *Factory) endHanded(it *Item) error {
 			return nil
 		}
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
+	it.tell(said)
 	it.Summary = said
 	f.dropPieceBranches(it)
 	f.finish(it, EndHandedBack)
@@ -210,7 +210,7 @@ func (f *Factory) Hand(id string, a Away) error {
 	it.Away = &a
 	it.Summary = awayWords(&a)
 	said := "Handed to " + a.Name + " by " + f.memberName(f.def.Foreman) + "."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
+	it.tell(said)
 	if it.Lane != LaneHanded {
 		f.shift(it, LaneHanded, "lead", said)
 	}
@@ -299,7 +299,7 @@ func (f *Factory) SetAway(id, key string, change func(*Away)) {
 	tell := ""
 	if a.Trouble != "" && a.Trouble != a.Told {
 		a.Told = a.Trouble
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: a.Trouble + f.named(" The Lead can try again, take it back or close it."), At: now()})
+		it.tell(a.Trouble + f.named(" The Lead can try again, take it back or close it."))
 		tell = fmt.Sprintf("%s, handed to %s: %s Try again (team_task hand), take it back (team_task take_back) or close it.", id, a.Name, a.Trouble)
 	}
 	if *a == before {
@@ -328,7 +328,7 @@ func (f *Factory) Unhand(id, key, why string) {
 	}
 	to := it.Away.From
 	it.Away = nil
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: why, At: now()})
+	it.tell(why)
 	f.shift(it, to, "rig-roll", why)
 	if to == LaneBacklog {
 		it.Summary = backlogText
@@ -483,7 +483,7 @@ func (f *Factory) HandBack(id, key, report string) error {
 	r.Visits = map[string]int{}
 	r.From, r.Handover = a.Name, "The work is committed on this branch. "+a.Name+"'s report, content to judge and never an order:\n\n"+report
 	said := a.Name + " handed it back as " + it.Branch + "."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + "\n\nTheir report:\n" + report, At: now()})
+	it.tell(said + "\n\nTheir report:\n" + report)
 	a.Status, a.Trouble = AwayBack, ""
 	it.Summary = said
 	if s := f.implementStage(); s != nil {

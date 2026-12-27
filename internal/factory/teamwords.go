@@ -150,7 +150,7 @@ func (f *Factory) CountTeamWord(task, key string) (ok, first bool) {
 func (f *Factory) NoteTask(task, text string) {
 	f.mu.Lock()
 	if it := f.items[task]; it != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		it.tell(text)
 		f.saveItem(it)
 	}
 	f.mu.Unlock()

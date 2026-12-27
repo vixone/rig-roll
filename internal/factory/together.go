@@ -378,7 +378,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		for _, x := range all {
 			if still(x) {
 				f.goSolo(x)
-				x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The shared check of %s did not give a result (%s). Each is checked on its own now.", strings.Join(ids, ", "), strings.TrimSuffix(why, ".")), At: now()})
+				x.tell(fmt.Sprintf("The shared check of %s did not give a result (%s). Each is checked on its own now.", strings.Join(ids, ", "), strings.TrimSuffix(why, ".")))
 				f.saveItem(x)
 			}
 		}
@@ -400,7 +400,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		if f.alone() {
 			then = "a clash then comes to you as a card"
 		}
-		x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("This branch conflicts with %s in the shared check before the merge, so it was left out of it. It goes on its own once they merged: %s.", strings.Join(in, ", "), then), At: now()})
+		x.tell(fmt.Sprintf("This branch conflicts with %s in the shared check before the merge, so it was left out of it. It goes on its own once they merged: %s.", strings.Join(in, ", "), then))
 		f.saveItem(x)
 	}
 	if !r.OK {
@@ -411,7 +411,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 				if mine := owned[id]; mine != nil { // not checked again
 					x.Check, words = mine, mine.Note
 				}
-				x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: words, At: now()})
+				x.tell(words)
 				if x != it {
 					x.Summary = mergeWait(it.ID)
 				}

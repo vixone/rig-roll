@@ -86,7 +86,7 @@ func (f *Factory) askBranches(due []CardBranch) {
 	id := f.nextID("C")
 	f.saveState() // so that a crash now does not give the id out twice
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: "Branches that were never merged", State: "open", Created: now()}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
+	it.tell(d.Question)
 	f.items[id] = it
 	f.raiseCard(it, d)
 }

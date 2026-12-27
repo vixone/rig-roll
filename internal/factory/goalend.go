@@ -130,7 +130,7 @@ func (f *Factory) goalSync(it *Item) (bool, error) {
 func (f *Factory) goalFailed(it *Item, p goalProblem) (bool, error) {
 	g := it.Goal
 	what := p.words(it.Run.Base)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: what, At: now()})
+	it.tell(what)
 	g.Clashed = p.clash
 	it.Report = "" // an earlier report is not of this branch
 	if len(it.Run.Changes) == 0 {
@@ -245,7 +245,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	it.Report, it.Summary = reply, firstLine(reply)
 	if d := droppedLine(it); d != "" {
 		it.Report += "\n\n" + d
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d, At: now()})
+		it.tell(d)
 	}
 	if len(found) > 0 {
 		f.goalCard(it, fmt.Sprintf("%s: after two rounds of fixes there is more to fix. %s", it.ID, goOn), "Still to fix: "+strings.Join(found, "; ")+".")
@@ -306,7 +306,7 @@ func (f *Factory) goalAnswer(it *Item) (done, more bool) {
 	case "no":
 		f.park(it, LaneStopped, EndStopped)
 		it.Summary = "You said No, so the goal stopped. Its branch " + it.Branch + " is kept."
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+		it.tell(it.Summary)
 	default:
 		f.addFix(it, "The owner said: "+d.Text, nil, true)
 		f.saveItem(it)
@@ -392,7 +392,7 @@ func (f *Factory) freshBase(it *Item, d *Decision) bool {
 	}
 	why := it.Run.Base + " moved, and it does not merge and check cleanly"
 	d.Withdrawn, d.By, d.Text = true, "rig-roll", why
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged: " + why + ". The goal's end starts again.", At: now()})
+	it.tell("Not merged: " + why + ". The goal's end starts again.")
 	f.advance(it, "goalsync", "")
 	return false
 }

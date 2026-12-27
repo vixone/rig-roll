@@ -141,7 +141,7 @@ func (f *Factory) landPiece(it, goal *Item, there bool) (bool, error) {
 // pieceOn ends a piece whose work is on its goal's branch. Call with f.mu
 // held.
 func (f *Factory) pieceOn(it, goal *Item) {
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Put %s onto %s, the branch of %s.", it.Branch, goal.Branch, goal.ID), At: now()})
+	it.tell(fmt.Sprintf("Put %s onto %s, the branch of %s.", it.Branch, goal.Branch, goal.ID))
 	it.Summary = "On the branch of its goal " + goal.ID + "."
 	f.finish(it, EndOnGoal)
 	f.dropWork(it)
@@ -161,7 +161,7 @@ func (f *Factory) pieceClash(it *Item, onto string, files []string) bool {
 	}
 	f.park(it, LaneStopped, "")
 	it.Summary = "Stopped: it still clashes with " + onto + " and rig-roll cannot send it back again."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+	it.tell(it.Summary)
 	f.saveItem(it)
 	return false
 }
@@ -184,7 +184,7 @@ func (f *Factory) pieceFailed(it *Item, check *CheckResult) bool {
 		f.park(it, LaneStopped, "")
 		it.Summary = "Stopped: rig-roll's check failed twice. Press Continue to have it tried again."
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+	it.tell(it.Summary)
 	f.saveItem(it)
 	return again
 }

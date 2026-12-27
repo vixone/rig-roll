@@ -398,7 +398,7 @@ func parseLook(reply string) (do string, after time.Duration, words string) {
 // next look. Call with f.mu held.
 func (f *Factory) noteLook(it *Item, line string) {
 	f.keepLook(it, line)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
+	it.tell(line)
 	f.saveItem(it)
 	f.saveState()
 }

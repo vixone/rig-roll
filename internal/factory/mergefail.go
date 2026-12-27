@@ -43,7 +43,7 @@ func (f *Factory) failedCard(it *Item, said string) *Decision {
 // queues its card turn (cardturn.go). Call with f.mu held.
 func (f *Factory) mergeFailed(it *Item, err error) {
 	said := strings.TrimSpace(err.Error())
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The merge did not happen and nothing was changed. " + said, At: now()})
+	it.tell("The merge did not happen and nothing was changed. " + said)
 	f.raise(it, f.failedCard(it, said))
 }
 
@@ -58,6 +58,6 @@ func (f *Factory) failedOther(it *Item, d *Decision) bool {
 	r := it.Run
 	r.Notes = append(r.Notes, "Git refused to merge the branch ("+firstLine(d.Evidence[0])+"), and the answer on the merge card was:\n"+d.Text)
 	f.advance(it, "work", s.Name)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Sent back to " + f.heldName(it, s) + " after the merge failed.", At: now()})
+	it.tell("Sent back to " + f.heldName(it, s) + " after the merge failed.")
 	return true
 }

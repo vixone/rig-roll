@@ -416,7 +416,7 @@ func (f *Factory) scheduleCard(s *Schedule) {
 		}
 	}
 	d.Evidence = append(d.Evidence, "The task: "+ClipRunes(s.Text, 200), "Yes switches it on again. No leaves it off; you can switch it on in Settings, Schedules.")
-	it.Blocks = []Block{{Who: "rig-roll", To: "you", Text: d.Question, At: now()}}
+	it.tell(d.Question)
 	f.items[id] = it
 	f.raiseCard(it, d)
 }

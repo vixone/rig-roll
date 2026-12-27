@@ -582,7 +582,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			f.saveState()
 		}
 		it.Summary = fmt.Sprintf("%s did not answer. Trying again (%d of %d).", name, try+1, tries)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s did not answer (%s). Trying again (%d of %d).", name, why, try+1, tries), At: now()})
+		it.tell(fmt.Sprintf("%s did not answer (%s). Trying again (%d of %d).", name, why, try+1, tries))
 		f.saveItem(it)
 		f.mu.Unlock()
 		f.changed()
@@ -711,7 +711,7 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Declined = false
 		f.dropSplit(it) // parts.go
 		if r.Step == "start" && !f.leadLike() {
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This team has no Lead, so no criteria were set.", At: now()})
+			it.tell("This team has no Lead, so no criteria were set.")
 		}
 		if r.Step == "start" && f.def.Report {
 			f.setBrief(it, "") // the Lead's "- Always:" lines, no turn (report.go)
@@ -733,7 +733,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if len(first) == 1 && first[0].When == "" {
 			f.advance(it, "work", first[0].Stage)
 			first := f.memberName(f.stageOf(r.Stage).Worker)
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Started %s. %s goes first (%s).%s", it.ID, first, r.Stage, branchLine(it, f)), At: now()})
+			it.tell(fmt.Sprintf("Started %s. %s goes first (%s).%s", it.ID, first, r.Stage, branchLine(it, f)))
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
@@ -993,7 +993,7 @@ func (f *Factory) step(id string) (bool, error) {
 			r.noAsk()
 			f.park(it, LaneStopped, "")
 			it.Summary = fmt.Sprintf("Stopped at %s. Press Continue to go on.", stage.Name)
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Stopped at %s. Press Continue to go on, or send a message about %s.", stage.Name, it.ID), At: now()})
+			it.tell(fmt.Sprintf("Stopped at %s. Press Continue to go on, or send a message about %s.", stage.Name, it.ID))
 			wi.Summary = "Stopped."
 			f.saveItem(wi)
 			f.saveItem(it)
@@ -1024,7 +1024,7 @@ func (f *Factory) step(id string) (bool, error) {
 				text = err.Error() + " Then press Continue."
 			}
 			it.Summary = text
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+			it.tell(text)
 			wi.Summary = "Stopped."
 			f.saveItem(wi)
 			f.saveItem(it)
@@ -1064,8 +1064,8 @@ func (f *Factory) step(id string) (bool, error) {
 			wi.Summary = firstLine(reply)
 			f.setState(wi, "done")
 			wi.Blocks = append(wi.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
-			it.Blocks = append(it.Blocks, Block{Who: who, To: lead, Text: reply, At: now()},
-				Block{Who: "rig-roll", To: "you", Text: shotMissing + " " + stage.Name + " goes back to " + f.memberName(who) + " once.", At: now()})
+			it.Blocks = append(it.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
+			it.tell(shotMissing + " " + stage.Name + " goes back to " + f.memberName(who) + " once.")
 			f.saveItem(wi)
 			f.saveItem(it)
 			return true, nil
@@ -1172,7 +1172,7 @@ func (f *Factory) step(id string) (bool, error) {
 			// Auto mode: no question is written; the Lead decides.
 			r.Answers = append(r.Answers, fmt.Sprintf("%s: auto mode: %s decides this and states its assumption", g.Name, f.named("the Lead")))
 			r.Gate++
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode skipped the question at " + g.Name + f.named(". The Lead decides it and states its assumption."), At: now()})
+			it.tell("Auto mode skipped the question at " + g.Name + f.named(". The Lead decides it and states its assumption."))
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
@@ -1248,7 +1248,7 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Route = route
 		if route == "small" {
 			f.advance(it, "work", st.Name)
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Started %s. The Lead judged it small, so it goes straight to %s (%s), then rig-roll's check and the merge card.%s", it.ID, f.memberName(st.Worker), st.Name, branchLine(it, f)), At: now()})
+			it.tell(fmt.Sprintf("Started %s. The Lead judged it small, so it goes straight to %s (%s), then rig-roll's check and the merge card.%s", it.ID, f.memberName(st.Worker), st.Name, branchLine(it, f)))
 		} else {
 			f.advance(it, "restart", r.Stage) // the normal start, without asking again
 			r.Visits = map[string]int{}
@@ -1306,7 +1306,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if next, said := f.verdictRoute(it, from, edges); next != "" {
 			// Nothing to choose: the Reviewer's verdict names the one way.
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Routed to %s: the Reviewer's verdict is %s.", next, said), At: now()})
+			it.tell(fmt.Sprintf("Routed to %s: the Reviewer's verdict is %s.", next, said))
 			f.goTo(it, next)
 			f.saveItem(it)
 			f.mu.Unlock()
@@ -1345,7 +1345,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if from == "start" && next != "end" {
 			text = fmt.Sprintf("Started %s. %s chose to begin with %s (%s).%s", it.ID, f.named("The Lead"), next, f.memberName(f.stageOf(next).Worker), branchLine(it, f))
 		}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		it.tell(text)
 		f.goTo(it, next)
 		f.saveItem(it)
 		return true, nil
@@ -1406,7 +1406,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if text != "" {
 			// Nothing to judge: rig-roll writes the report itself.
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+			it.tell(text)
 			it.Report, _, _ = strings.Cut(text, "\n\n") // the rest points to the page
 			it.Summary = sum
 			f.advance(it, "merge", r.Stage)
@@ -1438,7 +1438,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if len(r.Changes) != changes {
 			// It judged criteria that no longer count: the step runs again.
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: f.named("What counts as done changed while the Lead judged, so it judges again."), At: now()})
+			it.tell(f.named("What counts as done changed while the Lead judged, so it judges again."))
 			f.saveItem(it)
 			return true, nil
 		}
@@ -1492,7 +1492,7 @@ func (f *Factory) step(id string) (bool, error) {
 				if why := f.sharedGone(it); why != "" {
 					// The Yes was for a check that no longer holds: a new
 					// card with this task's own check (together.go).
-					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: why, At: now()})
+					it.tell(why)
 					f.goSolo(it)
 					f.saveItem(it)
 					f.mu.Unlock()
@@ -1528,7 +1528,7 @@ func (f *Factory) step(id string) (bool, error) {
 					f.mu.Unlock()
 					return false, nil
 				}
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. %s", it.Branch, r.Base, f.sentWords(into)), At: now()})
+				it.tell(fmt.Sprintf("Merged %s into %s in your checkout. %s", it.Branch, r.Base, f.sentWords(into)))
 				it.Summary = "Merged into " + r.Base + "."
 				r.Skipped = nil
 				it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
@@ -1539,7 +1539,7 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				return false, nil
 			case "no":
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
+				it.tell("Not merged. The branch " + it.Branch + " is kept.")
 				it.Summary = notMerged
 				f.finish(it, EndNotMerged)
 				f.dropWork(it)
@@ -1645,7 +1645,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if n == 0 {
 			if !f.junkEnd(it) {
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})
+				it.tell(noCommits)
 				f.finish(it, EndNothingBuilt)
 				f.dropWork(it)
 			}
@@ -1861,7 +1861,7 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 	if d.Kind == "talk" {
 		it.Talk = 0
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode answered for you: " + d.Question + " → Yes", At: now()})
+	it.tell("Auto mode answered for you: " + d.Question + " → Yes")
 	f.derive(it)
 	it.Summary = "Auto mode answered: " + d.Question
 	return true

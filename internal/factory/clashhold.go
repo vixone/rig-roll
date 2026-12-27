@@ -268,7 +268,7 @@ func (f *Factory) newerBase(it *Item, impl *ofs.Stage) bool {
 		return false
 	}
 	note := func(text string, a ...any) {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf(text, a...), At: now()})
+		it.tell(fmt.Sprintf(text, a...))
 	}
 	before, err := worktree.Head(work, "HEAD")
 	if err != nil {

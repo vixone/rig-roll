@@ -858,7 +858,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	if h != nil {
 		said += fmt.Sprintf(" %s's stage %s was stopped; its work so far stays on the branch.", f.workerLabel(h), it.Run.Stage)
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
+	it.tell(said)
 	f.saveItem(it)
 	if !o.quiet {
 		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: said + " (" + id + ")"})
@@ -956,7 +956,7 @@ func (f *Factory) leaveLane(it *Item, from, to, who, stage string) []*Member {
 			worktree.AbortMerge(f.workOf(it))
 		}
 		r.dropConflict()
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The half-made merge of " + c.Target + " in the task's worktree was undone, since the task was moved by hand.", At: now()})
+		it.tell("The half-made merge of " + c.Target + " in the task's worktree was undone, since the task was moved by hand.")
 	}
 	f.free.Broadcast()
 	return stop
@@ -1125,7 +1125,7 @@ func (f *Factory) toOwner(it *Item, question string, ev []string, resume, why st
 		f.shift(it, LaneOwner, "rig-roll", why)
 	}
 	f.handCard(it, "lane", question, ev, resume)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: question, At: now()})
+	it.tell(question)
 	f.saveItem(it)
 	f.saveState()
 }

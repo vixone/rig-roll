@@ -195,7 +195,7 @@ func (f *Factory) sentWords(base string) string {
 func (f *Factory) sendNote(id, text string) *Item {
 	it := f.items[id]
 	if it != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		it.tell(text)
 		f.saveItem(it)
 	}
 	return it
@@ -349,7 +349,7 @@ func (f *Factory) dropSendCard(why string) {
 	d.Withdrawn, d.Used, d.By, d.Text, d.To = true, true, "rig-roll", why, ""
 	f.setState(it, "done")
 	it.Summary = "Closed: " + why + "."
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+	it.tell(it.Summary)
 	f.saveItem(it)
 	f.changed()
 }
@@ -385,7 +385,7 @@ func (f *Factory) askSend(kind string, s Send, said string) {
 	id := f.nextID("C")
 	f.saveState() // so that a crash now does not give the id out twice
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: "Sending to the git address", State: "open", Created: now()}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
+	it.tell(d.Question)
 	f.items[id] = it
 	f.raiseCard(it, d)
 }

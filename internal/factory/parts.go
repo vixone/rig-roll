@@ -333,12 +333,9 @@ func readSplit(reply string, parts []Part, criteria int) (yes bool, why string) 
 // partsStep asks the Lead whether to split the plan, and keeps the answer.
 // Call with f.mu held; it unlocks.
 func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
-	say := func(text string) {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
-	}
 	if bad != "" {
 		it.Split = &Split{One: true}
-		say("The parts at the end of the plan cannot be built side by side, so it is built as one task. " + bad)
+		it.tell("The parts at the end of the plan cannot be built side by side, so it is built as one task. " + bad)
 		f.saveItem(it)
 		f.mu.Unlock()
 		return true, nil
@@ -384,10 +381,10 @@ func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
 	switch {
 	case why != "":
 		it.Split = &Split{One: true}
-		say("The Lead's answer on the split could not be used (" + why + "), so the plan is built as one task.")
+		it.tell("The Lead's answer on the split could not be used (" + why + "), so the plan is built as one task.")
 	case !yes:
 		it.Split = &Split{One: true}
-		say("The Lead kept the plan as one task.")
+		it.tell("The Lead kept the plan as one task.")
 	default:
 		keep := slices.IndexFunc(parts, func(p Part) bool { return len(p.Needs) == 0 })
 		parts[keep].Task = it.ID
@@ -528,7 +525,7 @@ func (f *Factory) fileParts(it *Item) {
 		f.setNeeds(x, needs, "lead")
 		f.saveItem(x)
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Split into %s. This task keeps part %s, %s, and its criteria now cover that part only.", strings.Join(said, " and "), keep.Key, keep.Title)})
+	it.tell(fmt.Sprintf("Split into %s. This task keeps part %s, %s, and its criteria now cover that part only.", strings.Join(said, " and "), keep.Key, keep.Title))
 	f.saveItem(it)
 	f.saveState()
 	f.wakeEngine()
@@ -547,7 +544,7 @@ func (f *Factory) startPart(it *Item) bool {
 	r.Handover, r.From, r.Answers = from.Plan, from.From, slices.Clone(from.Answers)
 	f.keepHandover(it, from.Stage, from.From, from.Plan)
 	f.advance(it, "work", st.Name)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s, part %s of the plan of %s. %s builds it (%s).%s", it.ID, from.Key, from.Task, f.memberName(st.Worker), st.Name, branchLine(it, f))})
+	it.tell(fmt.Sprintf("Started %s, part %s of the plan of %s. %s builds it (%s).%s", it.ID, from.Key, from.Task, f.memberName(st.Worker), st.Name, branchLine(it, f)))
 	f.saveItem(it)
 	return true
 }

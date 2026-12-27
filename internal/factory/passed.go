@@ -163,7 +163,7 @@ func (f *Factory) passOut(it *Item, done *Done) {
 		}
 	}
 	if err != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This work could not be kept for the linked team: " + err.Error(), At: now()})
+		it.tell("This work could not be kept for the linked team: " + err.Error())
 		f.saveItem(it)
 	}
 }
@@ -520,8 +520,8 @@ func (f *Factory) RaisePassedCard(title, question, holds string, evidence []stri
 	id := f.nextID("C")
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: title, State: "open", Created: now()}
 	f.items[id] = it
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: question, At: now()},
-		Block{Who: "rig-roll", To: "you", Text: holds, At: now()})
+	it.tell(question)
+	it.tell(holds)
 	h.Owner = true
 	f.raiseCard(it, &Decision{Kind: "link", Question: question, Evidence: evidence, Handover: &h})
 	f.remember("card "+h.Key, id)

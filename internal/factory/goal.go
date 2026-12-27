@@ -206,7 +206,7 @@ func (f *Factory) GoalSplit(member, task string, pieces []Piece, said ...PlanSai
 	}
 	it.Goal = g
 	// In the chat too: a plan can start without a card.
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
+	it.tell(line)
 	f.saveItem(it)
 	next := "rig-roll asks about the plan when you end your turn."
 	if f.st.Config.Auto && !handedIn(it) {
@@ -406,7 +406,7 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 			it.Goal = nil
 			f.park(it, LaneStopped, EndStopped)
 			it.Summary = "You said No to the plan, so nothing was started. Press Reopen and the Lead plans again."
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+			it.tell(it.Summary)
 			f.saveItem(it)
 			f.saveState()
 			f.mu.Unlock()
@@ -552,7 +552,7 @@ func (f *Factory) release(it *Item) {
 	if it.Goal.Cap == 0 {
 		capped = "it has no spending cap"
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; %s.", pieceCount(len(fresh)), it.ID, strings.Join(fresh, ", "), it.Goal.Workers, capped)})
+	it.tell(fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; %s.", pieceCount(len(fresh)), it.ID, strings.Join(fresh, ", "), it.Goal.Workers, capped))
 	f.saveItem(it)
 	f.saveState()
 	f.wakeEngine()
@@ -587,7 +587,7 @@ func (f *Factory) startPiece(it *Item) bool {
 		}
 	}
 	f.advance(it, "work", st.Name)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s, a piece of %s. %s builds it (%s).%s", it.ID, goal.ID, f.memberName(st.Worker), st.Name, branchLine(it, f))})
+	it.tell(fmt.Sprintf("Started %s, a piece of %s. %s builds it (%s).%s", it.ID, goal.ID, f.memberName(st.Worker), st.Name, branchLine(it, f)))
 	f.saveItem(it)
 	return true
 }
@@ -698,7 +698,7 @@ func (f *Factory) goalStep(it *Item) {
 	}
 	if f.git && it.Branch != "" {
 		it.Summary = fmt.Sprintf("All %s are on %s.", pieceCount(len(it.Needs)), it.Branch)
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+		it.tell(it.Summary)
 		f.startGoalEnd(it)
 		f.saveItem(it)
 		f.saveState()
@@ -717,7 +717,7 @@ func (f *Factory) goalStep(it *Item) {
 	if d := droppedLine(it); d != "" {
 		lines = append(lines, d)
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: done + ":\n" + strings.Join(lines, "\n"), At: now()})
+	it.tell(done + ":\n" + strings.Join(lines, "\n"))
 	it.Summary = done + "."
 	f.endGoal(it)
 	f.saveItem(it)

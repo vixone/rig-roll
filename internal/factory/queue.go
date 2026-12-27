@@ -88,7 +88,7 @@ func (f *Factory) moveTask(who, id, where, ref string) (string, error) {
 	}
 	f.placeAt(it, others, at)
 	f.tidyStarting()
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: who + " moved this " + place + ".", At: now()})
+	it.tell(who + " moved this " + place + ".")
 	f.saveItem(it)
 	f.saveState()
 	list := f.queueList()
