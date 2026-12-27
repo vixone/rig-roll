@@ -40,13 +40,12 @@ func gets(t *testing.T, got chan func(), who string) func() {
 
 func asks(rank int, short bool) chan func() {
 	got := make(chan func(), 1)
-	go func() { got <- lineUp(rank, short) }()
+	go func() { got <- lineUp(rank, short, nil) }()
 	return got
 }
 
 // A check keeps every place busy and more of its copies wait: a run that
-// names a few tests gets a place all the same, and one of a whole package
-// stays out.
+// names a few tests gets a place all the same, and a longer one stays out.
 func TestAShortRunGetsAPlaceWhileACheckKeepsThemAllBusy(t *testing.T) {
 	dir := ownPlaces(t, 2)
 	done := make(chan struct{})
@@ -85,8 +84,8 @@ func TestACopyWithoutATurnGoesFirst(t *testing.T) {
 	inTurn(t, []int{rankTurned, rankTurned, rankMember}, []int{2, 0, 1})
 }
 
-// While a check's copy waits, holding the gate, a member's run of a whole
-// package takes no free place.
+// While a check's copy waits, holding the gate, a member's longer run
+// takes no free place.
 func TestOnlyAShortRunPassesTheGate(t *testing.T) {
 	dir := ownPlaces(t, 2)
 	gate, err := os.OpenFile(filepath.Join(dir, "first"), os.O_CREATE|os.O_RDWR, 0o600)
