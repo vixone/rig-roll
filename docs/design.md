@@ -761,7 +761,9 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
   select, confirm, input, editor) is cancelled at once.
 - If a member's Pi exits unexpectedly: the member shows "Ended", the last
   lines of its stderr log are shown, and the next message starts it again
-  with the same session.
+  with the same session. Where the member may run more than one copy, the
+  line says instead to write to the member, which reaches this copy or
+  another: an extra copy is dropped and not started again.
 
 `pirun` must read stdout continuously, split records only on LF, and give
 every command a unique `id` so responses can be matched (Pi answers out of
@@ -1035,13 +1037,18 @@ mission-vuhq.40.
    busy Lead go to a second one (below, T-272). What a member knows across
    tasks comes from the notes it reads (8.1) and the project's own files,
    not from a transcript.
-2. **Handover at a token limit.** Each member has its own limit, *Fresh start
-   at*, default 175,000 tokens (the owner's `auto-handover.json`), set in
-   Settings, Members, or by the Lead with `team_seat` set; 0 turns it off. All
-   its copies share it, and a change counts from the next time it is
-   compared. It is kept in the member's saved state (`handoverTokens`); a team
-   from before had one number, which each member takes over once, when the
-   team opens. Before rig-roll gives a member its next request, it checks the
+2. **Handover at a token limit.** Each member has its own limit, *When full*:
+   a number of tokens, default 175,000 (the owner's `auto-handover.json`), and
+   what comes there, a **fresh start** (the default) or **compaction**. Both
+   are set in Settings, Members, or by the Lead with `team_seat` set
+   (`handoverTokens`, `whenFull`: `fresh` or `compact`), and `team_read` shows
+   them; 0 means never. All its copies share them. They are kept in the
+   member's saved state (`whenFull` is left out for a fresh start, so a member
+   saved before keeps its number as one); a team from before had one number,
+   which each member takes over once, when the team opens. A fresh start's
+   number counts from the next time it is compared; how compaction works is at
+   the end of this point. Before rig-roll gives a member set to a fresh start
+   its next request, it checks the
    session's `contextUsage.tokens` from `get_session_stats`. At or over the
    limit, the member is asked for a handover note (under 400 words, files
    named not pasted), then Pi is started again with the session id
@@ -1063,10 +1070,10 @@ mission-vuhq.40.
    fresh session with no note: its request brings the brief and the
    earlier hand-overs, and the folder holds the work. Pi's own auto-compaction stays
    on as the safety net; for a model whose window is at or below the limit,
-   compaction is what applies, and Settings, Members says so beside the
-   number.
+   compaction is what applies, and Settings, Members says so under the
+   member.
    *In the middle of a turn (T-284, `midstage.go`).* The size is read from
-   every answer of the model. A turn that reaches the limit, of any member,
+   every answer of the model. A turn that reaches its fresh start, of any member,
    the Lead too, in a stage or in the owner's own chat, is asked by a steer
    to write its note after the step under way. The work then goes on in a
    fresh session: the note is in its prompt and the request is sent again.
@@ -1076,6 +1083,22 @@ mission-vuhq.40.
    owner's auto-handover extension, gives the new session a random id, which
    rig-roll could not find again after a restart. Starting Pi with an id
    rig-roll chooses keeps sessions resumable.
+   *Compaction (T-421, `compactat.go`).* A member set to it gets no fresh start
+   of its own, before a request, in the middle of one or in idle time: Pi
+   compacts the chat inside the turn and the member goes on in the same
+   session, with nothing sent again. Pi compacts above the model's window less
+   `reserveTokens`, and reads that only from settings every member shares, per
+   exact model. So each member's Pi gets the number as `RIGROLL_COMPACT_AT` (0
+   when not compacting), and `rigroll-tools.ts` wraps the Pi SDK's
+   `SettingsManager.getCompactionReserveTokens` to answer the window less the
+   number. It follows every model, a fallback too, touches no other member or
+   team and writes no file. A change restarts the member's Pi once it is idle,
+   and the next turn goes on in the same session. When the number is above the
+   window less Pi's own reserve (16,384 tokens unless set), that reserve
+   stays, Pi compacts there, earlier, and Settings, Members says so. The
+   smallest number taken is 50,000: much below it, Pi could compact after
+   nearly every call. Pi has no setting for this, so the wrapper is checked at
+   every Pi update; a Pi that never reads it makes an error line on the member.
 3. **No help from extensions** (decision `.41`). Context handling is done by
    rig-roll itself over RPC. Members run with rig-roll's own agent directory
    (4.8), so the owner's billion-context and auto-handover extensions are not
@@ -1084,8 +1107,9 @@ mission-vuhq.40.
    session with a random id.
 4. **On the page.** The row above a member's chat shows the context of the
    copy it names, in figures ("12k of 1M") beside a bar with a mark where the
-   fresh start comes, in the warm colour from 80% of the limit and red at the
-   limit (6.3). With *All* copies picked, or none running, it shows none.
+   chat is full, and the words say which comes there ("fresh at 175k",
+   "compacts at 367k"). The bar is in the warm colour from 80% of that point and
+   red at it (6.3). With *All* copies picked, or none running, it shows none.
    The row's More menu holds **Compact** (RPC `compact`) and **Fresh
    start** (handover note, then a new session as in point 2). On an idle
    member they act at once. On a working one the request is kept with the
@@ -1798,8 +1822,9 @@ under an open task.
   to the team through the Lead's chat and answers cards with their buttons
   (T-134, replacing T-74's box under an open task, E-67; the second time
   after E-14).
-- The Board's task panel is not that read view: it is the live chat of the
-  copy on the task (T-112, E-89), with that chat's own message box.
+- The Board's task panel is not that read view: it has a message box on every
+  card, and shows the live chat of the copy on the task while one works on it
+  (T-112, E-89, T-414; 6.3).
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
@@ -1821,10 +1846,15 @@ under an open task.
   and in the Lead's chat `C` puts the cursor in the box. A member's chat is
   opened by what names it: its ring or row, its name, the keys 1 to 9, *Full
   screen* in the Board's panel, the address.
-- `POST /say` with `about` (no longer sent by the page's boxes) still puts
-  the words in that task for the member named, with the item's id and title
-  in front, and records them in the task's blocks. If the task's run was
-  stopped, the message continues it; a done task stays done.
+- `POST /say` with `about` puts the words in that task for the member named,
+  with the item's id and title in front, and records them in the task's
+  blocks. If the task's run was stopped, the message continues it; a done
+  task stays done. With `only: true`, which the Board panel's box sends to the
+  Lead for a task nobody works on, the words move nothing: a Backlog, blocked,
+  stopped or done task stays in its lane and nothing starts on it. The Lead's
+  answer is recorded in the task and, in any lane, is not taken for the report
+  of the work, also when it comes after the report; nor is a file the Lead
+  shows with it (`internal/factory/wordsonly.go`).
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
 - A message about a task for a seat goes to the copy on that task; while
@@ -1969,7 +1999,7 @@ under an open task.
 | `PUT /api/chat/reports` | `{which}`: phone, all or none, whose ends are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
 | `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
-| `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, handoverTokens, sections, toolsOff}` |
+| `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, handoverTokens, whenFull, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
 | `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
 | `DELETE /api/f/{id}/members/{m}/skills/{name}` | Take an added skill from a member |
@@ -2026,8 +2056,8 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 says what is where and how it behaves. The page is made for a computer's
 screen; phone widths get no design (the phone talks through Telegram, 8.11).
 
-**The size.** The page is drawn at 125% of the measures in `DESIGN.md`, so it
-reads from a distance (`--scale`). The browser's own zoom comes on top.
+**The size.** The page is drawn at the size of the measures in `DESIGN.md`
+(`--scale` is 1). The browser's own zoom comes on top.
 
 **The frame.** The thin bar at the left, the header over the rest, the view in
 the middle with the bar under it, and at the right of a team's page, in Chat,
@@ -2041,7 +2071,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   many cards wait; a click opens it, in the same view. Then a plus for a new
   factory; Chat, Board and Analytics; and at the foot All factories and
   Settings. With more teams than fit, only the squares scroll, and the open one
-  stays in sight. At 1125 px and less the bar is one row across the top and the
+  stays in sight. At 900 px and less the bar is one row across the top and the
   squares scroll sideways. It has no list of tasks and Tasks has no sign: a
   task's page is reached from the Board, *Jump to a task*, a card, the news and
   `T`.
@@ -2059,7 +2089,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   opens the switcher, then where you are; on a task's page *Board* leads back.
   A place of one word (*Board*, *Analytics*) is left to the left bar, the team's
   name and the Board's count give way, and the search button shows no words (on
-  the Board the count says them), so the header keeps one row from 1000 px up,
+  the Board the count says them), so the header keeps one row from 800 px up,
   with the right bar open or away.
   At the right come the signs, only when they have something to say, then the
   search button, *New task* on the Board, Auto and the button of rig-roll itself
@@ -2116,7 +2146,7 @@ cards for the owner.
   failed included. A click on the question opens the card on its task, for why,
   the details, the changed files and an answer in the owner's own words. With
   none it says "Nothing waits for you."
-- **Folding.** The browser keeps the choice. In a window of 1475 px and less
+- **Folding.** The browser keeps the choice. In a window of 1180 px and less
   the bar is away and the button slides it over the page, the strip too;
   *Close*, Escape or leaving through it closes it, and this is not kept.
   With the chat alone there is no bar.
@@ -2124,9 +2154,9 @@ cards for the owner.
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
 Chat, Board, Analytics and Tasks, in three rows. The rows are one column, 720 px
 wide and centred under the view, or in a narrower window all but 16 px at each
-side; in Chat its edges are the conversation's, also when that scrolls. Under 900
-px of the page's own,
-where it flows, it sticks to the bottom, above the notices (while a menu is open it
+side; in Chat its edges are the conversation's, also when that scrolls. In a
+window of 900 px and less,
+where the page flows, it sticks to the bottom, above the notices (while a menu is open it
 stands at the page's end, so it does not lie over the menu); a chat read at its end
 stays there, except while a menu is open, and what was just sent
 is scrolled into view.
@@ -2134,8 +2164,8 @@ is scrolled into view.
 **The arrow back to the newest** (T-422). While the reader is 80 px or more from
 the end of a conversation, the distance at which the page stops following it,
 a round button with a down arrow ("Go to the newest message") floats just above
-the box, centred on the conversation: in Chat, on a task's page and in a chat
-beside the Board. A press glides to the end, also when text arrives on the way
+the box, centred on the conversation: in Chat, on a task's page and in the
+Board's panel, over a chat or a task's story. A press glides to the end, also when text arrives on the way
 (with reduced motion it jumps), puts the keyboard on the conversation and
 follows again. Where the page flows, a task's page read at its end follows too.
 
@@ -2146,9 +2176,9 @@ follows again. Where the page flows, a task's page read at its end follows too.
   Board, Analytics and an open task it writes to the Lead ("Tell the Lead what
   you want"), with Attach and Send, and sending opens the Lead's chat. It keeps
   the same draft and files as the Lead's chat. It is one line high and grows
-  with its text. The New task page and a Board panel that shows the Lead's chat
-  have a box already, so the bar leaves its own out; a panel with another
-  member's chat keeps its box beside the bar's.
+  with its text. The New task page has a box already, so the bar leaves its own
+  out. A Board panel changes nothing in the bar: the panel's box stands beside
+  the bar's, with a draft of its own.
 - **The week's limit:** a bar of what is left, a mark where the team pauses,
   "26% left, full again on Jan 2", and today's spend, of the daily limit if
   there is one, in the warm colour from 80% of it. With several plans it shows
@@ -2205,11 +2235,11 @@ the task it is on, by id and name, which opens on a click; then the short model
 and thinking, which give way first when room is short (T-319). Without a task
 the line says it in words; with no copy running, "None runs now. One starts when
 work comes." or that the seat is off. On its right are the copy's context, with
-a mark where the member's fresh start comes, More and Full screen. The row shows
-what is and More holds what you can do, at every width (T-412): Change model,
-*Compact*, *Fresh start* with the number at which one comes by itself, How many
-copies (Settings, Members, with that seat in view; T-112), and Settings for the
-member. A *Compact* or *Fresh start* that is asked for and has not begun is said
+a mark where the member's chat is full (fresh start or compaction, 4.7), More
+and Full screen. The row shows what is and More holds what you can do, at every
+width (T-412): Change model, *Compact* and *Fresh start*, with the number at
+which one of the two comes by itself under that one, How many copies (Settings,
+Members, with that seat in view; T-112), and Settings for the member. A *Compact* or *Fresh start* that is asked for and has not begun is said
 beside the context and on its entry, which is off. With two or more copies a
 strip under the row has *All* and a number with a dot for each; a number's
 tooltip and label name the copy and its task, and a click shows only that copy's
@@ -2235,18 +2265,38 @@ are folded until clicked. A lane's cards that wait in line stand in the order
 they start, saying *Next in line* or *In line 3*, and a stuck one says *Stuck*;
 what waits on the owner stays first. The Done lane's *Show older* opens *Jump
 to a task*. *Move to* on a card asks before it moves; cards are
-not dragged. A card opens the chat on its task in a panel at the right of the Board, beside
-the right bar (T-112):
-row 1 has the task's id, its title and Close; row 2 the copy on it, its state
-with the time, the short model, the context, More and Full screen, which opens the chat alone
-in the Chat view. More holds Change model, *Compact*, *Fresh start* and Settings for the member;
-the task opens with row 1's *Open* button. An asked *Compact* or *Fresh start* is said under
-the context. The feed shows only that copy.
+not dragged.
+
+A card opens its task in a panel at the right of the Board, beside the right
+bar (T-112). The panel has the same four parts on every card (T-414): the
+task's id, its title, *Open* and Close; one row for who has it; the middle; and
+a message box at the bottom.
+
+- **While a copy works on the task** the row has that copy, its state with the
+  time, the short model, the context, More and Full screen, which opens the chat
+  alone in the Chat view. More holds Change model, *Compact*, *Fresh start* and
+  Settings for the member. An asked *Compact* or *Fresh start* is said under the
+  context. The middle is that copy's chat, and the box writes to the copy, with
+  *Stop* and *Steer*.
+- **While nobody does** the row says who has the task or acts next, its lane
+  and how long it has stood there. The middle shows this task only: why it
+  waits or how it ended, the card that waits with its buttons, the request and
+  its criteria, the last hand-over, and what the owner and the Lead said about
+  it. Nothing of the Lead's chat is there. The box says "Tell the Lead about
+  T-n" and writes to the Lead about the task; the words move nothing, and the
+  panel stays open and shows them and the answer. The Lead counts as working
+  on a task only where it is the whole team. The story opens at its top; after
+  that it scrolls to a card that opens, and else to its end when a word is
+  added.
+
+The box's draft belongs to the task. When a copy starts or ends its work while
+the panel is open, the row, the middle and the name on the box change, the typed
+words stay, and they are sent only to the one the box names.
 The arrows, and `J` and `K`, choose a card (T-237): up and down in its column
 (two lanes stacked count as one), left and right to the card nearest in height
 in the column beside it. A folded lane is one stop, an empty open one none; the
 first press takes the first card that waits on the owner. `Enter` opens the
-card's chat or unfolds the lane, `Esc` closes the chat and returns to the card,
+card's panel or unfolds the lane, `Esc` closes the panel and returns to the card,
 and a redraw keeps the choice. No key moves or answers a card.
 
 **Analytics.** Figures for a period and for the team or one seat. A strip of six
@@ -2254,7 +2304,7 @@ figures, the spend for each day by seat, the seats, where the time goes lane by
 lane, the retro, then what was sent back, what stands longest, what the tasks
 cost and which tools ran. One seat has its conversations at the left, by day,
 each with its cost and the most its context held, with an arrow when that
-went past the seat's limit. The chosen one shows the
+went past the seat's fresh start (none for a seat set to compaction). The chosen one shows the
 facts that stand out, each a button to its place, and a bar for every request
 with what filled the context. A click on a colour opens what is in it, a click
 on a band under the bars goes to that turn, and the signs above say where the
@@ -2272,11 +2322,11 @@ put; the page scrolls, and starts at the top. A field saves on its own. A page
 with one Save for all of it (Prompt) keeps that in a footer that is always in
 view. Members holds each seat's model, thinking, copies ("rig-roll decides"
 with a lowest and a highest, or "Fixed number"; a role at 0 copies stays) and
-*Fresh start at*, one line per member (two named columns when narrow). A value
+*When full* (4.7), one line per member (two named columns when narrow). A value
 has a box only when pointed at, focused or open, and a click opens its window,
 one at a time; Escape or a click outside closes it. Each explanation, with
 "How sessions work", is in the window where the value is changed. A reviewer on
-the builder's provider, and a fresh start the model will never reach, get an
+the builder's provider, and a number the model is too small for, get an
 amber line under the member.
 The copies window has a box for each copy (its task, which the box opens,
 "idle", "busy", or dashed for room for one more), one status line, red only
@@ -3200,7 +3250,7 @@ Each point names its decision.
   were closed or seen is kept in the browser.
 - The notices are a strip along the bottom that the view above makes room
   for, so they lie over nothing. Three show side by side, newest first, and
-  "N more waiting" opens the rest in a scrolling list. At 1125 px and less one
+  "N more waiting" opens the rest in a scrolling list. At 900 px and less one
   shows, and the strip stays at the bottom of the window. They lie below open
   windows. There is no sound.
 - A card that the open right bar shows has no notice; while the bar is away it

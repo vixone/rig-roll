@@ -15,7 +15,7 @@ async (page, { url, team, long, width, part }) => {
     window.fetch = (...a) => { window.busy++; return send(...a).finally(() => window.busy--); };
   });
   page.setDefaultTimeout(8000);
-  await page.setViewportSize({ width, height: 850 });
+  await page.setViewportSize({ width, height: 680 });
 
   const settle = () => page.evaluate(async () => {
     const frame = () => new Promise((done) => requestAnimationFrame(done));
@@ -161,21 +161,21 @@ async (page, { url, team, long, width, part }) => {
       await show(view, go(home + '?m=lead&open=' + id), '#item-title');
     }
     await show('Board', go(home + '?view=board'), '#board .blane');
-    // The Board's header is one row in every window from 1000px up, with the
-    // right bar open (above 1475px) or away, searching or not. One part tries
+    // The Board's header is one row in every window from 800px up, with the
+    // right bar open (above 1180px) or away, searching or not. One part tries
     // the widths, so the others do not repeat it.
     const oneRow = async (words, at) => {
       await page.evaluate((w) => { S.jump = w; render(); }, words);
       await settle();
       const hd = await page.evaluate(() => Math.round(document.querySelector('.hd').getBoundingClientRect().height));
-      if (hd > 80) missing.push('Board searched "' + words + '" at ' + at + ': the header is ' + hd + ' px high, more than one row');
+      if (hd > 64) missing.push('Board searched "' + words + '" at ' + at + ': the header is ' + hd + ' px high, more than one row');
     };
     const long = 'words that no task of this team holds anywhere';
-    for (const w of width === 1000 ? [1000, 1126, 1401, 1440, 1476, 1512, 1728, 1920] : [width]) {
-      await page.setViewportSize({ width: w, height: 850 });
+    for (const w of width === 800 ? [800, 901, 1121, 1152, 1181, 1210, 1440, 1728, 1920] : [width]) {
+      await page.setViewportSize({ width: w, height: 680 });
       for (const words of ['', 'page', long]) await oneRow(words, w);
     }
-    await page.setViewportSize({ width, height: 850 });
+    await page.setViewportSize({ width, height: 680 });
     await show('Board with a long search', run((w) => { S.jump = w; render(); }, long), '#jump-reset');
     await shut();
     await show('Board with its folded lanes open', async () => {
@@ -194,16 +194,16 @@ async (page, { url, team, long, width, part }) => {
       localStorage.setItem('rigroll.closedCards', '[]');
       openBoardChat(S.board.tasks.find((t) => t.id === id));
     }, ids.build), '#board-panel .cbox .gbtn.bad');
-    const notices = await page.locator('.nlist>.notice').count(), need = width > 1125 ? 3 : 1;
-    if (width <= 1475 && notices < need) missing.push("A card's chat on the Board: " + notices + ' notices, not ' + need);
+    const notices = await page.locator('.nlist>.notice').count(), need = width > 900 ? 3 : 1;
+    if (width <= 1180 && notices < need) missing.push("A card's chat on the Board: " + notices + ' notices, not ' + need);
   } else if (part === 'chat') {
     await show('Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id');
     await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
     await show('Chat in full screen', run(() => { setAlone(true); render(); }), '.shell.alone .chat-id');
     await page.evaluate(() => setAlone(false));
     // The folded bar is a strip of seats, with more copies than it has room for;
-    // then the bar open. Above 1475px the bar folds, else it slides over.
-    const wide = width > 1475, fold = (shut) => page.evaluate((shut) => { setPref('barShut', shut); render(); }, shut);
+    // then the bar open. Above 1180px the bar folds, else it slides over.
+    const wide = width > 1180, fold = (shut) => page.evaluate((shut) => { setPref('barShut', shut); render(); }, shut);
     for (const [view, address, see] of [['Chat', home + '?m=builder&view=chat', '.chat-id'], ['A task', home + '?m=lead&open=' + ids.waiting, '#item-title']]) {
       await go(address)();
       await page.locator(see).waitFor();
@@ -233,14 +233,14 @@ async (page, { url, team, long, width, part }) => {
     // The bar's column is tried once more in a chat long enough to scroll, at
     // the widths where the column is squeezed and free, the right bar open and
     // folded. Headless Chrome draws no scrollbar: a clear border stands in.
-    if (width === 1000) {
+    if (width === 800) {
       await go(home + '?m=lead&view=chat')();
       await page.locator('.chat-id').waitFor();
       await settle();
       await page.evaluate(() => { S.feeds[S.m] = [...Array(40).keys()].map((i) => ({ k: 'said', text: 'Line ' + i })); render(); });
       await page.addStyleTag({ content: '#feed{border-right:15px solid transparent}' });
-      for (const [w, folded] of [[1000], [1440], [1728], [1728, true]]) {
-        await page.setViewportSize({ width: w, height: 850 });
+      for (const [w, folded] of [[800], [1152], [1382], [1382, true]]) {
+        await page.setViewportSize({ width: w, height: 680 });
         await page.evaluate((folded) => setPref('barShut', folded), !!folded);
         const at = ' at ' + w + (folded ? ', the right bar folded' : '');
         await show('A long chat' + at, run(() => { setAlone(false); render(); }), '.shell:not(.alone) .chat-id');
@@ -268,10 +268,10 @@ async (page, { url, team, long, width, part }) => {
       ["A card's chat on the Board", card, '#board-panel .cbox'],
       ["A card's chat with long drafts", async () => {
         await card();
-        await run(() => { S.drafts[S.m] = S.drafts[lead()] = 'a long draft\n'.repeat(12); render(); })();
+        await run(() => { S.drafts['p:' + S.boardOpen] = S.drafts[lead()] = 'a long draft\n'.repeat(12); render(); })();
       }, '#board-panel .cbox'],
     ];
-    for (const height of [700, 600]) {
+    for (const height of [560, 480]) {
       await page.setViewportSize({ width, height });
       for (const notices of [true, false]) {
         await run(() => { localStorage.setItem('rigroll.closedCards', '[]'); render(); })();
@@ -289,11 +289,11 @@ async (page, { url, team, long, width, part }) => {
       }
     }
     // Lower than the page is made for, it scrolls, and a box still shows a line.
-    await page.setViewportSize({ width, height: 450 });
+    await page.setViewportSize({ width, height: 360 });
     await views.at(-1)[1]();
     await settle();
     for (const [id, px] of await page.evaluate(() => ['tell', 'say'].map((id) => [id, document.getElementById(id).offsetHeight]))) {
-      if (px < 44) faults.push({ view: 'Long drafts at 450', rule: 'is too low to show a line', element: '#' + id, detail: px + ' px' });
+      if (px < 44) faults.push({ view: 'Long drafts at 360', rule: 'is too low to show a line', element: '#' + id, detail: px + ' px' });
     }
   } else if (part === 'windows') {
     const titled = (id) => '[aria-labelledby="' + id + '"]';
@@ -329,7 +329,7 @@ async (page, { url, team, long, width, part }) => {
     await go(url + '/')();
     await page.locator('[data-card]').first().waitFor();
     // A narrow page folds Home's menu under a button.
-    if (width <= 1125) await window_("Home's menu", () => page.locator('#side-open').click(), '.sb.open', '.sb.open .sb-jump');
+    if (width <= 900) await window_("Home's menu", () => page.locator('#side-open').click(), '.sb.open', '.sb.open .sb-jump');
     await plan('The plan pop-up on Home', '#spend-all');
   }
   return { browser, faults, missing };

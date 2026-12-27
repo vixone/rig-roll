@@ -40,17 +40,17 @@
   --ok:#86D99A;--ok-edge:rgba(134,217,154,.4);--ok-tint:rgba(134,217,154,.1);--ok-solid:#17231B;
   --bad:#F08A8A;--bad-edge:rgba(240,138,138,.45);--bad-tint:rgba(240,138,138,.1);--bad-solid:#2A1C1F;
   --turn:#1C1B21;--turn-on:#2A2833;
-  --scale:1; /* 1.25 where the browser can draw the page larger, below */
+  --scale:1; /* the size the page is drawn at, below */
   --veil:rgba(8,7,10,.66);--shade:rgba(0,0,0,.45);--on-ink:rgba(17,16,20,.35);
   --mono:'Geist Mono',ui-monospace,monospace;
   /* The chat's column, and the padding that centres it in the middle of a team's
      page: the conversation and the bar under it use both. */
   --column:720px;--column-pad:max(16px, calc(50% - var(--column) / 2));
 }
-/* The page is drawn a quarter larger than its measures, so it reads from a
-   distance. A height or width of the window (vh, vw) is divided by --scale,
-   and the breakpoints below are widths of the window, not of the page. */
-@supports (zoom: 1){:root{--scale:1.25;zoom:var(--scale)}}
+/* The page is drawn at --scale times its measures. A height or width of the
+   window (vh, vw) is divided by it, and the breakpoints below are widths of
+   the window, not of the page. */
+@supports (zoom: 1){:root{zoom:var(--scale)}}
 html,body{margin:0;background:var(--bg);height:100%}
 *{scrollbar-width:thin;scrollbar-color:var(--track) transparent}
 a{color:var(--accent)}a:hover{color:var(--accent2)}
@@ -101,7 +101,7 @@ summary::-webkit-details-marker{display:none}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;box-sizing:border-box;max-width:min(640px,calc(100vw / var(--scale) - 32px));padding:10px 14px;border-radius:10px;border:1px solid var(--bad-edge);background:var(--bad-solid);color:var(--bad);z-index:var(--z-toast);white-space:pre-wrap}
 select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;height:36px;padding:0 8px}
 /* The notices of waiting cards (T-309): a strip under the view, three side by
-   side, so they lie over nothing. Where the page flows (1125px and less) it
+   side, so they lie over nothing. Where the page flows (900px and less) it
    sticks to the bottom, one wide, on its own ground. */
 .notices{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--bg)}
 .nlist{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:calc(40vh / var(--scale));overflow-y:auto}
@@ -112,21 +112,21 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 .nx{flex:none;width:26px;height:26px;margin:6px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--mute)}
 .nx:hover{background:var(--hover);color:var(--ink)}
 .ngo:focus-visible,.nx:focus-visible{outline-offset:-2px}
-@media (max-width: 1125px){.notices{position:sticky;bottom:0;z-index:var(--z-notice);flex-direction:column;align-items:stretch}.nlist{flex:1 1 auto;grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 900px){.notices{position:sticky;bottom:0;z-index:var(--z-notice);flex-direction:column;align-items:stretch}.nlist{flex:1 1 auto;grid-template-columns:minmax(0,1fr)}}
 /* A short desktop window with notices: the list stays low, the chat's feed
    gives way and a long message scrolls in its box, so Send stays above the strip. */
-@media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
-/* The page fills the window, down to 600px of it (480px drawn a quarter
-   larger). Below 1126px with no notices it stays 800px high, as before. */
+@media (min-width: 901px) and (max-height: 640px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
+/* The page fills the window, down to 480px of it. Below 901px with no notices
+   it stays 640px high, as before. */
 .root{min-height:480px}
-@media (max-width: 1125px){.root:not(:has(>.notices)){min-height:640px}}
+@media (max-width: 900px){.root:not(:has(>.notices)){min-height:640px}}
 /* Beside the Board the feed gives way down to nothing, so the box stays in its
    panel at any height. Where the page flows it keeps its 160px. */
-@media (min-width: 1126px){#board-panel [id=feed]{min-height:0 !important}}
-/* A low desktop window (under 800px): the chat's feed gives way, a long draft
+@media (min-width: 901px){#board-panel [id=feed]{min-height:0 !important}}
+/* A low desktop window (under 640px): the chat's feed gives way, a long draft
    scrolls in a low box and the Board's panel closes up, so nothing runs under
    the bottom bar. */
-@media (min-width: 1126px) and (max-height: 799px){
+@media (min-width: 901px) and (max-height: 639px){
 [id=feed]{min-height:0 !important}
 #tell,#say{max-height:max(44px, calc(50vh / var(--scale) - 180px)) !important;overflow-y:auto !important}
 #board-panel .panel-row{padding-block:4px !important}
@@ -134,6 +134,8 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 #board-panel [id=feed]{padding-block:4px !important}
 #board-panel .pane>div:last-child{padding-bottom:8px !important}
 #board-panel #say{padding-block:6px 0}
+#board-panel .story{padding-block:4px}
+#board-panel .panel-row[data-row=who]{min-height:41px}
 #board-panel .cbox-foot{padding-block:2px 6px}
 }
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
@@ -146,7 +148,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .planwrap.shut>.planpop{display:none}
 .appwrap{position:relative}
 .apppop{position:absolute;right:0;top:40px;z-index:var(--z-topbar);width:400px;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--edge);border-radius:10px;background:var(--pop);box-shadow:0 12px 32px var(--shade);text-align:left;font-weight:400;color:var(--ink)}
-@media (max-width: 1125px){
+@media (max-width: 900px){
 .root{height:auto !important;overflow:visible !important}
 .pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid var(--line)}
 .addr{display:none !important}
@@ -162,7 +164,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .shell.alone>.lbar{display:none}
 /* The thin bar: a square for each team, which alone scroll, then the views. */
 .lbar{flex:0 0 68px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0 8px;background:var(--side);border-right:1px solid var(--line)}
-@media (min-width: 1126px){.lbar{overflow:hidden auto;scrollbar-width:none}} /* a very low window: its buttons scroll */
+@media (min-width: 901px){.lbar{overflow:hidden auto;scrollbar-width:none}} /* a very low window: its buttons scroll */
 .lbar-teams{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;gap:6px;padding:3px 4px;overflow:hidden auto;scrollbar-width:none}
 .team{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--line2);border-radius:10px;background:transparent;font-size:12px;font-weight:600;color:var(--soft)}
 .team:hover{border-color:var(--edge2);color:var(--ink)}
@@ -205,8 +207,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .hd nav button{padding:4px 0;border:0;background:transparent;color:var(--mute)}.hd nav button:hover{color:var(--ink)}
 .hd .here{color:var(--ink);font-weight:500}
 /* The team and its folder or server, first in the header. */
-/* The header keeps one row from 1000 up, whatever the window: with the right bar open it is narrower at 1476
-   than at 1440. So a crumb the thin bar says is left out, and the team's name and the count give way. */
+/* The header keeps one row from 800 up, whatever the window: with the right bar open it is narrower at 1181
+   than at 1152. So a crumb the thin bar says is left out, and the team's name and the count give way. */
 .hd nav:has(>.here:only-child){display:none}
 .hd-team{flex:99 1 120px;min-width:0;max-width:max-content;display:flex;align-items:center;gap:8px;margin:-2px 0 -2px -8px;padding:2px 8px;border:0;border-radius:8px;background:transparent;text-align:left;line-height:1.3;color:var(--ink)}
 .hd-team:hover{background:var(--hover)}
@@ -353,13 +355,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .chat-acts{display:flex;align-items:center;gap:2px;margin-left:auto}
 .ctx-asked{font-size:12px;color:var(--mute);white-space:nowrap}
 .panel-quiet .ctx-asked{font-family:Geist,system-ui,sans-serif;font-size:11px}
-@media (max-width: 560px){.panel-quiet .ctx-asked{width:9ch;white-space:normal;text-align:right}}
+@media (max-width: 448px){.panel-quiet .ctx-asked{width:9ch;white-space:normal;text-align:right}}
 .chat-acts .ibtn{border:0}.chat-acts .ibtn:hover,.chat-acts .ibtn[aria-expanded="true"],.chat-acts .ibtn[aria-pressed="true"]{background:var(--hover)}
 .copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:7px 16px;border-bottom:1px solid var(--line)}
 .copies button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;min-width:34px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}.copies button:hover{background:var(--hover);color:var(--ink)}
 .copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
 .seat-hold{padding:8px 16px 8px 58px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
-@media (max-width: 760px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
+@media (max-width: 608px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
+/* Narrow: the context's words wrap, so More and Full screen stay beside them; what is asked for takes its own line. */
+@media (max-width: 608px){.chat-end .ctx-meter{flex:1 1 0 !important;min-width:0}.chat-end .bul{flex:none}.chat-end .ctx-asked{order:1;flex-basis:100%}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 /* A field's variants; a later one wins where two set the same thing. */
 .field.auto{width:auto}
@@ -380,6 +384,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .para.soft{color:var(--soft)}
 .para.pre{white-space:pre-wrap}
 .quiet{font-size:12px;color:var(--mute)}
+/* The Board's panel (T-414): the row of who has the task is as tall with or
+   without a copy at work, and with none the middle is the task's story. */
+#board-panel [data-row=who]{box-sizing:border-box;min-height:49px}
+.story{flex:1;min-height:160px;overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.5}
+.story>*{flex:none;min-width:0}
+.story>p{margin:0;overflow-wrap:anywhere}
+.story>#away,.story>.goal,.story>.waits{margin-top:0 !important}
+.story .tl{margin:0}
+.story .askcard{padding:12px 14px}
+@media (min-width: 901px){.story{min-height:0}}
 .para.wrap,.quiet.wrap{overflow-wrap:anywhere}
 .foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .foot.one{flex-wrap:nowrap}
@@ -387,7 +401,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tick{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .tick>input{flex:0 0 auto;margin:3px 0 0}
 /* A narrow window; !important where the rule replaces an inline style. */
-@media (max-width: 560px){
+@media (max-width: 448px){
 .swgrid{grid-template-columns:minmax(0,1fr) !important}
 /* A member card: the name, then the status on a line of its own. */
 .swgrid .swm>:first-child{flex-wrap:wrap}.swgrid .swm>:first-child>.ellip{white-space:normal}.swgrid .swst{order:1;flex-basis:100% !important}.swgrid .swm .kbd{margin-left:auto}.swgrid .swm>:last-child{flex-wrap:wrap}
@@ -400,7 +414,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .steps>div{display:flex;flex-direction:column;gap:6px;padding:0 8px 8px}
 details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev{transform:rotate(90deg)}
 /* The right bar (T-400): the news, the cards for the owner and, in Chat and
-   Tasks, the team. At 1475px and less it lies over the page, under the header. */
+   Tasks, the team. At 1180px and less it lies over the page, under the header. */
 .rbar{grid-area:bar;box-sizing:border-box;min-width:0;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:18px;padding:16px 12px;border-left:1px solid var(--line);background:var(--side);font-size:13px}
 .rbar.over{grid-area:auto;grid-column:1;grid-row:2 / -1;justify-self:end;z-index:var(--z-panel);width:312px;max-width:100%;box-shadow:-16px 0 32px var(--shade)}
 .rbar>*{flex:none}
@@ -437,7 +451,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .strip-seat:hover{background:var(--hover)}.strip-seat[aria-pressed=true]{border-color:var(--accent);background:var(--lit)}
 .strip-seat:focus-visible{outline-offset:-2px}
 .sdot{position:absolute;top:1px;right:1px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--ok)}.sdot.you{background:var(--you)}
-@media (max-width: 1125px){
+@media (max-width: 900px){
 .shell{flex-direction:column}
 .sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
 .sb-open{display:inline-flex !important}
@@ -458,7 +472,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .hd{padding:8px 12px}
 .col{padding:20px 16px 40px}
 }
-@media (max-width: 700px){.sb-fac .mono{display:none !important}}
+@media (max-width: 560px){.sb-fac .mono{display:none !important}}
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
    Two short lanes share a column, and an empty lane is only its header. */
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
@@ -496,7 +510,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .goal .bad{color:var(--you)}
 .sb-goal{display:block;font-size:11px;color:var(--mute)}
 .waits{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
-.col>.waits{margin-top:16px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px}
+.col>.waits,.story>.waits{margin-top:16px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px}
 .waits p{margin:0 0 4px}
 .waits ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .waits li{display:flex;align-items:flex-start;gap:7px}
@@ -529,7 +543,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 /* Members: one line per member; a value has no box until it is pointed at,
    focused or open, and its window hangs under it. */
-.mrow{display:grid;grid-template-columns:116px minmax(0,1fr) 84px 100px 80px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
+.mrow{display:grid;grid-template-columns:116px minmax(0,1fr) 84px 92px 136px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
 .mhead{min-height:0;font-size:12px;color:var(--mute)}
 .mwho{display:flex;align-items:center;gap:10px;min-width:0;font-weight:600}
 .mcell{position:relative;min-width:0}.mcap{display:none;font-size:12px;color:var(--mute)}
@@ -558,15 +572,17 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 /* Too narrow for one line: each member's values in two named columns, and a
    window as wide as the row. The second range is where the side list still
    takes its room. */
-@media (max-width: 920px), (min-width: 951px) and (max-width: 1200px){
-.mrow{position:relative;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
+@media (max-width: 736px), (min-width: 761px) and (max-width: 960px){
+.mrow{position:relative;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
 .mhead{display:none}.mhead+.seat-card{border-top:0}.mcap{display:block}.mwho{grid-column:1/-1}
 .mcell{position:static}
 .mhint{grid-column:1/-1;margin:0}
+[id^=mfb-]{height:auto;min-height:32px}[id^=mfb-] .ellip{white-space:normal}
 .mwin,.mwin.right{top:auto;left:14px;right:14px;width:auto !important;margin-top:4px}
 }
-@media (max-width: 450px){
+@media (max-width: 360px){
 .mwin,.mwin.right{left:4px;right:4px}.mwin:not(.set-pick-list){padding-left:10px;padding-right:10px}
+.mcell:has([id^=mfb-]){grid-column:1/-1}
 .mrow.mset{grid-template-columns:minmax(0,1fr);gap:0}
 }
 /* The Copies window (T-318): a box for each copy, one status line, then the
@@ -600,7 +616,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .scale-ctl .num-field input{color:var(--ink);font-weight:500}
 .scale-ctl .num-field>.num-step:hover:not(:disabled){background:var(--hover) !important}
 .scale-ctl .num-field>.num-step:focus-visible{outline-offset:-2px}
-@media (max-width: 450px){
+@media (max-width: 360px){
 .cpart{padding:12px 10px}.range{gap:5px}
 .scale-ctl .cboxes{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}
 .cboxes button,.cboxes i{gap:4px;padding:0 2px}
@@ -612,7 +628,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .skill-row:focus{outline:none}.skill-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sk-fact{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px}
 .set-navtoggle{display:none}
-@media (max-width: 950px){
+@media (max-width: 760px){
 .setwin{flex-direction:column !important}
 .setnav{flex:none !important;border-right:none !important;border-bottom:1px solid var(--line);padding:8px 12px !important;overflow:visible !important}
 .set-navtoggle{display:flex}
@@ -656,7 +672,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(min-content,1fr);gap:18px;align-items:start}
 .an-four{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;align-items:start}
 /* Beside the right bar the two panels would cut the Seats table. */
-@media (max-width: 1900px){.withbar .an-two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 1520px){.withbar .an-two{grid-template-columns:minmax(0,1fr)}}
 .an-list{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
 .an-list li{display:flex;align-items:baseline;gap:8px;min-width:0;padding:7px 0;border-top:1px solid var(--line)}.an-list li:first-child{border-top:0}
 .an-list .num{margin-left:auto;flex:none;font-variant-numeric:tabular-nums}
@@ -703,9 +719,9 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-tbl .r{text-align:right}
 .an-tbl tr.an-go:hover{background:var(--hover)}.an-tbl tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .an-ctx{display:flex;align-items:center;gap:8px;font-size:12px}.an-ctx .bul{flex:0 0 72px;overflow:visible}
-@media (max-width: 1475px){.an-two{grid-template-columns:minmax(0,1fr)}}
-@media (max-width: 1375px){.an-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.an-strip>div:nth-child(4){border-left:0;padding-left:2px}.an-seat{grid-template-columns:minmax(0,1fr)}.an-convs{position:static;max-height:240px}}
-@media (max-width: 775px){.an-page{padding:14px 16px 40px}.an-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.an-strip>div{border-left:0;padding-left:2px}.an-facts{grid-auto-flow:row}.an-facts button{border-left:0}.an-find{width:100%}.an-pre{margin-left:6px}}
+@media (max-width: 1180px){.an-two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 1100px){.an-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.an-strip>div:nth-child(4){border-left:0;padding-left:2px}.an-seat{grid-template-columns:minmax(0,1fr)}.an-convs{position:static;max-height:240px}}
+@media (max-width: 620px){.an-page{padding:14px 16px 40px}.an-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.an-strip>div{border-left:0;padding-left:2px}.an-facts{grid-auto-flow:row}.an-facts button{border-left:0}.an-find{width:100%}.an-pre{margin-left:6px}}
 </style>
 </head>
 <body>
@@ -1589,7 +1605,7 @@ function openNotice(w) { closeNotice(cardKey(w)); openFactory(w.factory, '', w.i
 function viewNotices() {
   // The open bar shows this team's cards, so they need no notice.
   const inBar = S.view === 'factory' && barUp() ? ((S.fac && S.fac.waiting) || []).map((w) => w.decision) : [];
-  const ws = waitingNotices().filter((w) => w.factory !== S.fid || !inBar.includes(w.decision)), most = innerWidth <= 1125 ? 1 : 3; // one where the page flows
+  const ws = waitingNotices().filter((w) => w.factory !== S.fid || !inBar.includes(w.decision)), most = innerWidth <= 900 ? 1 : 3; // one where the page flows
   if (!ws.length) return null;
   return h('aside', { class: 'notices', 'aria-label': 'Cards that wait on you', 'aria-live': 'polite' },
     h('div', { class: 'nlist' }, (S.allNotices ? ws : ws.slice(0, most)).map((w) => h('div', { class: 'notice' },
@@ -1602,7 +1618,7 @@ function viewNotices() {
 // sawCard: a card the owner has on screen needs no notice.
 function sawCard() {
   if (S.view !== 'factory' || document.hidden || S.modal || S.switcher || S.settings) return;
-  const el = document.querySelector('[data-decision]'), pane = document.getElementById('centre-scroll');
+  const el = document.querySelector('[data-decision]'), pane = document.getElementById('centre-scroll') || document.getElementById('panel-story');
   if (!el || !pane) return;
   const w = waitingNotices().find((x) => x.factory === S.fid && x.decision === el.getAttribute('data-decision'));
   if (!w) return;
@@ -1976,10 +1992,12 @@ function statusSign(f) { return { waiting: 'wait', working: 'going' }[f.status] 
 // to the member and makes no item. The box in the middle (mode 'reply') shows
 // only on the Lead's tab with nothing open, and starts a new task. An open
 // task has no box (T-134): the owner talks through the Lead's chat.
-async function send(mode) {
+async function send(mode, box) {
   const mem = cur(); if (!mem || S.sending) return;
-  const reply = mode === 'reply', tell = mode === 'tell', to = tell ? lead() : S.m; // 'tell': the bar's box to the Lead
-  const key = reply ? 'c:' + to : to;
+  // 'tell': the bar's box to the Lead. 'panel': the Board panel's, which says
+  // itself to whom and about what (panelBox).
+  const reply = mode === 'reply', tell = mode === 'tell', panel = mode === 'panel', to = panel ? box.to : tell ? lead() : S.m;
+  const key = panel ? box.key : reply ? 'c:' + to : to, about = panel ? box.about : '';
   syncBox(key);
   const text = (S.drafts[key] || '').trim();
   const atts = S.atts[key] || [];
@@ -1990,9 +2008,11 @@ async function send(mode) {
   S.sending = true; render();
   const fid = S.fid, drafts = S.drafts, boxes = S.atts; // as they are now: another team may be open when it answers
   try {
-    const r = await api('POST', facPath('/say', fid), { member: to, text, about: '', new: isNew, later, zone: browserZone(), files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
+    // only: words about a task move it nowhere.
+    const r = await api('POST', facPath('/say', fid), Object.assign({ member: to, text, about, new: isNew, later, zone: browserZone(), files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) }, about ? { only: true } : null));
     drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
-    const el = document.getElementById(reply ? 'reply' : tell ? 'tell' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
+    const el = panel ? boxOf(key) : document.getElementById(reply ? 'reply' : tell ? 'tell' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
+    if (about && S.fid === fid) loadItem(about); // the panel shows the words
     if (tell && S.fid === fid && S.view === 'factory') { pickMember(to); focusAfterDraw('say'); }
     if (!reply) S.toEnd = true; // footFollows shows what was just sent
     // A new task opens its page; a folded group of the list stays folded.
@@ -2001,8 +2021,8 @@ async function send(mode) {
   } catch (e) { toast(e.message); }
   S.sending = false; render();
 }
-async function stopMember() {
-  try { await api('POST', facPath('/stop'), { member: S.m }); } catch (e) { toast(e.message); }
+async function stopMember(name) {
+  try { await api('POST', facPath('/stop'), { member: name || S.m }); } catch (e) { toast(e.message); }
 }
 async function answer(d, ans, text, confirm, more) {
   try {
@@ -2184,6 +2204,8 @@ function syncMarks(text, atts, pos, gone) {
 }
 function boxOf(key) {
   if (key.indexOf('c:') === 0) return document.getElementById('reply');
+  // The panel's box, while it is the card's that the draft is of.
+  if (key.indexOf('p:') === 0) { const el = document.getElementById('say'); return el && el.getAttribute('data-key') === key ? el : null; }
   return key === lead() && document.getElementById('tell') || document.getElementById('say'); // the bar's box to the Lead
 }
 // syncBox brings one message box and its attachments in step (see syncMarks).
@@ -2752,9 +2774,9 @@ function linkGroups(ids, links) {
   ids.forEach((id) => { if (top(id) in colourOf) out[id] = colourOf[top(id)]; });
   return out;
 }
-// pg turns a place on the screen into the page's own pixels: the page is
-// drawn larger (--scale), and the browser gives the pointer, the window and
-// the place of a part as they are on the screen.
+// pg turns a place on the screen into the page's own pixels: the page is drawn
+// at --scale, and the browser gives the pointer, the window and the place of a
+// part as they are on the screen.
 function pg(v) { return v / (document.documentElement.currentCSSZoom || 1); }
 function linksOf(fid) { return liveLinks().filter((l) => l.from === fid || l.to === fid); }
 // wirePath is the curve of the line from one connector to a point.
@@ -3910,11 +3932,11 @@ function seatStrip() {
 // the page's end pushes the Lead out of sight. A redraw takes the style away.
 function stripPlace() {
   const strip = document.querySelector('.strip-in'), notices = document.querySelector('.notices');
-  if (strip && notices && innerWidth <= 1125) strip.style.maxHeight = 'calc(100vh / var(--scale) - ' + notices.offsetHeight + 'px)';
+  if (strip && notices && innerWidth <= 900) strip.style.maxHeight = 'calc(100vh / var(--scale) - ' + notices.offsetHeight + 'px)';
 }
 // ---------- the right bar (T-400) ----------
 // In Chat and Tasks the team, then the news since the owner last looked and
-// the cards that wait on him. In a window of 1475px and less the bar is away
+// the cards that wait on him. In a window of 1180px and less the bar is away
 // until its button slides it over.
 const AWAY = 30 * 60 * 1000, NEWS_SHOWN = 4;
 const lookedHeld = {}; // for a browser that keeps nothing
@@ -3939,7 +3961,7 @@ function lookNow() {
 }
 setInterval(() => { if (!document.hidden) lookNow(); }, 60000);
 document.addEventListener('visibilitychange', lookNow);
-function barWide() { return innerWidth > 1475; }
+function barWide() { return innerWidth > 1180; }
 function barUp() { return !chatAlone() && (barWide() ? !pref('barShut', false) : !!S.barOver); }
 function closeBar() { S.barOver = false; focusAfterDraw('bar-toggle'); }
 function toggleBar() {
@@ -4026,6 +4048,7 @@ function viewFactory() {
   if (f.error) return h('div', { style: 'margin: auto; max-width: 520px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center' },
     h('h1', { style: 'margin: 0; font-size: 20px' }, 'This factory cannot be shown'), h('p', { style: 'margin: 0; color: var(--mute); white-space: pre-wrap' }, f.error),
     h('button', { class: 'gbtn', onclick: goHome }, 'All factories'));
+  if (S.mode === 'board' && S.boardOpen && !S.settings) followPanel();
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem), id = curOpenId();
   const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat', alone = chatAlone();
@@ -4185,11 +4208,13 @@ function boardJump() {
 // findCard marks the card of a task a checklist names and brings it into
 // view, opening its folded lane.
 function findCard(c) { jumpKeeps(c); S.boardFound = S.findNext = c.id; S.boardUnfold[c.lane] = true; render(); }
+// cardWhy is why a task stands where it does, without what its checklist or
+// its card says already: "Blocked: it needs T-9 merged first." and a merge
+// wait say no more.
+function cardWhy(c) { return c.held || ((c.needs || []).length || c.goal) && /^Blocked: it needs /.test(c.why || '') || /^Merge .+ into \S+\?$/.test(c.why || '') ? '' : c.why; }
 function boardCard(c, now, late) {
   const needs = c.needs || [];
-  // "Blocked: it needs T-9 merged first." and a merge wait say no more than
-  // the checklist.
-  const why = c.held || (needs.length || c.goal) && /^Blocked: it needs /.test(c.why || '') || /^Merge .+ into \S+\?$/.test(c.why || '') ? '' : c.why;
+  const why = cardWhy(c);
   const find = (n) => { const t = !n.met && ((S.board && S.board.tasks) || []).find((x) => x.id === n.id); return t ? () => findCard(t) : null; };
   const waits = boardWaits(c), who = seatOf(c.owner) || seatOf(c.ownerRole);
   const amber = pastLate(c.since, now, late);
@@ -4246,10 +4271,8 @@ function boardLane(col, now) {
 // behind it: the chat of the copy at work on the task, else the Lead's,
 // with the task open.
 function openBoardChat(c) {
-  let who = lead();
-  const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
-  if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.m = who; S.open[lead()] = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.open[lead()] = c.id; S.toBottom = true; S.moreOpen = false; S.otherOpen = false; S.otherText = '';
+  followPanel();
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
@@ -4502,13 +4525,13 @@ function ctxAsked(mem, cp) {
 // control in Settings, Members; with no copy picked there is no Compact or
 // Fresh start.
 function moreEntries(mem, own, cp) {
-  const at = mem.handoverTokens || 0;
+  const p = fullPoint(mem, (mem.context || {}).window), byItself = p.at ? 'by itself at ' + tokensText(p.at) : '';
   const [compact, freshStart] = ctxActs(mem, cp);
   return [
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
     own && !cp ? null : '-',
-    own && !cp ? null : compact,
-    own && !cp ? null : Object.assign(freshStart, { small: at ? 'by itself at ' + tokensText(at) : '' }),
+    own && !cp ? null : Object.assign(compact, { small: p.compact ? byItself : '' }),
+    own && !cp ? null : Object.assign(freshStart, { small: p.compact ? '' : byItself }),
     '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
@@ -4554,21 +4577,103 @@ function moreEscape() {
 function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardHits(boardColumns(S.board)) : null;
+  const w = S.boardOpen ? atWork(S.boardOpen) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
     // An open chat panel lies over the board: a card found or reached by key scrolls clear of it.
     h('div', { id: 'board', role: 'region', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && (S.boardFound || S.boardPad) ? '; padding-right: 440px; scroll-padding-right: 436px' : '') },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: var(--mute)' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 420px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-left: 1px solid var(--edge); background: var(--bg); box-shadow: -12px 0 32px var(--shade)' },
-      // Two rows, then the chat (T-112): the task, and the copy on it.
+      // The same four parts on every card (T-414): the task, who has it, the
+      // middle and the box.
       h('div', { class: 'panel-row', 'data-row': 'task', style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line)' },
         h('span', { class: 'mono quiet', style: 'flex: 0 0 auto; padding-top: 7px' }, S.boardOpen),
         h('span', { title: panelTask() ? panelTask().title : '', style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
         h('button', { class: 'gbtn small', id: 'panel-open', type: 'button', title: 'Open ' + S.boardOpen + ' in Tasks', onclick: () => openItem(lead(), S.boardOpen) }, 'Open'),
         closeButton(closeBoardChat, { id: 'board-close', 'aria-label': 'Close the chat' })),
-      panelWho(mem, now),
-      alsoLine(mem, '16px'),
-      h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false))) : null,
+      w ? panelWho(mem, now) : panelNobody(panelTask(), now),
+      h('div', { style: 'flex: 1; min-height: 0; display: flex; flex-direction: column' },
+        w ? chatPane(mem, lk, false) : panelStory(panelTask(), S.items[S.boardOpen]),
+        h('div', { class: 'toend-at' }, toEndButton()),
+        panelBox(mem, w))) : null,
     S.boardAsk ? boardAskBox() : null);
+}
+// ---------- the Board's panel (T-414) ----------
+// While a copy works on the task the middle is that copy's chat and the box
+// writes to it. With none the middle is the task's own story and the box
+// writes to the Lead about it.
+
+// atWork is the member and copy at work on a task, the one the page shows
+// already first, or null. The Lead counts only when it is the whole team.
+function atWork(id) {
+  const all = [];
+  for (const m of members()) {
+    if (m.lead && members().length > 1) continue;
+    for (const c of m.copies || []) if (c.task === id && c.status === 'working') all.push({ m, c });
+  }
+  return all.find((x) => x.m.name === S.m && (S.copySel[S.m] || x.c.name) === x.c.name) || all[0] || null;
+}
+// followPanel keeps the page's member on whoever works on the open card.
+function followPanel() {
+  const w = atWork(S.boardOpen), who = w ? w.m.name : lead();
+  if (w && w.m.copies.length > 1) S.copySel[who] = w.c.name;
+  if (S.m !== who) { S.m = who; S.moreOpen = false; }
+}
+// panelNobody is the panel's second row when no copy works on the task: who
+// acts next, or what it waits for, and where it is.
+function panelNobody(t, now) {
+  const who = t && (seatOf(t.owner) || seatOf(t.ownerRole)), yours = !!t && t.ownerRole === 'you';
+  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'display: flex; align-items: center; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px' },
+    who ? seatRing(who.mem, who.copy, 20) : h('span', { class: 'chat-dot', 'aria-hidden': 'true', style: yours ? 'background: var(--you)' : null }),
+    t ? h('span', { class: 'panel-name ellip', title: t.owner, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' + (yours ? '; color: var(--you)' : '') }, t.owner) : null,
+    t ? h('span', { class: 'ellip', title: taskState(t, now), style: 'flex: 1 1 0; min-width: 0; color: var(--mute)' }, taskState(t, now)) : null);
+}
+// panelStory is the middle for a task nobody works on, about this task only:
+// why it waits or how it ended, the card that waits, the request, the last
+// hand-over, and what the owner and the Lead said about it. t is the board's
+// task, it the item once it is read.
+function panelStory(t, it) {
+  const id = S.boardOpen, pane = (said, ...kids) => h('div', { id: 'panel-story', class: 'story', role: 'region', 'aria-label': 'About ' + id, tabindex: '0', 'data-key': id, 'data-said': said }, kids);
+  if (!it || !t) return pane(null, h('p', { class: 'quiet' }, 'Loading ' + id + '…'));
+  const blocks = it.blocks || [], r = it.run || {}, dec = (it.decisions || []).find((d) => !d.answer && !d.withdrawn);
+  const talk = blocks.filter((b, i) => i && (b.who === 'you' || b.result || b.who === lead() && b.to === 'you'));
+  const why = it.end ? [it.end.sentence, it.end.need ? 'You need to: ' + it.end.need : ''].filter(Boolean).join(' ') : dec ? '' : cardWhy(t);
+  const needs = t.needs || [], goal = t.goal || it.view;
+  return pane(talk.length,
+    why ? h('p', { style: 'color: var(--soft)' }, linkify(why)) : null,
+    it.away ? awayBox(it) : null,
+    goal ? goalBox(goal, it.summary) : needs.length || t.held ? waitList(needs, t.held, (n) => { const x = !n.met && boardTask(n.id); return x ? () => findCard(x) : null; }) : null,
+    dec ? h('div', null,
+      h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { style: 'color: ' + (dec.to ? 'var(--soft)' : 'var(--you)') }, decHead(dec, true, nameOf))),
+      decisionCard(dec, it, true)) : null,
+    h('ol', { class: 'tl' },
+      blocks.length ? blockEntry(blocks[0]) : null,
+      r.criteria ? h('li', { class: 'ev' }, criteriaBox(it.id, r.criteria, r.step === 'merge' || r.step === 'done')) : null,
+      r.handover && r.from ? blockEntry({ who: r.from, text: r.handover, label: 'last hand-over' }) : null,
+      talk.map(blockEntry)));
+}
+// storyPlace moves the panel's story, which opens at its top, to what is new: a
+// card that opens, else the end when a word is added (the owner's, or the
+// Lead's answer).
+function storyPlace() {
+  const story = document.getElementById('panel-story'), said = story && story.getAttribute('data-said');
+  const before = S.said, card = story && story.querySelector('[data-decision]');
+  S.said = said === null || !story ? null : { id: S.boardOpen, n: +said, card: card ? card.getAttribute('data-decision') : '' };
+  if (!before || !S.said || before.id !== S.said.id) return;
+  if (card && S.said.card !== before.card) story.scrollTop = card.parentNode.offsetTop - story.offsetTop;
+  else if (S.said.n > before.n) story.scrollTop = story.scrollHeight;
+}
+// panelBox is the panel's box. Whom it writes to is set as it is drawn and
+// named on it, so the words never go to anyone else. Its draft is the task's
+// own, and stays when a copy starts or ends its work.
+function panelBox(mem, w) {
+  const id = S.boardOpen;
+  const name = w ? w.m.lead ? w.m.displayName : w.c.displayName : theLead();
+  const box = { key: 'p:' + id, to: w ? w.m.lead ? w.m.name : w.c.name : lead(), about: w ? '' : id };
+  const act = box.key + ' ' + box.to;
+  return composer({ key: box.key, id: 'say', rows: '2', label: 'Message', placeholder: w ? 'Steer ' + name : 'Tell ' + name + ' about ' + id, mode: 'panel', box, busy: !!w, padding: '6px 16px 16px' },
+    h('span', { class: 'quiet ellip', id: 'say-to', style: 'flex: 1; min-width: 0' }, 'To ' + name + (w ? '' : ', about ' + id)),
+    w ? h('button', { class: 'gbtn bad small', 'data-key': 'stop ' + act, onclick: () => stopMember(box.to) }, icon(I.stop, 11), 'Stop') : null,
+    h('button', { class: 'gbtn ink small', 'data-key': 'send ' + act, onclick: () => send('panel', box), disabled: S.sending }, w ? 'Steer' : 'Send'));
 }
 // loadOlder reads the archived tasks that hold the words in S.older.q.
 function loadOlder() {
@@ -4818,6 +4923,17 @@ function decisionCard(dec, it, pending) {
         h('span', { style: 'color: var(--soft)' }, dec.byName ? 'Answered by ' + dec.byName + ': ' : dec.by === 'lead' ? 'Answered by ' + theLead() + ': ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: var(--ink); font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
         dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: var(--accent); font-weight: 500' }, it.summary) : null));
 }
+// blockEntry is one entry of a task's story.
+function blockEntry(b) {
+  const c = blockColor(b.who), files = (b.files || []).map(fileRow), when = atTime(b.at);
+  // A message between the Leads of two linked teams (teamwords.go).
+  if (b.team) return h('li', null, h('div', { class: 'by' }, h('b', { style: 'color: var(--ink); overflow-wrap: anywhere' }, b.team.from + "'s Lead to " + b.team.to + "'s Lead"), when ? h('span', null, '· ' + when) : null), h('div', { class: 'prose md' }, md(b.text)),
+    b.team.status === 'delivered' ? null : h('p', { style: 'margin: 4px 0 0; font-size: 12.5px; color: var(--you); overflow-wrap: anywhere' }, b.team.status === 'failed' ? 'Not delivered: ' + b.team.why : 'Not delivered yet'));
+  return b.who === 'rig-roll'
+    ? h('li', { class: b.result ? 'ev result' : 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
+    : h('li', { style: '--node: ' + c }, h('div', { class: 'by' }, h('b', { style: 'color: ' + c }, nameOf(b.who)), blockTo(b) ? h('span', null, blockTo(b)) : null, b.label ? h('span', null, '· ' + b.label) : null, when ? h('span', null, '· ' + when) : null),
+      b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files);
+}
 // centrePane is a task's page: one centred column with its title, a line of
 // facts, and its story from the request to the card that waits. An open
 // task has no box to write in (E-101); with none open, the page is the box
@@ -4856,17 +4972,7 @@ function centrePane(mem) {
   // A task of a split plan (parts.go), and which part is meant.
   const partLink = (id, key, title) => h('span', { style: 'white-space: nowrap' }, h('button', { class: 'lnk mono', type: 'button', title: title || null, style: 'font-size: 12px', onclick: () => openItem(lead(), id) }, id), h('span', { style: 'color: var(--mute)' }, ' part ' + key));
   const waited = pendingDec && dec.asked ? ageSpan(Date.now() - Date.parse(dec.asked)) : '';
-  const entry = (b, i) => {
-    if (editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule)) return null; // the form shows it
-    const c = blockColor(b.who), files = (b.files || []).map(fileRow), when = atTime(b.at);
-    // A message between the Leads of two linked teams (teamwords.go).
-    if (b.team) return h('li', null, h('div', { class: 'by' }, h('b', { style: 'color: var(--ink); overflow-wrap: anywhere' }, b.team.from + "'s Lead to " + b.team.to + "'s Lead"), when ? h('span', null, '· ' + when) : null), h('div', { class: 'prose md' }, md(b.text)),
-      b.team.status === 'delivered' ? null : h('p', { style: 'margin: 4px 0 0; font-size: 12.5px; color: var(--you); overflow-wrap: anywhere' }, b.team.status === 'failed' ? 'Not delivered: ' + b.team.why : 'Not delivered yet'));
-    return b.who === 'rig-roll'
-      ? h('li', { class: b.result ? 'ev result' : 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
-      : h('li', { style: '--node: ' + c }, h('div', { class: 'by' }, h('b', { style: 'color: ' + c }, nameOf(b.who)), blockTo(b) ? h('span', null, blockTo(b)) : null, when ? h('span', null, '· ' + when) : null),
-        b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files);
-  };
+  const entry = (b, i) => editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule) ? null : blockEntry(b); // the form shows it
   return pane(h('div', { id: 'centre-scroll', tabindex: '0', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('article', { class: 'col', 'aria-labelledby': editing ? null : 'item-title' },
       // A goal's "Stop goal" goes under its title where the two have no room side by side.
@@ -4978,8 +5084,8 @@ function composer(o, ...foot) {
     attRow(S.atts[key] || [], (i) => { syncBox(key, S.atts[key][i]); render(); }),
     h('div', { class: 'cbox' + (o.busy ? ' busy' : '') },
       h('label', { for: o.id, class: 'sr' }, o.label),
-      h('textarea', { id: o.id, rows: o.rows, value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
-        onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(o.mode); } },
+      h('textarea', { id: o.id, 'data-key': o.box ? key : null, rows: o.rows, value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
+        onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(o.mode, o.box); } },
         onpaste: (ev) => pasteFiles(ev, key),
         placeholder: o.placeholder, title: o.title || null }),
       h('div', { class: 'cbox-foot' },
@@ -5382,19 +5488,28 @@ function scaleEditor(mem) {
 function scaleChoice(mem) {
   return mem.pin ? 'Fixed at ' + mem.pin.n + ' by ' + (mem.pin.by === 'lead' ? 'the Lead' : 'you') : SCALE_DECIDES + ', ' + mem.lowest + ' to ' + mem.highest;
 }
+// fullPoint is where a member's full chat is acted on: at that many tokens,
+// by a fresh start or (compact) Pi's compaction; 0 is never. A model that
+// holds too few tokens for the member's number has Pi compact earlier
+// (early), at the 16k Pi keeps free below its window.
+function fullPoint(m, win) {
+  const n = m.handoverTokens || 0, early = !!(n && win && n > win - 16384);
+  return { at: early ? Math.max(0, win - 16384) : n, compact: early || m.whenFull === 'compact', early };
+}
 function ctxColor(mem) {
-  const at = mem.handoverTokens || 0, t = (mem.context && mem.context.tokens) || 0;
+  const at = fullPoint(mem, (mem.context || {}).window).at, t = (mem.context && mem.context.tokens) || 0;
   if (at > 0 && t >= at) return 'var(--bad)';
   if (at > 0 && t >= at * 0.8) return 'var(--you)';
   return 'var(--soft)';
 }
 // ctxMeter is how full a member's context is: a bar with its mark where the
-// fresh start comes, then the numbers. With no figures it keeps its place.
+// fresh start or compaction comes, then the numbers and which of the two.
+// With no figures it keeps its place.
 function ctxMeter(mem) {
-  const c = mem.context || {}, at = mem.handoverTokens || 0, k = tokensText;
+  const c = mem.context || {}, p = fullPoint(mem, c.window), at = p.at, k = tokensText;
   const col = c.window ? ctxColor(mem) : 'var(--mute)';
-  const figures = c.window ? k(c.tokens) + ' of ' + k(c.window) : 'No context figures yet';
-  const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '') : figures;
+  const figures = c.window ? k(c.tokens) + ' of ' + k(c.window) + (at ? (p.compact ? ' · compacts at ' : ' · fresh at ') + k(at) : '') : 'No context figures yet';
+  const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? (p.compact ? '; compaction at ' : '; fresh start at ') + k(at) : '') : figures;
   return h('span', { class: 'ctx-meter', style: 'display: inline-flex; align-items: center; gap: 8px; flex: none' },
     h('span', { role: 'img', 'aria-label': label, title: label, class: 'bul', style: 'width: 56px; overflow: visible' },
       h('i', { style: 'width: ' + (c.window ? Math.min(100, c.percent || 0) : 0) + '%; background: ' + col }),
@@ -5450,32 +5565,29 @@ function chatPane(mem, lk, full) {
     board ? null : holdLine(mem),
     board ? null : copyStrip(mem),
     h('div', { id: 'feed', tabindex: '0', style: 'flex: 1; overflow: auto; padding: 22px ' + (full ? '0 22px ' : '') + pad + '; display: flex; flex-direction: column; gap: 14px; min-height: 160px' },
-      full ? h('div', { style: 'flex: none; width: min(var(--column), calc(100cqw - 32px)); display: flex; flex-direction: column; gap: 18px' }, rows) : rows),
-    // The Chat view's box stands in the bar below (footbar).
-    board ? h('div', { class: 'toend-at' }, toEndButton()) : null,
-    board ? chatBox(mem, false) : null);
+      full ? h('div', { style: 'flex: none; width: min(var(--column), calc(100cqw - 32px)); display: flex; flex-direction: column; gap: 18px' }, rows) : rows));
+  // The box is under it: the Board's panel draws its own (panelBox), and the
+  // Chat view's stands in the bar below (footBar).
 }
-// chatBox is a chat's own box: the Board's panel has it under the feed, the
-// Chat view in the bar below, one line high.
-function chatBox(mem, full) {
-  const cp = full ? chatCopy(mem) : panelCopy(mem, S.boardOpen);
+// chatBox is the Chat view's box, one line high.
+function chatBox(mem) {
+  const cp = chatCopy(mem);
   // While only the second session works, there is no run of the Lead's to steer or stop.
   const working = mem.status === 'working' && !(mem.also && cp && cp.status !== 'working');
-  return composer({ key: S.m, id: 'say', rows: full ? '1' : '2', label: 'Message', title: full ? 'Enter sends · Shift+Enter for a new line · paste or drop files' : null,
-    placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.', mode: 'chat', busy: working, padding: full ? '' : '6px 16px 16px' },
-    full ? null : h('div', { style: 'flex: 1' }),
-    working ? h('button', { class: 'gbtn bad small', onclick: stopMember }, icon(I.stop, 11), 'Stop') : null,
+  return composer({ key: S.m, id: 'say', rows: '1', label: 'Message', title: 'Enter sends · Shift+Enter for a new line · paste or drop files',
+    placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.', mode: 'chat', busy: working, padding: '' },
+    working ? h('button', { class: 'gbtn bad small', onclick: () => stopMember() }, icon(I.stop, 11), 'Stop') : null,
     h('button', { class: 'gbtn ink small', onclick: () => send('chat'), disabled: S.sending }, working ? 'Steer' : 'Send'));
 }
 
 // ---------- the bar under a team's page (T-399) ----------
 // footBar is under the middle of a team's page: what is under way, the box
 // and the week's limit. With the chat alone only the box stays. The New task
-// page and a Board panel on the Lead's chat have a box of their own.
+// page has a box of its own.
 function footBar(f, mem) {
   const alone = chatAlone();
-  const own = S.mode === 'tasks' && mem.lead && !curOpenId() || S.mode === 'board' && S.boardOpen && mem.lead;
-  const box = S.mode === 'chat' ? (mem.name ? chatBox(mem, true) : null) : !own && lead() ? tellBox() : null;
+  const own = S.mode === 'tasks' && mem.lead && !curOpenId();
+  const box = S.mode === 'chat' ? (mem.name ? chatBox(mem) : null) : !own && lead() ? tellBox() : null;
   return h('footer', { class: 'footbar', 'aria-label': 'Under way, message box and limits' },
     S.mode === 'chat' || S.mode === 'tasks' ? toEndButton() : null,
     alone ? null : underRow(f), box, alone ? null : weekRow(f));
@@ -5544,7 +5656,7 @@ function weekRow(f) {
 // to the bottom there. A redraw takes the style away, so draw calls this.
 function footPlace() {
   const bar = document.querySelector('.footbar'), strip = document.querySelector('.notices');
-  if (bar) bar.style.bottom = strip && innerWidth <= 1125 ? strip.offsetHeight + 'px' : '';
+  if (bar) bar.style.bottom = strip && innerWidth <= 900 ? strip.offsetHeight + 'px' : '';
 }
 
 // footFollows says whether the draw ends at the page's end: where the page
@@ -5561,7 +5673,7 @@ function footFollows() {
 // nearEnd is the distance at which a conversation follows what arrives, and
 // past which the arrow back to the newest shows (T-422).
 function nearEnd(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 80; }
-function pageFlows() { return innerWidth <= 1125; }
+function pageFlows() { return innerWidth <= 900; }
 
 // ---------- the arrow back to the newest (T-422) ----------
 function toEndButton() {
@@ -5570,7 +5682,7 @@ function toEndButton() {
 }
 // chatText is the conversation on screen; chatScroll is what scrolls it, the
 // page itself where the page flows, but not beside the Board.
-function chatText() { return document.getElementById('feed') || document.getElementById('centre-scroll'); }
+function chatText() { return document.getElementById('feed') || document.getElementById('centre-scroll') || document.getElementById('panel-story'); }
 function chatScroll(text) { return text && (pageFlows() && S.mode !== 'board' ? document.scrollingElement : text); }
 // toEndSync shows the arrow while the reader is away from the end.
 function toEndSync() {
@@ -6691,7 +6803,7 @@ function viewSkill() {
           sk.card || several ? null : s ? btn('sk-add', 'Add to ' + (give.length > 2 ? give.length + ' members' : give.join(', ')), addSkill, sk.busy, true) : btn('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim(), true)))));
 }
 // setMembers is Settings → Members: one line per member with its model,
-// thinking level, copies and fresh start. A value opens a small window where
+// thinking level, copies and what comes when its chat is full. A value opens a small window where
 // it is changed; one is open at a time (S.cell is its value's button id).
 // The seat's scale control is the only one: a seat's chat opens it here.
 const THINK_ALL = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
@@ -6703,29 +6815,35 @@ function memberCopies(m) {
   if (m.lowest !== m.highest) return m.lowest + ' to ' + m.highest;
   return m.lowest === 1 ? 'Always one' : 'Always ' + m.lowest;
 }
-function freshWords(n) { return !n ? 'Never' : n >= 1000 ? Math.round(n / 100) / 10 + 'k' : String(n); }
-// freshNever says that a member's model holds too few tokens for its fresh
-// start to come.
+function freshWords(n, when) { return !n ? 'Never' : (when === 'compact' ? 'Compact at ' : 'Fresh at ') + (n >= 1000 ? Math.round(n / 100) / 10 + 'k' : n); }
+// freshNever says that a member's model holds too few tokens for its number,
+// so Pi compacts earlier.
 function freshNever(m) {
   const mo = (S.models || []).find((x) => x.provider + '/' + x.id === m.model);
   const win = (mo && mo.contextWindow) || (m.context && m.context.window) || 0;
-  return win && (m.handoverTokens || 0) >= win ? 'This model holds ' + tokensText(win) + ' tokens, so the fresh start will not come. Pi\'s own compaction applies.' : '';
+  const p = fullPoint(m, win);
+  return p.early ? 'This model holds ' + tokensText(win) + ' tokens, so ' + (m.whenFull === 'compact' ? '' : 'the fresh start will not come: ') + 'Pi compacts the chat earlier, at about ' + tokensText(p.at) + '.' : '';
 }
-// memberFresh is the window of Fresh start: how full a member's context may
-// get before a fresh start, for all its copies.
+// memberFresh is the window of When full: what comes when a member's context
+// is full, a fresh start or compaction, and at how many tokens, for all its
+// copies.
 function memberFresh(m) {
-  const id = 'mf-' + m.name;
-  return h('div', { class: 'mwin right', style: 'width: 340px', role: 'dialog', 'aria-label': 'Fresh start of ' + m.displayName, onkeydown: (ev) => { if (ev.key === 'Enter') memberClose(true); } },
+  const id = 'mf-' + m.name, compact = m.whenFull === 'compact', what = (compact ? 'Compaction of ' : 'Fresh start of ') + m.displayName;
+  const way = (when, title) => h('button', { type: 'button', class: 'radio', id: id + '-' + when, role: 'radio', 'aria-checked': String((when === 'compact') === compact),
+    onclick: () => { if ((when === 'compact') !== compact) patchMember(m.name, { whenFull: when }, 'Saved.'); } }, title);
+  return h('div', { class: 'mwin right', style: 'width: 340px', role: 'dialog', 'aria-label': 'When the chat of ' + m.displayName + ' is full', onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON') memberClose(true); } },
+    h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'What comes when the chat is full' }, way('fresh', 'Fresh start'), way('compact', 'Compaction')),
     h('div', { class: 'mfresh', style: 'display: flex; align-items: center; flex-wrap: wrap; gap: 8px' },
-      h('label', { for: id, style: 'color: var(--soft); white-space: nowrap' }, 'Fresh start at'),
-      cfgStep({ id, key: 'mf:' + S.fid + ':' + m.name, saved: m.handoverTokens || 0, label: 'Fresh start of ' + m.displayName, unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more',
+      h('label', { for: id, style: 'color: var(--soft); white-space: nowrap' }, 'At'),
+      cfgStep({ id, key: 'mf:' + S.fid + ':' + m.name, saved: m.handoverTokens || 0, label: what, unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more',
         save: (n) => patchMember(m.name, { handoverTokens: n }, 'Saved.') })),
-    h('p', null, 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.'),
+    h('p', null, compact ? 'When a session holds more tokens than this, Pi summarises the older messages and the member goes on in the same session, on any model it runs on. 50,000 or more, or 0 for never.'
+      : 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.'),
     h('p', { style: 'font-weight: 600; color: var(--soft)' }, 'How sessions work'),
     h('ul', null, [
       'Working members start a new Pi session for each task; the Lead keeps one.',
-      'The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.',
-      'Below that number, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))));
+      compact ? null : 'The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.',
+      compact ? null : 'Below that number, Pi summarises older messages on its own when the context is nearly full.'].map((x) => x && h('li', null, x))));
 }
 function setMembers() {
   const ms = members(), models = S.models;
@@ -6764,13 +6882,13 @@ function setMembers() {
         cell('mt-' + m.name, 'Thinking', think, thinking, () => { S.pickFocus = true; }),
         m.lead ? h('div', { class: 'mcell' }, h('span', { class: 'mcap' }, 'Copies'), h('span', { class: 'mfix' }, memberCopies(m)))
           : cell('ms-' + m.name, 'Copies', memberCopies(m), copies, () => { S.focusNext = 'sc-size-' + scaleDraftOf(m).mode + '-' + m.name; }),
-        cell('mfb-' + m.name, 'Fresh start', freshWords(m.handoverTokens), () => memberFresh(m), () => { S.focusNext = 'mf-' + m.name; }),
+        cell('mfb-' + m.name, 'When full', freshWords(m.handoverTokens, m.whenFull), () => memberFresh(m), () => { S.focusNext = 'mf-' + m.name; }),
         warned ? h('p', { class: 'mhint', role: 'status' }, m.displayName + ' reviews on the same provider (' + prov(m) + ') as ' + builders.map((b) => b.displayName).join(', ') + '. A review is more independent on another one.') : null,
         never ? h('p', { class: 'mhint', role: 'status' }, never) : null));
   };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
     h('div', { class: 'sgrp' },
-      h('div', { class: 'mrow mhead' }, ['Member', 'Model', 'Thinking', 'Copies', 'Fresh start'].map((x) => h('span', null, x))),
+      h('div', { class: 'mrow mhead' }, ['Member', 'Model', 'Thinking', 'Copies', 'When full'].map((x) => h('span', null, x))),
       ms.map(row)),
     fallbackRows());
 }
@@ -6784,7 +6902,7 @@ function memberClose(focus) {
 // so Escape closes only that, not the settings window too.
 function memberEscape() {
   if (!S.cell || S.settings !== 'members') return false;
-  // A fresh start typed and not entered goes with its window. The field
+  // A When full number typed and not entered goes with its window. The field
   // gets its saved number back: the browser would send a changed one as the
   // field goes.
   const el = document.activeElement, name = S.cell.slice(4);
@@ -7405,7 +7523,7 @@ function anGap(ms) { const s = Math.round(ms / 1000); if (s < 60) return s + ' s
 function anTk(n) { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e4 ? Math.round(a / 1e3) + 'k' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'k' : String(Math.round(a))); }
 function anPct(a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; }
 // anHand is the fresh-start number of the seat the page shows.
-function anHand() { const m = members().find((x) => x.name === an().seat); return (m && m.handoverTokens) || 0; }
+function anHand() { const m = members().find((x) => x.name === an().seat); return (m && m.whenFull !== 'compact' && m.handoverTokens) || 0; }
 // SEAT_FILLS are the fills of the seats in the spend chart, in the order
 // they are stacked: checked to stay apart for every kind of colour vision on
 // the page's background. A role's text colour is too light for a fill.
@@ -8439,6 +8557,7 @@ function draw() {
     ce.scrollTop = (S.toBottom || S.centreShown !== shownId) && opensAtTop(shownId) ? 0 : ce.scrollHeight;
     S.toBottom = false;
   }
+  storyPlace();
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // The open team's square is brought into sight, once for each team and each

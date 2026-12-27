@@ -186,7 +186,7 @@ func (f *Factory) rebuilds(m *Member) bool {
 func (f *Factory) memberEnv(m *Member) []string {
 	// rig-roll keeps members' sessions by id and does its own handover, so
 	// an extension that replaces the session behind its back is turned off.
-	env := []string{"PI_AUTO_HANDOVER_ENABLED=0", "RIGROLL_ROLE=" + m.Name}
+	env := []string{"PI_AUTO_HANDOVER_ENABLED=0", "RIGROLL_ROLE=" + m.Name, m.compactEnv()}
 	if f.opt.Env != nil {
 		// The copy's own name: its tools act as that copy, of its role.
 		env = append(env, f.opt.Env(m.Copy)...)
@@ -606,7 +606,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	m.mu.Unlock()
 	if !closing {
 		said := m.stderrTail()
-		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.Named("This member's Pi ended unexpectedly. The next message starts it again with the same session. ") + said})
+		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.endedWord(m) + said})
 		m.ownCrashed(said)
 		if m.Name == m.f.def.Foreman && !m.aside {
 			m.f.leadPiEnded()
@@ -867,6 +867,9 @@ func (m *Member) onEvent(e pirun.Event) {
 		// reads what an extension says.
 		var x struct{ Method, Message string }
 		e.Decode(&x)
+		if x.Method == "notify" {
+			m.compactFault(x.Message)
+		}
 		if x.Method == "notify" && strings.HasPrefix(x.Message, "rig-roll kept ") {
 			f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: f.Named(x.Message)})
 		}
@@ -1246,7 +1249,8 @@ func (m *Member) answerAbout() string {
 	if m.midNote {
 		return "" // its note is no answer (midstage.go)
 	}
-	return m.replyTo
+	id, _ := replyTask(m.replyTo)
+	return id
 }
 
 // say gives the owner's words to the member: as a steer while it works, as

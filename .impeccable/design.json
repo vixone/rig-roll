@@ -672,8 +672,8 @@
         "section": "colors"
       },
       {
-        "name": "The page is drawn at 125%",
-        "body": "Every size in this document is a measure before that: a 13px button is 16px on the screen. The owner reads the page from a distance. The scale is one value, `--scale` in `page.html`; a part of the window (`vh`, `vw`) is divided by it, a place the pointer gives goes through `pg()`, and a breakpoint is the width of the window. `scale_test.go` checks it.",
+        "name": "The page is drawn at its measures",
+        "body": "Every size in this document is the size on the screen at the browser's 100%: a 13px button is 13px. The scale is one value, now 1, `--scale` in `page.html`; a part of the window (`vh`, `vw`) is divided by it, a place the pointer gives goes through `pg()`, and a breakpoint is the width of the window. `scale_test.go` checks it.",
         "section": "typography"
       },
       {

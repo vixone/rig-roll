@@ -161,6 +161,8 @@ type Block struct {
 	Result bool `json:"result,omitempty"`
 	// Team marks a message between two linked Leads (teamwords.go).
 	Team *TeamWord `json:"team,omitempty"`
+	// NoReport marks the answer to words that moved nothing (wordsonly.go).
+	NoReport bool `json:"noReport,omitempty"`
 }
 
 // Decision is a card waiting for the owner's Yes, No or Other.
@@ -508,10 +510,12 @@ func idNum(id string) int {
 func (f *Factory) addBlock(id string, b Block) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	id, only := replyTask(id)
 	if it := f.items[id]; it != nil {
 		if b.At == "" {
 			b.At = now()
 		}
+		b.NoReport = b.NoReport || only
 		it.Blocks = append(it.Blocks, b)
 		f.saveItem(it)
 	}
@@ -552,17 +556,18 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 // new conversation; without it the message goes straight to the member and
 // makes no item.
 func (f *Factory) SayWithMarks(member, text, about string, files []string, marks []int, newConv bool) (string, error) {
-	return f.sayIn(LaneWaiting, member, text, about, files, marks, newConv)
+	return f.sayIn(LaneWaiting, member, text, about, files, marks, newConv, false)
 }
 
 // SayForLater opens a new task in the Backlog from the owner's words, as
 // the new-task box does with "Later (Backlog)" ticked. No one gets it yet.
 func (f *Factory) SayForLater(text string, files []string, marks []int) (string, error) {
-	return f.sayIn(LaneBacklog, f.Lead(), text, "", files, marks, true)
+	return f.sayIn(LaneBacklog, f.Lead(), text, "", files, marks, true, false)
 }
 
-// sayIn is SayWithMarks; a new task it opens goes to lane.
-func (f *Factory) sayIn(lane, member, text, about string, files []string, marks []int, newConv bool) (string, error) {
+// sayIn is SayWithMarks; a new task it opens goes to lane. With only, the
+// words about a task move nothing (SayOnly).
+func (f *Factory) sayIn(lane, member, text, about string, files []string, marks []int, newConv, only bool) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" && len(files) == 0 {
 		return "", errors.New("There is nothing to send.")
@@ -638,7 +643,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		c.Talk = 0 // the owner has written in this conversation
 		f.saveItem(c)
 	}
-	if isConv && it.Lane == LaneDone {
+	if isConv && it.Lane == LaneDone && !only {
 		// Done is final: the words would start it again.
 		f.mu.Unlock()
 		return "", errDone(it.ID)
@@ -646,7 +651,10 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 	if isConv {
 		it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: text, At: now()})
 		replyTo = it.ID
-		if r := it.Run; r != nil {
+		if only {
+			replyTo += onlyMark
+		}
+		if r := it.Run; r != nil && !only {
 			switch {
 			case it.Lane == LaneStopped:
 				// It goes on from where it stopped, or was closed.
@@ -801,7 +809,7 @@ const nothingSaid = "(none)"
 
 func lastFrom(it *Item, who string) string {
 	for _, v := range slices.Backward(it.Blocks) {
-		if v.Who == who {
+		if v.Who == who && !v.NoReport {
 			return v.Text
 		}
 	}
@@ -1485,8 +1493,9 @@ type MemberInfo struct {
 	Latest   string `json:"latest,omitempty"`
 	Thinking string `json:"thinking"`
 	// HandoverAt is the context size in tokens at which the member starts
-	// fresh; 0 is never.
-	HandoverAt int `json:"handoverTokens"`
+	// fresh, or compacts (WhenFull "compact", else "fresh"); 0 is never.
+	HandoverAt int    `json:"handoverTokens"`
+	WhenFull   string `json:"whenFull"`
 	// ThinkingLevels are the levels the member's model offers, as its Pi
 	// reported them; empty until the Pi has started.
 	ThinkingLevels []string     `json:"thinkingLevels"`
@@ -1582,7 +1591,7 @@ func (f *Factory) memberInfo(r *role) MemberInfo {
 		ms = &MemberState{}
 	}
 	info := MemberInfo{Name: r.Name, Role: r.Kind, Key: r.Index + 1, Status: "idle", Cost: ms.Cost,
-		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.handoverAt(), Lead: r.Name == f.def.Foreman,
+		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.limit(), WhenFull: ms.whenFull(), Lead: r.Name == f.def.Foreman,
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
 	if drops := f.droppedAlone(); drops != nil {

@@ -39,12 +39,14 @@ func TestTheArrowShowsWhereThePageStopsFollowing(t *testing.T) {
 	want(t, toEndFuncs(t)+`
 const see = () => { toEndSync(); console.log(b.hidden ? 'none' : 'arrow'); };
 see(); feed.scrollTop = 1021; see(); feed.scrollTop = 1020; see();
-innerWidth = 1000; see(); S.mode = 'board'; see(); S.mode = 'tasks'; page.scrollTop = 0; feed.scrollTop = 1100; see();
+innerWidth = 800; see(); S.mode = 'board'; see(); S.mode = 'tasks'; page.scrollTop = 0; feed.scrollTop = 1100; see();
+// The story of a task beside the Board, with no copy at work.
+S.mode = 'board'; delete els.feed; els['panel-story'] = box('story'); els['panel-story'].scrollTop = 0; see(); delete els['panel-story'];
 // No conversation on screen, no arrow.
-delete els.feed; see();
+see();
 // Hidden while it has the keyboard, it hands it to the conversation.
 els.feed = feed; innerWidth = 1440; document.activeElement = b; see(); console.log(document.activeElement.id);
-`, "none", "none", "arrow", "none", "arrow", "arrow", "none", "none", "feed")
+`, "none", "none", "arrow", "none", "arrow", "arrow", "arrow", "none", "none", "feed")
 }
 
 // A press reaches the end also when text arrives on the way, and leaves the
@@ -74,11 +76,24 @@ for (const mode of ['chat', 'tasks', 'board', 'analytics']) {
 `, "chat:Go to the newest message button false", "tasks:Go to the newest message button true", "board:", "analytics:")
 }
 
+// The Board's panel has it above its box, over a copy's chat and over a task's
+// story alike.
+func TestTheBoardsPanelHasTheArrowAboveItsBox(t *testing.T) {
+	want(t, boardPanelJS(t)+fn(t, pageScript(t), "toEndButton")+`
+const goToEnd = () => {};
+for (const id of ['T-1', 'T-5']) {
+  openBoardChat(card(id));
+  const [middle, at, box] = panel().kids[2].kids;
+  console.log([middle.props.id, at.props.class, at.kids.map((k) => k.props.id), area(box).props.id].join(' '));
+}
+`, "panel-story toend-at to-end say", "chat-of-builder toend-at to-end say")
+}
+
 // On a task's page that flows, one read at its end stays there; a task just
 // opened is left where it is.
 func TestAFlowingTaskPageFollows(t *testing.T) {
 	want(t, barJS(t, "footFollows", "nearEnd", "pageFlows", "curOpenId")+`
-let innerWidth = 1000; const p = { scrollHeight: 3000, scrollTop: 2100, clientHeight: 900 };
+let innerWidth = 800; const p = { scrollHeight: 3000, scrollTop: 2100, clientHeight: 900 };
 const document = { scrollingElement: p }, lead = () => 'lead';
 const S = { mode: 'tasks', m: 'lead', open: { lead: 'T-1' } };
 console.log(footFollows()); S.centreShown = 'T-1'; console.log(footFollows()); p.scrollTop = 0; console.log(footFollows());
@@ -146,34 +161,46 @@ func TestTheArrowInABrowser(t *testing.T) {
 const toEndRun = `async (page, url) => {
   const wrong = [];
   const LONG = Array.from({ length: 60 }, (_, i) => ({ k: 'said', text: 'Line ' + i + ' of a long answer.' }));
-  for (const [width, view, motion] of [[1440, 'chat', 'no-preference'], [1000, 'chat', 'reduce'], [1440, 'board', 'no-preference'], [1000, 'tasks', 'no-preference']]) {
+  for (const [width, view, motion] of [[1440, 'chat', 'no-preference'], [800, 'chat', 'reduce'], [1440, 'board', 'no-preference'], [1440, 'story', 'no-preference'], [800, 'tasks', 'no-preference']]) {
     const at = view + ' at ' + width + ' px: ';
     await page.emulateMedia({ reducedMotion: motion });
     await page.setViewportSize({ width, height: 800 });
     const home = url + '/f/test-team';
-    await page.goto(home + (view === 'board' ? '?view=board' : '?m=lead&view=chat'));
-    if (view === 'board') {
+    const panel = view === 'board' || view === 'story';
+    await page.goto(home + (panel ? '?view=board' : '?m=lead&view=chat'));
+    if (panel) {
+      // The Board's panel: a card with a copy at work has its chat, any other the task's story.
       await page.locator('#board [data-card]').first().waitFor();
-      await page.evaluate(() => openBoardChat(S.board.tasks[0]));
-      await page.locator('#board-panel #feed').waitFor();
+      await page.evaluate((view) => openBoardChat(S.board.tasks.find((t) => !atWork(t.id) === (view === 'story'))), view);
+      await page.locator(view === 'story' ? '#panel-story .tl' : '#board-panel #feed').waitFor();
     } else await page.locator('.chat-id').waitFor();
     if (view === 'tasks') {
       // The long seed task, which is the one with the most to read.
       await page.evaluate(() => openItem(lead(), 'T-1'));
       await page.locator('#item-title').waitFor();
-    } else await page.evaluate((long) => { S.feeds[S.m] = long; render(); }, LONG);
+    } else if (view === 'story') await page.evaluate(() => {
+      S.items[S.boardOpen].blocks.push({ who: 'you', text: 'A long word from the owner.' + '\\n\\nOne more line.'.repeat(60) });
+      render();
+    });
+    else await page.evaluate((long) => { S.feeds[S.m] = long; render(); }, LONG);
     const button = page.getByRole('button', { name: 'Go to the newest message' });
     const state = () => page.evaluate(() => {
       const text = chatText(), el = chatScroll(text), b = document.getElementById('to-end');
       return { left: el.scrollHeight - el.scrollTop - el.clientHeight, top: el.scrollTop, shows: !!b && !b.hidden, focus: document.activeElement === text };
     });
     const frame = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    // Text arrives: a member writing, or on a task's page a taller last line.
-    const more = () => page.evaluate((view) => {
+    // Text arrives: a member writing, on a task's page a taller last line, and
+    // in a story words that grow, or a new one, which the story goes to (T-414).
+    const more = (added) => page.evaluate(([view, added]) => {
+      const grown = '\n\nA new paragraph.'.repeat(5);
       if (view === 'tasks') { const a = document.querySelector('#centre-scroll article'); a.style.paddingBottom = (parseFloat(a.style.paddingBottom || 0) + 300) + 'px'; }
-      else S.partial[S.m + '\u0000'] = (S.partial[S.m + '\u0000'] || '') + '\n\nA new paragraph.'.repeat(5);
+      else if (view === 'story') { const blocks = S.items[S.boardOpen].blocks; if (added) blocks.push({ who: 'you', text: grown }); else blocks[blocks.length - 1].text += grown; }
+      else {
+        const key = S.m + '\u0000' + (view === 'board' ? panelCopy(members().find((m) => m.name === S.m), S.boardOpen).name : '');
+        S.partial[key] = (S.partial[key] || '') + grown;
+      }
       render();
-    }, view);
+    }, [view, added]);
     await frame();
     await page.evaluate(() => { const el = chatScroll(chatText()); el.scrollTop = el.scrollHeight; });
     await frame();
@@ -198,12 +225,12 @@ const toEndRun = `async (page, url) => {
     if (!(await state()).shows) continue;
     // Enter for the desktop widths, a click for the others.
     if (width === 1440) { await button.focus(); await page.keyboard.press('Enter'); } else await button.click();
-    await more();
+    await more(true);
     await page.waitForTimeout(400);
     let end = await state();
     if (end.left >= 80 || end.shows) wrong.push(at + 'a press left ' + end.left + ' px, arrow ' + end.shows);
     if (!end.focus) wrong.push(at + 'the focus is not on the conversation');
-    await more();
+    await more(true);
     await frame();
     end = await state();
     if (end.left >= 80 || end.shows) wrong.push(at + 'the next text was not followed: ' + end.left + ' px left, arrow ' + end.shows);
