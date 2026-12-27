@@ -116,8 +116,9 @@ func checkLayout(t *testing.T, width int, part string) {
 	}
 	t.Cleanup(func() {
 		// `close` waits for Chrome to shut down, long seconds on a busy
-		// computer. Nothing in it is kept, so it is killed.
-		if found.Browser > 0 && syscall.Kill(found.Browser, syscall.SIGKILL) == nil {
+		// computer. Nothing in it is kept, so it is killed, with its helpers:
+		// the browser leads a process group of its own.
+		if found.Browser > 1 && syscall.Kill(-found.Browser, syscall.SIGKILL) == nil {
 			return
 		}
 		browser(context.Background(), "close")
