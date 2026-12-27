@@ -118,14 +118,11 @@ func TestTheLeadReadsTheFlow(t *testing.T) {
 // flowJS cuts the Analytics page's functions out of the page.
 func flowJS(t *testing.T) string {
 	src := pageScript(t)
-	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (AN_CATS|AN_MARKS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
+	js := tagJS + "const sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (FLOW_PERIODS|AN_CATS|AN_MARKS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
 	for _, name := range []string{"money", "dur", "shortModel", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam", "loadFailed",
 		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatSlot", "anSeatFill", "anSeatName", "anConvName", "anKV", "anStep",
 		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anOver", "anHints", "anConvs", "anSeat"} {
 		js += fn(t, src, name)
-	}
-	if !strings.Contains(src, "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];") {
-		t.Fatal("the page's periods changed: change flowJS too")
 	}
 	return js + `
 const calls = [], opened = [];

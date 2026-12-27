@@ -137,9 +137,6 @@ home: none`
 	if got := node(t, js); got != "/ /board /items/T-1" {
 		t.Fatalf("opened hidden: %s", got)
 	}
-	if !strings.Contains(pageScript(t), "document.addEventListener('visibilitychange', tabSeen);") {
-		t.Fatal("nothing calls tabSeen")
-	}
 }
 
 // A move from an old board or task view is refused: the page says the

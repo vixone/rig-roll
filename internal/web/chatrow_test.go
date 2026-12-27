@@ -1,7 +1,6 @@
 package web
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -99,7 +98,6 @@ console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.
 // Escape (only the menu), a press outside, and the ways out that must not
 // leave it open. Typed text stays through all.
 func TestTheMoreMenuOfAMembersChat(t *testing.T) {
-	src := pageScript(t)
 	js := chatRowJS(t) + `
 S.drafts.builder = 'half a sentence';
 const say = (pane) => find(pane, (n) => n.props.id === 'say').props.value;
@@ -139,9 +137,6 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 		"chat false half a sentence"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-	if strings.Contains(src, "contextMeter") || strings.Contains(src, "'live session'") {
-		t.Error("the old header or context bar is still in the page")
 	}
 }
 

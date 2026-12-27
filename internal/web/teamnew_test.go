@@ -223,7 +223,7 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 		{map[string]any{"action": "crew", "name": "Readers", "template": "research"}, []string{"A research team takes no handed work"}},
 		{map[string]any{"action": "crew", "name": "Other"}, []string{"There is already a team called Other"}},
 		{map[string]any{"action": "team", "name": "Shut", "git": e.httpsAt + "/o/app.git"}, []string{"No access to", window}},
-		{map[string]any{"action": "team", "name": "Pass", "git": "http" + "s://me:pa55@host/o/app.git"}, []string{window}},
+		{map[string]any{"action": "team", "name": "Pass", "git": "https://me:pa55@host/o/app.git"}, []string{window}},
 		{map[string]any{"action": "team", "name": "Gone", "git": "git@host:o/none.git"}, []string{"There is no repository", window}},
 		{map[string]any{"action": "team"}, []string{"Give the factory a name."}},
 	} {
@@ -239,7 +239,7 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 // An address with a password in it is refused before any card keeps it.
 func TestNoCardKeepsAPassword(t *testing.T) {
 	e := startTeams(t)
-	code, out := e.tool(e.self, "lead", "team_new", map[string]any{"action": "team", "name": "Pass", "git": "http" + "s://me:pa55@host/o/app.git", "reason": "x"})
+	code, out := e.tool(e.self, "lead", "team_new", map[string]any{"action": "team", "name": "Pass", "git": "https://me:pa55@host/o/app.git", "reason": "x"})
 	if code != http.StatusConflict || !strings.Contains(out, "New factory window") || e.cards() != 0 {
 		t.Fatalf("%d %s, %d cards", code, out, e.cards())
 	}
