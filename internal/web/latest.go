@@ -35,9 +35,5 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out, err := s.Hub.Preview(in.CreateRequest)
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, out)
+	answer(w, http.StatusBadRequest, out, err)
 }

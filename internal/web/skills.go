@@ -18,11 +18,7 @@ import (
 
 // skillLook is POST /api/f/{id}/skills/preview: the whole skill, or choices
 // when the repository has several. It keeps nothing.
-func (s *Server) skillLook(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) skillLook(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct {
 		skills.Request
 		Member string `json:"member"`
@@ -43,11 +39,7 @@ func (s *Server) skillLook(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]any{"skill": sk, "source": sk.Source()})
 }
 
-func (s *Server) skillAdd(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
+func (s *Server) skillAdd(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
 	var in struct {
 		skills.Request
 		Members []string `json:"members"`
@@ -56,35 +48,15 @@ func (s *Server) skillAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := f.AddSkill(r.Context(), in.Request, in.Members)
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]string{"result": out})
+	answer(w, http.StatusBadRequest, map[string]string{"result": out}, err)
 }
 
-func (s *Server) skillRemove(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	if err := f.RemoveSkill(r.PathValue("m"), r.PathValue("name")); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]bool{"ok": true})
+func (s *Server) skillRemove(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	answer(w, http.StatusBadRequest, map[string]bool{"ok": true}, f.RemoveSkill(r.PathValue("m"), r.PathValue("name")))
 }
 
-func (s *Server) skillUndo(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	if err := f.UndoSkill(r.PathValue("m"), r.PathValue("name")); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]bool{"ok": true})
+func (s *Server) skillUndo(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	answer(w, http.StatusBadRequest, map[string]bool{"ok": true}, f.UndoSkill(r.PathValue("m"), r.PathValue("name")))
 }
 
 // proposal is the Lead's proposal as a request for the skill.
