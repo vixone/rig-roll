@@ -359,10 +359,5 @@ func (l *eventLog) addOld(member string, old []Event) {
 	if len(l.events) > keepEvents {
 		l.events = append([]Event(nil), l.events[len(l.events)-keepEvents/2:]...)
 	}
-	for c := range l.subs {
-		select {
-		case c <- struct{}{}:
-		default:
-		}
-	}
+	l.bell.Ring()
 }

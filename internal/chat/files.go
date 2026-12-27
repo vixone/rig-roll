@@ -60,24 +60,12 @@ func (b *Bridge) collectFiles() {
 	for _, t := range teams {
 		for _, x := range b.opt.Teams.Files(t.ID) {
 			key := "file:" + t.ID + "@" + t.Made + ":" + x.Ref
-			b.mu.Lock()
-			var err error
-			if !slices.Contains(b.st.Took, key) {
-				was := b.st
+			err := b.once(key, func() {
 				if b.st.Phone != nil {
 					name := label(teams, t)
 					b.st.Out = append(b.st.Out, piece{teamKey: keyOf(t), Text: fileCaption(name, x), File: &outFile{Path: x.Path, Team: name}})
 				}
-				b.st.Took = append(b.st.Took, key)
-				if i := len(b.st.Took) - keptRefs; i > 0 {
-					b.st.Took = b.st.Took[i:]
-				}
-				if err = b.save(); err != nil {
-					b.st = was
-					b.opt.Log("chat.json could not be saved: " + err.Error())
-				}
-			}
-			b.mu.Unlock()
+			})
 			if err == nil {
 				if err := b.opt.Teams.FileSent(t.ID, x.Ref); err != nil {
 					b.opt.Log("a file could not be marked as taken: " + err.Error())

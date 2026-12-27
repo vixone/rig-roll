@@ -9,7 +9,6 @@ import (
 	"unicode/utf16"
 
 	"rigroll/internal/chat"
-	"rigroll/internal/chat/telegram"
 	"rigroll/internal/chat/telegram/standin"
 )
 
@@ -158,16 +157,10 @@ func TestAFileArrivesBeforeWhatTheLeadWroteAfterIt(t *testing.T) {
 	r.pair()
 	r.tg.Say(standin.From{Text: "the design, please"})
 	r.read()
-	texts := func() (out []string) {
-		for _, m := range r.tg.Sent() {
-			out = append(out, m.Text)
-		}
-		return out
-	}
 
 	// The Lead shows a file and answers while the bridge is between reading
 	// the files and the answers.
-	n := len(texts())
+	n := len(r.sent(0))
 	r.hub.mu.Lock()
 	ref := r.hub.refs[0]
 	r.hub.hook = func(what string) {
@@ -180,13 +173,13 @@ func TestAFileArrivesBeforeWhatTheLeadWroteAfterIt(t *testing.T) {
 	}
 	r.hub.mu.Unlock()
 	r.hub.Changed()
-	waitFor(t, "the file and the answer", func() bool { return len(texts()) == n+2 })
-	if got := texts()[n:]; got[0] != "Alpha:\nplan.md" || got[1] != "The design is the file I just sent." {
+	waitFor(t, "the file and the answer", func() bool { return len(r.sent(0)) == n+2 })
+	if got := r.sent(0)[n:]; got[0] != "Alpha:\nplan.md" || got[1] != "The design is the file I just sent." {
 		t.Fatalf("the order: %q", got)
 	}
 
 	// The same for a card.
-	n = len(texts())
+	n = len(r.sent(0))
 	r.hub.mu.Lock()
 	r.hub.hook = func(what string) {
 		if what == "cards" {
@@ -197,8 +190,8 @@ func TestAFileArrivesBeforeWhatTheLeadWroteAfterIt(t *testing.T) {
 	}
 	r.hub.mu.Unlock()
 	r.hub.Changed()
-	waitFor(t, "the file and the card", func() bool { return len(texts()) == n+2 })
-	if got := texts()[n:]; got[0] != "Alpha:\nsecond" || !strings.Contains(got[1], "Is that right?") {
+	waitFor(t, "the file and the card", func() bool { return len(r.sent(0)) == n+2 })
+	if got := r.sent(0)[n:]; got[0] != "Alpha:\nsecond" || !strings.Contains(got[1], "Is that right?") {
 		t.Fatalf("the order: %q", got)
 	}
 }
@@ -240,14 +233,8 @@ func TestAnUploadThatHangsIsGivenUp(t *testing.T) {
 	r := newRig(t, "Alpha")
 	r.pair()
 	r.b.Close()
-	b, err := chat.New(chat.Options{Home: r.home, Service: telegram.New(r.url), Teams: r.hub, Retry: time.Millisecond,
-		Upload: 50 * time.Millisecond, Log: func(string) {}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.Start()
-	t.Cleanup(b.Close)
-	r.b = b
+	r.upload = 50 * time.Millisecond
+	r.start()
 	for range 3 {
 		r.tg.Fail("sendDocument", standin.Hang)
 	}
@@ -270,10 +257,7 @@ func TestANetworkThatIsDownDoesNotGiveAFileUp(t *testing.T) {
 func TestAPressIsAnsweredWhileAFileUploads(t *testing.T) {
 	r := newRig(t, "Alpha")
 	r.pair()
-	r.hub.mu.Lock()
-	r.hub.cards = []chat.Card{{Team: "alpha", ID: "D-1", Item: "T-1", TeamName: "Alpha", Kind: "Question", Question: "Go on?"}}
-	r.hub.mu.Unlock()
-	r.hub.Changed()
+	r.hub.raise(chat.Card{Team: "alpha", ID: "D-1", Item: "T-1", TeamName: "Alpha", Kind: "Question", Question: "Go on?"})
 	r.sent(2)
 	r.tg.Fail("sendDocument", standin.Hang)
 	r.hub.show("alpha", "FILE-1", "/p/slow.bin", "", []byte("x"))
@@ -285,19 +269,8 @@ func TestAPressIsAnsweredWhileAFileUploads(t *testing.T) {
 	if err := r.b.Unpair(); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.b.NewCode(); err != nil {
-		t.Fatal(err)
-	}
-	r.tg.Say(standin.From{Text: "/start " + r.b.Status().Code})
-	waitFor(t, "the pairing's answer", func() bool {
-		n := 0
-		for _, m := range r.tg.Sent() {
-			if strings.HasPrefix(m.Text, "This phone is paired") {
-				n++
-			}
-		}
-		return n == 2
-	})
+	r.tg.Say(standin.From{Text: "/start " + r.newCode()})
+	waitFor(t, "the pairing's answer", func() bool { return r.count("This phone is paired") == 2 })
 }
 
 func TestNoFileGoesWithoutAPairedPhone(t *testing.T) {

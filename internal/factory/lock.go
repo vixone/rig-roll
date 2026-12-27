@@ -2,8 +2,6 @@ package factory
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,9 +44,7 @@ const probeWait = 2 * time.Second
 // takeLock takes the folder for this hub, whose address is own, or says who
 // has it.
 func takeLock(dir, own string) (*hubLock, error) {
-	id := make([]byte, 8)
-	rand.Read(id)
-	mine := &hubLock{PID: os.Getpid(), URL: own, ID: hex.EncodeToString(id), At: now()}
+	mine := &hubLock{PID: os.Getpid(), URL: own, ID: platform.RandomHex(8), At: now()}
 	b, err := json.Marshal(mine)
 	if err != nil {
 		return nil, err

@@ -6,6 +6,7 @@ package hub
 // member's model before it is made.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,14 +46,14 @@ func (h *Hub) modelList(refresh bool) []factory.ModelRef {
 	return list
 }
 
-// RefreshModels has Pi fetch its list of models and reads it again, so a
+// refreshModels has Pi fetch its list of models and reads it again, so a
 // newer model is seen without a restart. With no network the saved list
 // stays.
-func (h *Hub) RefreshModels(ctx context.Context) {
+func (h *Hub) refreshModels(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	argv := pirun.Command()
-	cmd := exec.CommandContext(ctx, argv[0], append(argv[1:len(argv):len(argv)], "--agent-dir", h.AgentDir(), "update", "--models")...)
+	cmd := exec.CommandContext(ctx, argv[0], append(argv[1:], "--agent-dir", h.AgentDir(), "update", "--models")...)
 	cmd.Dir, cmd.WaitDelay = h.opt.Home, 5*time.Second
 	cmd.Run()
 	if ctx.Err() == nil {
@@ -69,7 +70,7 @@ func (h *Hub) KeepModelsNew() {
 	go func() {
 		defer close(done)
 		for {
-			h.RefreshModels(ctx)
+			h.refreshModels(ctx)
 			select {
 			case <-ctx.Done():
 				return
@@ -180,7 +181,7 @@ func (h *Hub) Preview(req CreateRequest) (*Preview, error) {
 	opt := factory.Options{DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, FlagTiers: h.opt.FlagTiers}
 	out.Seats = opt.PreviewSeats(def, roles(def), project, out.Provider, list)
 	limit := dailyLimits[h.ownTemplate(req, project)]
-	out.Limit, out.LimitWhy = limit.USD, limit.Why
+	out.Limit, out.LimitWhy = limit.USD, limit.why
 	if factory.ResearchNeedsWeb(def) {
 		row := factory.OfferedExtra(h.offered, "web")
 		out.Web = &row
@@ -212,11 +213,7 @@ func (h *Hub) previewDef(req CreateRequest, project string) (*ofs.Factory, error
 		}
 	}
 	if req.SpecDir == "" {
-		id := req.Template
-		if id == "" {
-			id = "starter"
-		}
-		if dir := h.TemplateDir(id); dir != "" {
+		if dir := h.TemplateDir(cmp.Or(req.Template, "starter")); dir != "" {
 			return ofs.Load(dir)
 		}
 		return nil, errors.New("There is no such template.")
@@ -225,14 +222,6 @@ func (h *Hub) previewDef(req CreateRequest, project string) (*ofs.Factory, error
 	if err != nil {
 		return nil, err
 	}
-	tmp, err := os.MkdirTemp("", "rigroll-preview-*")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(tmp)
-	dst := filepath.Join(tmp, "factory")
-	if _, err := importTo(src, dst, true); err != nil {
-		return nil, err
-	}
-	return ofs.Load(dst)
+	d, unread, err := tryImport(src, true)
+	return d, cmp.Or(err, unread)
 }

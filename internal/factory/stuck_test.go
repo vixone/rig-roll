@@ -200,7 +200,6 @@ func TestATaskThatBuiltNothingSaysSo(t *testing.T) {
 // When a task starts, the tasks behind it get their new place in line.
 func TestTheLineTagsFollowTheQueue(t *testing.T) {
 	f := &Factory{items: map[string]*Item{}, shut: false}
-	f.log.init()
 	f.dir = t.TempDir()
 	for _, id := range []string{"T-1", "T-2", "T-3"} {
 		f.items[id] = conv(id, "open", "Queued.", &Run{Step: "start"})

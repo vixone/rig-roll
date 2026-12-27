@@ -22,7 +22,7 @@ func (b *Builder) SetLine(chat, line string) {
 
 // SetFolder puts a folder the owner named in the chat into the line.
 func (b *Builder) SetFolder(chat, folder string) (string, error) {
-	c := b.chatFor(chat, "factory")
+	c := b.chatFor(chat)
 	if c == nil {
 		return "", errors.New("This dialog is not for a new factory.")
 	}

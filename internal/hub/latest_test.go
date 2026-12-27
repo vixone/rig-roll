@@ -48,7 +48,7 @@ func latestHub(t *testing.T, opt Options, models ...string) (*Hub, string) {
 var both = []string{"anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5", "openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.2-sol"}
 
 // made creates a team and returns each member's model.
-func made(t *testing.T, h *Hub, req CreateRequest) (string, map[string]string) {
+func made(t *testing.T, h *Hub, req CreateRequest) map[string]string {
 	t.Helper()
 	if req.Name == "" {
 		req.Name = "T"
@@ -62,7 +62,7 @@ func made(t *testing.T, h *Hub, req CreateRequest) (string, map[string]string) {
 	for _, m := range h.Factory(out.ID).Summary().Members {
 		got[m.Name] = m.Model
 	}
-	return out.ID, got
+	return got
 }
 
 func isOn(t *testing.T, what string, got map[string]string, lead, worker string) {
@@ -82,7 +82,7 @@ func TestEveryTemplateStartsOnTheLatest(t *testing.T) {
 	old := map[string]string{"strong": "anthropic/claude-opus-4-1", "review": "anthropic/claude-opus-4-1"}
 	h, _ := latestHub(t, Options{TierModels: old}, both...)
 	for _, id := range []string{"starter", "debug", "solo"} {
-		_, got := made(t, h, CreateRequest{Name: id, Template: id})
+		got := made(t, h, CreateRequest{Name: id, Template: id})
 		isOn(t, id, got, "anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5")
 	}
 }
@@ -100,7 +100,7 @@ func TestTheOwnerChoosesTheProviderAndTheNextTeamFollows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, got := made(t, h, CreateRequest{Template: "starter", Provider: "chatgpt"})
+	got := made(t, h, CreateRequest{Template: "starter", Provider: "chatgpt"})
 	isOn(t, "chatgpt", got, "openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.2-sol")
 	for _, s := range gpt.Seats {
 		if s.Model != got[s.Name] || !strings.HasPrefix(s.Words, "Latest ") {
@@ -112,7 +112,7 @@ func TestTheOwnerChoosesTheProviderAndTheNextTeamFollows(t *testing.T) {
 	if next.Provider != "chatgpt" {
 		t.Errorf("preselected %q", next.Provider)
 	}
-	_, got = made(t, h, CreateRequest{Name: "U", Template: "starter"})
+	got = made(t, h, CreateRequest{Name: "U", Template: "starter"})
 	isOn(t, "preselected", got, "openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.2-sol")
 	if _, err := h.Create(CreateRequest{Name: "V", Project: filepath.Join(t.TempDir(), "p"), Provider: "grok"}); err == nil {
 		t.Error("a provider with no sign-in was taken")
@@ -122,7 +122,7 @@ func TestTheOwnerChoosesTheProviderAndTheNextTeamFollows(t *testing.T) {
 func TestAFlagOfThisStartWins(t *testing.T) {
 	flag := map[string]string{"strong": "anthropic/claude-opus-4-1"}
 	h, _ := latestHub(t, Options{TierModels: flag, FlagTiers: flag}, append(both, "anthropic/claude-opus-4-1")...)
-	_, got := made(t, h, CreateRequest{Template: "starter"})
+	got := made(t, h, CreateRequest{Template: "starter"})
 	if got["lead"] != "anthropic/claude-opus-4-1" || got["builder"] != "anthropic/claude-sonnet-5-5" {
 		t.Errorf("%v", got)
 	}
@@ -134,7 +134,7 @@ func TestNoneOfTheFourGoesAsBefore(t *testing.T) {
 	if err != nil || len(p.Makers) != 0 || p.Provider != "" || p.Seats[0].Words != "Pi's own default" {
 		t.Fatalf("preview: %+v %v", p, err)
 	}
-	_, got := made(t, h, CreateRequest{Template: "solo"})
+	got := made(t, h, CreateRequest{Template: "solo"})
 	isOn(t, "no provider", got, "", "")
 }
 
@@ -145,7 +145,7 @@ func TestANewerModelIsSeenWithoutARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	offers(t, file, append(both, "anthropic/claude-sonnet-5-6")...)
-	h.RefreshModels(context.Background())
+	h.refreshModels(context.Background())
 	choices := factory.LatestChoices(h.ModelList())
 	if len(choices) != 4 || choices[1].Name != "Latest Sonnet (now 5.6)" {
 		t.Fatalf("%+v", choices)

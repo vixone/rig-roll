@@ -18,8 +18,8 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// Roles are the worker roles of the Open Factory Spec.
-var Roles = []string{"foreman", "triage", "spec", "implement", "review", "verify", "custom"}
+// specRoles are the worker roles of the Open Factory Spec.
+var specRoles = []string{"foreman", "triage", "spec", "implement", "review", "verify", "custom"}
 
 // MemberSpec is one member the builder proposes.
 type MemberSpec struct {
@@ -64,7 +64,6 @@ type Proposal struct {
 	Description string       `json:"description,omitempty"`
 	Members     []MemberSpec `json:"members"`
 	Stages      []StageSpec  `json:"stages,omitempty"`
-	Why         string       `json:"why,omitempty"`
 	// Facts are the project's, for every member's prompt.
 	Facts string `json:"facts,omitempty"`
 	// Result makes a custom team's tasks end in a result file, not a merge.
@@ -84,7 +83,7 @@ var nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 // ProposeFactory checks a proposed factory and puts it on the dialog's card.
 // The error lists every problem, for the builder to fix.
 func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
-	c := b.chatFor(chat, "factory")
+	c := b.chatFor(chat)
 	if c == nil {
 		return "", errors.New("This dialog is not for a new factory.")
 	}
@@ -148,7 +147,8 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("The proposal does not hold together yet. Fix this and propose again:\n%v", err)
 	}
-	if def, err = setCopies(dir, def, p.Copies); err != nil {
+	def, several, err := setCopies(dir, def, p.Copies)
+	if err != nil {
 		return "", err
 	}
 	p.Scaling = def.Scaling
@@ -170,7 +170,7 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	c.show(folder)
 	b.mu.Unlock()
 	said := "The owner now sees your proposal as a card with Launch. Say in one or two sentences why this team fits; do not repeat the card."
-	if manyCopies(p.Copies) {
+	if several {
 		said += " Also say in one sentence what copies are: rig-roll starts copies as work waits and stops those above lowest when they are idle, each copy on a task of its own."
 	}
 	if def.Auto {
@@ -202,35 +202,31 @@ func (b *Builder) ConfirmFrom(chat, name, folder string, from hub.GitSource, pro
 	if p == nil {
 		return nil, errors.New("There is nothing proposed to confirm.")
 	}
-	switch p.Kind {
-	case "factory":
-		if strings.TrimSpace(name) == "" {
-			name = p.Name
-		}
-		if strings.TrimSpace(folder) == "" && from.Git == "" {
-			folder = p.Folder
-		}
-		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, Builtin: p.Template, FitCap: true, GitSource: from, Provider: strings.Join(provider, "")})
-		if err != nil {
-			return nil, err
-		}
-		if out.Reused && !sameCopies(b.opt.Hub.Factory(out.ID).Def(), p.Members) {
-			out.Notes = append(out.Notes, "The project folder already had a team in .rig-roll/factory, and that one is used: its members or their numbers of copies differ from the card. See Settings, Members.")
-		}
-		if out.Reused {
-			if on := !b.opt.Hub.Factory(out.ID).Config().NoScale; on != p.Scaling {
-				said := "off"
-				if on {
-					said = "on"
-				}
-				out.Notes = append(out.Notes, "Scaling is "+said+" for the team in this folder, not as the card said. Change it in Settings, Scaling.")
-			}
-		}
-		b.addSchedule(c, out, p.Schedule)
-		b.finish(c, out.ID, strings.Join(append([]string{"Launched " + name + "."}, out.Notes...), " "))
-		return out, nil
+	if strings.TrimSpace(name) == "" {
+		name = p.Name
 	}
-	return nil, errors.New("Unknown proposal.")
+	if strings.TrimSpace(folder) == "" && from.Git == "" {
+		folder = p.Folder
+	}
+	out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, Builtin: p.Template, FitCap: true, GitSource: from, Provider: strings.Join(provider, "")})
+	if err != nil {
+		return nil, err
+	}
+	if out.Reused && !sameCopies(b.opt.Hub.Factory(out.ID).Def(), p.Members) {
+		out.Notes = append(out.Notes, "The project folder already had a team in .rig-roll/factory, and that one is used: its members or their numbers of copies differ from the card. See Settings, Members.")
+	}
+	if out.Reused {
+		if on := !b.opt.Hub.Factory(out.ID).Config().NoScale; on != p.Scaling {
+			said := "off"
+			if on {
+				said = "on"
+			}
+			out.Notes = append(out.Notes, "Scaling is "+said+" for the team in this folder, not as the card said. Change it in Settings, Scaling.")
+		}
+	}
+	b.addSchedule(c, out, p.Schedule)
+	b.finish(c, out.ID, strings.Join(append([]string{"Launched " + name + "."}, out.Notes...), " "))
+	return out, nil
 }
 
 func (b *Builder) finish(c *Chat, result, note string) {
@@ -240,14 +236,10 @@ func (b *Builder) finish(c *Chat, result, note string) {
 	b.mu.Unlock()
 }
 
-func (b *Builder) chatFor(id, kind string) *Chat {
+func (b *Builder) chatFor(id string) *Chat {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	c := b.chat[id]
-	if c == nil || c.Kind != kind {
-		return nil
-	}
-	return c
+	return b.chat[id]
 }
 
 func (b *Builder) factoryIn(folder string) string {

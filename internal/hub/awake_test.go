@@ -8,22 +8,30 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
+// awakeHub is a hub with the team "Other", and a hold that counts how often
+// it was taken and how many are held now.
+func awakeHub(t *testing.T, rules ...pitest.Rule) (h *Hub, holds, held *atomic.Int32, hold func() func()) {
+	t.Helper()
+	pitest.Use(t, rules...)
+	h, _ = newHub(t)
+	if _, err := h.Create(CreateRequest{Name: "Other", Project: defined(t, true)}); err != nil {
+		t.Fatal(err)
+	}
+	holds, held = new(atomic.Int32), new(atomic.Int32)
+	return h, holds, held, func() func() {
+		holds.Add(1)
+		held.Add(1)
+		return func() { held.Add(-1) }
+	}
+}
+
 // The computer is held awake from the start of a member's turn to its end,
 // and not while every team is idle.
 func TestTheComputerStaysAwakeWhileAMemberWorks(t *testing.T) {
 	turn := pitest.NewGate(t)
 	again := pitest.NewGate(t)
-	pitest.Use(t, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File}, pitest.Rule{Match: "once more", Reply: "ok", Until: again.File})
-	h, _ := newHub(t)
-	if _, err := h.Create(CreateRequest{Name: "Other", Project: defined(t, true)}); err != nil {
-		t.Fatal(err)
-	}
-	var holds, held atomic.Int32
-	stop := h.StayAwake(20*time.Millisecond, func() bool { return false }, func() func() {
-		holds.Add(1)
-		held.Add(1)
-		return func() { held.Add(-1) }
-	})
+	h, holds, held, hold := awakeHub(t, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File}, pitest.Rule{Match: "once more", Reply: "ok", Until: again.File})
+	stop := h.StayAwake(20*time.Millisecond, func() bool { return false }, hold)
 	time.Sleep(100 * time.Millisecond)
 	if holds.Load() != 0 {
 		t.Fatal("held awake with every team idle")

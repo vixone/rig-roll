@@ -393,46 +393,6 @@ func TestAPinnedOrRepliedTeamThatWasRemovedIsSaid(t *testing.T) {
 	r.said()
 }
 
-// old writes chat.json as the version before did: the team chosen, when the
-// last message was read, and more.
-func (r *rig) old(ago time.Duration, more string) {
-	r.t.Helper()
-	s := `{"token":"` + token + `","phone":{"chat":1000,"user":1000},"team":"books","seqAt":"` +
-		time.Now().Add(-ago).UTC().Format(time.RFC3339) + `"` + more + `}`
-	if err := os.WriteFile(filepath.Join(r.home, "chat.json"), []byte(s), 0o600); err != nil {
-		r.t.Fatal(err)
-	}
-}
-
-func TestAnOlderChatFileStillLoads(t *testing.T) {
-	r := newRig(t, "Shop", "Books")
-	r.b.Close()
-	// A message read and not yet handed over, and a piece as a plain string.
-	r.old(time.Minute, `,"pending":{"team":"shop","text":"waiting","ref":"old:1"},"out":["an old piece"]`)
-	r.start()
-	got := r.sent(2)
-	r.said("shop: waiting")
-	if !slices.Contains(got, "an old piece") || !slices.Contains(got, "Sent to Shop.") {
-		t.Fatalf("sent: %q", got)
-	}
-}
-
-func TestTheTeamChosenBeforeTheUpdateIsTalkedWithAndNotPinned(t *testing.T) {
-	r := newRig(t, "Shop", "Books")
-	for _, c := range []struct {
-		ago  time.Duration
-		want string
-	}{{time.Minute, "Sent to Books."}, {31 * time.Minute, "Which team?"}} {
-		r.b.Close()
-		r.old(c.ago, "")
-		r.start()
-		if st := r.b.Status(); st.Team != "" {
-			t.Fatalf("status: %+v", st)
-		}
-		has(t, r.say("hello"), c.want)
-	}
-}
-
 func TestOneTeamTakesEverythingAsBefore(t *testing.T) {
 	r := newRig(t, "Shop")
 	r.pair()

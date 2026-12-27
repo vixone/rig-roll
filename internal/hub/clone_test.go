@@ -1,7 +1,6 @@
 package hub
 
 import (
-	"encoding/base64"
 	"encoding/pem"
 	"io/fs"
 	"os"
@@ -166,7 +165,7 @@ func TestAFailedCloneLeavesNothing(t *testing.T) {
 		{GitSource{Git: "https://host/app", Token: "a b"}, "one line"},
 		{GitSource{Git: "git@host:o/app.git", DeployKey: "ssh-ed25519 AAAA me"}, "not a private key"},
 		{GitSource{Git: "git@host:o/app.git", DeployKey: deployKey("aes256-ctr")}, "passphrase"},
-		{GitSource{Git: "git@host:o/app.git", DeployKey: string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Headers: map[string]string{"Proc-Type": "4,ENCRYPTED"}, Bytes: []byte(base64.StdEncoding.EncodeToString([]byte("x")))}))}, "passphrase"},
+		{GitSource{Git: "git@host:o/app.git", DeployKey: string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Headers: map[string]string{"Proc-Type": "4,ENCRYPTED"}, Bytes: []byte("x")}))}, "passphrase"},
 	} {
 		made, err := h.Create(CreateRequest{Name: "App", GitSource: c.from})
 		if made != nil || err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "S3CRET") {

@@ -1,12 +1,8 @@
 package builder
 
 import (
-	"io/fs"
-	"os"
 	"path/filepath"
 	"testing"
-
-	"rigroll/internal/hub"
 )
 
 // The New factory chat's numbers on the template "Lead and workers": "a lead
@@ -20,13 +16,7 @@ func TestTheWorkersTemplateWithOtherNumbers(t *testing.T) {
 		{CopySpec{Name: "worker", Highest: num(10)}, "1-10", 11},
 		{CopySpec{Name: "worker", Lowest: num(1), Highest: num(1)}, "1-1", 0},
 	} {
-		b, _ := newBuilder(t)
-		h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"workers": os.DirFS("../../templates/workers")}, Order: []string{"workers"}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(h.Close)
-		b.opt.Hub = h
+		b, _ := newBuilder(t, "workers")
 		chat, _ := b.Open("factory")
 		if _, err := b.ProposeFactory(chat.ID, Proposal{Name: "W", Folder: filepath.Join(t.TempDir(), "w"), Template: "workers", Copies: []CopySpec{c.copies}}); err != nil {
 			t.Fatal(err)

@@ -8,7 +8,6 @@ import (
 	"context"
 	"crypto/rand"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -501,9 +500,7 @@ func serve(args []string) error {
 	}
 	h.Start()
 	h.KeepModelsNew()
-	tok := make([]byte, 16)
-	rand.Read(tok)
-	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok), Allow: sf.allow, Keyed: exposed}
+	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: platform.RandomHex(16), Allow: sf.allow, Keyed: exposed}
 	stopping := make(chan struct{}, 1)
 	stopNow := func() {
 		select {
@@ -545,9 +542,7 @@ func serve(args []string) error {
 	// A rebuild a Lead asked for: tell that Lead, and the page, that this
 	// is the new build.
 	h.AfterRestart(up.Running.Revision)
-	btok := make([]byte, 16)
-	rand.Read(btok)
-	srv.BuilderToken = hex.EncodeToString(btok)
+	srv.BuilderToken = platform.RandomHex(16)
 	if srv.Builder, err = builder.New(builder.Options{Hub: h, URL: "http://" + addr, Token: srv.BuilderToken, Container: srv.Container}); err != nil {
 		h.Close()
 		ln.Close()
