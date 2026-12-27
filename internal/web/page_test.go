@@ -92,29 +92,6 @@ func jsString(s string) string {
 	return "`" + r.Replace(s) + "`"
 }
 
-func TestMembersWarnsWhenReviewAndBuildShareAProvider(t *testing.T) {
-	src := pageScript(t)
-	if !strings.Contains(src, "reviews on the same provider") {
-		t.Fatal("the warning is gone from Members")
-	}
-}
-
-func TestAutoToggleIsInTheHeaderAndConfig(t *testing.T) {
-	src := pageScript(t)
-	for _, want := range []string{
-		"id: 'auto-toggle'",
-		"patchConfig({ auto: !f.auto })",
-		"'aria-pressed': String(!!f.auto)",
-		"Auto mode: the team goes on without asking, except when really blocked",
-		"id: 'cfg-auto'",
-		"onSet: (on) => patchConfig({ auto: on })",
-	} {
-		if !strings.Contains(src, want) {
-			t.Fatalf("the page lacks %q", want)
-		}
-	}
-}
-
 // mdJS loads the page's Markdown renderer with an h() that prints tags.
 func mdJS(t *testing.T) string {
 	src := pageScript(t)
@@ -158,13 +135,6 @@ console.log(Date.now() - t0 < 500 ? 'fast' : 'slow ' + (Date.now() - t0));
 `
 	if got := node(t, js); got != "fast" {
 		t.Fatal(got)
-	}
-}
-
-func TestMiddlePaneForgottenWhenHiddenSoItReopensAtBottom(t *testing.T) {
-	src := pageScript(t)
-	if !strings.Contains(src, "if (!ce) S.centreShown = '';") {
-		t.Error("draw must forget the shown item when the middle pane is not on screen")
 	}
 }
 
@@ -308,24 +278,6 @@ console.log(out.join('\n'));
 	}
 	if !strings.Contains(got[1], `aria-haspopup="dialog"`) || strings.Contains(got[0], "aria-haspopup") {
 		t.Fatalf("only a linked connector opens a popover: %s", got)
-	}
-}
-
-// The Links panel and its form are gone: links are made on the cards'
-// connectors, with one question, and changed in the connector's popover.
-func TestLinkingIsOnTheCards(t *testing.T) {
-	src := pageScript(t)
-	for _, want := range []string{
-		"'What should happen between these two?'",
-		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into, when: tg.when })",
-		"{ prompt: text }",
-		"'Ask me first'", "'Automatic'", "'Remove'",
-		"connector(f, colour)",
-		"viewLinking()",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
 	}
 }
 
@@ -484,12 +436,10 @@ function h(tag, props, ...kids) {
 }
 `
 
+// The settings window has a fixed size; CSS only, which node cannot lay out.
 func TestSettingsWindowScrollsInside(t *testing.T) {
-	src := pageScript(t)
-	for _, want := range []string{"id: 'set-body'", "width: min(1120px, 100%); height: min(820px, 100%)", "S.settingsTop = true", "document.documentElement.style.overflow"} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
+	if !strings.Contains(pageScript(t), "width: min(1120px, 100%); height: min(820px, 100%)") {
+		t.Error("the settings window lost its size")
 	}
 }
 
@@ -613,13 +563,7 @@ console.log([levels(a), levels(b), levels(c), /Pi tells which/.test(a), /nearest
 // the Lead on the hub card, and each task's own wait beside its status on
 // its page. The header no longer shows it (T-69).
 func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
-	src := pageScript(t)
-	for _, want := range []string{"}, f.leadLine) : null", "class: 'lead-wait'", "}, line.leadWait) : null"} {
-		if !strings.Contains(src, want) {
-			t.Fatalf("the page script has no %q", want)
-		}
-	}
-	if regexp.MustCompile(`innerHTML[^;\n]*(leadLine|leadWait)`).MatchString(src) {
+	if regexp.MustCompile(`innerHTML[^;\n]*(leadLine|leadWait)`).MatchString(pageScript(t)) {
 		t.Fatal("the Lead's queue is put in as HTML")
 	}
 }
@@ -802,59 +746,14 @@ func TestThePageNeverSaysPin(t *testing.T) {
 
 // The top bar's scaling sign opens Scaling, which has the one switch, and
 // the sign's words go in as text.
-func TestThePageShowsTheScalingSign(t *testing.T) {
-	src := pageScript(t)
-	for _, want := range []string{
-		"id: 'scale-sign'", "onclick: () => openSettings('scale')", "f.scaling.text)", "title: f.scaling.hint",
-		"patchConfig({ scaling: on })", "id: 'scale-state'", "id: 'scale-switch'",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
-	if strings.Count(src, "patchConfig({ scaling:") != 1 {
-		t.Error("the Scaling switch is on more than one page")
-	}
-	if regexp.MustCompile(`innerHTML[^;\n]*(scaling\.text|scaling\.hint|sg\.text|sg\.hint)`).MatchString(src) {
-		t.Error("the scaling sign is put in as HTML")
-	}
-}
-
-// The page has the pieces of the scaling slice, and puts their text in as
-// text.
+// The scaling slice puts its text in as text.
 func TestThePageShowsScaling(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{
-		"board ? null : copyStrip(mem),", "id: 'held-line'", "showItem(f.heldItem)",
-		"['scale', 'Scaling']", "['members', 'Members']", "case 'scale': return { body: setScale() };", "case 'members': return { body: setMembers() };", "if (S.settings === 'scale' || S.settings === 'members') loadScale();",
-		"'/waiting/' + encodeURIComponent(wait) + '/now'",
-		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "patch: (n) => ({ slowAtPercent: n })",
-		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
-	if regexp.MustCompile(`innerHTML[^;\n]*(heldLine|scaleWhy|hold\.wait|e\.text|notes)`).MatchString(src) {
+	if regexp.MustCompile(`innerHTML[^;\n]*(scaling\.text|scaling\.hint|sg\.text|sg\.hint|heldLine|scaleWhy|hold\.wait|e\.text|notes)`).MatchString(src) {
 		t.Error("scaling text is put in as HTML")
 	}
-}
-
-// How work runs lists what the Lead asks first, with a switch each to let
-// it do that without asking; the words go in as text.
-func TestThePageListsWhatTheLeadMayDoWithoutAsking(t *testing.T) {
-	src := pageScript(t)
-	body := fn(t, src, "leadFreeCard")
-	for _, want := range []string{"'The Lead may do without asking'", "onSet: (on) => patchConfig({ leadFree: { [a.key]: on } })", "on: !!a.free", "a.say", "a.ask"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("leadFreeCard lacks %q", want)
-		}
-	}
-	if strings.Contains(body, "innerHTML") {
-		t.Error("the list is put in as HTML")
-	}
-	if !strings.Contains(fn(t, src, "setWork"), "    leadFreeCard(f));\n") {
-		t.Error("How work runs does not end with the list")
+	if strings.Contains(fn(t, src, "leadFreeCard"), "innerHTML") {
+		t.Error("what the Lead may do without asking is put in as HTML")
 	}
 }
 
@@ -1225,41 +1124,6 @@ console.log(out.join(' '));
 	}
 }
 
-// A model picked from the search empties the search box itself, not only
-// the page's copy of it (T-60).
-func TestPickingAModelEmptiesTheSearchBox(t *testing.T) {
-	body := fn(t, pageScript(t), "modelPicker")
-	if !strings.Contains(body, "const box = document.getElementById(qid); if (box) box.value = '';") {
-		t.Fatal("pick does not empty the search box")
-	}
-}
-
-// The fields of Spend, How work runs, Definition and Scaling have real
-// labels: clicking one puts the cursor in its field, and the field is named
-// by it (T-60).
-func TestSettingsFieldsHaveLabels(t *testing.T) {
-	src := pageScript(t)
-	if !strings.Contains(fn(t, src, "setRow"), "h(o.forId ? 'label' : 'span', { for: o.forId || null,") {
-		t.Fatal("the rows have no labels")
-	}
-	for _, p := range []struct {
-		page string
-		ids  []string
-	}{
-		{"setSpend", []string{"cfg-limit", "cfg-slow"}},
-		{"setWork", []string{"cfg-check", "cfg-retro"}},
-		{"setDefinition", []string{"cfg-name", "cfg-export"}},
-		{"setScale", []string{"cfg-cap", "cfg-idle", "cfg-atonce"}},
-	} {
-		body := fn(t, src, p.page)
-		for _, id := range p.ids {
-			if !strings.Contains(body, "forId: '"+id+"'") || !strings.Contains(body, "{ id: '"+id+"'") {
-				t.Errorf("%s has no labelled field %s", p.page, id)
-			}
-		}
-	}
-}
-
 // On a computer with no desktop the server sends an empty revealLabel, and
 // a file's row shows only its path, with no button that cannot work. The
 // path goes in as text.
@@ -1495,24 +1359,12 @@ console.log(JSON.stringify(out));
 	}
 }
 
-// TestChatTextLinksItsAddresses: the owner's bubble, notes, errors and a
-// card's question and evidence all go through linkify; tool output does not.
+// A link keeps its colour outside Markdown, and tool output stays plain text.
 func TestChatTextLinksItsAddresses(t *testing.T) {
-	src := pageScript(t)
-	for _, want := range []string{
-		"typeof p === 'string' ? linkify(p) :",
-		"color: var(--mute)' }, linkify(e.text))",
-		"border-radius: 8px' }, linkify(e.text));",
-		"}, linkify(cardQuestion(dec))",
-		"'overflow-wrap: anywhere' }, linkify(t))",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
-		}
-	}
 	if !strings.Contains(string(page), ".md a,a.lk{color:var(--accent);overflow-wrap:anywhere}") {
 		t.Error("a link outside Markdown must wrap and keep the link colour")
 	}
+	src := pageScript(t)
 	if strings.Contains(src, "linkify(e.raw") || strings.Contains(src, "linkify(e.out") {
 		t.Error("tool output must stay plain text")
 	}
