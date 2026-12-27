@@ -4,7 +4,11 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 // Every ready-made member is whole: what the page shows, a stage, a prompt in
 // the standard sections, and tools that go with its job.
