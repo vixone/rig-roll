@@ -30,6 +30,7 @@ type MemberPatch struct {
 	Model       *string           `json:"model"` // "provider/id"
 	Thinking    *string           `json:"thinking"`
 	HandoverAt  *int              `json:"handoverTokens"` // 0 for never
+	WhenFull    *string           `json:"whenFull"`       // "fresh" or "compact"
 	ToolsOff    *[]string         `json:"toolsOff"`
 	Extensions  *[]string         `json:"extensions"` // the owner's own, on (ownext.go)
 	Sections    map[string]string `json:"sections"`
@@ -65,7 +66,7 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		return fmt.Errorf("Thinking is one of %s.", strings.Join(thinkingLevels, ", "))
 	}
 	if p.HandoverAt != nil && *p.HandoverAt < 0 {
-		return errors.New("Fresh start at is a number of tokens, or 0 for never.")
+		return errors.New("Fresh start or compaction at is a number of tokens, or 0 for never.")
 	}
 	// A prompt that would be refused changes nothing else in the same call.
 	if len(p.Sections) > 0 {
@@ -77,8 +78,8 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	defer cancel()
 	f.mu.Lock()
 	copies := append([]*Member(nil), m.role.copies...)
-	var err error
-	if p.Extensions != nil {
+	err := m.state().checkFull(p)
+	if err == nil && p.Extensions != nil {
 		err = checkOwn(m.state().Extensions, *p.Extensions)
 	}
 	f.mu.Unlock()
@@ -129,8 +130,8 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		}
 	}
 	f.mu.Lock()
-	if p.HandoverAt != nil {
-		ms.HandoverAt = new(*p.HandoverAt)
+	if ms.setFull(p) {
+		f.restartIdle(m.Name)
 	}
 	if p.DisplayName != nil {
 		ms.DisplayName = strings.TrimSpace(*p.DisplayName)
