@@ -2213,18 +2213,18 @@ follows again. Where the page flows, a task's page read at its end follows too.
 - **A narrow line** cuts the next task's name first, then leaves out the day
   the week starts over (the panel has it). A warning is never cut: the line
   wraps for it.
-On All factories the foot is one line of facts alone, with no box: the week's
-limit and today's spend of all teams added up, with the pause mark only when
-this computer's teams all pause at one point. A click opens no team's Settings.
+All factories has no foot (`homeLimits`): a short bar of what is left of the week
+and today's spend of all teams stand in its header, and pointing at them opens
+the panel of all limits downwards. A click opens no team's Settings.
 
 **All factories.** A team's page's shell round the wall (`viewHome`, E-405).
 The header says "All factories" and how many teams there are and how many are
 at work, then Rebuild, *New factory* and the button that folds the right bar.
-With more than six teams (`HOME_FEW`) the header has *Find a team* too, and
-under it are *All*, *For you*, *At work* and *Idle*, each with its count; they
-and the find box narrow the wall together. With fewer, `/` opens the find box.
-Then the wall: one card for each factory (`factoryCard`). The left bar, the right bar and the
-foot are a team's page's, for every team. The templates are in *New factory*'s
+With more than six teams (`HOME_FEW`) a row under it has *All*, *For you*, *At
+work* and *Idle*, each with its count, and *Find a team*; they narrow the wall
+together. With fewer, `/` opens the find box.
+Then the wall: one card for each factory (`factoryCard`). The left bar and the right bar are a
+team's page's, for every team. The templates are in *New factory*'s
 window.
 
 A card (T-426) has the look of a card on the Board. At the top the team's name,
@@ -2237,8 +2237,9 @@ come first, oldest first, and say in the warm colour what they ask ("Merge?",
 "The merge failed", "Your reply") and since when; then the tasks under way,
 those with someone at work first. More than three: "and N more". With none:
 "Nothing under way. Last done yesterday:" and that task's title, or "Nothing
-under way.", or "No task yet.". A paused team says until when and why in one
-sentence, with Resume; pointing at it shows the whole text. A
+under way.", or "No task yet.". A paused team's card says only Paused, with
+Resume in its ⋯ menu; the header says once for all teams what is paused and until
+when (`homePaused`), and its panel why, with Resume for each team. A
 team that is held, cannot start, runs a check or is on a server not reached
 says so in a line above the tasks; with a server not reached the card keeps
 what was last heard, without times. A link reads "Sends work to …" or "Takes
@@ -4240,8 +4241,10 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   of the fullest 5-hour limit the team runs on. When rig-roll does not know
   that, it refuses and asks for a time. At the end work goes on by itself and
   the owner is told in one line, on the page and the phone.
-- **Shown** with since when and by whom, and *Resume* beside it: the team's
-  header, its card on the wall, `/status` and the phone's notice.
+- **Shown** as a chip, *Paused until Jan 2*, in the header of the team and of All
+  factories (`noteChip`); a click opens a panel with since when, by whom, why and
+  *Resume*. A team on hold has the same chip, whose panel holds the command to
+  type. Also `/status` and the phone's notice, in words.
 
 ### 8.13 Cleaning up junk code (T-323)
 

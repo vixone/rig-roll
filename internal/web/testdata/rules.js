@@ -293,8 +293,7 @@ async (page, { url, team, long, width, part }) => {
             Object.assign(S.fac, data); render();
             await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
             const hd = document.querySelector('.hd'), b = hd.getBoundingClientRect(), out = [];
-            // A held team's line wraps: it holds the command to type.
-            if (b.height > (data.teamHeld ? 96 : 64)) out.push('the header is ' + Math.round(b.height) + ' px high, more than one row');
+            if (b.height > 64) out.push('the header is ' + Math.round(b.height) + ' px high, more than one row');
             const items = [...hd.children].map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 1);
             const name = (x) => x.e.id || x.e.className || x.e.tagName;
             const team = hd.querySelector('.hd-team b').getBoundingClientRect().width;
@@ -309,7 +308,7 @@ async (page, { url, team, long, width, part }) => {
               if (x.r.top > b.top + b.height / 2 || x.r.bottom < b.top + b.height / 2) out.push(name(x) + ' is on a second row');
               // A sign squeezed to its "…" alone says nothing.
               if (x.e.matches('.hv') && x.r.width < 36) out.push(name(x) + ' has ' + Math.round(x.r.width) + ' px');
-              if (getComputedStyle(x.e).overflowX === 'visible' && [...x.e.querySelectorAll('button, .here, .paused>span')].some((c) => c.getBoundingClientRect().right > x.r.right + 1)) out.push(name(x) + ' spills out of its box');
+              if (getComputedStyle(x.e).overflowX === 'visible' && [...x.e.querySelectorAll('button, .here')].some((c) => c.getBoundingClientRect().right > x.r.right + 1)) out.push(name(x) + ' spills out of its box');
               for (const y of items.slice(i + 1)) {
                 if (Math.min(x.r.right, y.r.right) - Math.max(x.r.left, y.r.left) > 1 && Math.min(x.r.bottom, y.r.bottom) - Math.max(x.r.top, y.r.top) > 1) out.push(name(x) + ' overlaps ' + name(y));
               }
