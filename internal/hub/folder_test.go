@@ -73,7 +73,7 @@ func TestAFailedCreateRemovesOnlyWhatItMade(t *testing.T) {
 		t.Fatal("the folders it made are left, or more was removed")
 	}
 	if len(h.Entries()) != 0 || h.Factory("rust") != nil {
-		t.Fatal("the factory is still listed")
+		t.Fatal("the team is still listed")
 	}
 	// A folder that was there is left as it is: no git is made in it.
 	old := t.TempDir()

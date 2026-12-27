@@ -440,7 +440,7 @@ func (f *Factory) leadLoop() {
 			stops = lead.stopCount()
 		}
 		if lead == nil {
-			res.err = errors.New("this factory has no Lead")
+			res.err = errors.New("this team has no Lead")
 		} else {
 			stage := ""
 			if turn.Kind == "stage" {

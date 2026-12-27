@@ -26,7 +26,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	}
 	f := s.Hub.Factory(fid)
 	if f == nil || f.Member(member) == nil {
-		fail(w, http.StatusNotFound, errors.New("There is no such factory or member."))
+		fail(w, http.StatusNotFound, errors.New("There is no such team or member."))
 		return
 	}
 	// member is the copy that calls (builder-2); notes, tools and the

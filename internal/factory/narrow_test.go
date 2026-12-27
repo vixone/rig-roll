@@ -112,7 +112,7 @@ func TestANarrowSplitIsFiledOnlyWithAReason(t *testing.T) {
 func TestOnlyATeamWithoutGoalsPutsSharedGroundworkFirst(t *testing.T) {
 	pitest.Use(t)
 	const first = "Shared groundwork goes first, and only the parts built on it need it."
-	if got := splitText(t, open(t, fromTemplate(t, "../../templates/swarm")), "lead"); strings.Contains(got, first) || !strings.Contains(got, "as the split turn says") {
+	if got := splitText(t, open(t, fromTemplate(t, "../hub/testdata/swarm")), "lead"); strings.Contains(got, first) || !strings.Contains(got, "as the split turn says") {
 		t.Errorf("a swarm's Lead is told:\n%s", got)
 	}
 	if got := splitText(t, open(t, fromTemplate(t, "../../templates/starter")), "lead"); !strings.Contains(got, first) {

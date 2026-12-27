@@ -581,7 +581,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.free = sync.NewCond(&f.mu)
 	def, err := ofs.Load(DefDir(opt.Project))
 	if err != nil {
-		return nil, fmt.Errorf("The factory's definition in %s cannot be read:\n%w", DefDir(opt.Project), err)
+		return nil, fmt.Errorf("The team's definition in %s cannot be read:\n%w", DefDir(opt.Project), err)
 	}
 	if err := CheckRunnable(def); err != nil {
 		return nil, err
@@ -736,14 +736,14 @@ func (f *Factory) copySwitches() {
 // words, or nil.
 func CheckRunnable(def *ofs.Factory) error {
 	if def.Blueprint == nil || def.Blueprint.Root == nil || len(def.Blueprint.Root.Start) == 0 {
-		return errors.New("The factory has no blueprint with a start, so rig-roll does not know who goes first.")
+		return errors.New("The team has no blueprint with a start, so rig-roll does not know who goes first.")
 	}
 	for _, s := range def.Blueprint.Root.Stages {
 		if s.Nested != nil {
 			return fmt.Errorf("The stage %q has stages inside it. rig-roll cannot run nested stages; flatten them into one list.", s.Name)
 		}
 		if def.Workers[s.Worker] == nil {
-			return fmt.Errorf("The stage %q names the worker %q, and the factory has no such worker.", s.Name, s.Worker)
+			return fmt.Errorf("The stage %q names the worker %q, and the team has no such worker.", s.Name, s.Worker)
 		}
 	}
 	return nil

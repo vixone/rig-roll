@@ -127,7 +127,7 @@ func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, n
 func cameFromThere(name string) string { return "Not sent to " + name + ": the work came from there." }
 
 func notRunning(name, why string) string {
-	msg := "Could not send this to " + name + ": that factory is missing or could not start."
+	msg := "Could not send this to " + name + ": that team is missing or could not start."
 	if why != "" {
 		msg += " " + why
 	}
@@ -137,7 +137,7 @@ func notRunning(name, why string) string {
 // handoverFrame is rig-roll's fixed words around the owner's prompt in the
 // receiving Lead's first message (design 8.3): the factory, the task, the
 // owner's instruction. The report and where the work is follow it.
-const handoverFrame = `Work came in from the factory %s: %s %q, which is done.
+const handoverFrame = `Work came in from the team %s: %s %q, which is done.
 
 The owner linked these two teams with this instruction:
 %s

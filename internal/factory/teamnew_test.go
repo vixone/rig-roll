@@ -48,7 +48,7 @@ func TestOnlyTheLeadOfRigRollIsOfferedTeamNew(t *testing.T) {
 		if strings.Contains(","+has+",", ",team_new,") != can {
 			t.Fatalf("can=%v: registered %s", can, has)
 		}
-		if can && !strings.Contains(extRunAs(t, true, "", `console.log(tools.team_new.description);`), "New factory window") {
+		if can && !strings.Contains(extRunAs(t, true, "", `console.log(tools.team_new.description);`), "New team window") {
 			t.Fatal("team_new does not say where a key goes")
 		}
 	}

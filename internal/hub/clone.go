@@ -92,7 +92,7 @@ func (h *Hub) reserve(dir string) (done func(failed bool), err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closing {
-		return nil, errors.New("rig-roll is stopping. Make the factory once it runs again.")
+		return nil, errors.New("rig-roll is stopping. Make the team once it runs again.")
 	}
 	if err := h.targetFreeLocked(dir); err != nil {
 		return nil, err
@@ -132,7 +132,7 @@ func (h *Hub) createFromGit(req CreateRequest) (_ *Created, failed error) {
 	// What can be refused without the clone is refused before it.
 	req.Name, req.Branch = strings.TrimSpace(req.Name), strings.TrimSpace(req.Branch)
 	if req.Name == "" {
-		return nil, errors.New("Give the factory a name.")
+		return nil, errors.New("Give the team a name.")
 	}
 	if strings.TrimSpace(req.Project) != "" {
 		return nil, errors.New("Give a project folder or a git address, not both.")

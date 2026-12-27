@@ -29,7 +29,7 @@ func TestEveryTeamRouteRefusesAnUnknownTeam(t *testing.T) {
 			n++
 			path := param.ReplaceAllString(strings.Replace(m[2], "{id}", "nobody", 1), "x")
 			resp, body := e.do(m[1], path, e.origin(), nil, nil)
-			want := `{"error":"There is no running factory \"nobody\"."}` + "\n"
+			want := `{"error":"There is no running team \"nobody\"."}` + "\n"
 			if resp.StatusCode != http.StatusNotFound || string(body) != want {
 				t.Errorf("%s %s: %d %s", m[1], path, resp.StatusCode, body)
 			}

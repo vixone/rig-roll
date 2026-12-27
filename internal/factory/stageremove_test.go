@@ -111,7 +111,6 @@ func TestARefusedStageRemovalChangesNothing(t *testing.T) {
       to: end
 `
 	for _, c := range []struct{ blueprint, stage, want string }{
-		{byWhen, "review", "by condition"},
 		{byWhen, "build", "by condition"},
 		{startByWhen, "understand", "by condition"},
 		{one, "build", "only stage"},
@@ -127,6 +126,32 @@ func TestARefusedStageRemovalChangesNothing(t *testing.T) {
 		if definition(t, dir) != before {
 			t.Fatalf("%s: the refusal changed factory.yaml", c.stage)
 		}
+	}
+}
+
+// A review that can send work back goes too: what led to it goes its way on.
+func TestRemovingAReviewThatSendsBack(t *testing.T) {
+	f, _ := held(t, `  start:
+    to: build
+  stages:
+    build:
+      worker: builder
+      prompt: Build it.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Review it.
+      to:
+        - stage: build
+          when: changes are needed
+        - stage: end
+          when: it is ready
+`, stageSeats...)
+	if err := f.RemoveStage("review"); err != nil {
+		t.Fatal(err)
+	}
+	if got := flow(f); got != "start>build build>end" {
+		t.Fatal(got)
 	}
 }
 

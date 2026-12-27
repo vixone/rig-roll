@@ -1,5 +1,5 @@
-// rig-roll is a local hub for software factories: standing teams of Pi
-// agents, each working on one project folder, watched and steered from one
+// rig-roll is a local hub for teams of Pi agents: a Lead and specialists,
+// each team working on one project folder, run alone or steered from one
 // browser page.
 package main
 
@@ -51,16 +51,16 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
 
   rig-roll up                 start the server if it is not running, and open the hub
   rig-roll serve              run the server in this terminal
-  rig-roll open [ID]          open the hub, or one factory
+  rig-roll open [ID]          open the hub, or one team
   rig-roll stop               stop the server and every member, in order
   rig-roll key                make the key that a rig-roll on a server asks for, or
                               replace it; it is shown only once
   rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
-                              make a factory on a project folder
+                              make a team on a project folder
   rig-roll new --git ADDR [--branch NAME] [--token-file FILE | --key-file FILE]
                               clone a repository (https or ssh address) into the
                               projects folder, /projects in Docker and else
-                              ~/rig-roll-projects, and make a factory on it, with the
+                              ~/rig-roll-projects, and make a team on it, with the
                               other options of new. A private repository needs an access
                               token (https) or a deploy key (ssh), read from a file, or
                               from stdin with -. rig-roll keeps it in its home folder.
@@ -69,10 +69,10 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               is enough to clone; sending merged work back (Settings,
                               on the page) needs write access
   rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
-                              make a factory from a spec folder. rig-roll does not run
+                              make a team from a spec folder. rig-roll does not run
                               hooks, so a folder with hooks stops the import; with
                               --without-hooks it is imported without them
-  rig-roll export ID DIR      write a factory's definition to a new folder
+  rig-roll export ID DIR      write a team's definition to a new folder
   rig-roll save ID FILE [--move]
                               save a whole team to one file: tasks, chats, notes,
                               decisions and git branches, also while it works. Sign-ins
@@ -81,14 +81,14 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               restore a saved team into a folder that has none. It is
                               held, doing no work, until released; --go lets it work
   rig-roll release ID         let a held team work again
-  rig-roll list               factories and what they are doing
+  rig-roll list               teams and what they are doing
   rig-roll log [--team ID] [WORDS]
                               search a team's decisions log: 20 entries that hold any
                               of the words, best first (without words the newest 20),
                               or one in full by its number (E-7). The team is the one
                               of the folder you are in, or the only one
   rig-roll remove ID [--delete-files]
-                              stop a factory and forget it; its files stay. With
+                              stop a team and forget it; its files stay. With
                               --delete-files the team's own folder, .rig-roll in the
                               project, is deleted too: tasks, chats, notes, worktrees.
                               The project's files and git branches stay
@@ -116,7 +116,7 @@ Options for up and serve:
                   for new reviewers; best on another provider than the builder
   --no-open       up only: do not open the browser
 
-Templates: starter (Starter team), workers (Lead and workers), swarm (Swarm crew), debug (Debug and
+Templates: starter (Starter team), workers (Lead and workers), debug (Debug and
 fix), solo (Solo), research (Research), rig-roll (rig-roll's own team).
 `
 
@@ -286,7 +286,7 @@ func parseServe(name string, args []string) (*serveFlags, error) {
 		return nil, fmt.Errorf("%v\n\n%s", err, usage)
 	}
 	if fl.NArg() > 0 {
-		return nil, fmt.Errorf("rig-roll %s takes no task. Start the server, open a factory and tell its Lead what you want.", name)
+		return nil, fmt.Errorf("rig-roll %s takes no task. Start the server, open a team and tell its Lead what you want.", name)
 	}
 	portSet := false
 	fl.Visit(func(f *flag.Flag) {
@@ -427,7 +427,7 @@ func logTail() string {
 
 func templates() (map[string]fs.FS, []string) {
 	m := map[string]fs.FS{}
-	ids := []string{"starter", "workers", "swarm", "debug", "solo", "research"}
+	ids := []string{"starter", "workers", "debug", "solo", "research"}
 	for _, id := range ids {
 		sub, _ := fs.Sub(templatesFS, "templates/"+id)
 		m[id] = sub
@@ -787,7 +787,7 @@ func newCmd(args []string, isImport bool) error {
 		return errors.New("--branch, --token-file and --key-file go with --git ADDR.")
 	}
 	if *project == "" && clone.git == "" {
-		return fmt.Errorf("Say which folder the factory works in: rig-roll %s --project DIR", name)
+		return fmt.Errorf("Say which folder the team works in: rig-roll %s --project DIR", name)
 	}
 	req := hub.CreateRequest{Project: *project, Name: *fname, WithoutHooks: *withoutHooks}
 	if isImport {
@@ -843,9 +843,9 @@ func newCmd(args []string, isImport bool) error {
 		}
 		out = *res
 	}
-	fmt.Printf("Made the factory %q (%s) on %s.\n", req.Name, out.ID, out.Project)
+	fmt.Printf("Made the team %q (%s) on %s.\n", req.Name, out.ID, out.Project)
 	if out.Reused {
-		fmt.Println("The folder already had a factory definition in .rig-roll/factory; it is used as it is.")
+		fmt.Println("The folder already had a team definition in .rig-roll/factory; it is used as it is.")
 	}
 	for _, d := range out.Dropped {
 		fmt.Println("Left out:", d)
@@ -878,7 +878,7 @@ func exportCmd(args []string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("There is no factory %q. See: rig-roll list", args[0])
+	return fmt.Errorf("There is no team %q. See: rig-roll list", args[0])
 }
 
 // --- a whole team to one file and back ---
@@ -1048,7 +1048,7 @@ func releaseCmd(args []string) error {
 	return nil
 }
 
-const noFactories = "No factories yet. Make one with: rig-roll new --project DIR"
+const noFactories = "No teams yet. Make one with: rig-roll new --project DIR"
 
 func list() error {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
@@ -1090,6 +1090,7 @@ func logCmd(args []string) error {
 	fl := flag.NewFlagSet("log", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
 	id := fl.String("team", "", "")
+	fl.StringVar(id, "factory", "", "") // the older name, which scripts may use
 	if err := fl.Parse(args); err != nil {
 		return fmt.Errorf("%v\nUse: rig-roll log [--team ID] [WORDS]", err)
 	}
@@ -1135,7 +1136,7 @@ func logTeam(es []hub.Entry, id, dir string) (hub.Entry, error) {
 	}
 	switch {
 	case id != "":
-		return in, fmt.Errorf("There is no factory %q. See: rig-roll list", id)
+		return in, fmt.Errorf("There is no team %q. See: rig-roll list", id)
 	case in.ID != "":
 		return in, nil
 	case len(es) == 1:

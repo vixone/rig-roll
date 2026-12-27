@@ -22,7 +22,7 @@ func (h *Hub) moveEntry(id, before string) error {
 	defer h.mu.Unlock()
 	i, j := h.entryLocked(id), h.entryLocked(before)
 	if i < 0 || i == j || (before != "" && j < 0) {
-		return errors.New("There is no such place to move the factory to.")
+		return errors.New("There is no such place to move the team to.")
 	}
 	e := h.reg[i]
 	reg := slices.Delete(slices.Clone(h.reg), i, i+1)

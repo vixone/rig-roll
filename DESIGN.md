@@ -1,6 +1,6 @@
 ---
 name: rig-roll
-description: Graphite. A quiet, dark workspace for standing teams of agents, with one bar at the left that holds every factory, and one centred column to read.
+description: Graphite. A quiet, dark workspace for standing teams of agents, with one bar at the left that holds every team, and one centred column to read.
 colors:
   bg: "#111014"
   side: "#0D0C10"
@@ -138,7 +138,7 @@ components:
   sidebar-row-current:
     backgroundColor: "{colors.lit}"
     textColor: "{colors.ink}"
-  factory-card:
+  team-card:
     backgroundColor: "{colors.card}"
     rounded: "{rounded.card}"
     padding: "10px 14px"
@@ -159,11 +159,11 @@ components:
 
 ## Overview
 
-**The look is called Graphite.** It is a quiet, dark workspace. One bar at the left holds every factory with its members, and the thing you read is one column in the middle. The page is calm while the team works. Only what waits on you takes a warm colour.
+**The look is called Graphite.** It is a quiet, dark workspace. One bar at the left holds every team with its members, and the thing you read is one column in the middle. The page is calm while the team works. Only what waits on you takes a warm colour.
 
 Three questions decide where a thing goes:
 
-1. What waits on me? It is *For you* at the top of the bar, the count on a factory's line and the tab's title; in the header when the chat stands alone.
+1. What waits on me? It is *For you* at the top of the bar, the count on a team's line and the tab's title; in the header when the chat stands alone.
 2. What is happening? The lines of the bar say who works on what.
 3. What was done? The open task tells its story from the request to the merge, on one line down the page.
 
@@ -253,25 +253,25 @@ The page is made for a computer's screen. It fills the window, and each part scr
 
 | Part | Width | Holds |
 |---|---|---|
-| Bar at the left | 256px, folded 56px | the logo with rig-roll's own menu, *For you*, every factory with its members, Board, Analytics and links, and Settings at the foot |
-| For you | 372px, when it is open | beside the bar: the cards of every factory that wait on you, then what ended since you last looked |
+| Bar at the left | 256px, folded 56px | the logo with rig-roll's own menu, *For you*, every team with its members, Board, Analytics and links, and Settings at the foot |
+| For you | 372px, when it is open | beside the bar: the cards of every team that wait on you, then what ended since you last looked |
 | Header | 48px high, no line | in Chat, who you talk to and what they do; elsewhere where you are; at the right the signs, New task on the Board, Jump to a task and, in Chat, ⋯ |
 | Bar | under the view, in the column | the box and, under it, one small line: at the left what is under way and next, at the right what is left of the week's limit and today's spend |
 | Column | 720px, centred | the open task, a chat, and the bar's box and line |
 
 - **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box of its own; the bar's writes to the Lead, and *Board* in the header leads back. You make a task in the Lead's chat or with *New task* on the Board.
-- **The header** is no bar: no line, no band of another colour, and icons without frames. What you read goes away under it, as it does behind the box. The bar at the left says which factory it is, so the header does not. It shows what is, and in Chat ⋯ holds what you can do to the member you talk to (Compact, Fresh start, copies, settings, *Full screen*). *Rebuild* stands in the header itself only with something to say: a newer version, a build, a restart that waits.
-- **The bar at the left** is Side with a Line at its right, and everything that is not the page itself is in it. At the top stands the logo with the name, which opens rig-roll's own menu (Phone, Servers, Keys, Rebuild), and the button that folds the bar. Then *For you* with its count, the word Factories with a plus, and one line for each factory: its name in 600 and, at the end, how many cards wait, else what it does in a word. The open factory shows what is in it under its line, set in by a thin line down the left: a row for each member and each copy with its ring and its task, Board, Analytics, and a line with an arrow for each link. A chevron unfolds another one without leaving the page. The factories of a server stand under its name. Only the factories scroll. A line is 32px high, a link 28px. ⋯ takes the place of the last word while a line is pointed at.
+- **The header** is no bar: no line, no band of another colour, and icons without frames. What you read goes away under it, as it does behind the box. The bar at the left says which team it is, so the header does not. It shows what is, and in Chat ⋯ holds what you can do to the member you talk to (Compact, Fresh start, copies, settings, *Full screen*). *Rebuild* stands in the header itself only with something to say: a newer version, a build, a restart that waits.
+- **The bar at the left** is Side with a Line at its right, and everything that is not the page itself is in it. At the top stands the logo with the name, which opens rig-roll's own menu (Phone, Servers, Keys, Rebuild), and the button that folds the bar. Then *For you* with its count, the word Teams with a plus, and one line for each team: its name in 600 and, at the end, how many cards wait, else what it does in a word. The open team shows what is in it under its line, set in by a thin line down the left: a row for each member and each copy with its ring and its task, Board, Analytics, and a line with an arrow for each link. A chevron unfolds another one without leaving the page. The teams of a server stand under its name. Only the teams scroll. A line is 32px high, a link 28px. ⋯ takes the place of the last word while a line is pointed at.
 - **Dragging a line.** Dropped on another line it links the two: the line under it turns Accent tint with an Accent edge. Dropped between two lines it moves there, and a 2px Accent line says where. What is dragged goes faint, and a small label follows the pointer with what the drop will do. All of it is in the ⋯ menu too.
-- **The bar folded** is a strip of 38px squares: the logo, which unfolds it, *For you*, a square with two letters for each factory, never the same for two of them, and under the open one's the rings of its members, Board and Analytics. The open factory has an Accent line, a green dot says a seat works, and a warm one that something waits on you.
-- **For you** opens beside the bar and pushes the page aside. A card that waits is an ask card with its buttons sharing the width, and names its factory. The news are plain rows under them.
+- **The bar folded** is a strip of 38px squares: the logo, which unfolds it, *For you*, a square with two letters for each team, never the same for two of them, and under the open one's the rings of its members, Board and Analytics. The open team has an Accent line, a green dot says a seat works, and a warm one that something waits on you.
+- **For you** opens beside the bar and pushes the page aside. A card that waits is an ask card with its buttons sharing the width, and names its team. The news are plain rows under them.
 - **The chat alone** (`F`, or *Full screen* in ⋯) has no bar at the left, only the header, the column and the box. What waits on you then stands in the header. The other views always keep the bar.
 - **The bar** stands under the view of a team's page, never over its end, and shows no bar: no line across the view and no band of another colour. Its box floats, and in a chat or on a task's page the text runs up to the box and goes away behind its top edge; on the Board and in Analytics the view ends a little above it. The box is the only one for its member: the chat has none of its own. In a chat the box has two rows: the text, and under it what holds for the next message (the model, Auto, the member's context) with Attach and Send at the right. Under the box, on the page's own background, one small quiet line. A narrow line cuts the next task's name first, then leaves out the day the week starts over; a warning is never cut, and the line wraps for it. Box and line are one column, the same shape in every view, centred under the view; in a chat their edges are the conversation's. A window too narrow for the column is used up to 16px at each side. At 900px and less, where the page stacks, it stays at the bottom of the window.
 - **The header** keeps one row from 800px up. Its signs and a long member name are cut short with "…" when they must. Under 1024px, with three signs or more, a task's path leaves out *Board*.
 - **The Board** takes all the width the bar leaves. A card opens its task in a 420px panel over the right side of the Board. The panel has the same four parts on every card: the task's number and title with Open and Close, one row for who has it, the middle, and a message box at the bottom. The middle is the chat of the copy at work, or else the task's own story as a short timeline. The bar under the page does not change with the card.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and one thing takes the warm colour: the small arrow and figure of a conversation that went past the handover limit, in the list and at the fact that says when.
 - **A state that needs a reason** (paused, on hold) is a chip in the header, as high as its buttons: a sign, the word and until when. A click opens a panel under it with the reason and the button that ends it. A reason is never written out in the header or on a card.
-- **With no factory** the page says how to make the first one: the logo, a heading, a sentence and *New factory*. Else it opens on the factory used last.
+- **With no team** the page says how to make the first one: the logo, a heading, a sentence and *New team*. Else it opens on the team used last.
 - **Settings** is a window of at most 1120 by 820px with a 228px list. A row has its words at the left and its control at the right edge.
 
 Space is 4, 6, 8, 10, 12 and 14px inside things, 16px in cards and 24px at the edge of the page. A row of *Jump to a task* is 30px high, a button in the header 32px, any other control 36px, a field on a card that asks 40px. In a dense row a control is 28px.
@@ -286,7 +286,7 @@ Every z-index is one of the `--z-` names in `page.html`, never a number. `layers
 
 ## Shapes
 
-Corners: 4px on tags and key hints, 6px on rows, 7px on controls, 8px on cards in the page, 10px on groups and a message box in the page, 14px on windows and the floating box. Lines are 1px. A dashed line marks an empty place, such as the card for a new factory.
+Corners: 4px on tags and key hints, 6px on rows, 7px on controls, 8px on cards in the page, 10px on groups and a message box in the page, 14px on windows and the floating box. Lines are 1px. A dashed line marks an empty place, such as the card for a new team.
 
 Icons are line drawings on a 24 grid with a stroke of about 2, in the colour of the words beside them. Nothing is an emoji.
 
@@ -314,7 +314,7 @@ A task's state is a small round sign, always beside a word or under a heading th
 
 ### Buttons
 The label says what happens.
-- **Main:** Ink fill with Bg text. One in a group at most: Yes, Save, Start it, Launch.
+- **Main:** Ink fill with Bg text. One in a group at most: Yes, Save, Start it, Start the team.
 - **Plain:** no fill, an Edge line.
 - **Takes something away:** Bad line and text, no fill. A Bad tint under the pointer.
 - **Icon:** 32px square with a line, and a name for screen readers.
@@ -346,7 +346,7 @@ Finished steps in a row fold into one line, for example *12 steps · read 5, bas
 A row of words in one thin frame, the chosen one Lit. It is used for the period on Analytics, for the thinking level and for what a tools page shows.
 
 ### Lists to pick from
-The page's own list under a button, never the browser's. Three native lists are left: *Move to* on a Board card, the ssh host when connecting a server, and the team in *Make a crew*.
+The page's own list under a button, never the browser's. Two native lists are left: *Move to* on a Board card, and the ssh host when connecting a server.
 
 ## Do's and Don'ts
 

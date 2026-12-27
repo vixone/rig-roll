@@ -4,7 +4,7 @@ A role prompt is sent again with every turn, so each line must change what the m
 
 ## What it holds
 
-Five sections, each filled. Leave "Project facts" and "Rules" empty unless the owner gave them; New factory fills facts from `inspect_project`.
+Five sections, each filled. Leave "Project facts" and "Rules" empty unless the owner gave them; New team fills facts from `inspect_project`.
 
 - **Role**: one or two sentences. Who it is, what it answers for and who reads its hand-over.
 - **What it does**: the steps in order, with the judgment this job needs: what a good practitioner looks for, what goes wrong in this work and how to catch it, and what to do when the request leaves something open.

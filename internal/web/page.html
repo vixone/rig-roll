@@ -15,7 +15,7 @@
 @font-face{font-family:'Geist Mono';font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/geist-mono-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Geist Mono';font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/geist-mono-latin-500-normal.woff2) format('woff2')}
 /* The layers of the page, lowest first: the page's own content, the page's
-   popovers, the windows (Settings, New factory), the
+   popovers, the windows (Settings, New team), the
    error message. Every z-index on the page is one of these names, never a
    number; layers_test.go checks it. A new popover gets a name below
    --z-window. A window is a stacking context of its own, so a menu inside it
@@ -161,7 +161,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* The chat alone (F): no bar. */
 .shell.alone>.side{display:none}
 .column{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
-/* The bar: only the factories scroll. */
+/* The bar: only the teams scroll. */
 .side{flex:0 0 256px;box-sizing:border-box;min-width:0;min-height:0;display:flex;flex-direction:column;gap:1px;padding:8px;background:var(--side);border-right:1px solid var(--line);font-size:13px}
 .side.over{position:absolute;left:0;top:0;bottom:0;z-index:var(--z-panel);width:256px;box-shadow:16px 0 32px var(--shade)}
 .shell:has(>.side.over){padding-left:56px}
@@ -216,7 +216,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .strip-seat{position:relative;flex:none;display:grid;place-items:center;box-sizing:border-box;width:38px;height:36px;padding:0;border:0;border-radius:8px;background:transparent}
 .strip-seat:hover{background:var(--hover)}.strip-seat[aria-current]{background:var(--lit)}
 .side :is(.sb-row,.strip-seat,.team,.side-chev,.side-name):focus-visible{outline-offset:-2px}
-/* The page with nothing to show: no factory, or one that cannot be shown. */
+/* The page with nothing to show: no team, or one that cannot be shown. */
 .start{margin:auto;max-width:520px;padding:24px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;overflow-wrap:anywhere}
 .start h1{margin:0;font-size:20px;font-weight:600}.start>p{margin:0 0 6px;color:var(--mute)}
 .sb-row:hover{background:var(--hover);color:var(--ink)}
@@ -413,7 +413,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media (max-width: 448px){
 .keyrow{flex-wrap:wrap;row-gap:4px !important}.keyrow>:first-child{flex-basis:100% !important}
 .field.auto{min-width:0}
-.nf-from .an-seg{display:flex}.nf-from .an-seg button{flex:1 1 auto;justify-content:center;padding:0 6px}
 }
 .steps{border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .steps>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--mute)}.steps>summary:hover{color:var(--ink)}
@@ -546,7 +545,10 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 /* Members: one line per member; a value has no box until it is pointed at,
    focused or open, and its window hangs under it. */
-.mrow{display:grid;grid-template-columns:116px minmax(0,1fr) 84px 92px 136px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
+.mrow{display:grid;grid-template-columns:140px minmax(0,1fr) 80px 106px 132px 28px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
+.mmore .mdots{margin:0 -4px;border-color:transparent;background:transparent}.mmore .mdots:hover,.mmore .mdots[aria-expanded=true]{border-color:var(--edge);background:var(--hover)}.mmore .mwin{min-width:200px;padding:4px;gap:2px}
+.madd{display:flex;align-items:center;gap:8px;height:46px;padding:0 16px;border:0;border-radius:0 0 10px 10px;background:transparent;color:var(--accent);font-size:13px;font-weight:500;text-align:left}
+.madd:hover{background:var(--hover)}
 .mhead{min-height:0;font-size:12px;color:var(--mute)}
 .mwho{display:flex;align-items:center;gap:10px;min-width:0;font-weight:600}
 .mcell{position:relative;min-width:0}.mcap{display:none;font-size:12px;color:var(--mute)}
@@ -580,13 +582,41 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .lbarline{flex:none;position:relative;width:96px;height:4px;border-radius:2px;background:var(--track)}
 .lbarline i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--bar)}
 .lbarline u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--soft)}
+/* Two panes to choose from: a search over a list, and what is chosen. New
+   team and Add a member. */
+.duo{width:min(900px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.duo-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 14px 20px;border-bottom:1px solid var(--line)}
+.duo-top h2{margin:0;font-size:16px;font-weight:600}
+.duo-in{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr)}
+.duo-l{min-height:0;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;border-right:1px solid var(--line);background:var(--side)}
+.duo-list{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.duo-l hr{flex:none;width:calc(100% - 20px);height:1px;margin:0 10px;border:0;background:var(--line)}
+.duo-r{min-width:0;min-height:0;overflow-y:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;padding:20px}
+.duo-r h3{margin:0;font-size:16px;font-weight:600}.duo-r>.foot{margin-top:auto;padding-top:4px}
+.duo-find{flex:none;display:flex;align-items:center;gap:10px;height:40px;box-sizing:border-box;padding:0 12px;border:1px solid var(--edge);border-radius:9px;background:var(--bg);color:var(--mute)}
+.duo-find:focus-within{border-color:var(--accent)}
+.duo-find input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:var(--ink);font-size:14px}
+.duo-row{display:flex;align-items:center;gap:10px;flex:none;box-sizing:border-box;width:100%;min-height:38px;padding:4px 10px;border:0;border-radius:7px;background:transparent;color:var(--soft);font-size:13px;line-height:1.35;text-align:left}
+.duo-row:hover{background:var(--hover)}
+.duo-row[aria-pressed=true]{background:var(--lit);color:var(--ink)}
+.duo-row b{font-weight:600;color:var(--ink)}
+.duo-row small{display:block;font-size:12px;color:var(--mute)}
+.duo-row mark{background:none;color:var(--accent)}
+.rings{display:inline-flex;flex:none;margin-left:auto}.rings .ring+.ring{margin-left:-5px}.rings .ring{background:var(--pop)}
+.flow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
+.flow>span{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere}
+.flow>i{font-style:normal;color:var(--dim)}
+.flow>.new{font-weight:600;color:var(--accent)}
+.duo-f{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:start;gap:12px}
+.duo-f>label,.duo-f>.lab{padding-top:9px;font-size:13px;line-height:18px;color:var(--mute)}
+@media (max-width: 760px){.duo-in{display:block;overflow-y:auto}.duo-l{border-right:0;border-bottom:1px solid var(--line)}.duo-l,.duo-r{overflow:visible}}
 /* Too narrow for one line: each member's values in two named columns, and a
    window as wide as the row. The second range is where the side list still
    takes its room. */
 @media (max-width: 736px), (min-width: 761px) and (max-width: 960px){
 .mrow{position:relative;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
 .mhead{display:none}.mhead+.seat-card{border-top:0}.mcap{display:block}.mwho{grid-column:1/-1}
-.mcell{position:static}
+.mcell{position:static}.mcell.mmore{position:absolute;top:8px;right:14px}.mmore .mwin,.mmore .mwin.right{left:auto;right:0}
 .mhint{grid-column:1/-1;margin:0}
 .mrow.mlim{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.mhead+.mlim{border-top:0}.shead{position:relative}
 [id^=mfb-]{height:auto;min-height:32px}[id^=mfb-] .ellip{white-space:normal}
@@ -1078,7 +1108,7 @@ const S = {
   mode: 'tasks', flowPeriod: 'all',
   modal: null, settings: null, drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', q: '', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'form' }, bd: null,
   tag: null, drag: null, moved: null, linkPop: null, rm: null, cw: null, sk: null,
   exportDir: '', def: null, cfgName: null, saved: '',
   lastFid: '', boxes: {}, keptPrompts: {}, dropping: '', sv: null,
@@ -1402,7 +1432,7 @@ function viewConnect() {
   const ssh = sv.via === 'ssh';
   const type = sv.ask ? sv.ask.fingerprint.split(' ')[0].toLowerCase() : '';
   return serverWindow(true, sv.id ? 'Change the server' : 'Connect a server',
-    sv.id ? null : svPara('Its factories show on this page beside your own, and you work with them from here.'),
+    sv.id ? null : svPara('Its teams show on this page beside your own, and you work with them from here.'),
     field('sv-name', 'name', 'Name', 'text', 'Lab'),
     sv.unavailable ? svWords(sv.unavailable, 'var(--you)')
       : h('div', { role: 'group', 'aria-label': 'How to reach it', class: 'an-seg', style: 'align-self: flex-start' }, way('sv-via-ssh', 'ssh', 'SSH'), way('sv-via-address', 'address', 'Address')),
@@ -1499,8 +1529,8 @@ function planRow(p, l, warnAt) {
     l.resetAt ? h('span', { style: 'font-size: 11px; color: var(--mute)' }, (Date.parse(l.resetAt) <= Date.now() ? 'Started over ' : 'Starts over ') + scaleTime(l.resetAt)) : null);
 }
 function planPanel(plan) {
-  // The line under the box says the open factory's money; this is everyone's.
-  const inAll = allTeams().length < 2 ? null : h('div', { id: 'spent-all', style: 'display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line)' }, h('span', null, 'All factories today'), h('span', { class: 'mono' }, money(spentToday())));
+  // The line under the box says the open team's money; this is everyone's.
+  const inAll = allTeams().length < 2 ? null : h('div', { id: 'spent-all', style: 'display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line)' }, h('span', null, 'All teams today'), h('span', { class: 'mono' }, money(spentToday())));
   if (!plan) return [h('span', null, 'Plan limits are not known yet.'), inAll];
   const all = plan.providers, signed = all.filter((p) => p.kind === 'plan');
   const head = h('span', { style: 'font-weight: 600; font-size: 13px' }, 'Plan limits');
@@ -1827,13 +1857,13 @@ function enter() {
   else { try { localStorage.setItem('rigroll.last', S.fid); } catch { /* private mode */ } connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
 }
-// openFactory opens a factory, a member's chat in it or a task; instead puts it
+// openFactory opens a team, a member's chat in it or a task; instead puts it
 // in the place of the page before it, for Back.
 function openFactory(id, m, open, instead) {
   if (id !== S.fid) forgetTeam();
   S.view = 'factory'; S.fid = id; S.note = ''; barsAway(); S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
   // Opening one item (a waiting card, a notification) shows its page,
-  // so its card can be answered; a factory alone keeps the view.
+  // so its card can be answered; a team alone keeps the view.
   if (open) { showColumns(); if (!m) m = hubLead(id); }
   if (open && m) { S.m = m; S.open[m] = open; }
   syncAddress(!instead); enter();
@@ -2089,7 +2119,7 @@ async function nfNoSend(git, where) {
   if (!where || !git || !git.sendTo || (await api('POST', nfPath('/api/folders', where), { git: git.git })).send) return '';
   return S.nf.whereName + ' runs an older rig-roll that cannot send merged work to the git address. Update rig-roll on ' + S.nf.whereName + ', or leave "Send merged work to" empty.';
 }
-// launch makes the factory, from the template or from the folder to import.
+// launch makes the team, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
 // nfGitRefusal says why no team can be made with the git address typed.
 function nfGitRefusal(git) {
@@ -2107,10 +2137,11 @@ async function launch(withoutHooks) {
   const nf = S.nf, specDir = nf.specDir.trim(), where = nf.where;
   if (!nf.name.trim()) { nf.nameError = true; render(); return; }
   const git = nfGit();
-  const no = nfGitRefusal(git);
+  const no = nfGitRefusal(git) || (nf.mode === 'import' && !specDir ? 'Name the team folder to import.' : '');
   if (no) { nf.error = no; S.focusNext = 'nf-error'; render(); return; }
   const req = Object.assign({ name: nf.name.trim() }, git || { project: nf.folder.trim() });
   if (specDir) { req.specDir = specDir; if (withoutHooks === true) req.withoutHooks = true; } else req.template = nf.tpl;
+  if (nfCopies()) req.copy = true;
   const provider = nfProvider();
   if (provider) req.provider = provider;
   nf.busy = true; nf.busyName = req.name; nfClear(); render();
@@ -2401,8 +2432,8 @@ document.addEventListener('keydown', (ev) => {
     else if (S.tag) { ev.preventDefault(); cancelTag(); }
     else if (S.linkPop) { ev.preventDefault(); const back = 'link-' + S.linkPop.fid + '-' + S.linkPop.id; S.linkPop = null; focusAfterDraw(back); }
     else if (S.modal === 'phone') { ev.preventDefault(); closePhone(); }
+    else if (S.modal === 'member') { ev.preventDefault(); if (!pickEscape()) closeAddMember(); }
     else if (S.modal === 'jump') { ev.preventDefault(); if (S.jump) jumpClear(); else S.modal = null; render(); }
-    else if (S.modal === 'crew') { ev.preventDefault(); closeCrew(); }
     else if (planEscape()) ev.preventDefault();
     else if (S.note) { ev.preventDefault(); const back = S.note; S.note = ''; focusAfterDraw(back); }
     else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
@@ -2471,7 +2502,7 @@ function navKey(key) {
 // press the next one, and after the last the first again. S.wAt is the card
 // opened last. A card the Lead holds is in neither list.
 function openNextWaiting() {
-  // This factory's cards come first; when it has none, those of the others.
+  // This team's cards come first; when it has none, those of the others.
   const own = (S.view === 'factory' && S.fac && S.fac.waiting) || [], list = own.length ? own : waitingAll();
   if (!list.length) return false;
   const num = (w) => Number(w.decision.replace(/\D/g, ''));
@@ -2501,7 +2532,7 @@ function viewKeys() {
       keyRows()));
 }
 function openNewFactory(tpl) {
-  S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = tpl ? 'form' : 'chat';
+  S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = 'form'; S.nf.q = '';
   S.nf.folder = ''; S.nf.check = null; S.nf.browse = null; nfForgetGit();
   if (S.nf.where) S.nf.specDir = ''; // a folder of the server's
   S.nf.where = ''; S.nf.setup = null; nfFixTpl();
@@ -2509,7 +2540,7 @@ function openNewFactory(tpl) {
   if (tpl) { S.nf.tpl = tpl; S.nf.specDir = ''; }
   S.bd = nfDialog('');
   render();
-  focusAfterDraw(tpl ? 'nf-name' : 'bd-say');
+  focusAfterDraw(tpl ? 'nf-name' : 'nf-find');
 }
 async function bdSend() {
   const bd = S.bd; if (!bd) return;
@@ -2554,12 +2585,12 @@ async function bdPoll() {
 }
 async function bdConfirm() {
   const bd = S.bd; if (!bd || !bd.chat || bd.busy) return;
-  if (!bd.name.trim()) { bd.error = 'Give the factory a name.'; render(); return; }
+  if (!bd.name.trim()) { bd.error = 'Give the team a name.'; render(); return; }
   const nf = S.nf, git = nfGit(), folder = git ? '' : nf.folder.trim();
   const no = nfGitRefusal(git) || (!git && !folder ? 'Name the project folder at the top, or press Browse to pick one.' : '');
   if (no) { bd.error = no; render(); return; }
   bd.busy = true; bd.error = '';
-  // A clone takes a while: the window shows it, as at Launch in the form.
+  // A clone takes a while: the window shows it, as at the start in the form.
   if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
@@ -2572,34 +2603,34 @@ async function bdConfirm() {
 }
 
 // ---------- views: the hub ----------
-// ---------- the factories ----------
-// allTeams is the factories in the order the bar lists them: the server's,
+// ---------- the teams ----------
+// allTeams is the teams in the order the bar lists them: the server's,
 // with a move being saved on top.
 function allTeams() { const all = (S.hub && S.hub.factories) || []; return S.moved ? inOrder(all, S.moved) : all; }
-// inOrder sorts by a saved order of ids; a factory not in it stays after them.
+// inOrder sorts by a saved order of ids; a team not in it stays after them.
 function inOrder(list, ids) { const at = (f) => { const i = ids.indexOf(f.id); return i < 0 ? ids.length : i; }; return list.slice().sort((a, b) => at(a) - at(b)); }
-// lastTeam is the factory the page opens on: the one used last, else the
+// lastTeam is the team the page opens on: the one used last, else the
 // first that can be shown.
 function lastTeam() {
   let id = ''; try { id = localStorage.getItem('rigroll.last') || ''; } catch { /* private mode */ }
   const all = allTeams();
   return all.find((f) => f.id === id) || all.find((f) => !f.error) || all[0] || null;
 }
-// openLast leaves the empty page as soon as there is a factory to show.
+// openLast leaves the empty page as soon as there is a team to show.
 function openLast() {
   const f = S.view === 'home' && lastTeam();
   if (f) { S.mode = 'chat'; openFactory(f.id, '', '', true); }
 }
-// viewStart is the page with no factory: how to make the first one.
+// viewStart is the page with no team: how to make the first one.
 function viewStart() {
   return shell(false, h('div', { class: 'fgrid' }, bareHead(),
     h('main', { class: 'fbody' }, setupBanner(),
       !S.hub ? h('p', { class: 'start quiet' }, 'Loading…') : allTeams().length ? null : h('div', { class: 'start' }, logoMark(40),
-        h('h1', null, 'Make your first factory'),
-        h('p', null, 'A factory is a standing team of agents that works on one project folder.'),
-        h('button', { class: 'gbtn ink', type: 'button', id: 'start-new', 'aria-keyshortcuts': 'N', onclick: () => openNewFactory() }, 'New factory')))));
+        h('h1', null, 'Roll your own AI team'),
+        h('p', null, 'One agent does a bit of everything. rig-roll gives you a team built for the job: a Lead to talk to, and specialists who plan, build and check. Let it run on its own, or steer it as it goes.'),
+        h('button', { class: 'gbtn ink', type: 'button', id: 'start-new', 'aria-keyshortcuts': 'N', onclick: () => openNewFactory() }, 'New team')))));
 }
-// Links whose factories are on the page, and links made here with a server's
+// Links whose teams are on the page, and links made here with a server's
 // team that is not listed now (its server is away, or the team is gone), so
 // that they can still be seen and removed.
 function liveLinks() {
@@ -2638,12 +2669,12 @@ function originText(o) { return o && o.task ? 'From ' + (o.factoryName || o.fact
 // part as they are on the screen.
 function pg(v) { return v / (document.documentElement.currentCSSZoom || 1); }
 // ---------- links: lines in the bar (design 8.3) ----------
-// A link is made by dropping one factory's line on another's, or with Link to…
+// A link is made by dropping one team's line on another's, or with Link to…
 // in its ⋯ menu. The direction is from the one dragged to the one it is
 // dropped on. A small box then asks for the owner's prompt; the prompt is the
-// link. It stands as a line under both factories, and a click opens it.
+// link. It stands as a line under both teams, and a click opens it.
 function linksOf(fid) { return liveLinks().filter((l) => l.from === fid || l.to === fid); }
-// linkTargets are the factories a link from this one can go to.
+// linkTargets are the teams a link from this one can go to.
 function linkTargets(fid) { return allTeams().filter((f) => f.id !== fid && !(serverOf(f.id) && serverOf(fid))); }
 // popAt places a popover of width w next to a point, inside the window.
 function popAt(x, y, w, hgt, vw, vh) {
@@ -2755,7 +2786,7 @@ function viewLinkPop() {
     lp.error ? h('p', { class: 'para', role: 'alert', style: 'color: var(--bad)' }, lp.error) : null);
 }
 // viewOverBar is what floats over the page for the bar: a menu, a link's box,
-// or the factory being dragged.
+// or the team being dragged.
 function viewOverBar() {
   return [S.drag ? viewGhost() : null, S.tag ? viewTag() : null, S.linkPop ? viewLinkPop() : null, barMenu()];
 }
@@ -2771,10 +2802,10 @@ addEventListener('scroll', followLine, true);
 addEventListener('resize', followLine);
 function hubLead(fid) { const f = hubFactory(fid); const l = f && (f.members || []).find((m) => m.lead); return l ? l.name : ''; }
 
-// ---------- moving a factory in the bar ----------
-// A factory moves within its section: this computer's, or one server's.
+// ---------- moving a team in the bar ----------
+// A team moves within its section: this computer's, or one server's.
 function sectionOf(f) { return allTeams().filter((x) => serverOf(x.id) === serverOf(f.id)); }
-// moveTeam puts a factory before another one, or last with before ''.
+// moveTeam puts a team before another one, or last with before ''.
 // S.moved is the new order while it is saved.
 async function moveTeam(id, before) {
   const was = allTeams().map((f) => f.id), all = was.filter((x) => x !== id);
@@ -2788,7 +2819,7 @@ async function moveTeam(id, before) {
   catch (e) { S.orderNote = ''; toast('The new place could not be saved: ' + e.message); }
   S.moved = null; render();
 }
-// stepTeam moves a factory one place up (-1) or down (1).
+// stepTeam moves a team one place up (-1) or down (1).
 function stepTeam(f, d) {
   const all = sectionOf(f), i = all.findIndex((x) => x.id === f.id);
   if (!all[i + d]) return;
@@ -2803,13 +2834,13 @@ function swallowClick() {
 }
 function stillness() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
 // dropAim says what a drop at y on a line does: on it links the two, at its
-// edges it moves the factory there, if both are allowed.
+// edges it moves the team there, if both are allowed.
 function dropAim(id, over, top, height, y) {
   const at = (y - top) / height, links = linkTargets(id).some((f) => f.id === over), moves = serverOf(id) === serverOf(over);
   if (links && (!moves || (at >= .27 && at <= .73))) return 'on';
   return moves ? (at < .5 ? 'before' : 'after') : '';
 }
-// facDown starts a drag of a factory's line with the mouse or a pen; a finger
+// facDown starts a drag of a team's line with the mouse or a pen; a finger
 // scrolls the bar, and the ⋯ menu does the same. S.drag holds what is dragged,
 // the line it is over and what a drop there does.
 function facDown(ev, id) {
@@ -2864,15 +2895,15 @@ function viewGhost() {
     d.place === 'on' ? [icon(I.right, 13, { stroke: 'var(--accent)' }), factoryName(d.over)] : null);
 }
 
-// ---------- removing a factory ----------
-// goneFrom lists the factories the hub had and has no more.
+// ---------- removing a team ----------
+// goneFrom lists the teams the hub had and has no more.
 function goneFrom(was, now) {
   const has = {}; ((now && now.factories) || []).forEach((f) => { has[f.id] = true; });
   // A server that does not answer has removed nothing.
   const lost = {}; ((now && now.servers) || []).forEach((s) => { if (s.state !== 'ok') lost[s.id] = true; });
   return ((was && was.factories) || []).filter((f) => !has[f.id] && !(f.server && lost[f.server.id]));
 }
-// factoryGone: a factory was removed, here or somewhere else. A page that
+// factoryGone: a team was removed, here or somewhere else. A page that
 // shows it goes to another one and says so; the window that is removing it
 // waits for the answer instead.
 function factoryGone(f) {
@@ -2887,7 +2918,7 @@ function leaveFactory() {
   S.view = 'home'; S.fid = '';
   syncAddress(); enter(); // loadHub opens another factory, if there is one
 }
-// openRemove opens the one confirm window, from a factory's menu or from Factory
+// openRemove opens the one confirm window, from a team's menu or from Team
 // config. from is the button's id, which gets the focus back on Cancel.
 async function openRemove(f, from) {
   const rm = S.rm = { server: serverName(serverOf(f.id)), fid: f.id, name: f.name, project: f.project, from, files: false, info: null, busy: false, error: '', removed: false };
@@ -2922,8 +2953,8 @@ async function doRemove() {
 // removeWords is what the window says the present choice does.
 function removeWords(files, folder) {
   return files
-    ? 'This deletes ' + folder + ': the team\'s definition, tasks, chats, notes and worktrees. It cannot be undone, and the factory cannot come back. Your project\'s own files and its git branches stay, so committed work that is not merged yet is still on its branch.'
-    : 'The team\'s files stay in ' + folder + '. To bring the factory back with its tasks, chats and notes, make a new factory on the same project folder. Your project\'s own files and its git branches stay too.';
+    ? 'This deletes ' + folder + ': the team\'s definition, tasks, chats, notes and worktrees. It cannot be undone, and the team cannot come back. Your project\'s own files and its git branches stay, so committed work that is not merged yet is still on its branch.'
+    : 'The team\'s files stay in ' + folder + '. To bring the team back with its tasks, chats and notes, make a new team on the same project folder. Your project\'s own files and its git branches stay too.';
 }
 function viewRemove() {
   const rm = S.rm, r = rm.info, folder = (r && r.folder) || rm.project + '/.rig-roll';
@@ -2938,9 +2969,9 @@ function viewRemove() {
         h('h2', { id: 'rm-title', style: 'margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere' }, rm.removed ? rm.name + ' was removed' : 'Remove ' + rm.name + (rm.server ? ' on ' + rm.server : '') + '?'),
         h('span', { class: 'mono quiet wrap' }, rm.project)),
       rm.removed ? null : [
-        !r ? (rm.error ? null : para('Looking at what this factory is doing…')) : [
+        !r ? (rm.error ? null : para('Looking at what this team is doing…')) : [
           r.running.length ? box(r.running.length === 1 ? 'This task is running and will be stopped:' : 'These ' + r.running.length + ' tasks are running and will be stopped:', r.running.map(task), true) : box('No task is running now.', []),
-          r.links.length ? box(r.links.length === 1 ? 'This link to another factory goes too:' : 'These ' + r.links.length + ' links to other factories go too:', r.links.map((l) => l.from + ' → ' + l.to)) : null,
+          r.links.length ? box(r.links.length === 1 ? 'This link to another team goes too:' : 'These ' + r.links.length + ' links to other teams go too:', r.links.map((l) => l.from + ' → ' + l.to)) : null,
           r.unsaved.length ? box(rm.files ? 'Uncommitted changes will be lost in:' : 'Uncommitted changes stay in the worktree of:', r.unsaved.map(task), rm.files) : null],
         h('label', { style: 'display: flex; gap: 9px; align-items: flex-start; font-weight: 500' + (off ? '; color: var(--mute)' : '') },
           h('input', { type: 'checkbox', id: 'rm-files', checked: rm.files, disabled: off, onchange: (ev) => { rm.files = ev.target.checked; render(); }, style: 'margin: 3px 0 0' }),
@@ -2953,7 +2984,7 @@ function viewRemove() {
       h('div', { class: 'foot' },
         h('button', { class: 'gbtn', id: 'rm-cancel', disabled: rm.busy, onclick: closeRemove }, rm.removed ? 'Close' : 'Cancel'),
         rm.removed ? null : h('button', { class: 'gbtn bad', id: 'rm-go', disabled: rm.busy || !r, onclick: doRemove },
-          rm.busy ? 'Removing…' : rm.files ? 'Remove and delete files' : 'Remove factory'))));
+          rm.busy ? 'Removing…' : rm.files ? 'Remove and delete files' : 'Remove team'))));
 }
 
 // ---------- the phone (8.11) ----------
@@ -3074,7 +3105,7 @@ function phoneReports(p, busy) {
     h('span', { style: 'color: var(--mute)' }, 'A schedule with “Send me the result” on sends the whole result, whatever you choose here.'));
 }
 
-// ---------- views: a factory ----------
+// ---------- views: a team ----------
 // openHolds says whether a task is open: every unfinished one, so also those
 // waiting on a decision, but not the Backlog's.
 function openHolds(it) { return it.state !== 'done' && it.phase !== 'backlog'; }
@@ -3196,7 +3227,7 @@ function teamLetters(teams) {
 }
 // ---------- the bar at the left ----------
 // One bar holds what is not the page itself: rig-roll's own menu under its
-// logo, For you, every factory with its members, Board, Analytics and links,
+// logo, For you, every team with its members, Board, Analytics and links,
 // and Settings. It folds to a strip; at 1180px and less the strip stays and
 // the open bar lies over the page.
 function barWide() { return innerWidth > 1180; }
@@ -3217,7 +3248,7 @@ function waitsIn(fid) { return waitingAll().filter((w) => w.factory === fid).len
 function waitWords(n) { return n + (n === 1 ? ' card waits' : ' cards wait') + ' on you'; }
 function sideBar() {
   const up = barUp();
-  return h('nav', { class: 'side' + (up ? '' : ' folded') + (up && !barWide() ? ' over' : ''), id: 'side', 'aria-label': 'Factories and members' }, up ? sideOpen() : sideFolded());
+  return h('nav', { class: 'side' + (up ? '' : ' folded') + (up && !barWide() ? ' over' : ''), id: 'side', 'aria-label': 'Teams and members' }, up ? sideOpen() : sideFolded());
 }
 // youButton opens and closes For you; it is warm while a card waits.
 function youButton(up) {
@@ -3238,24 +3269,24 @@ function sideOpen() {
         logoMark(22), h('b', null, 'rig-roll'), trouble ? h('i', { class: 'dot bad', 'aria-hidden': 'true' }) : null, icon(I.down, 12, { stroke: 'var(--mute)' }))),
       h('button', { class: 'sb-icon', type: 'button', id: 'side-fold', title: 'Fold the bar (`)', 'aria-label': 'Fold the bar', 'aria-keyshortcuts': '`', onclick: toggleBar }, icon(I.side, 16, { sw: '1.8' }))),
     youButton(true),
-    h('div', { class: 'side-label' }, h('h2', null, 'Factories'),
-      h('button', { class: 'sb-icon', type: 'button', id: 'new-factory', title: 'New factory (N)', 'aria-label': 'New factory', 'aria-keyshortcuts': 'N', onclick: () => openNewFactory() }, icon(I.plus, 14))),
+    h('div', { class: 'side-label' }, h('h2', null, 'Teams'),
+      h('button', { class: 'sb-icon', type: 'button', id: 'new-factory', title: 'New team (N)', 'aria-label': 'New team', 'aria-keyshortcuts': 'N', onclick: () => openNewFactory() }, icon(I.plus, 14))),
     h('div', { class: 'side-tree' }, all.filter((f) => !f.server).map(sideFac),
       hubServers().map((s) => [sideServer(s), all.filter((f) => f.server && f.server.id === s.id).map(sideFac)])),
     sideSettings(true)];
 }
-// sideServer heads the factories of a server; a click opens the server's own
+// sideServer heads the teams of a server; a click opens the server's own
 // window.
 function sideServer(s) {
   const ok = s.state === 'ok', none = ok && !(s.factories || []).length;
   return h('button', { class: 'sb-row side-server', type: 'button', id: 'server-' + s.id, 'data-key': 'server-' + s.id, 'data-server': s.id, title: [s.address, serverState(s), s.error, s.note, 'Change it'].filter(Boolean).join('\n'), onclick: () => openServerForm(s) },
     icon(I.server, 13, { sw: '1.8' }), h('span', { class: 'ellip' }, s.name),
-    !ok || s.note || none ? h('span', { class: 'sb-end', style: ok && !s.note ? null : 'color: ' + (ok ? 'var(--you)' : serverColour(s)) }, !ok ? (s.state === 'connecting' ? 'connecting' : 'not reached') : s.note ? 'see why' : 'no factory yet') : null);
+    !ok || s.note || none ? h('span', { class: 'sb-end', style: ok && !s.note ? null : 'color: ' + (ok ? 'var(--you)' : serverColour(s)) }, !ok ? (s.state === 'connecting' ? 'connecting' : 'not reached') : s.note ? 'see why' : 'no team yet') : null);
 }
-// unfolded says whether a factory's line shows what is under it: the open
+// unfolded says whether a team's line shows what is under it: the open
 // one's does, until the owner folds it.
 function unfolded(f) { return S.unfold[f.id] === undefined ? S.view === 'factory' && f.id === S.fid : S.unfold[f.id]; }
-// facWord is the end of a factory's line: how many cards wait, else what it
+// facWord is the end of a team's line: how many cards wait, else what it
 // does. An unfolded one says what its members do on their own lines.
 function facWord(f, un) {
   const n = waitsIn(f.id), under = f.card && f.card.under;
@@ -3268,7 +3299,7 @@ function facWord(f, un) {
   if (f.busy) return [f.busy.kind, 'var(--ok)'];
   return f.status === 'working' ? [under ? under + ' under way' : 'at work', 'var(--soft)'] : ['idle', ''];
 }
-// facTitle is the rest of what is known of a factory, on pointing at its line.
+// facTitle is the rest of what is known of a team, on pointing at its line.
 function facTitle(f) {
   const n = waitsIn(f.id), c = f.card || {};
   return [f.server ? f.server.name + ' · ' + f.project : homePath(f.project), n ? waitWords(n) : '', f.error || (f.server && f.server.state !== 'ok' ? 'What was last heard: ' : '') + teamLine(f),
@@ -3289,7 +3320,7 @@ function sideFac(f) {
         onclick: () => { S.moreOpen = open ? false : 'fac:' + f.id; S.moreSub = ''; if (S.moreOpen) focusAfterDraw('more-0'); else render(); } }, icon(I.dots, 16)))),
     un ? h('div', { class: 'side-kids' }, facKids(f, on, true)) : null);
 }
-// facKids is what stands under a factory: its members, Board, Analytics and
+// facKids is what stands under a team: its members, Board, Analytics and
 // its links. The open one's come from its own page, which knows more.
 function facKids(f, on, up) {
   const live = on && S.fac && !S.fac.error ? S.fac : null, from = live || f;
@@ -3305,7 +3336,7 @@ function facKids(f, on, up) {
       view('analytics', 'Analytics', 'A', I.bars, '', S.mode === 'analytics')],
     up ? linksOf(f.id).map((l) => sideLink(f, l)) : null];
 }
-// sideLink is one link under a factory: where it sends work, or whose work it
+// sideLink is one link under a team: where it sends work, or whose work it
 // takes, warm when the link has trouble.
 function sideLink(f, l) {
   const out = l.from === f.id, name = factoryName(out ? l.to : l.from), id = 'link-' + f.id + '-' + l.id, open = !!S.linkPop && S.linkPop.fid === f.id && S.linkPop.id === l.id;
@@ -3315,7 +3346,7 @@ function sideLink(f, l) {
     icon(out ? I.right : I.left, 13), h('span', { class: 'ellip' }, name));
 }
 // sideFolded is the strip: the logo, which unfolds it, For you, and a square
-// for each factory, with the members and views of the open one under it.
+// for each team, with the members and views of the open one under it.
 function sideFolded() {
   const all = allTeams(), signs = teamLetters(all);
   const square = (f, i) => {
@@ -3345,7 +3376,7 @@ function appEntries() {
     // Rebuild stands in the header while it has something to say.
     !a || S.appOpen || appNews() ? null : { label: a.container && !a.source ? 'Update in Docker' : a.readyMade && !a.source ? 'How to update rig-roll' : 'Rebuild rig-roll', end: a.running && a.running.revision ? short(a.running.revision) : '', act: () => { S.appOpen = true; loadApp(); render(); } }].filter(Boolean);
 }
-// facEntries are what can be done to one factory; Link to… puts the factories
+// facEntries are what can be done to one team; Link to… puts the teams
 // to choose from in the same menu.
 function facEntries(f) {
   const id = 'more-fac-' + f.id, away = f.server && f.server.state !== 'ok', all = sectionOf(f), i = all.findIndex((x) => x.id === f.id), to = linkTargets(f.id);
@@ -3353,12 +3384,12 @@ function facEntries(f) {
   return [
     f.error || away ? null : f.pause ? { label: 'Resume', title: 'Go on with the work now', act: () => setPause(f.id, 'resume') }
       : f.server || f.teamHeld ? null : { label: 'Pause all work', title: 'Nothing new starts, and each running turn stops before its next step', act: () => { S.pauseFid = f.id; S.modal = 'pause'; focusAfterDraw('pause-open'); } },
-    to.length ? { label: 'Link to…', title: 'Pass work to another factory. Or drag this line onto the other one', act: () => { S.moreOpen = 'fac:' + f.id; S.moreSub = 'link'; focusAfterDraw('more-0'); } } : null,
-    f.server ? null : { label: 'Make a crew', title: 'Make a second team that takes work from this one', act: () => openCrew(f.id, id) },
+    to.length ? { label: 'Link to…', title: 'Pass work to another team. Or drag this line onto the other one', act: () => { S.moreOpen = 'fac:' + f.id; S.moreSub = 'link'; focusAfterDraw('more-0'); } } : null,
+    f.error || away ? null : { label: 'Edit members', title: 'Add or remove a member, or change what one runs on', act: () => { if (S.fid !== f.id || S.view !== 'factory') openFactory(f.id, '', ''); openSettings('members'); } },
     all.length > 1 ? { label: 'Move up', end: 'Alt ↑', off: i === 0, act: () => stepTeam(f, -1) } : null,
     all.length > 1 ? { label: 'Move down', end: 'Alt ↓', off: i === all.length - 1, act: () => stepTeam(f, 1) } : null,
     '-',
-    { label: 'Remove', bad: true, title: 'Remove this factory', act: () => openRemove(f, id) }].filter(Boolean);
+    { label: 'Remove', bad: true, title: 'Remove this team', act: () => openRemove(f, id) }].filter(Boolean);
 }
 // barMenu is the open one of the two, over the page: the bar cuts what stands
 // out of it.
@@ -3498,7 +3529,7 @@ function appNews() {
   return !!a && (a.newer > 0 || a.dirty || a.pending || a.state === 'failed' || a.state === 'waiting' || appBusy(a));
 }
 // chatMore is the header's ⋯ in Chat (S.moreOpen is 'team'): what you can do to
-// the member you talk to. What is done to a factory is in the bar, on its line.
+// the member you talk to. What is done to a team is in the bar, on its line.
 function chatMore(mem) {
   const open = S.moreOpen === 'team', id = 'team-more';
   const entries = () => moreEntries(chatMine(mem), true, chatCopy(mem)).concat(chatAlone() ? [] : ['-', { label: 'Full screen', end: 'F', act: () => { setAlone(true); render(); } }]);
@@ -3551,7 +3582,7 @@ async function setPause(id, what, until) {
     toast(out.said, true); loadHub(); if (S.view === 'factory') loadFactory();
   } catch (e) { toast(e.message); }
 }
-// viewPause asks how long the pause of a factory (S.pauseFid) is to last.
+// viewPause asks how long the pause of a team (S.pauseFid) is to last.
 function viewPause() {
   const f = hubFactory(S.pauseFid) || S.fac, first = ((f.members || []).find((m) => m.lead) || {}).displayName || 'its Lead';
   const pause = (until) => setPause(f.id, 'pause', until);
@@ -3585,8 +3616,8 @@ function seatOn(m, name) {
   return S.mode === 'chat' && S.m === m.name && ((m.copies || []).length < 2 || !chosen || chosen === name);
 }
 function seatDim(m, c) { return quiet(m) || (!!c && !c.task && c.status !== 'working' && !m.lead); }
-// seatRow is a member, or one copy of it, under its factory: a click opens the
-// chat with it, also in another factory.
+// seatRow is a member, or one copy of it, under its team: a click opens the
+// chat with it, also in another team.
 function openSeat(f, on, m, copy) {
   if (on) return pickMember(m.name, copy);
   S.mode = 'chat'; openFactory(f.id, m.name, '');
@@ -3627,7 +3658,7 @@ function stripSeat(f, on, m, c, i, waiting) {
     waits || working ? h('i', { class: waits ? 'dot' : 'dot ok', 'aria-hidden': 'true' }) : null);
 }
 // ---------- For you: what waits on the owner, and the news (T-400) ----------
-// A panel beside the bar, opened from it: the cards of every factory, then
+// A panel beside the bar, opened from it: the cards of every team, then
 // what ended since the owner last looked. At 1180px and less it lies over the
 // page.
 const AWAY = 30 * 60 * 1000, NEWS_SHOWN = 4;
@@ -3726,9 +3757,9 @@ function shell(alone, ...page) {
 function bareHead() { return h('header', { class: 'hd' }, h('div', { style: 'flex: 1' }), S.appOpen || appNews() ? appButton() : null); }
 function viewFactory() {
   const f = S.fac;
-  if (!f) return shell(false, h('div', { class: 'fgrid' }, bareHead(), h('main', { class: 'fbody' }, h('p', { class: 'start quiet' }, 'Loading the factory…'))));
+  if (!f) return shell(false, h('div', { class: 'fgrid' }, bareHead(), h('main', { class: 'fbody' }, h('p', { class: 'start quiet' }, 'Loading the team…'))));
   if (f.error) return shell(false, h('div', { class: 'fgrid' }, bareHead(), h('main', { class: 'fbody' }, h('div', { class: 'start' },
-    h('h1', null, 'This factory cannot be shown'), h('p', { style: 'white-space: pre-wrap' }, f.error)))));
+    h('h1', null, 'This team cannot be shown'), h('p', { style: 'white-space: pre-wrap' }, f.error)))));
   if (S.mode === 'board' && S.boardOpen && !S.settings) followPanel();
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem), id = curOpenId();
@@ -3741,7 +3772,7 @@ function viewFactory() {
       headBar(f, where, counts, mem),
       h('main', { class: 'fbody' },
         h('div', { 'aria-live': 'polite', class: 'sr' }, S.orderNote || ''),
-        // In a factory it stays short of the team's own page, and scrolls.
+        // In a team it stays short of the team's own page, and scrolls.
         f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: calc(34vh / var(--scale)); overflow: auto'),
         h('div', { style: 'flex: 1; min-height: 0; display: flex' },
           board ? boardView(mem, lk) : figures ? analyticsView() : chat ? chatPane(mem, lk, true) : centrePane(mem))),
@@ -4935,9 +4966,12 @@ function isOff(m) { return !m.lead && !!m.pin && m.pin.n === 0; }
 function offText(m) { return 'Off: fixed at 0 copies by ' + (m.pin && m.pin.by === 'lead' ? 'the Lead' : 'you'); }
 // removeSeatText is the confirm of Remove this seat, in plain words.
 function removeSeatText(m) {
-  return 'Remove ' + m.displayName + '? Its copies stop and its tab goes away. ' +
-    (m.nearOf ? 'Its notes are added to ' + m.nearOf + "'s notes. " : 'Its notes are kept in the retired folder. ') +
-    'Its files move to .rig-roll/retired/' + m.name + '/ and are kept; the Lead can bring the seat back when you ask.';
+  const st = (S.fac && S.fac.stageList) || [], mine = st.filter((x) => x.worker === m.name), reviews = (x) => members().some((y) => y.name === x.worker && y.role === 'review');
+  return 'Remove ' + m.displayName + ' from the team? ' +
+    (mine.length ? 'Tasks no longer stop at ' + mine.map((x) => x.name).join(' and ') + ' and go straight on. ' : '') +
+    (mine.some(reviews) && !st.some((x) => x.worker !== m.name && reviews(x)) ? 'Nobody reviews the work' + (S.fac.report ? '. ' : ' before the merge card. ') : '') +
+    (m.nearOf ? 'Its notes are added to ' + m.nearOf + "'s notes. " : '') +
+    'Its files are kept in .rig-roll/retired/' + m.name + '/.';
 }
 // copyStrip is the copies as plain numbers under the row, when two or more
 // run: All and one for each, with a dot for at work; a click shows only that
@@ -5410,145 +5444,177 @@ function goToEnd() {
 }
 function glideStop() { if (S.gliding) { S.gliding = false; toEndSync(); } }
 
-// ---------- the new factory dialog ----------
+// ---------- the new team dialog ----------
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+// ---------- finding by a few letters or in plain words ----------
+// fuzzyHit says how well q is in s, and at which letters: a word's start
+// counts most, then any place, then, when loose, the letters in order.
+function fuzzyHit(s, q, loose) {
+  s = s.toLowerCase();
+  const at = s.indexOf(q);
+  if (at >= 0) return { n: at === 0 || /[^a-z0-9]/.test(s[at - 1]) ? 100 : 60, p: Array.from(q, (_, i) => at + i) };
+  if (!loose || q.length < 2) return null;
+  const p = [];
+  for (let j = 0; j < s.length && p.length < q.length; j++) if (s[j] === q[p.length]) p.push(j);
+  return p.length === q.length && p[p.length - 1] - p[0] < q.length * 4 ? { n: 20, p } : null;
+}
+const FUZZY_SKIP = new Set('a an the to and or my our your for in of on when with it its is are be do does this that what which should i we you me new team member someone somebody who can will please want need make sure every all any'.split(' '));
+// fuzzyRank puts the best match first and leaves out what does not match. of
+// gives, for one of the list, its name, the words people may use for it, its
+// sentence and who is in it.
+function fuzzyRank(list, typed, of) {
+  const q = typed.trim().toLowerCase();
+  if (!q) return list.map((x) => ({ x, n: 0, p: [] }));
+  let words = q.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const said = words.filter((w) => w.length > 1 && !FUZZY_SKIP.has(w));
+  if (words.length > 1) words = said;
+  const loose = words.length < 2;
+  // The start two words share finds testing by tests, and forgives a typo.
+  const same = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
+  const found = list.map((x) => {
+    const o = of(x), p = [];
+    let n = 0;
+    for (const w of words) {
+      const name = fuzzyHit(o.name, w, loose), who = (o.who || []).map((y) => fuzzyHit(y, w, false)).find(Boolean);
+      if (name) { n += name.n * 2; p.push(...name.p); }
+      if (who) n += who.n / 2;
+      const key = Math.max(0, ...(o.words || '').split(' ').map((k) => k === w ? 90 : k.length > 2 && w.length > 1 && (k.startsWith(w) || w.startsWith(k)) ? 70 : same(k, w) > 4 ? 50 : 0));
+      n += key;
+      if (!key && w.length > 2 && fuzzyHit(o.text || '', w, false)) n += 30;
+    }
+    return { x, n, p };
+  }).sort((a, b) => b.n - a.n);
+  // Beside a good match, a weak one is noise.
+  return found.filter((r) => r.n > 0 && r.n >= found[0].n * .3);
+}
+// marked is a name with the letters found in it in the accent.
+function marked(name, p) { return p.length ? Array.from(name, (c, i) => p.includes(i) ? h('mark', null, c) : c) : name; }
+// duoFind is the search over a list: the arrows move the choice, Enter goes on.
+function duoFind(o) {
+  return h('div', { class: 'duo-find' }, icon(I.find, 15, { sw: '2' }),
+    h('input', { id: o.id, value: o.value, placeholder: o.label, 'aria-label': o.label, autocomplete: 'off', spellcheck: 'false', disabled: !!o.disabled, oninput: (ev) => o.set(ev.target.value),
+      onkeydown: (ev) => {
+        const step = ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowUp' ? -1 : 0;
+        if (step) { ev.preventDefault(); o.step(step); }
+        else if (ev.key === 'Enter') { ev.preventDefault(); o.go(); }
+      } }));
+}
+// flowLine is who works in which order; fresh is the place of a new one in it.
+function flowLine(list, fresh) {
+  return h('div', { class: 'flow' }, list.map((m, i) => [i ? h('i', { 'aria-hidden': 'true' }, '→') : null,
+    h('span', { class: i === fresh ? 'new' : null }, ring(m.letters, m.color, 20), m.name)]));
+}
+// roleRings are the members of a template by its role names.
+function roleSeats(roles) {
+  return roles.map((n, i) => {
+    const name = titleCase(n), same = roles.some((o, j) => j !== i && o[0] === n[0]);
+    return { name, letters: name[0] + (same ? n.charAt(1) : ''), color: look(n, '', i).color };
+  });
+}
+
+// What people may type for a template besides its name and its sentence.
+const TPL_WORDS = {
+  starter: 'code feature app website build plan review safe software project change',
+  workers: 'code parallel fast scale swarm many side big goal migration bulk',
+  debug: 'bug crash error broken fault fix wrong slow failing test',
+  solo: 'single one simple small quick alone script',
+  research: 'web report news prices offers daily compare search find market',
+  'rig-roll': 'self own'
+};
+function tplRank() { return fuzzyRank(nfTemplates(), S.nf.q || '', (t) => ({ name: t.name, words: TPL_WORDS[t.id] || '', text: t.blurb || '', who: t.roles })); }
+function nfPick(id) {
+  const nf = S.nf;
+  nf.mode = 'form'; nf.tpl = id; nf.specDir = ''; nfClear(); render();
+}
+// nfFind keeps the choice while it is still in the list, else takes the best.
+function nfFind(q) {
+  const nf = S.nf;
+  nf.q = q;
+  const r = tplRank();
+  if (r.length && (nf.mode !== 'form' || q.trim() || !r.some((o) => o.x.id === nf.tpl))) nfPick(r[0].x.id); else render();
+}
+function nfStep(by) {
+  const r = tplRank(), i = r.findIndex((o) => o.x.id === S.nf.tpl);
+  if (r.length) nfPick(r[(i + by + r.length) % r.length].x.id);
+}
+function nfMode(mode) { S.nf.mode = mode; S.nf.specDir = ''; nfClear(); focusAfterDraw(mode === 'chat' ? 'bd-say' : 'nf-spec'); }
 function viewNewFactory() {
-  const nf = S.nf, tpls = nfTemplates(), on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
-  return h('div', { class: 'veil abs' },
-    h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nf-title', style: 'width: 100%; max-width: 660px; display: flex; flex-direction: column; gap: 20px; padding: 24px' },
-      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
-        h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'New factory'),
-        closeButton(() => { if (!nf.busy) { S.modal = null; render(); } })),
-      nf.busy || nf.where || !crewTeams().length ? null : h('button', { class: 'lnk', type: 'button', id: 'nf-crew', onclick: () => openCrew('', 'new-factory'), style: 'align-self: flex-start; font-size: 13px' }, 'Make a crew for a team you have'),
-      nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-        h('p', { style: 'margin: 0; color: var(--soft)' }, 'Starting ', h('span', { style: 'font-weight: 600; color: var(--ink)' }, nf.busyName), on),
-        h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
-          (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + on + '. A large repository can take some minutes.'] : [])
-            .concat(nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', nf.seats && nf.seats.web ? [] : 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed').map((t, i) =>
-            h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink)' }, h('span', { class: 'live', style: 'flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--you)' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, t)))))
-      : [nfWhereRow(), folderLine()],
-      nf.busy ? null : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-        builderChat(),
-        h('button', { class: 'gbtn', onclick: () => { nf.mode = 'form'; render(); }, style: 'align-self: flex-start; white-space: normal; height: auto; min-height: 36px; padding-block: 6px' }, 'Pick a template or import a folder'))
-      : h('div', { style: 'display: flex; flex-direction: column; gap: 18px' },
-        h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-          h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
-          h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, placeholder: 'Notes Factory', class: 'field short auto', style: nf.nameError ? 'border-color: var(--bad)' : null }),
-          nf.nameError ? h('span', { style: 'font-size: 13px; color: var(--bad)' }, 'Give the factory a name.') : null,
-          h('span', { class: 'mono quiet' }, location.host + '/f/' + teamID(nf.where, slug(nf.name) || 'your-factory'))),
-        h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-          h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
-          tpls.map((t) => templateRow(t, !nf.specDir.trim() && nf.tpl === t.id, () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }))),
-        h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-          h('label', { for: 'nf-spec', style: 'font-size: 13px; font-weight: 500' }, 'Or import a factory folder'),
-          h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: projects ? projects + '/my-team' : !nf.where && S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', class: 'field short auto mono', style: 'font-size: 13px' }),
-          h('span', { class: 'quiet', id: 'nf-spec-note' }, 'An Open Factory Spec folder, the one with factory.yaml in it' + (on ? ', a folder' + on : '') + '. It is used instead of a template.')),
-        seatPreview({ template: nf.tpl, specDir: nf.specDir.trim(), project: nf.folder.trim(), provider: nf.provider }),
-        nf.error ? h('p', { class: 'para tall pre wrap', id: 'nf-error', role: 'alert', tabindex: '-1', style: 'outline: none; scroll-margin-bottom: 150px; color: var(--bad)' }, nf.error) : null,
-        h('div', { class: 'foot' },
-          nf.hooks ? h('button', { id: 'nf-nohooks', class: 'gbtn', onclick: () => launch(true), style: 'color: var(--you)' }, 'Import without these hooks') : null,
-          h('button', { class: 'gbtn', onclick: () => { S.modal = null; render(); } }, 'Cancel'),
-          h('button', { class: 'gbtn ink', onclick: () => launch(), disabled: !!(nf.seats && nf.seats.web && !nf.seats.web.ready) }, 'Launch factory')))));
+  const nf = S.nf, on = nf.where ? ' on ' + nf.whereName : '';
+  const found = tplRank(), tpl = nf.mode === 'form' && nfTemplates().find((t) => t.id === nf.tpl);
+  const close = () => { if (!nf.busy) { S.modal = null; render(); } };
+  return h('div', { class: 'veil abs mid' },
+    h('div', { class: 'dlg duo', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nf-title' },
+      h('div', { class: 'duo-top' }, h('h2', { id: 'nf-title' }, 'New team'), closeButton(close)),
+      nf.busy ? h('div', { class: 'duo-r' }, nfBusy(on))
+      : h('div', { class: 'duo-in', style: 'min-height: 440px' },
+        h('div', { class: 'duo-l' },
+          duoFind({ id: 'nf-find', label: 'Find a template', value: nf.q || '', set: nfFind, step: nfStep, go: () => focusAfterDraw('nf-folder') }),
+          h('div', { class: 'duo-list', role: 'group', 'aria-label': 'Templates' },
+            found.map((r) => templateRow(r.x, tpl === r.x, () => nfPick(r.x.id), r.p)),
+            found.length ? null : h('p', { class: 'quiet', role: 'status', style: 'margin: 0; padding: 8px 10px; line-height: 1.5; overflow-wrap: anywhere' }, 'No template for “' + nf.q.trim() + '”. Describe it below, and rig-roll builds the team.')),
+          h('hr'),
+          h('div', { class: 'duo-list' },
+            h('button', { class: 'duo-row', type: 'button', id: 'nf-describe', 'aria-pressed': String(nf.mode === 'chat'), onclick: () => { if (S.bd && !S.bd.chat && !S.bd.draft && (nf.q || '').trim()) S.bd.draft = nf.q.trim(); nfMode('chat'); } }, 'Describe the team you need…'),
+            h('button', { class: 'duo-row', type: 'button', id: 'nf-import', 'aria-pressed': String(nf.mode === 'import'), onclick: () => nfMode('import') }, 'Import a team folder…'))),
+        nf.mode === 'chat' ? h('div', { class: 'duo-r' }, nfHead('Describe the team you need', 'Say what it is for. rig-roll proposes who should be in it, and you decide.'), nfWhereRow(), h('div', { class: 'duo-f' }, folderLine()), builderChat())
+          : nfForm(tpl, on))));
 }
-
-// templateRow is one template to choose from.
-function templateRow(t, on, choose) {
-  return h('button', { class: 'hv', type: 'button', onclick: choose, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? 'var(--accent)' : 'var(--edge)') + '; background: ' + (on ? 'var(--accent-tint)' : 'var(--bg)') },
-    h('span', { style: 'width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (on ? 'var(--accent)' : 'var(--edge)') + '; background: var(--bg)' }),
-    h('span', { style: 'font-weight: 600; flex: 0 0 auto' }, t.name),
-    h('span', { class: 'mono quiet' }, t.roles.join(' · ')),
-    t.blurb ? h('span', { class: 'quiet', style: 'flex-basis: 100%; padding-left: 26px; line-height: 1.5' }, t.blurb) : null);
+function nfHead(name, blurb) { return h('div', { style: 'display: flex; flex-direction: column; gap: 4px' }, h('h3', null, name), blurb ? h('p', { class: 'para tall soft wrap' }, blurb) : null); }
+function nfBusy(on) {
+  const nf = S.nf;
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('p', { style: 'margin: 0; color: var(--soft)' }, 'Starting ', h('span', { style: 'font-weight: 600; color: var(--ink)' }, nf.busyName), on),
+    h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
+      (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + on + '. A large repository can take some minutes.'] : nfCopies() ? ['Making the team its own copy of the project. A large repository can take some minutes.'] : [])
+        .concat(nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', nf.seats && nf.seats.web ? [] : 'Set up a git worktree for the team, if the folder is a git repository', 'Register the team; members start on Pi when first needed').map((t, i) =>
+        h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink)' }, h('span', { class: 'live', style: 'flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--you)' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, t)))));
 }
-
-// ---------- a crew for a team (design 4.2) ----------
-// S.cw is the window: the team, what the owner gives, and the plan, what
-// GET /api/f/{id}/crew says making it would do. A null name or prompt is the
-// ready-made one. from is the button's id, which gets the focus back.
-function crewTeams() { return allTeams().filter((f) => !f.server); }
-function crewTemplates() { return ((S.hub && S.hub.templates) || []).filter((t) => !t.report); }
-function openCrew(fid, from) {
-  const teams = crewTeams(), tpls = crewTemplates();
-  S.cw = { pick: !fid, fid: fid || (teams[0] && teams[0].id), from, name: null, prompt: null, tpl: (tpls.find((t) => t.id === 'workers') || tpls[0] || {}).id, plan: null, asked: '', error: '', busy: false };
-  S.modal = 'crew';
-  focusAfterDraw(fid ? 'cw-name' : 'cw-team');
-  crewLoad();
+// nfForm is the right side for a template or a folder to import: who is in
+// it, where it works and its name.
+function nfForm(tpl, on) {
+  const nf = S.nf, projects = nf.where && nf.setup && nf.setup.projects, go = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } };
+  return h('div', { class: 'duo-r' },
+    tpl ? nfHead(tpl.name, tpl.blurb) : nfHead('Import a team folder', 'An Open Factory Spec folder, the one with factory.yaml in it' + (on ? ', a folder' + on : '') + '.'),
+    tpl ? flowLine(roleSeats(tpl.roles)) : null,
+    nfWhereRow(),
+    h('div', { class: 'duo-f' },
+      tpl ? null : [h('label', { for: 'nf-spec' }, 'Team folder'),
+        h('input', { id: 'nf-spec', value: nf.specDir, oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: go, placeholder: projects ? projects + '/my-team' : !nf.where && S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', class: 'field short mono path' })],
+      folderLine(),
+      h('label', { for: 'nf-name' }, 'Name'),
+      h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' },
+        h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, onkeydown: go, placeholder: 'Notes app', class: 'field short', style: nf.nameError ? 'border-color: var(--bad)' : null }),
+        nf.nameError ? h('span', { style: 'font-size: 13px; color: var(--bad)' }, 'Give the team a name.') : null)),
+    !tpl && !nf.specDir.trim() ? null : seatPreview({ template: nf.tpl, specDir: nf.specDir.trim(), project: nfCopies() ? '' : nf.folder.trim(), provider: nf.provider }),
+    nf.error ? h('p', { class: 'para tall pre wrap', id: 'nf-error', role: 'alert', tabindex: '-1', style: 'outline: none; color: var(--bad)' }, nf.error) : null,
+    h('div', { class: 'foot' },
+      nf.hooks ? h('button', { id: 'nf-nohooks', class: 'gbtn', onclick: () => launch(true), style: 'color: var(--you)' }, 'Import without these hooks') : null,
+      h('button', { class: 'gbtn', onclick: () => { S.modal = null; render(); } }, 'Cancel'),
+      h('button', { class: 'gbtn ink', onclick: () => launch(), disabled: !!(nf.seats && nf.seats.web && !nf.seats.web.ready) }, 'Start the team')));
 }
-// crewName is the name typed, else "<team> crew" with a number while taken:
-// work is handed over by the team's name.
-function crewName() {
-  const cw = S.cw;
-  if (cw.name !== null) return cw.name;
-  const teams = crewTeams(), base = ((teams.find((f) => f.id === cw.fid) || {}).name || '') + ' crew';
-  let name = base;
-  for (let n = 2; teams.some((f) => f.name.toLowerCase() === name.toLowerCase()); n++) name = base + ' ' + n;
-  return name;
+// templateRow is one template to choose from; p are the letters found.
+function templateRow(t, on, choose, p) {
+  return h('button', { class: 'duo-row', type: 'button', onclick: choose, 'aria-pressed': String(on), title: t.roles.map(titleCase).join(', ') },
+    h('b', { class: 'ellip' }, marked(t.name, p || [])),
+    h('span', { class: 'rings' }, roleSeats(t.roles).map((m) => ring(m.letters, m.color, 20))));
 }
-async function crewLoad() {
-  const cw = S.cw;
-  if (!cw) return;
-  const path = facPath('/crew?name=', cw.fid) + encodeURIComponent(crewName().trim());
-  cw.asked = path;
-  let plan = null, error = '';
-  try { plan = await api('GET', path); } catch (e) { error = e.message; }
-  if (S.cw !== cw || cw.asked !== path) return;
-  if (plan) cw.plan = plan; else cw.error = error;
-  render();
-}
-function closeCrew() {
-  const cw = S.cw;
-  if (cw && cw.busy) return;
-  S.cw = null; S.modal = null;
-  if (cw) focusAfterDraw(cw.from); else render();
-}
-async function makeCrew() {
-  const cw = S.cw;
-  if (!cw || cw.busy || !cw.plan || cw.plan.refused) return;
-  const name = crewName().trim(), team = cw.plan.team;
-  cw.name = name; cw.busy = true; cw.error = ''; render();
-  try {
-    await api('POST', facPath('/crew', cw.fid), { name, template: cw.tpl, prompt: cw.prompt === null ? cw.plan.prompt : cw.prompt });
-    S.cw = null; S.modal = null;
-    loadHub();
-    toast(name + ' was made as a crew for ' + team + '.', true);
-  } catch (e) { cw.busy = false; cw.error = e.message; focusAfterDraw('cw-error'); }
-}
-function viewCrew() {
-  const cw = S.cw, p = cw.plan, refused = p && p.refused, tpl = crewTemplates().find((t) => t.id === cw.tpl);
-  const label = (id, t) => h('label', { for: id, style: 'font-size: 13px; font-weight: 500' }, t);
-  const part = (...kids) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' }, ...kids);
-  return h('div', { class: 'veil' },
-    h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cw-title', style: 'width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 18px; padding: 24px' },
-      h('div', { style: 'display: flex; align-items: flex-start; justify-content: space-between; gap: 12px' },
-        h('h2', { id: 'cw-title', style: 'margin: 0; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere' }, cw.pick || !p ? 'Make a crew for a team' : 'Make a crew for ' + p.team),
-        closeButton(closeCrew, { disabled: cw.busy, style: 'flex: none' })),
-      para('A crew is a second team on a copy of the same project. The team hands it tasks and gets the work back.'),
-      cw.pick ? part(label('cw-team', 'Team'),
-        h('select', { id: 'cw-team', value: cw.fid, disabled: cw.busy, onchange: (ev) => { cw.fid = ev.target.value; cw.plan = null; cw.error = ''; render(); crewLoad(); }, class: 'field set' },
-          crewTeams().map((f) => h('option', { value: f.id }, f.name)))) : null,
-      refused ? h('p', { class: 'para tall wrap', role: 'alert', style: 'color: var(--you)' }, p.refused) : [
-        part(label('cw-name', 'Name of the crew'),
-          h('input', { id: 'cw-name', class: 'field', value: crewName(), disabled: cw.busy, oninput: (ev) => { cw.name = ev.target.value; cw.error = ''; render(); soon('crew', crewLoad, 250); }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); makeCrew(); } } })),
-        part(h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
-          crewTemplates().map((t) => templateRow(t, cw.tpl === t.id, () => { if (!cw.busy) { cw.tpl = t.id; render(); } }))),
-        part(label('cw-prompt', 'What the team tells the crew with each task'),
-          h('textarea', { id: 'cw-prompt', rows: '3', maxlength: '1000', value: cw.prompt === null ? (p ? p.prompt : '') : cw.prompt, disabled: cw.busy, oninput: (ev) => { cw.prompt = ev.target.value; }, class: 'field area', style: 'padding: 8px 12px; font-size: 13px; line-height: 1.5' })),
-        p ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card)' },
-          p.folder ? para('rig-roll clones the project into ' + homePath(p.folder) + ', from the branch ' + p.branch + ' as last committed. Changes not committed are not in the clone, and neither are files git ignores.') : null,
-          para('The crew has a daily limit of its own: ' + money((tpl && tpl.limit) || p.limit) + '. ' + (tpl && tpl.limit ? tpl.limitWhy + ' ' : '') + 'You can change it in the crew\'s settings.'),
-          para('Both teams use the same model sign-in, so together they reach its usage limit sooner.'),
-          para('The crew runs on auto mode: it goes on without asking, except when really blocked. You can switch that off on the crew\'s page.'),
-          para('Work goes to the crew without a card. You can switch Ask me first on for the link, on its line in the bar.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
-      cw.busy ? h('p', { class: 'para tall soft', role: 'status' }, 'Cloning the project and making the crew. A large repository can take some minutes.') : null,
-      cw.error ? h('p', { class: 'para tall pre wrap', id: 'cw-error', role: 'alert', tabindex: '-1', style: 'outline: none; color: var(--bad)' }, cw.error) : null,
-      h('div', { class: 'foot' },
-        h('button', { class: 'gbtn', type: 'button', disabled: cw.busy, onclick: closeCrew }, refused ? 'Close' : 'Cancel'),
-        refused ? null : h('button', { class: 'gbtn ink', type: 'button', id: 'cw-go', disabled: cw.busy || !p, onclick: makeCrew }, cw.busy ? 'Making…' : 'Make the crew'))));
+// nfCopies says the team gets its own copy of the project: another team works
+// in the folder, and one folder has one team.
+function nfCopies() { const nf = S.nf, c = nf.check; return nf.mode !== 'chat' && nf.from !== 'git' && !!c && !!c.team && !c.noCopy && c.of === nf.folder.trim(); }
+// modelsLine says in a sentence what the members run on.
+function modelsLine(seats) {
+  if (!seats.length) return '';
+  const short = (s) => { const m = /^Latest (.+?)(?: \(now .*\))?$/.exec(s.words || ''); return m ? m[1] : s.words || s.model; };
+  const [first, ...rest] = seats, all = [...new Set(rest.map(short))];
+  if (!rest.length || all.length === 1 && all[0] === short(first)) return short(first) + (rest.length ? ' for everyone' : '');
+  if (all.length === 1) return short(first) + ' for ' + (first.name === 'lead' ? 'the Lead' : titleCase(first.name)) + ', ' + all[0] + ' for the rest';
+  return seats.map((s) => short(s) + ' for ' + (s.name === 'lead' ? 'the Lead' : titleCase(s.name))).join(', ');
 }
 
 // nfProvider is the provider the new team is made on: the one chosen, else
 // the one shown; '' leaves it to rig-roll.
 function nfProvider() { return S.nf.provider || (S.nf.seats && S.nf.seats.provider) || ''; }
-// seatPreview shows, before Launch, the model each member will get, and the
+// seatPreview shows, before the start, what the members will run on, and the
 // choice of provider when there are several. It asks again when req, or the
 // proposal it is of, changes.
 function seatPreview(req, of) {
@@ -5559,7 +5625,7 @@ function seatPreview(req, of) {
     nf.seatsKey = key;
     soon('seats', async () => {
       let r = null;
-      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch { /* Launch says what is wrong */ }
+      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch { /* the start says what is wrong */ }
       if (S.nf.seatsKey !== key) return;
       S.nf.seats = r; render();
       // While web search installs, ask again until it is there.
@@ -5569,26 +5635,20 @@ function seatPreview(req, of) {
   const r = nf.seats;
   if (!r) return null;
   const on = nfProvider();
+  const line = modelsLine(r.seats);
   const models = h('div', { role: 'group', 'aria-label': 'Models', style: 'display: flex; flex-direction: column; gap: 8px' },
-    h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap' },
-      h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Models'),
-      r.makers.length > 1 ? h('div', { role: 'group', 'aria-label': 'Provider', style: 'display: flex; flex-wrap: wrap; gap: 6px' },
-        r.makers.map((m) => h('button', { class: 'hv', type: 'button', id: 'nf-on-' + m.key, 'aria-pressed': String(on === m.key), onclick: () => { nf.provider = m.key; render(); }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (on === m.key ? 'var(--accent)' : 'var(--edge)') + '; background: ' + (on === m.key ? 'var(--accent-tint)' : 'var(--bg)') }, m.name))) : null),
+    h('div', { style: 'display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap' },
+      r.makers.length > 1 ? anSeg('Provider', r.makers.map((m) => [m.key, m.name]), on, (k) => { nf.provider = k; render(); }, 'nf-on-') : null,
+      line ? h('span', { class: 'quiet wrap', id: 'nf-models', title: r.seats.map((s) => titleCase(s.name) + ': ' + s.model).join('\n') }, 'Models: ' + line + '. Change them later under Edit members.') : null),
     nf.from === 'git' ? h('span', { class: 'quiet', style: 'line-height: 1.5' }, 'If the repository has a team of its own in .rig-roll/factory, that team and its models are used, not these.') : null,
-    r.seats.map((s) => h('div', { style: 'display: flex; align-items: baseline; gap: 10px; font-size: 13px' },
-      h('span', { style: 'flex: 0 0 clamp(80px, 24%, 110px); min-width: 0; font-weight: 500; overflow-wrap: anywhere' }, titleCase(s.name)),
-      h('div', { style: 'flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere' },
-        h('span', { style: 'color: var(--soft)' }, s.words),
-        s.model && s.model !== s.words ? h('span', { class: 'mono quiet' }, s.model) : null))),
-    r.auto ? h('p', { class: 'para tall soft wrap', id: 'nf-auto' }, 'Auto mode is on: the team goes on without asking, except when really blocked. You can switch it off on the team\'s page.') : null,
-    r.limit ? h('p', { class: 'para tall wrap', style: 'color: var(--you)' }, 'Daily limit: ' + money(r.limit) + '. ' + r.limitWhy) : null);
+    r.auto ? h('p', { class: 'para tall soft wrap', id: 'nf-auto' }, 'Auto mode is on: the team goes on without asking, except when really blocked. You can switch it off on the team\'s page.') : null);
   // A research team cannot be launched until web search is installed.
   return r.web && !r.web.ready ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' }, nfWebBox(r.web), models) : models;
 }
 function nfWebBox(w) {
   const label = { installing: 'Installing…', failed: 'Try again' }[w.state] || 'Install web search';
   return h('div', { id: 'nf-web', role: 'group', 'aria-label': w.title, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--you-edge); border-radius: 8px; background: var(--card)' },
-    h('span', { style: 'font-size: 13px; line-height: 1.5; color: var(--you)' }, 'This team searches the web, and web search is not installed. Install it before you launch.'),
+    h('span', { style: 'font-size: 13px; line-height: 1.5; color: var(--you)' }, 'This team searches the web, and web search is not installed. Install it before you start the team.'),
     h('span', { style: 'font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, w.text),
     h('span', { class: 'quiet wrap' }, w.from),
     h('button', { id: 'nf-web-install', class: 'gbtn', type: 'button', disabled: w.state === 'installing', onclick: nfInstallWeb, style: 'align-self: flex-start' }, label));
@@ -5601,30 +5661,35 @@ async function nfInstallWeb() {
   } catch (e) { toast(e.message); }
 }
 
-// folderLine is the New factory window's one place for where the team works,
+// folderLine is the New team window's one place for where the team works,
 // a project folder or a git address, above the chat and the form; what it
-// says at Launch counts.
+// says at the start counts.
 function folderLine() {
   const nf = S.nf, chk = nf.check, docker = !nf.where && S.app && S.app.container, git = nf.from === 'git';
   const on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
   const bad = () => note('var(--bad)', nf.where && !chk.old ? 'On ' + nf.whereName + ': ' + chk.error : chk.error);
   const note = (color, text) => h('span', { id: 'nf-folder-note', style: 'font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; color: ' + color }, text);
   const field = 'field short mono path';
-  const enter = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (nf.mode === 'form') launch(); } };
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-    h('div', { class: 'nf-from' }, anSeg('What the team starts from', [['folder', 'Project folder'], ['git', 'Git address']], nf.from, nfFrom)),
+  const enter = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (nf.mode !== 'chat') launch(); } };
+  const other = git ? ['folder', 'Use a folder on this computer' ] : ['git', 'Use a git address'];
+  if (git && nf.where) other[1] = 'Use a folder' + on;
+  const taken = !git && chk && chk.team && chk.of === nf.folder.trim();
+  return [h('label', { for: git ? 'nf-git' : 'nf-folder' }, 'Works on'), h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' },
     git ? gitLines(field, enter) : [
-      h('label', { for: 'nf-folder', class: 'sr' }, 'Project folder'),
       h('div', { style: 'display: flex; gap: 8px' },
         h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: projects ? projects + '/my-project' : docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: enter, class: field, style: 'flex: 1' }),
         h('button', { id: 'nf-browse', class: 'gbtn', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim() || projects || ''); } }, 'Browse')),
       nf.browse ? browsePanel(nf.browse) : null],
-    git ? (chk && chk.state === 'new' ? note('var(--you)', 'rig-roll clones it into ' + chk.path + on + ' when you launch.')
+    git ? (chk && chk.state === 'new' ? note('var(--you)', 'rig-roll clones it into ' + chk.path + on + ' when you start the team.')
         : chk && chk.state === 'bad' ? bad()
         : note('var(--mute)', 'rig-roll clones the repository into ' + (projects || (docker ? '/projects' : 'its projects folder')) + on + ' and the team works on that clone.'))
-      : chk && chk.state === 'new' ? note('var(--you)', 'This folder does not exist yet' + on + '. It is made when you launch, as a git repository of its own.')
+      : chk && chk.state === 'new' ? note('var(--you)', 'This folder does not exist yet' + on + '. It is made when you start the team, as a git repository of its own.')
       : chk && chk.state === 'bad' ? bad()
-      : note('var(--mute)', (nf.seats && nf.seats.web ? 'The team keeps its results in this folder' + on + '. It needs no code and no git.' : 'The team reads and changes files in this folder' + on + '. In a git repository it works on its own branches in a worktree.') + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
+      : taken && nf.mode === 'chat' ? note('var(--you)', chk.team + ' works in this folder already, and one folder has one team. Name another folder, or pick a template: that team can work on a copy.')
+      : taken && chk.noCopy ? note('var(--bad)', chk.team + ' works in this folder already, and one folder has one team. ' + chk.noCopy)
+      : taken ? note('var(--you)', chk.team + ' works in this folder already, so this team gets its own copy of the project, as last committed.')
+      : note('var(--mute)', (nf.seats && nf.seats.web ? 'The team keeps its results in this folder' + on + '. It needs no code and no git.' : 'The project folder' + on + '. In a git repository the team works on its own branches.') + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')),
+    h('button', { class: 'lnk', type: 'button', id: 'nf-from-' + other[0], onclick: () => nfFrom(other[0]), style: 'align-self: flex-start; font-size: 12px' }, other[1]))];
 }
 // gitKind says what an address is, so the window asks for the right key.
 function gitKind(v) {
@@ -5637,7 +5702,6 @@ function gitLines(field, enter) {
   const nf = S.nf, kind = gitKind(nf.git);
   const label = (id, text) => h('label', { for: id, style: 'font-size: 13px; font-weight: 500; margin-top: 4px' }, text);
   return [
-    h('label', { for: 'nf-git', class: 'sr' }, 'Git address'),
     h('input', { id: 'nf-git', value: nf.git, 'aria-describedby': 'nf-folder-note', placeholder: 'https:' + '//github.com/you/project.git or git@github.com:you/project.git', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => nfFolder('git', ev.target.value), onkeydown: enter, class: field }),
     label('nf-branch', 'Branch'),
     h('input', { id: 'nf-branch', value: nf.branch, placeholder: 'The default branch', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.branch = ev.target.value; nfClear(); render(); }, onkeydown: enter, class: field }),
@@ -5695,7 +5759,7 @@ function setFolderLine(v) {
   nfFolder('folder', v); render();
 }
 // nfCheck asks whether the folder in the line is there yet, so the window can
-// say before Launch that it will be made.
+// say before the start that it will be made.
 function nfCheck() {
   const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim(), where = S.nf.where;
   soon('folder', async () => {
@@ -5703,13 +5767,13 @@ function nfCheck() {
       let r = v ? await api('POST', nfPath('/api/folders', where), from === 'git' ? { git: v } : { path: v }) : null;
       // An older rig-roll takes a git address for an empty line.
       if (where && from === 'git' && r && r.state === 'empty') r = { state: 'bad', old: true, error: S.nf.whereName + ' runs an older rig-roll that cannot start a team from a git address. Update rig-roll on ' + S.nf.whereName + ', or use a project folder there.' };
-      if (S.nf.where === where && S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
+      if (S.nf.where === where && S.nf.from === from && S.nf[key].trim() === v) { if (r) r.of = v; S.nf.check = r; render(); }
     } catch { }
   });
 }
 
 // ---------- making a team on a server (design 6.1) ----------
-// nfPath is where a New factory call goes: to this computer, or through it to
+// nfPath is where a New team call goes: to this computer, or through it to
 // the server chosen in Where. A call keeps the choice it began with.
 function nfPath(path, where = S.nf.where) { return where ? '/api/s/' + where + path.slice(4) : path; }
 function nfServer() { return ((S.hub && S.hub.servers) || []).find((s) => s.id === S.nf.where); }
@@ -5754,7 +5818,7 @@ function nfWhereRow() {
         servers.map((s) => btn('nf-at-' + s.id, s.id, s.state === 'ok' ? s.name : s.name + ' · ' + serverState(s), s.state !== 'ok')))),
     nfNotice());
 }
-// nfNotice says, before Launch, what is missing on the server chosen.
+// nfNotice says, before the start, what is missing on the server chosen.
 function nfNotice() {
   const nf = S.nf, s = nfServer(), name = nf.whereName;
   if (!nf.where) return null;
@@ -5778,8 +5842,8 @@ function builderChat() {
   const bd = S.bd, c = bd.chat || { messages: [] }, p = c.proposal;
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { id: 'bd-feed', style: 'display: flex; flex-direction: column; gap: 10px; max-height: 260px; overflow: auto' },
-      h('span', { style: 'font-size: 12px; font-weight: 600; color: var(--accent)' }, 'Factory builder'),
-      h('p', { style: 'margin: 0; line-height: 1.55; color: var(--ink)' }, 'What should this factory do? Describe the work in a sentence or two.'),
+      h('span', { style: 'font-size: 12px; font-weight: 600; color: var(--accent)' }, 'Team builder'),
+      h('p', { style: 'margin: 0; line-height: 1.55; color: var(--ink)' }, 'What should this team do? Describe the work in a sentence or two.'),
       c.messages.map((m) => m.who === 'you'
         ? h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); line-height: 1.5; white-space: pre-wrap' }, m.text)
         : m.who === 'builder' ? h('div', { class: 'md', style: 'line-height: 1.55; overflow-wrap: anywhere; color: var(--ink)' }, md(m.text))
@@ -5791,7 +5855,7 @@ function builderChat() {
     h('div', { class: 'cbox' },
       h('label', { for: 'bd-say', class: 'sr' }, 'Describe what you want'),
       h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; fitBox(ev.target); }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
-        placeholder: p ? 'Say what to change, or launch it' : 'For example: research note-taking apps and write up what we should copy' }),
+        placeholder: p ? 'Say what to change, or start it' : 'For example: research note-taking apps and write up what we should copy' }),
       h('div', { class: 'cbox-foot' }, h('div', { style: 'flex: 1' }), h('button', { class: 'gbtn ink small', onclick: bdSend, disabled: !!c.thinking }, 'Send'))));
 }
 function proposalCard(p) {
@@ -5827,7 +5891,7 @@ function proposalCard(p) {
       h('label', { for: 'np-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
       h('input', { id: 'np-name', value: bd.name, oninput: (ev) => { bd.name = ev.target.value; bd.nameTouched = true; }, class: 'field short auto' })),
     h('div', { class: 'foot one' },
-      h('button', { class: 'gbtn ink', onclick: bdConfirm, disabled: bd.busy || !!(S.nf.seats && S.nf.seats.web && !S.nf.seats.web.ready) }, bd.busy ? 'Launching…' : 'Launch this factory')));
+      h('button', { class: 'gbtn ink', onclick: bdConfirm, disabled: bd.busy || !!(S.nf.seats && S.nf.seats.web && !S.nf.seats.web.ready) }, bd.busy ? 'Starting…' : 'Start this team')));
 }
 // seatDetail is what an opened member of the card shows: its tools and
 // extras in plain words, its whole prompt and its stages' prompts, as text.
@@ -5870,8 +5934,7 @@ const TOOLS = [
 // in each the pages as [page, label].
 const SET_NAV = [
   ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills']]],
-  ['Team', [['members', 'Members'], ['work', 'How work runs'], ['schedules', 'Schedules']]],
-  ['Factory', [['definition', 'Definition'], ['tidy', 'Tidy']]],
+  ['Team', [['members', 'Members'], ['work', 'How work runs'], ['schedules', 'Schedules'], ['definition', 'Definition'], ['tidy', 'Tidy']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
   const mem = cur() || { name: '', displayName: '' }, f = S.fac || {};
@@ -5879,10 +5942,10 @@ function viewSettings() {
   const meta = {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
-    tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
+    tools: [mem.displayName + ' tools and skills', 'What this member can call in this team. Turning one off applies from its next message.'],
     work: ['How work runs', f.report ? 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.' : 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
     schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
-    definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
+    definition: ['Definition', 'What ' + (f.name || 'this team') + ' is: its name, where it works, and the folder its team came from.'],
     members: ['Members', 'Who works in ' + (f.name || 'the team') + ', how it grows and what it may spend. A change applies at once.'],
     tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
@@ -6056,7 +6119,7 @@ function setAgent(mem) {
       h('div', { style: 'display: flex; gap: 8px' },
         h('input', { id: 'ag-name', value: S.agName !== undefined && S.agNameFor === mem.name ? S.agName : mem.displayName, oninput: (ev) => { S.agName = ev.target.value; S.agNameFor = mem.name; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); patchMember(mem.name, { displayName: ev.target.value }, 'Saved.'); } }, placeholder: 'No name yet', class: 'field short auto', style: 'flex: 1' }),
         h('button', { class: 'gbtn', onclick: () => patchMember(mem.name, { displayName: S.agNameFor === mem.name ? (S.agName || '') : mem.displayName }, 'Saved.') }, 'Save')),
-      h('span', { class: 'quiet' }, 'Worker ' + mem.name + ' in the factory definition.')),
+      h('span', { class: 'quiet' }, 'Worker ' + mem.name + ' in the team definition.')),
     card(h('div', { style: 'display: flex; justify-content: space-between; gap: 12px' }, h('span', { style: 'font-weight: 600' }, 'Context'), h('span', { class: 'mono quiet' }, ctxText)),
       h('div', { role: 'img', 'aria-label': ctxText, style: 'height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden' }, h('div', { style: 'height: 100%; width: ' + Math.min(100, ctx.percent || 0) + '%; background: ' + lk.color })),
       h('span', { class: 'quiet' }, 'Pi summarises older messages when the context is nearly full.')),
@@ -6506,12 +6569,8 @@ function memberFresh(m) {
 }
 function setMembers() {
   const ms = members(), models = S.models;
-  const prov = (m) => (m.model || '').split('/')[0];
-  // Two seats on the latest models share a provider by rig-roll's own
-  // choice, which is not warned about.
-  const builders = ms.filter((m) => m.role === 'implement'), same = ms.filter((m) => m.role === 'review' && builders.some((b) => prov(b) && prov(b) === prov(m) && !(b.line && m.line)));
   const row = (m) => {
-    const l = memberLook(m), warned = same.includes(m), never = freshNever(m);
+    const l = memberLook(m), never = freshNever(m);
     // cell is one value of the line: a button, and its window while open.
     // at puts the focus into the window that opens.
     const cell = (id, what, face, win, at, extra, font) => {
@@ -6526,29 +6585,111 @@ function setMembers() {
     const model = () => h('div', { class: 'mwin', style: 'width: 500px', role: 'dialog', 'aria-label': 'Model of ' + m.displayName },
       models === null ? null : modelPicker({ key: 'team:' + m.name, current: m.model, line: m.line, latest: m.latest, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName,
         onPick: (id, mo) => { memberClose(true); patchMember(m.name, { model: id }, m.displayName + ' is now on ' + (mo && mo.now ? mo.name : shortModel(id)) + '.'); } }),
-      h('p', null, models === null ? 'Asking Pi which models it can reach…' : 'The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'),
-      warned ? h('p', null, 'For new factories, rig-roll can be started with --review-model to set the reviewer\'s model.') : null);
+      h('p', null, models === null ? 'Asking Pi which models it can reach…' : 'The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'));
     const thinking = () => h('div', { class: 'mwin set-pick-list', role: 'listbox', 'aria-label': 'Thinking of ' + m.displayName, onkeydown: (ev, box) => { if (ev.key === 'Tab') memberClose(); else pickKey(ev, box); } },
       levels.map((t) => h('button', { type: 'button', class: 'hv mopt', role: 'option', tabindex: '-1', 'aria-selected': String(t === think),
         onclick: () => { memberClose(true); if (t !== think) patchMember(m.name, { thinking: t }, m.displayName + ' thinks at ' + t + '.'); } }, h('span', null, t), t === think ? icon(I.check, 13, { sw: '2.4' }) : null)));
     const copies = () => h('div', { class: 'mwin right copies-win', style: 'width: 344px', role: 'dialog', 'aria-label': 'Copies of ' + m.displayName },
-      scaleEditor(m),
-      m.removable ? h('div', { class: 'cpart' }, h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team', style: 'align-self: flex-start' }, 'Remove this seat')) : null);
+      scaleEditor(m));
+    const more = 'mx-' + m.name, item = (label, act, bad) => h('button', { type: 'button', class: 'hv mopt', role: 'menuitem', style: bad ? 'color: var(--bad)' : null, onclick: () => { memberClose(true); act(); } }, label);
     return h('div', { id: 'seat-' + m.name, class: 'seat-card', style: 'scroll-margin-top: 12px' },
       h('div', { class: 'mrow' },
-        h('span', { class: 'mwho' }, seatRing(m, null, 22), h('span', { class: 'ellip', title: m.displayName }, m.displayName)),
+        h('span', { class: 'mwho' }, seatRing(m, null, 22), h('span', { style: 'min-width: 0; line-height: 1.3; overflow-wrap: anywhere' }, m.displayName)),
         cell('mm-' + m.name, 'Model', m.latest || shortModel(m.model), model, () => { S.focusNext = 'model-q'; }, { title: m.model || 'Pi default' }, m.latest ? '' : ' mono'),
         cell('mt-' + m.name, 'Thinking', think, thinking, () => { S.pickFocus = true; }),
         m.lead ? h('div', { class: 'mcell' }, h('span', { class: 'mcap' }, 'Copies'), h('span', { class: 'mfix' }, memberCopies(m)))
           : cell('ms-' + m.name, 'Copies', memberCopies(m), copies, () => { S.focusNext = 'sc-size-' + scaleDraftOf(m).mode + '-' + m.name; }),
         cell('mfb-' + m.name, 'When full', freshWords(m.handoverTokens, m.whenFull), () => memberFresh(m), () => { S.focusNext = 'mf-' + m.name; }),
-        warned ? h('p', { class: 'mhint', role: 'status' }, m.displayName + ' reviews on the same provider (' + prov(m) + ') as ' + builders.map((b) => b.displayName).join(', ') + '. A review is more independent on another one.') : null,
+        m.lead ? h('span') : h('div', { class: 'mcell mmore' },
+          h('button', { class: 'ibtn mdots', type: 'button', id: more, 'aria-haspopup': 'menu', 'aria-expanded': String(S.cell === more), 'aria-label': 'More for ' + m.displayName, title: 'More for ' + m.displayName,
+            onclick: () => { const open = S.cell === more; S.cell = open ? '' : more; S.cellShow = !open; render(); } }, icon(I.dots, 16)),
+          S.cell === more ? h('div', { class: 'mwin right', role: 'menu', 'aria-label': 'More for ' + m.displayName },
+            item('Edit its prompt', () => { S.m = m.name; openSettings('prompt'); }),
+            item('Remove from the team', () => removeSeat(m), true)) : null),
         never ? h('p', { class: 'mhint', role: 'status' }, never) : null));
   };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
     h('div', { class: 'sgrp' },
       h('div', { class: 'mrow mhead' }, ['Member', 'Model', 'Thinking', 'Copies', 'When full'].map((x) => h('span', null, x))),
-      ms.map(row)));
+      ms.map(row),
+      h('button', { class: 'madd', type: 'button', id: 'member-add', onclick: openAddMember }, icon(I.plus, 14, { sw: '2.2' }), 'Add a member')));
+}
+// ---------- adding a member ----------
+// S.am is the window: what the owner types (q), the ready-made member chosen
+// ('own' for one of his words), and what he changed of it; null is as offered.
+async function openAddMember() {
+  const am = S.am = { fid: S.fid, q: '', pick: '', name: null, job: null, after: null, changes: false, data: null, error: '', busy: false };
+  S.cell = ''; S.modal = 'member'; focusAfterDraw('am-q');
+  try { am.data = await api('GET', facPath('/roles/choices', am.fid)); amFind(am.q); } catch (e) { am.error = e.message; }
+  if (S.am === am) render();
+}
+function closeAddMember() { if (S.am && S.am.busy) return; S.am = null; S.modal = null; S.pick = ''; focusAfterDraw('member-add'); }
+function amRank() { const am = S.am; return fuzzyRank((am.data && am.data.members) || [], am.q, (m) => ({ name: m.name, words: m.words, text: m.job })); }
+function amPick(id) { Object.assign(S.am, { pick: id, name: null, job: null, after: null, error: '' }); render(); }
+function amFind(q) { S.am.q = q; const r = amRank(); amPick(r.length ? r[0].x.id : 'own'); }
+function amStep(by) { const ids = amRank().map((r) => r.x.id).concat('own'), i = ids.indexOf(S.am.pick); amPick(ids[(i + by + ids.length) % ids.length]); }
+// amNow is the member as it would be added. A whole sentence typed becomes
+// the job of a ready-made one too: it says what the owner wants of it here.
+function amNow() {
+  const am = S.am, t = ((am.data && am.data.members) || []).find((m) => m.id === am.pick), typed = am.q.trim();
+  let name = t ? t.name : '';
+  const taken = (n) => members().some((m) => m.displayName.toLowerCase() === n.toLowerCase());
+  for (let n = 2; t && taken(name); n++) name = t.name + ' ' + n;
+  return { t, name: am.name === null ? name : am.name, job: am.job !== null ? am.job : t && typed.split(/\s+/).length < 4 ? t.job : typed || (t ? t.job : ''),
+    after: am.after !== null ? am.after : t ? t.after : am.data ? am.data.after : '' };
+}
+async function addMember() {
+  const am = S.am, now = amNow();
+  if (am.busy || !am.data) return;
+  const no = !now.name.trim() ? ['am-name', 'Give the member a name.'] : !now.job.trim() ? ['am-job', 'Say what it should do.'] : null;
+  if (no) { am.error = no[1]; focusAfterDraw(no[0]); return; }
+  am.busy = true; am.error = ''; render();
+  try {
+    const r = await api('POST', facPath('/roles', am.fid), { name: now.name.trim(), template: now.t ? now.t.id : '', job: now.job.trim(), after: now.after, changes: !now.t && am.changes });
+    if (S.am !== am) return;
+    S.am = null; S.modal = null; S.pick = '';
+    toast(now.name.trim() + ' is in the team now.', true);
+    await loadFactory(); focusAfterDraw('mx-' + r.id);
+  } catch (e) { am.busy = false; am.error = e.message; render(); }
+}
+function viewAddMember() {
+  const am = S.am, d = am.data, now = amNow(), f = S.fac || {}, ms = members(), own = am.pick === 'own';
+  const nameOf_ = (w) => { const m = ms.find((x) => x.name === w); return m ? m.displayName : titleCase(w); };
+  const row = (r, i) => h('button', { class: 'duo-row', type: 'button', id: 'am-' + r.x.id, 'aria-pressed': String(am.pick === r.x.id), onclick: () => amPick(r.x.id) },
+    ring(r.x.name[0], look(r.x.id, r.x.role, i).color, 22), h('span', { style: 'min-width: 0' }, h('b', null, marked(r.x.name, r.p)), h('small', null, r.x.job)));
+  const seats = (f.stageList || []).map((s) => { const m = ms.find((x) => x.name === s.worker); return { stage: s.name, name: nameOf_(s.worker), letters: m ? seatLetters(m) : '?', color: m ? memberLook(m).color : 'var(--mute)' }; });
+  const at = now.after ? seats.findIndex((s) => s.stage === now.after) + 1 : 0, label = now.name.trim() || 'New member';
+  const flow = seats.slice(); flow.splice(at, 0, { name: label, letters: label[0].toUpperCase(), color: 'var(--accent)' });
+  const boss = ms.find((m) => m.lead); if (boss) flow.unshift({ name: boss.displayName, letters: seatLetters(boss), color: memberLook(boss).color });
+  const spots = d ? d.spots.map((s) => [s.after, s.after ? 'After ' + nameOf_(s.worker) + ' (' + s.after + ')' : 'Before everyone else']) : [];
+  return h('div', { class: 'veil mid' },
+    h('div', { class: 'dlg duo', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'am-title' },
+      h('div', { class: 'duo-top' }, h('h2', { id: 'am-title' }, 'Add a member'), closeButton(closeAddMember, { disabled: am.busy })),
+      h('div', { class: 'duo-in', style: 'height: 520px; grid-template-columns: 360px minmax(0,1fr)' },
+        h('div', { class: 'duo-l' },
+          duoFind({ id: 'am-q', label: 'What should this member do?', value: am.q, disabled: am.busy, set: amFind, step: amStep, go: () => focusAfterDraw('am-name') }),
+          h('div', { class: 'duo-list', role: 'group', 'aria-label': 'Ready-made members' }, d ? amRank().map(row) : null,
+            d && !amRank().length ? h('p', { class: 'quiet', role: 'status', style: 'margin: 0; padding: 8px 10px; line-height: 1.5' }, 'Nobody ready-made does that. rig-roll makes one from your words.') : null),
+          h('hr'),
+          h('button', { class: 'duo-row', type: 'button', id: 'am-own', disabled: !d, 'aria-pressed': String(own), onclick: () => amPick('own') }, icon(I.plus, 14, { sw: '2.2' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, am.q.trim() ? 'Make one for “' + am.q.trim() + '”' : 'Make one of your own'))),
+        !d ? h('div', { class: 'duo-r' }, h('p', { class: 'para soft', role: am.error ? 'alert' : 'status' }, am.error || 'Loading…'))
+        : h('div', { class: 'duo-r' },
+          now.t ? nfHead(now.t.name, now.t.job + '.') : nfHead('A member of your own', 'rig-roll writes its prompt from what you say here. You can edit the prompt afterwards.'),
+          flowLine(flow, at + (boss ? 1 : 0)),
+          h('div', { class: 'duo-f' },
+            h('label', { for: 'am-name' }, 'Name'),
+            h('input', { id: 'am-name', class: 'field short', value: now.name, disabled: am.busy, maxlength: '40', placeholder: 'Proofreader', oninput: (ev) => { am.name = ev.target.value; am.error = ''; render(); }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addMember(); } } }),
+            h('label', { for: 'am-job' }, 'Its job'),
+            h('textarea', { id: 'am-job', class: 'field note', rows: '3', value: now.job, disabled: am.busy, maxlength: '1000', placeholder: 'What it should do for every task', oninput: (ev) => { am.job = ev.target.value; am.error = ''; render(); } }),
+            h('span', { class: 'lab' }, 'Steps in'),
+            setPicker({ id: 'am-after', label: 'Steps in', value: now.after, options: spots, width: '100%', disabled: am.busy, onPick: (v) => { am.after = v; } }),
+            own && !d.report ? [h('span', { class: 'lab' }, 'Changes'), h('div', { style: 'display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 13px; color: var(--soft)' },
+              setSwitch({ id: 'am-changes', on: am.changes, label: 'May change files', disabled: am.busy, onSet: (on) => { am.changes = on; render(); } }), am.changes ? 'It may change files' : 'It only reads, tries out and reports')] : null),
+          h('p', { class: 'quiet', style: 'margin: 0; line-height: 1.5' }, (now.t ? (now.t.changes ? 'It changes files and commits its work. ' : 'It reads, tries out and reports; it changes no files. ') : '') + 'Its model and its whole prompt can be changed once it is in the team.'),
+          am.error ? h('p', { class: 'para tall wrap', role: 'alert', style: 'color: var(--bad)' }, am.error) : null,
+          h('div', { class: 'foot' },
+            h('button', { class: 'gbtn', type: 'button', disabled: am.busy, onclick: closeAddMember }, 'Cancel'),
+            h('button', { class: 'gbtn ink ellip', type: 'button', id: 'am-go', disabled: am.busy, onclick: addMember, style: 'max-width: 260px' }, am.busy ? 'Adding…' : 'Add ' + (now.name.trim() || 'the member')))))));
 }
 // memberClose closes the open window of Members; focus puts the focus back
 // on its value.
@@ -6576,7 +6717,7 @@ function memberEscape() {
 // memberOutside closes it on a press outside. A press on another value is
 // that value's: its click opens it instead.
 function memberOutside(ev) {
-  if (!S.cell || ev.target.closest('.mwin, .mval')) return;
+  if (!S.cell || ev.target.closest('.mwin, .mval, .mdots')) return;
   memberClose();
 }
 document.addEventListener('pointerdown', memberOutside, true);
@@ -6650,7 +6791,7 @@ function scaleHelp(f) {
     'With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.',
     'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + ', or at once while more copies run than Highest. It never stops in the middle of a stage, and a seat never drops below Lowest.',
     'A fixed number switches rig-roll\'s choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.',
-    'Money: past ' + slow + '% of the daily limit no extra copies start; at the limit the factory pauses and asks you.',
+    'Money: past ' + slow + '% of the daily limit no extra copies start; at the limit the team pauses and asks you.',
     'You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.'];
 }
 // cfgText is a text setting without a Save button: it is sent on Enter or
@@ -6974,9 +7115,9 @@ function ignoredList(f) {
     lines(f.warnings, 'var(--you)'), lines(f.ignored, 'var(--ink)'),
     left.length ? h('span', { style: 'color: var(--mute)' }, 'Left out when the folder was imported:') : null, lines(left, 'var(--ink)'));
 }
-// setDefinition is Settings → Definition: what the factory is. Its name,
+// setDefinition is Settings → Definition: what the team is. Its name,
 // what was set when it was launched, what its folder asks for in vain,
-// Export, Update the team's definition, and Remove factory last.
+// Export, Update the team's definition, and Remove team last.
 function setDefinition(f) {
   const fact = (k, v, mono) => h('div', { class: 'dfact' }, h('span', { style: SET_HELP }, k), h('span', { class: mono ? 'mono' : null, style: 'min-width: 0; font-size: 13px; overflow-wrap: anywhere' }, v));
   const ign = ignoredList(f);
@@ -6988,7 +7129,7 @@ function setDefinition(f) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
     h('div', { class: 'sgrp' },
       setRow({ label: 'Name', forId: 'cfg-name', ctl: cfgText({ id: 'cfg-name', key: 'cfgName', saved: f.name || '', patch: (v) => ({ name: v }) }) })),
-    setPart('Set when the factory was launched', '',
+    setPart('Set when the team was made', '',
       h('div', { class: 'sgrp' },
         fact('Address', f.address || '', true),
         fact('Project folder', f.project || '', true),
@@ -6998,15 +7139,15 @@ function setDefinition(f) {
         fact('Members', members().map((m) => m.displayName).join(', ')),
         fact('Agent runner', 'pi --mode rpc', true))),
     ign ? setPart('Ignored', 'What the team\'s folder asks for and rig-roll does not do.', h('div', { class: 'sgrp' }, ign)) : null,
-    setPart('Export', 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.',
+    setPart('Export', 'Write this team\'s definition to a new folder as an Open Factory Spec folder.',
       h('div', { class: 'sgrp' },
         setRow({ label: 'New folder', forId: 'cfg-export',
-          ctl: [h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') exportNow(); }, placeholder: '~/factories/' + ((S.fid || 'factory').split('~').pop()), spellcheck: 'false', autocomplete: 'off', class: 'field set mono', style: 'width: 320px; max-width: 100%' }),
+          ctl: [h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') exportNow(); }, placeholder: '~/teams/' + ((S.fid || 'factory').split('~').pop()), spellcheck: 'false', autocomplete: 'off', class: 'field set mono', style: 'width: 320px; max-width: 100%' }),
             h('button', { class: 'gbtn', id: 'cfg-export-go', onclick: exportNow }, 'Export')] }))),
     defCard(f),
     h('div', { class: 'sgrp' },
-      setRow({ label: 'Remove this factory', help: 'Stops the team and takes it off the hub. You choose whether its files stay, so that it can come back, or are deleted too.',
-        ctl: h('button', { class: 'gbtn bad', id: 'cfg-remove', onclick: () => openRemove({ id: S.fid, name: f.name, project: f.project }, 'cfg-remove'), style: 'flex: none' }, 'Remove factory…') })));
+      setRow({ label: 'Remove this team', help: 'Stops the team and takes it off the hub. You choose whether its files stay, so that it can come back, or are deleted too.',
+        ctl: h('button', { class: 'gbtn bad', id: 'cfg-remove', onclick: () => openRemove({ id: S.fid, name: f.name, project: f.project }, 'cfg-remove'), style: 'flex: none' }, 'Remove team…') })));
 }
 // defCard is "Update the team's definition", on Definition: bring the
 // team's live definition up to date from the folder it came from. It shows
@@ -8073,7 +8214,7 @@ function setKeys() {
     h('input', { type: 'checkbox', id, checked: pref(k, true), onchange: (ev) => { setPref(k, ev.target.checked); if (k === 'notify' && ev.target.checked && perm === 'default') Notification.requestPermission().then(() => render()); } }),
     h('label', { for: id, style: 'display: flex; flex-direction: column; gap: 2px; flex: 1' }, h('span', null, label), h('span', { class: 'quiet' }, note)));
   const may = perm !== 'granted' ? { denied: 'Blocked: the browser does not let this page notify you. Allow notifications in the browser\'s site settings for this page.', default: 'Not asked, or not answered yet.', unsupported: 'This browser has no desktop notifications.' }[perm]
-    : pref('notify', true) ? 'On: a notification for each new card that waits on you. Clicking it opens the factory.' : 'Allowed by the browser, switched off here.';
+    : pref('notify', true) ? 'On: a notification for each new card that waits on you. Clicking it opens the team.' : 'Allowed by the browser, switched off here.';
   const extra = (id, label, act, note) => h('div', { style: 'display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--line)' },
     h('button', { class: 'gbtn small', id, type: 'button', onclick: act }, label),
     h('span', { class: 'quiet', style: 'flex: 1 1 220px' }, note));
@@ -8096,9 +8237,9 @@ function keyRows() {
   const rows = [
     ['1 to 9', 'Open that member\'s chat (on Analytics: that seat, and 0 the team)'],
     ['`', 'Fold or unfold the bar at the left'],
-    ['Alt ↑ ↓', 'On a factory or a member in the bar: move it up or down'],
+    ['Alt ↑ ↓', 'On a team or a member in the bar: move it up or down'],
     ['↑ ↓ ← →', 'On the Board: choose a card; Enter opens it, or a folded lane'],
-    ['[ / ]', 'Go to the factory above or below, in the same view'],
+    ['[ / ]', 'Go to the team above or below, in the same view'],
     ['W', 'Open what waits on you; again for the next one'],
     ['J / K', 'Open the next or previous task: waiting on you, in progress, up next, then stopped (on the Board: the card below or above)'],
     ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'],
@@ -8109,7 +8250,7 @@ function keyRows() {
     ['← →', 'In a member\'s Analytics: the request before or after, with Shift the turn'],
     ['/', 'Jump to a task (on the Board: only the cards it finds stay)'],
     [',', 'Settings'],
-    ['N', 'New factory'],
+    ['N', 'New team'],
     ['?', 'Show this list of keys'],
     ['Esc', 'Close whatever is open'],
   ];
@@ -8214,7 +8355,7 @@ function draw() {
     viewOverBar(),
     S.settings && S.view === 'factory' ? under(viewSettings()) : null,
     S.modal === 'remove' && S.rm ? viewRemove() : null,
-    S.modal === 'crew' && S.cw ? viewCrew() : null,
+    S.modal === 'member' && S.am ? viewAddMember() : null,
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
     S.modal === 'keys' ? viewKeys() : null,
@@ -8300,7 +8441,7 @@ function keepFocus(drawIt) {
 // cannot reach it.
 function behind(view) { if (S.modal || (S.settings && S.view === 'factory')) view.setAttribute('inert', ''); return view; }
 // under makes the settings window inert while another window is over it.
-function under(win) { if (S.modal === 'remove' || S.modal === 'skill') win.setAttribute('inert', ''); return win; }
+function under(win) { if (S.modal === 'remove' || S.modal === 'skill' || S.modal === 'member') win.setAttribute('inert', ''); return win; }
 // focusAfterDraw focuses an element once the next draw has put it there.
 function focusAfterDraw(id) { S.focusNext = id; render(); }
 readAddress();

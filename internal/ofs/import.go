@@ -130,7 +130,7 @@ func importInto(src, dst string, withoutHooks bool) (*ImportReport, error) {
 	if version != DialectV1Alpha1 && len(hooks) == 0 {
 		if f, err := Load(src); err == nil {
 			if _, err := writeAt(src, parent, name, f.Revision); err != nil {
-				return nil, fmt.Errorf("Cannot copy the factory to %s: %v.", dstAbs, plainErr(err))
+				return nil, fmt.Errorf("Cannot copy the team to %s: %v.", dstAbs, plainErr(err))
 			}
 			return &ImportReport{Dialect: version}, nil
 		}
@@ -149,7 +149,7 @@ func importInto(src, dst string, withoutHooks bool) (*ImportReport, error) {
 	}
 	if _, err := Load(dstAbs); err != nil {
 		removeImport(parent, name)
-		return nil, fmt.Errorf("The imported factory does not pass the 0.2.0 checks, so nothing was written: %v", err)
+		return nil, fmt.Errorf("The imported team does not pass the 0.2.0 checks, so nothing was written: %v", err)
 	}
 	return im.report, nil
 }

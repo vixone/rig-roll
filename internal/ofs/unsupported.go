@@ -104,7 +104,7 @@ func unsupported(root *os.Root) []Problem {
 	for _, n := range u.values(top, "scorerDefaults") {
 		u.runs(manifest, "scorerDefaults", n)
 	}
-	u.extends(manifest, "The factory", top)
+	u.extends(manifest, "The team", top)
 	for _, bp := range u.values(top, "blueprint") {
 		u.scope("The blueprint", bp)
 	}

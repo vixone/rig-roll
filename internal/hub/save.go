@@ -135,7 +135,7 @@ func (h *Hub) RestoreTeam(file, project string, goOn bool) (*RestoredTeam, error
 	}
 	// The id stays: the members' sessions are named with it.
 	if h.entryLocked(e.ID) >= 0 {
-		err = fmt.Errorf("There is a factory %q here already. Nothing was changed. Remove it first (rig-roll remove %s), or restore on another computer.", e.ID, e.ID)
+		err = fmt.Errorf("There is a team %q here already. Nothing was changed. Remove it first (rig-roll remove %s), or restore on another computer.", e.ID, e.ID)
 	}
 	h.mu.Unlock()
 	if err != nil {

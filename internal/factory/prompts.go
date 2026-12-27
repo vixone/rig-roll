@@ -41,7 +41,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if m.copyLabel() != m.displayName() && (m.role.Highest > 1 || m.N > 1) {
 		who, as = m.copyLabel(), "a copy of "+m.displayName()+", in"
 	}
-	fmt.Fprintf(&b, "You are %s, %s the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", who, as, f.Name, f.Project)
+	fmt.Fprintf(&b, "You are %s, %s the team %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", who, as, f.Name, f.Project)
 	b.WriteString("The members:\n")
 	several := m.N > 1
 	for _, r := range f.roles {
@@ -64,7 +64,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if several {
 		b.WriteString("\nA member may run as several copies, each on a task of its own (builder-1, builder-2). The copies share the member's prompt and notes. A message to a member (message_member to builder) about a task reaches the copy on that task, and one about no task reaches the member's own chat; a message to one copy by its name (builder-2) reaches only that copy.\n")
 	}
-	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a task (T-1, T-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, gets exactly that message and nothing else of your turn, so it must stand alone: complete and plain.\n\n")
+	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a task (T-1, T-2, ...): one thing the owner asked the team to do. The team's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, gets exactly that message and nothing else of your turn, so it must stand alone: complete and plain.\n\n")
 	if f.git && dir != f.work {
 		fmt.Fprintf(&b, "Work only in %s. It is the git worktree of the task you are on, on that task's own branch. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", dir, f.Project)
 	} else if f.git {

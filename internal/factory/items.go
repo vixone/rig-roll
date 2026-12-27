@@ -587,7 +587,7 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		return "", stopped
 	}
 	if m == nil {
-		return "", fmt.Errorf("This factory has no member called %q.", member)
+		return "", fmt.Errorf("This team has no member called %q.", member)
 	}
 	member = m.Name
 	to := member

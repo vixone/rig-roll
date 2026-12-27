@@ -63,7 +63,7 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "list_templates",
 		label: "List templates",
-		description: "List rig-roll's factory templates with their members.",
+		description: "List rig-roll's team templates with their members.",
 		parameters: { type: "object", properties: {} },
 		async execute() {
 			return text(await call("list_templates", {}));
@@ -73,7 +73,7 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "inspect_project",
 		label: "Inspect a project folder",
-		description: "Describe a project folder: its top-level files, what it is built with, its README, whether it is a git repository and whether a factory already works there.",
+		description: "Describe a project folder: its top-level files, what it is built with, its README, whether it is a git repository and whether a team already works there.",
 		parameters: { type: "object", properties: { dir: str("Full path of the folder, may start with ~") }, required: ["dir"] },
 		async execute(_id: string, p: any) {
 			return text(await call("inspect_project", p));
@@ -92,9 +92,9 @@ export default function (pi: any) {
 
 	pi.registerTool({
 		name: "propose_factory",
-		label: "Propose a factory",
+		label: "Propose a team",
 		description:
-			"Propose a new factory to the owner. Give name and folder, and either template (an id from list_templates) or a custom team: members and stages. rig-roll checks it; problems come back as an error to fix.",
+			"Propose a new team to the owner. Give name and folder, and either template (an id from list_templates) or a custom team: members and stages. rig-roll checks it; problems come back as an error to fix.",
 		parameters: {
 			type: "object",
 			properties: {

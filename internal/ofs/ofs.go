@@ -56,7 +56,7 @@ func (e *InvalidError) Error() string {
 	if e.Unsupported {
 		b.WriteString("This folder asks for things rig-roll cannot do, so it was not loaded. Take these out first:")
 	} else {
-		fmt.Fprintf(&b, "invalid OFS factory (%d problems)", len(e.Problems))
+		fmt.Fprintf(&b, "invalid team folder (%d problems)", len(e.Problems))
 	}
 	for _, p := range e.Problems {
 		b.WriteString("\n")
@@ -178,17 +178,17 @@ func Load(root string) (*Factory, error) {
 	}
 	// Use a directory handle so reads cannot escape the root, even if a path changes.
 	if root == "" {
-		return nil, &InvalidError{Problems: []Problem{{Message: "Provide a factory root directory."}}}
+		return nil, &InvalidError{Problems: []Problem{{Message: "Provide a team folder."}}}
 	}
 	root = filepath.Clean(root)
 	if info, err := os.Lstat(root); err != nil || !info.IsDir() {
-		l.problem("", "The factory root must be a readable directory, not a symlink.")
+		l.problem("", "The team folder must be a readable directory, not a symlink.")
 		return nil, &InvalidError{Problems: l.problems}
 	}
 	var err error
 	l.tree, err = os.OpenRoot(root)
 	if err != nil {
-		l.problem("", "Cannot open the factory root: %v.", err)
+		l.problem("", "Cannot open the team folder: %v.", err)
 		return nil, &InvalidError{Problems: l.problems}
 	}
 	defer l.tree.Close()
@@ -209,7 +209,7 @@ func Load(root string) (*Factory, error) {
 	}
 	l.scan(schemas)
 	if _, ok := l.files[manifest]; !ok {
-		l.problem(manifest, "Add a regular factory.yaml file at the factory root.")
+		l.problem(manifest, "Add a regular factory.yaml file in the team folder.")
 	}
 	l.loadCore()
 	l.validateResources()
@@ -251,7 +251,7 @@ func (l *loader) scan(schemas schemaSet) {
 			return nil
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
-			l.problem(name, "Symlinks are not allowed in a factory tree.")
+			l.problem(name, "Symlinks are not allowed in a team folder.")
 			return nil
 		}
 		if d.IsDir() {

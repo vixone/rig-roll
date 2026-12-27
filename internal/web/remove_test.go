@@ -14,7 +14,7 @@ func (e *env) stateDir(id string) string {
 	e.t.Helper()
 	f := e.hub.Factory(id)
 	if f == nil {
-		e.t.Fatalf("no factory %s", id)
+		e.t.Fatalf("no team %s", id)
 	}
 	return f.Dir()
 }
@@ -158,11 +158,11 @@ func TestTheRemoveWindowsWords(t *testing.T) {
 		}
 	}
 	want("OFF", "Remove One?", "/p/one<", "This task is running and will be stopped:", "T-3 Build the parser", "One → Two", "Also delete the team's files (tasks, chats, notes)",
-		"stay in /p/one/.rig-roll", "make a new factory on the same project folder", ">Remove factory<", ">Cancel<", "Uncommitted changes stay in the worktree of:")
+		"stay in /p/one/.rig-roll", "make a new team on the same project folder", ">Remove team<", ">Cancel<", "Uncommitted changes stay in the worktree of:")
 	never("OFF", "cannot be undone", "checked", "Remove and delete files")
 	want("FOCUS", "rm-cancel")
 	want("ON", "This deletes /p/one/.rig-roll", "cannot be undone", "cannot come back", "git branches stay", ">Remove and delete files<", "Uncommitted changes will be lost in:", `checked="true"`)
-	never("ON", ">Remove factory<", "make a new factory")
+	never("ON", ">Remove team<", "make a new team")
 	want("CANCEL", "null null more-card-one GET /api/f/one/removal")
 	never("CANCEL", "DELETE")
 	want("AGAIN", "false ", "No task is running now.")
@@ -178,7 +178,7 @@ const fail = (msg, data) => { const e = new Error(msg); e.data = data; throw e; 
   await openRemove(one, 'x');
   answer = async (m) => m === 'DELETE' ? fail('It did not work.') : { factories: [one] };
   await doRemove();
-  console.log('1 ' + S.modal + ' ' + S.rm.busy + ' ' + viewRemove().includes('role="alert">It did not work.') + ' ' + viewRemove().includes('>Remove factory<'));
+  console.log('1 ' + S.modal + ' ' + S.rm.busy + ' ' + viewRemove().includes('role="alert">It did not work.') + ' ' + viewRemove().includes('>Remove team<'));
   S.rm.files = true;
   answer = async (m) => m === 'DELETE' ? fail('What is left is in /p/one/.rig-roll.', { removed: true }) : { factories: [] };
   await doRemove(); await tick();
@@ -212,15 +212,15 @@ const two = { id: 'two', name: 'Two', project: '/p/two' };
   answer = async () => ({ factories: [two] });
   await loadHub();
   console.log(S.view + ' ' + S.settings + ' [' + S.fid + '] ' + S.hub.factories.length + ' ' + calls.join(',') + ' ' + toasts.join('|'));
-  // A page on another factory stays; the hub page says nothing.
+  // A page on another team stays; the hub page says nothing.
   toasts.length = 0; S.hub = { factories: [one, two] }; S.view = 'factory'; S.fid = 'two';
   await loadHub();
   console.log(S.view + ' ' + S.fid + ' ' + toasts.length);
-  // The confirm window of the same factory in another tab closes.
+  // The confirm window of the same team in another tab closes.
   S.view = 'home'; S.fid = ''; S.hub = { factories: [one, two] }; S.modal = 'remove'; S.rm = { fid: 'one' };
   await loadHub();
   console.log(S.modal + ' ' + S.rm + ' ' + toasts.join('|'));
-  // The first load of a page knows of no factory before.
+  // The first load of a page knows of no team before.
   toasts.length = 0; S.hub = null; await loadHub(); console.log(toasts.length);
 })();`)
 	want := `home null [] 1 GET /api/hub,enter home ok One was removed.

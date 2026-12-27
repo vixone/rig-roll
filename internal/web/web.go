@@ -160,6 +160,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PATCH /api/f/{id}/config", s.onTeam(s.patchConfig))
 	m.HandleFunc("GET /api/f/{id}/scale", s.onTeam(s.scale))
 	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.onTeam(s.putScale))
+	m.HandleFunc("GET /api/f/{id}/roles/choices", s.onTeam(s.memberChoices))
+	m.HandleFunc("POST /api/f/{id}/roles", s.onTeam(s.addMember))
 	m.HandleFunc("DELETE /api/f/{id}/roles/{role}", s.onTeam(s.removeSeat))
 	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.onTeam(s.sendNow))
 	m.HandleFunc("POST /api/f/{id}/stages", s.onTeam(s.addStage))
@@ -172,8 +174,6 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/definition/undo", s.definition("undo"))
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
 	m.HandleFunc("GET /api/f/{id}/removal", s.removal)
-	m.HandleFunc("GET /api/f/{id}/crew", s.crewPreview)
-	m.HandleFunc("POST /api/f/{id}/crew", s.makeCrew)
 	m.HandleFunc("POST /api/links", s.addLink)
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
 	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
@@ -319,7 +319,7 @@ func read(w http.ResponseWriter, r *http.Request, v any) bool {
 func (s *Server) fac(w http.ResponseWriter, r *http.Request) *factory.Factory {
 	f := s.Hub.Factory(r.PathValue("id"))
 	if f == nil {
-		fail(w, http.StatusNotFound, fmt.Errorf("There is no running factory %q.", r.PathValue("id")))
+		fail(w, http.StatusNotFound, fmt.Errorf("There is no running team %q.", r.PathValue("id")))
 	}
 	return f
 }
@@ -633,8 +633,26 @@ func (s *Server) sendNow(w http.ResponseWriter, r *http.Request, f *factory.Fact
 // removeSeat is the owner's Remove this seat. A seat the team needs is
 // refused in plain words.
 func (s *Server) removeSeat(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
-	out, err := f.RemoveSeat("owner", r.PathValue("role"), "")
+	out, err := f.RemoveMember(r.PathValue("role"))
 	answer(w, http.StatusConflict, map[string]string{"result": out}, err)
+}
+
+// memberChoices lists the ready-made members and where one can step in.
+func (s *Server) memberChoices(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	reply(w, 200, f.MemberChoices())
+}
+
+// addMember adds a member with a stage of its own.
+func (s *Server) addMember(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
+	var in factory.NewMember
+	if !read(w, r, &in) {
+		return
+	}
+	id, err := f.AddMember(in)
+	if err == nil {
+		f.LeadDid("You added " + f.MemberName(id) + " to the team.")
+	}
+	answer(w, http.StatusConflict, map[string]string{"id": id}, err)
 }
 
 // putScale sets how many copies a role runs. Three shapes: {pin: n} or

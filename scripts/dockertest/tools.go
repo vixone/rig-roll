@@ -114,15 +114,15 @@ func (t *try) keptFolders(dev bool) error {
 	var words struct{ Error string }
 	code, err := t.raw("POST", "/api/factories", "http://"+t.host, map[string]string{"name": "Lost", "project": "~/code", "template": "starter"}, &words)
 	if err != nil || code == 200 || !strings.Contains(words.Error, "must be under /projects") {
-		return fmt.Errorf("a factory on ~/code: %d %v %q", code, err, words.Error)
+		return fmt.Errorf("a team on ~/code: %d %v %q", code, err, words.Error)
 	}
 	var src struct{ State string }
 	if err := t.call("POST", "/api/folders", map[string]any{"path": "/rig-roll"}, &src); err != nil {
 		return err
 	}
 	if (src.State != "bad") != dev {
-		return fmt.Errorf("/rig-roll for a factory, development %v: %s", dev, src.State)
+		return fmt.Errorf("/rig-roll for a team, development %v: %s", dev, src.State)
 	}
-	say("a new factory on ~/code is refused: %s", words.Error)
+	say("a new team on ~/code is refused: %s", words.Error)
 	return nil
 }

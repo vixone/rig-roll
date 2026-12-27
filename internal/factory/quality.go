@@ -141,7 +141,7 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 				b.WriteString(c.Note + "\n")
 			}
 		} else {
-			b.WriteString("This factory has no check command, so rig-roll ran nothing. Say so in your report if the change needs tests run.\n")
+			b.WriteString("This team has no check command, so rig-roll ran nothing. Say so in your report if the change needs tests run.\n")
 		}
 		diff := filepath.Join(f.convDir(it.ID), "diff.patch")
 		if st, err := os.Stat(diff); err == nil && st.Size() == 0 {

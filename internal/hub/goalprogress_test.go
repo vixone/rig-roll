@@ -61,7 +61,6 @@ func TestACrewsProgressAndStandstillShowOnTheHandedTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.crew = g.h.Factory(out.ID)
-	startsWith(t, g.crew, true)
 	if _, err := g.h.Hand("a", "Crew", nil, "The whole thing", "Build the whole thing"); err != nil {
 		t.Fatal(err)
 	}

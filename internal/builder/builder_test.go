@@ -73,7 +73,7 @@ func TestCustomFactoryIsCheckedAndLaunched(t *testing.T) {
 	}
 	f := h.Factory(made.ID)
 	if f == nil {
-		t.Fatal("no factory launched")
+		t.Fatal("no team launched")
 	}
 	def := f.Def()
 	if def.Foreman != "lead" || def.Workers["writer"] == nil || len(def.Blueprint.Root.Stages) != 2 {
@@ -93,7 +93,7 @@ func TestCustomFactoryIsCheckedAndLaunched(t *testing.T) {
 		t.Fatalf("sections: %v", sec)
 	}
 	if _, err := b.ProposeFactory(c.ID, p); err == nil || !strings.Contains(err.Error(), "already works in") {
-		t.Fatalf("a second factory on the same folder: %v", err)
+		t.Fatalf("a second team on the same folder: %v", err)
 	}
 }
 

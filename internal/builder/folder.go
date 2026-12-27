@@ -24,7 +24,7 @@ func (b *Builder) SetLine(chat, line string) {
 func (b *Builder) SetFolder(chat, folder string) (string, error) {
 	c := b.chatFor(chat)
 	if c == nil {
-		return "", errors.New("This dialog is not for a new factory.")
+		return "", errors.New("This dialog is not for a new team.")
 	}
 	dir, isNew, err := b.opt.Hub.Folder(folder)
 	if err != nil {
@@ -35,7 +35,7 @@ func (b *Builder) SetFolder(chat, folder string) (string, error) {
 	b.mu.Unlock()
 	said := "The Project folder line now shows " + dir + "."
 	if name := b.factoryIn(dir); name != "" {
-		said += " The factory \"" + name + "\" already works there, and one folder has one factory: ask for another folder."
+		said += " The team \"" + name + "\" already works there, and one folder has one team: ask for another folder."
 	} else if isNew {
 		said += " It does not exist yet; rig-roll makes it when the owner launches."
 	}

@@ -36,7 +36,7 @@ func TestWindowsLieAboveThePage(t *testing.T) {
 	// which layer it is on, and no variant of the class may say another.
 	script := pageScript(t)
 	backdrop := regexp.MustCompile(`return h\('div', \{ class: 'veil(?: [a-z]+)*'`)
-	for _, name := range []string{"viewSettings", "viewNewFactory", "viewRemove", "viewSkill", "viewKeys", "viewPhone", "viewPause", "viewCrew", "serverWindow"} {
+	for _, name := range []string{"viewSettings", "viewNewFactory", "viewRemove", "viewSkill", "viewKeys", "viewPhone", "viewPause", "viewAddMember", "serverWindow"} {
 		if !backdrop.MatchString(fn(t, script, name)) {
 			t.Errorf("%s has no backdrop of the class veil", name)
 		}

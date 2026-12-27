@@ -82,7 +82,7 @@ func TestWOpensWhatWaitsOnYou(t *testing.T) {
   press('w'); console.log('only one', at());
   console.log(calls.every((c) => c.startsWith('GET ')), answered);
 
-  // With none here, the first card of another factory; on that factory's page
+  // With none here, the first card of another team; on that team's page
   // the next press goes on from it.
   waits('a'); await loadFactory(); S.hub.waiting = [];
   console.log('none anywhere', press('w'), at());
@@ -209,7 +209,7 @@ func TestQuestionMarkOpensTheListOfKeys(t *testing.T) {
 		"factory true keys true  true  \n", "home true keys true  true  \n", "\ntrue\n",
 		"1 to 9: Open that member's chat (on Analytics: that seat, and 0 the team)",
 		"`: Fold or unfold the bar at the left",
-		"[ / ]: Go to the factory above or below, in the same view", "W: Open what waits on you; again for the next one",
+		"[ / ]: Go to the team above or below, in the same view", "W: Open what waits on you; again for the next one",
 		"?: Show this list of keys",
 	} {
 		if !strings.Contains(got, line) {

@@ -112,29 +112,9 @@ func (h *Hub) crewSource(id string) (*factory.Factory, string, error) {
 	no := func(why string, a ...any) (*factory.Factory, string, error) {
 		return nil, "", fmt.Errorf("%s cannot have a crew: %s", e.Name, fmt.Sprintf(why, a...))
 	}
-	switch {
-	case h.opt.Projects == "":
-		return no("this rig-roll has no folder to clone into.")
-	case !worktree.IsRepo(e.Project):
-		return no("its folder %s is not a git repository.", e.Project)
-	}
-	if root := worktree.Root(e.Project); !worktree.SamePath(root, e.Project) {
-		return no("%s is a folder inside the repository at %s. A crew needs a team on the repository's top folder.", e.Project, root)
-	}
-	if _, err := worktree.Head(e.Project, "HEAD"); err != nil {
-		return no("the repository in %s has no commit yet. Commit once, then make the crew.", e.Project)
-	}
-	branch := worktree.OnBranch(e.Project)
-	if branch == "" {
-		return no("its folder %s is on no branch (a detached HEAD). Switch to a branch there first.", e.Project)
-	}
-	// A clone would take it along, and it would be used in place of the
-	// template picked.
-	if worktree.Tracks(e.Project, ".rig-roll") {
-		return no("git has a team folder, %s, committed, which the clone would use in place of the template you pick. Take it out of git first.", factory.StateDir(e.Project))
-	}
-	if projects, err := filepath.Abs(h.opt.Projects); err != nil || worktree.Inside(e.Project, projects) {
-		return no("the projects folder %s is inside its folder %s.", h.opt.Projects, e.Project)
+	branch, err := h.copySource(e.Project)
+	if err != nil {
+		return no("%v", err)
 	}
 	f, why := h.running(id)
 	switch {
@@ -147,6 +127,92 @@ func (h *Hub) crewSource(id string) (*factory.Factory, string, error) {
 		return no("%v", err)
 	}
 	return f, branch, nil
+}
+
+// copySource is the branch a second team's clone of the project starts from,
+// or why it cannot be cloned.
+func (h *Hub) copySource(project string) (string, error) {
+	if h.opt.Projects == "" {
+		return "", errors.New("this rig-roll has no folder to clone into.")
+	}
+	if !worktree.IsRepo(project) {
+		return "", fmt.Errorf("its folder %s is not a git repository.", project)
+	}
+	if root := worktree.Root(project); !worktree.SamePath(root, project) {
+		return "", fmt.Errorf("%s is a folder inside the repository at %s. Only a repository's top folder can be cloned.", project, root)
+	}
+	if _, err := worktree.Head(project, "HEAD"); err != nil {
+		return "", fmt.Errorf("the repository in %s has no commit yet. Commit once, then try again.", project)
+	}
+	branch := worktree.OnBranch(project)
+	if branch == "" {
+		return "", fmt.Errorf("its folder %s is on no branch (a detached HEAD). Switch to a branch there first.", project)
+	}
+	// A clone would take it along, and it would be used in place of the
+	// template picked.
+	if worktree.Tracks(project, ".rig-roll") {
+		return "", fmt.Errorf("git has a team folder, %s, committed, which the clone would use in place of the template you pick. Take it out of git first.", factory.StateDir(project))
+	}
+	if projects, err := filepath.Abs(h.opt.Projects); err != nil || worktree.Inside(project, projects) {
+		return "", fmt.Errorf("the projects folder %s is inside its folder %s.", h.opt.Projects, project)
+	}
+	return branch, nil
+}
+
+// TeamOn is the name of the team that works in the folder, or "", and why a
+// second team cannot work on a copy of it, or "".
+func (h *Hub) TeamOn(project string) (team, noCopy string) {
+	for _, e := range h.Entries() {
+		if !worktree.SamePath(e.Project, project) {
+			continue
+		}
+		if _, err := h.copySource(e.Project); err != nil {
+			return e.Name, "It cannot have a copy: " + err.Error()
+		}
+		return e.Name, ""
+	}
+	return "", ""
+}
+
+// createCopy makes a team on a clone of a folder that has a team already. The
+// two are not linked; the owner links them if he wants that.
+func (h *Hub) createCopy(req CreateRequest) (_ *Created, failed error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, errors.New("Give the team a name.")
+	}
+	project, _, err := h.Folder(req.Project)
+	if err != nil {
+		return nil, err
+	}
+	branch, err := h.copySource(project)
+	if err != nil {
+		return nil, fmt.Errorf("The team cannot work on a copy: %w", err)
+	}
+	if err := h.needsWeb(CreateRequest{Template: req.Template, SpecDir: req.SpecDir}, ""); err != nil {
+		return nil, err // before the clone
+	}
+	dir, err := h.crewFolder(name)
+	if err != nil {
+		return nil, err
+	}
+	done, err := h.reserve(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { done(failed != nil) }()
+	if err := worktree.CloneLocal(h.ctx, project, branch, dir); err != nil {
+		return nil, fmt.Errorf("rig-roll could not clone %s, so no team was made. %w", project, err)
+	}
+	req.Project, req.Copy = dir, false
+	h.cmu.Lock()
+	defer h.cmu.Unlock()
+	out, err := h.create(req, true)
+	if err != nil {
+		return nil, err
+	}
+	out.Notes = append(out.Notes, fmt.Sprintf("The team works on its own copy of the project, in %s, from the branch %s as last committed.", dir, branch))
+	return out, nil
 }
 
 // NewFolder is a folder under the projects folder, not there yet, for a team

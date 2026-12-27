@@ -114,7 +114,7 @@ func (f *Factory) aloneText(m *Member, text string) string {
 	for p := range strings.SplitSeq(text, "\n\n") {
 		switch {
 		case strings.HasPrefix(p, "You are "):
-			p = fmt.Sprintf("You are %s, the only agent of the factory %q, working on the project at %s. rig-roll runs you; the person who owns the project watches you and can write to you.", m.displayName(), f.Name, f.Project)
+			p = fmt.Sprintf("You are %s, the only agent of the team %q, working on the project at %s. rig-roll runs you; the person who owns the project watches you and can write to you.", m.displayName(), f.Name, f.Project)
 		case strings.HasPrefix(p, "The members:"), strings.HasPrefix(p, "When the Reviewer's verdict"):
 			continue
 		case webErr != nil && strings.HasPrefix(p, "web_search and fetch_content:"):

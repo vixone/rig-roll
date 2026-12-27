@@ -1,6 +1,6 @@
 package hub
 
-// The Swarm crew template: what its team starts with, and a goal's whole road
+// The swarm fixture: a team with goals, and a goal's whole road
 // with a stand-in model, one the owner gives it and one a linked team hands
 // over.
 
@@ -23,6 +23,7 @@ func swarmOptions(home string) Options {
 	for _, id := range opt.Order {
 		opt.Templates[id] = os.DirFS("../../templates/" + id)
 	}
+	opt.Templates["swarm"] = os.DirFS("testdata/swarm") // no template now, but teams made from it run on
 	opt.Projects = filepath.Join(home, "projects")
 	return opt
 }
@@ -33,96 +34,6 @@ func repo(t *testing.T) string {
 	dir := t.TempDir()
 	gittest.Repo(t, dir)
 	return dir
-}
-
-// startsWith says whether the team has the Swarm crew's limit and cap, or the
-// usual ones.
-func startsWith(t *testing.T, f *factory.Factory, swarm bool) {
-	t.Helper()
-	cfg := f.Config()
-	limit := factory.DefaultSpendLimit
-	if swarm {
-		limit = 150
-	}
-	got := factory.DefaultSpendLimit
-	if cfg.SpendLimit != nil {
-		got = *cfg.SpendLimit
-	}
-	if got != limit {
-		t.Errorf("%s: daily limit %v, want %v", f.Name, got, limit)
-	}
-	if swarm && (cfg.TeamCap == nil || *cfg.TeamCap != 11) {
-		t.Errorf("%s: team cap %v, want 11", f.Name, cfg.TeamCap)
-	}
-}
-
-func TestOnlyTheSwarmTemplateStartsWithAHigherLimit(t *testing.T) {
-	pitest.Use(t)
-	h := startHub(t, swarmOptions(t.TempDir()))
-	for id, want := range map[string]float64{"swarm": 150, "workers": 0} {
-		p, err := h.Preview(CreateRequest{Template: id})
-		if err != nil || p.Limit != want || (p.LimitWhy != "") != (want != 0) {
-			t.Errorf("preview of %s: limit %v %q %v", id, p.Limit, p.LimitWhy, err)
-		}
-		i := slices.IndexFunc(h.Templates(), func(x Template) bool { return x.ID == id })
-		if got := h.Templates()[i].Limit; got != want {
-			t.Errorf("template %s lists the limit %v", id, got)
-		}
-	}
-	dir := repo(t)
-	out, err := h.Create(CreateRequest{Name: "Swarm", Project: dir, Template: "swarm"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	startsWith(t, h.Factory(out.ID), true)
-	if !strings.Contains(strings.Join(out.Notes, " "), "The daily limit is $150.") {
-		t.Errorf("notes %q", out.Notes)
-	}
-	def := h.Factory(out.ID).Def()
-	if w := def.Workers["worker"]; len(def.Workers) != 2 || w.Lowest != 1 || w.Highest != 10 || !def.Goals {
-		t.Errorf("members %d, worker %d to %d, goals %v", len(def.Workers), w.Lowest, w.Highest, def.Goals)
-	}
-
-	// A folder of the owner's own cannot raise the limit, and the card of a
-	// builder chat names the template it was written from.
-	swarm, _ := filepath.Abs("../../templates/swarm")
-	imported := CreateRequest{Name: "Imported", Project: repo(t), SpecDir: swarm}
-	if p, err := h.Preview(imported); err != nil || p.Limit != 0 {
-		t.Errorf("preview of an import: %+v %v", p, err)
-	}
-	out, err = h.Create(imported)
-	if err != nil {
-		t.Fatal(err)
-	}
-	startsWith(t, h.Factory(out.ID), false)
-	built := CreateRequest{Name: "Built", Project: repo(t), SpecDir: swarm, Builtin: "swarm", FitCap: true}
-	if p, err := h.Preview(built); err != nil || p.Limit != 150 {
-		t.Errorf("preview of a builder's card: %+v %v", p, err)
-	}
-	out, err = h.Create(built)
-	if err != nil {
-		t.Fatal(err)
-	}
-	startsWith(t, h.Factory(out.ID), true)
-
-	// What the folder's earlier team saved stays.
-	dir = repo(t)
-	out, err = h.Create(CreateRequest{Name: "Earlier", Project: dir, Template: "workers"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := h.Remove(out.ID); err != nil {
-		t.Fatal(err)
-	}
-	again := CreateRequest{Name: "Later", Project: dir, Template: "swarm"}
-	if p, err := h.Preview(again); err != nil || p.Limit != 0 {
-		t.Errorf("preview over an earlier team: %+v %v", p, err)
-	}
-	out, err = h.Create(again)
-	if err != nil {
-		t.Fatal(err)
-	}
-	startsWith(t, h.Factory(out.ID), false)
 }
 
 // promptsWith are the prompts in the stand-in's log that hold text.
@@ -317,7 +228,7 @@ func TestAGoalGivenToASwarmCrewGoesToOneMergeCardAndTheMerge(t *testing.T) {
 	}
 }
 
-// givingTeam is a hub with the team A, a Swarm crew made for it, and one goal
+// givingTeam is a hub with the team A, a crew with goals made for it, and one goal
 // that A's Lead handed to the crew, with the owner's Yes.
 type givingTeam struct {
 	t            *testing.T
@@ -344,7 +255,6 @@ func handGoal(t *testing.T) *givingTeam {
 		t.Fatal(err)
 	}
 	g.crew = g.h.Factory(out.ID)
-	startsWith(t, g.crew, true)
 	said, err := g.h.Hand("a", "Crew", nil, "The whole thing", "Build the whole thing")
 	if err != nil {
 		t.Fatal(err)

@@ -78,7 +78,7 @@ func TestAnImportWithABadOwnSettingWritesNothing(t *testing.T) {
 		t.Fatalf("the project holds %v", left)
 	}
 	if len(h.Entries()) != 0 {
-		t.Fatal("the factory was registered")
+		t.Fatal("the team was registered")
 	}
 }
 

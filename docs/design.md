@@ -3,7 +3,7 @@
 Defaults marked **[default]** were proposals and stand unless the owner
 changes them.
 
-This document is the design of rig-roll, a hub of software factories. It is
+This document is the design of rig-roll, a hub of AI teams. It is
 written so a new session can build from it without the task that produced it.
 
 Other designs and notes named here or in code comments (lanes, flow,
@@ -13,15 +13,15 @@ are not kept in the repository.
 
 ## 1. What is being built
 
-- A **factory** is a standing team of Pi agents (members) working on one
+- A **team** is a standing team of Pi agents (members) working on one
   project folder. Members keep their sessions across restarts.
-- One `rig-roll` server on the owner's machine serves every factory. The home
-  page (hub) lists them; each factory has its own address `/f/<id>`.
+- One `rig-roll` server on the owner's machine serves every team. The home
+  page (hub) lists them; each team has its own address `/f/<id>`.
 - The owner talks to any member, sees what each one does as it happens, and
   answers decisions on cards (Yes / No / Other).
-- Factories are defined in Open Factory Spec folders, so they can be created
+- Teams are defined in Open Factory Spec folders, so they can be created
   from templates, exported and imported.
-- The first factory is the one that develops rig-roll itself.
+- The first team is the one that develops rig-roll itself.
 
 The look is Graphite: `DESIGN.md` describes it, and `docs/mockup/` has the
 mockups the owner approved for it (`task.html`, `chat.html`, `board.html` and
@@ -39,8 +39,8 @@ Every slice is built, each as its own commits so it can be tried and reverted on
 its own, except one part of slice 6: members sealed in a container are not built
 yet. The owner asked on 2026-12-20 for one end-to-end goal, which set aside
 "the owner uses every slice before the next is built", and decision `.60` gave
-slices 1 to 3 and 8.6, which make the factory trustworthy enough to work
-unattended, to the goal session and the rest to rig-roll's own factory, one task
+slices 1 to 3 and 8.6, which make the team trustworthy enough to work
+unattended, to the goal session and the rest to rig-roll's own team, one task
 per feature.
 
 ## 3. Facts checked on 2026-12-20
@@ -71,11 +71,11 @@ in `internal/hub/pi.go`. The documentation of the installed Pi is at
   vendored from spec commit `131a6e0`) and `"0.1"` (commit `a2e08ab`), each
   folder checked against the schemas of the version it declares.
 - The spec repository is at `"0.2.0"` and rejects any other version.
-- The example factories declare `schemaVersion: v1alpha1`, Warp's own dialect.
+- The example teams declare `schemaVersion: v1alpha1`, Warp's own dialect.
   Their README says it is not interchangeable with `0.1`: for instance
   `workerRole: FOREMAN` instead of `foreman`, plus `alias` on workers, which
   the 0.1 schema refuses.
-- The 0.1 schema does accept `description` on the factory and on stages, and
+- The 0.1 schema does accept `description` on the team and on stages, and
   `inputs`, `outputs` and `displayName` on stages; only `alias` is refused. For
   the three examples named below, only `schemaVersion` and `FOREMAN` stand in
   the way. The spec repository is `github.com/warpdotdev/open-factory-spec`
@@ -83,7 +83,7 @@ in `internal/hub/pi.go`. The documentation of the installed Pi is at
   `imports`, `staffing`, `params`, `hooks` and `agentDefaults`.
 
 **Versions (T-145).** rig-roll writes `"0.2.0"`: the templates, `factory/`,
-the new-factory dialog and import, with `repositories: []` and
+the New team window and import, with `repositories: []` and
 `workerDefaults: {}` when there is nothing to say. It reads `"0.2.0"` and
 `"0.1"`. Its own settings stay under `x-rig-roll`.
 
@@ -108,12 +108,12 @@ keeps rig-roll's own `x-rig-roll` settings, the small route, auto mode and
 `leadRoutes` among them. A new team whose folder has auto mode on says so when
 it is made, and how to switch it off.
 
-**An import that stops (T-139, decision E-92).** The new-factory dialog takes
+**An import that stops (T-139, decision E-92).** The New team window takes
 a folder to import in place of a template. Hooks and shared parts stop the
 import in every version, before a team folder or a registry entry is made,
 and the message names each one with its file.
 
-- *Hooks only* (for the factory, the worker defaults or one worker; strict or
+- *Hooks only* (for the team, the worker defaults or one worker; strict or
   not): the dialog offers **Import without these hooks**, and the command line
   takes `--without-hooks`. The folder is then converted, not copied, and the
   report names each hook left out. The word holds for that one import: the
@@ -153,17 +153,17 @@ Acceptance: the examples `blueprint-linear`, `blueprint-human-gate` and
 
 ```
 browser ──HTTP + SSE──▶ rig-roll serve (one process, 127.0.0.1:4600)
-                          ├─ hub: registry of factories, templates, links
-                          ├─ factory A ── member "lead"     ── pi --mode rpc (child)
+                          ├─ hub: registry of teams, templates, links
+                          ├─ team A ── member "lead"     ── pi --mode rpc (child)
                           │             ── member "analyst"  ── pi --mode rpc (child)
                           │             ── run engine (blueprint)
-                          └─ factory B ── ...
+                          └─ team B ── ...
 ```
 
 - One server process. Each member is one long-lived `pi --mode rpc` child,
   spoken to with one JSON object per line on stdin and read from stdout.
 - **[default]** A member's Pi starts the first time it is needed and stays up
-  until the server stops. An idle factory therefore costs no processes.
+  until the server stops. An idle team therefore costs no processes.
 - **[default]** Fixed address `127.0.0.1:4600` so links and bookmarks keep
   working; `--port` changes it; if the port is taken the server says so and
   stops.
@@ -197,15 +197,15 @@ runs that member, also when it does not answer: its `RIGROLL_URL` is the address
 in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
 stops mistakes, not a member that wants to get round it.
 
-**Removing a factory (T-150).** On the page: Remove in the ⋯ menu of its line in
-the hub (one that shows "Cannot start" has it too), or Remove factory at the bottom
+**Removing a team (T-150).** On the page: Remove in the ⋯ menu of its line in
+the hub (one that shows "Cannot start" has it too), or Remove team at the bottom
 of Settings > Definition. Both open one confirm window. It names the
-factory, its folder, the tasks running now, the links that go and the
+team, its folder, the tasks running now, the links that go and the
 worktrees with uncommitted changes; Cancel has the focus.
 
 | Choice | Goes | Stays |
 |---|---|---|
-| Remove (the default) | the registry entry, the links, the members' processes | the project and its `.rig-roll` folder. New factory on the same folder brings the team back with its tasks |
+| Remove (the default) | the registry entry, the links, the members' processes | the project and its `.rig-roll` folder. New team on the same folder brings the team back with its tasks |
 | Remove and delete files (the box, off each time; `--delete-files`) | also `.rig-roll`: definition, tasks, chats, notes, worktrees with what is not committed in them, and git's records of those worktrees. It cannot be undone | the project's own files and its git branches |
 
 - The Lead's delete_team is the first choice, always.
@@ -213,24 +213,31 @@ worktrees with uncommitted changes; Cancel has the focus.
   only after `Factory.Close` has ended every member, check and merge. Until
   then `Hub.Create` refuses that project folder.
 - It is not deleted, and nothing changes, when `.rig-roll` is a symlink or no
-  folder, or holds rig-roll's own home (a factory on the home folder) or
-  another factory's project, or when another rig-roll has the team open
+  folder, or holds rig-roll's own home (a team on the home folder) or
+  another team's project, or when another rig-roll has the team open
   (`hub.lock`, 4.3). The window says which.
 - Only git's records of the deleted worktrees are dropped, not with
   `git worktree prune`: that would also forget a worktree of the owner's on
   a disk that is not mounted.
-- When not everything could be deleted, the factory is still removed and the
+- When not everything could be deleted, the team is still removed and the
   error names the folder that is left.
 - Every open tab drops the card through the hub's stream; a tab on the
-  removed factory goes to the hub page and says it was removed.
+  removed team goes to the hub page and says it was removed.
 
-**A crew (T-267).** *Make a crew* in the ⋯ menu of a team's card, or in New factory, makes a
-second team beside it from a name and a template. rig-roll clones the branch
-the team's folder is on, at its last commit, into the projects folder
-(`Slug(name)`, `-2` and on when taken), removes the clone's `origin` so that
-the crew cannot send or push into the first folder, makes the team there on
-the Lead's model maker, gives it the first team's check command and links the
-two with *What the Lead hands over* (8.3). The first folder is never changed.
+**A second team on a project.** One folder has one team. `POST /api/folders`
+says in `team` which team works in a folder, and in `noCopy` why no copy of it
+can be made. New team then offers a copy, and `POST /api/factories` with
+`copy: true` makes it (`createCopy` in `internal/hub/crew.go`): the branch the
+folder is on, at its last commit, is cloned into the projects folder
+(`Slug(name)`, `-2` and on when taken) and the clone's `origin` is removed, so
+that the new team cannot send or push into the first folder. The first folder
+is never changed, and no link is made.
+
+**A crew (T-267).** Such a copy that belongs to a team. The page no longer
+makes one (*Make a crew* is gone; the owner links two teams himself); the Lead
+of rig-roll's own team still does, with `team_new`, and crews made before stay
+as they are. A crew also gets the Lead's model maker, the first team's check
+command and a link with *What the Lead hands over* (8.3).
 A crew starts on auto mode, whatever its template, and its link with *Ask me
 first* off: the Lead hands over only when the owner asked for it. Both can be
 switched as for any team and link. A crew made before gets both at the first
@@ -239,23 +246,38 @@ start that knows this, once, with a line in its activity; `crewAuto` in
 crew that is held or cannot start then gets it at a later one. The code is
 `internal/hub/crewauto.go`.
 A taken team name is refused, as
-work is handed over by name; the window offers a free one. A step that fails
+work is handed over by name. A step that fails
 leaves no clone, team or link. Refused in plain words: a team on a server,
 held or not started, a research team or template, no git, no commit, a detached HEAD, a folder inside a repository, committed `.rig-roll`
 files (they would replace the picked template). Removing a crew is as for any
 team; the window says that the clone stays. The code is
-`internal/hub/crew.go`, the routes `GET` and `POST /api/f/{id}/crew`.
+`internal/hub/crew.go`.
+
+**Adding and removing a member.** The code is `internal/factory/addmember.go`
+and `internal/members`: 21 ready-made members, a Markdown file each with name,
+job, the words people use for it, role, tools and prompt. `GET
+/api/f/{id}/roles/choices` lists them with the stage each would follow, and
+the places one can step in: before the first stage or after any stage but the
+last review. `POST /api/f/{id}/roles {name, template, job, after, changes}`
+writes the member's `worker.md` and a stage of its own, or nothing at all when
+the definition would not hold; with no `template` it is made from `job`, and
+`changes` gives it the tools that change files. `DELETE
+/api/f/{id}/roles/{role}` takes its stages out, then the seat (T-318's
+retiring), and puts the stages back when the seat cannot go: it is the Lead,
+or it is at work. A stage that can send work back can go too: the work takes
+the way it had on a good verdict. The Lead does the same with `team_seat`,
+verb `add_member`, and `remove`.
 
 ### 4.3 Files
 
 Server-wide, in `~/.rig-roll/`:
 
-- `registry.json`: factories `{id, name, project, created}`; one made from a
+- `registry.json`: teams `{id, name, project, created}`; one made from a
   git address also has `git` and `branch`.
-- `keys/<id>/`: that factory's access token (`token`) or deploy key
+- `keys/<id>/`: that team's access token (`token`) or deploy key
   (`deploy-key`, `known_hosts`), folders 0700 and files 0600. A clone under
   way has them in `keys/.new-<pid>-*`, which the next start removes when that
-  process is gone. Removing the factory deletes them. Members can read them
+  process is gone. Removing the team deletes them. Members can read them
   (4.6). A new key given in Settings takes the old one's place (4.6).
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
@@ -266,10 +288,10 @@ Server-wide, in `~/.rig-roll/`:
 - `skills/`: the files of the skills added from the internet, one folder per
   skill and commit, shared by all teams (T-165; 6.5).
 
-Per factory, in `<project>/.rig-roll/` (already in `.gitignore`; rig-roll also
+Per team, in `<project>/.rig-roll/` (already in `.gitignore`; rig-roll also
 adds it to `.git/info/exclude` when the project is a git repository):
 
-- `factory/`: the factory's definition, an Open Factory Spec folder
+- `factory/`: the team's definition, an Open Factory Spec folder
   (`factory.yaml`, `workers/<name>/worker.md`). Copied from the template at
   creation. Settings edits change these files. `export` copies them out.
   `factory.yaml` holds three of the team's settings under `x-rig-roll`, and
@@ -289,7 +311,7 @@ adds it to `.git/info/exclude` when the project is a git repository):
   sentence per thing left out. Each import writes it, also with nothing left
   out; a team made on a `factory/` that was already there keeps the one it has.
 - `state.json`: the files' format number (below); per member `{worker,
-  displayName, model:{provider,id}, thinking, toolsOff}`; factory
+  displayName, model:{provider,id}, thinking, toolsOff}`; team
   config, without the small route and auto mode; counters for item ids;
   `addedSkills`, the skills added from the internet with their source, commit,
   hash and members (6.5). `switchesInFolder` is always true, for older builds:
@@ -689,7 +711,7 @@ Each part is a package, so that it can be tested alone:
 | `internal/ofs` | Reads, checks and writes spec folders; new `Import` for other dialects |
 | `internal/pirun` | One Pi child: start, send commands with ids, match responses, deliver events, stop. `fakepi` and `pitest` under it are the fake Pi (section 10) |
 | `internal/store` | Reads and writes the files in 4.3 |
-| `internal/factory` | A factory in memory: members, items, events, settings, and the blueprint engine of section 5 (`engine.go`) |
+| `internal/factory` | A team in memory: members, items, events, settings, and the blueprint engine of section 5 (`engine.go`) |
 | `internal/worktree` | Git worktree, branch, merge |
 | `internal/gittest` | A git repository for a test, made without starting git |
 | `internal/skills` | Reads a skill from GitHub or pasted text, keeps it with its hash (T-165) |
@@ -697,7 +719,7 @@ Each part is a package, so that it can be tested alone:
 | `internal/builder` | The builder agent (8.2) |
 | `internal/usage` | What each request in Pi's session files cost and carried |
 | `internal/backup` | Saves a whole team to one file and restores it (4.11) |
-| `internal/hub` | Registry, templates, starting and stopping factories |
+| `internal/hub` | Registry, templates, starting and stopping teams |
 | `internal/plan` | The subscription limits of Anthropic and ChatGPT: keeps what members' answers say (`factory/planlimits.go`), and asks the provider's own address, at most once in five minutes, for what is missing or old. Reads Pi's `auth.json`, never writes it (T-229) |
 | `internal/chat` | The owner's phone (8.11); `chat/telegram` is its Telegram service |
 | `internal/sshlink` | A port to a server's rig-roll, and commands there, with the computer's own `ssh` (6.1) |
@@ -707,14 +729,14 @@ Each part is a package, so that it can be tested alone:
 | `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts |
 | `internal/platform` | Process groups, background start, opening a browser or file manager; random ids and the signal that wakes whoever listens for a change |
 
-The engine lives in `internal/factory`, not in a package of its own. It reads and changes the factory's members and
-items at every step, and the factory starts and resumes runs, so two packages
+The engine lives in `internal/factory`, not in a package of its own. It reads and changes the team's members and
+items at every step, and the team starts and resumes runs, so two packages
 would import each other.
 
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
 script and style, no build step), `internal/web/fonts/` (Geist 400/500/600 and
 Geist Mono 400/500 as woff2, with their OFL licence texts),
-`templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, `templates/swarm`, and the repository's own `factory/`
+`templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
 
 ### 4.5 Starting a member
@@ -744,7 +766,7 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
   team tools. No note is in it (8.1).
 - After start: `get_state` to confirm model and session, then
   `get_session_stats` after every `agent_settled` for the context meter and
-  the factory's spend.
+  the team's spend.
 - A changed prompt or tool switch restarts that member's Pi the next time it is
   idle; the session continues. Model and thinking change at once through RPC
   and are saved.
@@ -1033,7 +1055,7 @@ mission-vuhq.40.
    brief starts it from the member's prompt and the brief, nothing else. A
    message about one of its items goes back to that task's session;
    a direct message with no item goes to the session it is on. The Lead keeps
-   one session for the factory (`<factory>-lead`); only the size checks of a
+   one session for the team (`<factory>-lead`); only the size checks of a
    busy Lead go to a second one (below, T-272). What a member knows across
    tasks comes from the notes it reads (8.1) and the project's own files,
    not from a transcript.
@@ -1131,7 +1153,7 @@ mission-vuhq.40.
    with `note_list` or `note_search`. The handover prompt also asks the member
    to save as notes anything that should outlive the task, through `note_add`.
 
-Session cost is counted per session id, so the factory's spend stays right
+Session cost is counted per session id, so the team's spend stays right
 when a member moves between sessions or returns to an old one.
 
 **The Lead's second session (T-272).** The Lead takes its turns one at a time,
@@ -1213,7 +1235,7 @@ settings, extensions or packages.
   stays small. The Docker image bakes Pi and Node in at a pinned
   version.
 - **First run** (`GET /api/setup`, a "Set up" panel at the top of the hub
-  and of an open factory while anything is missing; the page looks again every
+  and of an open team while anything is missing; the page looks again every
   5 s meanwhile):
   - Pi missing or older than the tested version (1.11.0): the panel names
     the install command, `npm install -g --ignore-scripts
@@ -1237,7 +1259,7 @@ settings, extensions or packages.
     member's Pi starts again before its next turn, so Continue runs the task
     once the owner has signed in. Every other fault keeps its own words.
 - **Extra skills, extensions and MCP servers** come in only through the
-  factory's own settings (passed as `--skill` and `-e`), so a factory behaves
+  team's own settings (passed as `--skill` and `-e`), so a team behaves
   the same wherever it is imported. Pi is always started with `--no-skills`,
   so a skill nobody chose never loads (T-165). The one exception is below.
 - **The owner's own extensions (T-287).** The owner can switch on, per
@@ -1457,7 +1479,7 @@ stays in its folder on the server otherwise.
 ### 5.1 One task is one run of the blueprint **[default, question .19]**
 
 A task starts when the owner sends the Lead a message that is not
-about an existing item. The engine then walks the factory's blueprint:
+about an existing item. The engine then walks the team's blueprint:
 
 1. Take the start edge to the first stage.
 2. Send that stage's worker a `prompt`: the task id and title, the
@@ -1511,7 +1533,7 @@ Rules:
 
 - A stage visited more than five times in one run pauses the run and asks the
   owner (loops in examples such as `blueprint-revision-loop`).
-- Nested stages are refused when a factory is created, with a plain message.
+- Nested stages are refused when a team is created, with a plain message.
 - The run's position (stage, hand-over, pending card, visit counts) is saved
   after every step, so a server restart continues from the same point: a
   stage that was mid-flight is sent again with "you were interrupted, continue".
@@ -1714,8 +1736,8 @@ members' messages to each other and a linked team's (8.3) still go.
   (memory, or a model or account rig-roll knows nothing of) holds
   nothing back. The goal's line and the top bar say why fewer are at work.
 
-Tasks that are no goals do not rest or wait. The one template that asks for
-goals is Swarm crew.
+Tasks that are no goals do not rest or wait. No template asks
+for goals any more; a team made from the old Swarm crew template keeps them.
 
 **The goal's view (T-264, step 7).** The code is `goalview.go`. A goal with
 pieces is one card on the Board and one row in *Jump to a task*: "3 of 20 done ·
@@ -1747,29 +1769,12 @@ the most others, through other pieces too; its id opens it. When none holds
 another up, only the numbers show. The sentence of a card or a limit takes
 the line's place.
 
-**The Swarm crew (step 8).** A swarm crew is a team for one big goal: its
-Lead cuts the goal into pieces that edit different files, up to ten Workers
-build the pieces side by side, and the Lead judges the finished goal. What the
-owner sends, answers, pays and stops is told in `README.md`, "A swarm crew";
-linking it to another team is "A crew (T-267)" in 4.2, and 8.3.
-
-As built: template `swarm` (`templates/swarm`), "Swarm
-crew": a Lead (tier strong) that splits, settles trouble and judges, and a
-Worker that runs as 1 to 10 copies, with one stage, `work`, and
-`x-rig-roll.goals: true` and `auto: true`. With no Reviewer, the Lead's prompt
-has it read the goal's whole diff and the check's result against what was
-asked. It names no models, so Workers get the model
-the Starter team's Builder gets. The Lead's prompt and goal_split's
-description hold the rules of a split: no piece that holds up the rest, one
-owner for each file, shared documents in one last piece, 15 to 45 minutes of work a piece. A new team of it starts with a
-daily limit of $150 and a team cap of 11, so that all its copies fit: the
-usual $10 would stop a swarm in about 15 minutes. The New factory window and
-the builder's card say so before the team is made. The limit is kept in
-rig-roll by the template's id (`internal/hub/templatelimit.go`) and not in
-the template's folder, so an imported folder cannot raise a limit, and an
-exported one, imported again, starts at $10. A folder that had a team, or
-that brings its own definition, keeps what it has. Tests, with a stand-in
-model: `internal/hub/swarm_test.go`.
+**The Swarm crew (step 8).** A template for one big goal, taken out of the
+program: *Lead and workers* does the same for the owner with less to learn. Goals
+stay in the engine for the teams that have them. Its files are now the test
+team of the goals, `internal/hub/testdata/swarm`, used by
+`internal/hub/swarm_test.go`. The daily limit a template could bring (150 USD)
+went with it: every new team starts at 10.
 
 ### 5.2 Items
 
@@ -1968,7 +1973,7 @@ under an open task.
   shows and links its own in its place.
 - **What is passed on** to a server is a short named list (6.2), and no other
   call: a team's own (but not its mock, above), the models and packages of its computer, and the New
-  factory window's (T-217). Never the server's setup changes or the builder's
+  team window's (T-217). Never the server's setup changes or the builder's
   tools. An access token or deploy key typed for a server goes on to it in the
   body of `factories` or `confirm`; this rig-roll writes it nowhere and puts it
   in no answer or log.
@@ -1979,14 +1984,14 @@ under an open task.
 |---|---|
 | `GET /`, `GET /f/{id}` | The one page. It reads the address to decide what to show, and keeps `?m=<member>&open=<item>` up to date. |
 | `GET /fonts/...` | Fonts |
-| `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
-| `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
+| `GET /api/hub` | Teams with state, current activity, members, counts; templates; everything waiting for the owner across teams |
+| `GET /api/events` | SSE for the hub: a team changed state, a card appeared or was answered |
 | `POST /api/limits` | The panel of all limits was opened: asks the providers for plan limits that are missing or old, and answers `{providers, warnAt}`, the same as `plan` in `GET /api/hub` (T-229) |
-| `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2). `{git, branch, token, deployKey}` in place of `project` clones first and answers when the factory is made |
+| `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2). `{git, branch, token, deployKey}` in place of `project` clones first and answers when the team is made |
 | `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders. `{git}` answers the folder that address would be cloned into (`new`), or why it cannot be (`bad`) |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
 | `GET /api/f/{id}/items/{item}` | One item in full |
-| `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes. Each item change carries `list`, one higher per item change of the team; when a number is missing, and after a reset, a lost connection or 60 s in a hidden tab, the page reads the list, the board and the open task again |
+| `GET /api/f/{id}/events` | SSE for one team, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes. Each item change carries `list`, one higher per item change of the team; when a number is missing, and after a reset, a lost connection or 60 s in a hidden tab, the page reads the list, the board and the open task again |
 | `POST /api/f/{id}/say` | `{member, text, about}`; with `new` and `later` the new task goes to the Backlog |
 | `POST /api/f/{id}/stop` | `{member}` |
 | `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
@@ -1998,7 +2003,7 @@ under an open task.
 | `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
 | `PUT /api/chat/reports` | `{which}`: phone, all or none, whose ends are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
-| `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
+| `POST /api/factories/preview` | The body of a new team, or a builder chat: the makers to choose from and each member's model. Writes nothing |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, handoverTokens, whenFull, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
 | `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
@@ -2012,8 +2017,8 @@ under an open task.
 | `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |
 | `POST /api/f/{id}/waiting/{wait}/now` | `{copy}`: give an owner's message that waits for a free copy (W-n) to that copy at once |
 | `POST /api/f/{id}/export` | `{dir}` |
-| `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
-| `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
+| `GET /api/f/{id}/removal` | What removing the team stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
+| `DELETE /api/f/{id}` | Remove the team; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the team is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to, what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) and the task whose merge it waits for (`held`: `id`, `place`, and `clash`) |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
 
@@ -2062,7 +2067,7 @@ screen; phone widths get no design (the phone talks through Telegram, 8.11).
 **The frame.** One bar at the left, the header over the rest, and the view in
 the middle with the message bar under it. Every view has its own address
 (`?view=`), so a reload and the browser's Back keep it. There is no page of all
-factories: the bar has them all, and an address without one opens the factory
+teams: the bar has them all, and an address without one opens the team
 used last (`openLast`; the browser keeps it), or with none the page that makes
 the first (`viewStart`).
 
@@ -2070,38 +2075,38 @@ the first (`viewStart`).
   - *The logo*, which opens rig-roll's own menu (`appEntries`): Phone and its
     state, Servers and how many are not reached, Keys, and *Rebuild rig-roll*
     with the running revision. Beside it is the button that folds the bar.
-  - *For you* (`youButton`), warm with a count while a card of any factory
+  - *For you* (`youButton`), warm with a count while a card of any team
     waits on the owner. It opens the panel below.
-  - *Factories*, with a plus for a new one, and a line for each (`sideFac`), a
+  - *Teams*, with a plus for a new one, and a line for each (`sideFac`), a
     server's under the server's name. At its end the line says how many cards
-    wait, else in a word what the factory does ("idle", "3 under way",
+    wait, else in a word what the team does ("idle", "3 under way",
     "checking", "paused", "on hold", "cannot start"). Pointing at it gives the
     folder, what it does in a sentence, up to three tasks under way and the
-    day's figures (`facTitle`). A click opens the factory in the same view; the
+    day's figures (`facTitle`). A click opens the team in the same view; the
     chevron shows what is in it and leaves the page as it is.
-  - Under an unfolded factory (`facKids`): one row for each member, or for each
+  - Under an unfolded team (`facKids`): one row for each member, or for each
     copy when a seat runs several, with its ring, its name and its task, else
     what it does ("idle", "when needed", "off", "cannot start"), in the warm
     colour when a card waits on the owner from it: who asked, else the member
     of the card's task, else the Lead. A click opens its chat. Then Board with
     how many tasks are open, Analytics, and a line for each link (8.3).
-  - *Settings* of the open factory, at the foot.
+  - *Settings* of the open team, at the foot.
 
-  Only the factories scroll, and the open line is brought into sight. Tasks has
+  Only the teams scroll, and the open line is brought into sight. Tasks has
   no line: a task's page is reached from the Board, *Jump to a task*, a card,
   the news and `T`, and Board is marked while one is open.
-- **What can be done to a factory** is in the ⋯ of its line (`facEntries`):
-  *Pause all work* or *Resume*, *Link to…*, *Make a crew*, *Move up* and *Move
+- **What can be done to a team** is in the ⋯ of its line (`facEntries`):
+  *Pause all work* or *Resume*, *Link to…*, *Edit members*, *Move up* and *Move
   down* (also Alt with an arrow on the line) and *Remove*. What a server's
-  factory cannot do from here is left out.
+  team cannot do from here is left out.
 - **Dragging a line** (`facDown`): dropped on the middle of another line it
-  links the two (8.3), at its edge it moves the factory before or after it,
+  links the two (8.3), at its edge it moves the team before or after it,
   within this computer's or one server's. `Esc` lets it go. Only a mouse or a
   pen drags; a finger scrolls, and the menu does the same. The order is kept in
   `registry.json`; a server's order is this computer's, kept in `servers.json`.
-  New factories come last. `POST /api/factories/move {id, before}` saves it.
+  New teams come last. `POST /api/factories/move {id, before}` saves it.
 - **Folded** (`sideFolded`), with its button or `` ` ``, the bar is a strip of
-  56 px: the logo, which unfolds it, *For you*, a square for each factory with
+  56 px: the logo, which unfolds it, *For you*, a square for each team with
   two letters that no other has (`teamLetters`), and under the open one's its
   members' rings, Board and Analytics. A green dot says the seat works, a warm
   one that something waits. The browser keeps the choice. In a window of
@@ -2147,7 +2152,7 @@ the first (`viewStart`).
 **For you** (`youPanel`) is a panel of 372 px that opens beside the bar and
 pushes the page aside; at 1180 px and less it lies over the page. *Close*,
 Escape or its line in the bar closes it. It holds the cards and the news of
-every factory, a server's too, each with its factory's name.
+every team, a server's too, each with its team's name.
 
 - **News.** The tasks that ended since the owner last looked, the newest first,
   four of them with "N more" for the rest, headed "Done since 9:00". A line is the
@@ -2156,8 +2161,8 @@ every factory, a server's too, each with its factory's name.
   the line in place: the sentence about the task's end that the phone gets too
   (else the task's summary), "You need to: …" when there is something to do,
   and *Open T-n*. With nothing new, "Last done" shows the newest four. The
-  newest twenty ended tasks of each factory come with the hub's overview.
-- **Last looked** is kept in the browser, once for all factories: the time the owner
+  newest twenty ended tasks of each team come with the hub's overview.
+- **Last looked** is kept in the browser, once for all teams: the time the owner
   last left the page for half an hour or more. A visible page counts as
   looked at; a hidden tab does not.
 - **The cards** that wait on the owner, not those the Lead holds, each with its question, what Yes does, what No does and the buttons;
@@ -2166,8 +2171,8 @@ every factory, a server's too, each with its factory's name.
   failed included. A click on the question opens the card on its task, for why,
   the details, the changed files and an answer in the owner's own words. With
   none it says "Nothing waits for you."
-- A card's details, and an opened line of news, are read from their own factory,
-  again at most every 5 seconds. A card whose factory cannot say more shows its
+- A card's details, and an opened line of news, are read from their own team,
+  again at most every 5 seconds. A card whose team cannot say more shows its
   question, which opens the task. *Read it first* and *Give a new key* open the
   task, and a server's card gets no links.
 
@@ -2219,10 +2224,10 @@ follows again. Where the page flows, a task's page read at its end follows too.
   the week starts over (the panel has it). A warning is never cut: the line
   wraps for it.
 
-The panel of all limits also says what all factories spent today, when there is
+The panel of all limits also says what all teams spent today, when there is
 more than one.
 
-**A factory's figures.** What a line of the bar says on pointing at it comes as
+**A team's figures.** What a line of the bar says on pointing at it comes as
 `card` in each team of `GET /api/hub` (`internal/factory/teamcard.go`): at most
 three tasks, those that wait on the owner first, how many more, how many are
 under way (counted as in the message bar) and done today, whether the team had a
@@ -2341,7 +2346,7 @@ bars is the chosen request: what came in with it, or everything it held.
 
 **Settings** is a window with a fixed size, at most 1120 by 820px. The list at
 the left has the member's pages (Agent, Prompt, Tools and skills), the team's
-(Members, How work runs, Schedules), the factory's (Definition,
+(Members, How work runs, Schedules), the team's (Definition,
 Tidy) and the app's (Notifications and hotkeys). The list and the title stay
 put; the page scrolls, and starts at the top. A field saves on its own. A page
 with one Save for all of it (Prompt) keeps that in a footer that is always in
@@ -2442,7 +2447,7 @@ team that does not end in a report has slop-check, a team of one too, with no
 line in the team's files. Its switch is `skill:slop-check`. An added skill of
 that name is loaded in its place.
 
-## 7. The repository's own factory (slice 1)
+## 7. The repository's own team (slice 1)
 
 - `factory/` in the repository: `factory.yaml` and four workers (lead,
   analyst, builder, reviewer), blueprint understand, build, review, with a
@@ -2466,7 +2471,7 @@ that name is loaded in its place.
   It registers tools that call `POST /api/agent/<tool>` with a bearer token
   passed in the member's environment (`RIGROLL_URL`, `RIGROLL_TOKEN`,
   `RIGROLL_FACTORY`, `RIGROLL_MEMBER`). Each member has its own token, an
-  HMAC of factory and member under a key made at server start, so one member
+  HMAC of team and member under a key made at server start, so one member
   cannot act as another. These routes skip the Origin check, require the
   token and still require the Host. The extension route works (finding .47),
   so there is no MCP fallback.
@@ -2660,9 +2665,9 @@ that name is loaded in its place.
   `~/.rig-roll/builder/sessions/`. Its tools: `read`, `grep`, `find`, `ls`
   and its own extension's `list_templates`, `inspect_project(dir)`,
   `set_folder`, `propose_factory`. Pi's `--tools` is an allowlist that covers
-  extension tools too, so all eight are named in it (finding .52). The new factory
+  extension tools too, so all eight are named in it (finding .52). The new team
   skill ships in the binary and loads with `--skill`. There is no link
-  skill and no `propose_link`: a link is made by dragging one factory's
+  skill and no `propose_link`: a link is made by dragging one team's
   line onto another's and holds the owner's own prompt, so links need no chat
   (T-65, T-72).
 - It cannot write files. Its tools call `POST /api/builder/tool/<tool>`
@@ -2670,7 +2675,7 @@ that name is loaded in its place.
   written to `~/.rig-roll/builder/proposals/` and checked with `ofs.Load`
   and the run checks; one that fails goes back to the builder as the tool's
   error, with every problem, and never reaches the card.
-- A proposed factory is a template by id, or a custom team: members (one
+- A proposed team is a template by id, or a custom team: members (one
   foreman) in the six prompt sections, and stages run in the order given,
   each optionally with a yes-or-no question for the owner after it.
 - Copies (T-180): a proposal, custom or from a template, may give members a
@@ -2680,15 +2685,15 @@ that name is loaded in its place.
   with highest 10; different jobs stay separate members. A number above 1
   switches Scaling on for the new team, and the card says whether it is on
   (T-285).
-  When the highest numbers and the Lead come to more than 6, Launch saves
+  When the highest numbers and the Lead come to more than 6, the start saves
   that sum as the new team's cap; a cap an earlier team saved in the folder
   stays, and the owner is told when that team's numbers differ from the card.
 - The project folder (T-179), for the dialog, the builder and `rig-roll new`:
-  a full path, `~` allowed. A missing one is made on Launch with every
+  a full path, `~` allowed. A missing one is made at the start with every
   missing folder above it, and nothing before. A folder rig-roll makes gets
   `git init` and an empty first commit, its own repository even inside
-  another, so a first task has its own worktree; without git the launch says
-  so. A folder that was there is left as it is. When the launch fails after
+  another, so a first task has its own worktree; without git the start says
+  so. A folder that was there is left as it is. When the start fails after
   that, the folders it made are removed again, as long as they hold nothing
   but what rig-roll put there.
 - A git address in place of the folder (T-208): `https://`, `ssh://` or
@@ -2704,20 +2709,24 @@ that name is loaded in its place.
   team or key. An empty repository and a tag given as the branch are
   refused. No submodules or LFS. The window's **Send merged work to** is
   empty, which is off (4.6).
-- New factory dialog: the chat from the mockup, with "Pick a template
-  or import a folder" keeping the plain form; the template cards on the hub open the
-  form directly. One **Project folder** line stands above both, empty at the
-  start, typed or picked with **Browse** (folders only, from the folder in
-  the line, else home, in Docker `/projects`). It says before Launch when the
+- New team window: at the left a search over the templates, a line each with
+  the rings of its members, and under it *Describe the team you need…* (the
+  builder's chat) and *Import a team folder…*; at the right what is chosen: who
+  is in it, in the order work goes, *Works on*, *Name* and one line on the
+  models. The search (`fuzzyRank`) looks at the name, the words people use
+  (`TPL_WORDS`), the sentence and the members; the arrows move the choice and
+  Enter goes on. *Add a member* has the same two panes. The line *Works on* is
+  the same in all three, empty at the
+start, typed or picked with **Browse** (folders only, from the folder in
+  the line, else home, in Docker `/projects`). It says before the start when the
   folder will be made. The builder is told what the line says and writes into
   it (`set_folder`, or a proposal); it never asks the owner to make a folder,
   and proposes one when none is named. The card has no folder of its own:
-  Launch takes the line. A switch above the line, **Project folder** or
-  **Git address**, swaps it for the address, branch and, for https or ssh,
+  The start takes the line. A link under the line, *Use a git address*, swaps it for the address, branch and, for https or ssh,
   token or deploy key fields, with the warning of 4.6 and the folder it will
   clone into. While it clones, the dialog shows that and cannot be closed.
   The builder is not told of an address. Its messages show `code` and simple marks as
-  formatted text. The card's name can be edited before Launch. It shows each
+  formatted text. The card's name can be edited before the start. It shows each
   member's copies ("1 to 10 copies"), a raised team cap, and, when the folder
   in the line is there without git, that more copies won't help until it is a
   git repository.
@@ -2754,9 +2763,9 @@ that name is loaded in its place.
   The members that read web pages get no edit, write or shell (the
   guard refuses them too), and pi-web-access keeps its downloads in the
   team's folder.
-- A research team is made only when web search is installed: New factory says
-  so before Launch, offers the install (`/api/offered/web/install`) and keeps
-  Launch off, and Create refuses.
+- A research team is made only when web search is installed: New team says
+  so before the start, offers the install (`/api/offered/web/install`) and keeps
+  *Start the team* off, and Create refuses.
 - A proposal may carry a schedule (the task's text and when). It is checked
   when proposed ("all the time" is refused, since a new team has no daily
   spend limit), shown on the card, and made right after the team, in the time
@@ -2787,13 +2796,13 @@ that name is loaded in its place.
   builder, models, templates, folders, projects folder (`GET /api/setup`
   gives it as `projects`) and git address, and the team is made there.
   Choosing another place clears the chat, folder, address, token and key.
-  Above Launch it names a missing or old Pi and a missing model sign-in, with
+  Above *Start the team* it names a missing or old Pi and a missing model sign-in, with
   the command to run on the server; signing in and installing Pi stay there.
   With no server the dialog has no Where.
 
 ### 8.3 Slice 4: links
 
-A link passes each finished task of one factory to the Lead of another,
+A link passes each finished task of one team to the Lead of another,
 with the owner's own words. A link of the second kind passes only what the
 Lead hands over (T-266, at the end of this section). Either is one-way: from
 the card where the owner starts to the card where he ends.
@@ -2801,9 +2810,9 @@ the card where the owner starts to the card where he ends.
 - `~/.rig-roll/links.json`: `{id, from, to, when, prompt, ask}`. `when` is
   "done" or "hand". A file from before T-72 with `why` and no `prompt` is read
   with the why as the prompt, and an empty `when` as "done".
-- **Making a link.** The owner drags a factory's line in the bar onto another's,
+- **Making a link.** The owner drags a team's line in the bar onto another's,
   or picks the other in *Link to…* in its ⋯ menu, by mouse or keyboard. The
-  work goes from the one dragged to the one it is dropped on. Two factories on
+  work goes from the one dragged to the one it is dropped on. Two teams on
   servers cannot be linked here, so neither is offered. A small box then opens
   beside the line with one question, "What should happen between these two?",
   one text box and Link / Cancel. No other field, except what the link passes on
@@ -2812,11 +2821,11 @@ the card where the owner starts to the card where he ends.
   Cancel or Escape makes no link. An empty prompt is
   refused with "Say what should happen between these two."; a prompt is at
   most 1000 characters; a second link between the same two in the same
-  direction is refused as "These two factories are already linked."
+  direction is refused as "These two teams are already linked."
 - **The prompt is the link.** It is kept with the link and read each time
   work is passed on, so a changed prompt goes with the next piece of work.
   The receiving Lead's task starts with a short fixed frame from rig-roll
-  (`handoverFrame` in `internal/hub/handover.go`): which factory and task
+  (`handoverFrame` in `internal/hub/handover.go`): which team and task
   finished, then "The owner linked these two teams with this instruction:
   <prompt>. Decide what, if anything, your team should do with this work.
   Do nothing if the instruction does not apply to it.", then "The report
@@ -2834,8 +2843,8 @@ the card where the owner starts to the card where he ends.
   (the default: it joins the line and its Lead takes it up) or Backlog (it
   is kept for later and starts nothing). It is picked in the box after the
   drop and changed on the link; the lane set when the work is passed on
-  counts. The sending task then says "Put in <factory>'s Backlog as T-n."
-- **A link's line.** A link stands as a line under both factories in the bar,
+  counts. The sending task then says "Put in <team>'s Backlog as T-n."
+- **A link's line.** A link stands as a line under both teams in the bar,
   "→ B" under A and "← A" under B, warm when it has trouble. A click opens a
   small popover beside it with the link's prompt in a text box (Save), Into:
   Waiting / Backlog, Ask me first / Automatic, and Remove. Escape or a click
@@ -2845,13 +2854,13 @@ the card where the owner starts to the card where he ends.
   /api/links/{id} {ask?, prompt?, into?}` (400 when none is given),
   `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt,
   into and when), ask, prompt, into and remove.
-- A handover carries the chain of factories it has passed through and is not
-  delivered to a factory already in that chain.
+- A handover carries the chain of teams it has passed through and is not
+  delivered to a team already in that chain.
 - As built (T-27): a link fires when a task's run ends as done (merged, no
   git, or no commits; a merge git refuses no longer ends the task, T-130), not when the owner said No to the
   merge or closed the task by hand, and not when it ended with nothing to do
   (below). The receiving task shows "From
-  <factory> <T-n>". A missing or broken receiving factory is said in the
+  <team> <T-n>". A missing or broken receiving team is said in the
   sending task and never blocks it.
 - **Nothing to do (T-189).** At the first turn of a task that came in over a
   link (the size turn, or the brief turn of a team with no size turn), and
@@ -2862,7 +2871,7 @@ the card where the owner starts to the card where he ends.
   a size or more words after that line, the task runs as normal. A task the
   owner wrote is not offered this and runs as normal if the Lead says it.
   The task says "Nothing to do: <reason>", the sending task says
-  "<factory> <T-n> had nothing to do: <reason>" (left out if that team is
+  "<team> <T-n> had nothing to do: <reason>" (left out if that team is
   not running), and the work goes no further along this team's own links.
 - **The report that goes along** is for the other team: rig-roll takes out
   its VERDICT lines and, where the task has criteria, the lines that judge
@@ -2920,7 +2929,7 @@ the card where the owner starts to the card where he ends.
     open cards included.
 - Settled in T-65 and kept: rig-roll writes the handover (decision .21). A
   removed link passes nothing: an "Ask me first" card still open when its
-  link is removed stays open, and Yes on it says "Not sent to <factory>: the
+  link is removed stays open, and Yes on it says "Not sent to <team>: the
   link was removed." Switching a link to Automatic leaves an open card
   waiting for its answer.
 - **Handed work (T-266).** A link with `when: hand` passes nothing by itself.
@@ -2947,7 +2956,7 @@ the card where the owner starts to the card where he ends.
     that was asked, starts from that branch. It ends where another task would
     ask to merge: what is left uncommitted is committed, and nothing is merged,
     no card raised and no link fired (`Ended: handed-back`).
-  - **A goal there** (a team with goals, such as a Swarm crew) is split, built,
+  - **A goal there** (a team with goals, 5.1) is split, built,
     checked and, with a review stage, reviewed as any goal (5.1), from the
     handed branch. Its plan card, and a card about pieces or its cap, go to
     this team's Lead (below); while one waits, the task here says "a card
@@ -2988,7 +2997,7 @@ the card where the owner starts to the card where he ends.
     or close it. A task their team goes on with clears the trouble.
   - Removing the link cancels what has not gone yet; what is there comes back.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
-  - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
+  - **A crew** (T-267, 4.2) comes with such a link: from the team to a new
     team on a clone of its folder, with *Ask me first* off.
   - **Cards of a team that was given work (T-311).** The team that gave the
     work (the parent) answers for the owner. A card that would wait on the
@@ -3045,7 +3054,7 @@ the card where the owner starts to the card where he ends.
 
 ### 8.4 Slice 5: schedules
 
-- `.rig-roll/schedules.json` per factory: `{id, text, kind, at | every |
+- `.rig-roll/schedules.json` per team: `{id, text, kind, at | every |
   pause | cron, zone, enabled, next, last, failed, restored}`. The id is `SC-n`
   (`S-n` is a work item). `kind` is daily, weekdays, every n hours, always
   ("all the time") or a cron line, which rig-roll reads itself
@@ -3102,7 +3111,7 @@ Each point names its decision.
 
 **Check and diff on the merge card (`.53` point 1).**
 - Settings > How work runs has a *check command* (empty means none). rig-roll's own
-  factory uses `go test ./... && go vet ./...`.
+  team uses `go test ./... && go vet ./...`.
 - rig-roll runs it itself, never a member, in a second worktree of its own
   (`.rig-roll/check`), checked out detached at the task's branch.
   The members' worktree may be on another task's branch by then.
@@ -3220,14 +3229,13 @@ Each point names its decision.
   Each look leaves one line in the task's chat.
 
 **Daily spend limit (`.53` point 2).**
-- Settings > Members, under Limits, has a limit in USD per day: 10 by default, 0 for none. A
-  new Swarm crew team starts at 150 (5.1).
+- Settings > Members, under Limits, has a limit in USD per day: 10 by default, 0 for none.
 - Spend is what Pi reports per session, counted on the day it was reported.
   It is already kept for the meter.
 - Before the engine sends a stage, or a member messages another member, it
   compares today's spend with the limit. At or over the limit:
   - the running task gets a card "Today's spend reached the limit".
-    Yes lets the factory spend one more limit's worth above what it has
+    Yes lets the team spend one more limit's worth above what it has
     spent today. No stops that task, and nothing else starts that
     day;
   - members finish the turn they are in; nothing new starts. Queued
@@ -3236,7 +3244,7 @@ Each point names its decision.
     the runs go on.
 - The owner's own messages to a member are not blocked: the owner is the
   one deciding to spend.
-- The panel of all limits shows today's spend over all factories.
+- The panel of all limits shows today's spend over all teams.
 
 **Tool limits per role (`.53` point 3a).**
 - A worker can carry `x-rig-roll: {tools: [...]}` in its `worker.md`. It
@@ -3260,7 +3268,7 @@ Each point names its decision.
   yet; running all of rig-roll in Docker is 8.5.
 
 **Notifications (`.53` point 4).**
-- When any factory waits on the owner, the tab title starts with the count:
+- When any team waits on the owner, the tab title starts with the count:
   `(2) rig-roll`.
 - Every card that waits on the owner also shows as a notice in the open page
   (T-309), whatever the browser allows and also when the card was there before
@@ -3276,8 +3284,8 @@ Each point names its decision.
 - While *For you* is open its cards have no notice; when it is closed they have
   them again.
 - The browser's desktop notification is asked for on the owner's first click
-  in the page. A new waiting card then gives a notification naming the factory
-  and the card. Clicking it opens that factory.
+  in the page. A new waiting card then gives a notification naming the team
+  and the card. Clicking it opens that team.
 - Settings > Notifications and hotkeys says what the browser allows: on,
   blocked, or not asked or not answered yet, with "Ask again". While they are
   on, a button sends a test notification.
@@ -3290,12 +3298,12 @@ after Starter team: a Lead and one Worker that runs as one to two copies
 and one stage worked by the Worker, who checks its own diff. The Lead splits
 big work, as every Lead does that can run several tasks (4.5), and with no Reviewer judges
 each from the diff and the check; its shell runs commands, it has no tool
-that edits files. In the New factory chat "a lead and N workers" is this
+that edits files. In the New team chat "a lead and N workers" is this
 template with highest N (N = 1: lowest 1 too).
 
 **Scaling starts off (T-285).** A new team starts with Scaling off and one
 copy of each member; a template says otherwise with `x-rig-roll.scaling:
-true`, as Swarm crew (1 to 10 Workers) and Lead and workers (1 to 2) do.
+true`, as Lead and workers (1 to 2) does.
 The team's own settings hold the switch from then on: an update from the
 template or a move to another computer keeps it, and a team that exists
 has it on unless someone switched it off. The owner switches it in
@@ -3344,7 +3352,7 @@ finish their stage first.
      the review stage rig-roll follows the Reviewer's verdict itself;
      `x-rig-roll.leadRoutes: ask` gives that choice to the Lead. A definition
      update leaves `factory.yaml` alone, so a team keeps its own values.
-   - When a task starts, and the factory has more than one stage
+   - When a task starts, and the team has more than one stage
      and a member with the role `implement`, the Lead is asked whether the
      request is small. Its answer ends with `SIZE: small` or
      `SIZE: normal`.
@@ -3385,7 +3393,7 @@ finish their stage first.
    - In order: the flags of this start (`--strong-model`, `--review-model`,
      `--model`), the folder's own `model` when Pi offers it, the maker's line,
      then what counted before. With none of the four makers it goes as
-     before. The maker is the one chosen in the New factory window, else that
+     before. The maker is the one chosen in the New team window, else that
      of the newest team's Lead, else the first of the four.
    - A seat keeps the line, not the version ("Latest Opus (now 5.6)"). A
      session keeps the version it took; a fresh session of a role's chat, or
@@ -3562,12 +3570,12 @@ setting each, under "The Lead may do without asking" on Settings > How work runs
 checkout (the one with `hub_rebuild`), and not an agent alone, has
 `team_new`. Action `team` makes a team from a template on a folder, on a git
 address that needs no key, or, with neither, on a new folder under the
-projects folder. Action `crew` does what "Make a crew" does for this team. In
+projects folder. Action `crew` makes a crew (4.2) for this team. In
 a turn the owner's own message started it is done at once; any other turn,
 an answer to a card included, raises an approve card (setting `hub.teams`),
 which keeps only the tool's fields. Words he types on the card that asks
 whether the members may go on talking count as his message. The tool takes no key or token: for an
-address that needs one the answer names the New factory window. Every other
+address that needs one the answer names the New team window. Every other
 caller is refused, and these rows do not show in its settings or `team_read`.
 
 **A Lead sets up its crew (T-308).** The Lead of the team a crew was made for
@@ -4190,7 +4198,7 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   that, it refuses and asks for a time. At the end work goes on by itself and
   the owner is told in one line, on the page and the phone.
 - **Shown** as a chip, *Paused until Jan 2*, in the header of the team and of All
-  factories (`noteChip`); a click opens a panel with since when, by whom, why and
+  teams (`noteChip`); a click opens a panel with since when, by whom, why and
   *Resume*. A team on hold has the same chip, whose panel holds the command to
   type. Also `/status` and the phone's notice, in words.
 

@@ -22,7 +22,7 @@ import (
 func Folder(p string) (dir string, isNew bool, err error) {
 	p = strings.TrimSpace(p)
 	if p == "" {
-		return "", false, errors.New("Name the project folder the factory works in.")
+		return "", false, errors.New("Name the project folder the team works in.")
 	}
 	if p, err = platform.ExpandHome(p); err != nil {
 		return "", false, err

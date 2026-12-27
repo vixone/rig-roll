@@ -197,7 +197,7 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 	e := startTeams(t)
 	e.ownerTurn()
 	before := e.state()
-	const window = "New factory window"
+	const window = "New team window"
 	refused := func(body map[string]any, want ...string) {
 		t.Helper()
 		body["reason"] = "you asked"
@@ -225,7 +225,7 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 		{map[string]any{"action": "team", "name": "Shut", "git": e.httpsAt + "/o/app.git"}, []string{"No access to", window}},
 		{map[string]any{"action": "team", "name": "Pass", "git": "https://me:pa55@host/o/app.git"}, []string{window}},
 		{map[string]any{"action": "team", "name": "Gone", "git": "git@host:o/none.git"}, []string{"There is no repository", window}},
-		{map[string]any{"action": "team"}, []string{"Give the factory a name."}},
+		{map[string]any{"action": "team"}, []string{"Give the team a name."}},
 	} {
 		refused(c.body, c.want...)
 	}
@@ -240,7 +240,7 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 func TestNoCardKeepsAPassword(t *testing.T) {
 	e := startTeams(t)
 	code, out := e.tool(e.self, "lead", "team_new", map[string]any{"action": "team", "name": "Pass", "git": "https://me:pa55@host/o/app.git", "reason": "x"})
-	if code != http.StatusConflict || !strings.Contains(out, "New factory window") || e.cards() != 0 {
+	if code != http.StatusConflict || !strings.Contains(out, "New team window") || e.cards() != 0 {
 		t.Fatalf("%d %s, %d cards", code, out, e.cards())
 	}
 }

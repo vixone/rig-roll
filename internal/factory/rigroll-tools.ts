@@ -741,8 +741,8 @@ export default function (pi: any) {
 	group(
 		"team_seat",
 		"Change a seat",
-		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: its model and other settings. order: the order of the tabs. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context. scale: fix its copies, or give them back. bounds: its lowest and highest. send_now: give a waiting message to a copy now. add_stage: a new stage. remove_stage: take a stage out, only when the owner asks; what led to it goes where it went. It is refused while a task stands at the stage, for the only stage, and where a stage chooses by condition. put_back: bring a removed seat back as it was, only when the owner asks; it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
-		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "remove_stage", "put_back"],
+		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: its model and other settings. order: the order of the tabs. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context. scale: fix its copies, or give them back. bounds: its lowest and highest. send_now: give a waiting message to a copy now. add_member: a new member with a stage of its own, only when the owner asks: member (its name), after (the stage it comes after; leave out to put it before the first), and template (a ready-made one such as tester, security-reviewer, docs-writer or researcher; a wrong name answers with the list) or prompt (what it does, for one of your own). add_stage: a new stage. remove_stage: take a stage out, only when the owner asks; what led to it goes where it went. It is refused while a task stands at the stage, for the only stage, and where a stage chooses by condition. put_back: bring a removed seat back as it was, only when the owner asks; it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
+		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_member", "add_stage", "remove_stage", "put_back"],
 		{
 			team: opt("A crew made for your team (name or id): do it to the crew's seats instead, its Lead's included, and only set (model, thinking, toolsOff, sections), scale, bounds and remove_stage; leave out for your own team"),
 			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder, as team_read lists it under removed"),
@@ -762,9 +762,11 @@ export default function (pi: any) {
 			wait: opt("send_now: the waiting message, e.g. W-2"),
 			copy: opt("send_now: the copy, e.g. builder-1"),
 			stage: opt("add_stage: the new stage's name; remove_stage: the stage to remove"),
-			after: opt("add_stage: the stage it comes after"),
+			after: opt("add_stage, add_member: the stage it comes after"),
+			template: opt("add_member: a ready-made member, e.g. tester"),
+			changes: bool("add_member without template: it may change files"),
 			worker: opt("add_stage: the member who works it"),
-			prompt: opt("add_stage: what the stage does"),
+			prompt: opt("add_stage: what the stage does; add_member: what the member does"),
 		},
 	);
 
@@ -1024,7 +1026,7 @@ export default function (pi: any) {
 			name: "team_new",
 			label: "New team",
 			description:
-				"Lead only. Make a new team (action team) or a crew for this team (action crew), only when the owner asks for one. A team takes a name, a template and one of: folder (a full path, or one that starts with ~), git (an https or ssh address that needs no key, with branch if not its default one), or neither, for a new folder under rig-roll's projects folder. A crew takes a name, a template and, if you like, prompt (what this team hands it): it works on its own clone of this team's project and is linked to this team. Templates: starter (a Lead, Analyst, Builder and Reviewer; taken when you name none), workers, swarm, debug, solo, research (finds things out; needs no code; never a crew), rig-roll. Never ask for or take a key, token or password in the chat: the owner makes a team that needs one in the New factory window. In a turn the owner's own message started it is done at once; in any other turn it goes to him on an approve card. When his message asks, make it in that same turn. Then tell him its name, its folder and its address on the page, as the answer gives them.",
+				"Lead only. Make a new team (action team) or a crew for this team (action crew), only when the owner asks for one. A team takes a name, a template and one of: folder (a full path, or one that starts with ~), git (an https or ssh address that needs no key, with branch if not its default one), or neither, for a new folder under rig-roll's projects folder. A crew takes a name, a template and, if you like, prompt (what this team hands it): it works on its own clone of this team's project and is linked to this team. Templates: starter (a Lead, Analyst, Builder and Reviewer; taken when you name none), workers (a Lead and Workers side by side), debug, solo, research (finds things out; needs no code; never a crew), rig-roll. Never ask for or take a key, token or password in the chat: the owner makes a team that needs one in the New team window. In a turn the owner's own message started it is done at once; in any other turn it goes to him on an approve card. When his message asks, make it in that same turn. Then tell him its name, its folder and its address on the page, as the answer gives them.",
 			promptSnippet: "Make a new team, or a crew for this one",
 			parameters: {
 				type: "object",

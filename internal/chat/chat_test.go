@@ -435,7 +435,7 @@ func TestNoticesAndTheLeadsAnswer(t *testing.T) {
 
 	// A team that cannot take it.
 	n := len(r.tg.Sent())
-	r.hub.err = fmt.Errorf("the factory is stopping")
+	r.hub.err = fmt.Errorf("the team is stopping")
 	r.tg.Say(standin.From{Text: "d"})
 	if got := r.sent(n + 1)[n]; !strings.Contains(got, "could not take your message") {
 		t.Fatalf("sent: %q", got)

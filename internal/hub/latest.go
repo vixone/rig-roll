@@ -148,10 +148,6 @@ type Preview struct {
 	// Web is web search's row for a research team, which cannot be made
 	// until it is installed.
 	Web *factory.OfferedRow `json:"web,omitempty"`
-	// Limit is the daily limit the template gives the team, when that is not
-	// the usual one, and LimitWhy the reason.
-	Limit    float64 `json:"limit,omitempty"`
-	LimitWhy string  `json:"limitWhy,omitempty"`
 	// Auto says the team starts on auto mode.
 	Auto bool `json:"auto,omitempty"`
 }
@@ -180,8 +176,6 @@ func (h *Hub) Preview(req CreateRequest) (*Preview, error) {
 	}
 	opt := factory.Options{DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, FlagTiers: h.opt.FlagTiers}
 	out.Seats = opt.PreviewSeats(def, roles(def), project, out.Provider, list)
-	limit := dailyLimits[h.ownTemplate(req, project)]
-	out.Limit, out.LimitWhy = limit.USD, limit.why
 	if factory.ResearchNeedsWeb(def) {
 		row := factory.OfferedExtra(h.offered, "web")
 		out.Web = &row
@@ -200,7 +194,7 @@ func (h *Hub) needsWeb(req CreateRequest, project string) error {
 		return nil // create says what is wrong with the definition
 	}
 	if factory.ResearchNeedsWeb(def) && !h.WebReady() {
-		return errors.New("This team searches the web, and web search is not installed on this computer, so no team was made. Install it with Install web search on New factory, then make the team.")
+		return errors.New("This team searches the web, and web search is not installed on this computer, so no team was made. Install it with Install web search on New team, then make the team.")
 	}
 	return nil
 }

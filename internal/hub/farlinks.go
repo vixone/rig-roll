@@ -346,7 +346,7 @@ func (h *Hub) addFarLink(l Link) (Link, error) {
 		known := h.knownLocked(ref)
 		h.mu.Unlock()
 		if !known {
-			return Link{}, errors.New("Pick two factories that exist.")
+			return Link{}, errors.New("Pick two teams that exist.")
 		}
 		a, err := h.farOp(h.ctx, ref, "next", FarRequest{Sub: me, Join: true})
 		if err != nil {

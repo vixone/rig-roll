@@ -504,7 +504,7 @@ func TestAnUndonePutBackSendsLateEventsToTheRetiredFolder(t *testing.T) {
 	removeSeat(t, f, "helper")
 	yaml := filepath.Join(DefDir(dir), "factory.yaml")
 	good := read(t, yaml)
-	if err := os.WriteFile(yaml, []byte("not a factory"), 0o644); err != nil {
+	if err := os.WriteFile(yaml, []byte("not a team"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.PutBackSeat("helper", "it is needed"); err == nil {

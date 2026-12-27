@@ -82,7 +82,7 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string, noMerg
 	name := h.nameOf(link.To, link.To)
 	switch {
 	case link.ID == "" && len(teams) == 0:
-		return "", errors.New("This team has no link that hands work over. The owner makes one with team_links or on the Factories page.")
+		return "", errors.New("This team has no link that hands work over. The owner makes one with team_links or on the page, with Link to… in the team's menu.")
 	case link.ID == "" && team == "":
 		return "", fmt.Errorf("Say which team. This team can hand work to: %s.", strings.Join(teams, ", "))
 	case link.ID == "":

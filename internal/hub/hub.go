@@ -47,6 +47,9 @@ type Entry struct {
 	CrewAuto bool `json:"crewAuto,omitempty"`
 }
 
+// DefaultTemplate is the template of a team that names none.
+const DefaultTemplate = "starter"
+
 // Template is a spec folder a factory can be made from.
 type Template struct {
 	ID    string   `json:"id"`
@@ -55,11 +58,7 @@ type Template struct {
 	Roles []string `json:"roles"`
 	// Report marks a research team, which takes no handed work.
 	Report bool `json:"report,omitempty"`
-	// Limit is the daily limit its team starts with when that is not the
-	// usual one, and LimitWhy the reason (templatelimit.go).
-	Limit    float64 `json:"limit,omitempty"`
-	LimitWhy string  `json:"limitWhy,omitempty"`
-	dir      string
+	dir    string
 }
 
 // Options are what the hub is started with.
@@ -251,7 +250,6 @@ func (h *Hub) loadTemplates() error {
 		blurb, _ := def.Raw["description"].(string)
 		t := Template{ID: id, Name: def.Name, Blurb: strings.TrimSpace(blurb), dir: dir}
 		t.Roles, t.Report = roles(def), def.Report
-		t.Limit, t.LimitWhy = dailyLimits[id].USD, dailyLimits[id].why
 		h.templates = append(h.templates, t)
 	}
 	return nil
@@ -408,7 +406,7 @@ func (h *Hub) Overview() Overview {
 		f := fs[e.ID]
 		if f == nil {
 			o.Factories = append(o.Factories, factory.Summary{ID: e.ID, Name: e.Name, Project: e.Project, Status: "idle", Pill: "Cannot start",
-				Activity: "This factory could not be opened: " + broken[e.ID], Error: broken[e.ID], Waiting: []factory.Waiting{}})
+				Activity: "This team could not be opened: " + broken[e.ID], Error: broken[e.ID], Waiting: []factory.Waiting{}})
 			continue
 		}
 		s := f.Summary()
@@ -426,7 +424,7 @@ func (h *Hub) Overview() Overview {
 
 // Slug turns a name into a factory id.
 func Slug(name string) string {
-	return cmp.Or(worktree.Slug(name), "factory")
+	return cmp.Or(worktree.Slug(name), "team")
 }
 
 // CreateRequest says how to make a factory.
@@ -445,10 +443,10 @@ type CreateRequest struct {
 	// FitCap raises the new team's cap to what its members' highest numbers
 	// need, as the builder's card says. The page's form cannot set it.
 	FitCap bool `json:"-"`
-	// Builtin is the built-in template SpecDir was written from, as the
-	// builder's card says; no request from outside can set it.
-	Builtin string `json:"-"`
-	crewOf  string // the team a crew is made for (crew.go)
+	// Copy makes the team on its own clone of Project, which another team
+	// works in already.
+	Copy   bool   `json:"copy,omitempty"`
+	crewOf string // the team a crew is made for (crew.go)
 }
 
 // HooksError stops an import of a folder with hooks. The same request with
@@ -484,6 +482,9 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 	if req.GitSource != (GitSource{}) {
 		return nil, errors.New("A branch, a token, a deploy key or sending merged work goes with a git address.")
 	}
+	if req.Copy {
+		return h.createCopy(req)
+	}
 	h.cmu.Lock()
 	defer h.cmu.Unlock()
 	return h.create(req, false)
@@ -495,7 +496,7 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		return nil, errors.New("Give the factory a name.")
+		return nil, errors.New("Give the team a name.")
 	}
 	project, isNew, err := h.Folder(req.Project)
 	if err != nil {
@@ -517,8 +518,6 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	if err := h.needsWeb(req, project); err != nil {
 		return nil, err // before anything is written
 	}
-	// Read before the template is written into the project.
-	limit, big := dailyLimits[h.ownTemplate(req, project)]
 	out := &Created{Project: project}
 	def := factory.DefDir(project)
 	if _, err := os.Stat(filepath.Join(def, "factory.yaml")); err == nil {
@@ -609,19 +608,12 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	f, err := h.open(e, maker)
 	if err != nil {
 		if isNew {
-			return nil, fmt.Errorf("The factory cannot start, so it was not made: %w", err)
+			return nil, fmt.Errorf("The team cannot start, so it was not made: %w", err)
 		}
 		h.notify()
-		return out, fmt.Errorf("The factory was registered, but it cannot start: %w", err)
+		return out, fmt.Errorf("The team was registered, but it cannot start: %w", err)
 	}
-	if big {
-		if err := f.PatchConfig(factory.ConfigPatch{SpendLimit: &limit.USD}); err != nil {
-			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit could not be set to %s: %v. Set it in Settings, Members, under Limits.", limit.usd(), err))
-		} else {
-			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit is %s. %s Change it in Settings, Members, under Limits.", limit.usd(), limit.why))
-		}
-	}
-	if req.FitCap || big {
+	if req.FitCap {
 		if note := fitCap(f); note != "" {
 			out.Notes = append(out.Notes, note)
 		}
@@ -661,7 +653,7 @@ func importTo(src, dst string, withoutHooks bool) (*ofs.ImportReport, error) {
 		return nil, stop
 	}
 	if err != nil {
-		return nil, fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
+		return nil, fmt.Errorf("The team's definition could not be made from %s: %w", src, err)
 	}
 	return rep, nil
 }
@@ -674,7 +666,7 @@ func checkImport(src string, withoutHooks bool) error {
 		return err
 	}
 	if unread != nil {
-		return fmt.Errorf("The factory's definition could not be made from %s: %w", src, unread)
+		return fmt.Errorf("The team's definition could not be made from %s: %w", src, unread)
 	}
 	return factory.CheckRunnable(d)
 }
@@ -700,12 +692,12 @@ func tryImport(src string, withoutHooks bool) (d *ofs.Factory, unread, err error
 func (h *Hub) freeLocked(project string) error {
 	for _, e := range h.reg {
 		if worktree.SamePath(e.Project, project) {
-			return fmt.Errorf("The factory %q already works in %s. One folder has one factory.", e.Name, project)
+			return fmt.Errorf("The team %q already works in %s. One folder has one team.", e.Name, project)
 		}
 	}
 	for p := range h.removing {
 		if worktree.SamePath(p, project) || worktree.Inside(factory.StateDir(p), project) {
-			return fmt.Errorf("The factory in %s is still being removed. Try again in a moment.", p)
+			return fmt.Errorf("The team in %s is still being removed. Try again in a moment.", p)
 		}
 	}
 	return nil

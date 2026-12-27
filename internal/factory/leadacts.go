@@ -281,7 +281,7 @@ func (f *Factory) StopBy(name, who string) error {
 func (f *Factory) FreshStartBy(name, why string) error {
 	m := f.ChatMember(name)
 	if m == nil {
-		return fmt.Errorf("This factory has no member called %q.", name)
+		return fmt.Errorf("This team has no member called %q.", name)
 	}
 	go func() {
 		if err := m.request(Want{Kind: "fresh", Why: "the Lead asked for it: " + strings.TrimRight(why, "."), Lead: true}); err != nil {
@@ -295,7 +295,7 @@ func (f *Factory) FreshStartBy(name, why string) error {
 func (f *Factory) CompactBy(name, instructions string) error {
 	m := f.ChatMember(name)
 	if m == nil {
-		return fmt.Errorf("This factory has no member called %q.", name)
+		return fmt.Errorf("This team has no member called %q.", name)
 	}
 	return m.request(Want{Kind: "compact", Instructions: instructions, Lead: true})
 }

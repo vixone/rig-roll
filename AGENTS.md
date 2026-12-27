@@ -1,6 +1,6 @@
 # rig-roll
 
-A local hub for software factories: standing teams of Pi agents, each working
+A local hub for AI teams: standing teams of Pi agents, each working
 on one project folder, watched and steered from one browser page. Go, one
 binary, no build step for the page.
 
@@ -21,8 +21,8 @@ hand-over under "For the decisions log:".
   goes in its task's plan. A slice is built only after the owner has approved
   its design.
 - `internal/ofs/`: reader and writer for the Open Factory Spec.
-- `templates/`: the templates Starter team, Lead and workers, Swarm crew, Debug
-  and fix, Solo and Research; `factory/`: the team that works on this
+- `templates/`: the templates Starter team, Lead and workers, Debug and
+  fix, Solo and Research; `internal/members/`: the ready-made members; `factory/`: the team that works on this
   repository, also offered as a template.
 - `internal/`: the packages of section 4.4 of the design; `main.go` is the
   command line.

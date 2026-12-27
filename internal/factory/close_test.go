@@ -28,7 +28,7 @@ func TestNothingIsWrittenAfterClose(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 		if _, err := os.Stat(filepath.Join(dir, ".rig-roll")); err == nil {
-			t.Fatalf("round %d: the factory wrote after Close", i)
+			t.Fatalf("round %d: the team wrote after Close", i)
 		}
 	}
 }

@@ -28,11 +28,18 @@ func (f *Factory) stageNaming(worker string) string {
 // f.mu held.
 func (f *Factory) removable(r *role) error {
 	label := f.memberName(r.Name)
+	if st := f.stageNaming(r.Name); st != "" && r.Name != f.def.Foreman {
+		return fmt.Errorf("%s is the only seat for the %s stage. Give that stage to another seat first, or remove the stage.", label, st)
+	}
+	return f.idleSeat(r)
+}
+
+// idleSeat says why a seat cannot go now whatever the blueprint says: it is
+// the Lead, or something of it is under way. Call with f.mu held.
+func (f *Factory) idleSeat(r *role) error {
+	label := f.memberName(r.Name)
 	if r.Name == f.def.Foreman {
 		return fmt.Errorf("%s leads the team and cannot be removed.", label)
-	}
-	if st := f.stageNaming(r.Name); st != "" {
-		return fmt.Errorf("%s is the only seat for the %s stage. Give that stage to another seat first, or remove the stage.", label, st)
 	}
 	for _, m := range r.copies {
 		if !f.copyBusy(m) {

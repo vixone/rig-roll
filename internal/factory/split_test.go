@@ -83,7 +83,7 @@ func TestEveryLeadThatCanRunSeveralTasksSplitsWork(t *testing.T) {
 
 func TestASwarmLeadSplitsOnlyWithGoalSplit(t *testing.T) {
 	pitest.Use(t)
-	f := open(t, fromTemplate(t, "../../templates/swarm"))
+	f := open(t, fromTemplate(t, "../hub/testdata/swarm"))
 	got := splitText(t, f, "lead")
 	checkRules(t, "swarm", got)
 	if !strings.Contains(got, "goal_split") || !strings.Contains(got, "Never file a goal's parts with task_create.") || strings.Count(got, "task_create") != 1 {
@@ -107,7 +107,7 @@ func TestALeadThatRunsOneTaskAtATimeIsNotToldToSplit(t *testing.T) {
 		"no git":           {noGit, 0},
 		"one builder":      {project(t, linear, "analyst:spec", "builder:implement"), 0},
 		"limit of one":     {fromTemplate(t, "../../templates/starter"), 1},
-		"swarm, limit one": {fromTemplate(t, "../../templates/swarm"), 1},
+		"swarm, limit one": {fromTemplate(t, "../hub/testdata/swarm"), 1},
 	} {
 		f := open(t, c.dir)
 		if c.at > 0 {
@@ -126,7 +126,7 @@ func TestALeadThatRunsOneTaskAtATimeIsNotToldToSplit(t *testing.T) {
 // Lead splits, it leaves a task of several parts to the Lead.
 func TestTheSecondSessionIsNotToldToSplit(t *testing.T) {
 	pitest.Use(t)
-	for team, passes := range map[string]bool{"starter": true, "workers": true, "swarm": false, "solo": false} {
+	for team, passes := range map[string]bool{"starter": true, "workers": true, "solo": false} {
 		f := open(t, fromTemplate(t, "../../templates/"+team))
 		f.mu.Lock()
 		p := f.composePrompt(f.aside, f.work)

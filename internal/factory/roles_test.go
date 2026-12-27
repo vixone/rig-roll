@@ -451,7 +451,7 @@ func TestACopysPromptNamesItAndTheRolesWithTheirBounds(t *testing.T) {
 	waitFor(t, "the prompt", func() bool { _, err := os.Stat(prompt); return err == nil })
 	b, _ := os.ReadFile(prompt)
 	for _, want := range []string{
-		"You are Builder-2, a copy of Builder, in the factory",
+		"You are Builder-2, a copy of Builder, in the team",
 		"- Builder (you): worker builder, implement, lowest 2, highest 3\n",
 		"- Reviewer: worker reviewer, review, lowest 1, highest 1\n",
 		"a message to one copy by its name (builder-2) reaches only that copy",
