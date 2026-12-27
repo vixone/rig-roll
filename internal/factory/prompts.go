@@ -129,6 +129,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if f.opt.TeamTools && m.Name == f.def.Foreman {
 		b.WriteString("\n## Working with the team\n\n")
 		b.WriteString("- Titles: " + titleConvention + " rig-roll asks you for a TITLE: line at each task's size turn and refuses a title that breaks this rule.\n")
+		b.WriteString(waitRule)        // calls.go
 		b.WriteString(f.scalingLine()) // switch.go
 		b.WriteString(f.goalSection())
 		if f.rebuilds(m) {
@@ -324,7 +325,7 @@ func (f *Factory) reportPrompt(it *Item) string {
 	if keptOnly(it) {
 		fmt.Fprintf(&b, "The changes are on the branch %s. This task is not for merging: there is no merge card, nothing is merged and rig-roll runs no check at the end. Say in your report what there is to read, and that it stays on that branch.\n\n", it.Branch)
 	} else if f.git {
-		fmt.Fprintf(&b, "The changes are on the branch %s. rig-roll asks the owner whether to merge it, on a merge card; the merge is theirs.\n\n", it.Branch)
+		fmt.Fprintf(&b, "The changes are on the branch %s. rig-roll asks the owner whether to merge it, on a merge card; the merge is theirs. %s\n\n", it.Branch, recordedCheck)
 	}
 	if shots := f.shotsLine(it); shots != "" {
 		b.WriteString(shots + "List these paths in your report so the owner can open them, and open them yourself with read before you call a page change done.\n\n")

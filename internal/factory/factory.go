@@ -201,7 +201,8 @@ type State struct {
 	// Damaged are the files in items/damaged/ the owner was told of on a
 	// card (damaged.go).
 	Damaged []string `json:"damaged,omitempty"`
-	// FlakyTold are the tests the Lead was told fail by luck (flaky.go).
+	// FlakyTold are the tests the Lead was told fail by luck (flaky.go) or
+	// are too slow (slow.go).
 	FlakyTold map[string]bool `json:"flakyTold,omitempty"`
 	// Send is "Send merged work to" while it is on (send.go).
 	Send *send `json:"send,omitempty"`
@@ -704,10 +705,11 @@ func (f *Factory) startWork() {
 	f.startMail()
 	f.mu.Unlock()
 	f.lookRoom()
-	f.engine.Add(7)
+	f.engine.Add(8)
 	go f.sendLoop()
 	go f.loop()
 	go f.leadLoop()
+	go f.callLoop()
 	go f.asideLoop()
 	go f.lookLoop()
 	go f.scaleLoop()

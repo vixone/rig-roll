@@ -29,7 +29,12 @@ var seedTasks = []string{
 	"Add a search box to the model list",
 	"Show why a role does not grow on Scaling",
 	"Write the README section about the test hub",
+	LongTask,
 }
+
+// LongTask is one word too long for a narrow column, as real tasks have, and
+// as long as rig-roll keeps a title.
+const LongTask = "TestWhenAMemberMovesMidTurnTheMailboxMustMatchWhatItWasTold"
 
 // laneSeed is a task a new test hub takes to a lane past the plan approval.
 // The fake Pi's script works it: each of its rules names the task's title
@@ -74,9 +79,9 @@ type fakeFile struct {
 	Text string `json:"text"`
 }
 
-// fakeScript is the fake Pi's script: the rules of the lane seeds, then one
+// Script is the fake Pi's script: the rules of the lane seeds, then one
 // line for everything else.
-func fakeScript() []byte {
+func Script() []byte {
 	var rules []fakeRule
 	for _, s := range laneSeeds {
 		// Every prompt on a task starts with "# T-n: <title>" and an empty line.
@@ -109,9 +114,9 @@ func fakeScript() []byte {
 	return b
 }
 
-// writeNotes puts the seed notes into a new project's .rig-roll folder,
+// WriteNotes puts the seed notes into a new project's .rig-roll folder,
 // before the hub opens it.
-func writeNotes(project string) error {
+func WriteNotes(project string) error {
 	dir := filepath.Join(project, ".rig-roll", "notes")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -169,10 +174,11 @@ func writeLog(project string) error {
 type seedAPI struct {
 	http.Client
 	url, team string
+	tasks     []string // the tasks without a lane seed
 }
 
 func seedAPIAt(url string) (*seedAPI, error) {
-	a := &seedAPI{Client: http.Client{Timeout: 5 * time.Second}, url: url}
+	a := &seedAPI{Client: http.Client{Timeout: 5 * time.Second}, url: url, tasks: seedTasks}
 	var hub struct {
 		Factories []struct{ ID string } `json:"factories"`
 	}
@@ -219,6 +225,27 @@ func (a *seedAPI) say(text string) (string, error) {
 	return out.Item, nil
 }
 
+// Seed gives the new team of the hub at url its seed tasks and waits until
+// each is in its lane. A test that serves the team itself uses it with
+// Script and WriteNotes; it names the few tasks without a lane seed it needs,
+// as each one costs time.
+func Seed(url string, tasks ...string) error {
+	a, err := seedAPIAt(url)
+	if err == nil && len(tasks) > 0 {
+		a.tasks = tasks
+	}
+	if err == nil {
+		err = a.switchScaling()
+	}
+	if err == nil {
+		err = a.giveTasks()
+	}
+	if err == nil {
+		err = a.giveLanes()
+	}
+	return err
+}
+
 // switchScaling switches Scaling on: the seed tasks run side by side, and a
 // new Starter team starts with it off.
 func (a *seedAPI) switchScaling() error {
@@ -228,7 +255,7 @@ func (a *seedAPI) switchScaling() error {
 // giveTasks gives the test hub its seed tasks over the page's API, as the
 // owner would by writing to the Lead.
 func (a *seedAPI) giveTasks() error {
-	for _, t := range seedTasks {
+	for _, t := range a.tasks {
 		if _, err := a.say(t); err != nil {
 			return err
 		}
@@ -331,7 +358,7 @@ func (a *seedAPI) giveLanes() error {
 		return err
 	}
 	all := slices.Clone(laneSeeds)
-	for _, t := range seedTasks {
+	for _, t := range a.tasks {
 		all = append(all, laneSeed{title: t, lane: "owner"})
 	}
 	return a.wait(until, all...)

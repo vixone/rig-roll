@@ -82,7 +82,7 @@ func (f *Factory) asideNext(last string) *leadTurn {
 		return nil
 	}
 	for _, t := range f.leadOrder() {
-		if t.Kind != "size" && t.Kind != "brief" || t.Running || t.Main || f.leadWait[t.ID] == nil {
+		if t.Kind != "size" && t.Kind != "brief" || t.Running || t.Main || f.leadWait[t.ID] == nil || t.Call != nil {
 			continue
 		}
 		if at, _ := time.Parse(time.RFC3339, t.At); !t.Follow && t.Task != last && time.Since(at) < asideAfter {

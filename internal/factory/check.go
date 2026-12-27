@@ -43,8 +43,11 @@ type CheckResult struct {
 	// Note says that the first run failed and the second passed
 	// (flaky.go); Own are the tests among the failed that the work itself
 	// adds or changes, which make the check count as failed all the same.
-	Note string   `json:"note,omitempty"`
-	Own  []string `json:"own,omitempty"`
+	// Slow are those of Own that were only over the time limit, with their
+	// seconds (slow.go).
+	Note string             `json:"note,omitempty"`
+	Own  []string           `json:"own,omitempty"`
+	Slow map[string]float64 `json:"slow,omitempty"`
 	// Stands is the later head such a failed result holds at too, one
 	// rig-roll made by merging the base in (flaky.go).
 	Stands string `json:"stands,omitempty"`
@@ -129,7 +132,7 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 	// gone. When that cannot be done, the first result stands.
 	if !stopped() && run.exited && worktree.CheckOut(f.Project, dir, commit) == nil {
 		failed := run
-		first, run = &failed, runCommand(ctx, dir, command)
+		first, run = &failed, runAgain(ctx, dir, command)
 	}
 	if stopped() {
 		return nil // stopped: it runs again
@@ -137,7 +140,7 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 	r.Seconds = time.Since(start).Round(100 * time.Millisecond).Seconds()
 	r.OK, r.Code, r.Error, r.Output = run.ok, run.code, run.err, run.out
 	if first != nil && run.ok {
-		f.secondPassed(r, conv, convs, *first)
+		f.secondPassed(r, conv, convs, *first, run.slow)
 	}
 	status := "passed"
 	if !r.OK {

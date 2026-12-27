@@ -709,6 +709,20 @@ func parseFront(b []byte) (front, error) {
 	return f, nil
 }
 
+// About is the description of the skill at path, its SKILL.md or the folder
+// of it; "" when it cannot be read.
+func About(path string) string {
+	if !strings.HasSuffix(path, ".md") {
+		path = filepath.Join(path, "SKILL.md")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	f, _ := parseFront(b)
+	return f.description
+}
+
 // finish reads the SKILL.md, and fills what follows from the files.
 func (s *Skill) finish() (front, error) {
 	var f front

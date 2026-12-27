@@ -112,7 +112,7 @@ func Start(work, ownerHome string) (*Hub, error) {
 		return nil, fmt.Errorf("Building the fake Pi failed, so the test hub did not start: %w", err)
 	}
 	script := filepath.Join(l.Dir, "fakepi.json")
-	if err := os.WriteFile(script, fakeScript(), 0o644); err != nil {
+	if err := os.WriteFile(script, Script(), 0o644); err != nil {
 		return nil, err
 	}
 	// A test hub's data need not outlive a power cut, so its saves skip the
@@ -149,7 +149,7 @@ func Start(work, ownerHome string) (*Hub, error) {
 		if err := run(ctx, l.Project, henv, exe, "new", "--project", l.Project, "--from", "starter", "--name", "Test team"); err != nil {
 			return nil, fmt.Errorf("The test hub's team could not be made: %w", err)
 		}
-		if err := writeNotes(l.Project); err != nil {
+		if err := WriteNotes(l.Project); err != nil {
 			return nil, err
 		}
 	}
@@ -191,17 +191,7 @@ func Start(work, ownerHome string) (*Hub, error) {
 			if resp.StatusCode == 200 {
 				h.URL = url
 				if fresh {
-					a, err := seedAPIAt(url)
-					if err == nil {
-						err = a.switchScaling()
-					}
-					if err == nil {
-						err = a.giveTasks()
-					}
-					if err == nil {
-						err = a.giveLanes()
-					}
-					if err != nil {
+					if err := Seed(url); err != nil {
 						h.Stop()
 						return nil, fmt.Errorf("The test hub started but its seed tasks did not get to their lanes, so it was stopped: %w. Start it again to use it with the tasks as they are.", err)
 					}

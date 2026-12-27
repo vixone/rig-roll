@@ -5,6 +5,7 @@
 
 import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
 
 const URL = process.env.RIGROLL_URL ?? "";
 const TOKEN = process.env.RIGROLL_TOKEN ?? "";
@@ -326,6 +327,27 @@ export default function (pi: any) {
 		},
 		async execute(_id: string, p: any) {
 			return text(await call("item_update", p));
+		},
+	});
+
+	registerTool({
+		name: "wake_me",
+		label: "Call me back",
+		description:
+			"Lead only. Be called back when a command ends, so that the owner and the rest do not wait behind it. Start the command in the background, call this, and end your turn. The call is a turn of its own: it comes when the file is there, or after the minutes, whichever is first. In a turn whose answer rig-roll reads (size, route, gate, report and the like), nothing you write after this is taken for the answer: the turn waits and the call asks for it again.",
+		promptSnippet: "Be called back when a command ends",
+		parameters: {
+			type: "object",
+			properties: {
+				minutes: { type: "number", description: "1 to 60: call after this even if the file has not appeared (required)" },
+				file: opt("The file that appears when the command has ended (optional)"),
+				command: str("What runs"),
+				about: str("What you need it for, one line"),
+			},
+			required: ["command", "about"],
+		},
+		async execute(_id: string, p: any, _signal: any, _onUpdate: any, ctx: any) {
+			return text(await call("wake_me", { ...p, file: p.file ? resolve(ctx.cwd, p.file) : "" }));
 		},
 	});
 

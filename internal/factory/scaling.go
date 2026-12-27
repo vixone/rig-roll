@@ -376,7 +376,7 @@ func (f *Factory) narrowPoint(limit []*role) string {
 func (f *Factory) tasksAtLead() int {
 	seen := map[string]bool{}
 	for _, t := range f.leadOrder() {
-		if t.Running || t.Task == "" || (driven(t.Kind) && f.leadWait[t.ID] == nil) {
+		if t.Running || t.Task == "" || t.onCall() || (driven(t.Kind) && f.leadWait[t.ID] == nil) {
 			continue
 		}
 		seen[t.Task] = true

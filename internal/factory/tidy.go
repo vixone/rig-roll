@@ -139,7 +139,7 @@ var (
 	mailFileRE    = regexp.MustCompile(`^(L-\d+)\.json$`)
 	uploadRE      = regexp.MustCompile(`^\d{8}-\d{6}-`)
 	tmpFileRE     = regexp.MustCompile(`^\..+\.\d+\.tmp$`)
-	backupRE      = regexp.MustCompile(`^(format-\d+|notes)-(\d{8}T\d{6}Z)(-\d+)?$`)
+	backupRE      = regexp.MustCompile(`^(format-\d+|notes|prompts)-(\d{8}T\d{6}Z)(-\d+)?$`)
 	rawLogRE      = regexp.MustCompile(`-(\d{4}-\d{2})(-\d{2})?(\.\d+)?(\.jsonl|\.stderr\.log)$`)
 )
 
@@ -1102,7 +1102,7 @@ func (f *Factory) planBackups(p *tidyPlan) error {
 		}
 		return ""
 	}
-	newest := map[string]string{"format": "it is the newest backup", "notes": "it is the newest copy of the notes"}
+	newest := map[string]string{"format": "it is the newest backup", "notes": "it is the newest copy of the notes", "prompts": "it is the newest copy of the prompts"}
 	for _, b := range all {
 		path := filepath.Join(f.dir, "backups", b.name)
 		why := upgrading()

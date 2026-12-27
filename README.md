@@ -169,7 +169,7 @@ What this does not stop: members are refused `git push` from your checkout and i
 
 ### The merge card
 
-The merge card shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout. No member runs it. A check that fails is run once more on the same commit before it counts. If the second run passes, the card names the tests that failed the first time, and the Lead is told of each once, to have it fixed. A test that the task's own branch adds or changes still counts as failed. A failed check needs a second Yes.
+The merge card shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout. No member runs it. A check that fails is run once more on the same commit before it counts. If the second run passes, the card names the tests that failed the first time, and the Lead is told of each once, to have it fixed. A test that the task's own branch adds or changes still counts as failed. In that second run the limit on a test's time (see the guard below) fails nothing: when all that is wrong there is tests over the limit, the check passes, the card names each with its seconds, and the Lead is told of each once. A test over the limit that the task's own branch adds or changes still counts as failed. A failed check needs a second Yes.
 
 *Merge into main* is your Yes. *Send back* returns the work to the team with your words. *Do not merge* ends the task and keeps its branch.
 
@@ -625,7 +625,7 @@ Waiting does not use up a member's time limit. `go test` counts the wait in its 
 
 Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
 
-A guard keeps the run short as tests are added. `go test -v`, and any run that fails, names every test that took longer than 3 seconds (`RIGROLL_TEST_BUDGET`). A test that takes longer than 25 seconds fails the run (`RIGROLL_TEST_CAP`). Both are in seconds, and 0 switches one off. On GitHub, whose computers are shared, a test over the limit (30 there) is only named, in the run's summary, and the run does not fail: a clock limit there fails by luck. The guard does not look at a run of one test alone (`-run`). Every package with tests calls `pitest.Main` from its `TestMain`, and a test fails when one does not.
+A guard keeps the run short as tests are added. `go test -v`, and any run that fails, names every test that took longer than 3 seconds (`RIGROLL_TEST_BUDGET`). A test that takes longer than 25 seconds fails the run (`RIGROLL_TEST_CAP`). Both are in seconds, and 0 switches one off. On GitHub, whose computers are shared, a test over the limit (30 there) is only named, in the run's summary, and the run does not fail: a clock limit there fails by luck. In the second run of a check, rig-roll names a file in `RIGROLL_TEST_OVER`: the guard writes the tests over the limit there and they do not fail the run, so that a busy computer alone fails no check. rig-roll then fails the check only for those the task's own branch adds or changes. The guard does not look at a run of one test alone (`-run`). Every package with tests calls `pitest.Main` from its `TestMain`, and a test fails when one does not.
 
 When you write a test:
 

@@ -227,6 +227,7 @@ func init() {
 		{Name: "member.note_search", Tool: "note_search", Read: true, Say: "find notes of yours by their words"},
 		{Name: "member.note_remove", Tool: "note_remove", Say: "remove one of your notes"},
 		{Name: "member.send_file", Tool: "send_file", Say: "show the owner a file"},
+		{Name: "member.wake_me", Tool: "wake_me", Say: "be called back when a command ends (the Lead)"},
 		{Name: "member.item_update", Tool: "item_update", Say: "change an item's summary"},
 		{Name: "member.tools", Tool: "tools", Say: "tell rig-roll which tools a Pi has"},
 		{Name: "member.hold", Tool: "hold", Read: true, Say: "ask whether a restart holds the next step"},

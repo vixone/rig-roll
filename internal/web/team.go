@@ -100,6 +100,9 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Limit                       int
 		// note_add: the task whose merge ends the note.
 		Until string
+		// wake_me (calls.go).
+		File    string
+		Minutes float64
 
 		EndCommand bool `json:"end_command"` // message_member (endcmd.go)
 	}
@@ -160,6 +163,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			limit = s.Chat.FileLimit()
 		}
 		out, err = f.SendFile(copyName, in.Path, in.Caption, in.About, limit)
+	case "wake_me":
+		out, err = f.WakeMe(member, in.File, in.Minutes, in.Command, in.About)
 	case "item_update":
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":

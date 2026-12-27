@@ -601,6 +601,9 @@ func (m *Member) exited(p *pirun.Proc) {
 		said := m.stderrTail()
 		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.Named("This member's Pi ended unexpectedly. The next message starts it again with the same session. ") + said})
 		m.ownCrashed(said)
+		if m.Name == m.f.def.Foreman && !m.aside {
+			m.f.leadPiEnded()
+		}
 	}
 	m.f.emitMember(m)
 	go m.f.stopTestHub(m)

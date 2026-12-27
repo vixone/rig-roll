@@ -208,7 +208,7 @@ const S = { view: 'home', items: {}, open: {} };
 const h = (tag, props) => ({ props: props || {} });
 function behind(v) { return v; } function viewHome() {} function viewFactory() {} function viewLinking() {} function viewNotices() { return strip; }
 function keepChosen(f) { f(); } function keepFocus(f) { f(); } function morph(a, b) { tree = b; }
-function fitBoxes() {} function planPlace() {} function anAfter() {} function sawCard() {} function curOpenId() {} function pref() {}
+function fitBoxes() {} function evenHeads() {} function planPlace() {} function anAfter() {} function sawCard() {} function curOpenId() {} function pref() {}
 let queued;
 for (const n of [null, {}]) { strip = n; draw(); console.log(/min-height: (\d+)px/.exec(tree.props.style)[1]); }
 `)
