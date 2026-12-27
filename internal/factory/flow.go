@@ -206,7 +206,7 @@ func (f *Factory) flowInputs() ([]teamLane, []MoveLine, []flowTask) {
 // readMoves reads every move that happened, from every month of the moves
 // log, oldest first.
 func (f *Factory) readMoves() []MoveLine {
-	files, _ := monthFiles(filepath.Join(f.dir, "logs"), "moves-", ".jsonl")
+	files := monthFiles(filepath.Join(f.dir, "logs"), "moves-")
 	var out []MoveLine
 	for _, p := range files {
 		if b, err := os.ReadFile(p); err == nil {

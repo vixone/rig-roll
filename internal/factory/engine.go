@@ -546,7 +546,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			reply, aborted, err = f.leadTurn(it.ID, "stage", prompt, nil, false)
 		} else {
 			end, watched := f.stopOnFailedCheck(it.ID, m), f.watchPiece(it, m, g)
-			reply, aborted, err = m.askWith(prompt, nil, it.ID)
+			reply, aborted, err = m.askWith(prompt, it.ID)
 			watched()
 			end()
 			m.mu.Lock()

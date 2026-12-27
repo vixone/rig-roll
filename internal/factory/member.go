@@ -995,12 +995,12 @@ func (m *Member) refreshStats() {
 // ask sends the member one request from the engine and waits until it has
 // finished. It returns the member's last message.
 func (m *Member) ask(text string) (reply string, aborted bool, err error) {
-	return m.askWith(text, nil, "")
+	return m.askWith(text, "")
 }
 
-// askWith is ask with pictures sent along in the same prompt. stage is the
-// task whose stage's turn this is, or "" (askLocked).
-func (m *Member) askWith(text string, images []Image, stage string) (reply string, aborted bool, err error) {
+// askWith is ask for a stage's turn: stage is the task whose stage's turn
+// this is, or "" (askLocked).
+func (m *Member) askWith(text, stage string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.releaseAsk()
 	stops := m.stopCount()
@@ -1020,7 +1020,7 @@ func (m *Member) askWith(text string, images []Image, stage string) (reply strin
 	m.mu.Lock()
 	m.turnTask = stage // billGoal, cutByAccount (goallimits.go)
 	m.mu.Unlock()
-	return m.askLocked(text, images, stage, stops)
+	return m.askLocked(text, nil, stage, stops)
 }
 
 // askTurn is one turn of the Lead's queue (leadq.go). A fresh start, when

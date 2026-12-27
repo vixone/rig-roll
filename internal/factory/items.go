@@ -1951,7 +1951,7 @@ func (f *Factory) Summary() Summary {
 				}
 			}
 			if last != nil {
-				word := strings.ToLower(stateWord(last.State))
+				word := stateWord(last.State)
 				if up := f.waitsUp(last); up != "" {
 					word = "waiting on " + up + "."
 				}
@@ -1966,11 +1966,11 @@ func (f *Factory) Summary() Summary {
 func stateWord(s string) string {
 	switch s {
 	case "done":
-		return "Done."
+		return "done."
 	case "waiting":
-		return "Waiting on you."
+		return "waiting on you."
 	}
-	return "Open."
+	return "open."
 }
 
 func (f *Factory) memberName(name string) string {

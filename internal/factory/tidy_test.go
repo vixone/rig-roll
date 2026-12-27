@@ -89,10 +89,7 @@ func want(t *testing.T, got []string, want ...string) {
 // tidyLog is every line of the tidy log.
 func tidyLog(t *testing.T, f *Factory) []TidyLine {
 	t.Helper()
-	files, err := monthFiles(filepath.Join(f.Dir(), "logs"), "tidy-", ".jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
+	files := monthFiles(filepath.Join(f.Dir(), "logs"), "tidy-")
 	var out []TidyLine
 	for _, p := range files {
 		b, _ := os.ReadFile(p)

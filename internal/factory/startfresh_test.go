@@ -45,7 +45,7 @@ func TestAStageStartsFreshInAnAlmostFullChat(t *testing.T) {
 					if c.stage {
 						stage = "T-1"
 					}
-					if _, _, err := m.askWith(text, nil, stage); err != nil {
+					if _, _, err := m.askWith(text, stage); err != nil {
 						t.Fatal(err)
 					}
 				}

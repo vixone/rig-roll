@@ -661,7 +661,10 @@ func (f *Factory) dropLeadTurns(task string, idleOnly bool) {
 // touches. Call with f.mu held.
 func (f *Factory) leadChanged(tasks ...string) {
 	seen := map[string]bool{}
-	for _, t := range append(tasks, f.leadTasks()...) {
+	for _, t := range f.st.LeadQueue {
+		tasks = append(tasks, t.Task)
+	}
+	for _, t := range tasks {
 		if t == "" || seen[t] {
 			continue
 		}
@@ -670,14 +673,6 @@ func (f *Factory) leadChanged(tasks ...string) {
 			f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})
 		}
 	}
-}
-
-func (f *Factory) leadTasks() []string {
-	var out []string
-	for _, t := range f.st.LeadQueue {
-		out = append(out, t.Task)
-	}
-	return out
 }
 
 // LeadTurnInfo is one piece of the Lead's mail, for the page.

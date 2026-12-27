@@ -80,10 +80,7 @@ func moveLines(t *testing.T, f *Factory) []MoveLine {
 // movesText is every month of the moves log, one after the other.
 func movesText(t *testing.T, f *Factory) string {
 	t.Helper()
-	files, err := monthFiles(filepath.Join(f.Dir(), "logs"), "moves-", ".jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
+	files := monthFiles(filepath.Join(f.Dir(), "logs"), "moves-")
 	var out strings.Builder
 	for _, p := range files {
 		b, err := os.ReadFile(p)
