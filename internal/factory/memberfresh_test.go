@@ -133,7 +133,7 @@ func TestEachMemberStartsFreshAtItsOwnNumberBeforeAStage(t *testing.T) {
 	freshAt(t, f, "builder", 200000)
 	f.mu.Lock()
 	for _, line := range []string{"test-analyst-T-1", taskLine} {
-		f.st.Sessions[line] = &sessionState{ID: line, Tokens: 90000} // 90% and 45%
+		f.st.Sessions[line] = &SessionState{ID: line, Tokens: 90000} // 90% and 45%
 	}
 	f.saveState()
 	f.mu.Unlock()

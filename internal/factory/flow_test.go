@@ -230,8 +230,8 @@ func TestFlowReadsTheMovesLogAndTheSeats(t *testing.T) {
 	}
 	f.mu.Lock()
 	f.items["T-7"] = &Item{ID: "T-7", Kind: "conversation", Title: "Seven", State: "open", Lane: LaneBuilding, LaneAt: stamp(-2 * time.Hour)}
-	f.st.Members["builder"] = &memberState{Cost: 10}
-	f.st.Members["lead"] = &memberState{Cost: 4}
+	f.st.Members["builder"] = &MemberState{Cost: 10}
+	f.st.Members["lead"] = &MemberState{Cost: 4}
 	f.mu.Unlock()
 
 	p := f.Flow("nonsense")

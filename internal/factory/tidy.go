@@ -121,7 +121,7 @@ type Owned struct {
 	Branches  []worktree.Branch // rig-roll/<id>-...
 	Sessions  []string          // Pi's session files
 	Entries   []string          // keys of State.Sessions
-	Costs     [][2]string       // role and session of memberState.SessionCost
+	Costs     [][2]string       // role and session of MemberState.SessionCost
 	Turns     []string          // the Lead's turns about it
 	Mail      []string          // and their pictures
 	Copies    []string          // the copies that work on it

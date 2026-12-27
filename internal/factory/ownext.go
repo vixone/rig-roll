@@ -104,7 +104,7 @@ func (f *Factory) ownRows(role string) []OwnRow {
 	}
 	ms := f.st.Members[role]
 	if ms == nil {
-		ms = &memberState{}
+		ms = &MemberState{}
 	}
 	var out []OwnRow
 	found := offered.Own(ownerPiDir())
@@ -182,7 +182,7 @@ func (f *Factory) loadOwn(m *Member, dir string, args []string) ownLoad {
 	return load
 }
 
-func (ms *memberState) setFault(id, why string) {
+func (ms *MemberState) setFault(id, why string) {
 	if ms.ExtFault == nil {
 		ms.ExtFault = map[string]string{}
 	}
@@ -480,7 +480,7 @@ func checkOwn(on, want []string) error {
 }
 
 // setOwn takes the page's list of what is on. Call with f.mu held.
-func (f *Factory) setOwn(role string, ms *memberState, want []string) {
+func (f *Factory) setOwn(role string, ms *MemberState, want []string) {
 	for _, id := range want {
 		if !contains(ms.Extensions, id) {
 			delete(ms.ExtFault, id)

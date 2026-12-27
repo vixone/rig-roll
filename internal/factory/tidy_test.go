@@ -706,7 +706,7 @@ func TestI10I11I12SessionsOfNoTaskGo(t *testing.T) {
 	lost := []string{put(t, f, ts+"test-builder-T-61.jsonl", "x", 0), put(t, f, ts+"test-builder-T-61.2.jsonl", "x", 0)}
 	f.mu.Lock()
 	for _, k := range []string{"test-builder-" + id, "test-builder-T-60", "test-builder-T-61", "test-builder"} {
-		f.st.Sessions[k] = &sessionState{ID: k}
+		f.st.Sessions[k] = &SessionState{ID: k}
 	}
 	f.st.Members["builder"].Cost = 7
 	f.st.Members["builder"].SessionCost = map[string]float64{"test-builder-T-61.2": 3, "test-builder-" + id: 2, "test-builder": 2}
@@ -936,7 +936,7 @@ func leavings(t *testing.T, f *Factory) {
 	put(t, f, "backups/format-1-20200101T000000Z/a", "a", 0)
 	put(t, f, "backups/format-1-20200201T000000Z/a", "a", 0)
 	f.mu.Lock()
-	f.st.Sessions["test-builder-T-80"] = &sessionState{ID: "test-builder-T-80"}
+	f.st.Sessions["test-builder-T-80"] = &SessionState{ID: "test-builder-T-80"}
 	f.mu.Unlock()
 }
 
@@ -1050,7 +1050,7 @@ func TestOwnsNamesEverythingOfATask(t *testing.T) {
 	put(t, f, "lead-mail/L-5.json", "[]", 0)
 	f.mu.Lock()
 	f.items["S-9"] = &Item{ID: "S-9", Kind: "work", Parent: id, Summary: "20261020-101010-a.png"}
-	f.st.Sessions["test-builder-"+id] = &sessionState{ID: "x"}
+	f.st.Sessions["test-builder-"+id] = &SessionState{ID: "x"}
 	f.st.Members["builder"].SessionCost = map[string]float64{"test-builder-" + id + ".2": 1}
 	f.st.LeadQueue = []*leadTurn{{ID: "L-5", Task: id, Kind: "note"}}
 	f.busy["builder-1"] = id

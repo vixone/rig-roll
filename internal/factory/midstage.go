@@ -64,7 +64,7 @@ func requestOf(text string) string {
 // that was asked to start fresh or compact, is stopped there.
 func (m *Member) contextNow(tokens int, going bool) {
 	f := m.f
-	m.onPiSession(func(s *sessionState) { s.Tokens, s.Called = tokens, time.Now() })
+	m.onPiSession(func(s *SessionState) { s.Tokens, s.Called = tokens, time.Now() })
 	w := m.wanted()
 	f.mu.Lock()
 	at := m.state().handoverAt()

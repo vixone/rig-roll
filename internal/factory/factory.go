@@ -124,7 +124,7 @@ type Handover struct {
 type State struct {
 	// Format is the number of the saved files' format (format.go).
 	Format  int                     `json:"format"`
-	Members map[string]*memberState `json:"members"`
+	Members map[string]*MemberState `json:"members"`
 	// Limits is the last reading of each Anthropic model's own usage
 	// limit, by provider/id (fallback.go).
 	Limits map[string]*limitReading `json:"limits,omitempty"`
@@ -166,7 +166,7 @@ type State struct {
 	PhoneFiles []PhoneFile `json:"phoneFiles,omitempty"`
 	// Sessions are the session lines of roles and tasks, by their root id
 	// (roles.go).
-	Sessions map[string]*sessionState `json:"sessions,omitempty"`
+	Sessions map[string]*SessionState `json:"sessions,omitempty"`
 	// Folds are the near-copies (Builder2) the owner was asked about once,
 	// with the answer: asked, yes or no (fold.go).
 	Folds map[string]string `json:"folds,omitempty"`
@@ -235,9 +235,9 @@ type State struct {
 	MovedFrom string `json:"movedFrom,omitempty"`
 }
 
-// memberState is what is kept about one role across restarts, for all its
-// copies.
-type memberState struct {
+// MemberState is what is kept about one role across restarts, for all its
+// copies. Exported for the storing trial (architecture/trials/store).
+type MemberState struct {
 	Worker      string    `json:"worker"`
 	DisplayName string    `json:"displayName"`
 	Model       *ModelRef `json:"model,omitempty"`
@@ -360,7 +360,7 @@ func (c Config) spendLimit() float64 {
 // limit as the owner's auto-handover extension.
 const defaultHandoverAt = 175000
 
-func (ms *memberState) handoverAt() int {
+func (ms *MemberState) handoverAt() int {
 	if ms == nil || ms.HandoverAt == nil {
 		return defaultHandoverAt
 	}
@@ -628,7 +628,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.st.SwitchesInFolder = true // for older builds (State)
 	f.copySwitches()
 	if f.st.Members == nil {
-		f.st.Members = map[string]*memberState{}
+		f.st.Members = map[string]*MemberState{}
 	}
 	if f.st.Counters == nil {
 		f.st.Counters = map[string]int{}
@@ -645,7 +645,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.startLead()
 	if f.st.Sessions == nil {
-		f.st.Sessions = map[string]*sessionState{}
+		f.st.Sessions = map[string]*SessionState{}
 	}
 	if f.creating = !old; f.creating {
 		f.st.Provider = opt.Provider

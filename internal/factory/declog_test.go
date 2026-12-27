@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func logAdd(t *testing.T, f *Factory, kind, title string) logEntry {
+func logAdd(t *testing.T, f *Factory, kind, title string) LogEntry {
 	t.Helper()
 	e, err := f.logAdd("lead", LogIn{Kind: kind, Title: title})
 	if err != nil {

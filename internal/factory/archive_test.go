@@ -80,7 +80,7 @@ func agedTeam(t *testing.T) (f *Factory, dir, merged, stopped, opened string) {
 	f.mu.Lock()
 	for i, id := range []string{merged, "C-7", stopped, opened} {
 		s := "test-builder-" + id
-		f.st.Sessions[s] = &sessionState{ID: s}
+		f.st.Sessions[s] = &SessionState{ID: s}
 		if f.st.Members["builder"].SessionCost == nil {
 			f.st.Members["builder"].SessionCost = map[string]float64{}
 		}

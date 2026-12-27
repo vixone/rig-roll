@@ -33,10 +33,11 @@ type role struct {
 	parked *Member
 }
 
-// sessionState is what is kept about one session line across restarts:
+// SessionState is what is kept about one session line across restarts:
 // <factory>-<role> for a role's own chat, <factory>-<role>-<task> for a
-// task's. A fresh start moves the line on to <root>.<n>.
-type sessionState struct {
+// task's. A fresh start moves the line on to <root>.<n>. Exported for the
+// storing trial (architecture/trials/store).
+type SessionState struct {
 	ID       string `json:"id"`                 // the session in use now: the root, or root.<n> after fresh starts
 	Fresh    int    `json:"fresh,omitempty"`    // fresh starts within this line
 	Handover string `json:"handover,omitempty"` // the note the next fresh session starts with
@@ -121,7 +122,7 @@ func (f *Factory) buildRoles() []*Member {
 		w := f.def.Workers[n]
 		ms := f.st.Members[n]
 		if ms == nil {
-			ms = &memberState{Worker: n}
+			ms = &MemberState{Worker: n}
 			f.st.Members[n] = ms
 		}
 		if ms.Model != nil && ms.Model.Provider == noProvider {
@@ -320,11 +321,11 @@ func (m *Member) sessKey() string {
 }
 
 // sess is the record of the session a copy is on. Call with f.mu held.
-func (m *Member) sess() *sessionState {
+func (m *Member) sess() *SessionState {
 	key := m.sessKey()
 	s := m.f.st.Sessions[key]
 	if s == nil {
-		s = &sessionState{ID: key}
+		s = &SessionState{ID: key}
 		m.f.st.Sessions[key] = s
 	}
 	return s

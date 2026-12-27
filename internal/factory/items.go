@@ -1570,7 +1570,7 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 func (f *Factory) memberInfo(r *role) MemberInfo {
 	ms := f.st.Members[r.Name]
 	if ms == nil {
-		ms = &memberState{}
+		ms = &MemberState{}
 	}
 	info := MemberInfo{Name: r.Name, Role: r.Kind, Key: r.Index + 1, Status: "idle", Cost: ms.Cost,
 		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.handoverAt(), Lead: r.Name == f.def.Foreman,

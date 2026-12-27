@@ -108,7 +108,7 @@ type Member struct {
 	cut bool
 	// piSess is the record of the session the Pi was started on, piID its
 	// id then (startfresh.go). Guarded by mu.
-	piSess *sessionState
+	piSess *SessionState
 	piID   string
 	// noting is set while the copy writes a handover note (freshLocked);
 	// idleNote while it starts fresh in idle time, so a rebuild waits.
@@ -168,7 +168,7 @@ var errEnded = errors.New("this member's Pi ended")
 
 var errClosed = errors.New("the factory is stopping")
 
-func (m *Member) state() *memberState { return m.f.st.Members[m.Name] }
+func (m *Member) state() *MemberState { return m.f.st.Members[m.Name] }
 
 // DisplayName is the name the owner gave the member, or its worker name.
 func (m *Member) DisplayName() string {
@@ -789,7 +789,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		answered := m.runErr == ""
 		m.mu.Unlock()
 		if answered {
-			m.onPiSession(func(s *sessionState) { s.Called = time.Now() })
+			m.onPiSession(func(s *SessionState) { s.Called = time.Now() })
 		}
 		if m.wordsLeft(e, s.Aborted) {
 			return
@@ -866,7 +866,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			m.ownCompacted()
 		}
 		// The size is not known again until the next call.
-		m.onPiSession(func(s *sessionState) { s.Tokens = 0 })
+		m.onPiSession(func(s *SessionState) { s.Tokens = 0 })
 		m.mu.Lock()
 		m.ctx.Tokens, m.ctx.Percent = 0, 0
 		m.mu.Unlock()
@@ -1499,7 +1499,7 @@ func (m *Member) useSession(id, work, why string) {
 func (f *Factory) putOnSession(m *Member, id, work string) bool {
 	s := f.st.Sessions[id]
 	if s == nil {
-		s = &sessionState{ID: id}
+		s = &SessionState{ID: id}
 		f.st.Sessions[id] = s
 	}
 	moved := false

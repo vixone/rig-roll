@@ -98,7 +98,7 @@ func TestABuildStageInAFullChatGetsItsBriefInAFreshOne(t *testing.T) {
 	log := pitest.Use(t)
 	f := openUnswept(t, dir)
 	f.mu.Lock()
-	f.st.Sessions[taskLine] = &sessionState{ID: taskLine, Tokens: defaultHandoverAt * 9 / 10}
+	f.st.Sessions[taskLine] = &SessionState{ID: taskLine, Tokens: defaultHandoverAt * 9 / 10}
 	f.saveState()
 	f.mu.Unlock()
 	f.Close()

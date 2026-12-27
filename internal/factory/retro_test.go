@@ -83,9 +83,9 @@ func retroCards(f *Factory) []*Decision {
 }
 
 // retroEntries waits for n entries of kind retro, newest first.
-func retroEntries(t *testing.T, f *Factory, n int) []logEntry {
+func retroEntries(t *testing.T, f *Factory, n int) []LogEntry {
 	t.Helper()
-	var es []logEntry
+	var es []LogEntry
 	waitFor(t, fmt.Sprintf("%d retro entries", n), func() bool {
 		p, err := f.logSearch(LogQuery{Kind: "retro"})
 		es = p.Entries

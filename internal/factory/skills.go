@@ -18,7 +18,7 @@ import (
 // --no-skills and one --skill for each skill that is on, so a skill nobody
 // chose never loads. A member's skills are:
 //
-//   - the ones its Pi found on this computer until T-165 (memberState.Skills):
+//   - the ones its Pi found on this computer until T-165 (MemberState.Skills):
 //     they stay as they were, and no new one is found;
 //   - the ones its spec's extras bring: design impeccable (offered.go),
 //     writing rig-roll's own task-writing, carried in the binary;

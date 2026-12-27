@@ -46,7 +46,7 @@ func (m *Member) freshForStage() error {
 
 // onPiSession changes what is kept about the session the running Pi is on,
 // unless that line has moved on to a fresh one.
-func (m *Member) onPiSession(change func(s *sessionState)) {
+func (m *Member) onPiSession(change func(s *SessionState)) {
 	m.mu.Lock()
 	s, id := m.piSess, m.piID
 	m.mu.Unlock()
