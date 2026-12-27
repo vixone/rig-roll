@@ -125,7 +125,7 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
    the bottom bar. */
 @media (min-width: 1126px) and (max-height: 799px){
 [id=feed]{min-height:0 !important}
-#tell,#say{max-height:calc(50vh / var(--scale) - 180px) !important;overflow-y:auto !important}
+#tell,#say{max-height:max(44px, calc(50vh / var(--scale) - 180px)) !important;overflow-y:auto !important}
 #board-panel .panel-row{padding-block:4px !important}
 #board-panel [data-row=task]>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #board-panel [id=feed]{padding-block:4px !important}

@@ -224,6 +224,13 @@ async (page, { url, team, long, width, part }) => {
         }
       }
     }
+    // Lower than the page is made for, it scrolls, and a box still shows a line.
+    await page.setViewportSize({ width, height: 450 });
+    await views.at(-1)[1]();
+    await settle();
+    for (const [id, px] of await page.evaluate(() => ['tell', 'say'].map((id) => [id, document.getElementById(id).offsetHeight]))) {
+      if (px < 44) faults.push({ view: 'Long drafts at 450', rule: 'is too low to show a line', element: '#' + id, detail: px + ' px' });
+    }
   } else if (part === 'windows') {
     const titled = (id) => '[aria-labelledby="' + id + '"]';
     await window_('The list of keys', run(() => { S.modal = 'keys'; render(); }), titled('keys-title'));
