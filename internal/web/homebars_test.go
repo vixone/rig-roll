@@ -130,15 +130,15 @@ say(ask('lab~a').querySelectorAll('button').length);
 click($('ask-lab~a-D-1-q')); say(S.view, S.fid, S.open.lead);
 // With details it is answered at the server, and its links are no links here.
 answers['GET /api/s/lab/f/a/items/T-1'] = task_('Delta asks?');
-S.away = {}; await home();
+S.teamItems = {}; await home();
 say(!!ask('a').querySelector('a'), !!ask('lab~a').querySelector('a'));
 calls.length = 0; click(button('Yes', ask('lab~a'))); say(sent().join());
 // Two cards of one number keep their own numbers and second question.
 answers['GET /api/f/a/items/T-1'] = task_('Plan?', { kind: 'plan', plan: { workers: 2, cap: 5 } });
 answers['GET /api/f/b/items/T-1'] = task_('Merge?', { kind: 'merge', check: { ok: false } });
-S.away = {}; await home();
+S.teamItems = {}; await home();
 calls.length = 0; click(button('Merge into main', ask('b'))); paint(); say(sent().length, !!ask('b').querySelector('[role="alert"]'), !!ask('a').querySelector('[role="alert"]'));
-$('ask-a-D-1-cap'); planDraft(S.away['a/T-1'].decisions[0], 'a').cap = '12'; paint(); click(button('Yes', ask('a')));
+$('ask-a-D-1-cap'); planDraft(S.teamItems['a/T-1'].decisions[0], 'a').cap = '12'; paint(); click(button('Yes', ask('a')));
 say(calls.filter((c) => c.startsWith('POST')).join());
 `)
 	want := `For you (3) Alpha · T-1Alpha asks? / Beta · T-1Beta asks? / Delta (Lab) · T-1Delta asks?

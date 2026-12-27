@@ -1047,7 +1047,7 @@ const S = {
   lastFid: '', boxes: {}, keptPrompts: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
-  jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), away: {}, partsAll: false, setBack: '',
+  jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), teamItems: {}, partsAll: false, setBack: '',
   barOver: false, newsOpen: {}, newsAll: false,
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
@@ -1427,24 +1427,24 @@ function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn,
 function flashSaved(text, ms) { S.saved = text; soon('saved', () => { S.saved = ''; render(); }, ms); }
 
 setInterval(loadApp, 60000);
-async function loadHub() { try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); if (S.view === 'home') readAway(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
+async function loadHub() { try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); if (S.view === 'home') readTeamItems(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
 // All factories reads the task of each waiting card, and of each ended one
-// that is open in the news, from its own team (S.away, by team and task): a
+// that is open in the news, from its own team (S.teamItems, by team and task): a
 // card not read yet at once, else at most every 5 seconds.
-let awayAt = 0;
-function readAway() {
-  const again = Date.now() - awayAt >= 5000;
-  if (again) awayAt = Date.now();
+let teamItemsAt = 0;
+function readTeamItems() {
+  const again = Date.now() - teamItemsAt >= 5000;
+  if (again) teamItemsAt = Date.now();
   for (const w of S.hub.waiting || []) {
-    const it = S.away[w.factory + '/' + w.item];
-    if (again || !it || (!it.failed && !openCardOf(w, it))) loadAway(w.factory, w.item);
+    const it = S.teamItems[w.factory + '/' + w.item];
+    if (again || !it || (!it.failed && !openCardOf(w, it))) loadTeamItem(w.factory, w.item);
   }
-  if (again) for (const n of S.hub.news || []) if (S.newsOpen[n.factory + '/' + n.id]) loadAway(n.factory, n.id);
+  if (again) for (const n of S.hub.news || []) if (S.newsOpen[n.factory + '/' + n.id]) loadTeamItem(n.factory, n.id);
 }
-async function loadAway(fid, id) {
+async function loadTeamItem(fid, id) {
   const key = fid + '/' + id;
-  try { S.away[key] = await api('GET', facPath('/items/', fid) + encodeURIComponent(id)); render(); }
-  catch { S.away[key] = S.away[key] || { failed: true }; } // the card shows its question alone
+  try { S.teamItems[key] = await api('GET', facPath('/items/', fid) + encodeURIComponent(id)); render(); }
+  catch { S.teamItems[key] = S.teamItems[key] || { failed: true }; } // the card shows its question alone
 }
 // ---------- plan limits (T-229) ----------
 // How much of the owner's subscription limits is used, in a panel under the
@@ -3965,10 +3965,10 @@ function newsTitle(t) { const s = t.replace(/^\p{Lu}[\p{L}\p{N}'-]*(?: [\p{L}\p{
 // factories it names its team, and ids repeat between teams.
 function newsLine(it) {
   const home = S.view === 'home', key = home ? it.factory + '/' + it.id : it.id;
-  const on = !!S.newsOpen[key], end = ((home ? S.away[key] : S.items[it.id]) || {}).end;
+  const on = !!S.newsOpen[key], end = ((home ? S.teamItems[key] : S.items[it.id]) || {}).end;
   const how = it.lane !== 'stopped' ? '' : it.failed ? 'failed' : 'stopped';
   return h('div', { 'data-news': key, 'data-key': key },
-    h('button', { class: 'news', type: 'button', id: 'news-' + key, 'aria-expanded': String(on), title: it.title, onclick: () => { S.newsOpen[key] = !on; if (!on) { if (home) loadAway(it.factory, it.id); else loadItem(it.id); } render(); } },
+    h('button', { class: 'news', type: 'button', id: 'news-' + key, 'aria-expanded': String(on), title: it.title, onclick: () => { S.newsOpen[key] = !on; if (!on) { if (home) loadTeamItem(it.factory, it.id); else loadItem(it.id); } render(); } },
       icon(I.chev, 12, { sw: '2.4' }),
       h('span', null, newsTitle(it.title), how ? h('span', { style: 'color: var(' + (it.failed ? '--bad' : '--you') + ')' }, ' · ' + how) : null, home ? h('small', null, it.factoryName) : null),
       h('time', null, scaleTime(it.endedAt))),
@@ -4002,7 +4002,7 @@ function choiceButtons(dec, at, fid = S.fid) {
 // factories it names its team, and card ids repeat between teams.
 function barCard(w) {
   const home = S.view === 'home', fid = home ? w.factory : S.fid;
-  const it = home ? S.away[fid + '/' + w.item] : S.items[w.item], dec = openCardOf(w, it);
+  const it = home ? S.teamItems[fid + '/' + w.item] : S.items[w.item], dec = openCardOf(w, it);
   const key = home ? cardKey(w) : w.decision, at = 'ask-' + (home ? fid + '-' : '') + w.decision;
   const kind = dec && (dec.crew ? dec.crew.kind : dec.kind), choices = !!(dec && (dec.choices || []).length);
   // A server's own 127.0.0.1 is not this computer's: its cards get no links here.
