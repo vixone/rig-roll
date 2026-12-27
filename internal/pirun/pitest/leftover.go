@@ -98,19 +98,23 @@ func openMark(dir string) (int, error) {
 // watch is the watcher's whole work.
 func watch(dir string) {
 	io.Copy(io.Discard, os.Stdin)
-	if mark, err := filepath.EvalSymlinks(filepath.Join(dir, markName)); err == nil {
-		// Again, for what started between the look and the kill.
-		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); {
-			pids := holders(mark)
-			if len(pids) == 0 {
-				break
-			}
-			for _, pid := range pids {
+	path, _ := filepath.EvalSymlinks(filepath.Join(dir, markName))
+	if mark, err := os.Open(path); err == nil {
+		// The look for holders takes a while, so it is made only when
+		// something is left, and again for what started meanwhile.
+		for end := time.Now().Add(30 * time.Second); !free(mark) && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			for _, pid := range holders(path) {
 				syscall.Kill(pid, syscall.SIGKILL)
 			}
 		}
 	}
 	os.RemoveAll(dir)
+}
+
+// free reports whether nothing holds the mark that the file is open on, and
+// takes its lock if so.
+func free(mark *os.File) bool {
+	return syscall.Flock(int(mark.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil
 }
 
 // holders are the processes that have the file open.
@@ -151,7 +155,7 @@ func sweep(tmp string) {
 			}
 			continue
 		}
-		if syscall.Flock(int(mark.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
+		if free(mark) {
 			os.RemoveAll(dir)
 		}
 		mark.Close()
