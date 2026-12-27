@@ -413,7 +413,7 @@ const sendOff = "Sending is turned off; the merged work stays in your checkout."
 func divergedWords(branch, local string) CardWords {
 	return CardWords{
 		Question: fmt.Sprintf("Merge the new commits of %s at the git address, and send?", cardName(branch)),
-		Why:      "It and your " + cardName(local) + " both have new commits, so the team's work cannot be sent. Nothing changed.",
+		Why:      "The git address and your " + cardName(local) + " both have new commits, so the team's work cannot be sent. Nothing changed.",
 		Yes:      "rig-roll merges theirs into " + cardName(local) + " in your checkout and sends the result. If they clash, nothing changes.",
 		No:       sendOff,
 	}
