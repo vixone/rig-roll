@@ -92,7 +92,7 @@ func TestARunLeavesNoProcessBehind(t *testing.T) {
 			run.Wait()
 			until(t, "every process of the run to end", func() bool {
 				for _, p := range pids {
-					if syscall.Kill(p, 0) == nil {
+					if running(p) {
 						return false
 					}
 				}
@@ -139,6 +139,16 @@ func TestTheNextRunRemovesFoldersOfRunsThatAreGone(t *testing.T) {
 	if want := "rigroll-test-2 rigroll-test-4 rigroll-test-slots"; left != want {
 		t.Fatalf("left %q, want %q", left, want)
 	}
+}
+
+// running reports whether the process still runs. On Linux one that has
+// ended stays listed, as a zombie, until something reaps it.
+func running(pid int) bool {
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	return err != nil || !strings.Contains(string(stat), ") Z ")
 }
 
 // runFolders are the folders of runs in tmp, and the one of the test places.
