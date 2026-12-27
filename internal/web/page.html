@@ -136,18 +136,18 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
    header, the page's own column and the right bar. */
 .shell{display:flex;flex:1;min-height:0}
 /* The chat alone (F): no thin bar, no right bar. */
-.shell.alone>.rail{display:none}
+.shell.alone>.lbar{display:none}
 /* The thin bar: a square for each team, which alone scroll, then the views. */
-.rail{flex:0 0 68px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0 8px;background:var(--side);border-right:1px solid var(--line)}
-.rail-teams{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;gap:6px;padding:3px 4px;overflow:hidden auto;scrollbar-width:none}
+.lbar{flex:0 0 68px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0 8px;background:var(--side);border-right:1px solid var(--line)}
+.lbar-teams{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;gap:6px;padding:3px 4px;overflow:hidden auto;scrollbar-width:none}
 .team{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--line2);border-radius:10px;background:transparent;font-size:12px;font-weight:600;color:var(--soft)}
 .team:hover{border-color:var(--edge2);color:var(--ink)}
 .team[aria-current]{border-color:var(--accent);background:var(--lit);color:var(--ink)}
 .team.add{border-style:dashed;color:var(--mute)}
 .team .dot{position:absolute;top:-3px;right:-3px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--you)}
-.rail hr{flex:none;width:28px;margin:4px 0;border:0;border-top:1px solid var(--line2)}
-.rail-views{display:flex;flex-direction:column;gap:2px;flex:none}
-.rail-views:last-child{margin-top:auto}
+.lbar hr{flex:none;width:28px;margin:4px 0;border:0;border-top:1px solid var(--line2)}
+.lbar-views{display:flex;flex-direction:column;gap:2px;flex:none}
+.lbar-views:last-child{margin-top:auto}
 .view{display:flex;flex-direction:column;align-items:center;gap:3px;width:60px;padding:6px 0 5px;border:0;border-radius:8px;background:transparent;font-size:11px;line-height:1.2;text-align:center;color:var(--mute)}
 .view:hover{background:var(--hover);color:var(--ink)}
 .view[aria-pressed=true]{background:var(--lit);color:var(--ink)}
@@ -399,10 +399,10 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .shell{flex-direction:column}
 .sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
 .sb-open{display:inline-flex !important}
-.rail{flex:none;flex-direction:row;padding:4px 8px;border-right:0;border-bottom:1px solid var(--line)}
-.rail-teams{flex-direction:row;min-width:44px;min-height:0;overflow:auto hidden}
-.rail hr{width:0;height:28px;margin:0 2px;border-top:0;border-left:1px solid var(--line2)}
-.rail-views{flex-direction:row}.rail-views:last-child{margin:0 0 0 auto}.view{width:auto;min-width:44px;padding:4px 6px}
+.lbar{flex:none;flex-direction:row;padding:4px 8px;border-right:0;border-bottom:1px solid var(--line)}
+.lbar-teams{flex-direction:row;min-width:44px;min-height:0;overflow:auto hidden}
+.lbar hr{width:0;height:28px;margin:0 2px;border-top:0;border-left:1px solid var(--line2)}
+.lbar-views{flex-direction:row}.lbar-views:last-child{margin:0 0 0 auto}.view{width:auto;min-width:44px;padding:4px 6px}
 .sb-views{flex-direction:row;flex-wrap:wrap}.sb-views .sb-row{width:auto}.sb-views .kbd{display:none}
 .sb .sb-list,.sb .sb-jump,.sb .sb-foot,.sb .sb-head{display:none}
 .home{padding:16px 14px 32px}.hwait{grid-template-columns:14px 40px minmax(0,1fr) auto}.hwait .hw-from{display:none}
@@ -412,6 +412,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .hd{padding:8px 12px}
+.hd-team{max-width:180px} /* so the Board's buttons keep one row at 1000 */
 .col{padding:20px 16px 40px}
 }
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
@@ -2266,7 +2267,7 @@ function viewButton([id, word, key], cls, ...kids) {
 // viewSwitch is the thin bar's views, the chosen one marked. Tasks is the
 // page of one task and has no icon (T, the Board, Jump to a task).
 function viewSwitch() {
-  return h('div', { class: 'rail-views', role: 'group', 'aria-label': 'View' },
+  return h('div', { class: 'lbar-views', role: 'group', 'aria-label': 'View' },
     VIEWS.filter((v) => v[0] !== 'tasks').map((v) => viewButton(v, 'view', icon(VIEW_ICON[v[0]], 17, { sw: '1.8' }), h('span', null, v[1]))));
 }
 // The chat can stand alone, without the bars at the left and the right (F, or
@@ -3587,12 +3588,12 @@ function railBar() {
       signs[t.id], n ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null);
   };
   const foot = (id, title, sign, word, onclick) => h('button', { class: 'view', type: 'button', id, title, onclick }, icon(sign, 17, { sw: '1.8' }), h('span', null, word));
-  return h('nav', { class: 'rail', 'aria-label': 'Teams and views' },
-    h('div', { class: 'rail-teams' }, teams.map(square)),
+  return h('nav', { class: 'lbar', 'aria-label': 'Teams and views' },
+    h('div', { class: 'lbar-teams' }, teams.map(square)),
     h('button', { class: 'team add', type: 'button', id: 'rail-new', title: 'New factory', 'aria-label': 'New factory', onclick: () => openNewFactory() }, icon(I.plus, 15, { sw: '2' })),
     h('hr'),
     viewSwitch(),
-    h('div', { class: 'rail-views' },
+    h('div', { class: 'lbar-views' },
       foot('go-home', 'All factories (G, then H)', I.grid, 'All factories', goHome),
       foot('open-settings', 'Settings (,)', I.sliders, 'Settings', () => openSettings('agent'))));
 }
@@ -8269,7 +8270,7 @@ function draw() {
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // The open team's square is brought into sight, once for each team.
-  const squares = document.querySelector('.rail-teams'), square = squares && squares.querySelector('[aria-current]');
+  const squares = document.querySelector('.lbar-teams'), square = squares && squares.querySelector('[aria-current]');
   if (square && S.squareShown !== S.fid) { squares.scrollTop = square.offsetTop - squares.clientHeight / 2; squares.scrollLeft = square.offsetLeft - squares.clientWidth / 2; S.squareShown = S.fid; }
   // The card a checklist's number asked for, or the stop an arrow reached.
   if (S.findNext) { const el = document.querySelector('[data-stop="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }

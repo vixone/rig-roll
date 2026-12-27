@@ -155,7 +155,7 @@ func wired(t *testing.T, steps string) string {
 }
 
 func TestThePageRunsInTheFakeBrowser(t *testing.T) {
-	if got := wired(t, "show(); say(!!q('.rail'), S.view);"); got != "true factory" {
+	if got := wired(t, "show(); say(!!q('.lbar'), S.view);"); got != "true factory" {
 		t.Fatalf("got %q", got)
 	}
 }

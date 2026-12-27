@@ -33,11 +33,11 @@ true`)
 func TestTheThinBarHasASquarePerTeam(t *testing.T) {
 	wantSaid(t, barTeams+`
 show({ hub });
-const squares = () => q('.rail-teams').querySelectorAll('button');
+const squares = () => q('.lbar-teams').querySelectorAll('button');
 say(squares().map((b) => b.textContent + (b.getAttribute('aria-current') ? '*' : '') + (b.querySelector('.dot') ? '!' : '')).join(' '));
 for (const b of squares()) say(b.getAttribute('title').split('\n').join(' | '));
 say(squares()[1].getAttribute('aria-label'));
-say(q('.rail').querySelectorAll('button').map((b) => b.id || b.getAttribute('data-view')).join(' '));
+say(q('.lbar').querySelectorAll('button').map((b) => b.id || b.getAttribute('data-view')).join(' '));
 say(!!$('task-list'), !!q('.sb'), $('fac-switch').textContent);
 click(squares()[0]); say(S.fid);
 click(squares()[1]); say(S.fid, S.view);
@@ -114,4 +114,14 @@ for (const c of app.querySelectorAll('.bcard')) say(c.getAttribute('data-card'),
 T-2 false true false
 T-4 false false false
 T-3 false false true`)
+}
+
+// The bar's styles do not fall on the Board: an unfolded lane shares no class
+// with it.
+func TestTheThinBarSharesNoClassWithAnOpenLane(t *testing.T) {
+	wantSaid(t, `
+show({ mode: 'board', boardUnfold: { done: true }, board: { fid: 'team', lanes: [{ id: 'done', name: 'Done', kind: 'end', fold: true }], tasks: [] } });
+const bar = app.querySelectorAll('nav').find((n) => n.getAttribute('aria-label') === 'Teams and views').className;
+say(app.querySelectorAll('.bcol.rail').length, app.querySelectorAll('.bcol.' + bar).length);
+`, `1 0`)
 }

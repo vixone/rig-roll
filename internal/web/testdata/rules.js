@@ -36,7 +36,7 @@ async (page, { url, team, long, width, part }) => {
     for (const e of document.querySelectorAll('html, body, body *')) {
       const x = getComputedStyle(e).overflowX;
       if (e !== document.documentElement && e !== document.body && x !== 'auto' && x !== 'scroll') continue;
-      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, .rail-teams, pre, .mdtable, .an-chart')) continue;
+      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, .lbar-teams, pre, .mdtable, .an-chart')) continue;
       const edge = e.getBoundingClientRect().right;
       const out1 = [...e.querySelectorAll('*')].filter((c) => shown(c) && c.getBoundingClientRect().right > edge + 2).pop();
       out.push({ rule: 'scrolls sideways', element: name(e), detail: (e.scrollWidth - e.clientWidth) + ' px' + (out1 ? ', by ' + name(out1) + ' "' + words(out1) + '"' : '') });

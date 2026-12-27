@@ -175,7 +175,7 @@ board fgrid team 0`
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	if !strings.Contains(string(page), ".shell.alone>.rail{display:none}") {
+	if !strings.Contains(string(page), ".shell.alone>.lbar{display:none}") {
 		t.Error("the thin bar is not hidden while the chat stands alone")
 	}
 }
