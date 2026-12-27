@@ -618,26 +618,26 @@ func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 	}
 }
 
-func TestARoleWithCopiesShowsItsCountAndStrip(t *testing.T) {
+func TestARoleWithCopiesSaysHowManyWork(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + `
+	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + `
 const one = { displayName: 'Reviewer', statusText: 'Working on R-1 for T-2', status: 'working', working: 1, copies: [{ name: 'reviewer-1' }] };
 const two = { displayName: 'Builder', statusText: 'Working on S-1 for T-1', status: 'working', working: 1, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', status: 'working', running: true },
   { name: 'builder-2', displayName: 'Builder-2', task: '', status: 'idle', running: true }] };
-console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two)].join(' | '));
+console.log([roleStatus(one), roleStatus(two)].join(' | '));
 `
-	want := "Reviewer | Working on R-1 for T-2 | Builder ×2 | 1 working"
+	want := "Working on R-1 for T-2 | 1 working"
 	if got := node(t, js); got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
 }
 
-// A role's tab, its scale and the button on a waiting message: fixed,
+// A role's line, its scale and the button on a waiting message: fixed,
 // at 0 copies, failing.
 func TestARolesScaleInWords(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "scaleChoice") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
+	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "scaleChoice") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
 const SCALE_DECIDES = 'rig-roll decides';
 const fixed = { displayName: 'Builder', status: 'working', working: 1, pin: { n: 3, by: 'owner' }, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', stage: 'build', status: 'working', running: true },
@@ -646,13 +646,19 @@ const none = { displayName: 'Reviewer', statusText: 'Idle', status: 'idle', lowe
 const failing = { displayName: 'Analyst', statusText: 'Idle', status: 'idle', hold: { kind: 'failing' }, copies: [] };
 const byLead = { displayName: 'Builder', pin: { n: 2, by: 'lead', why: 'three tasks need building' }, copies: [] };
 const lead = { displayName: 'Lead', lead: true, statusText: 'Idle', copies: [{ name: 'lead' }] };
-console.log([roleTab(fixed), roleStatus(fixed), scaleChoice(fixed),
-  roleTab(none), roleStatus(none), quiet(none), roleStatus(failing), scaleChoice(byLead), scaleChoice(none),
-  roleStatus(lead), quiet(lead), scaleChoice(lead), sendNowLabel(fixed, 'builder-1')].join(' | '));
+console.log([roleStatus(fixed), scaleChoice(fixed),
+  roleStatus(none), quiet(none), roleStatus(failing), scaleChoice(byLead), scaleChoice(none),
+  roleStatus(lead), quiet(lead), sendNowLabel(fixed, 'builder-1')].join(' | '));
 `
-	want := "Builder ×2 · fixed | 1 working | Fixed at 3 by you | " +
-		"Reviewer | starts when needed | true | cannot start | Fixed at 2 by the Lead | rig-roll decides, 1 to 3 | " +
-		"Idle | false | Always one | Send to Builder-1 now"
+	want := "1 working | Fixed at 3 by you | " +
+		"starts when needed | true | cannot start | Fixed at 2 by the Lead | rig-roll decides, 1 to 3 | " +
+		"Idle | false | Send to Builder-1 now"
+	// The scale control takes it that its seat is not the Lead: both ways in leave him out.
+	for _, guard := range []string{"own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem)", "memberCopies(m)))\n          : cell('ms-' + m.name, 'Copies'"} {
+		if !strings.Contains(src, guard) {
+			t.Errorf("the Lead may reach the scale control: the page lacks %q", guard)
+		}
+	}
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -677,8 +683,7 @@ const cases = [
   { lowest: 1, highest: 1, pin: { n: 2, by: 'owner' }, copies: [] },
   { lowest: 1, highest: 3, pin: { n: 0, by: 'owner' }, copies: [] },
   { lowest: 1, highest: 3, hold: { kind: 'cap', wait: 'Held by the team cap: 6 of 6 copies run.' }, copies: [] },
-  { lowest: 1, highest: 1, copies: [] },
-  { lead: true, copies: [] }];
+  { lowest: 1, highest: 1, copies: [] }];
 cases.forEach((m) => { m.displayName = 'Builder'; });
 console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)]).join('\n'));
 `
@@ -693,7 +698,6 @@ console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)
 		"Off: fixed at 0 copies by you. No work goes to this seat.",
 		"Held by the team cap: 6 of 6 copies run.",
 		"None runs now. One starts when work comes.",
-		"The Lead always runs as one.",
 		"Scaling is switched off for the team, so it stays at one copy. The Scaling switch is at the top of Settings, Scaling.",
 	}, "\n")
 	if got := node(t, js); got != want {

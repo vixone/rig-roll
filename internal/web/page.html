@@ -1797,6 +1797,7 @@ function rankModels(models, q) {
 function money(v) { return '$' + (v || 0).toFixed(2); }
 function hubFactory(id) { return ((S.hub && S.hub.factories) || []).find((f) => f.id === id); }
 function statusOf(f) { return STATUS[f.status] || STATUS.idle; }
+function statusSign(f) { return { waiting: 'wait', working: 'going' }[f.status] || 'next'; }
 
 // ---------- actions ----------
 // send posts the draft of one box. The chat on the right (mode 'chat') talks
@@ -2831,7 +2832,7 @@ function factoryCard(f, i, groups) {
   // A server's team that cannot be reached keeps what was last heard of it.
   const away = f.server && f.server.state !== 'ok' ? serverState(f.server) : '';
   const still = f.pause && !away && !f.error && f.status !== 'waiting';
-  const word = away ? 'Not reached' : f.error ? 'Cannot start' : still ? 'Paused' : f.busy ? f.pill : statusOf(f), sign = away || f.error || still ? 'stop' : { waiting: 'wait', working: 'going' }[f.status] || 'next';
+  const word = away ? 'Not reached' : f.error ? 'Cannot start' : still ? 'Paused' : f.busy ? f.pill : statusOf(f), sign = away || f.error || still ? 'stop' : statusSign(f);
   const moved = S.drag && S.drag.id === f.id ? (S.drag.how === 'key' ? ' held' : ' gone') : '';
   return h('div', { class: 'fcard card' + (away ? '' : f.error ? ' err' : f.status === 'waiting' ? ' you' : '') + moved, role: 'button', tabindex: '0', id: 'card-' + f.id, 'data-card': f.id, 'aria-label': f.name + ', ' + word, 'aria-keyshortcuts': 'M', onclick: open,
     onpointerdown: (ev) => cardDown(ev, f.id),
@@ -3125,8 +3126,7 @@ function leaveFactory() {
 // openRemove opens the one confirm window, from a card or from Factory
 // config. from is the button's id, which gets the focus back on Cancel.
 async function openRemove(f, from) {
-  const srv = ((S.hub && S.hub.servers) || []).find((s) => f.id.indexOf(s.id + '~') === 0);
-  const rm = S.rm = { server: srv ? srv.name : '', fid: f.id, name: f.name, project: f.project, from, files: false, info: null, busy: false, error: '', removed: false };
+  const rm = S.rm = { server: serverName(serverOf(f.id)), fid: f.id, name: f.name, project: f.project, from, files: false, info: null, busy: false, error: '', removed: false };
   S.modal = 'remove';
   focusAfterDraw('rm-cancel');
   try { rm.info = await api('GET', facPath('/removal', f.id)); } catch (e) { rm.error = e.message; }
@@ -3383,10 +3383,9 @@ function sideRows() {
 // lineOrder puts what waits on the owner first, then the tasks waiting in
 // line, in the order they start; the rest keep their order, newest first.
 function lineOrder(items) {
-  const you = waitsOnYou;
-  const rest = items.filter((it) => !you(it));
+  const rest = items.filter((it) => !waitsOnYou(it));
   const q = rest.filter((it) => it.queue > 0).sort((a, b) => a.queue - b.queue);
-  return items.filter(you).concat(q, rest.filter((it) => !(it.queue > 0)));
+  return items.filter(waitsOnYou).concat(q, rest.filter((it) => !(it.queue > 0)));
 }
 // lineMoves says where a waiting task can go: first, up (before a task) and
 // down (after a task).
@@ -3451,7 +3450,7 @@ function sideBar(f) {
     h('div', { class: 'sb-foot' },
       h('button', { class: 'sb-row', type: 'button', id: 'go-home', title: 'All factories (G, then H)', onclick: goHome }, icon(I.grid, 15, { sw: '1.8' }), h('span', null, 'All factories'),
         others ? h('span', { class: 'sb-end', style: 'color: var(--you)' }, others + (others === 1 ? ' waits' : ' wait')) : null),
-      h('button', { class: 'sb-row', type: 'button', id: 'open-settings', 'aria-label': 'Settings', title: 'Settings (,)', 'aria-keyshortcuts': ',', onclick: () => openSettings('agent') }, icon(I.sliders, 15, { sw: '1.8' }), h('span', null, 'Settings'), h('span', { class: 'kbd', 'aria-hidden': 'true' }, ','))));
+      h('button', { class: 'sb-row', type: 'button', id: 'open-settings', title: 'Settings (,)', 'aria-keyshortcuts': ',', onclick: () => openSettings('agent') }, icon(I.sliders, 15, { sw: '1.8' }), h('span', null, 'Settings'), h('span', { class: 'kbd', 'aria-hidden': 'true' }, ','))));
 }
 // jumpClear empties the Jump box; the box itself may be the one in use, which
 // a redraw leaves as it is.
@@ -3638,7 +3637,7 @@ function seatRow(m, c, i) {
 // which the Lead's list does not hold.
 const PARTS_SHOWN = 6;
 function seatParts(mem) {
-  if (!mem || mem.lead || !mem.name) return null;
+  if (mem.lead || !mem.name) return null;
   const all = lineOrder(itemsOf(mem.name)), shown = S.partsAll ? all : all.slice(0, PARTS_SHOWN), lk = memberLook(mem);
   return h('section', { class: 'tm-parts', 'aria-label': mem.displayName + ': ' + lk.list },
     h('h2', null, h('span', null, mem.displayName + ': ' + lk.list.toLowerCase()), h('span', { class: 'mono', style: 'font-size: 11px; font-weight: 400; color: var(--mute)' }, String(all.length))),
@@ -3656,7 +3655,7 @@ function teamPane(mem) {
         h('h2', null, 'Team'),
         h('button', { class: 'sb-icon', id: 'open-models', type: 'button', 'aria-label': 'Models and copies', title: 'Models and copies of the team', onclick: () => openSettings('members') }, icon(I.chip, 15, { sw: '1.8' }))),
       h('ul', { class: 'tm-list' }, ms.map((m) => (m.copies || []).length > 1 ? m.copies.map((c, i) => seatRow(m, c, i)) : seatRow(m, (m.copies || [])[0], 0)))),
-    S.mode === 'chat' || (mem && !mem.lead) ? seatParts(mem) : null,
+    S.mode === 'chat' || !mem.lead ? seatParts(mem) : null,
     h('div', { class: 'tm-foot' }, h('div', null, h('span', null, git ? 'Merged today' : 'Done today'), h('span', { class: 'mono', style: 'color: var(--ink)' }, String(doneToday(ended))))));
 }
 function viewFactory() {
@@ -3680,7 +3679,7 @@ function viewFactory() {
         // In a factory it stays short of the team's own page, and scrolls.
         f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: calc(34vh / var(--scale)); overflow: auto'),
         h('div', { style: 'flex: 1; min-height: 0; display: flex' },
-          board ? boardView(mem, lk) : figures ? analyticsView() : chat ? chatPane(mem, lk, true) : centrePane(mem, lk))),
+          board ? boardView(mem, lk) : figures ? analyticsView() : chat ? chatPane(mem, lk, true) : centrePane(mem))),
       board || figures ? null : teamPane(mem)));
 }
 // ---------- the board (lanes spec §8, build L5) ----------
@@ -3703,14 +3702,19 @@ async function loadBoard() {
   } catch (e) { toast(e.message); }
 }
 // ageText is how long a card has been in its lane.
-function ageText(since, now) {
-  const t = Date.parse(since || '');
-  if (isNaN(t)) return '';
-  const m = Math.floor(Math.max(0, now - t) / 60000);
+// ageSpan is a length of time in words, '' for no time; ageText says how long
+// since a date, as a card says it.
+function ageSpan(ms) {
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (isNaN(m)) return '';
   if (m < 1) return 'just now';
-  if (m < 60) return m + ' min here';
+  if (m < 60) return m + ' min';
   const hrs = Math.floor(m / 60);
-  return hrs < 48 ? hrs + ' h here' : Math.floor(hrs / 24) + ' days here';
+  return hrs < 48 ? hrs + ' h' : Math.floor(hrs / 24) + ' days';
+}
+function ageText(since, now) {
+  const span = ageSpan(now - Date.parse(since || ''));
+  return span && span !== 'just now' ? span + ' here' : span;
 }
 // boardColumns puts the cards in the server's lanes, in its order; a card
 // in a lane the list lacks gets a column of its own at the end.
@@ -3821,10 +3825,9 @@ function boardCard(c, now, late) {
   const waits = boardWaits(c), who = seatOf(c.owner) || seatOf(c.ownerRole);
   const amber = pastLate(c.since, now, late);
   const open = () => openBoardChat(c);
-  const span = (ms) => ageText(new Date(now - ms).toISOString(), now).replace(' here', '');
-  const past = amber ? span(late * 60000) : '';
+  const past = amber ? ageSpan(late * 60000) : '';
   // In the Backlog: how old its request is, and what was merged since.
-  const wrote = Date.parse(c.written || ''), old = isNaN(wrote) ? '' : span(Math.max(0, now - wrote));
+  const old = ageSpan(now - Date.parse(c.written || ''));
   return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : '') + (S.boardFound === c.id ? ' found' : '') + (S.boardSel === c.id ? ' sel' : ''), tabindex: '0', 'data-card': c.id, 'data-stop': c.id, onfocusin: () => boardChoose(c.id), 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
     onclick: open, onkeydown: (ev, el) => { if (ev.key === 'Enter' && ev.target === el) { ev.preventDefault(); open(); } } },
     h('div', { class: 'brow' },
@@ -4011,7 +4014,7 @@ function chatCopy(mem) {
 }
 // taskState is where a task is and for how long: "build · 1 h".
 function taskState(t, now) {
-  const age = ageText(t.since, now).replace(/ here$/, '').replace(/^just now$/, 'now');
+  const age = ageSpan(now - Date.parse(t.since || '')).replace(/^just now$/, 'now');
   return laneWord(t.lane).toLowerCase() + (age ? ' · ' + age : '');
 }
 // chatState is what that copy (or the member) does now, for its row: its
@@ -4032,7 +4035,7 @@ function chatState(mem, cp, now, here) {
 // one), its state, the model and the context, More (⋯) and Full screen; in a
 // narrow row the model is cut first, then the name and the state, never the
 // context. With own it stands over a member's own chat (chatHead).
-function panelWho(mem, lk, now, own) {
+function panelWho(mem, now, own) {
   // More and Full screen end the row.
   const end = [
     moreButton('More'),
@@ -4075,7 +4078,7 @@ function chatHead(mem, own, end) {
     h('span', { class: 'chat-end' },
       cp ? ctxMeter(mine) : null,
       h('span', { class: 'chat-acts' },
-        cp ? ctxActs(mem, own, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label)) : null,
+        cp ? ctxActs(mem, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label)) : null,
         end)),
     S.moreOpen ? moreMenu(mine, cp, own) : null);
 }
@@ -4104,7 +4107,7 @@ function copyTask(c) {
 // ctxActs are Compact and Fresh start, for the More menu and ctxRow. They
 // act on cp, the copy the row names (null: the member), also while it works:
 // then they come after the step under way, and off says one is asked for.
-function ctxActs(mem, own, cp) {
+function ctxActs(mem, cp) {
   const who = cp || mem, asked = who.asked || '';
   const act = (label, title, what, busy) => {
     const mine = asked === what, needless = what === 'compact' && asked === 'fresh';
@@ -4120,7 +4123,7 @@ function ctxActs(mem, own, cp) {
 // Settings, Members; with no copy picked there is no Compact or Fresh start.
 function moreEntries(mem, own, cp) {
   const c = mem.context || {}, at = mem.handoverTokens || 0;
-  const [compact, freshStart] = ctxActs(mem, own, cp);
+  const [compact, freshStart] = ctxActs(mem, cp);
   const used = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) + ' used' : '';
   const fresh = at ? 'fresh start at ' + tokensText(at) : '';
   return [
@@ -4156,7 +4159,7 @@ function listKey(ev, box, role, close) {
   items[j].focus();
 }
 function moreKey(ev, box) { listKey(ev, box, 'menuitem', () => { S.moreOpen = false; }); }
-function moreMenu(mem, cp, own) { return menuBox('More for ' + (cp || mem).displayName, moreEntries(mem, own, cp), own ? own.pad : '16px'); }
+function moreMenu(mem, cp, own) { return menuBox('More for ' + (cp || mem).displayName, moreEntries(mem, own, cp), '16px'); }
 // moreOutside closes the More menu on a press outside it and its button.
 function moreOutside(ev) {
   if (!S.moreOpen || (ev.target && ev.target.closest && ev.target.closest('#more-menu,#more-btn'))) return;
@@ -4185,9 +4188,9 @@ function boardView(mem, lk) {
         h('span', { style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
         h('button', { class: 'gbtn small', id: 'panel-open', type: 'button', title: 'Open ' + S.boardOpen + ' in Tasks', onclick: () => openItem(lead(), S.boardOpen) }, 'Open'),
         closeButton(closeBoardChat, { id: 'board-close', 'aria-label': 'Close the chat' })),
-      panelWho(mem, lk, now),
+      panelWho(mem, now),
       alsoLine(mem, '16px'),
-      h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false, true))) : null,
+      h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false))) : null,
     S.boardAsk ? boardAskBox() : null);
 }
 // loadOlder reads the archived tasks that hold the words in S.older.q.
@@ -4237,7 +4240,7 @@ function menuBox(label, entries, right) {
         h('span', null, e.label), e.small ? h('small', { class: 'mono', style: 'font-size: 11px; color: ' + (e.off ? 'var(--off)' : 'var(--mute)') + '; overflow-wrap: anywhere' }, e.small) : null)));
 }
 // moreButton opens the menu; entries is asked only while it is open.
-function moreButton(label, id) {
+function moreButton(label) {
   const open = !!S.moreOpen;
   return h('button', { class: 'ibtn', id: 'more-btn', type: 'button', 'aria-label': label, title: label, 'aria-haspopup': 'menu', 'aria-expanded': String(open), 'aria-controls': open ? 'more-menu' : null,
     onclick: () => { S.moreOpen = !open; if (S.moreOpen) focusAfterDraw('more-0'); else render(); } }, icon(I.dots, 16));
@@ -4388,9 +4391,9 @@ function decisionCard(dec, it, pending) {
       numbers ? planNumbers(dec) : null,
       h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
         h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes', '', false, numbers ? planSent(dec) : undefined); } }, yes),
-        merge && !plain ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '') }, no),
+        merge ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '') }, no),
         dec.kind === 'refused' ? h('button', { class: 'gbtn', id: 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
-        !other ? null : plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other),
+        !other || plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other),
         merge ? h('button', { class: 'gbtn', 'data-answer': 'no', style: 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null),
       kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
         h('label', { for: 'no-reason', style: 'font-size: 13px; color: var(--mute)' }, 'If No: why? Optional; it goes in the decisions log, and later retros are told.'),
@@ -4408,7 +4411,7 @@ function decisionCard(dec, it, pending) {
 // facts, and its story from the request to the card that waits. An open
 // task has no box to write in (E-101); with none open, the page is the box
 // that starts one.
-function centrePane(mem, lk) {
+function centrePane(mem) {
   const openId = curOpenId();
   const it = openId ? S.items[openId] : null;
   const pane = (...kids) => h('section', { class: 'pane', style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0' }, kids);
@@ -4437,9 +4440,11 @@ function centrePane(mem, lk) {
   const seats = Object.keys(r.members || {}).map((role) => seatOf(r.members[role]) || seatOf(role)).filter(Boolean);
   if (!seats.length && !isConv) { const own = seatOf(it.member); if (own) seats.push(own); }
   const fact = (name, ...kids) => h('div', null, h('dt', null, name), h('dd', null, kids));
+  const from = it.origin && originText(it.origin).replace(/^From /, '');
+  const whyLine = (id, color, text) => h('p', { id, style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: ' + color + '; overflow-wrap: anywhere' }, text);
   // A task of a split plan (parts.go), and which part is meant.
   const partLink = (id, key, title) => h('span', { style: 'white-space: nowrap' }, h('button', { class: 'lnk mono', type: 'button', title: title || null, style: 'font-size: 12px', onclick: () => openItem(lead(), id) }, id), h('span', { style: 'color: var(--mute)' }, ' part ' + key));
-  const waited = pendingDec && dec.asked ? ageText(dec.asked, Date.now()).replace(/ here$/, '') : '';
+  const waited = pendingDec && dec.asked ? ageSpan(Date.now() - Date.parse(dec.asked)) : '';
   const entry = (b, i) => {
     if (editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule)) return null; // the form shows it
     const c = blockColor(b.who), files = (b.files || []).map(fileRow), when = atTime(b.at);
@@ -4466,18 +4471,16 @@ function centrePane(mem, lk) {
           line && line.leadWait ? h('span', { class: 'lead-wait', style: 'color: var(--accent); overflow-wrap: anywhere' }, line.leadWait) : null),
         seats.length ? fact(it.state === 'done' ? 'Built by' : 'With', seats.map((s) => h('span', { style: 'display: inline-flex; align-items: center; gap: 6px' }, seatRing(s.mem, s.copy, 18), s.copy ? ((s.mem.copies || []).find((c) => c.name === s.copy) || s.mem).displayName : s.mem.displayName))) : null,
         it.branch ? fact(it.ended === 'merged' ? 'Merged from' : 'Branch', h('span', { class: 'mono', style: 'font-size: 12px' }, it.branch)) : null,
-        it.parent ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => openItem(lead(), it.parent) }, it.parent)) : null,
-        it.partOf ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => openItem(lead(), it.partOf) }, it.partOf)) : null,
+        it.parent || it.partOf ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => openItem(lead(), it.parent || it.partOf) }, it.parent || it.partOf)) : null,
         it.split && it.split.filed ? fact('Split into', h('span', null, it.split.parts.filter((p) => p.task !== it.id).map((p, i) => [i ? ', ' : null, partLink(p.task, p.key, p.title)]))) : null,
         it.splitFrom ? fact('Split from', partLink(it.splitFrom.task, it.splitFrom.key)) : null,
         // A team of another computer's hub, seen from there: it cannot be opened.
-        it.origin && it.origin.factory.indexOf(':') >= 0 ? fact('From', h('span', null, originText(it.origin).replace(/^From /, '')))
-          : it.origin ? fact('From', h('button', { class: 'lnk', type: 'button', title: 'Open the task this came from', onclick: () => openFactory(teamID(serverOf(S.fid), it.origin.factory), '', it.origin.task) }, originText(it.origin).replace(/^From /, ''))) : null,
+        it.origin ? fact('From', it.origin.factory.indexOf(':') >= 0 ? h('span', null, from) : h('button', { class: 'lnk', type: 'button', title: 'Open the task this came from', onclick: () => openFactory(teamID(serverOf(S.fid), it.origin.factory), '', it.origin.task) }, from)) : null,
         it.schedule ? fact('From schedule', h('button', { class: 'lnk', type: 'button', title: 'Open the schedules', onclick: () => openSettings('schedules') }, it.schedule)) : null),
       it.away ? awayBox(it) : null,
       goal ? goalBox(goal, (line || it).summary) : (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
-      !goal && line && line.limit ? h('p', { id: 'limit-why', style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, line.limit) : null,
-      it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
+      !goal && line && line.limit ? whyLine('limit-why', 'var(--you)', line.limit) : null,
+      it.kept && it.lane === 'backlog' && !editing ? whyLine('kept-why', 'var(--soft)', 'Kept in the Backlog: ' + it.kept.why) : null,
       h('ol', { class: 'tl' },
         (it.blocks || []).map((b, i) => [entry(b, i), i === 0 && r.criteria ? h('li', { class: 'ev' }, criteriaBox(it.id, r.criteria, judged)) : null]), // under the request
         isConv ? ((box) => box ? h('li', { class: 'ev' }, box) : null)(workBox(it)) : null,
@@ -4596,7 +4599,6 @@ function filesBox(dec, it) {
   const diffs = S.diffs || (S.diffs = {}), d = diffs[dec.id];
   const load = () => { if (diffs[dec.id]) return; diffs[dec.id] = { loading: true }; api('GET', facPath('/items/') + encodeURIComponent(it.id) + '/diff').then((r) => { diffs[dec.id] = r; render(); }, (e) => { diffs[dec.id] = { error: e.message }; render(); }); };
   const patchOf = (p) => { if (!d || d.loading) return 'Loading…'; if (d.error) return d.error; const f = (d.files || []).find((x) => x.path === p); return f ? f.patch : ''; };
-  const line = diffLine;
   const open = S.openFiles || (S.openFiles = {});
   return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
     h('span', { style: 'font-size: 12px; font-weight: 600; color: var(--mute)' }, 'Changed files'),
@@ -4605,7 +4607,7 @@ function filesBox(dec, it) {
       h('summary', { class: 'mono', onclick: (ev) => { ev.preventDefault(); open[key] = !open[key]; if (open[key]) load(); render(); }, style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px' },
         icon(I.chev, 12, { sw: '2.4' }), h('span', { style: 'flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink)' }, f.path),
         f.binary ? h('span', { style: 'color: var(--mute)' }, 'binary') : [h('span', { style: 'color: var(--ok)' }, '+' + f.added), h('span', { style: 'color: var(--bad)' }, '−' + f.removed)]),
-      open[key] ? h('pre', { class: 'mono', style: 'margin: 0; padding: 8px 10px; max-height: 420px; overflow: auto; font-size: 12px; border-top: 1px solid var(--line)' }, patchOf(f.path).split('\n').map(line)) : null); }));
+      open[key] ? h('pre', { class: 'mono', style: 'margin: 0; padding: 8px 10px; max-height: 420px; overflow: auto; font-size: 12px; border-top: 1px solid var(--line)' }, patchOf(f.path).split('\n').map(diffLine)) : null); }));
 }
 // feedRows draws a feed: who speaks is said once, where the speaker
 // changes, and two or more finished steps in a row fold into one line that
@@ -4613,7 +4615,7 @@ function filesBox(dec, it) {
 function feedRows(list, mem, lk) {
   const out = []; let who = '';
   const by = (e) => {
-    const c = e.copy && (mem.copies || []).find((x) => x.name === e.copy), name = c ? c.displayName : mem.lead && e.copy === mem.name + '-2' ? mem.displayName + ' · sizing' : e.copy ? e.copy.charAt(0).toUpperCase() + e.copy.slice(1) : mem.displayName;
+    const c = e.copy && (mem.copies || []).find((x) => x.name === e.copy), name = c ? c.displayName : mem.lead && e.copy === mem.name + '-2' ? mem.displayName + ' · sizing' : e.copy ? titleCase(e.copy) : mem.displayName;
     if (who === name) return null;
     who = name;
     return h('div', { class: 'by' }, h('b', { style: 'color: ' + lk.color }, name));
@@ -4694,20 +4696,10 @@ function markedParts(text) {
   if (last < (text || '').length) out.push(text.slice(last));
   return out;
 }
-// A role's tab: its name, with the number of copies when it has several,
-// and "fixed" when its count is set by hand.
 function quiet(m) { return !m.lead && !(m.copies || []).length; }
 // signStyle colours the scaling sign: green on, yellow held (or off with
 // tasks waiting for it), grey off.
-function signStyle(state) {
-  if (state === 'on') return 'color: var(--ok); background: transparent';
-  if (state === 'held') return 'color: var(--you); background: transparent';
-  return 'color: var(--mute); background: transparent';
-}
-function roleTab(m) {
-  const n = (m.copies || []).length;
-  return (n > 1 ? m.displayName + ' ×' + n : m.displayName) + (m.pin ? ' · fixed' : '');
-}
+function signStyle(state) { return 'color: var(--' + (state === 'on' ? 'ok' : state === 'held' ? 'you' : 'mute') + '); background: transparent'; }
 // The line under a role's tab: with several copies, how many work; at 0
 // copies, that one starts when needed; a role whose Pi fails, that it
 // cannot start.
@@ -4818,7 +4810,6 @@ function scaleMost(mem, off) { return mem.pin ? mem.pin.n : off ? Math.max(1, me
 // waiting: the stages and messages that wait for a copy of the seat;
 // paused: the team's work is, so no copy starts.
 function scaleStatus(mem, off, waiting, paused) {
-  if (mem.lead) return 'The Lead always runs as one.';
   if (isOff(mem)) return offText(mem) + '. No work goes to this seat.' + (mem.hold ? ' ' + mem.hold.wait : '');
   const cs = mem.copies || [], p = mem.pin, lo = mem.lowest, hi = mem.highest, parts = [];
   const waits = (n) => n + (n === 1 ? ' task waits' : ' tasks wait'), drains = ': an idle copy stops at once; a working one finishes its stage first, then stops.';
@@ -4924,15 +4915,14 @@ function copyBoxes(mem, off) {
   if (boxes.length > 20) boxes.splice(20, boxes.length, h('li', null, h('i', { class: 'rest' }, '+' + (boxes.length - 20) + ' more')));
   return boxes.length ? h('ul', { class: 'cboxes' }, boxes) : null;
 }
-// scaleEditor is the scale control of one seat. where keeps the field ids
-// apart ('size' on Settings, Members, the only place it shows). The Lead gets one line and no controls.
-function scaleEditor(mem, where) {
+// scaleEditor is the scale control of one seat, not the Lead's: Settings,
+// Members, the only place it shows.
+function scaleEditor(mem) {
   const f = S.fac || {}, off = !!(f.scaling && !f.scaling.enabled);
   const dim = 'font-size: 12px; color: var(--mute)';
-  if (mem.lead) return h('span', { class: 'scale-status', style: dim }, scaleStatus(mem, off));
   const d = scaleDraftOf(mem), chk = scaleChecks(d, f.teamCap || 0), changed = draftChanged(d);
   const bad = scaleBad(d, chk), cap = f.teamCap || 0;
-  const id = (k) => 'sc-' + where + '-' + k + '-' + mem.name;
+  const id = (k) => 'sc-size-' + k + '-' + mem.name;
   const waiting = (((S.scale && S.scale.roles) || []).find((r) => r.name === mem.name) || {}).waiting || 0;
   // A change is sent 600 ms after the last one, so stepping from 1 to 4
   // starts the copies once; a draft with a wrong field waits.
@@ -4979,7 +4969,6 @@ function scaleEditor(mem, where) {
 // scaleChoice is a seat's choice in a few words: "rig-roll decides, 1 to 3"
 // or "Fixed at 2 by you".
 function scaleChoice(mem) {
-  if (mem.lead) return 'Always one';
   return mem.pin ? 'Fixed at ' + mem.pin.n + ' by ' + (mem.pin.by === 'lead' ? 'the Lead' : 'you') : SCALE_DECIDES + ', ' + mem.lowest + ' to ' + mem.highest;
 }
 function ctxColor(mem) {
@@ -5025,7 +5014,8 @@ function liveLine(mem, cp, name) {
 // (panelWho): full is the Chat view, one centred column; board is the
 // Board's task panel, whose own two rows stand above it, so no row or strip
 // here, and the feed shows only the copy on the task.
-function chatPane(mem, lk, full, board) {
+function chatPane(mem, lk, full) {
+  const board = !full;
   const pad = full ? 'max(16px, calc(50% - 360px))' : '16px';
   const cp = board ? panelCopy(mem, S.boardOpen) : chatCopy(mem);
   // While only the second session works, there is no run of the Lead's to steer or stop.
@@ -5037,7 +5027,7 @@ function chatPane(mem, lk, full, board) {
   const partial = Object.keys(S.partial).filter((k) => k.startsWith(S.m + '\u0000') && (!sel || k === S.m + '\u0000' + sel)).map((k) => S.partial[k]).join('\n\n');
   const tail = f.length > 400 ? f.slice(-400) : f;
   return h('section', { class: 'pane', 'aria-label': 'Chat with ' + mem.displayName, style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0' },
-    board ? null : panelWho(mem, lk, Date.now(), { pad: '16px', full }),
+    board ? null : panelWho(mem, Date.now(), true),
     board ? null : alsoLine(mem, pad),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid var(--line); background: var(--you-tint); font-size: 12px; color: var(--you)' }, mem.runsOn) : null,
     board ? null : holdLine(mem),
@@ -5073,8 +5063,7 @@ function viewNewFactory() {
             h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink)' }, h('span', { class: 'live', style: 'flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--you)' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, t)))))
       : [nfWhereRow(), folderLine()],
       nf.busy ? null : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-        builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two.',
-          'For example: research note-taking apps and write up what we should copy', 'Working out a team'),
+        builderChat(),
         h('button', { class: 'gbtn', onclick: () => { nf.mode = 'form'; render(); }, style: 'align-self: flex-start; white-space: normal; height: auto; min-height: 36px; padding-block: 6px' }, 'Pick a template or import a folder'))
       : h('div', { style: 'display: flex; flex-direction: column; gap: 18px' },
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
@@ -5215,7 +5204,7 @@ function seatPreview(req, of) {
   }
   const r = nf.seats;
   if (!r) return null;
-  const on = nf.provider || r.provider;
+  const on = nfProvider();
   const models = h('div', { role: 'group', 'aria-label': 'Models', style: 'display: flex; flex-direction: column; gap: 8px' },
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap' },
       h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Models'),
@@ -5243,7 +5232,7 @@ function nfWebBox(w) {
 async function nfInstallWeb() {
   const where = S.nf.where; // a server's team needs it on the server
   try {
-    await api('POST', (where ? '/api/s/' + where : '/api') + '/offered/web/install');
+    await api('POST', nfPath('/api/offered/web/install', where));
     S.nf.seatsKey = ''; render();
   } catch (e) { toast(e.message); }
 }
@@ -5420,24 +5409,24 @@ function nfNotice() {
 }
 
 // ---------- the builder's dialogs ----------
-function builderChat(agent, intro, placeholder, working) {
-  const bd = S.bd || {}, c = bd.chat || { messages: [] }, p = c.proposal;
+function builderChat() {
+  const bd = S.bd, c = bd.chat || { messages: [] }, p = c.proposal;
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { id: 'bd-feed', style: 'display: flex; flex-direction: column; gap: 10px; max-height: 260px; overflow: auto' },
-      h('span', { style: 'font-size: 12px; font-weight: 600; color: var(--accent)' }, agent),
-      h('p', { style: 'margin: 0; line-height: 1.55; color: var(--ink)' }, intro),
+      h('span', { style: 'font-size: 12px; font-weight: 600; color: var(--accent)' }, 'Factory builder'),
+      h('p', { style: 'margin: 0; line-height: 1.55; color: var(--ink)' }, 'What should this factory do? Describe the work in a sentence or two.'),
       c.messages.map((m) => m.who === 'you'
         ? h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); line-height: 1.5; white-space: pre-wrap' }, m.text)
         : m.who === 'builder' ? h('div', { class: 'md', style: 'line-height: 1.55; overflow-wrap: anywhere; color: var(--ink)' }, md(m.text))
         : h('p', { style: 'margin: 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: ' + (m.who === 'error' ? 'var(--bad)' : 'var(--mute)') }, m.text)),
       c.partial ? h('div', { class: 'md', style: 'line-height: 1.55; overflow-wrap: anywhere; color: var(--ink)' }, md(c.partial)) : null,
-      c.thinking ? h('span', { class: 'live mono', style: 'font-size: 12px; color: var(--ok)' }, working) : null),
+      c.thinking ? h('span', { class: 'live mono', style: 'font-size: 12px; color: var(--ok)' }, 'Working out a team') : null),
     p ? proposalCard(p) : null,
     bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: var(--bad); white-space: pre-wrap; overflow-wrap: anywhere' }, bd.error) : null,
     h('div', { class: 'cbox' },
       h('label', { for: 'bd-say', class: 'sr' }, 'Describe what you want'),
       h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; fitBox(ev.target); }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
-        placeholder: p ? 'Say what to change, or launch it' : placeholder }),
+        placeholder: p ? 'Say what to change, or launch it' : 'For example: research note-taking apps and write up what we should copy' }),
       h('div', { class: 'cbox-foot' }, h('div', { style: 'flex: 1' }), h('button', { class: 'gbtn ink small', onclick: bdSend, disabled: !!c.thinking }, 'Send'))));
 }
 function proposalCard(p) {
@@ -5510,7 +5499,7 @@ function viewSwitcher() {
       h('div', { style: 'flex: 1 1 240px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 6px; background: var(--side); border-right: 1px solid var(--line)' },
         h('span', { class: 'cap', style: 'padding: 4px 8px 6px' }, 'Factories'),
         facs.map((f) => { const on = f.id === swf.id; return h('button', { class: 'sb-row', type: 'button', id: 'sw-team-' + f.id, onclick: () => { S.swFid = f.id; render(); }, 'aria-pressed': String(on), style: 'min-height: 36px' + (f.busy ? '; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px' : '') },
-          glyph({ waiting: 'wait', working: 'going' }[f.status] || 'next'), h('span', { class: 'ellip', style: 'flex: ' + (f.busy ? '1 1 80px' : '1') + '; min-width: 0' }, f.server ? f.name + ' · ' + f.server.name : f.name),
+          glyph(statusSign(f)), h('span', { class: 'ellip', style: 'flex: ' + (f.busy ? '1 1 80px' : '1') + '; min-width: 0' }, f.server ? f.name + ' · ' + f.server.name : f.name),
           h('span', { class: 'sb-end', style: f.status === 'waiting' ? 'color: var(--you)' : null }, f.busy ? f.pill : statusOf(f))); }),
         h('div', { style: 'flex: 1; min-height: 12px' }),
         h('button', { class: 'sb-row', type: 'button', onclick: goHome }, icon(I.grid, 15, { sw: '1.8' }), 'All factories')),
@@ -6211,7 +6200,7 @@ function setMembers() {
       levels.map((t) => h('button', { type: 'button', class: 'hv mopt', role: 'option', tabindex: '-1', 'aria-selected': String(t === think),
         onclick: () => { memberClose(true); if (t !== think) patchMember(m.name, { thinking: t }, m.displayName + ' thinks at ' + t + '.'); } }, h('span', null, t), t === think ? icon(I.check, 13, { sw: '2.4' }) : null)));
     const copies = () => h('div', { class: 'mwin right copies-win', style: 'width: 344px', role: 'dialog', 'aria-label': 'Copies of ' + m.displayName },
-      scaleEditor(m, 'size'),
+      scaleEditor(m),
       m.removable ? h('div', { class: 'cpart' }, h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team', style: 'align-self: flex-start' }, 'Remove this seat')) : null);
     return h('div', { id: 'seat-' + m.name, class: 'seat-card', style: 'scroll-margin-top: 12px' },
       h('div', { class: 'mrow' },

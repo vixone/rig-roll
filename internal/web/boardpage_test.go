@@ -16,7 +16,7 @@ func boardJS(t *testing.T) string {
 		t.Fatalf("the board's constants: %v", consts)
 	}
 	code := strings.Join(consts, "\n") + "\nconst setPref = () => {};\n"
-	for _, name := range []string{"ageText", "pastLate", "boardColumns", "boardHits", "jumpHit", "jumpWhole", "jumpClear", "jumpKeeps", "boardJump", "foundWords", "laneWord", "boardWaits", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardStop", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
+	for _, name := range []string{"ageSpan", "ageText", "pastLate", "boardColumns", "boardHits", "jumpHit", "jumpWhole", "jumpClear", "jumpKeeps", "boardJump", "foundWords", "laneWord", "boardWaits", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardStop", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
 		"boardTask", "panelTask", "taskState", "chatState", "chatCopy", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "listKey", "menuBox", "moreMenu", "moreButton", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs", "alsoLine"} {
 		code += fn(t, src, name)
 	}
@@ -33,7 +33,7 @@ const MEMBERS = [{ name: 'lead', lead: true, displayName: 'Lead', copies: [] }, 
 function members() { return MEMBERS; }
 function lead() { return 'lead'; }
 function memberLook(m) { return { color: m.name === 'lead' ? '#FF8A7A' : '#3DD6C3' }; }
-function chatPane(mem, lk, full, board) { return h('aside', { id: 'chat-of-' + mem.name, 'data-board': String(!!board) }); }
+function chatPane(mem, lk, full) { return h('aside', { id: 'chat-of-' + mem.name, 'data-board': String(!full) }); }
 let opened = [], settings = [], actions = [];
 function openItem(m, id) { opened.push(m + ' ' + id); }
 function openSettings(p) { settings.push(p); S.settings = p; }
