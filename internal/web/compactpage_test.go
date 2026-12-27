@@ -40,15 +40,15 @@ func TestTheChatBarSaysCompaction(t *testing.T) {
 	got := node(t, panelJS(t)+fn(t, src, "moreEntries")+fn(t, src, "ctxActs")+`
 const m = Object.assign({}, BUILDER, { whenFull: 'compact', handoverTokens: 367000 });
 const bar = ctxMeter(m);
-console.log(bar.textContent);
-console.log(bar.querySelectorAll('[aria-label]')[0].getAttribute('aria-label'));
-console.log(ctxMeter(BUILDER).textContent);
-console.log(moreEntries(m, true, m.copies[0]).map((e) => (e && e.small) || '').join(''));
+console.log(text(bar));
+console.log(labelled(bar, /^Context/)[0].props['aria-label']);
+console.log(text(ctxMeter(BUILDER)));
+console.log(moreEntries(m, true, m.copies[0]).find((e) => e.label === 'Compact').small);
 `)
 	want := "12k of 1M · compacts at 367k\n" +
 		"Context 12k of 1M tokens; compaction at 367k\n" +
 		"12k of 1M · fresh at 175k\n" +
-		"claude-opus-5-512k of 1M used · compaction at 367k"
+		"12k of 1M used · compaction at 367k"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
