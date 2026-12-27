@@ -1,6 +1,6 @@
 ---
 name: rig-roll
-description: Graphite. A quiet, dark workspace for standing teams of agents, with the tasks at the left, one centred column to read, and the news, your questions and the team at the right.
+description: Graphite. A quiet, dark workspace for standing teams of agents, with a thin bar of teams and views at the left, one centred column to read, and the news, your questions and the team at the right.
 colors:
   bg: "#111014"
   side: "#0D0C10"
@@ -156,11 +156,11 @@ components:
 
 ## Overview
 
-**The look is called Graphite.** It is a quiet, dark workspace. The tasks stand in a sidebar at the left, the thing you read is one column in the middle, and the right bar holds the news, your questions and the team. The page is calm while the team works. Only what waits on you takes a warm colour.
+**The look is called Graphite.** It is a quiet, dark workspace. A thin bar at the left holds your teams and the views, the thing you read is one column in the middle, and the right bar holds the news, your questions and the team. The page is calm while the team works. Only what waits on you takes a warm colour.
 
 Three questions decide where a thing goes:
 
-1. What waits on me? It is the first group of the sidebar, the questions in the right bar and the tab's title; in the header when the bar is away.
+1. What waits on me? It is the questions in the right bar, a dot on a team's square and the tab's title; in the header when the right bar is away.
 2. What is happening? The team list says who works on what.
 3. What was done? The open task tells its story from the request to the merge, on one line down the page.
 
@@ -179,7 +179,7 @@ The page is `internal/web/page.html`. Its colours are CSS variables with the nam
 ## Colors
 
 ### Surfaces, darkest first
-- **Side** (#0D0C10): the sidebar and the list in Settings.
+- **Side** (#0D0C10): the left bar, the sidebar of All factories and the list in Settings.
 - **Bg** (#111014): the page, and the inside of a field.
 - **Card** (#17161B): cards, groups of settings, the message box.
 - **Ask** (#19171D): a card that asks you something.
@@ -236,7 +236,7 @@ What fills a member's context has six parts. The three that every request carrie
 - **Prose** (14px, 1.55): what a member or you wrote.
 - **Control** (13px): rows, buttons, fields, most of the page.
 - **Meta** (12px): times, help, who works on what.
-- **Label** (11px, 600, capitals): the heading of a list in the sidebar or of a group.
+- **Label** (11px, 600, capitals): the heading of a list in a sidebar or of a group.
 - **Mono** (11 to 13px): ids, paths, commands, branches, key hints.
 - Figures in tables and charts have equal widths (`tabular-nums`).
 
@@ -250,24 +250,25 @@ The page is made for a computer's screen. It fills the window, and each part scr
 
 | Part | Width | Holds |
 |---|---|---|
-| Sidebar | 256px | the factory and its switcher, the search, Chat, Board and Analytics, the tasks in groups, All factories and Settings |
-| Header | 48px high | where you are, then the signs, Auto, Rebuild and the button that folds the right bar |
+| Left bar | 68px | a square for each team, a plus for a new factory, Chat, Board and Analytics, and at the foot All factories and Settings |
+| Header | 48px high | the team's name and folder or server, where you are (not repeated when the left bar says it), then the signs, Jump to a task, New task on the Board, Auto, Rebuild and the button that folds the right bar |
 | Bar | under the view, 8 by 16px inside | what is under way and next, the box, what is left of the week's limit and today's spend |
 | Column | 720px, centred | the open task, or a chat |
 | Right bar | 312px | the news since you last looked, the cards that wait on you and, in Chat and Tasks, every member and what it does, what the chosen member did, today's figures |
 
-- **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box of its own; the bar's writes to the Lead. You make a task in the Lead's chat or with the plus beside Tasks.
-- **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no right bar, only the header, the chat's line, the column and the box. What waits on you then stands in the header. The other views always keep the sidebar.
+- **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box of its own; the bar's writes to the Lead, and *Board* in the header leads back. You make a task in the Lead's chat or with *New task* on the Board.
+- **The left bar** is Side with a Line at its right. A team's square is 38px with its letters, never the same for two teams; the open one has an Accent line, and a warm dot says a card waits on you. With more teams than fit, only the squares scroll. A view is its icon over its word.
+- **The chat alone** (`F`, or the button at the end of its line) has no left bar and no right bar, only the header, the chat's line, the column and the box. What waits on you then stands in the header. The other views always keep the left bar.
 - **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. At 1125px and less, where the page stacks, it stays at the bottom of the window.
 - **The right bar** stands beside the header, the view and the bar, on Side with a Line at its left. The fold button puts it away, and while it is away the button shows how many cards wait. News are plain rows; a card that waits is an ask card with its buttons sharing the width.
 - **The Board** takes all the width the right bar leaves. A card opens its task in a 420px panel over the right side of the Board, beside the right bar.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and one thing takes the warm colour: the small arrow and figure of a conversation that went past the handover limit, in the list and at the fact that says when.
-- **All factories** has the same sidebar with what the wall shows and the templates, then what waits on you as a list, then the wall: cards of at least 320px, 14px apart.
+- **All factories** has a 256px sidebar of its own with what the wall shows and the templates, then what waits on you as a list, then the wall: cards of at least 320px, 14px apart.
 - **Settings** is a window of at most 1120 by 820px with a 228px list. A row has its words at the left and its control at the right edge.
 
 Space is 4, 6, 8, 10, 12 and 14px inside things, 16px in cards and 24px at the edge of the page. A row of the sidebar is 30px high, a button in the header 32px, any other control 36px, a field on a card that asks 40px. In a dense row a control is 28px.
 
-At 1475px and less the team stands as one row under the header, and the right bar, with the news and the cards, is away until its button slides it over the page. At 1125px and less the page stacks, so that it can be used in a small window; that layout gets no design of its own.
+At 1475px and less the team stands as one row under the header, and the right bar, with the news and the cards, is away until its button slides it over the page. At 1125px and less the page stacks, the left bar lying across the top, so that it can be used in a small window; that layout gets no design of its own.
 
 ## Depth
 
@@ -311,7 +312,7 @@ The label says what happens.
 - Focus is a 2px Accent outline, 2px outside. A button that cannot be used is at half strength.
 
 ### Sidebar rows
-30px high: a sign, the id in mono, the title cut to one line, then one short word at the end (*merge*, *reply*, *next*, *2*) or the ring of who works on it. The current row is Lit.
+The rows of All factories, the switcher and Jump to a task, 30px high. A task found is a sign, the id in mono, the title cut to one line, then one short word at the end (*merge*, *reply*, *next*, *2*) or the ring of who works on it. The current row is Lit.
 
 ### The story of a task
 A thin line down the left with a point for each step: the request, the criteria, who worked on it and for how long, what they said, the check, the card. A card that waits on you is the last point, filled with the warm colour. Older or finished detail folds into one line that says what is in it.

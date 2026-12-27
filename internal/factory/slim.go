@@ -82,9 +82,6 @@ const cutsCard = "cuts"
 
 // --- sizes ---
 
-// estTokens is a text's size in estimated tokens.
-func estTokens(s string) int { return (utf8.RuneCountInString(s) + 3) / 4 }
-
 type sized struct {
 	name   string
 	tokens int
@@ -104,7 +101,7 @@ type seatSize struct {
 func (s seatSize) total() int {
 	n := s.rigroll
 	for _, v := range s.sec {
-		n += estTokens(v)
+		n += skills.Tokens(v)
 	}
 	for _, l := range [][]sized{s.skills, s.tools} {
 		for _, x := range l {
@@ -125,16 +122,13 @@ func (f *Factory) diskSections(role string) (body string, sec map[string]string,
 }
 
 func skillSize(s memberSkill) int {
-	about := ""
 	if s.added != nil {
-		about = s.added.Description
-	} else {
-		about = skills.About(s.path)
+		return s.added.Tokens
 	}
-	return estTokens(fmt.Sprintf("  <skill>\n    <name>%s</name>\n    <description>%s</description>\n    <location>%s</location>\n  </skill>\n", s.name, about, s.path))
+	return skills.PromptTokens(s.name, s.path)
 }
 
-func toolSize(t ToolInfo) int { return estTokens(t.Name + t.Description + t.Parameters) }
+func toolSize(t ToolInfo) int { return skills.Tokens(t.Name + t.Description + t.Parameters) }
 
 // seatSize measures a seat. Call with f.mu held.
 func (f *Factory) seatSize(role string) seatSize {
@@ -147,7 +141,7 @@ func (f *Factory) seatSize(role string) seatSize {
 		text := f.composePrompt(m, f.work)
 		text, _, _ = strings.Cut(text, "\n## Your handover note from your previous session\n")
 		own := strings.TrimSpace(f.def.Workers[role].Prompt)
-		out.rigroll = estTokens(strings.Replace(text, own, "", 1))
+		out.rigroll = skills.Tokens(strings.Replace(text, own, "", 1))
 	}
 	off := f.toolsOff(role)
 	for _, s := range f.skillsOf(role, f.work) {
@@ -262,7 +256,7 @@ func (f *Factory) slimList(r retro, at string) (string, map[string]map[string]st
 		var secs []string
 		for _, sec := range Sections {
 			if v := s.sec[sec.Key]; v != "" {
-				secs = append(secs, fmt.Sprintf("%s (%s) %s", sec.Heading, sec.Key, thousands(estTokens(v))))
+				secs = append(secs, fmt.Sprintf("%s (%s) %s", sec.Heading, sec.Key, thousands(skills.Tokens(v))))
 			}
 		}
 		if s.fault != "" {
@@ -397,12 +391,7 @@ func (c promptCut) words(n int) string {
 	case c.Skill != "":
 		return sw + " the skill " + c.Skill
 	}
-	heading := c.Section
-	for _, s := range Sections {
-		if s.Key == c.Section {
-			heading = s.Heading
-		}
-	}
+	heading := sectionHeading(c.Section)
 	quote := func(s string) string { return "“" + ClipRunes(oneLine(s), n) + "”" }
 	switch {
 	case c.Back != "" && c.Old == "":
@@ -420,13 +409,7 @@ func (c promptCut) full(name string) string {
 	case c.Tool != "" || c.Skill != "":
 		fmt.Fprintf(&b, "%s: %s", name, strings.Replace(c.words(0), "switched", "switch", 1))
 	default:
-		heading := c.Section
-		for _, s := range Sections {
-			if s.Key == c.Section {
-				heading = s.Heading
-			}
-		}
-		fmt.Fprintf(&b, "%s, %s.\nOld lines:\n%s\nNew lines:\n%s", name, heading, cmp.Or(c.Old, "(none: lines are added)"), cmp.Or(c.New, "(none: the lines go)"))
+		fmt.Fprintf(&b, "%s, %s.\nOld lines:\n%s\nNew lines:\n%s", name, sectionHeading(c.Section), cmp.Or(c.Old, "(none: lines are added)"), cmp.Or(c.New, "(none: the lines go)"))
 		if c.Old == "" && c.After != "" {
 			b.WriteString("\nThey go after the line:\n" + c.After)
 		}
@@ -534,7 +517,7 @@ func (f *Factory) buildSlim(n int, cuts []promptCut) (*slimPlan, error) {
 				return fail(err)
 			}
 			texts[c.Role][c.Section] = now
-			size[1] += estTokens(now) - estTokens(was)
+			size[1] += skills.Tokens(now) - skills.Tokens(was)
 		} else {
 			key, tokens := c.Tool, 0
 			if c.Skill != "" {
@@ -1054,13 +1037,11 @@ func (f *Factory) slimDo(card string, asked slimPlan, answer, reason string) (st
 		f.saveState()
 	}
 	f.mu.Unlock()
-	said, ended := f.applySlim()
-	if !ended {
+	if _, ended := f.applySlim(); !ended {
 		return "", errors.New("The cuts were not written.")
 	}
 	f.changed()
-	if strings.Contains(said, ": nothing changed, because ") {
-		return said, nil
-	}
-	return done, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return cmp.Or(f.st.Retro.CardSaid, done), nil
 }

@@ -224,9 +224,9 @@ const S = { fid: '', open: {}, items: {}, m: '', mode: 'chat' };
 openFactory('a', '', '');
 const kept = S.mode;
 openFactory('a', '', 'T-7');
-console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead + ' ' + S.reveal);
+console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead);
 `
-	if got := node(t, js); got != "chat | tasks | T-7 T-7" {
+	if got := node(t, js); got != "chat | tasks | T-7" {
 		t.Fatalf("layout after opening: %s", got)
 	}
 }
@@ -311,10 +311,10 @@ function promptKeep() { return keep; } function loadItem(id) { loaded += id; } f
 const S = { m: 'lead', open: {}, mode: 'chat' };
 ` + fn(t, src, "showColumns") + fn(t, src, "openItem") + `
 openItem('reviewer', 'R-17');
-console.log(S.mode + ' | ' + S.m + ' ' + S.open.reviewer + ' ' + S.reveal + ' ' + loaded);
+console.log(S.mode + ' | ' + S.m + ' ' + S.open.reviewer + ' ' + loaded);
 keep = true; openItem('builder', 'B-1'); console.log(S.m); // unsent prompt text the owner keeps
 `
-	if got := node(t, js); got != "tasks | reviewer R-17 R-17 R-17 push\nreviewer" {
+	if got := node(t, js); got != "tasks | reviewer R-17 R-17 push\nreviewer" {
 		t.Fatalf("after openItem: %s", got)
 	}
 }
@@ -647,7 +647,7 @@ console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)
 		"Off: fixed at 0 copies by you. No work goes to this seat.",
 		"Held by the team cap: 6 of 6 copies run.",
 		"None runs now. One starts when work comes.",
-		"Scaling is switched off for the team, so it stays at one copy. The Scaling switch is at the top of Settings, Scaling.",
+		"Scaling is switched off for the team, so it stays at one copy. The Scaling switch is in Settings, Members, under Scaling.",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -688,7 +688,7 @@ console.log(out.join('\n'));
 		`{"hi":"Highest must be at least 1."}`,
 		`{"hi":"Highest must be at least Lowest."}`,
 		`{"hi":"Type a whole number."}`,
-		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Scaling."}`,
+		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Members, under Scaling."}`,
 		`{"n":"A fixed number is 0 or more."}`,
 		`{"n":"Type a whole number."}`,
 		`{"note":"The team cap allows at most 5 here, so Highest 9 is never reached."}`,
@@ -904,8 +904,8 @@ console.log(out.join('\n'));
 }
 
 // The owner took the Lead's Mailbox panel off its tab: the queue
-// stays behind it, but the tab draws no panel, empty or full, and the task
-// list is the last thing in the list pane.
+// stays behind it, but the tab draws no panel, empty or full, and neither
+// does the window of tasks.
 func TestTheLeadsTabHasNoMailbox(t *testing.T) {
 	js := openListJS(t) + `
 const queue = [
@@ -913,7 +913,7 @@ const queue = [
   { turn: 'L-2', kind: 'owner', words: 'your message', owner: true, at: '2026-12-21T17:56:00Z' },
   { turn: 'L-3', task: 'T-2', kind: 'report', words: 'report', at: '2026-12-21T15:55:00Z' },
 ];
-S.fac.leadQueue = []; const before = words(draw());
+S.jump = 'task'; S.fac.leadQueue = []; const before = words(draw());
 S.fac.leadQueue = queue; console.log(words(draw()) === before, words(draw()).includes('size check'));
 `
 	if got := node(t, js); got != "true false" {

@@ -1,5 +1,5 @@
 // Draws every view and window of the test hub's page at one width and applies
-// three layout rules that know nothing about any one fault. browser_check_test.go
+// four layout rules that know nothing about any one fault. browser_check_test.go
 // runs it with `playwright-cli run-code`.
 async (page, { url, team, long, width, part }) => {
   const faults = [], missing = [];
@@ -31,11 +31,12 @@ async (page, { url, team, long, width, part }) => {
     const words = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
     // 1. Nothing scrolls sideways, except what is meant to: the board's row
-    // of lanes, code blocks, a message's table and a chart.
+    // of lanes, the thin bar's squares in a narrow window, code blocks, a
+    // message's table and a chart.
     for (const e of document.querySelectorAll('html, body, body *')) {
       const x = getComputedStyle(e).overflowX;
       if (e !== document.documentElement && e !== document.body && x !== 'auto' && x !== 'scroll') continue;
-      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, pre, .mdtable, .an-chart')) continue;
+      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, .lbar-teams, pre, .mdtable, .an-chart')) continue;
       const edge = e.getBoundingClientRect().right;
       const out1 = [...e.querySelectorAll('*')].filter((c) => shown(c) && c.getBoundingClientRect().right > edge + 2).pop();
       out.push({ rule: 'scrolls sideways', element: name(e), detail: (e.scrollWidth - e.clientWidth) + ' px' + (out1 ? ', by ' + name(out1) + ' "' + words(out1) + '"' : '') });
@@ -69,6 +70,14 @@ async (page, { url, team, long, width, part }) => {
       .map((h) => [h.getBoundingClientRect().height, h.parentElement.getAttribute('aria-label')]);
     const low = Math.min(...heads.map((h) => h[0]));
     for (const [px, lane] of heads) if (px - low > 2) out.push({ rule: 'is a taller heading', element: 'heading "' + lane + '"', detail: Math.round(px) + ' px, others ' + Math.round(low) });
+
+    // 4. A message box stays inside what holds it, the Board's panel or the bar.
+    for (const e of [...document.querySelectorAll('#board-panel .cbox, .footbar .cbox')].filter(shown)) {
+      const holder = e.closest('#board-panel, .footbar');
+      const c = e.getBoundingClientRect(), p = holder.getBoundingClientRect();
+      const px = Math.max(c.bottom - p.bottom, p.top - c.top, c.right - p.right, p.left - c.left);
+      if (px > 1) out.push({ rule: 'runs past what holds it', element: 'message box in ' + own(holder), detail: Math.round(px) + ' px' });
+    }
     return out;
   }, win);
 
@@ -104,7 +113,7 @@ async (page, { url, team, long, width, part }) => {
   // parts.
   // shut closes every window, so the next one opens on a plain page.
   const shut = () => page.evaluate(() => {
-    Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', sideOpen: false, moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null });
+    Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', sideOpen: false, moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null, jump: '' });
     render();
   });
   const window_ = async (view, open, win, see = win) => { await show(view, open, see, win); await shut(); await settle(); };
@@ -115,11 +124,41 @@ async (page, { url, team, long, width, part }) => {
       await show(view, go(home + '?m=lead&open=' + id), '#item-title');
     }
     await show('Board', go(home + '?view=board'), '#board .blane');
+    // The Board's header is one row in every window from 1000px up, with the
+    // right bar open (above 1475px) or away, searching or not. One part tries
+    // the widths, so the others do not repeat it.
+    const oneRow = async (words, at) => {
+      await page.evaluate((w) => { S.jump = w; render(); }, words);
+      await settle();
+      const hd = await page.evaluate(() => Math.round(document.querySelector('.hd').getBoundingClientRect().height));
+      if (hd > 80) missing.push('Board searched "' + words + '" at ' + at + ': the header is ' + hd + ' px high, more than one row');
+    };
+    const long = 'words that no task of this team holds anywhere';
+    for (const w of width === 1000 ? [1000, 1126, 1401, 1440, 1476, 1512, 1728, 1920] : [width]) {
+      await page.setViewportSize({ width: w, height: 850 });
+      for (const words of ['', 'page', long]) await oneRow(words, w);
+    }
+    await page.setViewportSize({ width, height: 850 });
+    await show('Board with a long search', run((w) => { S.jump = w; render(); }, long), '#jump-reset');
+    await shut();
     await show('Board with its folded lanes open', async () => {
       const folded = page.locator('#board .bfold');
       for (let n = await folded.count(); n > 0; n--) { await folded.first().click(); await settle(); }
     }, '#board .blane[data-lane="done"]');
-    await show("A card's chat on the Board", run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build), '#board-panel .panel-name');
+    // More teams than the thin bar has room for: its squares scroll.
+    await show('Board with many teams', run(() => {
+      S.hub.factories = S.hub.factories.concat([...Array(30).keys()].map((i) => ({ ...S.hub.factories[0], id: 'more-' + i, name: 'More ' + i })));
+      render();
+    }), '#rail-more-29');
+    // Stop shows only while the member works: then the box stands under its feed.
+    // The questions below take the panel's height, so the notices the views above
+    // closed are brought back; wider, the right bar holds the questions.
+    await show("A card's chat on the Board", run((id) => {
+      localStorage.setItem('rigroll.closedCards', '[]');
+      openBoardChat(S.board.tasks.find((t) => t.id === id));
+    }, ids.build), '#board-panel .cbox .gbtn.bad');
+    const notices = await page.locator('.nlist>.notice').count(), need = width > 1125 ? 3 : 1;
+    if (width <= 1475 && notices < need) missing.push("A card's chat on the Board: " + notices + ' notices, not ' + need);
   } else if (part === 'chat') {
     await show('Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id');
     await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
@@ -147,23 +186,27 @@ async (page, { url, team, long, width, part }) => {
     for (const [cell, label] of [['mm', 'Model'], ['mt', 'Thinking'], ['ms', 'Copies'], ['mfb', 'Fresh start']]) {
       await window_(label + ' of a member', run((cell) => { openSettings('members'); S.cell = cell + '-builder'; S.cellShow = true; render(); }, cell), '.mwin');
     }
+    // Members' Scaling and Spend: a window of each.
+    for (const [cell, label] of [['set-atonce', 'Tasks started at once'], ['set-pauseat', 'Pause at account limit']]) {
+      // The page is opened first: it starts at its top, and these lines are lower.
+      await window_(label, async () => { await run(() => openSettings('members'))(); await settle(); await run((cell) => { S.cell = cell; S.cellShow = true; render(); }, cell)(); }, '.mwin');
+    }
     await window_('The More menu', async () => {
       await run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build)();
       await page.locator('#board-panel #more-btn').click();
     }, '#more-menu');
     await window_("The Board's question", run((id) => boardMove(S.board.tasks.find((t) => t.id === id), 'blocked'), ids.waiting), '#board-ask');
-    // A narrow page folds the tasks, and Home's menu, under a button.
-    const side = async (view) => window_(view, () => page.locator('#side-open').click(), '.sb.open', '.sb.open .sb-jump');
+    await window_('Jump to a task, with results', run(() => { openJump(); S.jump = 'a'; render(); }), titled('jump-title'), '.jumpwin [data-item]');
     // The pop-up shows while the pointer is on the day's spend.
     const plan = async (view, button) => {
       await window_(view, () => page.locator(button).hover(), '#plan-panel');
       await page.mouse.move(0, 0);
     };
-    if (width <= 1125) await side('The tasks under their button');
     await plan('The plan pop-up', '#spend-open');
     await go(url + '/')();
     await page.locator('[data-card]').first().waitFor();
-    if (width <= 1125) await side("Home's menu");
+    // A narrow page folds Home's menu under a button.
+    if (width <= 1125) await window_("Home's menu", () => page.locator('#side-open').click(), '.sb.open', '.sb.open .sb-jump');
     await plan('The plan pop-up on Home', '#spend-all');
   }
   return { browser, faults, missing };

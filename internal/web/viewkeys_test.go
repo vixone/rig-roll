@@ -17,14 +17,14 @@ func viewKeysJS(t *testing.T) string {
 	if keys == "" {
 		t.Fatal("the page lacks the keys")
 	}
-	return treeJS + viewsJS(t, src) + fn(t, src, "keyRows") + fn(t, src, "pref") + fn(t, src, "setPref") + `
+	return treeJS + viewsJS(t, src) + fn(t, src, "keyRows") + fn(t, src, "openJump") + fn(t, src, "pref") + fn(t, src, "setPref") + `
 const store = {}, localStorage = { getItem: (k) => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; } };
 const planEscape = () => false, moreEscape = () => false, pickEscape = () => false, memberEscape = () => false, promptKeep = () => false;
 let keydown; const document = { addEventListener: (_, f) => { keydown = f; } };
 ` + keys + `
 let made = 0, pushed = 0, hit = false;
 const S = { view: 'factory', fid: 'team', m: 'lead', open: {}, mode: 'tasks' };
-const boardKey = () => false, members = () => [], sideRows = () => [], newConversation = () => { made++; };
+const boardKey = () => false, members = () => [], walkRows = () => [], newConversation = () => { made++; };
 let said = 0, focused = '';
 const focusSay = () => { said++; }, focusAfterDraw = (id) => { focused = id; };
 const render = () => {}, loadBoard = () => {}, anEnter = () => {}, syncAddress = (push) => { if (push) pushed++; };
@@ -57,20 +57,19 @@ S.mode = 'board'; console.log(press('t'), press('t'));
 	}
 }
 
-// F shows the chat alone, and F or Esc brings the tasks and the team back.
-// The choice holds for the Chat view only, and is still there on the way
-// back to it. Esc first leaves the message box, and "/" shows the tasks to
-// search them until Esc.
+// F shows the chat alone, and F or Esc brings the bars back. The choice holds
+// for the Chat view only, and is still there on the way back to it. Esc first
+// leaves the message box, and "/" opens Jump to a task until Esc.
 func TestFShowsTheChatAlone(t *testing.T) {
 	js := viewKeysJS(t) + `
-const say = (w) => console.log(w, chatAlone(), S.sideOpen === true, JSON.stringify(store));
+const say = (w) => console.log(w, chatAlone(), S.modal === 'jump', JSON.stringify(store));
 S.mode = 'chat'; say('at first'); press('f'); say('F'); press('f'); say('F again'); press('F');
 for (const v of ['tasks', 'board', 'analytics']) { S.mode = v; press('f'); say(v); }
 S.mode = 'chat'; say('back in chat');
 press('/'); say('/'); press('Escape'); say('Esc');
 let left = 0; press('Escape', { target: { tagName: 'TEXTAREA', blur: () => { left++; } } }); say('Esc in the box ' + left);
 press('Escape'); say('Esc');
-press('/'); press('f'); say('F while the tasks are searched');
+press('/'); press('f'); say('F under the window'); press('Escape'); say('Esc');
 press('f', { target: { tagName: 'TEXTAREA' } }); press('f', { metaKey: true }); S.modal = 'new'; press('f'); S.modal = null; say('typing, Cmd+F, a window');
 `
 	want := `at first false false {}
@@ -84,8 +83,9 @@ back in chat true false {"rigroll.chatAlone":"1"}
 Esc true false {"rigroll.chatAlone":"1"}
 Esc in the box 1 true false {"rigroll.chatAlone":"1"}
 Esc false false {"rigroll.chatAlone":"0"}
-F while the tasks are searched true false {"rigroll.chatAlone":"1"}
-typing, Cmd+F, a window true false {"rigroll.chatAlone":"1"}`
+F under the window false true {"rigroll.chatAlone":"0"}
+Esc false false {"rigroll.chatAlone":"0"}
+typing, Cmd+F, a window false false {"rigroll.chatAlone":"0"}`
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -112,10 +112,11 @@ console.log(out.join(''), S.mode, made);
 // land in a message box.
 func TestChangingViewPutsNoCursorInABox(t *testing.T) {
 	js := viewKeysJS(t) + `
-console.log(views.map((v) => { S.mode = v; focused = ''; return press('/') + ':' + focused; }).join(' ') + ' ' + S.sideOpen);
+console.log(views.map((v) => { S.mode = v; S.modal = null; focused = ''; return press('/') + ':' + focused; }).join(' ') + ' ' + S.modal);
+S.modal = null;
 S.mode = 'board'; S.focusNext = 'say'; press('c'); console.log(S.mode + ' [' + S.focusNext + ']');
 `
-	if got, want := node(t, js), "tasks:jump chat:jump board:jump analytics:jump true\nchat []"; got != want {
+	if got, want := node(t, js), "tasks:jump chat:jump board:jump analytics:jump jump\nchat []"; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
@@ -124,31 +125,31 @@ S.mode = 'board'; S.focusNext = 'say'; press('c'); console.log(S.mode + ' [' + S
 // list in Settings says what the keys do.
 func TestViewKeysAreNamed(t *testing.T) {
 	js := viewKeysJS(t) + `
-console.log([viewButton(VIEWS[0], '', 'Tasks')].concat(viewSwitch().kids).map((b) => [text(b), b.props.title, b.props['aria-keyshortcuts']].join('|')).join(', '));
+console.log(viewSwitch().kids.map((b) => [text(b), b.props.title, b.props['aria-keyshortcuts']].join('|')).join(', '));
 for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T', 'C', 'B', 'A', '/', 'F'].includes(key)) console.log(key + ': ' + does); }
 `
-	want := "Tasks|Tasks (T)|T, ChatC|Chat (C)|C, BoardB|Board (B)|B, AnalyticsA|Analytics (A)|A\n" +
+	want := "Chat|Chat (C)|C, Board|Board (B)|B, Analytics|Analytics (A)|A\n" +
 		"T: Go to Tasks; on Tasks, start a new task with the Lead\n" +
 		"C: Go to Chat; on Chat, write a message\n" +
-		"F: On Chat, full screen: only the chat, without the tasks and the team; again to bring them back\n" +
+		"F: On Chat, full screen: only the chat, without the bars at both sides; again to bring them back\n" +
 		"B: Go to Board\n" +
 		"A: Go to Analytics\n" +
-		"/: Find a task (on the Board: only the cards it finds; on All factories: a factory)"
+		"/: Jump to a task (on the Board: only the cards it finds stay; on All factories: find a factory)"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
 // While the chat stands alone the page draws no team and no right bar and
-// hides the sidebar until "/" opens it; the sign for what waits on the owner,
-// which the sidebar lists, moves into the header. The other views keep the
-// bar, and in a narrow window Chat and Tasks the team's row.
+// hides the thin bar; the sign for what waits on the owner stands in the
+// header. The other views keep the right bar, and in a narrow window Chat and
+// Tasks the team's row.
 func TestTheChatAloneKeepsWhatWaitsInSight(t *testing.T) {
 	src := pageScript(t)
 	js := treeJS + `
 const S = { fac: { name: 'Notes', status: 'waiting', pill: 'Waiting on you · 1 decision', pillItem: 'T-8', open: 1, done: 0 }, m: 'lead', chatAlone: true };
 const cur = () => ({ name: 'lead', displayName: 'Lead', lead: true }), lead = () => 'lead', memberLook = () => ({}), curOpenId = () => '', an = () => ({ seat: '' });
-const sideBar = () => h('div', { id: 'side' }), headBar = (f, where, extra) => h('header', null, extra), teamPane = () => h('aside', { id: 'team' }), setupBanner = () => null;
+const railBar = () => h('nav', { id: 'rail' }), headBar = (f, where, extra) => h('header', null, extra), teamPane = () => h('aside', { id: 'team' }), setupBanner = () => null;
 const boardView = () => null, analyticsView = () => null, chatPane = () => null, centrePane = () => null, openItem = (m, id) => { console.log('open', m, id); };
 let wide = true;
 const barWide = () => wide, barUp = () => wide && !chatAlone(), seeTeam = () => 0, barButton = () => null, footBar = () => null, rightBar = () => barUp() ? h('aside', { id: 'bar' }) : null;
@@ -156,10 +157,10 @@ const barWide = () => wide, barUp = () => wide && !chatAlone(), seeTeam = () => 
 const has = (v, id) => all(v, (n) => n.props.id === id).length;
 for (const mode of ['chat', 'tasks', 'board', 'analytics']) {
   S.mode = mode; const v = viewFactory();
-  console.log(mode, v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign-head'), 'bar', has(v, 'bar'), 'team', has(v, 'team'));
+  console.log(mode, v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign'), 'bar', has(v, 'bar'), 'team', has(v, 'team'));
 }
-S.mode = 'chat'; all(viewFactory(), (n) => n.props.id === 'owner-sign-head')[0].props.onclick();
-S.chatAlone = false; const v = viewFactory(); console.log(v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign-head'));
+S.mode = 'chat'; all(viewFactory(), (n) => n.props.id === 'owner-sign')[0].props.onclick();
+S.chatAlone = false; const v = viewFactory(); console.log(v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign'));
 wide = false; for (const mode of ['chat', 'tasks', 'board']) { S.mode = mode; const n = viewFactory(); console.log(mode, n.kids[1].props.class, 'team', has(n, 'team')); }
 `
 	want := `chat shell alone fgrid sign 1 bar 0 team 0
@@ -174,7 +175,7 @@ board fgrid team 0`
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	if !strings.Contains(string(page), ".shell.alone>.sb:not(.open){display:none}") {
-		t.Error("the sidebar is not hidden while the chat stands alone")
+	if !strings.Contains(string(page), ".shell.alone>.lbar{display:none}") {
+		t.Error("the thin bar is not hidden while the chat stands alone")
 	}
 }

@@ -138,7 +138,7 @@ function show(more, fac) {
   Object.assign(S, { view: 'factory', fid: 'team', m: 'lead', mode: 'tasks', app: { state: 'idle', newer: 0 }, hub: { factories: [], waiting: [], links: [] }, models: [], fac: team(fac) }, more);
   paint();
 }
-// open puts a conversation task on screen, in the Tasks view and the list.
+// open puts a conversation task on screen, in the Tasks view.
 function open(more, fac) {
   const it = Object.assign({ id: 'T-1', kind: 'conversation', title: 'Fix the door', state: 'open', member: 'lead', decisions: [], blocks: [] }, more);
   show({ items: { 'T-1': it }, open: { lead: 'T-1' } }, Object.assign({ items: [Object.assign({ lane: 'running', phase: 'running' }, it)] }, fac));
@@ -155,7 +155,7 @@ func wired(t *testing.T, steps string) string {
 }
 
 func TestThePageRunsInTheFakeBrowser(t *testing.T) {
-	if got := wired(t, "show(); say(!!$('task-list'), S.view);"); got != "true factory" {
+	if got := wired(t, "show(); say(!!q('.lbar'), S.view);"); got != "true factory" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -262,15 +262,15 @@ const stop = (id) => q('[data-stop="' + id + '"]');
 stop('T-1').focus(); S.boardSel = 'T-2'; paint();
 say('card', document.activeElement === stop('T-2'));
 
-open(); S.reveal = 'T-1'; paint();
-say('reveal', q('[data-item="T-1"]').scrolled, S.reveal === '');
+S.hub = { factories: [{ id: 'team', name: 'Team' }], waiting: [], links: [] }; S.squareShown = ''; draw(); q('.lbar-teams').clientHeight = 400; draw();
+say('square', S.squareShown.split(' ')[0]);
 
 show({ settings: 'members', seatNext: 'builder' });
 say('seat', $('seat-builder').scrolled, S.seatNext === '');
 `)
 	want := `field true true 2 3
 card true
-reveal 1 true
+square team
 seat 1 true`
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -289,20 +289,20 @@ const app = { state: 'idle', newer: 0 };
 const plan = () => !!$('plan-panel') && $('plan-panel').style.left;
 show({ view: 'home', app }); say('home', plan(), !!$('app-button'));
 show({ app }, { heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '', enabled: true } });
-say('team', plan(), ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
+say('team', plan() || 'by CSS', ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
 say('spend', $('spend-open').textContent);
-click($('spend-open')); say('opens', S.settings);
+click($('spend-open')); say('opens', S.settings, S.part);
 show({}, { scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true } }); say('no sign', !$('scale-sign'));
-show({}, { status: 'waiting', pill: 'Waiting on you', pillItem: 'T-1' });
+show({ mode: 'chat', chatAlone: true }, { status: 'waiting', pill: 'Waiting on you', pillItem: 'T-1' });
 say('sign', !!$('owner-sign'));
 `)
 	want := `keys true
 skill true
 skill card true
 home 16px true
-team 16px all
+team by CSS all
 spend $0.00 today
-opens spend
+opens members part-spend
 no sign true
 sign true`
 	if strings.TrimSpace(got) != want {
@@ -317,12 +317,12 @@ setTidy = () => h('p', { id: 'marker-tidy' });
 const nav = (name) => app.querySelectorAll('button').find((b) => b.textContent.startsWith(name));
 show(); click(nav('Analytics')); paint(); say('analytics', S.mode, !!$('marker-analytics'));
 show({ settings: 'agent' }); click(button('Tidy')); paint(); say('tidy', S.settings, !!$('marker-tidy'));
-show({ mode: 'board' }); click(q('.sb-title')); say('heading', S.mode);
+show({ mode: 'board' }); click(q('[data-view="chat"]')); say('bar', S.mode);
 show({ mode: 'board', boardOpen: 'T-1' }); click($('chat-full')); say('full', S.mode);
 `)
 	want := `analytics analytics true
 tidy tidy true
-heading tasks
+bar chat
 full chat`
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -426,10 +426,10 @@ seat(); S.moreOpen = true; S.settings = null; S.mode = 'chat'; S.m = 'builder'; 
 say('strip', !!$('copy-all'));
 click(app.querySelectorAll('[role="menuitem"]').find((b) => b.textContent.startsWith('How many copies'))); say('copies', S.settings, S.cell);
 
-show({ settings: 'scale', scale: { roles: [], holds: [], tasks: [{ id: 'T-9', short: 'Door', text: 'waits' }] } });
-say('team', ['cfg-cap', 'cfg-idle', 'cfg-atonce', 'scale-help', 'scale-switch'].filter((id) => !$(id)).join() || 'all', q('.scale-task').textContent);
+show({ settings: 'members', cell: 'set-scaling', scale: { roles: [], holds: [], tasks: [{ id: 'T-9', short: 'Door', text: 'waits' }] } });
+say('team', ['set-cap', 'set-idle', 'set-atonce', 'scale-help', 'scale-switch'].filter((id) => !$(id)).join() || 'all', !!q('.scale-task'));
 calls.length = 0; click($('scale-switch')); say('switch', sent());
-show({ settings: 'spend' }); say('limits', !!$('cfg-slow'), !!$('cfg-limit'));
+show({ settings: 'members' }); say('limits', !!$('set-slow'), !!$('set-limit'));
 
 modelDetails = () => h('small', { id: 'marker-model' });
 show({ settings: 'agent', models: [{ provider: 'anthropic', id: 'claude-opus', name: 'Opus' }] }); say('model details', !!$('marker-model'));
@@ -445,7 +445,7 @@ yes true
 no 
 strip true
 copies members ms-builder
-team all T-9Doorwaits
+team all false
 switch PATCH /api/f/team/config {"scaling":false}
 limits true true
 model details true
@@ -477,7 +477,7 @@ S.nf.seats = null; say('code proposal', off(), card().textContent.includes('More
 calls.length = 0; click(button('Launch this factory', card())); await settle(); say('confirm', posted().includes('"provider":"chatgpt"'));
 S.modal = null;
 
-const scale = (more) => { show({ settings: 'scale', scale: { roles: [], holds: [], tasks: [] } }, Object.assign({ git: false }, more)); return $('cfg-atonce').closest('.sgrp').textContent; };
+const scale = (more) => { show({ settings: 'members', scale: { roles: [], holds: [], tasks: [] } }, Object.assign({ git: false }, more)); return $('set-atonce').closest('.mset').textContent; };
 say('no git', scale({ report: true }).includes('A research team runs one task'), scale().includes('This folder has no git'));
 for (const report of [true, false]) {
   show({ open: {} }, { report }); const task = app.textContent.includes('find out');
@@ -510,9 +510,9 @@ tab Now on the fallback`
 func TestThePageNamesWhoIsAtWorkAndEachSeatsFreshStart(t *testing.T) {
 	got := wired(t, `
 open();
-S.fac.items[0].atWork = { kind: 'member', name: 'Builder-2', stage: 'build' }; paint();
+S.fac.items[0].atWork = { kind: 'member', name: 'Builder-2', stage: 'build' }; S.modal = 'jump'; S.jump = 'door'; paint();
 say('row', q('[data-item="T-1"]').getAttribute('title').includes('Builder-2 · build'));
-say('task', q('.work-tag').textContent);
+S.modal = null; S.jump = ''; paint(); say('task', q('.work-tag').textContent);
 
 show({}, { members: [member('lead', { handoverTokens: 90000 }), member('builder', { handoverTokens: 175000 })] });
 for (const seat of ['builder', 'lead']) { an().seat = seat; say(seat, anHand()); }

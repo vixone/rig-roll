@@ -14,7 +14,7 @@ import (
 // Most tests here are about teams that scale; realDefault undoes this for one.
 func init() { scaleNewTeams = true }
 
-// setScaling is the switch in Settings, Scaling.
+// setScaling is the switch in Settings, Members, under Scaling.
 func setScaling(t *testing.T, f *Factory, on bool) {
 	t.Helper()
 	if err := f.PatchConfig(ConfigPatch{Scaling: new(on)}); err != nil {

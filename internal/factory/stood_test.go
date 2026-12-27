@@ -85,6 +85,7 @@ func teamStood(b *strings.Builder, f *Factory) {
 	for _, t := range f.st.LeadQueue {
 		fmt.Fprintf(b, "  Lead queue %s %s task=%s running=%t\n", t.ID, t.Kind, t.Task, t.Running)
 	}
+	leadStood(b, f)
 	fmt.Fprintf(b, "  driven now %v, copies busy %v\n", f.active, f.busy)
 }
 

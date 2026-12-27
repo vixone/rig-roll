@@ -113,6 +113,9 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 /* A short desktop window with notices: the list stays low, the chat's feed
    gives way and a long message scrolls in its box, so Send stays above the strip. */
 @media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
+/* Beside the Board the feed gives way down to nothing, so the box stays in its
+   panel at any height. Where the page flows it keeps its 160px. */
+@media (min-width: 1126px){#board-panel [id=feed]{min-height:0 !important}}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
@@ -132,11 +135,25 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .apppop{top:auto;left:12px;right:auto;box-sizing:border-box;width:min(400px,calc(100% - 24px))}
 }
 .setnav>*{flex:none}
-/* The shell (DESIGN.md, Layout): the sidebar, the header, the page's own
-   column and the team at the right. */
+/* The shell (DESIGN.md, Layout): the thin bar (.sb on All factories), the
+   header, the page's own column and the right bar. */
 .shell{display:flex;flex:1;min-height:0}
-/* The chat alone (F): no sidebar, no right bar. "/" shows the sidebar to search it. */
-.shell.alone>.sb:not(.open){display:none}
+/* The chat alone (F): no thin bar, no right bar. */
+.shell.alone>.lbar{display:none}
+/* The thin bar: a square for each team, which alone scroll, then the views. */
+.lbar{flex:0 0 68px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0 8px;background:var(--side);border-right:1px solid var(--line)}
+.lbar-teams{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;gap:6px;padding:3px 4px;overflow:hidden auto;scrollbar-width:none}
+.team{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--line2);border-radius:10px;background:transparent;font-size:12px;font-weight:600;color:var(--soft)}
+.team:hover{border-color:var(--edge2);color:var(--ink)}
+.team[aria-current]{border-color:var(--accent);background:var(--lit);color:var(--ink)}
+.team.add{border-style:dashed;color:var(--mute)}
+.team .dot{position:absolute;top:-3px;right:-3px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--you)}
+.lbar hr{flex:none;width:28px;margin:4px 0;border:0;border-top:1px solid var(--line2)}
+.lbar-views{display:flex;flex-direction:column;gap:2px;flex:none}
+.lbar-views:last-child{margin-top:auto}
+.view{display:flex;flex-direction:column;align-items:center;gap:3px;width:60px;padding:6px 0 5px;border:0;border-radius:8px;background:transparent;font-size:11px;line-height:1.2;text-align:center;color:var(--mute)}
+.view:hover{background:var(--hover);color:var(--ink)}
+.view[aria-pressed=true]{background:var(--lit);color:var(--ink)}
 .sb{flex:0 0 256px;min-width:0;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;gap:1px;padding:12px 10px 10px;background:var(--side);border-right:1px solid var(--line)}
 .sb-fac{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;text-align:left}
 .sb-fac:hover,.sb-row:hover{background:var(--hover);color:var(--ink)}
@@ -151,13 +168,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sb-end{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--mute);white-space:nowrap}
 .sb-id{flex:none;min-width:33px;font-size:11px;color:var(--mute)}
 .sb-head{display:flex;align-items:center;justify-content:space-between;flex:none;margin:12px 0 0;padding:0 2px 0 0}
-.sb-head h2,.sb-head button.sb-title{margin:0;height:26px;padding:0 8px;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:6px;background:transparent;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
-.sb-head button.sb-title:hover{color:var(--ink)}
+.sb-head h2{margin:0;height:26px;padding:0 8px;display:inline-flex;align-items:center;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .sb-icon{width:28px;height:28px;padding:0;display:inline-grid;place-items:center;flex:none;border:0;border-radius:6px;background:transparent;color:var(--soft)}
 .sb-icon:hover{background:var(--hover);color:var(--ink)}
 .sb-list{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:1px;margin:0 -4px;padding:0 4px 8px}
 .sb-grp{display:flex;align-items:center;gap:7px;box-sizing:border-box;width:100%;margin:0;padding:11px 8px 4px;border:0;border-radius:6px;background:transparent;font-size:12px;font-weight:500;color:var(--mute);text-align:left;flex:none}
-button.sb-grp:hover{color:var(--ink)}
 .sb-grp .n{margin-left:auto;font-family:var(--mono);font-size:11px;font-weight:400}
 .sb-note{margin:2px 8px 4px;font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
 .sb-foot{flex:none;display:flex;flex-direction:column;gap:1px;padding-top:8px;border-top:1px solid var(--line)}
@@ -168,6 +183,19 @@ button.sb-grp:hover{color:var(--ink)}
 .hd nav{display:flex;align-items:center;gap:8px;min-width:0}
 .hd nav button{padding:4px 0;border:0;background:transparent;color:var(--mute)}.hd nav button:hover{color:var(--ink)}
 .hd .here{color:var(--ink);font-weight:500}
+/* The team and its folder or server, first in the header. */
+/* The header keeps one row from 1000 up, whatever the window: with the right bar open it is narrower at 1476
+   than at 1440. So a crumb the thin bar says is left out, and the team's name and the count give way. */
+.hd nav:has(>.here:only-child){display:none}
+.hd-team{flex:99 1 120px;min-width:0;max-width:max-content;display:flex;align-items:center;gap:8px;margin:-2px 0 -2px -8px;padding:2px 8px;border:0;border-radius:8px;background:transparent;text-align:left;line-height:1.3;color:var(--ink)}
+.hd-team:hover{background:var(--hover)}
+.hd-team>svg{flex:none}.hd-team>span{display:flex;flex-direction:column;min-width:0;max-width:220px}.hd-team b{font-weight:600}.hd-team small{font-size:11px;color:var(--mute)}
+.hd-team+nav{padding-left:14px;border-left:1px solid var(--line2)}
+.hd-count{flex:999 1 100px;min-width:0;max-width:max-content;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hd-find{display:flex;gap:2px}
+/* Jump to a task. */
+.jumpwin{display:flex;flex-direction:column;width:100%;max-width:560px;max-height:100%;padding:16px}
+.jumpwin>.sb-jump{margin:12px 0 4px}
 .hbtn{display:inline-flex;align-items:center;gap:8px;flex:none;height:32px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line2);border-radius:7px;background:transparent;color:var(--soft);font-size:13px;white-space:nowrap}
 .hbtn:hover{border-color:var(--edge2);color:var(--ink)}
 .tgl{position:relative;flex:none;width:24px;height:14px;border-radius:7px;background:var(--track);transition:background-color .15s ease}
@@ -378,8 +406,12 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .shell{flex-direction:column}
 .sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
 .sb-open{display:inline-flex !important}
+.lbar{flex:none;flex-direction:row;padding:4px 8px;border-right:0;border-bottom:1px solid var(--line)}
+.lbar-teams{flex-direction:row;min-width:44px;min-height:0;overflow:auto hidden}
+.lbar hr{width:0;height:28px;margin:0 2px;border-top:0;border-left:1px solid var(--line2)}
+.lbar-views{flex-direction:row}.lbar-views:last-child{margin:0 0 0 auto}.view{width:auto;min-width:44px;padding:4px 6px}
 .sb-views{flex-direction:row;flex-wrap:wrap}.sb-views .sb-row{width:auto}.sb-views .kbd{display:none}
-.sb-list,.sb-jump,.sb-foot,.sb-head{display:none}
+.sb .sb-list,.sb .sb-jump,.sb .sb-foot,.sb .sb-head{display:none}
 .home{padding:16px 14px 32px}.hwait{grid-template-columns:14px 40px minmax(0,1fr) auto}.hwait .hw-from{display:none}
 .sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
 .fgrid,.fgrid.withteam{grid-template-rows:none}
@@ -387,10 +419,9 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .hd{padding:8px 12px}
-.sb .ellip.sb-open{display:block !important}
 .col{padding:20px 16px 40px}
 }
-@media (max-width: 700px){.sb-fac .mono,#owner-sign{display:none !important}}
+@media (max-width: 700px){.sb-fac .mono{display:none !important}}
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
    Two short lanes share a column, and an empty lane is only its header. */
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
@@ -481,6 +512,12 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .mfresh>span{min-width:0;max-width:100%}.mfresh input{min-width:0}.mfresh input+span{flex-basis:auto !important}
 .mopt{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--soft);text-align:left}
 .mopt[aria-selected=true]{background:var(--lit);color:var(--ink)}
+/* Scaling and Spend, under Members: a setting's name and its value a line,
+   which wraps where a member's value is cut short. */
+.mrow.mset{grid-template-columns:min(190px,45%) minmax(0,1fr);align-items:baseline}
+.mname{min-width:0;padding:6px 0;line-height:20px;font-weight:500}
+.mset .mval{height:auto;min-height:32px;white-space:normal}
+.mset .mhint{margin:0}
 /* Too narrow for one line: each member's values in two named columns, and a
    window as wide as the row. The second range is where the side list still
    takes its room. */
@@ -493,6 +530,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 }
 @media (max-width: 450px){
 .mwin,.mwin.right{left:4px;right:4px}.mwin:not(.set-pick-list){padding-left:10px;padding-right:10px}
+.mrow.mset{grid-template-columns:minmax(0,1fr);gap:0}
 }
 /* The Copies window (T-318): a box for each copy, one status line, then the
    two choices, a row each. Minus, number and plus are one box. */
@@ -985,7 +1023,7 @@ const S = {
   lastFid: '', boxes: {}, keptPrompts: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
-  unfold: {}, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
+  jumpAll: false, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
   barOver: false, newsOpen: {}, newsAll: false,
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
@@ -1135,13 +1173,13 @@ function forgetTeam() {
     toast('The prompt you did not save is kept. Open that prompt again to go on with it.', true);
   }
   Object.assign(S, {
-    fac: null, board: null, items: {}, open: {}, m: '', an: null, unfold: {}, jump: '', partsAll: false, moreOpen: false, switcher: false,
+    fac: null, board: null, items: {}, open: {}, m: '', an: null, jumpAll: false, jump: '', partsAll: false, moreOpen: false, switcher: false,
     boardOpen: '', boardAsk: null, boardFound: '', boardSel: '', findNext: '', edit: null, otherOpen: false, otherText: '', confirmMerge: '', later: false, copySel: {}, critOpen: {}, diffs: {}, openFiles: {},
     settings: null, setBack: '', barOver: false, newsOpen: {}, newsAll: false, seatNext: '', scale: null, scaleDraft: {}, scaleAsk: null, flowFailed: false, orderNote: '',
     prompt: null, promptFor: '', promptLeave: false, agName: undefined, agNameFor: undefined,
     schedules: null, sch: null, sf: null, def: null, exportDir: '',
     cfgName: null, cfgCap: null, cfgIdle: null, cfgAtOnce: null, cfgCheck: null, cfgRetro: null, cfgLimit: null, cfgSlow: null, cfgPauseAt: null });
-  if (S.modal === 'skill') { S.sk = null; S.modal = null; }
+  if (S.modal === 'skill' || S.modal === 'jump') { S.sk = null; S.modal = null; }
 }
 // whenWords names a moment: the time today, else the day and the time.
 function whenWords(d, sep) {
@@ -1432,20 +1470,19 @@ function planAsk() {
   S.planAsked = Date.now();
   api('POST', '/api/limits').then((plan) => { if (S.hub) { S.hub.plan = plan; render(); } }).catch(() => { });
 }
-// planPlace hangs the panel from the spend's right edge (from the bar's row,
-// the left one), moved as far as it takes to stay on the screen: the top bar
-// wraps, so CSS cannot say it. A redraw writes the style anew, so draw calls
-// this again.
+// planPlace hangs the top bar's panel from the spend's right edge, moved as far
+// as it takes to stay on the screen: that bar wraps, so CSS cannot say it. A
+// redraw writes the style anew, so draw calls this again.
 function planPlace() {
   const w = document.querySelector('.planwrap');
-  if (!w) return;
+  if (!w || /\bup\b/.test(w.className)) return;
   const r = w.getBoundingClientRect(), left = pg(r.left), vw = pg(document.documentElement.clientWidth);
-  const from = /\bup\b/.test(w.className) ? pg(r.left) : pg(r.right) - 320;
-  const x = Math.max(16, Math.min(from, vw - 16 - Math.min(320, vw - 32)));
+  const x = Math.max(16, Math.min(pg(r.right) - 320, vw - 16 - Math.min(320, vw - 32)));
   w.lastChild.style.left = x - left + 'px';
 }
 addEventListener('resize', planPlace);
-// planBox puts the panel under the spend, or with up above it.
+// planBox puts the panel under the spend, or with up above it, right edges
+// together: the spend line ends where its row does.
 function planBox(button, up) {
   const opened = (ev, el) => {
     if (el.contains(ev.relatedTarget)) return;
@@ -1454,7 +1491,7 @@ function planBox(button, up) {
     planAsk();
   };
   return h('div', { class: 'planwrap' + (up ? ' up' : '') + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
-    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; left: 0; ' + (up ? 'bottom: 100%; padding-bottom: 8px' : 'top: 100%; padding-top: 8px') + '; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
+    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; ' + (up ? 'right: 0; bottom: 100%; padding-bottom: 8px' : 'left: 0; top: 100%; padding-top: 8px') + '; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px var(--shade); max-height: calc(70vh / var(--scale)); overflow: auto' }, planPanel(S.hub && S.hub.plan))));
 }
 function planEscape() {
@@ -1600,7 +1637,7 @@ async function loadFactory() {
     }
     const o = S.open[S.m];
     if (o && !S.items[o]) loadItem(o);
-    if (S.settings === 'scale' || S.settings === 'members') loadScale();
+    if (S.settings === 'members') loadScale();
     if (S.settings === 'schedules') loadSchedules();
     // The member's row takes its task's lane and time from the board.
     if (S.mode === 'board' || f.members.some((x) => (x.copies || []).some((c) => c.task))) loadBoard();
@@ -1719,7 +1756,6 @@ function readAddress() {
     const other = fid !== S.fid;
     if (other) forgetTeam();
     const open = q.get('open') || '';
-    S.reveal = open;
     S.fid = fid; S.m = q.get('m') || S.m;
     if (open) S.open[S.m] = open;
     S.mode = viewOf(q.get('view')); S.moreOpen = false;
@@ -1755,7 +1791,6 @@ function openFactory(id, m, open) {
   S.view = 'factory'; S.fid = id; S.sideOpen = false; S.barOver = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows its page,
   // so its card can be answered; a factory alone keeps the view.
-  S.reveal = open || '';
   if (open) { showColumns(); if (!m) m = hubLead(id); }
   if (open && m) { S.m = m; S.open[m] = open; }
   syncAddress(true); enter();
@@ -1924,7 +1959,7 @@ async function send(mode) {
     if (tell && S.fid === fid && S.view === 'factory') { pickMember(to); focusAfterDraw('say'); }
     if (!reply) S.toEnd = true; // footFollows shows what was just sent
     // A new task opens its page; a folded group of the list stays folded.
-    if (r && r.item && S.fid === fid) { S.open[S.m] = S.reveal = r.item; loadItem(r.item); syncAddress(); }
+    if (r && r.item && S.fid === fid) { S.open[S.m] = r.item; loadItem(r.item); syncAddress(); }
     loadFactory();
   } catch (e) { toast(e.message); }
   S.sending = false; render();
@@ -2052,7 +2087,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.sideOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
+function openSettings(name) { const page = name === 'scale' || name === 'spend' ? 'members' : name; if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.sideOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'members') loadScale(); S.part = page === name ? '' : 'part-' + name; S.partAt = null; S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
 // file button and a drop, which have no cursor, put it at the end. Marker
@@ -2216,7 +2251,7 @@ function newConversation() {
   const lead = members().find((x) => x.lead); if (!lead) return;
   if (S.m !== lead.name && promptKeep()) return;
   const from = S.mode;
-  showColumns(); S.boardOpen = ''; S.sideOpen = false; S.moreOpen = false; S.edit = null;
+  showColumns(); S.boardOpen = ''; S.moreOpen = false; S.edit = null;
   S.m = lead.name; S.open[lead.name] = ''; S.otherOpen = false; syncAddress(from !== 'tasks'); render(); focusAfterDraw('reply');
 }
 // showColumns goes to Tasks, where an opened task and its card can be seen.
@@ -2232,7 +2267,7 @@ function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'
 // Tasks is about the Lead's tasks, so it leaves the member the chat was with.
 function setMode(mode) {
   const was = S.mode;
-  S.mode = viewOf(mode); S.focusNext = ''; S.moreOpen = false; S.sideOpen = false; S.barOver = false;
+  S.mode = viewOf(mode); S.focusNext = ''; S.moreOpen = false; S.barOver = false;
   if (S.mode === 'tasks' && was !== 'tasks' && lead()) { S.m = lead(); if (S.open[S.m] === undefined) { const f = firstShown(S.m); if (f) S.open[S.m] = f.id; } const o = S.open[S.m]; if (o && !S.items[o]) loadItem(o); S.toBottom = true; }
   if (S.mode === 'board') loadBoard();
   if (S.mode === 'analytics') anEnter();
@@ -2242,17 +2277,17 @@ const VIEW_ICON = { chat: I.talk, board: I.board, analytics: I.bars };
 function viewButton([id, word, key], cls, ...kids) {
   return h('button', { class: cls, type: 'button', 'data-view': id, title: word + ' (' + key + ')', 'aria-keyshortcuts': key, 'aria-pressed': String(S.mode === id), onclick: () => setMode(id) }, kids);
 }
-// viewSwitch is the sidebar's list of views, the chosen one marked. Tasks
-// is the heading over the tasks themselves (sideTasks).
+// viewSwitch is the thin bar's views, the chosen one marked. Tasks is the
+// page of one task and has no icon (T, the Board, Jump to a task).
 function viewSwitch() {
-  return h('div', { class: 'sb-views', role: 'group', 'aria-label': 'View' },
-    VIEWS.filter((v) => v[0] !== 'tasks').map((v) => viewButton(v, 'sb-row', icon(VIEW_ICON[v[0]], 15, { sw: '1.8' }), h('span', null, v[1]), h('span', { class: 'kbd', 'aria-hidden': 'true' }, v[2]))));
+  return h('div', { class: 'lbar-views', role: 'group', 'aria-label': 'View' },
+    VIEWS.filter((v) => v[0] !== 'tasks').map((v) => viewButton(v, 'view', icon(VIEW_ICON[v[0]], 17, { sw: '1.8' }), h('span', null, v[1]))));
 }
-// The chat can stand alone, without the tasks at the left and the team at the
-// right (F, or the button at the end of its row). The choice is the owner's
+// The chat can stand alone, without the bars at the left and the right (F, or
+// the button at the end of its row). The choice is the owner's
 // for the Chat view and stays over a reload; the other views never change.
 function chatAlone() { return S.mode === 'chat' && !!S.chatAlone; }
-function setAlone(on) { S.sideOpen = false; S.chatAlone = on; setPref('chatAlone', on); }
+function setAlone(on) { S.chatAlone = on; setPref('chatAlone', on); }
 // fullButton stands at the end of a chat's row. In the Chat view it turns
 // full screen on and off; in the Board's panel it opens that chat so.
 function fullButton(own) {
@@ -2264,18 +2299,18 @@ function fullButton(own) {
 // the header breaks onto a second line.
 const SIGN = 'flex: 0 1 auto; min-width: 0; max-width: 320px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; text-align: left; ';
 // scaleShown says whether the top bar shows the scaling sign: only while
-// scaling holds work back, or tasks wait because it is off. Settings, Scaling
-// shows it always.
+// scaling holds work back, or tasks wait because it is off. Settings,
+// Members shows it always.
 function scaleShown(sc) { return !!sc && (sc.state === 'held' || (sc.state === 'off' && !!sc.waiting)); }
 // ownerSign is the team's sign while a card waits on the owner: "Waiting on
-// you · 1 decision", and a click opens the first waiting item. The sidebar
-// lists them all, so the sign shows only where the list is folded away: a
-// narrow window, and in the header (head) while the chat stands alone. Only the waiting state shows: no "working" sign, and no
-// sign for a card the Lead holds (those never make the status "waiting").
-function ownerSign(f, head) {
+// you · 1 decision", and a click opens the first waiting item. It stands in
+// the header while the chat stands alone, without the right bar. Only the
+// waiting state shows: no "working" sign, and no sign for a card the Lead
+// holds (those never make the status "waiting").
+function ownerSign(f) {
   if (!f || f.status !== 'waiting' || !f.pill || !f.pillItem) return null;
-  const who = f.pillMember || lead(), text = f.pill;
-  return h('button', { class: 'gbtn small ellip' + (head ? '' : ' sb-open'), id: head ? 'owner-sign-head' : 'owner-sign', title: 'Open ' + f.pillItem, onclick: () => openItem(who, f.pillItem), style: 'flex: 0 1 auto; min-width: 0; color: var(--you)' + (head ? '; margin-left: 8px' : '') }, text);
+  const who = f.pillMember || lead();
+  return h('button', { class: 'gbtn small ellip', id: 'owner-sign', title: 'Open ' + f.pillItem, onclick: () => openItem(who, f.pillItem), style: 'flex: 0 1 auto; min-width: 0; color: var(--you); margin-left: 8px' }, f.pill);
 }
 // busySign is the team's sign while no member works and rig-roll checks or
 // merges: the team's word, with its line on hover; a click opens the task.
@@ -2290,13 +2325,13 @@ function lateSign(f) {
   if (!f || !f.lateLine) return null;
   return h('button', { class: 'hv ellip', id: 'late-sign', title: f.lateLine + '. Open the board', onclick: () => setMode('board'), style: SIGN + 'color: var(--you); background: transparent' }, f.lateLine);
 }
-// openItem opens a task, or a member's part of one, on its own page. A
-// folded group of the sidebar stays folded.
+// openItem opens a task, or a member's part of one, on its own page.
 function openItem(member, item) {
   if (member !== S.m && promptKeep()) return;
   const from = S.mode;
-  showColumns(); S.boardOpen = ''; S.boardAsk = null; S.sideOpen = false; S.barOver = false; S.moreOpen = false; S.otherOpen = false; S.edit = null;
-  S.m = member; S.open[member] = S.reveal = item; S.toBottom = true; loadItem(item);
+  showColumns(); S.boardOpen = ''; S.boardAsk = null; S.barOver = false; S.moreOpen = false; S.otherOpen = false; S.edit = null;
+  if (S.modal === 'jump') S.modal = null;
+  S.m = member; S.open[member] = item; S.toBottom = true; loadItem(item);
   syncAddress(from !== 'tasks'); render();
 }
 // showItem opens an item by its id alone, whoever's it is.
@@ -2306,7 +2341,7 @@ function showItem(id) { const it = ((S.fac && S.fac.items) || []).find((x) => x.
 function pickMember(name, copy) {
   if (name !== S.m && promptKeep()) return;
   const from = S.mode;
-  S.mode = 'chat'; S.boardOpen = ''; S.boardAsk = null; S.sideOpen = false; S.barOver = false; S.moreOpen = false; S.otherOpen = false; S.edit = null; S.partsAll = false;
+  S.mode = 'chat'; S.boardOpen = ''; S.boardAsk = null; S.barOver = false; S.moreOpen = false; S.otherOpen = false; S.edit = null; S.partsAll = false;
   S.m = name; if (copy !== undefined) S.copySel[name] = copy;
   syncAddress(from !== 'chat'); render();
 }
@@ -2327,6 +2362,7 @@ document.addEventListener('keydown', (ev) => {
       const c = back && connEl(back); if (c) c.focus();
     }
     else if (S.modal === 'phone') { ev.preventDefault(); closePhone(); }
+    else if (S.modal === 'jump') { ev.preventDefault(); if (S.jump) jumpClear(); else S.modal = null; render(); }
     else if (S.modal === 'crew') { ev.preventDefault(); closeCrew(); }
     else if (planEscape()) ev.preventDefault();
     else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
@@ -2339,7 +2375,7 @@ document.addEventListener('keydown', (ev) => {
     else if (S.settings && promptKeep()) ev.preventDefault();
     else if (S.modal === 'new' && S.nf.browse) { ev.preventDefault(); closeBrowse(); }
     else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
-    else if (S.jump && (ev.target.id === 'jump' || (S.mode === 'board' && !typing))) { ev.preventDefault(); jumpClear(); render(); }
+    else if (S.jump && S.mode === 'board' && !typing) { ev.preventDefault(); jumpClear(); render(); }
     else if (S.sideOpen) { ev.preventDefault(); S.sideOpen = false; if (typing) ev.target.blur(); render(); }
     else if (typing) ev.target.blur();
     else if (chatAlone()) { ev.preventDefault(); setAlone(false); }
@@ -2367,7 +2403,7 @@ document.addEventListener('keydown', (ev) => {
   }
   const wasG = S.gAt && Date.now() - S.gAt < 1500; S.gAt = 0;
   const ms = members();
-  const shown = sideRows();
+  const shown = walkRows();
   const view = VIEWS.find((v) => v[2] === ev.key.toUpperCase());
   // On the Analytics page the keys pick the seat to look at, 0 the team.
   if (S.mode === 'analytics' && (k === '0' || (k >= '1' && k <= '9' && ms[Number(k) - 1]))) anGo(k === '0' ? '' : ms[Number(k) - 1].name);
@@ -2378,7 +2414,7 @@ document.addEventListener('keydown', (ev) => {
     const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : -1)))];
     openItem(next.member, next.id);
   }
-  else if (k === '/') { S.sideOpen = true; focusAfterDraw('jump'); }
+  else if (k === '/') openJump();
   else if (k === 't' && S.mode === 'tasks') newConversation();
   else if (k === 'c' && S.mode === 'chat') focusSay();
   else if (k === 'f' && S.mode === 'chat') setAlone(!S.chatAlone);
@@ -3443,10 +3479,10 @@ function firstShown(m) { return lineOrder(itemsOf(m).filter((it) => !it.partOf &
 // waitsOnYou says whether an item waits on the owner. Who is at work moves
 // no task: a check on its card keeps it there.
 function waitsOnYou(it) { return slOf(Object.assign({}, it, { atWork: null }))[0] === 'Waiting on you'; }
-// taskGroups sorts the team's tasks for the sidebar: what waits on the owner
-// (also a member's own question), what is under way, what comes next in the
-// order it starts, what stands still, then the Backlog and the finished
-// ones, which stay folded until the owner opens them.
+// taskGroups sorts the team's tasks for Jump to a task and J and K: what
+// waits on the owner (also a member's own question), what is under way, what
+// comes next in the order it starts, what stands still, then the Backlog and
+// the finished ones.
 function taskGroups() {
   const mine = lineOrder(itemsOf(lead()).filter((it) => !it.partOf)), rest = mine.filter((it) => !waitsOnYou(it)), open = rest.filter(openHolds);
   // A goal whose pieces are tasks is under way, though it stands in Blocked.
@@ -3459,15 +3495,14 @@ function taskGroups() {
     { id: 'going', name: 'In progress', glyph: 'going', items: open.filter((it) => next.indexOf(it) < 0 && still.indexOf(it) < 0) },
     { id: 'next', name: 'Up next', glyph: 'next', items: next },
     { id: 'still', name: 'Stopped', glyph: 'stop', items: still },
-    { id: 'backlog', name: 'Backlog', glyph: 'back', fold: true, items: rest.filter((it) => it.phase === 'backlog' && it.state !== 'done') },
-    { id: 'done', name: 'Done', glyph: 'done', fold: true, items: rest.filter((it) => it.state === 'done') }];
+    { id: 'backlog', name: 'Backlog', glyph: 'back', items: rest.filter((it) => it.phase === 'backlog' && it.state !== 'done') },
+    { id: 'done', name: 'Done', glyph: 'done', items: rest.filter((it) => it.state === 'done') }];
 }
-// groupRows are the rows a group shows: all of them, or, folded, only the
-// task that is open now. Done shows its newest DONE_SHOWN until asked.
+// groupRows are the rows Jump to a task shows of a group: Done its newest
+// DONE_SHOWN, and the open task, until asked.
 const DONE_SHOWN = 30;
 function groupRows(g) {
-  if (g.fold && !S.unfold[g.id]) return g.items.filter((it) => S.mode === 'tasks' && it.id === curOpenId());
-  return g.id === 'done' && !S.unfold.all ? g.items.filter((it, i) => i < DONE_SHOWN || it.id === curOpenId()) : g.items;
+  return g.id === 'done' && !S.jumpAll ? g.items.filter((it, i) => i < DONE_SHOWN || it.id === curOpenId()) : g.items;
 }
 // jumpHit says whether a task holds every word of the Jump box, in its id or
 // its title; jumpWhole whether the box has its whole id.
@@ -3476,19 +3511,21 @@ function jumpHit(it) {
   return S.jump.toLowerCase().split(/\s+/).every((w) => t.indexOf(w) >= 0);
 }
 function jumpWhole(it) { return it.id.toLowerCase() === S.jump.trim().toLowerCase(); }
-// foundGroups are the groups of the sidebar with only what the Jump box finds,
-// none of them folded, the task with that whole id on top. A piece of a task's
-// work (S-, R-, F-) is no task: only its whole id finds it.
+// foundGroups are the groups with only what the Jump box finds, the task with
+// that whole id on top. A piece of a task's work (S-, R-, F-) is no task: only
+// its whole id finds it.
 function foundGroups() {
-  const groups = taskGroups().map((g) => Object.assign({}, g, { fold: false, items: g.items.filter(jumpHit).sort((a, b) => jumpWhole(b) - jumpWhole(a)) }));
+  const groups = taskGroups().map((g) => Object.assign({}, g, { items: g.items.filter(jumpHit).sort((a, b) => jumpWhole(b) - jumpWhole(a)) }));
   const all = [].concat(...groups.map((g) => g.items)), piece = ((S.fac && S.fac.items) || []).find((it) => jumpWhole(it) && all.indexOf(it) < 0);
   if (piece) groups.unshift({ id: 'piece', name: 'Part of a task', glyph: piece.state === 'done' ? 'done' : 'going', items: [piece] });
   return groups.filter((g) => g.items.length).sort((a, b) => jumpWhole(b.items[0]) - jumpWhole(a.items[0]));
 }
 function foundItems() { return [].concat(...foundGroups().map(groupRows)); }
-// sideRows are the tasks of the sidebar as they stand there, for J and K.
-function sideRows() {
-  return S.jump.trim() ? foundItems() : [].concat(...taskGroups().map(groupRows));
+// walkRows is the order J and K follow outside the Board: what the Jump box
+// finds, else the tasks by group; of the Backlog and Done only the open one.
+function walkRows() {
+  if (S.jump.trim()) return foundItems();
+  return [].concat(...taskGroups().map((g) => g.id === 'backlog' || g.id === 'done' ? g.items.filter((it) => S.mode === 'tasks' && it.id === curOpenId()) : g.items));
 }
 // lineOrder puts what waits on the owner first, then the tasks waiting in
 // line, in the order they start; the rest keep their order, newest first.
@@ -3527,44 +3564,56 @@ function canRenameTask(it) {
   return !!(it && it.kind === 'conversation' && it.state !== 'done' && !(it.run && (it.run.step === 'done' || it.run.paused === 'closed')));
 }
 // lineTag is a task's short tag: its place in line when it has not
-// started, else what it waits for, in the words task_list and Settings, Scaling
-// use. A running task has none; its line says what it does.
+// started, else what it waits for, in the words task_list and the Scaling
+// list use. A running task has none; its line says what it does.
 function lineTag(it) {
   if (it.goal && it.place === 'Blocked') return ''; // it waits for its own pieces
   if (it.queue > 0) return it.queue === 1 ? 'Next in line' : 'In line ' + it.queue;
   return it.place && it.phase && !['backlog', 'running', 'not-started', 'handed'].includes(it.phase) ? it.place : '';
 }
-// ---------- the sidebar ----------
+// ---------- the thin bar ----------
 // homePath shortens the owner's own folder to ~ for the eye; the title of
 // the element keeps the whole path.
 function homePath(path) { return (path || '').replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~'); }
 function serverName(id) { return (((S.hub && S.hub.servers) || []).find((s) => s.id === id) || { name: id }).name; }
-// sideBar is the page's left side in every view: the factory, the views, the
-// tasks in their groups, and the way out.
-function sideBar(f) {
-  const others = ((S.hub && S.hub.waiting) || []).filter((w) => w.factory !== S.fid).length;
-  return h('div', { class: 'sb' + (S.sideOpen ? ' open' : '') },
-    h('div', { class: 'sb-top' },
-      h('button', { class: 'sb-fac', id: 'fac-switch', type: 'button', title: 'Switch factory or member (`)', 'aria-label': f.name + '. Switch factory or member', onclick: () => { S.switcher = true; S.swFid = S.fid; render(); } },
-        logo(22),
-        h('span', { style: 'flex: 1; min-width: 0; line-height: 1.3' },
-          h('span', { class: 'ellip', style: 'display: block; font-weight: 600' }, f.name),
-          f.far ? h('span', { class: 'ellip', title: 'This factory runs on a remote server', style: 'display: block; font-size: 11px; color: var(--mute)' }, 'on ' + serverName(f.far))
-            : h('span', { class: 'mono ellip', title: f.project, style: 'display: block; font-size: 11px; color: var(--mute)' }, homePath(f.project))),
-        icon(I.updown, 14, { stroke: 'var(--mute)' })),
-      ownerSign(f),
-      h('button', { class: 'hbtn sb-open', id: 'side-open', type: 'button', 'aria-expanded': String(!!S.sideOpen), onclick: () => { S.sideOpen = !S.sideOpen; render(); } }, 'Tasks', icon(I.down, 13))),
-    jumpBox(),
-    h('nav', { 'aria-label': 'Views' }, viewSwitch()),
-    sideTasks(),
-    h('div', { class: 'sb-foot' },
-      h('button', { class: 'sb-row', type: 'button', id: 'go-home', title: 'All factories (G, then H)', onclick: goHome }, icon(I.grid, 15, { sw: '1.8' }), h('span', null, 'All factories'),
-        others ? h('span', { class: 'sb-end', style: 'color: var(--you)' }, others + (others === 1 ? ' waits' : ' wait')) : null),
-      h('button', { class: 'sb-row', type: 'button', id: 'open-settings', title: 'Settings (,)', 'aria-keyshortcuts': ',', onclick: () => openSettings('agent') }, icon(I.sliders, 15, { sw: '1.8' }), h('span', null, 'Settings'), h('span', { class: 'kbd', 'aria-hidden': 'true' }, ','))));
+// teamLetters is each team's sign on its square, no two alike in either case:
+// the first letters of two words, else of the name; on a clash another letter
+// of the name, then a number. Given out by id, so a moved card keeps them.
+function teamLetters(teams) {
+  const signs = {}, taken = new Set(), free = (s) => !taken.has(s.toLowerCase());
+  for (const t of teams.slice().sort((a, b) => a.id < b.id ? -1 : 1)) {
+    const words = String(t.name).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => Array.from(w));
+    const all = words.length ? [].concat(...words) : ['?'];
+    let sign = [words.length > 1 ? all[0] + words[1][0] : all.slice(0, 2).join(''), ...all.slice(1).map((c) => all[0] + c)].find(free);
+    for (let n = 2; !sign; n++) if (free(all[0] + n)) sign = all[0] + n;
+    taken.add(sign.toLowerCase()); signs[t.id] = sign;
+  }
+  return signs;
+}
+// railBar is the thin bar at the left of a team's page: a square for each
+// team, a plus, the views, and at the foot the way out and Settings.
+function railBar() {
+  const teams = homeAll(), signs = teamLetters(teams), waiting = (S.hub && S.hub.waiting) || [];
+  const square = (t) => {
+    const on = t.id === S.fid, n = waiting.filter((w) => w.factory === t.id).length;
+    const says = [t.name, t.server ? 'on ' + t.server.name : homePath(t.project), n ? n + (n === 1 ? ' card waits' : ' cards wait') + ' on you' : 'No card waits on you'];
+    return h('button', { class: 'team', type: 'button', id: 'rail-' + t.id, title: says.join('\n'), 'aria-label': says.join(', '), 'aria-current': on ? 'page' : null, onclick: () => { if (!on) openFactory(t.id, '', ''); } },
+      signs[t.id], n ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null);
+  };
+  const foot = (id, title, sign, word, onclick) => h('button', { class: 'view', type: 'button', id, title, onclick }, icon(sign, 17, { sw: '1.8' }), h('span', null, word));
+  return h('nav', { class: 'lbar', 'aria-label': 'Teams and views' },
+    h('div', { class: 'lbar-teams' }, teams.map(square)),
+    h('button', { class: 'team add', type: 'button', id: 'rail-new', title: 'New factory', 'aria-label': 'New factory', onclick: () => openNewFactory() }, icon(I.plus, 15, { sw: '2' })),
+    h('hr'),
+    viewSwitch(),
+    h('div', { class: 'lbar-views' },
+      foot('go-home', 'All factories (G, then H)', I.grid, 'All factories', goHome),
+      foot('open-settings', 'Settings (,)', I.sliders, 'Settings', () => openSettings('agent'))));
 }
 // jumpClear empties the Jump box; the box itself may be the one in use, which
 // a redraw leaves as it is.
 function jumpClear() { S.jump = ''; const el = document.getElementById('jump'); if (el) el.value = ''; }
+function openJump() { S.modal = 'jump'; S.jumpAll = false; focusAfterDraw('jump'); }
 // jumpBox finds a task by its number or its words; Enter opens the first. On
 // the Board it leaves the cards it finds, and Enter goes to the first of them.
 function jumpBox() {
@@ -3573,7 +3622,7 @@ function jumpBox() {
     h('input', { id: 'jump', type: 'text', value: S.jump, autocomplete: 'off', spellcheck: 'false', placeholder: 'Jump to a task…',
       oninput: (ev) => { S.jump = ev.target.value; render(); },
       onkeydown: (ev) => {
-        if (ev.key === 'Enter' && S.mode === 'board' && S.jump.trim()) { ev.preventDefault(); if (boardJump()) ev.target.blur(); return; }
+        if (ev.key === 'Enter' && S.mode === 'board' && S.jump.trim()) { ev.preventDefault(); if (boardJump()) { S.modal = null; ev.target.blur(); } return; }
         const first = foundItems()[0];
         if (ev.key === 'Enter' && S.jump.trim() && first) { ev.preventDefault(); S.jump = ev.target.value = ''; ev.target.blur(); openItem(first.member, first.id); }
         if (ev.key === 'ArrowDown') { const el = document.querySelector('#task-list [data-item]'); if (el) { ev.preventDefault(); el.focus(); } }
@@ -3622,7 +3671,7 @@ function rowEnd(it, group) {
   const who = seatOf(a.name);
   return who ? h('span', { class: 'sb-end' }, seatRing(who.mem, who.copy, 17)) : words(a.name);
 }
-// taskRow is one task of the sidebar: number, title, a word. Its title says
+// taskRow is one task found: number, title, a word. Its title says
 // the rest: the whole title, where it stands, what it waits for.
 function taskRow(it, group) {
   const on = S.mode === 'tasks' && it.member === S.m && it.id === curOpenId();
@@ -3633,27 +3682,27 @@ function taskRow(it, group) {
     it.schedule && group !== 'waiting' ? icon(I.clock, 12, { stroke: 'var(--mute)', style: 'flex: none' }) : null, rowEnd(it, group));
 }
 function doneToday(items) { const day = new Date().toDateString(); return items.filter((it) => new Date(it.updated).toDateString() === day).length; }
-// sideTasks is the list itself: the groups, or what the Jump box finds.
-function sideTasks() {
-  const q = S.jump.trim(), older = (S.fac && S.fac.older) || 0;
-  const head = h('div', { class: 'sb-head' }, viewButton(VIEWS[0], 'sb-title', 'Tasks', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'T')),
-    h('button', { class: 'sb-icon', id: 'new-task', type: 'button', 'aria-label': 'New task', title: 'New task (T on Tasks). Or ask ' + theLead() + ' in Chat', onclick: newConversation }, icon(I.plus, 15, { sw: '2.2' })));
-  const groups = q ? foundGroups() : taskGroups().filter((g) => g.items.length || (g.id === 'done' && older));
-  const open = groups.some((g) => !g.fold);
-  return [head, h('div', { id: 'task-list', class: 'sb-list', role: q ? 'group' : null, 'aria-label': q ? 'Tasks found' : null },
-    open ? null : q ? h('p', { class: 'sb-note', role: 'status' }, 'No task holds “' + q + '”.') : h('p', { class: 'sb-note' }, S.fac && itemsOf(lead()).length ? 'Nothing open.' : 'No task yet. Say in the chat what you want done, or press +.'),
-    groups.map((g) => {
-      const on = !g.fold || !!S.unfold[g.id], rows = groupRows(g), today = g.id === 'done' && !q ? doneToday(g.items) : 0;
-      const label = [glyph(g.glyph), h('span', null, g.name), h('span', { class: 'n' }, today ? today + ' today' : String(g.items.length))];
-      return h('section', { 'data-group': g.id, 'aria-label': g.name, style: 'display: flex; flex-direction: column; gap: 1px; flex: none' },
-        g.fold ? h('button', { class: 'sb-grp', type: 'button', 'aria-expanded': String(on), onclick: () => { S.unfold[g.id] = !on; if (on && g.id === 'done') { S.older = null; S.unfold.all = false; } render(); } }, label, icon(on ? I.down : I.chev, 12, { stroke: 'var(--mute)' }))
-          : h('h3', { class: 'sb-grp' }, label),
-        rows.map((it) => taskRow(it, g.id)),
-        g.id === 'done' && on && rows.length < g.items.length ? h('button', { class: 'sb-row', type: 'button', id: 'done-all', onclick: () => { S.unfold.all = true; render(); } }, 'Show all ' + g.items.length) : null,
-        g.id === 'done' && on && !g.items.length ? h('p', { class: 'sb-note' }, 'No task was done in the last 30 days.') : null,
-        g.id === 'done' && on && older && !q ? olderPart((it) => taskRow(it, 'done')) : null);
-    }),
-    q && older ? h('button', { class: 'sb-row', type: 'button', id: 'jump-older', onclick: () => { jumpClear(); S.unfold.done = true; openOlder(q); } }, 'Search the ' + older + ' older ones') : null)];
+// viewJump is the window of Jump to a task (/, or the header's button): what
+// the box finds in its groups; with the box empty, the older tasks.
+function viewJump() {
+  const q = S.jump.trim(), older = (S.fac && S.fac.older) || 0, groups = q ? foundGroups() : [];
+  const note = (text) => h('p', { class: 'sb-note', role: 'status' }, text);
+  return h('div', { class: 'veil' },
+    h('div', { class: 'dlg jumpwin', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'jump-title' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+        h('h2', { id: 'jump-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'Jump to a task'),
+        closeButton(() => { S.modal = null; render(); }, { id: 'jump-close', title: 'Close. The words stay, and the Board keeps to them' })),
+      jumpBox(),
+      h('div', { id: 'task-list', class: 'sb-list', role: 'group', 'aria-label': 'Tasks found' },
+        !q ? note('Type a task’s number or words from its title.') : groups.length ? null : note('No task holds “' + q + '”.'),
+        groups.map((g) => {
+          const rows = groupRows(g);
+          return h('section', { 'data-group': g.id, 'aria-label': g.name, style: 'display: flex; flex-direction: column; gap: 1px; flex: none' },
+            h('h3', { class: 'sb-grp' }, glyph(g.glyph), h('span', null, g.name), h('span', { class: 'n' }, String(g.items.length))),
+            rows.map((it) => taskRow(it, g.id)),
+            rows.length < g.items.length ? h('button', { class: 'sb-row', type: 'button', id: 'done-all', onclick: () => { S.jumpAll = true; render(); } }, 'Show all ' + g.items.length) : null);
+        }),
+        !older ? null : q ? h('button', { class: 'sb-row', type: 'button', id: 'jump-older', onclick: showOlder }, 'Search the ' + older + ' older ones') : olderPart((it) => taskRow(it, 'done')))));
 }
 // ---------- the header ----------
 // headBar is the line over every view: where you are, then what needs the
@@ -3661,6 +3710,7 @@ function sideTasks() {
 // where is a list of [words, what a click does, whether it is a number].
 function headBar(f, where, extra, end) {
   return h('header', { class: 'hd' },
+    teamName(f),
     h('nav', { 'aria-label': 'Where you are' }, where.map(([text, act, mono], i) => [
       i ? h('span', { 'aria-hidden': 'true', style: 'color: var(--dim)' }, '/') : null,
       act ? h('button', { type: 'button', onclick: act }, text)
@@ -3675,9 +3725,27 @@ function headBar(f, where, extra, end) {
     // A held team's line is never cut: it holds the command to type.
     f.teamHeld ? h('div', { id: 'held-line', style: 'flex: 0 1 auto; min-width: min(100%, 280px); max-width: 420px; padding: 6px 10px; border-radius: 7px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; color: var(--you); background: var(--you-tint)' }, f.heldLine)
       : f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => showItem(f.heldItem) : null, style: SIGN + 'color: var(--you); background: transparent; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
+    findButton(),
+    S.mode === 'board' ? h('button', { class: 'hbtn', id: 'new-task', type: 'button', title: 'New task (T on Tasks). Or ask ' + theLead() + ' in Chat', onclick: newConversation }, icon(I.plus, 14, { sw: '2.2' }), 'New task') : null,
     h('button', { class: 'hbtn', id: 'auto-toggle', type: 'button', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked' + (f.auto ? '. It is on' : '') }, h('span', { class: 'tgl', 'aria-hidden': 'true' }, h('i')), 'Auto'),
     f.far ? null : appButton(),
     end || null);
+}
+// teamName stands first in the header: the team and, in words, its folder or
+// its server. It opens the switcher.
+function teamName(f) {
+  const where = f.far ? 'on ' + serverName(f.far) : homePath(f.project);
+  return h('button', { class: 'hd-team', id: 'fac-switch', type: 'button', title: (f.far ? 'This factory runs on a remote server' : f.project) + '\nSwitch factory or member (`)', 'aria-label': f.name + ', ' + where + '. Switch factory or member', onclick: () => { S.switcher = true; S.swFid = S.fid; render(); } },
+    h('span', null, h('b', { class: 'ellip' }, f.name), h('small', { class: f.far ? 'ellip' : 'mono ellip' }, where)),
+    icon(I.updown, 14, { stroke: 'var(--mute)' }));
+}
+// findButton opens Jump to a task. While its box holds words, which the Board
+// keeps to and counts, a cross beside it empties it.
+function findButton() {
+  const q = S.jump.trim(), says = q ? 'Jump to a task, now “' + q + '”' : 'Jump to a task';
+  return h('span', { class: 'hd-find' },
+    h('button', { class: 'hbtn', id: 'jump-open', type: 'button', title: says + ' (/)', 'aria-label': says, 'aria-keyshortcuts': '/', onclick: openJump }, icon(I.find, 14, { sw: '2' })),
+    q ? h('button', { class: 'hbtn', id: 'jump-reset', type: 'button', title: 'Clear the search', 'aria-label': 'Clear the search', onclick: () => { jumpClear(); render(); } }, icon(I.x, 12, { sw: '2.2' })) : null);
 }
 // ---------- the pause (pause.go) ----------
 function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.' + (p.why ? ' ' + p.why : ''); }
@@ -3879,11 +3947,11 @@ function viewFactory() {
   const lk = memberLook(mem), id = curOpenId();
   const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat', alone = chatAlone();
   const where = chat ? [['Chat'], [mem.displayName]] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
-    : [['Tasks'], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
-  const counts = board && S.board ? h('span', { role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f, true) : null;
+    : [['Board', () => setMode('board')], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
+  const counts = board && S.board ? h('span', { class: 'hd-count', role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f) : null;
   const since = S.since = seeTeam(), wide = barWide(), team = !wide && !board && !figures && !alone;
   return h('div', { class: 'shell' + (alone ? ' alone' : '') },
-    sideBar(f),
+    railBar(),
     h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') + (team ? ' withteam' : '') },
       headBar(f, where, counts, barButton()),
       h('main', { class: 'fbody' },
@@ -3939,6 +4007,9 @@ function boardColumns(b) {
     if (!at[t.lane]) { at[t.lane] = { id: t.lane, name: t.lane, acts: '', cards: [] }; cols.push(at[t.lane]); }
     at[t.lane].cards.push(t);
   }
+  // Cards that wait in line stand first, by their place (the team's tasks carry it).
+  const line = {}; ((S.fac && S.fac.items) || []).forEach((it) => { if (it.queue > 0) line[it.id] = it.queue; });
+  cols.forEach((c) => c.cards.sort((x, y) => (line[x.id] || 1e9) - (line[y.id] || 1e9)));
   return cols;
 }
 // boardHits are the columns with only the cards the Jump box finds; of is how
@@ -4041,6 +4112,8 @@ function boardCard(c, now, late) {
   const amber = pastLate(c.since, now, late);
   const open = () => openBoardChat(c);
   const past = amber ? ageSpan(late * 60000) : '';
+  const task = ((S.fac && S.fac.items) || []).find((x) => x.id === c.id), stuck = !!task && task.stuck;
+  const line = stuck ? 'Stuck' : task && task.queue > 0 ? lineTag(task) : '';
   // In the Backlog: how old its request is, and what was merged since.
   const old = ageSpan(now - Date.parse(c.written || ''));
   return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : '') + (S.boardFound === c.id ? ' found' : '') + (S.boardSel === c.id ? ' sel' : ''), tabindex: '0', 'data-card': c.id, 'data-stop': c.id, onfocusin: () => boardChoose(c.id), 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
@@ -4052,6 +4125,7 @@ function boardCard(c, now, late) {
     h('h3', { class: 'btitle' }, c.title),
     c.ownerRole === 'you' ? null : h('p', { class: 'bwho' }, who ? seatRing(who.mem, who.copy, 16) : null, h('span', { style: 'min-width: 0' }, c.owner + (c.check ? ' · ' + checkBeside(c.check, c.checkSince) : ''))),
     c.goal ? h('p', { class: 'bwhy' }, goalLine(c.goal)) : null,
+    line ? h('p', { class: 'bwhy', style: stuck ? 'color: var(--you)' : null }, line) : null,
     why ? h('p', { class: 'bwhy' }, why) : null,
     waits ? h('p', { class: 'bask' }, glyph('wait'), ({ merge: 'Merge?', 'merge failed': 'The merge failed' })[cardWord(c.id)] || 'Your reply') : null,
     c.schedule ? h('p', { class: 'bwhy' }, 'From schedule ' + c.schedule) : null,
@@ -4092,7 +4166,7 @@ function openBoardChat(c) {
   let who = lead();
   const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
   if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.m = who; S.open[lead()] = c.id; S.toBottom = true; S.moreOpen = false;
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
@@ -4421,9 +4495,10 @@ function loadOlder() {
 // openOlder opens the older tasks under Done, the search box ready; q is
 // what to search for, or nothing.
 function openOlder(q) { S.older = { fid: S.fid, q: q || '', found: '', items: null, total: 0 }; loadOlder(); focusAfterDraw('older-q'); }
-// showOlder goes there from the board's Done lane.
-function showOlder() { if (S.m !== lead() && promptKeep()) return; S.unfold.done = true; S.sideOpen = true; openOlder(); }
-// olderPart is the end of the sidebar's Done group: "Show older", then a
+// showOlder goes there from the Board's Done lane, and from a search that
+// goes on in them: the box's words are then what is searched for.
+function showOlder() { const q = S.jump.trim(); jumpClear(); S.modal = 'jump'; openOlder(q); }
+// olderPart is the older tasks in Jump to a task: "Show older", then a
 // search box and the archived tasks, drawn by row as the others are.
 function olderPart(row) {
   const O = S.older && S.older.fid === S.fid ? S.older : null, n = S.fac.older;
@@ -5070,7 +5145,7 @@ function scaleStatus(mem, off, waiting, paused) {
     else if (p.by === 'lead') parts.push('Fixed by the Lead' + why + '.');
     if (cs.length > p.n) parts.push(cs.length + ' run, fixed at ' + p.n + drains);
   } else if (off) {
-    parts.push('Scaling is switched off for the team, so it stays at ' + (lo === 0 ? 'one copy' : 'Lowest (' + lo + ')') + '. The Scaling switch is at the top of Settings, Scaling.');
+    parts.push('Scaling is switched off for the team, so it stays at ' + (lo === 0 ? 'one copy' : 'Lowest (' + lo + ')') + '. The Scaling switch is in Settings, Members, under Scaling.');
     if (waiting) parts.push(waits(waiting) + ' for a free ' + mem.displayName + '.');
   } else if (cs.length > hi) {
     parts.push(cs.length + ' run, Highest is ' + hi + drains);
@@ -5113,7 +5188,7 @@ function scaleChecks(d, cap) {
   if (d.mode === 'fixed') {
     if (!whole(d.n)) out.n = 'Type a whole number.';
     else if (n < 0) out.n = 'A fixed number is 0 or more.';
-    else if (cap > 0 && n + 1 > cap) out.n = 'The team cap is ' + cap + ' copies, the Lead included, so at most ' + (cap - 1) + ' here. Raise the team cap in Settings, Scaling.';
+    else if (cap > 0 && n + 1 > cap) out.n = 'The team cap is ' + cap + ' copies, the Lead included, so at most ' + (cap - 1) + ' here. Raise the team cap in Settings, Members, under Scaling.';
   } else if (!out.hi && cap > 0 && hi > cap - 1) out.note = 'The team cap allows at most ' + (cap - 1) + ' here, so Highest ' + hi + ' is never reached.';
   return out;
 }
@@ -5351,7 +5426,7 @@ function fullAgain(at) {
 }
 // weekRow is what is left of the week's plan limit, with a mark where the
 // team pauses, and today's spend; a server's limits are not known here.
-// Pointing at it shows all the limits, a click opens Settings, Spend.
+// Pointing at it shows all the limits, a click opens Settings, Members, under Spend.
 function weekRow(f) {
   const w = f.far ? null : weekOf(S.hub && S.hub.plan), week = w && w.week, other = w && w.other;
   const leftOf = (x) => Math.max(0, 100 - Math.floor(x.l.percent));
@@ -5363,7 +5438,7 @@ function weekRow(f) {
   const short = other ? (w.several ? other.p.name + ' ' : '') + other.l.label + ' limit: ' + leftOf(other) + '% left' : '';
   const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + ' today';
   return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: () => openSettings('spend'),
-    'aria-label': [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ') + '. Open Settings, Spend' },
+    'aria-label': [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ') + '. Open Settings, Members, under Spend' },
     w ? h('span', null, name) : null,
     week ? h('span', { class: 'wk-bar', 'aria-hidden': 'true', title: mark }, h('i', { style: 'width: ' + leftOf(week) + '%' + (high ? '; background: var(--you)' : '') }),
       pauseAt > 0 ? h('u', { style: 'left: ' + (100 - pauseAt) + '%' }) : null) : null,
@@ -5380,12 +5455,12 @@ function footPlace() {
 
 // footFollows says whether the draw ends at the page's end: where the page
 // flows it is the chat's scroll, so a chat read at its end stays there, and
-// what was just sent is shown wherever the page stood. Not while the Tasks
-// list or a menu is open: they stand at the top.
+// what was just sent is shown wherever the page stood. Not while a menu
+// is open: it stands at the top.
 function footFollows() {
   const p = document.scrollingElement, sent = S.toEnd;
   S.toEnd = false;
-  return !!p && S.mode === 'chat' && !S.sideOpen && !S.moreOpen && innerWidth <= 1125 && (!!sent || p.scrollHeight - p.scrollTop - p.clientHeight < 80);
+  return !!p && S.mode === 'chat' && !S.moreOpen && innerWidth <= 1125 && (!!sent || p.scrollHeight - p.scrollTop - p.clientHeight < 80);
 }
 
 // ---------- the new factory dialog ----------
@@ -5794,7 +5869,7 @@ function proposalCard(p) {
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
     p.custom && (p.stages || []).length ? h('span', { class: 'mono quiet' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '') + (s.back ? ' (can send back to ' + s.back + ')' : '')).join(' → ')) : null,
     // A server older than this page says nothing about Scaling.
-    typeof p.scaling !== 'boolean' ? null : note('var(--soft)', p.scaling ? 'Scaling: on. rig-roll adds copies while work waits and stops the ones that are idle.' : 'Scaling: off. Switch it on in Settings, Scaling, when you want more copies.'),
+    typeof p.scaling !== 'boolean' ? null : note('var(--soft)', p.scaling ? 'Scaling: on. rig-roll adds copies while work waits and stops the ones that are idle.' : 'Scaling: off. Switch it on in Settings, Members, under Scaling, when you want more copies.'),
     p.cap ? note('var(--soft)', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
     noGit ? note('var(--you)', 'More copies won\'t help until this folder is a git repository.') : null,
     p.schedule ? h('div', { id: 'np-schedule', style: 'display: flex; flex-direction: column; gap: 4px' },
@@ -5886,7 +5961,7 @@ const TOOLS = [
 // in each the pages as [page, label].
 const SET_NAV = [
   ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills']]],
-  ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['spend', 'Spend'], ['work', 'How work runs'], ['schedules', 'Schedules']]],
+  ['Team', [['members', 'Members'], ['work', 'How work runs'], ['schedules', 'Schedules']]],
   ['Factory', [['definition', 'Definition'], ['tidy', 'Tidy']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
@@ -5896,12 +5971,10 @@ function viewSettings() {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    spend: ['Spend', 'What ' + (f.name || 'the team') + ' spent today, and the limits that slow it down and pause it.'],
     work: ['How work runs', f.report ? 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.' : 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
     schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
     definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
-    members: ['Members', 'The model, the thinking level, the copies and the fresh start of each member of ' + (f.name || '') + '. A change applies at once.'],
-    scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
+    members: ['Members', 'Who works in ' + (f.name || 'the team') + ', how it grows and what it may spend. A change applies at once.'],
     tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
   }[page];
@@ -5941,13 +6014,14 @@ function pageBody(page, mem, f) {
     case 'agent': return { body: setAgent(mem) };
     case 'prompt': return { body: setPrompt(mem), footer: promptSave(mem) };
     case 'tools': return { body: setTools(mem) };
-    case 'members': return { body: setMembers() };
-    case 'spend': return { body: setSpend(f) };
+    case 'members': {
+      const part = (id, title, body) => h('div', { id, style: 'scroll-margin-top: 20px' }, setPart(title, '', body));
+      return { body: h('div', { style: 'display: flex; flex-direction: column; gap: 28px' }, setMembers(), part('part-scale', 'Scaling', setScale()), part('part-spend', 'Spend', setSpend(f))) };
+    }
     case 'work': return { body: setWork(f) };
     case 'schedules': return { body: setSchedules() };
     case 'definition': return { body: setDefinition(f) };
     case 'tidy': return { body: setTidy() };
-    case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
   }
 }
@@ -6041,6 +6115,7 @@ function cfgStep(o) {
   const same = (a, b) => { a = String(a).trim(); b = String(b).trim(); return a === b || (a !== '' && b !== '' && Number(a) === Number(b)); };
   if (S[o.key] != null && same(S[o.key], saved)) S[o.key] = null; // the server has it now
   const back = () => { S[o.key] = null; const el = document.getElementById(o.id); if (el) el.value = saved; render(); };
+  S['back:' + o.id] = back; // for Escape in a setting's window
   const send = (v) => {
     S[o.key] = v; render();
     soon('step-' + o.key, async () => {
@@ -6237,8 +6312,8 @@ function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
   const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_search', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_edit', 'task_move', 'task_list', 'card_answer', 'task_stop', 'hub_rebuild'];
-  const rep = (mem.tools || []).filter((t) => t.active || off.includes(t.name));
-  const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
+  const rep = (mem.tools || []).filter((t) => t.active || t.later || off.includes(t.name));
+  const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, later: t.later, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
   const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with the impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
   // rig-roll says which tools are its own; TEAM is for a list saved before that.
@@ -6274,11 +6349,13 @@ function setTools(mem) {
   const sw = (t) => setSwitch({ on: isOn(t), label: t.name, disabled: !!t.why, title: t.why, onSet: () => toggle(t.key) });
   const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (isOn(t) ? lk.color : 'var(--mute)') }, t.name);
   const head = (title) => h('span', { class: 'set-band set-caps' }, title);
+  // A tool Pi loads only when the agent needs it (later.go).
+  const named = (t) => t.later ? h('span', { style: 'display: flex; flex-direction: column; gap: 2px; min-width: 0' }, nameOf(t), h('span', { style: 'font-size: 11px; color: var(--mute)' }, 'Loads when needed')) : nameOf(t);
   const list = (ts, wide) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(' + (wide ? 220 : 190) + 'px, 100%), 1fr)); gap: 8px' },
-    ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' }, nameOf(t), sw(t))))
+    ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' }, named(t), sw(t))))
     : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card)' },
       h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
-        h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, nameOf(t), h('span', { style: 'font-size: 13px; color: var(--soft)' }, t.what)), sw(t)),
+        h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, named(t), h('span', { style: 'font-size: 13px; color: var(--soft)' }, t.what)), sw(t)),
       S.toolView === 'params' && t.params ? h('pre', { class: 'mono quiet', style: 'margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); line-height: 1.5; white-space: pre-wrap; word-break: break-word' }, t.params) : null));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
@@ -6577,6 +6654,8 @@ function memberEscape() {
     el.value = String((members().find((m) => m.name === name) || {}).handoverTokens || 0);
     S['mf:' + S.fid + ':' + name] = null;
   }
+  // So does a number typed in a setting's window.
+  if (S.cell.startsWith('set-') && el && S['back:' + el.id]) S['back:' + el.id]();
   memberClose(true);
   return true;
 }
@@ -6627,39 +6706,51 @@ function scaleTime(at) {
   if (isNaN(d)) return at || '';
   return whenWords(d, ' ');
 }
-// setScale is Settings → Scaling: what holds for the whole team. The
-// Scaling switch beside the sign, the team cap and the idle stop, what
-// holds work back now, and a short How this works. A seat's own copies
-// are on Members. The log of every start and stop is not on the page: the
-// Lead reads it with team_read.
+// setLine is one setting on a line of its own, as a member's line is: the
+// value as plain text, changed in a small window under it that also holds
+// the longer help. o: id, name, face, color, field (the id of what the
+// window changes), ctl() (that field or switch), help, why (what must be
+// known without a click, on the line).
+function setLine(o) {
+  const open = S.cell === o.id;
+  return h('div', { class: 'mrow mset' },
+    h('span', { class: 'mname' }, o.name),
+    h('div', { class: 'mcell' },
+      h('button', { class: 'mval', type: 'button', id: o.id, 'aria-haspopup': 'true', 'aria-expanded': String(open), 'aria-label': o.name + ': ' + o.face + '. Change it',
+        onclick: () => { if (open) S.cell = ''; else { S.cell = o.id; S.cellShow = true; S.focusNext = o.field; } render(); }, style: o.color ? 'color: ' + o.color : null },
+        h('span', null, o.face), icon(I.down, 11, { sw: '2.4' })),
+      open ? h('div', { class: 'mwin', style: 'width: 400px', role: 'dialog', 'aria-label': o.name, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') memberClose(true); } },
+        h('div', { class: 'mfresh', style: 'display: flex; align-items: center; flex-wrap: wrap; gap: 8px' }, h('label', { for: o.field, style: 'color: var(--soft)' }, o.name), o.ctl()),
+        h('p', null, o.help)) : null),
+    o.why ? h('p', { class: 'mhint' }, o.why) : null);
+}
+// setScale is the Scaling part of Settings → Members: what holds for the
+// whole team. The seats' own controls are in the members' table, so no
+// control is in two places.
 function setScale() {
-  const v = S.scale, f = S.fac || {};
-  if (!v) return h('span', { style: 'color: var(--mute)' }, 'Reading the scaling state…');
+  const v = S.scale || { holds: [] }, f = S.fac || {};
   const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: var(--soft); ' + (extra || '') }, txt);
-  const sg = f.scaling;
-  const list = (...kids) => h('div', { class: 'sgrp' }, kids);
+  const sg = f.scaling, words = sg ? sg.text.replace(/^Scaling: /, '') : '';
+  const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      list(
-        sg ? setRow({ id: 'scale-state', sw: true, label: 'Scaling', help: sg.hint || 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest.',
-          ctl: [h('span', { style: 'font-size: 13px; text-align: right; color: ' + (sg.state === 'on' ? 'var(--ok)' : sg.state === 'held' || sg.waiting ? 'var(--you)' : 'var(--mute)') }, sg.text),
-            setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })] }) : null,
-        setRow({ label: 'Team cap', forId: 'cfg-cap', help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.',
-          ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
-        setRow({ label: 'Stop idle copies after', forId: 'cfg-idle', help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.',
-          ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: f.idleMinutes, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
-        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
-          ctl: cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }) })),
-      h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', setLink('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', setLink('Spend', 'spend'), '.')),
+    h('div', { class: 'sgrp' },
+      sg ? setLine({ id: 'set-scaling', name: 'Scaling', face: words.charAt(0).toUpperCase() + words.slice(1), color: sg.state === 'held' || sg.waiting ? 'var(--you)' : '',
+        field: 'scale-switch', ctl: () => setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) }),
+        help: sg.hint || 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest.' }) : null,
+      setLine({ id: 'set-cap', name: 'Team cap', face: count(f.teamCap, 'copy', 'copies'), field: 'cfg-cap',
+        ctl: () => cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }),
+        help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.' }),
+      setLine({ id: 'set-idle', name: 'Stop idle copies after', face: count(f.idleMinutes, 'minute', 'minutes'), field: 'cfg-idle',
+        ctl: () => cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: f.idleMinutes, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }),
+        help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.' }),
+      setLine({ id: 'set-atonce', name: 'Tasks started at once', face: f.tasksAtOnce ? count(f.tasksAtOnce, 'task', 'tasks') : 'Auto', field: 'cfg-atonce',
+        ctl: () => cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }),
+        help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.',
+        why: f.git ? '' : f.report ? 'A research team runs one task at a time.' : 'This folder has no git, so it is always one.' })),
     (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: var(--you)' }, x)),
-    (v.tasks || []).length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      setHead('Tasks now', 'A task that has started goes on before any task that has not.'),
-      list(v.tasks.map((x) => h('div', { class: 'scale-task', style: 'display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 16px' },
-        h('span', { class: 'mono quiet', style: 'flex: 0 0 56px' }, x.id),
-        cell(x.short, 'flex: 0 0 170px; color: var(--ink)'), cell(x.text, 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere'))))) : null,
     v.holds.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Held now'),
-      list(v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? 'var(--bad)' : 'var(--you)')))))) : null,
+      h('div', { class: 'sgrp' }, v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? 'var(--bad)' : 'var(--you)')))))) : null,
     h('details', { id: 'scale-help', style: 'padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; color: var(--soft)' },
       h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How this works'),
       h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, scaleHelp(f).map((x) => h('li', null, x)))));
@@ -6773,14 +6864,14 @@ function schedForm() {
       ctl: setPicker({ id: 'sch-kind', value: k, label: 'When', width: '220px', right: true, options: SCHED_KINDS, onPick: (v) => { f.kind = v; f.error = ''; } }) }),
     k === 'daily' || k === 'weekdays' ? setRow({ label: 'Time', forId: 'sch-at', help: 'Hours and minutes, such as 08:00.', ctl: text('sch-at', 'at', '96px') }) : null,
     k === 'every' ? setRow({ label: 'Hours between two tasks', forId: 'sch-every', help: 'Counted from when you save.', ctl: num('sch-every', 'every', 'Hours between two tasks', 'hours') }) : null,
-    k === 'always' ? setRow({ label: 'Pause after a task ends', forId: 'sch-pause', help: ['The next task starts this long after the last one ended. It needs a daily spend limit, set in ', setLink('Spend', 'spend'), '.'], ctl: num('sch-pause', 'pause', 'Pause after a task ends', 'minutes') }) : null,
+    k === 'always' ? setRow({ label: 'Pause after a task ends', forId: 'sch-pause', help: ['The next task starts this long after the last one ended. It needs a daily spend limit, set in ', setLink('Members, under Spend', 'spend'), '.'], ctl: num('sch-pause', 'pause', 'Pause after a task ends', 'minutes') }) : null,
     k === 'cron' ? setRow({ label: 'Cron line', forId: 'sch-cron', help: 'Minute, hour, day, month, weekday. 30 7 * * 1,4 is Mondays and Thursdays at 07:30.', ctl: text('sch-cron', 'cron', '220px') }) : null,
     f.error ? h('div', { role: 'alert', style: 'padding: 12px 16px; font-size: 13px; color: var(--bad); overflow-wrap: anywhere' }, f.error) : null,
     h('div', { class: 'foot pad' },
       h('button', { class: 'gbtn', id: 'sch-cancel', onclick: close }, 'Cancel'),
       h('button', { class: 'gbtn ink', id: 'sch-save', onclick: save, style: 'flex: none' }, f.id ? 'Save' : 'Add schedule')));
 }
-// setSpend is Settings → Spend: what the team spent today against today's
+// setSpend is the Spend part of Settings → Members: what the team spent today against today's
 // limit, then the limit and the slow-down point. The week's row in the bar
 // below opens it.
 function setSpend(f) {
@@ -6788,26 +6879,26 @@ function setSpend(f) {
   const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
   const share = limit ? Math.min(100, spent / limit * 100) : 0, at = limit > 0 && spent >= limit, past = limit > 0 && !at && share >= slow;
   const now = !limit ? 'No limit is set.' : at ? 'The limit is reached: the factory pauses and asks you.' : past ? 'Past the slow-down point: no extra copies start.' : 'No extra copies start past ' + money(limit * slow / 100) + '.';
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
-    h('div', { class: 'sgrp' },
-      h('div', { style: 'display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px' },
-        h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap' },
-          h('span', null, h('span', { class: 'mono', style: 'font-size: 18px; font-weight: 600' }, money(spent)), h('span', { style: SET_HELP }, limit ? ' of ' + money(limit) + ' today' : ' today')),
-          h('span', { style: 'font-size: 13px; color: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--mute)') }, now)),
-        limit ? h('div', { role: 'meter', 'aria-label': 'Spent today', 'aria-valuemin': '0', 'aria-valuemax': String(limit), 'aria-valuenow': String(spent), 'aria-valuetext': money(spent) + ' of ' + money(limit),
-          style: 'position: relative; height: 8px; border-radius: 4px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line)' },
-          h('span', { style: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + share + '%; border-radius: 4px; background: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--ok)') }),
-          h('span', { title: 'Slow-down point, ' + slow + '%', style: 'position: absolute; top: -3px; bottom: -3px; left: calc(' + slow + '% - 1px); width: 2px; border-radius: 1px; background: var(--soft)' })) : null,
-        limit > base && base > 0 ? h('span', { style: SET_HELP }, 'Today\'s limit is the spend limit of ' + money(base) + ' and ' + money(limit - base) + ' more that you allowed on a card.') : null)),
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      h('div', { class: 'sgrp' },
-        setRow({ label: 'Spend limit', forId: 'cfg-limit', help: 'For one day. 0 means no limit. At the limit the factory pauses and asks you.',
-          ctl: cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) }) }),
-        setRow({ label: 'Slow down at', forId: 'cfg-slow', help: 'A share of the spend limit. Past it no extra copies start; the ones running go on.',
-          ctl: cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }) }),
-        setRow({ label: 'Pause at account limit', forId: 'cfg-pauseat', help: 'When the 5-hour or weekly limit of your Claude or ChatGPT plan reaches this, the team pauses until it resets. 0 switches it off.',
-          ctl: cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', unitWidth: '72px', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) }) })),
-      h('span', { style: SET_HELP }, 'The team cap and the idle stop, which also hold copies back, are in ', setLink('Scaling', 'scale'), '.')));
+  return h('div', { class: 'sgrp' },
+    h('div', { style: 'display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px' },
+      h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap' },
+        h('span', null, h('span', { class: 'mono', style: 'font-size: 18px; font-weight: 600' }, money(spent)), h('span', { style: SET_HELP }, limit ? ' of ' + money(limit) + ' today' : ' today')),
+        h('span', { style: 'font-size: 13px; color: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--mute)') }, now)),
+      limit ? h('div', { role: 'meter', 'aria-label': 'Spent today', 'aria-valuemin': '0', 'aria-valuemax': String(limit), 'aria-valuenow': String(spent), 'aria-valuetext': money(spent) + ' of ' + money(limit),
+        style: 'position: relative; height: 8px; border-radius: 4px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line)' },
+        h('span', { style: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + share + '%; border-radius: 4px; background: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--ok)') }),
+        h('span', { title: 'Slow-down point, ' + slow + '%', style: 'position: absolute; top: -3px; bottom: -3px; left: calc(' + slow + '% - 1px); width: 2px; border-radius: 1px; background: var(--soft)' })) : null,
+      limit > base && base > 0 ? h('span', { style: SET_HELP }, 'Today\'s limit is the spend limit of ' + money(base) + ' and ' + money(limit - base) + ' more that you allowed on a card.') : null),
+    setLine({ id: 'set-limit', name: 'Spend limit', face: base ? money(base) + ' a day' : 'No limit', field: 'cfg-limit',
+      ctl: () => cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) }),
+      help: 'For one day. 0 means no limit. At the limit the factory pauses and asks you.' }),
+    setLine({ id: 'set-slow', name: 'Slow down at', face: slow + '%', field: 'cfg-slow',
+      ctl: () => cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }),
+      help: 'A share of the spend limit. Past it no extra copies start; the ones running go on.',
+      why: limit ? '' : 'No effect without a spend limit' }),
+    setLine({ id: 'set-pauseat', name: 'Pause at account limit', face: pauseAt ? pauseAt + '%' : 'Off', field: 'cfg-pauseat',
+      ctl: () => cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', unitWidth: '72px', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) }),
+      help: 'When the 5-hour or weekly limit of your Claude or ChatGPT plan reaches this, the team pauses until it resets. 0 switches it off.' }));
 }
 // stageLine is a stage in one line: "build (builder), gate check".
 function stageLine(s) { return s.name + ' (' + s.worker + ')' + (s.gates ? ', gate ' + s.gates : ''); }
@@ -8088,14 +8179,14 @@ function keyRows() {
     ['↑ ↓ ← →', 'On the Board: choose a card; Enter opens it, or a folded lane'],
     ['[ / ]', 'Go to the previous or next team, in the same view'],
     ['W', 'Open what waits on you; again for the next one'],
-    ['J / K', 'Open the next or previous item in the list (on the Board: the card below or above)'],
+    ['J / K', 'Open the next or previous task: waiting on you, in progress, up next, then stopped (on the Board: the card below or above)'],
     ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'],
     ['C', 'Go to Chat; on Chat, write a message'],
-    ['F', 'On Chat, full screen: only the chat, without the tasks and the team; again to bring them back'],
+    ['F', 'On Chat, full screen: only the chat, without the bars at both sides; again to bring them back'],
     ['B', 'Go to Board'],
     ['A', 'Go to Analytics'],
     ['← →', 'In a member\'s Analytics: the request before or after, with Shift the turn'],
-    ['/', 'Find a task (on the Board: only the cards it finds; on All factories: a factory)'],
+    ['/', 'Jump to a task (on the Board: only the cards it finds stay; on All factories: find a factory)'],
     [',', 'Settings'],
     ['G then H', 'Back to all factories'],
     ['N', 'New factory, on All factories'],
@@ -8174,6 +8265,7 @@ function draw() {
     S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
+    S.modal === 'jump' && S.view === 'factory' ? viewJump() : null,
     S.modal === 'server' && S.sv ? viewConnect() : null,
     viewLinking(),
     S.switcher ? viewSwitcher() : null,
@@ -8206,8 +8298,12 @@ function draw() {
   }
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
-  // An item opened from home or a notification is scrolled into view in the list.
-  if (S.reveal) { const li = document.querySelector('[data-item="' + CSS.escape(S.reveal) + '"]'); if (li) { li.scrollIntoView({ block: 'nearest' }); S.reveal = ''; } }
+  // The open team's square is brought into sight, once for each team and each
+  // size of the bar; a bar that is gone or hidden forgets it.
+  const squares = document.querySelector('.lbar-teams'), square = squares && squares.querySelector('[aria-current]');
+  const seen = square && squares.clientHeight ? S.fid + ' ' + squares.clientWidth + 'x' + squares.clientHeight : '';
+  if (seen && S.squareShown !== seen) { squares.scrollTop = square.offsetTop - squares.clientHeight / 2; squares.scrollLeft = square.offsetLeft - squares.clientWidth / 2; }
+  S.squareShown = seen;
   // The card a checklist's number asked for, or the stop an arrow reached.
   if (S.findNext) { const el = document.querySelector('[data-stop="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;
@@ -8226,6 +8322,9 @@ function draw() {
   if (!setOpen) S.skNew = S.skGone = null; // "New" and Undo last while Settings is open
   // A sign that opens a setting brings its field into view, once.
   if (S.revealNext) { const el = document.getElementById(S.revealNext); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); S.revealNext = ''; } }
+  // A name of the old Scaling or Spend page opens Members with that part in
+  // sight: once, and once more when the Scaling data comes late.
+  if (S.part && S.settings === 'members' && S.partAt !== !!S.scale) { const el = document.getElementById(S.part); if (el) { el.scrollIntoView({ block: 'start' }); S.partAt = !!S.scale; if (S.partAt) S.part = ''; } }
   // Change on a seat's chat opens Members on that seat's row, once the
   // list has loaded: the row in view, its first field focused.
   if (S.seatNext && S.settings === 'members') { const el = document.getElementById('seat-' + S.seatNext); if (el) { el.scrollIntoView({ block: 'start' }); const fld = el.querySelector('input:not([disabled])'); if (fld) fld.focus({ preventScroll: true }); S.seatNext = ''; } }

@@ -226,7 +226,7 @@ say({});
 }
 
 // The row is the button that opens the panel of all limits upwards; it says
-// its words to a screen reader and a click opens Settings, Spend.
+// its words to a screen reader and a click opens Settings, Members, under Spend.
 func TestTheWeekRowOpensThePanelAndSettings(t *testing.T) {
 	want(t, weekJS(t)+`
 const r = row({ spendLimit: 200 }, claude(lim('Weekly', 74)));
@@ -235,26 +235,24 @@ console.log(r.props['aria-label'].split(day).join('DAY'));
 r.props.onclick(); console.log(opened);
 `,
 		"spend-open button true plan-panel",
-		"This week: 26% left, full again on DAY. The team pauses with 10% left. $178.00 of $200.00 today. Open Settings, Spend",
+		"This week: 26% left, full again on DAY. The team pauses with 10% left. $178.00 of $200.00 today. Open Settings, Members, under Spend",
 		"spend")
 }
 
-// The panel opens above the bar's row, from its left edge and whole on the
-// screen; under the header of All factories it still opens downwards.
+// The panel opens above the bar's row, its right edge on the spend line's,
+// placed by CSS alone; under the header of All factories it still opens
+// downwards.
 func TestThePlanPanelOpensUpwardsFromTheBar(t *testing.T) {
 	want(t, planJS(t)+`
 const pop = (v) => v.kids[1].props.style;
 const up = planBox(h('button'), true), down = planBox(h('button'));
-console.log(up.props.class + ' ' + /bottom: 100%; padding-bottom: 8px/.test(pop(up)) + ' ' + /top: 100%/.test(pop(up)));
-console.log(down.props.class + ' ' + /top: 100%; padding-top: 8px/.test(pop(down)));
-let w;
+console.log(up.props.class + ' ' + /right: 0; bottom: 100%; padding-bottom: 8px/.test(pop(up)) + ' ' + /left:|top: 100%/.test(pop(up)));
+console.log(down.props.class + ' ' + /left: 0; top: 100%; padding-top: 8px/.test(pop(down)));
+const w = { className: up.props.class, getBoundingClientRect: () => ({ left: 200, right: 900 }), lastChild: { style: {} } };
 const document = { documentElement: { clientWidth: 1000 }, querySelector: () => w };
-for (const l of [200, 900]) {
-  w = { className: up.props.class, getBoundingClientRect: () => ({ left: l, right: l + 80 }), lastChild: { style: {} } };
-  planPlace(); console.log(l + parseFloat(w.lastChild.style.left));
-}
+planPlace(); console.log('left' in w.lastChild.style);
 `,
-		"planwrap up true false", "planwrap true", "200", "664")
+		"planwrap up true false", "planwrap true", "false")
 }
 
 // Where the page flows the bar sticks to the bottom, above the notices.
@@ -279,8 +277,7 @@ console.log(footFollows()); S.toEnd = true; console.log(footFollows() + ' ' + fo
 p.scrollTop = 2100; console.log(footFollows());
 innerWidth = 1440; console.log(footFollows()); innerWidth = 1000;
 S.mode = 'board'; S.toEnd = true; console.log(footFollows() + ' ' + S.toEnd);
-// An open list or menu stands at the top: the page stays on it.
-S.mode = 'chat'; S.sideOpen = true; console.log(footFollows()); S.sideOpen = false;
-S.moreOpen = true; console.log(footFollows()); S.moreOpen = false; console.log(footFollows());
-`, "false", "true false", "true", "false", "false false", "false", "false", "true")
+// An open menu stands at the top: the page stays on it.
+S.mode = 'chat'; S.moreOpen = true; console.log(footFollows()); S.moreOpen = false; console.log(footFollows());
+`, "false", "true false", "true", "false", "false false", "false", "true")
 }

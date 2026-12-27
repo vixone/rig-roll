@@ -36,7 +36,8 @@ type ToolInfo struct {
 	Description string `json:"description"`
 	Parameters  string `json:"parameters,omitempty"`
 	Source      string `json:"source,omitempty"`
-	Active      bool   `json:"active"` // Pi declares it to the model
+	Active      bool   `json:"active"`          // Pi declares it to the model
+	Later       bool   `json:"later,omitempty"` // loaded only when needed (later.go)
 }
 
 func (f *Factory) notesPath(member string) string {
@@ -366,7 +367,7 @@ func (f *Factory) AskOwner(member string, w CardWords, evidence []string, about 
 				b.WriteString("- " + e + "\n")
 			}
 		}
-		fmt.Fprintf(&b, "\nAuto mode is on, so you decide this for the owner. Answer with card_answer (card %s, answer yes, no, or other with your own words in text). Only if it truly needs the owner, pass it on with answer \"owner\".", d.ID)
+		fmt.Fprintf(&b, "\nAuto mode is on, so you decide this for the owner. Answer with team_card (action answer, card %s, answer yes, no, or other with your own words in text, and a reason). Only if it truly needs the owner, pass it on with action pass and a reason.", d.ID)
 		msg, about := b.String(), target.ID
 		f.mu.Unlock()
 		f.emit(Event{Kind: "msg", Member: f.def.Foreman, From: member, Text: "Question (" + d.ID + "): " + question, About: about})

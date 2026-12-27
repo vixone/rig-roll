@@ -41,7 +41,7 @@ const api = async (method, path) => {
 let boards = 0, answered = 0, flows = [];
 const render = () => {}, focusAfterDraw = () => {}, syncAddress = () => {}, promptKeep = () => false, toast = () => {};
 const connectHub = () => {}, connectFactory = () => {}, loadHub = () => {}, loadItem = () => {}, loadBoard = () => { boards++; }, anEnter = () => {};
-const homeShown = () => [], sideRows = () => (S.fac && S.fac.items) || [];
+const homeShown = () => [], walkRows = () => (S.fac && S.fac.items) || [];
 const answer = () => { answered++; }, loadFlow = () => { flows.push(S.fid); };
 const boardKey = () => false, planEscape = () => false, moreEscape = () => false, pickEscape = () => false, memberEscape = () => false, newConversation = () => {}, setMember = () => {};
 const tick = () => new Promise((r) => setTimeout(r, 0));

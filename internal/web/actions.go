@@ -67,7 +67,10 @@ type action struct {
 	Route string // the page's route for the same thing, "" when the page has none
 	Tool  string // the Lead's tool, or a member tool for every member
 	Verb  string // the tool's action field; "" for a tool of its own
-	Say   string // what it does, in the owner's words
+	// Now names the tool that does a grouped tool's old action: the group no
+	// longer offers it, but a call by a team with an older prompt still runs.
+	Now string
+	Say string // what it does, in the owner's words
 	// Ask is why it needs the owner's approval by default; empty means the
 	// Lead does it at once. Key is its setting in Config.LeadFree (Name
 	// when empty). Always asks even when set free.
@@ -436,7 +439,7 @@ func init() {
 			Undo: "Add a stage in Settings"},
 
 		// --- tasks ---
-		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
+		{Name: "task.create", Tool: "team_task", Verb: "create", Now: "task_create", Say: "start a new task",
 			run: func(c *actCtx) (string, error) {
 				return c.f.CreateTaskMarked(c.f.Lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane, c.a.NoMerge != nil && *c.a.NoMerge, deref(c.a.Needs)...)
 			},
@@ -446,7 +449,7 @@ func init() {
 				}
 				return "started a new task: " + firstOf(c.a.Title, c.a.Text)
 			}},
-		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit an unstarted task (words, needs) or a started one's title",
+		{Name: "task.edit", Tool: "team_task", Verb: "edit", Now: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit an unstarted task (words, needs) or a started one's title",
 			run: func(c *actCtx) (string, error) {
 				return c.f.EditTaskWith(c.f.Lead(), c.a.ID, factory.TaskEdit{Title: c.a.Title, Text: c.a.Text, Add: c.a.Add, Needs: c.a.Needs, NoMerge: c.a.NoMerge})
 			},
@@ -467,7 +470,7 @@ func init() {
 				return "Reopened " + c.a.ID + ".", nil
 			},
 			did: func(c *actCtx) string { return "reopened " + c.a.ID }},
-		{Name: "task.stop", Tool: "team_task", Verb: "stop", Say: "stop a running or queued task",
+		{Name: "task.stop", Tool: "team_task", Verb: "stop", Now: "task_stop", Say: "stop a running or queued task",
 			run: func(c *actCtx) (string, error) { return c.f.StopTask(c.f.Lead(), c.a.ID, c.reason()) },
 			did: func(c *actCtx) string { return "stopped " + c.a.ID }, Undo: "Reopen on the task goes on from where it stopped"},
 		{Name: "task.continue", Tool: "team_task", Verb: "continue", Route: "POST /api/f/{id}/items/{item}/continue", Say: "go on with a task that stopped",
@@ -478,7 +481,7 @@ func init() {
 				return c.a.ID + " goes on.", nil
 			},
 			did: func(c *actCtx) string { return "let " + c.a.ID + " go on" }},
-		{Name: "task.move", Tool: "team_task", Verb: "move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line",
+		{Name: "task.move", Tool: "team_task", Verb: "move", Now: "task_move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line",
 			run: func(c *actCtx) (string, error) { return c.f.MoveTask(c.f.Lead(), c.a.ID, c.a.Where, c.a.Ref) },
 			did: func(c *actCtx) string {
 				return "moved " + c.a.ID + " " + strings.TrimSpace(c.a.Where+" "+c.a.Ref) + " in line"
@@ -557,7 +560,7 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "asked for a retro" }},
 		{Name: factory.ActMoney, Tool: "team_settings", Verb: "money", Route: "PATCH /api/f/{id}/config",
-			Say: "change the daily limit, the slow-down point and the pause at the account limit", Ask: "The money is your hold on the team.", Back: "You can set it back in Settings, Spend.",
+			Say: "change the daily limit, the slow-down point and the pause at the account limit", Ask: "The money is your hold on the team.", Back: "You can set it back in Settings, Members, under Spend.",
 			run: func(c *actCtx) (string, error) {
 				if c.a.SpendLimit == nil && c.a.SlowAtPercent == nil && c.a.PauseAtPercent == nil {
 					return "", errors.New("Give spendLimit (USD a day, 0 for none), slowAtPercent or pauseAtPercent (0 for off).")
@@ -861,11 +864,11 @@ func groupTool(tool string) bool {
 	return false
 }
 
-// verbsOf lists a grouped tool's actions.
+// verbsOf lists the actions a grouped tool offers.
 func verbsOf(tool string) []string {
 	var out []string
 	for _, a := range actions {
-		if a.Tool == tool && a.Verb != "" {
+		if a.Tool == tool && a.Verb != "" && a.Now == "" {
 			out = append(out, a.Verb)
 		}
 	}
@@ -1475,6 +1478,9 @@ func (s *Server) teamRead(f *factory.Factory, crew bool, what, member string, li
 				how, does = crewHow(a), firstOf(said, does)
 			}
 			row := map[string]string{"tool": a.Tool, "action": a.Verb, "does": does}
+			if a.Now != "" {
+				row = map[string]string{"tool": a.Now, "does": does}
+			}
 			if how != "do now" { // most are; left out, the part stays short
 				row["how"] = how
 			}

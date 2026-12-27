@@ -20,10 +20,11 @@ const long = 'Fix the flaky test ' + 'TestAMessageToARoleReachesTheCopyOnTheTask
 `
 
 // A task title with an 80-character word stays on the list's one line, cut,
-// with the whole title as its hint; the list scrolls up and down only.
+// with the whole title as its hint; the list of the found scrolls up and down
+// only.
 func TestALongTaskTitleStaysInTheList(t *testing.T) {
 	js := openListJS(t) + `
-S.fac.items[1].title = long;
+S.fac.items[1].title = long; S.jump = 'flaky';
 const row = all(draw(), (n) => n.props['data-item'] === 'T-2')[0], title = find(row, hasText(long));
 console.log(/\bellip\b/.test(title.props.class), /min-width: 0/.test(style(title)), row.props.title.startsWith(long), by(draw(), 'task-list').props.class);
 `

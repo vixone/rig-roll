@@ -32,7 +32,7 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
 
 4. **First team.** Open http://127.0.0.1:4600. Press *New factory*, then *Pick a template or import a folder*. Type `/projects/demo` as the project folder (it is made for you, as `~/code/demo` on your computer), give the team a name, pick *Starter team* and press *Launch factory*.
 
-5. **First task.** Open *Chat* and tell the Lead what you want, or press the plus beside *Tasks*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
+5. **First task.** Open *Chat* and tell the Lead what you want, or press *New task* on the *Board*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
 
 **Update:** in the clone, `git pull`, then the start command of step 2 again, without the Linux line. More under [With Docker](#with-docker-windows-macos-linux).
 
@@ -61,7 +61,7 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
 5. **First team.** Press *New factory*, then *Pick a template or import a folder*. Type `~/code/demo` as the project folder (it is made for you), give the team a name, pick *Starter team* and press *Launch factory*.
 
-6. **First task.** Open *Chat* and tell the Lead what you want, or press the plus beside *Tasks*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
+6. **First task.** Open *Chat* and tell the Lead what you want, or press *New task* on the *Board*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
 
 **Update:** in the clone, `git pull`, `go build -o ~/.local/bin/rig-roll .`, `rig-roll stop`, `rig-roll up`. More under [Install](#install).
 
@@ -75,11 +75,11 @@ The page is served on 127.0.0.1, and a rig-roll on a server answers only with it
 
 ### The page
 
-The page is made for a computer's screen. A team has four views:
+The page is made for a computer's screen. At the left of a team's page is a thin bar: a square for each of your teams, with a dot when a card of that team waits on you, a plus for a new one, then Chat, Board and Analytics, and at the foot All factories and Settings. A team has four views:
 
-- **Tasks.** The sidebar holds every task, with what waits on you first. The one you open tells its story from top to bottom: what you asked, how it is judged, who worked on it, and the card that wants your answer.
-- **Chat.** Your talk with one member, the Lead for most things. Pick a member at the right to read or write in its session while it works. `F` shows the chat alone, without the tasks and the team, and `F` again brings them back.
-- **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand.
+- **Tasks.** One task's page. Open it from the Board, or find it with *Jump to a task* (the search button at the top, or `/`). It tells its story from top to bottom: what you asked, how it is judged, who worked on it, and the card that wants your answer.
+- **Chat.** Your talk with one member, the Lead for most things. Pick a member at the right to read or write in its session while it works. `F` shows the chat alone, without the bars at both sides, and `F` again brings them back.
+- **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand, and *New task* at the top starts one.
 - **Analytics.** What the team spent, where the time goes, and what fills each member's context.
 
 At the right of Tasks and Chat stands the team: who works on what. A click on a member opens its chat, with every step. At the top are *Auto* (the team goes on without asking unless it is really blocked) and *Rebuild*, which builds rig-roll from its source and restarts it. Under every view stands a bar: what is under way and next, a box that writes to the Lead (in a chat, to that chat), and what is left of your plan's week with today's spend.
@@ -113,7 +113,7 @@ On a Mac, rig-roll keeps the computer awake while a member works or a check or m
 
 To stop all work for a while, for example before an account's limit is reached, tell the Lead "pause all work", on the page or the phone, or press *Pause* on the team's page. The team and the crews made for it start nothing new, and each member finishes the command it is in and waits before its next step. A check under way finishes; no merge happens. You can still add tasks and write to the Lead, which answers you. "Resume", said or pressed, goes on where everything was: the same session, the same folder with its uncommitted work. A pause stays through a restart, a rebuild and midnight. You can name an end, "until the 5-hour limit resets" or a time such as 18:00; work then goes on by itself and you are told.
 
-A team also pauses by itself when the 5-hour or the weekly limit of a Claude or ChatGPT plan its members run on reaches 90%, together with its crews, and goes on when that limit resets. You are told once, on the page and the phone. A weekly reset can be days away: *Resume* goes on at once and uses up what is left, and that limit does not pause the team again before it resets. Change the percent, or switch it off with 0, in *Settings > Spend*. When rig-roll does not know how full a limit is or when it resets, it does not pause.
+A team also pauses by itself when the 5-hour or the weekly limit of a Claude or ChatGPT plan its members run on reaches 90%, together with its crews, and goes on when that limit resets. You are told once, on the page and the phone. A weekly reset can be days away: *Resume* goes on at once and uses up what is left, and that limit does not pause the team again before it resets. Change the percent, or switch it off with 0, in *Settings > Members*, under *Spend*. When rig-roll does not know how full a limit is or when it resets, it does not pause.
 
 In a team member's shell, `stop`, `new`, `import`, `remove`, `restore`, `release` and `save --move` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
 
@@ -135,7 +135,7 @@ Press *New factory* and describe the work. A builder agent proposes a team, or y
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
 
-A new team starts with one copy of each member and *Scaling* off, so nothing grows by itself. Switch it on in *Settings > Scaling*, or ask your Lead, and rig-roll adds copies while work waits, up to each member's highest. *Lead and workers* and *Swarm crew* start with it on, and so does a team you asked for with several copies; the card says so before your Yes. Teams you already have keep what they have.
+A new team starts with one copy of each member and *Scaling* off, so nothing grows by itself. Switch it on in *Settings > Members*, under *Scaling*, or ask your Lead, and rig-roll adds copies while work waits, up to each member's highest. *Lead and workers* and *Swarm crew* start with it on, and so does a team you asked for with several copies; the card says so before your Yes. Teams you already have keep what they have.
 
 A template is the builder's first choice. For other work it builds a team of its own: as few members as do the job, each with its own prompt, tools and extras, and a check that can send the work back. Press a member on the card to read its whole prompt and tools before you launch, and ask in the chat for a change.
 
