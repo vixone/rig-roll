@@ -870,7 +870,12 @@ order).
   and a command of a member on that task ran in the checkout or named a file
   there, other than to read it, the task and its merge card (a `Warning:`
   line) say what changed. rig-roll undoes nothing: the owner may have made
-  the change.
+  the change. The commits rig-roll itself brought into the branch during
+  the try, by its merges and by taking in work from the git address, and
+  the files they changed are left out; anything else is still said, also a
+  file that both changed. rig-roll goes by its own record of what it did,
+  never by a commit's author or message, and it reads the checkout only
+  between its merges.
 - A linked team's project folder (`Origin.project`, kept in `state.json` as
   `linkedFolders`, also after the link is removed) is read only for the whole
   receiving team in the same way, with or without git. A project without git
