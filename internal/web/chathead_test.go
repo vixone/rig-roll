@@ -69,8 +69,8 @@ S.copySel.builder = 'builder-3';
 console.log(menu(TWO));
 `
 	acts := "more-btn,chat-full\n"
-	want := "19k of 1M chat-task," + acts +
-		"96k of 1M " + acts +
+	want := "19k of 1M · fresh at 175k chat-task," + acts +
+		"96k of 1M · fresh at 175k " + acts +
 		"none more-btn,chat-full\n" +
 		"Change model | - | How many copies | Settings for Builder\n" +
 		"none more-btn,chat-full\n" +

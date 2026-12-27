@@ -57,12 +57,16 @@ func TestASecondHubOnTheFolderIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(first.Close)
-	old := tree(t, rr)
+	// Only the lock: the open team is saving its other files meanwhile.
+	old, err := os.ReadFile(lockPath(rr))
+	if err != nil {
+		t.Fatal(err)
+	}
 	second := Options{ID: "test", Name: "Test", Project: dir, URL: "http://127.0.0.1:1"}
 	if _, err := Open(second); err == nil || err.Error() != "This team is open in another rig-roll at port "+port+"." {
 		t.Fatalf("the second hub: %v", err)
 	}
-	if now := tree(t, rr); now["hub.lock"] != old["hub.lock"] {
+	if now, err := os.ReadFile(lockPath(rr)); err != nil || !bytes.Equal(now, old) {
 		t.Fatal("the refused hub touched the first one's lock")
 	}
 	// Once the first lets go, while its server still answers (a rebuild's

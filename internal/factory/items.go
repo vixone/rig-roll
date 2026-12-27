@@ -1493,8 +1493,9 @@ type MemberInfo struct {
 	Latest   string `json:"latest,omitempty"`
 	Thinking string `json:"thinking"`
 	// HandoverAt is the context size in tokens at which the member starts
-	// fresh; 0 is never.
-	HandoverAt int `json:"handoverTokens"`
+	// fresh, or compacts (WhenFull "compact", else "fresh"); 0 is never.
+	HandoverAt int    `json:"handoverTokens"`
+	WhenFull   string `json:"whenFull"`
 	// ThinkingLevels are the levels the member's model offers, as its Pi
 	// reported them; empty until the Pi has started.
 	ThinkingLevels []string     `json:"thinkingLevels"`
@@ -1590,7 +1591,7 @@ func (f *Factory) memberInfo(r *role) MemberInfo {
 		ms = &MemberState{}
 	}
 	info := MemberInfo{Name: r.Name, Role: r.Kind, Key: r.Index + 1, Status: "idle", Cost: ms.Cost,
-		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.handoverAt(), Lead: r.Name == f.def.Foreman,
+		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.limit(), WhenFull: ms.whenFull(), Lead: r.Name == f.def.Foreman,
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
 	if drops := f.droppedAlone(); drops != nil {

@@ -187,7 +187,46 @@ const plain = (v: any): any => {
 	return v;
 };
 
+// A member whose chat is compacted when full (compactat.go) has its number in
+// RIGROLL_COMPACT_AT. Pi compacts above the model's window less a reserve, and
+// takes that reserve only from settings every member shares, so this Pi's own
+// reading of it is moved: it then holds for every model the member runs on. A
+// window too small for the number keeps Pi's own reserve, which compacts
+// earlier. Pi has no setting for this: check it at every Pi update.
+function compactAt(pi: any) {
+	const at = Number(process.env.RIGROLL_COMPACT_AT) || 0;
+	if (at <= 0) return;
+	let asked = false;
+	let said = false;
+	const fault = (ctx: any, why: string) => {
+		if (said) return;
+		said = true;
+		ctx?.ui?.notify?.(`rig-roll could not set where compaction comes: ${why}. This Pi compacts at its own point.`, "warning");
+	};
+	pi.on("session_start", async (_event: any, ctx: any) => {
+		try {
+			const { SettingsManager } = await import("@earendil-works/pi-coding-agent");
+			const own = SettingsManager.prototype.getCompactionReserveTokens;
+			if (typeof own !== "function") throw new Error("Pi has no such setting to move");
+			SettingsManager.prototype.getCompactionReserveTokens = function (this: any, model: any) {
+				asked = true;
+				const reserve = own.call(this, model);
+				const window = model?.contextWindow ?? 0;
+				return at < window - reserve ? window - at : reserve;
+			};
+		} catch (err: any) {
+			fault(ctx, String(err?.message ?? err));
+		}
+	});
+	// Pi reads the reserve after every model call. A run that ends without
+	// that reads it elsewhere. A stopped run may end before the first call.
+	pi.on("agent_settled", async (event: any, ctx: any) => {
+		if (!asked && !event?.aborted) fault(ctx, "it did not ask rig-roll's extension");
+	});
+}
+
 export default function (pi: any) {
+	compactAt(pi);
 	// A tool whose description starts with "Lead only." is registered for the
 	// Lead alone. The hub refuses it to every other member anyway, and a
 	// tool's definition is sent with every request of a member that has it,
@@ -709,7 +748,8 @@ export default function (pi: any) {
 			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder, as team_read lists it under removed"),
 			model: opt("set: provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest"),
 			thinking: opt("set: off, minimal, low, medium, high, xhigh or max"),
-			handoverTokens: num("set: context tokens before the member starts fresh, 0 for never, your own too; all its copies share it"),
+			handoverTokens: num("set: context tokens at which whenFull comes, 0 for never, your own too; all its copies share it"),
+			whenFull: opt("set: what comes then: fresh (a fresh session with a handover note) or compact (Pi compacts the chat and goes on; 50000 or more)"),
 			displayName: opt("set: the name shown"),
 			toolsOff: list("set: everything to switch off, the whole list: tool names, skill:<name>, and extra:web or extra:design for a whole package (web search, or mock pages with impeccable). ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on"),
 			sections: { type: "object", additionalProperties: { type: "string" }, description: "set: the prompt sections to change, name → new text. By key (heading), either one in any case: role (Role), does (What it does), never (What it must not do), report (How it reports), done (When the work counts as done), facts (Project facts). The sections you do not send are kept; empty text removes a section; any other name is refused. The section rules (Rules) is the owner's: a change to it is refused" },
