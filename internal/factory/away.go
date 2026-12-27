@@ -8,6 +8,7 @@ package factory
 // merge (endHanded).
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -101,6 +102,14 @@ func (f *Factory) endHanded(it *Item) error {
 		return err
 	}
 	said := "Handed back to " + it.Origin.FactoryName + " " + it.Origin.Task + ". Nothing was merged here."
+	// A clean-up makes no commits: it ends here as listed and its list goes
+	// back with it (HandListed there). This Lead is told to file nothing.
+	if n, _, err := worktree.Ahead(f.Project, it.Branch, it.Origin.Base); err == nil && n == 0 {
+		if l := f.junkOf(it); l != nil {
+			f.listedHanded(it, l, said)
+			return nil
+		}
+	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
 	it.Summary = said
 	f.dropPieceBranches(it)
@@ -417,6 +426,7 @@ type Theirs struct {
 	Asks                                                  bool // a card there waits on the owner
 	AsksUp                                                bool // one waits on this team's Lead (parentcards.go)
 	Goal                                                  *GoalFar
+	List                                                  []byte // the clean-up of one that ended listed
 }
 
 // TheirTask reads the task of a hand-over.
@@ -431,6 +441,11 @@ func (f *Factory) TheirTask(id, key string) (Theirs, bool) {
 	t.Goal = f.goalFar(it) // goalprogress.go
 	if it.Ended == EndHandedBack {
 		t.Report = f.reportOf(it, false)
+	}
+	if it.Ended == EndListed {
+		if l := f.junkOf(it); l != nil {
+			t.List, _ = json.Marshal(l)
+		}
 	}
 	return t, true
 }
