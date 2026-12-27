@@ -313,7 +313,14 @@ adds it to `.git/info/exclude` when the project is a git repository):
   that role, appended. The last 2,000 are loaded at start, from as many
   months as that takes, so the live session pane has history.
 - `logs/agents/<copy>-<year>-<month>-<day>.jsonl`, `….stderr.log`: raw Pi
-  output, one file per day (UTC), kept 7 days (4.9).
+  output, one file per day (UTC), kept 7 days (4.9). A message stands there
+  once, in `message_end`: `message_start` keeps only its role, and `turn_end`,
+  `agent_end` and the `tool_execution_*` records leave out their copies of
+  messages, arguments and output, but not what only `tool_execution_end` holds
+  (such as a fetched page's full text in `structuredContent`). A call another
+  tool made has no `message_end`, so its start and end records are whole.
+  Streamed pieces are not written; a line that cannot be read and a record of
+  an unknown kind are written whole.
 - `hub.lock`: the rig-roll that has the team open (below).
 - `backups/format-<n>-<UTC time>/`: the files before an upgrade (below).
 - `backups/notes-<UTC time>-<retro>/`: all members' notes before a retro's
@@ -1231,7 +1238,7 @@ lock held. If anything cannot be read, nothing is removed.
 | A done task's file and its work items | Done more than 30 days ago: to `items/archive/` (4.10). |
 | The sessions of an archived task and their entries in state.json | With the archive (4.10). |
 | `uploads/` | Older than 30 days and named nowhere in `.rig-roll`. |
-| Raw output and stderr in `logs/agents/` | 7 days after the day of the file ended; a month file from before, 7 days after its last write. The chat's events and the moves are kept. |
+| Raw output and stderr in `logs/agents/` and, for removed seats, `retired/*/agents/` | 7 days after the day of the file ended; a month file from before, 7 days after its last write. The chat's events and the moves are kept. |
 | `run/<copy>.prompt.md` | The copy's Pi does not run; each start writes it again. |
 | `backups/format-…` and `backups/notes-…` | After 90 days, never the newest of each kind, and none while an upgrade is unfinished. |
 | Temporary files of a save | Older than a minute; when the team opens, all. |
@@ -3360,7 +3367,8 @@ keeps its raised highest.
 It is refused in plain words, with nothing moved, when the team has a seat
 of that name, when `worker/worker.md`, `state.json` or a file in
 `removed.json` is missing (named in the message; seats removed before T-146
-have no `removed.json`, so only the first two are checked), or when a file
+have no `removed.json`, so only the first two are checked; raw output and
+stderr logs, which go after 7 days, may be missing), or when a file
 is already where one would go. When a move or reading the definition fails
 midway, every file goes back to the retired folder.
 
