@@ -65,8 +65,8 @@ func gitRaw(dir string, args ...string) (string, string, error) {
 	return gitRawEnv(dir, nil, args...)
 }
 
-// gitRawEnv is gitRaw with more environment variables.
-func gitRawEnv(dir string, env []string, args ...string) (string, string, error) {
+// gitOnce runs git once; gitRawEnv (records.go) is what to call.
+func gitOnce(dir string, env []string, args ...string) (string, string, error) {
 	path, err := exec.LookPath("git")
 	if err != nil {
 		return "", "", errors.New("git is not installed or not on the PATH")
