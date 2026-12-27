@@ -155,6 +155,8 @@ func salvageRetro(block string, cause error) (retroAnswer, bool) {
 			to = &a.Proposals
 		case "last":
 			to = &a.Last
+		case "junk":
+			to = &a.Junk
 		case "notes":
 			seen = true
 		}
@@ -169,8 +171,8 @@ func salvageRetro(block string, cause error) (retroAnswer, bool) {
 		return a, false
 	}
 	// The notes came first: look for the others behind them.
-	for key, to := range map[string]any{"proposals": &a.Proposals, "last": &a.Last} {
-		if key == "proposals" && a.Proposals != nil || key == "last" && a.Last != "" {
+	for key, to := range map[string]any{"proposals": &a.Proposals, "last": &a.Last, "junk": &a.Junk} {
+		if key == "proposals" && a.Proposals != nil || key == "last" && a.Last != "" || key == "junk" && a.Junk != "" {
 			continue
 		}
 		if _, rest, ok := strings.Cut(block, `"`+key+`"`); ok {

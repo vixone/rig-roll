@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
 )
 
@@ -140,7 +141,7 @@ func (h *Hub) CheckSetup() Setup {
 	own := filepath.Join(h.AgentDir(), "auth.json")
 	fi, err := os.Lstat(own)
 	// A hard link is made where symlinks are not allowed.
-	linked := err == nil && (fi.Mode()&os.ModeSymlink != 0 || sameFile(own, s.OwnerAuth))
+	linked := err == nil && (fi.Mode()&os.ModeSymlink != 0 || ofs.SameFile(own, s.OwnerAuth))
 	switch {
 	case linked && hasLogin(own):
 		s.Login = "linked"
@@ -200,12 +201,6 @@ func quote(p string) string {
 		return strconv.Quote(p)
 	}
 	return p
-}
-
-func sameFile(a, b string) bool {
-	fa, err1 := os.Stat(a)
-	fb, err2 := os.Stat(b)
-	return err1 == nil && err2 == nil && os.SameFile(fa, fb)
 }
 
 // LinkLogin makes rig-roll's members use the owner's own Pi login. The file

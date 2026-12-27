@@ -210,5 +210,3 @@ func cloneWords(a Address, branch, dir, said string, acc Access) error {
 	}
 	return fmt.Errorf("git could not clone %s: %s", a.URL, last)
 }
-
-func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

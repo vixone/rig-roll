@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strings"
 	"time"
 )
 
@@ -400,10 +399,4 @@ func (f *Factory) droppedAlone() []string {
 		return nil
 	}
 	return slices.DeleteFunc(slices.Clone(aloneDrops), func(t string) bool { return f.st.Linked && t == "message_member" })
-}
-
-// teamToolLine is message_member's line in the prompt of a linked agent alone.
-func teamToolLine(s string) string {
-	return strings.ReplaceAll(s, "- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.",
-		"- message_member: write to the Lead of a team you share handed work with: the team's name as to, your task as about.")
 }

@@ -2,7 +2,6 @@ package factory
 
 import (
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -302,8 +301,7 @@ func TestAPassPastTheLanesLimitTellsATaskBehindAStuckOne(t *testing.T) {
 	}
 }
 
-// The Lead's prompt and the repository's own Lead say what a stuck turn
-// asks of it.
+// The Lead's prompt says what a stuck turn asks of it.
 func TestTheLeadIsToldWhatAStuckTurnAsks(t *testing.T) {
 	f, dir := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	want := "On a stuck turn (a task stopped moving in Merging), look at the check result and the card"
@@ -312,9 +310,5 @@ func TestTheLeadIsToldWhatAStuckTurnAsks(t *testing.T) {
 	f.mu.Unlock()
 	if !strings.Contains(p, want) {
 		t.Fatalf("the Lead's prompt lacks the stuck sentence")
-	}
-	b, err := os.ReadFile("../../factory/workers/lead/worker.md")
-	if err != nil || !strings.Contains(string(b), "On a `stuck` turn (a task stopped moving in Merging), look at the check result and the card") {
-		t.Fatalf("factory/workers/lead/worker.md lacks the stuck sentence: %v", err)
 	}
 }

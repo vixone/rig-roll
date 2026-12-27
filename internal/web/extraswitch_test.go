@@ -9,7 +9,7 @@ import (
 // its tools, those Pi has not turned on too, and a count of what shows.
 func TestAPackageRowHasItsSwitchAndItsTools(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "offeredRow") + `
+	js := tagJS + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "rowCard") + fn(t, src, "toolsButton") + fn(t, src, "setSwitch") + fn(t, src, "offeredRow") + `
 function memberLook() { return { color: 'c' }; } let sent; function patchMember(n, p) { sent = p.toolsOff; }
 function icon() { return ''; } const I = {}, SET_HELP = '';
 const TOOLS = [];

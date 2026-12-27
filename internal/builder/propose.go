@@ -15,6 +15,7 @@ import (
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/ofs"
+	"rigroll/internal/worktree"
 )
 
 // Roles are the worker roles of the Open Factory Spec.
@@ -170,7 +171,7 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	b.mu.Unlock()
 	said := "The owner now sees your proposal as a card with Launch. Say in one or two sentences why this team fits; do not repeat the card."
 	if manyCopies(p.Copies) {
-		said += " Also say in one sentence what copies are: rig-roll starts copies as work waits and stops them when they are idle, each copy on a task of its own."
+		said += " Also say in one sentence what copies are: rig-roll starts copies as work waits and stops those above lowest when they are idle, each copy on a task of its own."
 	}
 	if def.Auto {
 		said += " Also say that the team runs on auto mode: it goes on without asking, except when really blocked."
@@ -251,20 +252,11 @@ func (b *Builder) chatFor(id, kind string) *Chat {
 
 func (b *Builder) factoryIn(folder string) string {
 	for _, f := range b.opt.Hub.Overview().Factories {
-		if same(f.Project, folder) {
+		if worktree.SamePath(f.Project, folder) {
 			return f.Name
 		}
 	}
 	return ""
-}
-
-func same(a, b string) bool {
-	ra, err1 := filepath.EvalSymlinks(a)
-	rb, err2 := filepath.EvalSymlinks(b)
-	if err1 != nil || err2 != nil {
-		return filepath.Clean(a) == filepath.Clean(b)
-	}
-	return ra == rb
 }
 
 // writeWorker writes workers/<name>/worker.md in the standard sections.

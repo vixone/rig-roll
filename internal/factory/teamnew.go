@@ -22,6 +22,3 @@ func (f *Factory) OwnerTurn() bool {
 		return t.Running && !t.Aside && t.Owner && t.Kind == "owner"
 	})
 }
-
-// teamNewLine is the Lead's prompt line about team_new.
-const teamNewLine = "- team_new: make a new team (action team) or a crew for this team (action crew), only when the owner asks for one. When his message asks, make it in that same turn; with no folder or git address the team gets a new folder under rig-roll's projects folder. Then tell him its name, its folder and its address on the page, as the tool's answer gives them. Never ask for or take a key, token or password in the chat: for a git address that needs one, say that he gives it in the New factory window. In a turn his message did not start, rig-roll puts it to him on an approve card first.\n"

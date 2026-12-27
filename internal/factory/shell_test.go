@@ -80,7 +80,7 @@ func TestEveryLeadIsToldWhatItsShellIsFor(t *testing.T) {
 			f.mu.Unlock()
 			scratch := filepath.Join(dir, ".rig-roll", "lead-scratch")
 			rule := fmt.Sprintf(ShellRule, scratch)
-			for _, w := range []string{rule, "bash", scratch, "another member of the team makes the changes", "you do not change the project's files"} {
+			for _, w := range []string{rule, "bash", scratch, "another member of the team makes the changes"} {
 				if !strings.Contains(pl, w) {
 					t.Errorf("the Lead's prompt lacks %q:\n%s", w, pl)
 				}

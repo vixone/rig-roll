@@ -2,6 +2,8 @@ package factory
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"rigroll/internal/ofs"
@@ -9,9 +11,10 @@ import (
 
 // The check of a commit under review runs beside the review (T-200). The
 // Reviewer's verdict is held until the check has a result; a failed check
-// stops the turn and gives the review again with that result. "changes
-// needed" does not wait for a check that has not got the check folder: that
-// one is dropped (T-375).
+// stops the turn and gives the review again with that result. Neither
+// "changes needed" (T-375) nor "ready" (T-376) waits for a check that has
+// not got the check folder: that one is dropped, and after "ready" the
+// commit is checked before its merge.
 
 // reviewCheck is one such check, from its wait for the check folder on.
 type reviewCheck struct {
@@ -33,11 +36,16 @@ func shut(ch <-chan struct{}) bool {
 	}
 }
 
-// sendsBack says whether a review's reply sends the work back to be changed,
-// so no check of this commit is waited for in line. A review that may answer
-// old criteria is given again, so it does not.
-func sendsBack(r *Run, kind, reply string) bool {
-	return kind == "review" && verdict(reply) == "changes needed" && (r.Conflict != nil || !staleVerdict(r, reply))
+// dropsOn is the verdict of a review's reply that waits for no check still
+// in line, else "": "changes needed" sends the work back, and "ready" goes on
+// to the check before the merge. A review that may answer old criteria is
+// given again, so it drops nothing. Call with f.mu held.
+func (f *Factory) dropsOn(it *Item, kind, reply string) string {
+	v := verdict(reply)
+	if kind != "review" || it.Run.Conflict == nil && staleVerdict(it.Run, reply) || v == "ready" && !f.checkedAtMerge(it) {
+		return ""
+	}
+	return v
 }
 
 // dropReviewCheck takes a check that still waits out of the line: its
@@ -46,6 +54,13 @@ func (f *Factory) dropReviewCheck(id string, c *reviewCheck) {
 	close(c.drop)
 	delete(f.reviewChecks, id) // the next review starts a new one
 	f.checkMu.wake()
+}
+
+// checkedAtMerge says whether a task's own merge step can check it: a goal
+// and its pieces merge by their own road, and a task another team handed over
+// is only handed back there. Call with f.mu held.
+func (f *Factory) checkedAtMerge(it *Item) bool {
+	return !f.onGoalRoad(it) && !handedIn(it)
 }
 
 // noteReview notes the commit a new review is of; a result for another
@@ -58,7 +73,7 @@ func (f *Factory) noteReview(it *Item, head string) {
 		it.Check = nil
 		f.saveItem(it)
 	}
-	it.Run.ReviewCommit = head
+	it.Run.ReviewCommit, it.Run.Unchecked = head, false
 }
 
 // unchecked says whether the commit under review has no result yet. Call
@@ -164,11 +179,11 @@ func (f *Factory) stopOnFailedCheck(id string, m *Member) (end func()) {
 }
 
 // holdVerdict keeps a task whose review is done until the commit under
-// review has its check's result. With back, the review sends the work back,
-// so a check that still waits for its turn is dropped instead. It reports
-// false when the wait ended another way: the factory closes, or the task was
-// stopped or moved. Call with f.mu held; it is held again on return.
-func (f *Factory) holdVerdict(it *Item, back bool) bool {
+// review has its check's result. With a verdict from dropsOn, a check that
+// still waits for its turn is dropped instead. It reports false when the wait
+// ended another way: the factory closes, or the task was stopped or moved.
+// Call with f.mu held; it is held again on return.
+func (f *Factory) holdVerdict(it *Item, drop string) bool {
 	g := it.Gen
 	for {
 		if f.isClosed() {
@@ -184,9 +199,10 @@ func (f *Factory) holdVerdict(it *Item, back bool) bool {
 		if c == nil {
 			return true
 		}
-		if back && !c.taken {
+		if drop != "" && !c.taken {
 			f.dropReviewCheck(it.ID, c)
 			it.Run.BriefPending = false // nothing is left to fail this review
+			it.Run.Unchecked = drop == "ready"
 			return true
 		}
 		if s := "Reviewed; rig-roll's check still runs."; it.Summary != s {
@@ -213,4 +229,43 @@ func (f *Factory) voidReview(it *Item, stage *ofs.Stage, who string, notes []str
 	it.Summary = "rig-roll's check failed. The review starts again with its result."
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("rig-roll's check failed on commit %s while %s reviewed it, so that review does not count. It starts again with the check's result.", short(r.ReviewCommit), f.memberName(who)), At: now()})
 	f.saveItem(it)
+}
+
+// backUnchecked sends a task that came to the merge without a result
+// (T-376) and failed its check there back to its Builder. Call with f.mu
+// held; the caller saves.
+func (f *Factory) backUnchecked(it *Item, impl *ofs.Stage, check *CheckResult) {
+	r := it.Run
+	if r.Conflict != nil {
+		r.dropConflict()
+	}
+	r.Notes = append(r.Notes, "rig-roll's check before the merge card failed on your branch. Fix what fails and commit.\n\n"+f.failedCheckWords(it.ID, check))
+	r.clearMarks() // the code will change
+	r.Lacked, r.Unchecked = nil, false
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The check failed before the merge. Sending it back to %s. Nothing was changed in your checkout.", f.heldName(it, impl)), At: now()})
+	f.advance(it, "work", impl.Name)
+	it.Summary = "Fixing a check that failed before the merge."
+}
+
+// failedCheckWords tells a Builder how a check failed: the command, the exit
+// code, where all of its output is and how it ends.
+func (f *Factory) failedCheckWords(id string, check *CheckResult) string {
+	tail := check.Output
+	if len(tail) > 2000 {
+		tail = "…" + tail[len(tail)-2000:]
+	}
+	how := fmt.Sprintf("exited with %d", check.Code)
+	if check.Error != "" {
+		how = "was stopped: " + strings.TrimSuffix(check.Error, ".")
+	}
+	return fmt.Sprintf("The check `%s` %s. All of its output is in %s. It ends:\n\n%s", check.Command, how, filepath.Join(f.convDir(id), "check.txt"), tail)
+}
+
+// tookTooLong starts the error of a check stopped at CheckTimeout (flaky.go).
+const tookTooLong = "The check took longer than "
+
+// checkRan says whether the command itself failed or ran out of time; a
+// check that could not be checked out or started says nothing of the code.
+func checkRan(c *CheckResult) bool {
+	return c.Error == "" || strings.HasPrefix(c.Error, tookTooLong)
 }

@@ -21,8 +21,8 @@ func (h *Hub) SwapFactories(a, b string) error {
 func (h *Hub) swapEntries(a, b string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	i := slices.IndexFunc(h.reg, func(e Entry) bool { return e.ID == a })
-	j := slices.IndexFunc(h.reg, func(e Entry) bool { return e.ID == b })
+	i := h.entryLocked(a)
+	j := h.entryLocked(b)
 	if i < 0 || j < 0 || i == j {
 		return errors.New("There are no such two factories to swap.")
 	}
