@@ -1900,6 +1900,9 @@ func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
 		ask = strings.EqualFold(mm[len(mm)-1][1], "yes")
 	}
 	q := strings.TrimSpace(g.Prompt)
+	if !strings.HasSuffix(q, "?") {
+		q = "" // an instruction to the Lead: gateWords writes the question
+	}
 	if mm := qRE.FindStringSubmatch(reply); mm != nil {
 		q = strings.TrimSpace(mm[1])
 	}

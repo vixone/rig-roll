@@ -268,3 +268,15 @@ func TestARouteCardIsKnownInAMovesReason(t *testing.T) {
 		}
 	}
 }
+
+// A gate whose prompt tells the Lead what to do is no question for the owner.
+func TestAGateAsksAQuestionWhenTheLeadWroteNone(t *testing.T) {
+	q, _, _, err := parseGate("Fine.\nASK: yes", ofs.Gate{Name: "plan-approval", Prompt: "Show the owner the plan."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := (&Factory{}).gateWords(&Item{ID: "T-1", Title: "Fix it"}, "understand", "plan-approval", true, "", q)
+	if w.Question != "Pass the gate “plan-approval” on T-1 “Fix it”?" {
+		t.Errorf("asks %q", w.Question)
+	}
+}
