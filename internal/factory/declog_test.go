@@ -160,7 +160,7 @@ func TestASearchByWordsIsNewestFirst(t *testing.T) {
 		if i%100 == 0 {
 			title += " about Scaling"
 		}
-		if _, err := f.LogAdd("lead", LogIn{Kind: "finding", Title: title, Why: "w", At: fmt.Sprintf("2026-12-%02dT10:%02d:%02dZ", 1+i/60, i%60, 0)}); err != nil {
+		if _, err := f.LogAdd("lead", LogIn{Kind: "finding", Title: title, Why: "w"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -180,6 +180,18 @@ func TestASearchByWordsIsNewestFirst(t *testing.T) {
 	}
 	if p, _ := f.LogSearch(LogQuery{Kind: "decision"}); p.Total != 0 {
 		t.Fatalf("kind: %d", p.Total)
+	}
+	// The time decides before the id: an old line with the highest id is last.
+	fh, err := os.OpenFile(f.logPath(), os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fh.Close()
+	if _, err := fh.WriteString(`{"id":"E-1001","kind":"finding","at":"2020-01-01T00:00:00Z","title":"old","why":"w","by":"lead"}` + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := f.LogSearch(LogQuery{}); p.All != 1001 || p.Entries[0].ID != "E-1000" || p.Entries[1000].ID != "E-1001" {
+		t.Fatalf("by time: %d %s %s", p.All, p.Entries[0].ID, p.Entries[len(p.Entries)-1].ID)
 	}
 }
 

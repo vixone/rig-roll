@@ -194,7 +194,7 @@ func TestAStopBeforeTheTurnGoesOnOnTheFallback(t *testing.T) {
 }
 
 func TestAStopBeforeARefusedSayGoesOn(t *testing.T) {
-	again := strings.Split(refusedGoOn, "\n")[0][:30]
+	again := strings.Split(RefusedGoOn, "\n")[0][:30]
 	var f *Factory
 	pressed := pressAt(t, "send", again, func() { f.Stop("builder") })
 	list := &piList{list: refs("anthropic: claude-opus-5-5 claude-sonnet-5-5 claude-sonnet-5-6")}

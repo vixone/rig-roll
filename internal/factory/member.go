@@ -1194,7 +1194,7 @@ func (m *Member) askLocked(text string, images []Image, stage string, stops int)
 			// The provider refused the model: the same turn goes on, on the
 			// version before (latest.go).
 			refusals++
-			text, images = refusedGoOn, nil
+			text, images = RefusedGoOn, nil
 			continue
 		}
 		if failed != "" && !aborted {

@@ -144,7 +144,7 @@ func TestWordsReadAfterAFailedTurnDoNotPassIt(t *testing.T) {
 			if !refused && (got.err == nil || !strings.Contains(got.err.Error(), fail)) {
 				t.Fatalf("the turn: %q: %v", got.reply, got.err)
 			}
-			if refused && (got.err != nil || len(sentAs(log, "prompt", refusedGoOn[:20])) != 1) {
+			if refused && (got.err != nil || len(sentAs(log, "prompt", RefusedGoOn[:20])) != 1) {
 				t.Fatalf("not tried again: %q: %v", got.reply, got.err)
 			}
 		})

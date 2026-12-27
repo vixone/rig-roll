@@ -334,7 +334,7 @@ func TestARefusedSayGoesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the second try", func() bool {
-		return !m.Busy() && liveModel(m) == "anthropic/claude-sonnet-5-5" && strings.Contains(feed(f), "Done: "+strings.Split(refusedGoOn, "\n")[0][:30])
+		return !m.Busy() && liveModel(m) == "anthropic/claude-sonnet-5-5" && strings.Contains(feed(f), "Done: "+strings.Split(RefusedGoOn, "\n")[0][:30])
 	})
 	if strings.Contains(feed(f), "handover note") {
 		t.Fatalf("the second try is told as if a handover note held it:\n%s", feed(f))
@@ -355,7 +355,7 @@ func TestWhatIsARefusal(t *testing.T) {
 		"500 internal server error for claude-opus-9":   false,
 		"No API key found for anthropic. claude-opus-9": false,
 	} {
-		if got := isRefusal(said, "claude-opus-9"); got != want {
+		if got := IsRefusal(said, "claude-opus-9"); got != want {
 			t.Errorf("%q: %v", said, got)
 		}
 	}

@@ -22,8 +22,8 @@ import (
 // latest/opus.
 const lineChoice = "latest"
 
-// refusedWait is how long a version the provider refused is left alone.
-const refusedWait = 24 * time.Hour
+// RefusedWait is how long a version the provider refused is left alone.
+const RefusedWait = 24 * time.Hour
 
 // refusedClock is time.Now; a test sets it.
 var refusedClock = time.Now
@@ -355,7 +355,7 @@ func (f *Factory) models() []ModelRef {
 // with f.mu held.
 func (f *Factory) refusedLocked(m ModelRef) bool {
 	at, ok := f.st.Refused[m.String()]
-	return ok && refusedClock().Sub(at) < refusedWait
+	return ok && refusedClock().Sub(at) < RefusedWait
 }
 
 // pinnedLocked is the version m's session took, while it still holds: the
@@ -447,9 +447,9 @@ var (
 	busySaid = regexp.MustCompile(`(?i)overload|rate.?limit|usage.?limit|quota|\b429\b|\b503\b|\b529\b`)
 )
 
-// isRefusal says whether a failed model call refuses the model id itself,
+// IsRefusal says whether a failed model call refuses the model id itself,
 // and is not a spent limit, an overload or a lost sign-in.
-func isRefusal(said, id string) bool {
+func IsRefusal(said, id string) bool {
 	if isLimitError(said) || busySaid.MatchString(said) || signInWhy(said, "") != "" {
 		return false
 	}
@@ -457,9 +457,9 @@ func isRefusal(said, id string) bool {
 	return strings.Contains(l, "model_not_found") || strings.Contains(l, strings.ToLower(id)) && refusedSaid.MatchString(said)
 }
 
-// refusedGoOn is what a member is asked after the provider refused its
+// RefusedGoOn is what a member is asked after the provider refused its
 // model and it was moved back.
-const refusedGoOn = "Your last model call was refused by the provider and was not answered. You now run on another model: carry on with the message before this one."
+const RefusedGoOn = "Your last model call was refused by the provider and was not answered. You now run on another model: carry on with the message before this one."
 
 // modelRefused takes a failed model call of a seat on a line. If the
 // provider refused the version, the seat goes back to the one before, and
@@ -472,7 +472,7 @@ func (f *Factory) modelRefused(m *Member, said string) {
 	ms := m.state()
 	line, was := ms.Line, f.seatModelLocked(m)
 	f.mu.Unlock()
-	if line == "" || fell || was == nil || !isRefusal(said, was.ID) {
+	if line == "" || fell || was == nil || !IsRefusal(said, was.ID) {
 		return
 	}
 	bad := *was
@@ -528,7 +528,7 @@ func (m *Member) goOnAfterRefusal(replyTo string) {
 	if waited || !m.takeMoved() {
 		return
 	}
-	go m.sayAgain(refusedGoOn, replyTo, stops)
+	go m.sayAgain(RefusedGoOn, replyTo, stops)
 }
 
 // sayPaidPick says in the activity that a line picked by hand starts on a
@@ -570,12 +570,6 @@ func (f *Factory) pickLatest(key string) (ModelRef, error) {
 // For the New factory chat (internal/builder), which follows a maker's strong
 // line as a new team's Lead does.
 
-// RefusedWait is how long a version the provider refused is left alone.
-const RefusedWait = refusedWait
-
-// RefusedGoOn is what a Pi is asked after it was moved off a refused model.
-const RefusedGoOn = refusedGoOn
-
 // StrongModel is the newest version of a maker's strong line that refused
 // does not rule out.
 func StrongModel(list []ModelRef, makerKey string, refused func(ModelRef) bool) (ModelRef, bool) {
@@ -585,6 +579,3 @@ func StrongModel(list []ModelRef, makerKey string, refused func(ModelRef) bool) 
 	}
 	return newest(list, mk.strong, refused)
 }
-
-// IsRefusal says whether a failed model call refuses the model id itself.
-func IsRefusal(said, id string) bool { return isRefusal(said, id) }

@@ -40,8 +40,6 @@ type LogEntry struct {
 // LogIn is what an add gives.
 type LogIn struct {
 	Kind, Title, Why, Task, Replaces string
-	// Set only by the import.
-	At, Source string
 	// retro lets rig-roll itself write an entry of kind retro.
 	retro bool
 }
@@ -172,7 +170,7 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 	return in, nil
 }
 
-// LogAdd adds an entry for by (a member, "owner", "rig-roll" or "import") and gives it
+// LogAdd adds an entry for by (a member, "owner" or "rig-roll") and gives it
 // back. Who may add is checked by the callers (LogAddTool, the page).
 func (f *Factory) LogAdd(by string, in LogIn) (LogEntry, error) {
 	f.logMu.Lock()
@@ -181,13 +179,7 @@ func (f *Factory) LogAdd(by string, in LogIn) (LogEntry, error) {
 	if err != nil {
 		return LogEntry{}, err
 	}
-	return f.logAppend(by, in, entries, data)
-}
-
-// logAppend writes one entry. Call with f.logMu held, entries and data
-// fresh from readLog.
-func (f *Factory) logAppend(by string, in LogIn, entries []LogEntry, data []byte) (LogEntry, error) {
-	in, err := logClean(in, entries)
+	in, err = logClean(in, entries)
 	if err != nil {
 		return LogEntry{}, err
 	}
@@ -195,11 +187,7 @@ func (f *Factory) logAppend(by string, in LogIn, entries []LogEntry, data []byte
 	for _, e := range entries {
 		n = max(n, logNum(e.ID))
 	}
-	at := in.At
-	if at == "" {
-		at = time.Now().UTC().Format(time.RFC3339)
-	}
-	e := LogEntry{ID: fmt.Sprintf("E-%d", n+1), Kind: in.Kind, At: at, Title: in.Title, Why: in.Why, Task: in.Task, By: by, Replaces: in.Replaces, Source: in.Source}
+	e := LogEntry{ID: fmt.Sprintf("E-%d", n+1), Kind: in.Kind, At: time.Now().UTC().Format(time.RFC3339), Title: in.Title, Why: in.Why, Task: in.Task, By: by, Replaces: in.Replaces}
 	line, err := json.Marshal(e)
 	if err != nil {
 		return LogEntry{}, err
