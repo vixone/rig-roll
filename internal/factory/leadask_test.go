@@ -72,7 +72,7 @@ func TestAutoModeQuestionGoesToTheLead(t *testing.T) {
 		t.Fatalf("summary wait %q", sum.Wait)
 	}
 	waitFor(t, "the Lead is asked", func() bool {
-		return logHas(t, log, "Builder asks (card "+d.ID+"): Keep the old name?", "Two callers use it.", "card_answer")
+		return logHas(t, log, "Builder asks (card "+d.ID+"): Keep the old name?", "Two callers use it.", "team_card (action answer, card "+d.ID)
 	})
 	if out, err := f.CardAnswer("lead", d.ID, "other", "Rename it."); err != nil || !strings.Contains(out, d.ID) {
 		t.Fatalf("%q %v", out, err)
@@ -248,7 +248,7 @@ func TestAutoPromptsSayQuestionsGoToTheLead(t *testing.T) {
 	if !strings.Contains(builder, "Auto mode is on: questions go to the Lead, who decides for the owner.") {
 		t.Fatalf("builder prompt:\n%s", builder)
 	}
-	if !strings.Contains(lead, "card_answer") || strings.Contains(lead, "questions go to the Lead, who decides") {
+	if !strings.Contains(lead, "(team_card)") || strings.Contains(lead, "questions go to the Lead, who decides") {
 		t.Fatalf("lead prompt:\n%s", lead)
 	}
 }

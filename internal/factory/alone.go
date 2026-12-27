@@ -58,14 +58,6 @@ func (f *Factory) Named(s string) string {
 // keeps team_task and team_card: rig-roll's own turns ask for them.
 var aloneDrops = []string{"message_member", "item_update", "card_answer", "scale_role", "seat_remove", "team_seat", "team_settings", "team_links", "team_notes", "team_read", "skill_propose", "extra_install", "team_new"}
 
-// cardTool is the tool rig-roll's turns name for answering a card.
-func (f *Factory) cardTool() string {
-	if f.alone() {
-		return "team_card"
-	}
-	return "card_answer"
-}
-
 // noOneElse is why a task cannot be sent back when no other seat worked on it.
 func (f *Factory) noOneElse() string {
 	if f.alone() {
@@ -105,7 +97,6 @@ var alonePairs = []string{
 	"; the Lead can ask for it with extra_install (extra design).", ".",
 	"a member's Tools and skills page", "the Tools and skills page",
 	"Tell the owner and the team which", "Tell the owner which",
-	"(card_answer)", "(team_card)",
 	"As the Lead, rig-roll", "rig-roll",
 	"and every member has them on PATH", "and they stay on PATH",
 	"so a copy in your home folder does not take", "so what is in your home folder does not take",
