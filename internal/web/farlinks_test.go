@@ -98,33 +98,28 @@ func TestWorkPassesFromAServerOverItsConnection(t *testing.T) {
 	}
 }
 
-// The page: a server's team is named with its server, and a line between two
-// teams on servers is refused before the question is asked.
+// The page: a server's team is named with its server, and a team on a server
+// is offered only teams of this computer to link with.
 func TestThePageLinksAServersTeam(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "serverOf") + fn(t, src, "factoryName") + fn(t, src, "openTag") + `
-const said = [], S = {};
-const homeAll = () => [{ id: 'a', name: 'A' }, { id: 'lab~a', name: 'A', server: { name: 'Lab' } }];
-function toast(m) { said.push(m); }
-function dropWire() {}
-function focusAfterDraw() {}
-openTag('lab~a', 'lab~b');
-const refused = !S.tag;
-openTag('lab~a', 'a');
-console.log(JSON.stringify([factoryName('a'), factoryName('lab~a'), refused, !!S.tag, said]));
+	js := fn(t, src, "serverOf") + fn(t, src, "factoryName") + fn(t, src, "linkTargets") + `
+const S = {};
+const allTeams = () => [{ id: 'a', name: 'A' }, { id: 'lab~b', name: 'B', server: { name: 'Lab' } }, { id: 'lab~a', name: 'A', server: { name: 'Lab' } }];
+const to = (id) => linkTargets(id).map((f) => f.id).join();
+console.log(JSON.stringify([factoryName('a'), factoryName('lab~a'), to('a'), to('lab~a')]));
 `
-	want := `["A","A on Lab",true,true,["A link needs one team on this computer: two teams on servers cannot be linked here."]]`
+	want := `["A","A on Lab","lab~b,lab~a","a"]`
 	if got := node(t, js); got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
 }
 
-// A link with a team that is not listed now, its server being away, stays on
-// the card of the team here, named by server and team.
+// A link with a team that is not listed now, its server being away, stays under
+// the team here, named by server and team.
 func TestThePageKeepsALinkToAServerThatIsAway(t *testing.T) {
 	src := pageScript(t)
 	js := fn(t, src, "serverOf") + fn(t, src, "factoryName") + fn(t, src, "liveLinks") + `
-const homeAll = () => [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+const allTeams = () => [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
 const S = { hub: { servers: [{ id: 'lab', name: 'Lab' }], links: [
   { id: 'l1', from: 'a', to: 'lab~scout' }, { id: 'l2', from: 'lab~scout', to: 'b' },
   { id: 'l3', from: 'a', to: 'gone' }, { id: 'lab~l4', from: 'lab~x', to: 'lab~y' }] } };

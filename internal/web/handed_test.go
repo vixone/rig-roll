@@ -26,7 +26,7 @@ func TestTheNewLinkWindowFitsANarrowScreen(t *testing.T) {
 	if !strings.Contains(js, "style: popStyle(340, at)") || !strings.Contains(box, "width: min(' + w + 'px, calc(100vw / var(--scale) - 16px)); max-height: calc(100vh / var(--scale) - 16px); overflow: auto") {
 		t.Fatal("the window of a new link can be larger than the screen")
 	}
-	if !strings.Contains(js, "popAt(end.x, end.y, 340, 470,") {
+	if !strings.Contains(js, "besideLine(facLine(tg.to), 340, 470)") {
 		t.Fatal("the window of a new link is placed too low for its height, so its buttons are cut off")
 	}
 }

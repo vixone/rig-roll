@@ -18,6 +18,7 @@ func TestEveryWayToAnotherTeamLeavesNothingToSave(t *testing.T) {
 	}
 	js += `
 const VIEWS = []; let facES = null;
+const localStorage = { getItem: () => null, setItem() {} };
 const location = { pathname: '/', search: '' };
 const history = { pushState() {}, replaceState() {} };
 const document = { querySelectorAll: () => [] };

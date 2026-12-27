@@ -15,7 +15,7 @@ func ids(h *Hub) string {
 	return strings.Join(out, " ")
 }
 
-func TestTwoFactoriesSwapPlacesAndKeepThem(t *testing.T) {
+func TestAFactoryMovesAndKeepsItsPlace(t *testing.T) {
 	h, _, _ := twoFactories(t, false)
 	add := func(name string) {
 		t.Helper()
@@ -27,11 +27,13 @@ func TestTwoFactoriesSwapPlacesAndKeepThem(t *testing.T) {
 	add("D")
 	changed, stop := h.Subscribe()
 	defer stop()
-	if err := h.SwapFactories("a", "c"); err != nil {
-		t.Fatal(err)
-	}
-	if got := ids(h); got != "c b a d" || len(changed) == 0 {
-		t.Fatal(got, len(changed))
+	for _, m := range [][3]string{{"a", "c", "b a c d"}, {"d", "b", "d b a c"}, {"d", "", "b a c d"}, {"c", "b", "c b a d"}} {
+		if err := h.MoveFactory(m[0], m[1]); err != nil {
+			t.Fatal(err)
+		}
+		if got := ids(h); got != m[2] || len(changed) == 0 {
+			t.Fatal(m, got, len(changed))
+		}
 	}
 	again := reopen(t, h.opt.Home)
 	var kept []string
@@ -46,8 +48,8 @@ func TestTwoFactoriesSwapPlacesAndKeepThem(t *testing.T) {
 		t.Fatal("a new team:", got)
 	}
 	for _, bad := range [][2]string{{"a", "a"}, {"a", "gone"}, {"", "b"}} {
-		if err := h.SwapFactories(bad[0], bad[1]); err == nil {
-			t.Error("swapped", bad)
+		if err := h.MoveFactory(bad[0], bad[1]); err == nil {
+			t.Error("moved", bad)
 		}
 	}
 	reg := filepath.Join(h.opt.Home, "registry.json") // a folder in its place, so the write fails
@@ -57,7 +59,7 @@ func TestTwoFactoriesSwapPlacesAndKeepThem(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(reg, "x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.SwapFactories("a", "b"); err == nil || ids(h) != "c b a d e" {
-		t.Fatal("a swap that could not be saved:", err, ids(h))
+	if err := h.MoveFactory("a", "c"); err == nil || ids(h) != "c b a d e" {
+		t.Fatal("a move that could not be saved:", err, ids(h))
 	}
 }

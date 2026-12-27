@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// All factories lists what ended in every team (T-425): each team gives its
+// For you lists what ended in every team (T-425): each team gives its
 // newest ended tasks, a goal's pieces left out.
 func TestNewsAreTheNewestEndedTasks(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement")

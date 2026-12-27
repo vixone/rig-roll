@@ -35,7 +35,7 @@ func wrongCode(code string) string {
 	return "000000"
 }
 
-var notPaired = []string{"not paired", "did not reach any team", "All factories > Phone > Show a code", "six digits", "send your message again"}
+var notPaired = []string{"not paired", "did not reach any team", "the rig-roll menu > Phone > Show a code", "six digits", "send your message again"}
 
 var badCode = []string{"That code did not work", "Show a new code"}
 

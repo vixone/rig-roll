@@ -599,7 +599,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 		defer func() { // runs before the folder is taken away
 			if failed != nil {
 				if err := h.forget(id); err != nil {
-					failed = fmt.Errorf("%w\nregistry.json could not be written (%v), so the team is back on rig-roll's list after a restart; remove it then on All factories.", failed, err)
+					failed = fmt.Errorf("%w\nregistry.json could not be written (%v), so the team is back on rig-roll's list after a restart; remove it then in the menu of its line in the bar.", failed, err)
 				}
 				h.notify()
 			}

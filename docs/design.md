@@ -197,7 +197,7 @@ runs that member, also when it does not answer: its `RIGROLL_URL` is the address
 in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
 stops mistakes, not a member that wants to get round it.
 
-**Removing a factory (T-150).** On the page: Remove in the ⋯ menu of its card on
+**Removing a factory (T-150).** On the page: Remove in the ⋯ menu of its line in
 the hub (one that shows "Cannot start" has it too), or Remove factory at the bottom
 of Settings > Definition. Both open one confirm window. It names the
 factory, its folder, the tasks running now, the links that go and the
@@ -2059,25 +2059,55 @@ screen; phone widths get no design (the phone talks through Telegram, 8.11).
 **The size.** The page is drawn at the size of the measures in `DESIGN.md`
 (`--scale` is 1). The browser's own zoom comes on top.
 
-**The frame.** The thin bar at the left, the header over the rest, the view in
-the middle with the bar under it, and at the right of a team's page, in Chat,
-Board, Analytics and Tasks, the right bar (T-400). Every view has its own
-address (`?view=`), so a reload and the browser's Back keep it.
+**The frame.** One bar at the left, the header over the rest, and the view in
+the middle with the message bar under it. Every view has its own address
+(`?view=`), so a reload and the browser's Back keep it. There is no page of all
+factories: the bar has them all, and an address without one opens the factory
+used last (`openLast`; the browser keeps it), or with none the page that makes
+the first (`viewStart`).
 
-- **Left bar** (`railBar`, T-401): a square for each team, a server's too, in
-  the order of All factories, with two letters that no other team has
-  (`teamLetters`). The open one is marked; a dot says a card of that team waits
-  on the owner. Pointing names the team, its folder or "on <server>" and how
-  many cards wait; a click opens it, in the same view. Then a plus for a new
-  factory; Chat, Board and Analytics; and at the foot All factories and
-  Settings. With more teams than fit, only the squares scroll, and the open one
-  stays in sight. At 900 px and less the bar is one row across the top and the
-  squares scroll sideways. It has no list of tasks and Tasks has no sign: a
-  task's page is reached from the Board, *Jump to a task*, a card, the news and
-  `T`. On All factories no square is marked and *All factories* is; *Phone* and
-  *Servers* stand where the three views are (whether a phone is paired; how
-  many servers, or how many are not reached), and *Settings* asks which team's
-  to open, or opens the only team's.
+- **The bar at the left** (`sideBar`) holds, from top to bottom:
+  - *The logo*, which opens rig-roll's own menu (`appEntries`): Phone and its
+    state, Servers and how many are not reached, Keys, and *Rebuild rig-roll*
+    with the running revision. Beside it is the button that folds the bar.
+  - *For you* (`youButton`), warm with a count while a card of any factory
+    waits on the owner. It opens the panel below.
+  - *Factories*, with a plus for a new one, and a line for each (`sideFac`), a
+    server's under the server's name. At its end the line says how many cards
+    wait, else in a word what the factory does ("idle", "3 under way",
+    "checking", "paused", "on hold", "cannot start"). Pointing at it gives the
+    folder, what it does in a sentence, up to three tasks under way and the
+    day's figures (`facTitle`). A click opens the factory in the same view; the
+    chevron shows what is in it and leaves the page as it is.
+  - Under an unfolded factory (`facKids`): one row for each member, or for each
+    copy when a seat runs several, with its ring, its name and its task, else
+    what it does ("idle", "when needed", "off", "cannot start"), in the warm
+    colour when a card waits on the owner from it: who asked, else the member
+    of the card's task, else the Lead. A click opens its chat. Then Board with
+    how many tasks are open, Analytics, and a line for each link (8.3).
+  - *Settings* of the open factory, at the foot.
+
+  Only the factories scroll, and the open line is brought into sight. Tasks has
+  no line: a task's page is reached from the Board, *Jump to a task*, a card,
+  the news and `T`, and Board is marked while one is open.
+- **What can be done to a factory** is in the ⋯ of its line (`facEntries`):
+  *Pause all work* or *Resume*, *Link to…*, *Make a crew*, *Move up* and *Move
+  down* (also Alt with an arrow on the line) and *Remove*. What a server's
+  factory cannot do from here is left out.
+- **Dragging a line** (`facDown`): dropped on the middle of another line it
+  links the two (8.3), at its edge it moves the factory before or after it,
+  within this computer's or one server's. `Esc` lets it go. Only a mouse or a
+  pen drags; a finger scrolls, and the menu does the same. The order is kept in
+  `registry.json`; a server's order is this computer's, kept in `servers.json`.
+  New factories come last. `POST /api/factories/move {id, before}` saves it.
+- **Folded** (`sideFolded`), with its button or `` ` ``, the bar is a strip of
+  56 px: the logo, which unfolds it, *For you*, a square for each factory with
+  two letters that no other has (`teamLetters`), and under the open one's its
+  members' rings, Board and Analytics. A green dot says the seat works, a warm
+  one that something waits. The browser keeps the choice. In a window of
+  1180 px and less the bar is folded, and unfolded it lies over the page until
+  the page is used; this is not kept. At 900 px and less the strip is one row
+  across the top. With the chat alone there is no bar.
 - **Jump to a task** (`viewJump`): a window from the header's search button or
   `/`. It finds by number or words and shows what it finds in the groups of
   4.3, all open, so the state shows (pieces of a task's work are left out; the
@@ -2089,21 +2119,19 @@ address (`?view=`), so a reload and the browser's Back keep it.
   With the box empty the window holds *Show older* (T-99); with words it offers
   to search the older tasks too.
 - **Header** (`headBar`): no line and no frames; what is read fades away under
-  it. In Chat it begins with who you talk to (`chatWho`: the ring, the name, a
-  click opens the switcher) and what that copy does. In the other views it says
-  where you are; on a task's page *Board* leads back. The team is the marked
-  square of the left bar; with the chat alone its name stands here. It keeps
-  one row from 800 px up, with the right bar open or away: what the member
-  does and the Board's count give way first.
+  it. In Chat it begins with who you talk to (`chatWho`: the ring and the name)
+  and what that copy does. In the other views it says
+  where you are; on a task's page *Board* leads back. The bar
+  at the left says which team it is. It keeps one row from 800 px up, with that
+  bar open or folded: what the member does and the Board's count give way
+  first, its signs and a long member name are cut short when they must, and
+  under 1024 px, with three signs or more, a task's path leaves out *Board*.
   At the right come the signs, only when they have something to say, *New
-  task* on the Board, the search button and ⋯ (`teamMore`). Last comes the
-  button that folds the right bar away and brings it back; while the bar is
-  away it shows how many cards of this team wait on the owner.
-  ⋯ holds, in Chat, what you can do to the member (below), then *Pause all
-  work* (a paused team's chip has *Resume*), *Rebuild rig-roll* and *Full
-  screen*. The button of rig-roll itself (*Update · 3 new*, *Restart waits for
-  2* while a restart waits, 8.1) stands in the header only while it has
-  something to say (`appNews`) or its panel is open.
+  task* on the Board, the search button and, in Chat, ⋯ (`chatMore`): what you
+  can do to the member (below) and *Full screen*. The button of rig-roll itself
+  (*Update · 3 new*, *Restart waits for 2* while a restart waits, 8.1) stands in
+  the header only while it has something to say (`appNews`) or its panel is
+  open; else *Rebuild* is under the logo.
 - **Signs in the header.** The tasks that waited too long (4.3). What is held:
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
@@ -2112,67 +2140,38 @@ address (`?view=`), so a reload and the browser's Back keep it.
   It shows while it is held, or off with tasks waiting because of that, so a
   team that scales as it should, or has nothing waiting, has no sign.
   While no member works and rig-roll checks or merges (T-337), the team's word
-  says so ("Checking T-84", "Merging T-84", "Check waits: T-85") here, on its
-  card at home and in the switcher; its line adds how many wait and for how
-  long, and the switcher shows it above the seats.
-- **Team** (`teamPane`): one row for each member, or for each copy when a seat
-  runs several, with its ring, its name and its task, else what it does
-  ("working", "idle", "when needed", "off", "cannot start"). A click opens its
-  chat. Under it, in a member's chat, what that member did (its findings,
-  builds or reviews, the newest six first). Then what was merged today. The
-  list stands at the top of the right bar. All factories has no team list and
-  no strip.
-- **Strip** (`seatStrip`, T-413): in Chat and Tasks, while the right bar is
-  folded, a 48 px strip at the right edge (T-429): over 900 px from the top of
-  the page to the bottom, the Lead's ring in the header's row;
-  the header ends at the strip and keeps one row, its
-  signs and a long member name cut short when they must; under 1024 px, with
-  three signs or more, a task's path leaves out *Board*. At 900 px and less it is under the header. One
-  ring for each member, or for each copy, the Lead first; the ring of the open
-  chat is marked (every copy's when the chat shows all of a role's). A green
-  dot says the seat works, a warm one that a card waits on the owner from it:
-  who asked, else the member of the card's task, else the Lead. Pointing names
-  the seat, its task and its state; a click or `Enter` opens its chat and the
-  bar stays folded. With more seats than fit, the rings under the Lead's
-  scroll, and the open chat's is brought into sight.
+  says so ("Checking T-84", "Merging T-84", "Check waits: T-85") here, and its
+  line in the bar "checking" or "merging"; pointing at that says how many wait
+  and for how long.
 
-**The right bar** (`rightBar`, T-400) is 312 px wide, beside the header, the
-view and the bar. It holds, in Chat and Tasks, the team, then the news and the
-cards for the owner.
+**For you** (`youPanel`) is a panel of 372 px that opens beside the bar and
+pushes the page aside; at 1180 px and less it lies over the page. *Close*,
+Escape or its line in the bar closes it. It holds the cards and the news of
+every factory, a server's too, each with its factory's name.
 
 - **News.** The tasks that ended since the owner last looked, the newest first,
-  four of them with "N more" for the rest, headed "Since 9:00". A line is the
+  four of them with "N more" for the rest, headed "Done since 9:00". A line is the
   title without its area ("Page: …") and the time; it says *failed* or
   *stopped* where that is so. Pieces of a goal are not listed. A click opens
   the line in place: the sentence about the task's end that the phone gets too
   (else the task's summary), "You need to: …" when there is something to do,
-  and *Open T-n*. "All that is done" opens the Board with Done unfolded. With
-  nothing new, "Last done" shows the newest four.
-- **Last looked** is kept in the browser for each team: the time the owner last
-  left that team's page for half an hour or more. A visible page counts as
+  and *Open T-n*. With nothing new, "Last done" shows the newest four. The
+  newest twenty ended tasks of each factory come with the hub's overview.
+- **Last looked** is kept in the browser, once for all factories: the time the owner
+  last left the page for half an hour or more. A visible page counts as
   looked at; a hidden tab does not.
-- **For you (n).** This team's cards that wait on the owner, not those the Lead
-  holds, each with its question, what Yes does, what No does and the buttons;
+- **The cards** that wait on the owner, not those the Lead holds, each with its question, what Yes does, what No does and the buttons;
   a card with choices has one button for each, and No. An answer there is the
   same as on the task's page, the second question before a merge whose check
   failed included. A click on the question opens the card on its task, for why,
   the details, the changed files and an answer in the owner's own words. With
   none it says "Nothing waits for you."
-- **Folding.** The browser keeps the choice. In a window of 1180 px and less
-  the bar is away and the button slides it over the page from top to bottom,
-  the strip and that button too; *Close*, Escape or leaving through it closes
-  it, and this is not kept.
-  With the chat alone there is no bar.
-- **On All factories** the bar holds every team's cards and, under them, the
-  news, a server's too, each with its team's name; the newest twenty ended tasks of each team
-  come with the hub's overview. A card's details, and an opened line of news,
-  are read from their own team, again at most every 5 seconds. A card whose
-  team cannot say more shows its question, which opens the task. *Read it
-  first* and *Give a new key* open the task, and a server's card gets no
-  links. There is no "All that is done", since there is no Board for all
-  teams. What was last looked at is kept once for All factories.
+- A card's details, and an opened line of news, are read from their own factory,
+  again at most every 5 seconds. A card whose factory cannot say more shows its
+  question, which opens the task. *Read it first* and *Give a new key* open the
+  task, and a server's card gets no links.
 
-**The bar** (`footBar`, T-399) stands under the middle of a team's page in
+**The message bar** (`footBar`, T-399) stands under the middle of a team's page in
 Chat, Board, Analytics and Tasks, in two rows: the box, and under it one small
 line of facts. It does not look like a bar (T-430): it has no line of its own
 and no other colour, and the box floats, raised and rounded, so that the text
@@ -2198,7 +2197,9 @@ follows again. Where the page flows, a task's page read at its end follows too.
   Board, Analytics and an open task it writes to the Lead ("Tell the Lead what
   you want"), with Attach and Send, and sending opens the Lead's chat. It keeps
   the same draft and files as the Lead's chat. It is one line high and grows
-  with its text; attached files stand inside it, above the text. The New task
+  with its text; from the second line on the text has the whole width and the
+  buttons stand in a row under it, as in Chat, until the box is empty
+  (`tallBox`); attached files stand inside it, above the text. The New task
   page has a box already, so the bar leaves its own out. A Board panel changes
   nothing in the bar: the panel's box, which floats in the same way, stands
   beside the bar's, with a draft of its own.
@@ -2217,62 +2218,16 @@ follows again. Where the page flows, a task's page read at its end follows too.
 - **A narrow line** cuts the next task's name first, then leaves out the day
   the week starts over (the panel has it). A warning is never cut: the line
   wraps for it.
-All factories has no foot (`homeLimits`): a short bar of what is left of the week
-and today's spend of all teams stand in its header, and pointing at them opens
-the panel of all limits downwards. A click opens no team's Settings.
 
-**All factories.** A team's page's shell round the wall (`viewHome`, E-405).
-The header says "All factories" and how many teams there are and how many are
-at work, then Rebuild, *New factory* and the button that folds the right bar.
-With more than six teams (`HOME_FEW`) a row under it has *All*, *For you*, *At
-work* and *Idle*, each with its count, and *Find a team*; they narrow the wall
-together. With fewer, `/` opens the find box.
-Then the wall: one card for each factory (`factoryCard`). The left bar and the right bar are a
-team's page's, for every team. The templates are in *New factory*'s
-window.
+The panel of all limits also says what all factories spent today, when there is
+more than one.
 
-A card (T-426) has the look of a card on the Board. At the top the team's name,
-its state as a sign and a word (At work, Waits on you, Idle, Paused, Not
-reached, Cannot start, or the check's word) and a ⋯ menu; under the name its
-folder, or its server and folder. In the middle up to three tasks, a row each:
-id, title on up to two lines, the ring of who works on it and the time in the present
-Board lane, which goes up while the page is open. Tasks that wait on the owner
-come first, oldest first, and say in the warm colour what they ask ("Merge?",
-"The merge failed", "Your reply") and since when; then the tasks under way,
-those with someone at work first. More than three: "and N more". With none:
-"Nothing under way. Last done yesterday:" and that task's title, or "Nothing
-under way.", or "No task yet.". A paused team's card says only Paused, with
-Resume in its ⋯ menu; the header says once for all teams what is paused and until
-when (`homePaused`), and its panel why, with Resume for each team. A
-team that is held, cannot start, runs a check or is on a server not reached
-says so in a line above the tasks; with a server not reached the card keeps
-what was last heard, without times. A link reads "Sends work to …" or "Takes
-work from …", warm when it has trouble. At the foot the members' rings, faint
-when not at work, then "N under way · N done today · $N" ("N on hold" for a
-paused or held team); a figure that is nought is left out. "Under way" is counted as in the bar under the team's
-page (`underRow`), so a task that waits on the owner is listed but not
-counted; "done today" is the team page's Merged today or Done today. A card
-with a question for the owner has the warm edge, one that cannot start the red
-one. A click on a task opens that task, a click elsewhere the team. The ⋯ menu
-holds Make a crew (a team on this computer), Link to another team (when there
-is one to link to), Move (what `M` does) and Remove. Keys `1` to `9` open the
-teams in the order of the cards, which do not show the number.
-
-The hub sends this as `card` in each team of `GET /api/hub`
-(`internal/factory/teamcard.go`): at most three tasks, how many more, the two
-figures, whether the team had a task and the last one done. A server with an
-older rig-roll sends none, and its card says the line it said before and "N
-open · N done".
-
-Drag from the dot of one card to another's, or click both, to link two teams
-(8.3). The dot shows while its card is pointed at or has the focus, on every card
-while a link is made, and always on a touch screen. A server's teams stand under the server's name. Two cards of one section
-swap places (T-306): drag a card by any part but a button, its ⋯ menu or the dot
-(on touch, after a long press), or press `M` on it (or take Move in the menu),
-choose the other with the arrows and press `Enter`; `Esc`, or
-letting go away from another card, puts it back. The order is kept in
-`registry.json`; a server's order is this computer's, kept in `servers.json`.
-New teams come last.
+**A factory's figures.** What a line of the bar says on pointing at it comes as
+`card` in each team of `GET /api/hub` (`internal/factory/teamcard.go`): at most
+three tasks, those that wait on the owner first, how many more, how many are
+under way (counted as in the message bar) and done today, whether the team had a
+task and the last one done. A server with an older rig-roll sends none, and its
+line then says only what it does.
 
 **Tasks.** One task is one column in the middle: the title, a line of facts
 (status, who, branch, where it came from), what it waits for, then its story
@@ -2325,8 +2280,8 @@ step that runs or failed stays in sight. The box, in the bar, holds Send,
 Steer and Stop, and Attach. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
-`F`, or *Full screen* in ⋯, shows the chat alone: the left bar,
-the right bar and the small line under the box go, and the sign for what waits
+`F`, or *Full screen* in ⋯, shows the chat alone: the bar at
+the left and the small line under the box go, and the sign for what waits
 on the owner moves into the header (`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
 opens *Jump to a task* over it.
@@ -2383,9 +2338,6 @@ with what filled the context. A click on a colour opens what is in it, a click
 on a band under the bars goes to that turn, and the signs above say where the
 prompt was sent again, the context was compacted or a tool failed. Under the
 bars is the chosen request: what came in with it, or everything it held.
-
-**The switcher** (key `` ` ``) lists the factories and the members of the one
-picked, each with its latest work.
 
 **Settings** is a window with a fixed size, at most 1120 by 820px. The list at
 the left has the member's pages (Agent, Prompt, Tools and skills), the team's
@@ -2710,8 +2662,8 @@ that name is loaded in its place.
   `set_folder`, `propose_factory`. Pi's `--tools` is an allowlist that covers
   extension tools too, so all eight are named in it (finding .52). The new factory
   skill ships in the binary and loads with `--skill`. There is no link
-  skill and no `propose_link`: a link is drawn between two cards'
-  connectors and holds the owner's own prompt, so links need no chat
+  skill and no `propose_link`: a link is made by dragging one factory's
+  line onto another's and holds the owner's own prompt, so links need no chat
   (T-65, T-72).
 - It cannot write files. Its tools call `POST /api/builder/tool/<tool>`
   with a token of its own (no Origin, still the Host check). A proposal is
@@ -2849,17 +2801,15 @@ the card where the owner starts to the card where he ends.
 - `~/.rig-roll/links.json`: `{id, from, to, when, prompt, ask}`. `when` is
   "done" or "hand". A file from before T-72 with `why` and no `prompt` is read
   with the why as the prompt, and an empty `when` as "done".
-- **Making a link (T-72).** Every factory card on the home page has a
-  connector, a dot on its right edge. The owner drags a line from one
-  connector to another, as nodes are wired in a flowchart, or clicks one
-  connector and then the other. By keyboard: Enter on a connector starts
-  the line, Tab or the arrow keys move to another card's connector, Enter
-  picks it, Escape cancels. When the line lands, a small tag opens at its
-  end with one question, "What should happen between these two?", one text
-  box and Link / Cancel. No other field, except what the link passes on
+- **Making a link.** The owner drags a factory's line in the bar onto another's,
+  or picks the other in *Link to…* in its ⋯ menu, by mouse or keyboard. The
+  work goes from the one dragged to the one it is dropped on. Two factories on
+  servers cannot be linked here, so neither is offered. A small box then opens
+  beside the line with one question, "What should happen between these two?",
+  one text box and Link / Cancel. No other field, except what the link passes on
   (Finished tasks or What the Lead hands over, between two teams here) and,
   for finished tasks, Into: no Why, no drop-downs.
-  Cancel or Escape drops the line and makes no link. An empty prompt is
+  Cancel or Escape makes no link. An empty prompt is
   refused with "Say what should happen between these two."; a prompt is at
   most 1000 characters; a second link between the same two in the same
   direction is refused as "These two factories are already linked."
@@ -2882,20 +2832,14 @@ the card where the owner starts to the card where he ends.
   teams. Automatic passes it on at once.
 - **Into** (T-147): the lane of the other team the work lands in, Waiting
   (the default: it joins the line and its Lead takes it up) or Backlog (it
-  is kept for later and starts nothing). It is picked in the tag after the
-  drop and changed in the popover; the lane set when the work is passed on
+  is kept for later and starts nothing). It is picked in the box after the
+  drop and changed on the link; the lane set when the work is passed on
   counts. The sending task then says "Put in <factory>'s Backlog as T-n."
-- **The linked look (T-426).** A card says each of its links in words at its
-  foot, "Sends work to B" or "Takes work from A", warm when the link has
-  trouble; a team without links says nothing about it. The connector of a
-  factory with any link is in the accent colour (`CONN_ON` in `page.html`).
-  No line is drawn between linked cards: the cards wrap.
-- **The connector's popover.** A click on such a connector opens a small
-  popover with that factory's links, each as "A → B" with its prompt in a
-  text box (Save), Into: Waiting / Backlog, Ask me first / Automatic, and Remove; "Link to another
-  factory" starts a new line from it (a drag from such a connector
-  always works too). Escape or a click outside closes it. There is no
-  Links panel and no link form.
+- **A link's line.** A link stands as a line under both factories in the bar,
+  "→ B" under A and "← A" under B, warm when it has trouble. A click opens a
+  small popover beside it with the link's prompt in a text box (Save), Into:
+  Waiting / Backlog, Ask me first / Automatic, and Remove. Escape or a click
+  outside closes it. A server's own link is only shown.
 - Routes: `POST /api/links {from, to, prompt, ask, into, when}` (ask defaults
   to true, into to waiting, when to done), `PATCH
   /api/links/{id} {ask?, prompt?, into?}` (400 when none is given),
@@ -3292,7 +3236,7 @@ Each point names its decision.
     the runs go on.
 - The owner's own messages to a member are not blocked: the owner is the
   one deciding to spend.
-- The hub header shows today's spend over all factories.
+- The panel of all limits shows today's spend over all factories.
 
 **Tool limits per role (`.53` point 3a).**
 - A worker can carry `x-rig-roll: {tools: [...]}` in its `worker.md`. It
@@ -3329,9 +3273,8 @@ Each point names its decision.
   "N more waiting" opens the rest in a scrolling list. At 900 px and less one
   shows, and the strip stays at the bottom of the window. They lie below open
   windows. There is no sound.
-- A card that the open right bar shows has no notice; while the bar is away it
-  has one again. Cards of other teams keep theirs; the open bar on All
-  factories shows every team's.
+- While *For you* is open its cards have no notice; when it is closed they have
+  them again.
 - The browser's desktop notification is asked for on the owner's first click
   in the page. A new waiting card then gives a notification naming the factory
   and the card. Clicking it opens that factory.
@@ -3942,9 +3885,9 @@ know neither.
   sign. Lists, links, italics and anything that looks like HTML arrive as
   written. File captions, `/status` and `/stats` are not formatted.
 
-- **Setting up.** The *Phone* button on All factories opens one window: the
+- **Setting up.** *Phone* in the menu under the rig-roll logo opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
-  and what is wrong. The *Phone* button says "not set up" in grey
+  and what is wrong. The entry says "not set up" in grey
   with no bot, "not paired yet" in the warm colour while a saved bot is not
   paired, "paired" in green, and "problem" in red. The steps follow BotFather (Start, `/newbot`, a name, a
   username ending in "bot", a token like

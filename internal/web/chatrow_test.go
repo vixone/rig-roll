@@ -90,7 +90,7 @@ console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.
 		"chosen copy gone: " + all +
 		"a,b\n" +
 		"Builder-1 is working, Builder is working, none\n" +
-		"who fac-switch=Chat with Builder. Switch member or factory,chat-task=T-5 Make the parser <b>fast</b>,chat-model=opus-5-5,auto-toggle=Auto 0\n" +
+		"who chat-task=T-5 Make the parser <b>fast</b>,chat-model=opus-5-5,auto-toggle=Auto 0\n" +
 		"Builder-1building · 2 hopus-5-5 · 12k of 1M\n" +
 		"null, color: var(--you), color: var(--bad)\n" +
 		"opus-5-5 ·  [panel-model] flex: 1 1 0 | 12k of 1M [] flex: none"
@@ -111,7 +111,7 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 {
   const busy = seat(1), idle = seat(1, { status: 'idle', copies: [BUILDER.copies[2]] });
   console.log(!!menuOf(draw(busy)));
-  find(teamMore(FAC, busy), (n) => n.props.id === 'team-more').props.onclick();
+  find(chatMore(busy), (n) => n.props.id === 'team-more').props.onclick();
   console.log(S.moreOpen + ' ' + focused + ' ' + menuOf(draw(busy)).props.style.includes('right: 0;') + ' ' + (menuOf(draw(busy)).props.onkeydown === moreKey));
   console.log(names(draw(busy)));
   itemsOf(draw(busy))[0].props.onclick(); S.moreOpen = 'team'; itemsOf(draw(busy))[1].props.onclick();

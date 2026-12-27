@@ -231,40 +231,14 @@ console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead);
 	}
 }
 
-func TestTheWireAndPopoverPlaces(t *testing.T) {
+func TestThePopoverPlaces(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "wirePath") + fn(t, src, "popAt") + `
-console.log(JSON.stringify([wirePath(0, 0, 100, 50), wirePath(100, 0, 90, 10), popAt(100, 100, 300, 200, 1200, 800), popAt(1100, 700, 300, 200, 1200, 800)]));
+	js := fn(t, src, "popAt") + `
+console.log(JSON.stringify([popAt(100, 100, 300, 200, 1200, 800), popAt(1100, 700, 300, 200, 1200, 800)]));
 `
-	want := `["M0 0 C50 0, 50 50, 100 50","M100 0 C140 0, 50 10, 90 10",{"left":116,"top":76},{"left":784,"top":592}]`
+	want := `[{"left":116,"top":76},{"left":784,"top":592}]`
 	if got := node(t, js); got != want {
 		t.Fatalf("places:\n got %s\nwant %s", got, want)
-	}
-}
-
-func TestTheConnectorSaysWhatItDoes(t *testing.T) {
-	src := pageScript(t)
-	js := tagJS + "const CONN_ON = 'y';\n" + fn(t, src, "connector") + `
-function factoryName(id) { return id.toUpperCase(); }
-let links = [];
-function linksOf() { return links; }
-const S = { wire: null, tag: null, linkPop: null };
-const a = { id: 'a', name: 'A' };
-const out = [connector(a, '')];
-links = [{ id: 'l', from: 'a', to: 'b' }];
-out.push(connector(a, 'c1'));
-S.wire = { from: 'b', over: '' };
-out.push(connector(a, 'c1'));
-console.log(out.join('\n'));
-`
-	got := strings.Split(node(t, js), "\n")
-	for i, want := range []string{`aria-label="Link from A"`, `aria-label="Links of A"`, `aria-label="Link B to A"`} {
-		if !strings.Contains(got[i], want) || !strings.Contains(got[i], `data-conn="a"`) {
-			t.Fatalf("connector %d lacks %s: %s", i, want, got[i])
-		}
-	}
-	if !strings.Contains(got[1], `aria-haspopup="dialog"`) || strings.Contains(got[0], "aria-haspopup") {
-		t.Fatalf("only a linked connector opens a popover: %s", got)
 	}
 }
 

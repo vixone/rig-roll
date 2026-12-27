@@ -42,7 +42,7 @@ func TestTheWindowLimitsOfThePage(t *testing.T) {
 	want := []string{
 		"innerWidth <= 900", "innerWidth > 1180",
 		"max-height: 639px", "max-height: 640px",
-		"max-width: 1023px", "max-width: 1100px", "max-width: 1180px", "max-width: 1520px", "max-width: 360px", "max-width: 448px",
+		"max-width: 1100px", "max-width: 1180px", "max-width: 360px", "max-width: 448px",
 		"max-width: 608px", "max-width: 620px", "max-width: 736px", "max-width: 760px", "max-width: 900px", "max-width: 960px",
 		"min-width: 761px", "min-width: 901px",
 	}
@@ -55,22 +55,22 @@ func TestTheWindowLimitsOfThePage(t *testing.T) {
 // a place on the screen. What is drawn there needs it in the page's pixels.
 func TestAPlaceOnTheScreenBecomesOneOnThePage(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "pg") + fn(t, src, "connMid") + `
+	js := fn(t, src, "pg") + fn(t, src, "popAt") + fn(t, src, "besideLine") + `
 let zoom = 1.25;
 const at = { left: 250, top: 125, right: 1450, width: 50, height: 25 };
-const connEl = () => ({ getBoundingClientRect: () => at });
+const el = { getBoundingClientRect: () => at }, innerWidth = 3000, innerHeight = 2000;
 const document = { documentElement: { get currentCSSZoom() { return zoom; }, clientWidth: 1500 } };
 const r = [];
-for (zoom of [1.25, 1, undefined]) { const m = connMid('a'); r.push(pg(100) + ' ' + m.x + ',' + m.y); }
+for (zoom of [1.25, 1, undefined]) { const m = besideLine(el, 340, 200); r.push(pg(100) + ' ' + m.left + ',' + m.top); }
 console.log(r.join(' | '));`
-	want := "80 220,110 | 100 275,138 | 100 275,138"
+	want := "80 1176,86 | 100 1466,113.5 | 100 1466,113.5"
 	if got := node(t, js); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 	// Every use of the pointer or the window goes through pg, but for the
 	// test of what lies under the pointer, the hint, which turns its own place
 	// at the end, and a distance.
-	for _, name := range []string{"connDown", "viewTag", "viewLinkPop", "fitBox", "anChart", "tipShow"} {
+	for _, name := range []string{"facDown", "besideLine", "barMenu", "fitBox", "anChart", "tipShow"} {
 		if !strings.Contains(fn(t, src, name), "pg(") {
 			t.Errorf("%s uses a place on the screen as it is", name)
 		}

@@ -135,7 +135,7 @@ function team(more) {
   return Object.assign({ id: 'team', name: 'Team', project: '/p', address: '127.0.0.1:4600/f/team', status: 'idle', open: 0, done: 0, git: true, spend: 0, spendLimit: 0, scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true }, members: [member('lead'), member('builder')], items: [], fallbacks: [] }, more);
 }
 function show(more, fac) {
-  Object.assign(S, { view: 'factory', fid: 'team', m: 'lead', mode: 'tasks', app: { state: 'idle', newer: 0 }, hub: { factories: [], waiting: [], links: [] }, models: [], fac: team(fac) }, more);
+  Object.assign(S, { view: 'factory', fid: 'team', m: 'lead', mode: 'tasks', app: { state: 'idle', newer: 0 }, hub: { factories: [{ id: 'team', name: 'Team', project: '/p', status: 'idle', members: [] }], waiting: [], links: [] }, models: [], fac: team(fac) }, more);
   paint();
 }
 // open puts a conversation task on screen, in the Tasks view.
@@ -155,7 +155,7 @@ func wired(t *testing.T, steps string) string {
 }
 
 func TestThePageRunsInTheFakeBrowser(t *testing.T) {
-	if got := wired(t, "show(); say(!!q('.lbar'), S.view);"); got != "true factory" {
+	if got := wired(t, "show(); say(!!q('.side'), S.view);"); got != "true factory" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -216,13 +216,12 @@ member prompt lead true`
 
 func TestThePageClosesTheMoreMenuWhenTheViewChanges(t *testing.T) {
 	got := wired(t, `
-const steps = { pickMember: () => pickMember('builder'), openSettings: () => openSettings('agent'), goHome, openFactory: () => { S.lastFid = 'team'; openFactory('team'); }, // the same team: teamSwitched does not close it
+const steps = { pickMember: () => pickMember('builder'), openSettings: () => openSettings('agent'), openFactory: () => { S.lastFid = 'team'; openFactory('team'); }, // the same team: teamSwitched does not close it
   readAddress: () => { location.pathname = '/f/team'; location.search = '?view=chat'; fire('popstate', window); } };
 for (const [name, step] of Object.entries(steps)) { show({ moreOpen: true }); step(); say(name, S.moreOpen); }
 `)
 	want := `pickMember false
 openSettings false
-goHome false
 openFactory false
 readAddress false`
 	if strings.TrimSpace(got) != want {
@@ -262,15 +261,11 @@ const stop = (id) => q('[data-stop="' + id + '"]');
 stop('T-1').focus(); S.boardSel = 'T-2'; paint();
 say('card', document.activeElement === stop('T-2'));
 
-S.hub = { factories: [{ id: 'team', name: 'Team' }], waiting: [], links: [] }; S.squareShown = ''; draw(); q('.lbar-teams').clientHeight = 400; draw();
-say('square', S.squareShown.split(' ')[0]);
-
 show({ settings: 'members', seatNext: 'builder' });
 say('seat', $('seat-builder').scrolled, S.seatNext === '');
 `)
 	want := `field true true 2 3
 card true
-square team
 seat 1 true`
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -287,11 +282,10 @@ say('skill card', !!$('sk-read'));
 
 const app = { state: 'idle', newer: 0 };
 const app_ = () => (app.menu = q('#more-menu').querySelectorAll('[role="menuitem"]')).map((b) => b.textContent);
-show({ view: 'home', app }); say('home', !!$('plan-panel'), !!$('app-button'));
 show({ app, mode: 'chat', m: 'lead' }, { heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '', enabled: true } });
 say('team', ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'team-more'].filter((id) => !$(id)).join() || 'all', !!$('app-button'));
 show({ app: Object.assign({}, app, { newer: 2 }) }); say('newer', !!$('app-button'));
-show({ app }); click($('team-more')); paint(); say('menu', app_().join(' | '));
+show({ app }); click($('app-logo')); paint(); say('menu', app_().join(' | '));
 click(app.menu.find((b) => b.textContent === 'Rebuild rig-roll')); paint(); say('rebuild', !!$('app-button'), S.moreOpen);
 show({ app });
 say('spend', $('spend-open').textContent);
@@ -303,10 +297,9 @@ say('sign', !!$('owner-sign'));
 	want := `keys true
 skill true
 skill card true
-home true true
 team all false
 newer true
-menu Pause all work | Rebuild rig-roll
+menu Servers | Keys? | Rebuild rig-roll
 rebuild true false
 spend $0.00 today
 opens members part-spend
@@ -324,7 +317,7 @@ setTidy = () => h('p', { id: 'marker-tidy' });
 const nav = (name) => app.querySelectorAll('button').find((b) => b.textContent.startsWith(name));
 show(); click(nav('Analytics')); paint(); say('analytics', S.mode, !!$('marker-analytics'));
 show({ settings: 'agent' }); click(button('Tidy')); paint(); say('tidy', S.settings, !!$('marker-tidy'));
-show({ mode: 'board' }); click(q('[data-view="chat"]')); say('bar', S.mode);
+show({ mode: 'board' }); click(q('[data-member="lead"]')); say('bar', S.mode);
 show({ mode: 'board', boardOpen: 'T-1' }, { members: [member('lead'), member('builder', { copies: [{ name: 'builder-1', displayName: 'Builder 1', task: 'T-1', status: 'working' }] })] }); click($('chat-full')); say('full', S.mode);
 `)
 	want := `analytics analytics true

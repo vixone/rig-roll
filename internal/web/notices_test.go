@@ -199,8 +199,8 @@ func TestNoticesLieOverNoContent(t *testing.T) {
 // With the strip under the view the page must still fit a short window.
 func TestNoticesFitAShortWindow(t *testing.T) {
 	// In the chat the feed gives way and a long message scrolls in its box.
-	for _, rule := range []string{".root:has(>.notices) [id=feed]{min-height:0 !important", ".root:has(>.notices) #say{max-height:",
-		".root{min-height:480px}", ".root:not(:has(>.notices)){min-height:640px}"} {
+	for _, rule := range []string{".root:has(.notices) [id=feed]{min-height:0 !important", ".root:has(.notices) #say{max-height:",
+		".root{min-height:480px}", ".root:not(:has(.notices)){min-height:640px}"} {
 		if !strings.Contains(string(page), rule) {
 			t.Errorf("no rule %s", rule)
 		}

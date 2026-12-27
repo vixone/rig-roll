@@ -2,11 +2,10 @@ package web
 
 import (
 	"regexp"
-	"strings"
 	"testing"
 )
 
-// viewKeysJS is the page's key listener and view switch on a team's page
+// viewKeysJS is the page's key listener on a team's page
 // (T-234). press answers the view after a key, with "+new" for a new task,
 // "+say" for the cursor in the message box, "+addr" for a new history entry
 // and "-" for a key the page leaves alone.
@@ -121,61 +120,18 @@ S.mode = 'board'; S.focusNext = 'say'; press('c'); console.log(S.mode + ' [' + S
 	}
 }
 
-// Each view button shows its key and names it for a screen reader, and the
-// list in Settings says what the keys do.
+// The list in Settings says what the keys do.
 func TestViewKeysAreNamed(t *testing.T) {
 	js := viewKeysJS(t) + `
-console.log(viewSwitch().kids.map((b) => [text(b), b.props.title, b.props['aria-keyshortcuts']].join('|')).join(', '));
 for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T', 'C', 'B', 'A', '/', 'F'].includes(key)) console.log(key + ': ' + does); }
 `
-	want := "Chat|Chat (C)|C, Board|Board (B)|B, Analytics|Analytics (A)|A\n" +
-		"T: Go to Tasks; on Tasks, start a new task with the Lead\n" +
-		"C: Go to the Lead's chat; there, write a message. Other members: the keys 1 to 9, the strip at the right, or the team list in the open bar\n" +
-		"F: On Chat, full screen: only the chat, without the bars at both sides; again to bring them back\n" +
+	want := "T: Go to Tasks; on Tasks, start a new task with the Lead\n" +
+		"C: Go to the Lead's chat; there, write a message. Other members: the keys 1 to 9, or their lines in the bar\n" +
+		"F: On Chat, full screen: only the chat, without the bar; again to bring it back\n" +
 		"B: Go to Board\n" +
 		"A: Go to Analytics\n" +
-		"/: Jump to a task (on the Board: only the cards it finds stay; on All factories: find a factory)"
+		"/: Jump to a task (on the Board: only the cards it finds stay)"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
-// While the chat stands alone the page draws no team and no right bar and
-// hides the thin bar; the sign for what waits on the owner stands in the
-// header. The other views keep the right bar, and in a narrow window Chat and
-// Tasks the strip of seats.
-func TestTheChatAloneKeepsWhatWaitsInSight(t *testing.T) {
-	src := pageScript(t)
-	js := treeJS + `
-const S = { fac: { name: 'Notes', status: 'waiting', pill: 'Waiting on you · 1 decision', pillItem: 'T-8', open: 1, done: 0 }, m: 'lead', chatAlone: true };
-const cur = () => ({ name: 'lead', displayName: 'Lead', lead: true }), lead = () => 'lead', memberLook = () => ({}), curOpenId = () => '', an = () => ({ seat: '' });
-const railBar = () => h('nav', { id: 'rail' }), headBar = (f, where, extra) => h('header', null, extra), seatStrip = () => h('aside', { id: 'team' }), setupBanner = () => null;
-const boardView = () => null, analyticsView = () => null, chatPane = () => null, centrePane = () => null, openItem = (m, id) => { console.log('open', m, id); };
-let wide = true;
-const barWide = () => wide, barUp = () => wide && !chatAlone(), seeTeam = () => 0, barButton = () => null, footBar = () => null, rightBar = () => barUp() ? h('aside', { id: 'bar' }) : null;
-` + fn(t, src, "chatAlone") + fn(t, src, "ownerSign") + fn(t, src, "viewFactory") + `
-const has = (v, id) => all(v, (n) => n.props.id === id).length;
-for (const mode of ['chat', 'tasks', 'board', 'analytics']) {
-  S.mode = mode; const v = viewFactory();
-  console.log(mode, v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign'), 'bar', has(v, 'bar'), 'team', has(v, 'team'));
-}
-S.mode = 'chat'; all(viewFactory(), (n) => n.props.id === 'owner-sign')[0].props.onclick();
-S.chatAlone = false; const v = viewFactory(); console.log(v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign'));
-wide = false; for (const mode of ['chat', 'tasks', 'board']) { S.mode = mode; const n = viewFactory(); console.log(mode, n.kids[1].props.class, 'team', has(n, 'team')); }
-`
-	want := `chat shell alone fgrid sign 1 bar 0 team 0
-tasks shell fgrid withbar sign 0 bar 1 team 0
-board shell fgrid withbar sign 0 bar 1 team 0
-analytics shell fgrid withbar sign 0 bar 1 team 0
-open lead T-8
-shell fgrid withbar sign 0
-chat fgrid withstrip team 1
-tasks fgrid withstrip team 1
-board fgrid team 0`
-	if got := node(t, js); got != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-	if !strings.Contains(string(page), ".shell.alone>.lbar{display:none}") {
-		t.Error("the thin bar is not hidden while the chat stands alone")
 	}
 }

@@ -99,7 +99,8 @@ func TestTheTeamCardSaysWhatWasDoneLast(t *testing.T) {
 	}
 }
 
-// The card counts as the team's page does, run on the same tasks.
+// The card counts what is under way as the line under the message box does, run
+// on the same tasks, and what was merged today.
 func TestTheTeamCardCountsAsTheTeamPageDoes(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("node is not installed")
@@ -138,14 +139,10 @@ func TestTheTeamCardCountsAsTheTeamPageDoes(t *testing.T) {
 		}
 		return m + "\n"
 	}
-	ended := regexp.MustCompile(`ended = (itemsOf\(lead\(\)\)\.filter\(.*\));\n`).FindStringSubmatch(page)
-	if ended == nil {
-		t.Fatal("teamPane no longer says which tasks it counts as done")
-	}
-	js := fun("underRow") + fun("doneToday") + `
-const all = ` + string(items) + `, git = ` + map[bool]string{true: "true", false: "false"}[f.Summary().Git] + `;
-const h = (tag, attrs) => attrs, setMode = () => {}, lead = () => 'lead', itemsOf = (m) => all.filter((it) => it.member === m);
-console.log(parseInt(underRow({ items: all, pause: {} }).title, 10), doneToday(` + ended[1] + `));
+	js := fun("underRow") + `
+const all = ` + string(items) + `;
+const h = (tag, attrs) => attrs, setMode = () => {};
+console.log(parseInt(underRow({ items: all, pause: {} }).title, 10));
 `
 	script := filepath.Join(t.TempDir(), "t.js")
 	os.WriteFile(script, []byte(js), 0o644)
@@ -156,7 +153,7 @@ console.log(parseInt(underRow({ items: all, pause: {} }).title, 10), doneToday(`
 	c := f.TeamCard()
 	// Under way: T-1 (its pieces are tasks), T-10, T-11, T-12 and T-17. Done
 	// today, merged: T-7 and T-8.
-	if got := strings.TrimSpace(string(out)); got != "5 2" || c.Under != 5 || c.Done != 2 {
+	if got := strings.TrimSpace(string(out)); got != "5" || c.Under != 5 || c.Done != 2 {
 		t.Fatalf("the page says %q, the card %d under way and %d done", got, c.Under, c.Done)
 	}
 }

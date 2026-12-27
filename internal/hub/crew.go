@@ -241,7 +241,7 @@ func (h *Hub) MakeCrew(id string, req CrewRequest) (_ *Created, failed error) {
 		var left *LeftError
 		if rerr := h.Remove(out.ID); rerr != nil && !errors.As(rerr, &left) {
 			keep = true
-			return nil, fmt.Errorf("The link to the crew could not be made: %v. The team %s could not be taken away again: %v Remove it on the All factories page.", err, name, rerr)
+			return nil, fmt.Errorf("The link to the crew could not be made: %v. The team %s could not be taken away again: %v Remove it in the menu of its line in the bar.", err, name, rerr)
 		}
 		return nil, fmt.Errorf("The crew was not made, because the link to it could not be made. %w", err)
 	}

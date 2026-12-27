@@ -26,13 +26,13 @@ func (e *env) teamIDs() (here, far string) {
 	return strings.Join(a, " "), strings.Join(b, " ")
 }
 
-func (e *env) swap(a, b string) int {
+func (e *env) move(id, before string) int {
 	e.t.Helper()
-	resp, _ := e.do("POST", "/api/factories/swap", e.origin(), map[string]string{"a": a, "b": b}, nil)
+	resp, _ := e.do("POST", "/api/factories/move", e.origin(), map[string]string{"id": id, "before": before}, nil)
 	return resp.StatusCode
 }
 
-func TestCardsSwapPlacesHereAndWithinAServer(t *testing.T) {
+func TestAFactoryMovesHereAndWithinAServer(t *testing.T) {
 	laptop, server, tun, key := pair(t)
 	laptop.create("Two")
 	server.hubCreate("Far two")
@@ -41,11 +41,13 @@ func TestCardsSwapPlacesHereAndWithinAServer(t *testing.T) {
 		t.Fatal(code, why)
 	}
 	laptop.waitServer("ok")
-	if code := laptop.swap("team", "two"); code != 200 {
+	if code := laptop.move("team", ""); code != 200 {
 		t.Fatal(code)
 	}
-	if code := laptop.swap("lab~team", "lab~far-three"); code != 200 {
-		t.Fatal(code)
+	for _, m := range [][2]string{{"lab~team", ""}, {"lab~far-three", "lab~far-two"}} {
+		if code := laptop.move(m[0], m[1]); code != 200 {
+			t.Fatal(m, code)
+		}
 	}
 	if here, far := laptop.teamIDs(); here != "two team" || far != "far-three far-two team" {
 		t.Fatalf("here %q, the server %q", here, far)
@@ -55,11 +57,11 @@ func TestCardsSwapPlacesHereAndWithinAServer(t *testing.T) {
 	for _, f := range server.srv.Hub.Overview().Factories {
 		own = append(own, f.ID)
 	}
-	if got := strings.Join(own, " "); got != "team far-two far-three" || tun.got("POST /api/factories/swap") {
+	if got := strings.Join(own, " "); got != "team far-two far-three" || tun.got("POST /api/factories/move") {
 		t.Fatal("the server:", got)
 	}
-	for _, bad := range [][2]string{{"team", "lab~team"}, {"lab~team", "far~team"}, {"lab~team", "lab~gone"}, {"lab~team", "lab~team"}, {"team", "gone"}, {"", ""}} {
-		if code := laptop.swap(bad[0], bad[1]); code != 400 {
+	for _, bad := range [][2]string{{"team", "lab~team"}, {"lab~team", "far~team"}, {"lab~team", "lab~gone"}, {"lab~team", "lab~team"}, {"team", "gone"}, {"", ""}, {"lab~gone", ""}} {
+		if code := laptop.move(bad[0], bad[1]); code != 400 {
 			t.Error(bad, code)
 		}
 	}

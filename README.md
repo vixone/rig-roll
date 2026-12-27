@@ -67,7 +67,7 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
 ## Using it
 
-![All factories: a card for each factory, and at the right the news and what waits on you in every team](docs/screenshots/hub.png)
+![The page: the bar with every factory at the left, For you with the cards that wait, and the chat with the Lead](docs/screenshots/hub.png)
 
 The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
 
@@ -75,14 +75,14 @@ The page is served on 127.0.0.1, and a rig-roll on a server answers only with it
 
 ### The page
 
-The page is made for a computer's screen. At the left of a team's page is a thin bar: a square for each of your teams, with a dot when a card of that team waits on you, a plus for a new one, then Chat, Board and Analytics, and at the foot All factories and Settings. A team has four views:
+The page is made for a computer's screen. At the left is one bar with everything that is not the page itself. The rig-roll logo at its top opens *Phone*, *Servers*, *Keys* and *Rebuild*. *For you* lists what waits on you in every factory, with its buttons, and what ended since you last looked. Under it stand your factories, a line each; the open one shows its members and what each works on, its Board, its Analytics and its links. The ⋯ on a line holds what you can do to that factory: pause it, link it, make a crew, move it or remove it. `` ` `` folds the bar to a strip. A factory has four views:
 
 - **Tasks.** One task's page. Open it from the Board, or find it with *Jump to a task* (the search button at the top, or `/`). It tells its story from top to bottom: what you asked, how it is judged, who worked on it, and the card that wants your answer.
-- **Chat.** Your talk with one member, the Lead for most things. Pick a member at the right to read or write in its session while it works. `F` shows the chat alone, without the bars at both sides, and `F` again brings them back.
+- **Chat.** Your talk with one member, the Lead for most things. Pick a member in the bar to read or write in its session while it works. `F` shows the chat alone, without the bar, and `F` again brings it back.
 - **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand, and *New task* at the top starts one.
 - **Analytics.** What the team spent, where the time goes, and what fills each member's context.
 
-At the right of Tasks and Chat stands the team: who works on what. A click on a member opens its chat, with every step. The top says who you talk to; its ⋯ menu holds what you can do to that member, *Pause all work*, *Full screen* and *Rebuild rig-roll*, which builds rig-roll from its source and restarts it. When there is a newer version, a button at the top says so. Under every view stands a bar: what is under way and next, a box that writes to the Lead (in a chat, to that chat) with the *Auto* switch (the team goes on without asking unless it is really blocked), and what is left of your plan's week with today's spend.
+A click on a member opens its chat, with every step. The top says who you talk to; its ⋯ menu holds what you can do to that member, and *Full screen*. *Rebuild rig-roll*, under the logo, builds rig-roll from its source and restarts it. When there is a newer version, a button at the top says so. Under every view stands a message box: what is under way and next, a box that writes to the Lead (in a chat, to that chat) with the *Auto* switch (the team goes on without asking unless it is really blocked), and what is left of your plan's week with today's spend.
 
 **A restart and running work.** *Rebuild* (also by the Lead, and auto mode's own update) builds while the team works. Then, before it restarts, a running check or merge ends and no new one starts, while the members go on working. Then each member finishes the command it is in and waits before the next one, and its chat says so. After the restart each member goes on where it was. rig-roll waits at most 5 minutes. After that *Rebuild* restarts anyway and names what it cut; auto mode's update lets the members go on and tries again later. A merge is never cut. While it waits, the page names what it waits for, and you can press *Restart now* or *Cancel*. Commands a member started in the background are not waited for.
 
@@ -94,9 +94,10 @@ Keys take you around. None of them answers a card.
 | `F` | the chat in full screen, and back |
 | `W` | what waits on you, and with each press the next |
 | `J` `K` | the next or previous task |
-| `1` to `9` | that member's chat (on All factories: that factory) |
-| `[` `]` | the previous or next team |
-| `` ` `` | the switcher: every factory and its members |
+| `1` to `9` | that member's chat |
+| `[` `]` | the factory above or below |
+| `` ` `` | fold or unfold the bar |
+| `N` | a new factory |
 | `/` | find a task |
 | `,` | Settings |
 | `?` | the whole list |
@@ -111,7 +112,7 @@ On a Mac, rig-roll keeps the computer awake while a member works or a check or m
 
 `rig-roll stop` and Ctrl-C do not wait for running commands, checks or merges.
 
-To stop all work for a while, for example before an account's limit is reached, tell the Lead "pause all work", on the page or the phone, or choose *Pause all work* in the ⋯ menu at the top of the team's page. The team and the crews made for it start nothing new, and each member finishes the command it is in and waits before its next step. A check under way finishes; no merge happens. You can still add tasks and write to the Lead, which answers you. "Resume", said or pressed, goes on where everything was: the same session, the same folder with its uncommitted work. A pause stays through a restart, a rebuild and midnight. You can name an end, "until the 5-hour limit resets" or a time such as 18:00; work then goes on by itself and you are told.
+To stop all work for a while, for example before an account's limit is reached, tell the Lead "pause all work", on the page or the phone, or choose *Pause all work* in the ⋯ menu of its line in the bar. The team and the crews made for it start nothing new, and each member finishes the command it is in and waits before its next step. A check under way finishes; no merge happens. You can still add tasks and write to the Lead, which answers you. "Resume", said or pressed, goes on where everything was: the same session, the same folder with its uncommitted work. A pause stays through a restart, a rebuild and midnight. You can name an end, "until the 5-hour limit resets" or a time such as 18:00; work then goes on by itself and you are told.
 
 A team also pauses by itself when the 5-hour or the weekly limit of a Claude or ChatGPT plan its members run on reaches 90%, together with its crews, and goes on when that limit resets. You are told once, on the page and the phone. A weekly reset can be days away: *Resume* goes on at once and uses up what is left, and that limit does not pause the team again before it resets. Change the percent, or switch it off with 0, in *Settings > Members*, under *Spend*. When rig-roll does not know how full a limit is or when it resets, it does not pause.
 
@@ -182,11 +183,11 @@ The merge card shows the files the branch changed, with their diffs, and the res
 - **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
 - **Rules.** Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page. Only you change them, or say Yes to one a retro proposes.
 - **Spend.** Each factory has a daily spend limit (10 USD unless you change it; a new [swarm crew](#a-swarm-crew) starts at 150). At the limit it pauses and asks you.
-- **Plan limits.** Signed in with a Claude or ChatGPT subscription, point at the bar's last row under a team's page, or at the bar at the top of *All factories* (or reach either with the keyboard), to see how much of each limit is used and when it starts over. From 80% it says so without pointing. The Lead reads the same figures. The dollars are list prices, not a bill. rig-roll takes the figures from your members' model answers; for what they do not give it asks `api.anthropic.com/api/oauth/usage` or `chatgpt.com/backend-api/wham/usage`, at most once in five minutes. Neither address is documented for other programs, so they may change or stop; the figures then read as not known. It reads Pi's sign-in token for this and never renews or keeps it.
+- **Plan limits.** Signed in with a Claude or ChatGPT subscription, point at the small line under the message box (or reach it with the keyboard), to see how much of each limit is used and when it starts over. From 80% it says so without pointing. The Lead reads the same figures. The dollars are list prices, not a bill. rig-roll takes the figures from your members' model answers; for what they do not give it asks `api.anthropic.com/api/oauth/usage` or `chatgpt.com/backend-api/wham/usage`, at most once in five minutes. Neither address is documented for other programs, so they may change or stop; the figures then read as not known. It reads Pi's sign-in token for this and never renews or keeps it.
 - **Notifications.** Each card that waits on you shows as a notice in the open page until you open it, close the notice or answer it. The tab title counts them, and the browser can notify you of each new one. *Settings* > *Notifications and hotkeys* says whether the browser allows that and sends a test notification.
-- **Links.** On All factories, point at a factory's card and drag from the dot at its edge to the dot on another's, or click one dot and then the other, and say what should happen between the two. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*; the link a crew comes with starts as *Automatic*.
+- **Links.** Drag a factory's line in the bar onto another's, or choose *Link to…* in its ⋯ menu, and say what should happen between the two. The link then stands as a line under both; click it to change or remove it. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*; the link a crew comes with starts as *Automatic*.
 - **Handing work to a team.** Pick *What the Lead hands over* when you link two teams whose folders are clones of one repository. Such a link passes nothing by itself: say "pass T-5 and T-8 to the crew" or "give this goal to the crew", and the Lead hands them over. The task stays on your Board and says how far it is over there. While it is there, the two Leads can write to each other about it, at most 20 messages a day for each such task, and both tasks show what was said. When the other team is done, its work comes back to your team, which reviews, checks and asks you to merge it. You can take a task back at any time.
-- **A crew.** To have a second team on the same project, press *Make a crew* in the ⋯ menu of a team's card, or in *New factory*, and pick a template and a name. rig-roll clones the project's last commit into `~/rig-roll-projects`, makes the team there with the same check command and links the two so that you can hand work over. A crew starts on auto mode, whatever its template, and work you tell your Lead to hand over goes to it without a card. You can switch either back: *Auto* on the crew's page, *Ask me first* on the link. Crews you already have get both once, at the first start of the new rig-roll, and say so in their activity. Changes not committed and files git ignores are not in the clone. The crew has its own daily limit, and both teams share one model sign-in, so together they reach its usage limit sooner. The project must be a git repository on this computer. Removing a crew keeps its clone on disk.
+- **A crew.** To have a second team on the same project, press *Make a crew* in the ⋯ menu of a factory's line in the bar, or in *New factory*, and pick a template and a name. rig-roll clones the project's last commit into `~/rig-roll-projects`, makes the team there with the same check command and links the two so that you can hand work over. A crew starts on auto mode, whatever its template, and work you tell your Lead to hand over goes to it without a card. You can switch either back: *Auto* on the crew's page, *Ask me first* on the link. Crews you already have get both once, at the first start of the new rig-roll, and say so in their activity. Changes not committed and files git ignores are not in the clone. The crew has its own daily limit, and both teams share one model sign-in, so together they reach its usage limit sooner. The project must be a git repository on this computer. Removing a crew keeps its clone on disk.
 
 ### Cards of a team that was given work
 
@@ -302,7 +303,7 @@ Before you add it, you see where it comes from, its licence, what it costs per t
 
 ### Removing one
 
-Press *Remove* in the ⋯ menu of its card on All factories, or *Remove factory* at the bottom of *Settings > Definition*. A window names what stops: the tasks running now and the links to other factories.
+Press *Remove* in the ⋯ menu of its line in the bar, or *Remove factory* at the bottom of *Settings > Definition*. A window names what stops: the tasks running now and the links to other factories.
 
 - *Remove factory* keeps the team's files in the project's `.rig-roll` folder. Make a new factory on the same folder, and the team is back with its tasks, chats and notes.
 - *Remove and delete files* (tick the box) also deletes that folder: definition, tasks, chats, notes and worktrees. This cannot be undone. The window names the tasks whose uncommitted changes would be lost.
@@ -349,7 +350,7 @@ Do this on the computer that runs the page, so you can copy the token and paste 
 
 1. Open BotFather: [in Telegram](https://t.me/BotFather), or without the app [in Telegram Web](https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DBotFather). By hand: type @BotFather in Telegram's search and take the one with the check mark.
 2. Press *Start*, send `/newbot`, give the bot a name, then a username that ends in "bot". BotFather answers with a token like `123456789:AAExampleLetters`. Copy it.
-3. On the All factories page press *Phone*, paste the token and press *Save*. One step is left: *Phone* says *not paired yet* until you pair.
+3. On the page, click the rig-roll logo and choose *Phone*, paste the token and press *Save*. One step is left: *Phone* says *not paired yet* until you pair.
 4. Press *Show a code*. The window then links to your bot with the code in it (`https://t.me/<your bot>?start=<code>`, and the same chat in Telegram Web). Open it and press *Start*: there is nothing to type. You can also find the bot yourself and send the six digits in its chat, as an ordinary message with nothing else in it; Telegram itself has no pair button. A code works once, for 10 minutes, and until 5 wrong tries.
 
 To sign in to Telegram Web, once: on your phone open Telegram, *Settings*, *Devices*, *Link Desktop Device* (or *Add Device*), and scan the code on the screen. If you made the bot on your phone already, open Telegram Web: the token is in your chat with BotFather. Copy it from there.
@@ -513,13 +514,13 @@ A server set up with `rig-roll server setup` ([above](#your-own-rented-server-be
 
 2. **On your computer**, check once that `ssh you@server` works in a terminal (with a key: rig-roll does not sign in with a password).
 
-3. **On All factories**, press *Connect a server*, give it a name, and under *SSH* pick a host from your `~/.ssh/config`, or give the server's address and, if your config does not say them, the user, the SSH port and the key file. *Test* says whether it works, or which part failed: the address, the sign-in, or no rig-roll running there. *Connect* saves it.
+3. **On the page**, click the rig-roll logo, choose *Servers*, give it a name, and under *SSH* pick a host from your `~/.ssh/config`, or give the server's address and, if your config does not say them, the user, the SSH port and the key file. *Test* says whether it works, or which part failed: the address, the sign-in, or no rig-roll running there. *Connect* saves it.
 
 That is all: from then on rig-roll opens the connection itself, when it starts and again after your computer slept, changed networks or the server restarted. It runs your computer's own `ssh`, so your config, agent and keychain work as in your terminal. It keeps where the key file is, never the key or a passphrase. It never types anything into ssh: when a key needs a passphrase that your agent does not have, the page says the `ssh-add` command to run once.
 
 The first time it reaches a server your ssh does not know, the page shows the server's fingerprint and asks. If the server has another one later, rig-roll does not connect and says so.
 
-*Servers* on All factories lists what you saved: *Test*, *Change* or *Forget* each one. Forgetting takes its teams off your page, removes your links with them and changes nothing on the server.
+*Servers* under the rig-roll logo lists what you saved: *Test*, *Change* or *Forget* each one. Forgetting takes its teams off your page, removes your links with them and changes nothing on the server.
 
 **The two other ways**, under *Address*:
 

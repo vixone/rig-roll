@@ -2,7 +2,6 @@ package web
 
 import (
 	"regexp"
-	"strings"
 	"testing"
 )
 
@@ -20,55 +19,14 @@ function text(n) { return n && typeof n === 'object' ? n.kids.map(text).join('')
 // viewStubs stand in for the tasks of the team, which the views ask for.
 const viewStubs = "\nconst itemsOf = () => [], lead = () => '', loadItem = () => {};\n"
 
-// viewsJS is the switch's code cut from the page.
+// viewsJS is the views' code cut from the page.
 func viewsJS(t *testing.T, src string) string {
 	t.Helper()
 	v := regexp.MustCompile(`(?m)^const VIEWS = .*$`).FindString(src)
 	if v == "" {
 		t.Fatal("the page has no VIEWS")
 	}
-	marks := regexp.MustCompile(`(?m)^const VIEW_ICON = .*$`).FindString(src)
-	if marks == "" {
-		t.Fatal("the page has no VIEW_ICON")
-	}
-	return v + "\n" + marks + viewStubs + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewButton") + fn(t, src, "viewSwitch") + fn(t, src, "chatAlone") + fn(t, src, "setAlone") + fn(t, src, "firstShown") + fn(t, src, "lineOrder") + fn(t, src, "openHolds") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
-}
-
-// allViews is the thin bar's views; Tasks, the page of a task, has no button.
-const allViews = `
-const viewButtons = () => all(viewSwitch(), (n) => n.tag === 'button');
-const marks = () => viewButtons().map((b) => b.props['data-view'] + '=' + b.props['aria-pressed']).join(',');
-const goTo = (id) => viewButtons().find((b) => b.props['data-view'] === id).props.onclick();
-`
-
-// The thin bar has the views Chat, Board and Analytics; it marks the chosen
-// one, and a click on one changes the view and the address. Tasks, the page of
-// a task, has none.
-func TestTheViewSwitchHasWordsAndMarksTheView(t *testing.T) {
-	src := pageScript(t)
-	js := treeJS + viewsJS(t, src) + allViews + `
-let draws = 0, pushed = [], boards = 0;
-function render() { draws++; }
-function loadBoard() { boards++; }
-const location = { pathname: '/f/team', search: '' };
-function syncAddress(push) { pushed.push(address() + (push ? ' push' : '')); }
-const S = { view: 'factory', fid: 'team', m: 'lead', open: { lead: 'T-3' }, items: { 'T-3': {} }, mode: 'tasks' };
-const sw = viewSwitch();
-console.log(sw.props.role + ' ' + sw.props['aria-label'] + ' | ' + sw.kids.map(text).join(',') + ' | ' + marks());
-goTo('chat'); console.log(S.mode + ' ' + draws + ' ' + pushed.join(';') + ' | ' + marks());
-goTo('board'); console.log(S.mode + ' ' + boards + ' ' + pushed[1] + ' | ' + marks());
-setMode('tasks'); syncAddress(true); console.log(S.mode + ' ' + pushed[2]);
-`
-	got := strings.Split(node(t, js), "\n")
-	want := []string{
-		"group View | Chat,Board,Analytics | chat=false,board=false,analytics=false",
-		"chat 1 /f/team?m=lead&open=T-3&view=chat push | chat=true,board=false,analytics=false",
-		"board 1 /f/team?m=lead&open=T-3&view=board push | chat=false,board=true,analytics=false",
-		"tasks /f/team?m=lead&open=T-3 push",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
+	return v + "\n" + viewStubs + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "chatAlone") + fn(t, src, "setAlone") + fn(t, src, "firstShown") + fn(t, src, "lineOrder") + fn(t, src, "openHolds") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
 }
 
 // Loading an address with the view opens that view; without one, or with a
@@ -96,11 +54,11 @@ console.log(out.join(' '));
 }
 
 // The Board's panel has a full-screen button. A click opens the same chat in
-// the Chat view, with its mark and address, and keeps the typed text, which
+// the Chat view, with its address, and keeps the typed text, which
 // lives in S.drafts. There the same button leaves full screen again.
 func TestTheBoardsChatOpensFullScreen(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + viewsJS(t, src) + allViews + `
+	js := treeJS + viewsJS(t, src) + `
 function render() {}
 const setPref = () => {};
 const location = { pathname: '/f/team', search: '' };
@@ -110,12 +68,12 @@ const S = { view: 'factory', fid: 'team', m: 'builder', open: {}, mode: 'board',
 const b = fullButton();
 console.log(b.props.id + ' "' + b.props.title + '"');
 b.props.onclick();
-console.log(S.mode + ' ' + marks() + ' ' + addr + ' ' + S.drafts.builder);
+console.log(S.mode + ' ' + addr + ' ' + S.drafts.builder);
 const own = () => { const x = fullButton(true); return chatAlone() + ' "' + x.props.title + '" ' + x.props['aria-pressed']; };
 console.log(own()); fullButton(true).props.onclick(); console.log(S.mode, own());
 `
 	want := `chat-full "Full screen"
-chat chat=true,board=false,analytics=false /f/team?m=builder&view=chat half a sentence
+chat /f/team?m=builder&view=chat half a sentence
 true "Leave full screen (F)" true
 chat false "Full screen (F)" false`
 	if got := node(t, js); got != want {
@@ -137,30 +95,26 @@ console.log([null, 'on', 'fixed', 'noroom', 'held', 'off'].map((s) => s ? s + '=
 
 // The header of a page: who you talk to in Chat, or where you are, on the
 // left, then what needs a look, Rebuild with news, New task on the Board, the
-// search and the ⋯ menu. The thin
-// bar holds the teams, the views, and at its foot All factories and Settings.
-func TestTheHeaderAndTheBarsOrder(t *testing.T) {
+// search, and in Chat the member's ⋯ menu.
+func TestTheHeadersOrder(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + fn(t, src, "headBar") + fn(t, src, "findButton") + fn(t, src, "railBar") + `
+	js := treeJS + fn(t, src, "headBar") + fn(t, src, "findButton") + `
 const mark = (id) => () => h('i', { id }), none = () => null;
 let news = false;
-const chatWho = mark('who'), teamMore = mark('team-more'), appNews = () => news, chatAlone = () => false;
-const lateSign = mark('late-sign'), appButton = mark('app-button'), viewSwitch = mark('views');
-const pauseSign = none, busySign = none, planSign = none, goHome = none, jumpClear = none;
-const scaleShown = () => true, signStyle = () => '', SIGN = '', planBox = (x) => x, planWarn = () => '', money = () => '', homePath = (p) => p;
-const homeAll = () => [{ id: 'team', name: 'Team', project: '/p' }], teamLetters = () => ({ team: 'Te' }), theLead = () => 'the Lead';
+const chatWho = mark('who'), chatMore = mark('team-more'), appNews = () => news, chatAlone = () => false;
+const lateSign = mark('late-sign'), appButton = mark('app-button');
+const pauseSign = none, busySign = none, jumpClear = none;
+const scaleShown = () => true, signStyle = () => '', SIGN = '', theLead = () => 'the Lead';
 const S = { hub: { waiting: [] }, fid: 'team', jump: '', mode: 'chat' }, location = { host: 'THE-ADDRESS' };
 const f = { name: 'Team', project: '/p', heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '' } };
 const order = (v) => all(v, (n) => n.props.id || n.props['aria-label'] === 'Where you are' || n.props.style === 'flex: 1').map((n) => n.props.id || n.props['aria-label'] || 'space').join(' ');
-const head = headBar(f, [['Chat']], null, null, { name: 'lead' }), rail = railBar();
+const head = headBar(f, [['Chat']], null, { name: 'lead' });
 console.log(order(head));
-S.mode = 'board'; news = true; S.jump = 'door'; console.log(order(headBar(f, [['Board']])));
-console.log(order(rail));
-console.log(JSON.stringify([head, rail]).includes('THE-ADDRESS'));
+S.mode = 'board'; news = true; S.jump = 'door'; console.log(order(headBar(f, [['Board']], null, { name: 'lead' })));
+console.log(JSON.stringify(head).includes('THE-ADDRESS'));
 `
 	want := "who space late-sign scale-sign held-line jump-open team-more\n" +
-		"Where you are space late-sign scale-sign held-line app-button new-task jump-open jump-reset team-more\n" +
-		"rail-team rail-new views go-home open-settings\n" +
+		"Where you are space late-sign scale-sign held-line app-button new-task jump-open jump-reset\n" +
 		"false"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)

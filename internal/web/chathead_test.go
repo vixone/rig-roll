@@ -69,11 +69,11 @@ S.copySel.builder = 'builder-3';
 console.log(menu(TWO));
 `
 	acts := "chat-model,auto-toggle\n"
-	want := "19k of 1M · fresh at 175k fac-switch,chat-task," + acts +
-		"96k of 1M · fresh at 175k fac-switch," + acts +
-		"none fac-switch," + acts +
+	want := "19k of 1M · fresh at 175k chat-task," + acts +
+		"96k of 1M · fresh at 175k " + acts +
+		"none " + acts +
 		"How many copies | Settings for Builder\n" +
-		"none fac-switch," + acts +
+		"none " + acts +
 		"Compact | Fresh start | - | How many copies | Settings for Builder"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)

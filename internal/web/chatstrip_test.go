@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// Chat is the Lead's (T-413): C and the Chat button open it from every view,
-// and only what names a member opens another's. Where the right bar is folded,
-// a slim strip holds one ring for each seat.
+// Chat is the Lead's (T-413): C and the Lead's line in the bar open it from
+// every view, and only what names a member opens another's.
 
 // chatStripJS is a team with a Builder of two copies, one at work on T-1.
 const chatStripJS = `
@@ -16,12 +15,12 @@ const crew = () => [member('lead'), member('builder', { copies: two }), member('
 const task = (n, more) => Object.assign({ id: 'T-' + n, kind: 'conversation', title: 'Task ' + n, member: 'lead', state: 'open', lane: 'running', phase: 'running' }, more);
 function start(more, fac) { show(more, Object.assign({ members: crew(), items: [task(1), task(2)] }, fac)); }
 boardView = () => h('p'); analyticsView = () => h('p');
-const chatButton = () => q('[data-view="chat"]');
+const leadLine = () => q('[data-member="lead"]');
 `
 
-func TestCAndTheChatButtonOpenTheLeadsChat(t *testing.T) {
+func TestCAndTheLeadsLineOpenItsChat(t *testing.T) {
 	got := wired(t, chatStripJS+`
-const ways = [['C', () => press('c')], ['button', () => click(chatButton())]];
+const ways = [['C', () => press('c')], ['line', () => click(leadLine())]];
 for (const [name, go] of ways) {
   for (const from of ['tasks', 'board', 'analytics', 'chat']) {
     start({ mode: from, m: 'builder' }); go(); paint(); say(name, from, S.mode, S.m, location.search.includes('m=lead'));
@@ -40,12 +39,12 @@ C analytics chat lead true
 C chat chat lead true
 C card T-1 builder -> chat lead []
 C card T-2 lead -> chat lead [T-2]
-button tasks chat lead true
-button board chat lead true
-button analytics chat lead true
-button chat chat lead true
-button card T-1 builder -> chat lead []
-button card T-2 lead -> chat lead [T-2]
+line tasks chat lead true
+line board chat lead true
+line analytics chat lead true
+line chat chat lead true
+line card T-1 builder -> chat lead []
+line card T-2 lead -> chat lead []
 in the Lead’s chat chat lead say`
 	if strings.TrimSpace(got) != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -73,90 +72,4 @@ back chat reviewer`
 	if strings.TrimSpace(got) != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-}
-
-func TestTheFoldedBarIsAStripOfSeats(t *testing.T) {
-	got := wired(t, chatStripJS+`
-const strip = () => q('.strip');
-const seats = () => strip().querySelectorAll('[data-seat]');
-const line = (b) => b.getAttribute('data-seat') + (b.getAttribute('aria-pressed') === 'true' ? '*' : '') + ' ' + b.getAttribute('title') + (b.querySelector('.sdot.you') ? ' (warm)' : b.querySelector('.sdot') ? ' (green)' : '') + (b.getAttribute('aria-label') === b.getAttribute('title') ? '' : ' NO LABEL');
-innerWidth = 1728; store['rigroll.barShut'] = '1';
-start({ mode: 'chat', m: 'builder', copySel: { builder: 'builder-2' } });
-say(seats().map(line).join(' | '));
-say('lead apart', strip().querySelectorAll('.strip-list [data-seat]').map((b) => b.getAttribute('data-seat')).join());
-say('row', !!q('.tm'), q('.fgrid').classList.contains('withstrip'));
-start({ mode: 'chat', m: 'builder', copySel: {} });
-say('all copies', seats().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('data-seat')).join());
-click(seats()[1]); paint(); say('click', S.mode, S.m, S.copySel.builder, !!q('#rbar'), seats()[1].getAttribute('aria-pressed'), store['rigroll.barShut']);
-// Who waits: the one who asked, else the task's member, else the Lead.
-const card = (n, more) => Object.assign({ id: 'D-' + n, kind: 'merge', question: 'Q' }, more);
-const items = { 'T-1': { id: 'T-1', decisions: [card(1, { kind: 'ask', from: 'builder' })], blocks: [] }, 'S-2': { id: 'S-2', decisions: [], blocks: [] } };
-start({ mode: 'chat', items }, { items: [task(1), task(2), { id: 'S-2', member: 'reviewer' }], waiting: [{ item: 'T-1', decision: 'D-1' }, { item: 'S-2', decision: 'D-2' }] });
-say('waits', seats().filter((b) => b.querySelector('.sdot.you')).map(line).join(' | '));
-start({ mode: 'chat', items: {} }, { waiting: [{ item: 'T-9', decision: 'D-9' }] });
-say('nobody named', seats().filter((b) => b.querySelector('.sdot.you')).map((b) => b.getAttribute('data-seat')).join());
-// A task's page has no open chat, so no ring is marked there.
-start({ mode: 'tasks' }); say('tasks', !!strip(), seats().filter((b) => b.getAttribute('aria-pressed') === 'true').length);
-for (const mode of ['board', 'analytics']) { start({ mode }); say(mode, !!strip()); }
-start({ mode: 'chat', chatAlone: true }); say('alone', !!strip()); S.chatAlone = false; paint();
-click($('bar-toggle')); paint(); say('open', !!strip(), q('.fgrid').classList.contains('withstrip'));
-for (const w of [1180, 800]) {
-  innerWidth = w; start({ mode: 'chat', barOver: false }); say(w, !!strip(), !!q('#rbar'));
-  click($('bar-toggle')); paint(); say(w, 'over', !!strip(), !!q('#rbar .tm'));
-}
-`)
-	want := `lead Lead, idle | builder-1 Builder-1, T-1, working (green) | builder-2* Builder-2, ready | reviewer Reviewer, when needed
-lead apart builder-1,builder-2,reviewer
-row false true
-all copies builder-1,builder-2
-click chat builder builder-1 false true 1
-waits builder-1 Builder-1, T-1, waiting on you (warm) | reviewer Reviewer, waiting on you (warm)
-nobody named lead
-tasks true 0
-board false
-analytics false
-alone false
-open false false
-1180 true false
-1180 over true true
-800 true false
-800 over true true`
-	if strings.TrimSpace(got) != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
-func TestTheOpenBarStartsWithTheTeam(t *testing.T) {
-	got := wired(t, chatStripJS+`
-const parts = () => q('#rbar').children.filter((c) => c.className !== 'rtop').map((c) => c.className).join();
-for (const w of [1728, 800]) {
-  innerWidth = w;
-  for (const mode of ['chat', 'tasks', 'board']) {
-    start({ mode, barOver: true }, { waiting: [{ item: 'T-1', decision: 'D-1', question: 'Q' }] });
-    say(w, mode, parts(), !!q('#rbar #open-models'), !!q('#rbar .tm-foot'));
-  }
-}
-`)
-	want := `1728 chat tm,rnews,foryou true true
-1728 tasks tm,rnews,foryou true true
-1728 board rnews,foryou false false
-800 chat tm,rnews,foryou true true
-800 tasks tm,rnews,foryou true true
-800 board rnews,foryou false false`
-	if strings.TrimSpace(got) != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
-// Where the page flows the strip sticks above the notices: taller, the page's
-// end would push the Lead out of sight.
-func TestTheStripEndsAboveTheNotices(t *testing.T) {
-	want(t, barJS(t, "stripPlace")+`
-const strip = { style: {} }; let notices = null, innerWidth = 800;
-const document = { querySelector: (s) => (s === '.strip-in' ? strip : notices) };
-stripPlace(); console.log('[' + (strip.style.maxHeight || '') + ']');
-notices = { offsetHeight: 114 }; stripPlace(); console.log(strip.style.maxHeight);
-strip.style = {}; innerWidth = 1440; stripPlace(); console.log('[' + (strip.style.maxHeight || '') + ']');
-`,
-		"[]", "calc(100vh / var(--scale) - 114px)", "[]")
 }

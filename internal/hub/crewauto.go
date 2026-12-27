@@ -54,7 +54,7 @@ func (h *Hub) startOldCrew(e Entry, f *factory.Factory) error {
 			if err := h.SetLinkAsk(l.ID, false); err != nil {
 				return err
 			}
-			changed = append(changed, h.nameOf(e.CrewOf, e.CrewOf)+" now hands this team work without a card. Ask me first can be switched on again on the link, on All factories.")
+			changed = append(changed, h.nameOf(e.CrewOf, e.CrewOf)+" now hands this team work without a card. Ask me first can be switched on again on the link, in the bar.")
 		}
 	}
 	if err := h.markCrewAuto(e.ID); err != nil {
