@@ -11,7 +11,7 @@ import (
 // Every colour of the page is one of the tokens at the head of its style
 // (DESIGN.md, Colors). The rest of the style, and the script, name a token.
 // What a colour stands for, not how the page looks, stays with its list in
-// the script: the roles, the links between factories, and the charts.
+// the script: the roles and the charts.
 func TestEveryColourIsAToken(t *testing.T) {
 	raw := regexp.MustCompile(`#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(`)
 	all := string(page)
@@ -31,7 +31,7 @@ func TestEveryColourIsAToken(t *testing.T) {
 	}
 	src := pageScript(t)
 	src = regexp.MustCompile(`(?s)\nconst ROLES = \{.*?\n\};`).ReplaceAllString(src, "")
-	src = regexp.MustCompile(`\nconst (EXTRA|LINK_COLOURS|AN_CATS|SEAT_FILLS) = .*`).ReplaceAllString(src, "")
+	src = regexp.MustCompile(`\nconst (EXTRA|AN_CATS|SEAT_FILLS) = .*`).ReplaceAllString(src, "")
 	for line := range strings.SplitSeq(src, "\n") {
 		if m := raw.FindString(line); m != "" && !strings.HasPrefix(strings.TrimSpace(line), "//") {
 			t.Errorf("the script has the colour %s: %.160s", m, strings.TrimSpace(line))

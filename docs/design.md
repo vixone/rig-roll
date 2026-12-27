@@ -197,8 +197,8 @@ runs that member, also when it does not answer: its `RIGROLL_URL` is the address
 in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
 stops mistakes, not a member that wants to get round it.
 
-**Removing a factory (T-150).** On the page: the bin (Remove) on its card on the hub
-(one that shows "Cannot start" has it too), or Remove factory at the bottom
+**Removing a factory (T-150).** On the page: Remove in the ⋯ menu of its card on
+the hub (one that shows "Cannot start" has it too), or Remove factory at the bottom
 of Settings > Definition. Both open one confirm window. It names the
 factory, its folder, the tasks running now, the links that go and the
 worktrees with uncommitted changes; Cancel has the focus.
@@ -224,7 +224,7 @@ worktrees with uncommitted changes; Cancel has the focus.
 - Every open tab drops the card through the hub's stream; a tab on the
   removed factory goes to the hub page and says it was removed.
 
-**A crew (T-267).** *Make a crew* on a team's card, or in New factory, makes a
+**A crew (T-267).** *Make a crew* in the ⋯ menu of a team's card, or in New factory, makes a
 second team beside it from a name and a template. rig-roll clones the branch
 the team's folder is on, at its last commit, into the projects folder
 (`Slug(name)`, `-2` and on when taken), removes the clone's `origin` so that
@@ -2203,15 +2203,47 @@ follows again. Where the page flows, a task's page read at its end follows too.
   wraps for it.
 
 **All factories.** What waits on the owner in every team, as a list: a click
-opens that task. Then the wall: one card for each factory with its state, what
-it does now, its members, and its links. Drag from the dot of one card to
-another's, or click both, to link two teams (8.3). A server's teams stand
-under the server's name. Two cards of one section swap places (T-306): drag a
-card by any part but a button or the dot (on touch, after a long press), or
-press `M` on it, choose the other with the arrows and press `Enter`; `Esc`, or
+opens that task. Then the wall: one card for each factory (`factoryCard`).
+
+A card (T-426) has the look of a card on the Board. At the top the team's name,
+its state as a sign and a word (At work, Waits on you, Idle, Paused, Not
+reached, Cannot start, or the check's word) and a ⋯ menu; under the name its
+folder, or its server and folder. In the middle up to three tasks, a row each:
+id, title on one line, the ring of who works on it and the time in the present
+Board lane, which goes up while the page is open. Tasks that wait on the owner
+come first, oldest first, and say in the warm colour what they ask ("Merge?",
+"The merge failed", "Your reply") and since when; then the tasks under way,
+those with someone at work first. More than three: "and N more". With none:
+"Nothing under way. Last done yesterday:" and that task's title, or "Nothing
+under way.", or "No task yet.". A paused team keeps its line with Resume. A
+team that is held, cannot start, runs a check or is on a server not reached
+says so in a line above the tasks; with a server not reached the card keeps
+what was last heard, without times. A link reads "Sends work to …" or "Takes
+work from …", warm when it has trouble. At the foot the members' rings, faint
+when not at work, then "N under way · N done today · $N" ("N on hold" for a
+paused or held team). "Under way" is counted as in the bar under the team's
+page (`underRow`), so a task that waits on the owner is listed but not
+counted; "done today" is the team page's Merged today or Done today. A card
+with a question for the owner has the warm edge, one that cannot start the red
+one. A click on a task opens that task, a click elsewhere the team. The ⋯ menu
+holds Make a crew (a team on this computer), Link to another team (when there
+is one to link to), Move (what `M` does) and Remove. Keys `1` to `9` open the
+teams in the order of the cards, which do not show the number.
+
+The hub sends this as `card` in each team of `GET /api/hub`
+(`internal/factory/teamcard.go`): at most three tasks, how many more, the two
+figures, whether the team had a task and the last one done. A server with an
+older rig-roll sends none, and its card says the line it said before and "N
+open · N done".
+
+Drag from the dot of one card to another's, or click both, to link two teams
+(8.3). A server's teams stand under the server's name. Two cards of one section
+swap places (T-306): drag a card by any part but a button, its ⋯ menu or the dot
+(on touch, after a long press), or press `M` on it (or take Move in the menu),
+choose the other with the arrows and press `Enter`; `Esc`, or
 letting go away from another card, puts it back. The order is kept in
 `registry.json`; a server's order is this computer's, kept in `servers.json`.
-New teams come last, and outline colours follow the links, not the cards.
+New teams come last.
 The sidebar finds a factory, chooses what the wall
 shows (all, waiting, working, idle), starts a team from a template, and has
 Phone and Servers.
@@ -2826,13 +2858,11 @@ the card where the owner starts to the card where he ends.
   is kept for later and starts nothing). It is picked in the tag after the
   drop and changed in the popover; the lane set when the work is passed on
   counts. The sending task then says "Put in <factory>'s Backlog as T-n."
-- **The linked look.** Factories joined by links, either way, form a group;
-  every card in a group has the group's outline colour (one of five from
-  the page's palette, in the order the groups first show on the page). The
-  connector of a factory with any link is in the accent colour (`CONN_ON` in
-  `page.html`). The "Sends to
-  / Receives from" marks stay at the foot of the cards. No line is drawn
-  between linked cards: the cards wrap, and the outline says it tidily.
+- **The linked look (T-426).** A card says each of its links in words at its
+  foot, "Sends work to B" or "Takes work from A", warm when the link has
+  trouble; a team without links says nothing about it. The connector of a
+  factory with any link is in the accent colour (`CONN_ON` in `page.html`).
+  No line is drawn between linked cards: the cards wrap.
 - **The connector's popover.** A click on such a connector opens a small
   popover with that factory's links, each as "A → B" with its prompt in a
   text box (Save), Into: Waiting / Backlog, Ask me first / Automatic, and Remove; "Link to another

@@ -1789,6 +1789,8 @@ type Summary struct {
 	Removed []RemovedSeat `json:"removed,omitempty"`
 	// Mock is the one shown now, for a laptop to open (mockrelay.go).
 	Mock *MockInfo `json:"mock,omitempty"`
+	// Card is set only in the hub's overview (teamcard.go).
+	Card *CardView `json:"card,omitempty"`
 }
 
 // runWord says where a running task is: its stage, or a plain word for the

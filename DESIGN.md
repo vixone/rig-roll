@@ -140,8 +140,8 @@ components:
     textColor: "{colors.ink}"
   factory-card:
     backgroundColor: "{colors.card}"
-    rounded: "{rounded.group}"
-    padding: "15px 16px 12px"
+    rounded: "{rounded.card}"
+    padding: "10px 14px"
   decision-card:
     backgroundColor: "{colors.ask}"
     rounded: "9px"
@@ -227,7 +227,7 @@ What fills a member's context has six parts. The three that every request carrie
 
 **A colour never speaks alone.** The word beside it says the same.
 
-**A colour is a token.** Only the roles, the links between factories and the charts keep theirs in the script, as data.
+**A colour is a token.** Only the roles and the charts keep theirs in the script, as data.
 
 ## Typography
 
@@ -325,6 +325,9 @@ A thin line down the left with a point for each step: the request, the criteria,
 
 ### Decision card
 Ask fill and a warm line round it until it is answered. The question comes first, then what speaks for it (the criteria, the check, the changed files), then Yes, No and Other.
+
+### Team card
+A team on All factories is a card with the look of a Board card, in three parts parted by a Line. At the top the name, the state as a sign and a word, and a ⋯ menu with what can be done; under them the folder in mono, or the server and the folder. In the middle up to three tasks, a row each: id, title on one line, what it asks in the warm colour (*Merge?*) or the ring of who works on it, and how long the present stage has run; then *and 2 more*, or a muted sentence when nothing is under way. A link is a line in words (*Sends work to …*, *Takes work from …*) with an arrow, Accent, warm when it has trouble. At the foot the members' rings, faint when not at work, and the figures. The line round it is warm while the team waits on you and Bad when it cannot start. The dot on its right edge starts a link.
 
 ### Message box
 One box with the text on top and its controls inside at the bottom: Attach, what else applies, and the main button. In the bar under a team's page it starts one line high, with the controls beside the text. There and in the Board's panel it floats: Raised, a Line2 edge, 14px corners. Attached files are inside it, above the text. Its line turns Accent while you write in it.
