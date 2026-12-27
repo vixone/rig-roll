@@ -11,7 +11,7 @@ const mem = Object.assign({}, BUILDER, { tools: [], toolsOff: [], addedSkills: [
 const group = () => byId(setTools(mem), 'skills-group');
 for (const view of ['names', 'desc', 'params']) {
   S.toolView = view;
-  console.log(view + ' ' + all(group(), (n) => n.props.class === 'skill-from').map(text).join() + ' | ' + text(group()));
+  console.log(view + ' ' + all(group(), (n) => String(n.props.class).split(' ').includes('skill-from')).map(text).join() + ' | ' + text(group()));
 }
 find(group(), (n) => n.props.role === 'switch' && n.props['aria-label'] === 'task-writing').props.onclick();
 console.log(calls.join());
