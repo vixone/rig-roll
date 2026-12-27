@@ -252,7 +252,12 @@ func TestAFailedRequestIsSaidAndTriedOnceInFiveMinutes(t *testing.T) {
 		"garbage": func(look func(*http.Request)) string { return serve(t, 200, "<html>", look) },
 		"empty":   func(look func(*http.Request)) string { return serve(t, 200, "{}", look) },
 		"redirect": func(look func(*http.Request)) string {
-			return serve(t, 302, "", func(r *http.Request) { look(r) })
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				look(r)
+				http.Redirect(w, r, elsewhere, http.StatusFound)
+			}))
+			t.Cleanup(srv.Close)
+			return srv.URL
 		},
 		"timeout": func(look func(*http.Request)) string {
 			done := make(chan struct{})
@@ -264,14 +269,6 @@ func TestAFailedRequestIsSaidAndTriedOnceInFiveMinutes(t *testing.T) {
 		s, now := open(t, oauth(t0.Add(time.Hour)))
 		var calls atomic.Int32 // no answer orders a timed-out handler before the test
 		s.AnthropicURL = url(func(*http.Request) { calls.Add(1) })
-		if name == "redirect" {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls.Add(1)
-				http.Redirect(w, r, elsewhere, http.StatusFound)
-			}))
-			t.Cleanup(srv.Close)
-			s.AnthropicURL = srv.URL
-		}
 		s.Refresh(context.Background())
 		p := provider(t, s, "anthropic")
 		if figures(p) != "5-hour ?, Weekly ?, Fable ?" || p.Note == "" || strings.Contains(p.Note, token) {

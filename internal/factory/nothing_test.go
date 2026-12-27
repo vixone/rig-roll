@@ -42,7 +42,6 @@ func openFrom(t *testing.T, f *Factory) {
 func TestNothingToDoEndsALinkedTaskAtOnce(t *testing.T) {
 	for name, c := range map[string]struct {
 		blueprint      string
-		workers        []string
 		noRoute, noGit bool
 	}{
 		"size turn":             {blueprint: linear},

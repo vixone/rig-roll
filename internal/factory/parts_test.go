@@ -331,7 +331,7 @@ func TestWhatWaitedForTheTaskWaitsForItsParts(t *testing.T) {
 	f.Say("lead", "Write a and b", "")
 	waitFor(t, "the parts turn", func() bool { return leadRunning(f, "parts") })
 	// While the Lead looks at the plan it files no task itself.
-	if _, err := f.CreateTask("lead", "Part B by hand", "Part B", ""); err == nil || !strings.Contains(err.Error(), "rig-roll files this plan's parts") {
+	if _, err := f.CreateTaskIn("lead", "Part B by hand", "Part B", "", ""); err == nil || !strings.Contains(err.Error(), "rig-roll files this plan's parts") {
 		t.Fatalf("task_create in the parts turn: %v", err)
 	}
 	f.mu.Lock()
@@ -379,12 +379,12 @@ func TestAGateTurnOfASplitTaskFilesNoTask(t *testing.T) {
 	setAuto(t, f, false)
 	f.Say("lead", "Write a and b", "")
 	waitFor(t, "the gate turn", func() bool { return leadRunning(f, "gate") })
-	if _, err := f.CreateTask("lead", "Part B by hand", "Part B", ""); err == nil {
+	if _, err := f.CreateTaskIn("lead", "Part B by hand", "Part B", "", ""); err == nil {
 		t.Fatal("task_create in the gate turn of a split task")
 	}
 	g.Open()
 	gateCard(t, f, "plan-approval")
-	if _, err := f.CreateTask("lead", "Other work", "Something else", ""); err != nil {
+	if _, err := f.CreateTaskIn("lead", "Other work", "Something else", "", ""); err != nil {
 		t.Fatalf("a later turn: %v", err)
 	}
 }

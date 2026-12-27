@@ -13,7 +13,7 @@ func TestTheLeadSetsTheModelFallback(t *testing.T) {
 	e.lead("team_settings", map[string]any{"action": "model_fallback", "reason": "Fable nears its limit",
 		"modelFallback": map[string]any{"model": "anthropic/claude-fable-5-2", "fallback": "anthropic/claude-opus-5-5", "percent": 95, "on": true}})
 	e.activity("The Lead changed the model fallback (fallback for anthropic/claude-fable-5-2 to anthropic/claude-opus-5-5 at 95%, on): Fable nears its limit.")
-	fb := e.f().Fallbacks()
+	fb := e.f().Summary().Fallbacks
 	if len(fb) != 1 || fb[0].Fallback != "anthropic/claude-opus-5-5" || fb[0].Percent != 95 || !fb[0].On {
 		t.Fatalf("rules %+v", fb)
 	}
@@ -27,7 +27,7 @@ func TestTheLeadSetsTheModelFallback(t *testing.T) {
 		"headers": map[string]string{"anthropic-ratelimit-unified-usage-scopes": scopes, "anthropic-ratelimit-unified-5h-utilization": "0.26"}}); c != 200 {
 		t.Fatalf("limit_seen: %d %s", c, b)
 	}
-	if fb := e.f().Fallbacks(); fb[0].Used != 58 {
+	if fb := e.f().Summary().Fallbacks; fb[0].Used != 58 {
 		t.Fatalf("reading %+v", fb[0])
 	}
 }

@@ -87,7 +87,7 @@ func TestAPauseParksTheNextStepAndSurvivesARestart(t *testing.T) {
 	waitFor(t, "T-1 parked after its build", func() bool {
 		return item(t, f, "T-1").Summary == pauseSummary && len(active(f)) == 0
 	})
-	if p, _ := f.placeOf("T-1"); p.Short != "Paused" {
+	if p := placeOf(f, "T-1"); p.Place != "Paused" {
 		t.Errorf("place %+v", p)
 	}
 	step := item(t, f, "T-1").Run.Step
@@ -170,7 +170,7 @@ func TestNoMergeWhilePaused(t *testing.T) {
 	if it := item(t, f, "T-1"); it.MergeCommit != "" {
 		t.Fatalf("merged %q", it.MergeCommit)
 	}
-	if p, _ := f.placeOf("T-1"); p.Short != "Paused" {
+	if p := placeOf(f, "T-1"); p.Place != "Paused" {
 		t.Errorf("place %+v", p)
 	}
 	f.Resume()

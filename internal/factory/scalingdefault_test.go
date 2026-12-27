@@ -132,7 +132,7 @@ func TestScalingOffCountsTheLowestAndFixedNumbers(t *testing.T) {
 // tasks would wait for ever.
 func TestScalingOffStillRunsOneCopy(t *testing.T) {
 	out := scale(scaleInput{off: true, roles: []scaleRole{{Name: "r", Label: "R", Highest: 3, Waiting: 2}}})
-	if len(out.starts) != 1 || out.starts[0].Copy != "r-1" {
+	if len(out.starts) != 1 || !strings.HasPrefix(out.starts[0].Reason, "Started R-1:") {
 		t.Fatalf("starts %+v", out.starts)
 	}
 }
@@ -141,7 +141,6 @@ func TestScalingOffStillRunsOneCopy(t *testing.T) {
 // for Scaling, the sign says so, and switching it on starts the task.
 func TestScalingSwitchedOffAndOnWhileCopiesWork(t *testing.T) {
 	realDefault(t)
-	scalePass = scale
 	dir := project(t, buildOnly, "builder:implement:1:3")
 	build := heldBuild(t)
 	f := open(t, dir)

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -67,7 +66,6 @@ func (f *Factory) pageChanged(it *Item) bool {
 // shotsOf lists a task's screenshots by path, in name order.
 func (f *Factory) shotsOf(id string) []string {
 	shots, _ := filepath.Glob(filepath.Join(f.convDir(id), "shots", "*.png"))
-	sort.Strings(shots)
 	return shots
 }
 

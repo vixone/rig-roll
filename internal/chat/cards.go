@@ -19,8 +19,11 @@ type Card struct {
 	Team, ID, Item string
 	TeamName, Task string // Task is the task's number and title, or ""
 	Kind, Question string
-	Facts          []string
-	Words          bool // it takes the owner's own words, besides Yes and No
+	// Why it is asked, and what Yes and No each bring about, a sentence or
+	// two each. One left empty is left out.
+	Why, Yes, No string
+	Facts        []string
+	Words        bool // it takes the owner's own words, besides Yes and No
 }
 
 // Button is a button under a message; Data comes back when it is pressed.
@@ -31,8 +34,10 @@ var ErrCheckFailed = errors.New("the check failed")
 
 const (
 	// cardRoom is kept free in each piece for the line added later.
-	cardRoom  = 400
-	endRunes  = 150
+	cardRoom = 400
+	// endMost is the most of what became of a card: units on the card,
+	// runes in a quote (quote.go).
+	endMost   = 150
 	ackRunes  = 190
 	keptCards = 200 // settled ones, for late presses and replies
 )
@@ -44,12 +49,17 @@ type sentCard struct {
 	ID   string `json:"id"`
 	// Out are the pieces still to send, Msgs the numbers of those sent and
 	// Last the words of the latest, which holds the buttons.
-	Out     []string `json:"out,omitempty"`
-	Msgs    []int64  `json:"msgs,omitempty"`
-	Last    string   `json:"last,omitempty"`
-	Confirm bool     `json:"confirm,omitempty"` // asking "Merge anyway?"
-	End     string   `json:"end,omitempty"`     // what became of it
-	Edit    bool     `json:"edit,omitempty"`    // Last must be rewritten
+	Out  []string `json:"out,omitempty"`
+	Msgs []int64  `json:"msgs,omitempty"`
+	Last string   `json:"last,omitempty"`
+	// Marks format the card's one piece and Short is what stays of it once
+	// settled. A card saved before them has neither, and may have several
+	// pieces.
+	Marks   []Mark `json:"marks,omitempty"`
+	Short   *Text  `json:"short,omitempty"`
+	Confirm bool   `json:"confirm,omitempty"` // asking "Merge anyway?"
+	End     string `json:"end,omitempty"`     // what became of it
+	Edit    bool   `json:"edit,omitempty"`    // Last must be rewritten
 }
 
 // press is an answer read from the phone and not yet given to its card.
@@ -248,7 +258,7 @@ func (b *Bridge) syncCards() {
 			changed = true // never sent: it is forgotten
 			continue
 		case over:
-			c.End, c.Out, c.Confirm, c.Edit, changed = cut(end, endRunes), nil, false, true, true
+			c.End, c.Out, c.Confirm, c.Edit, changed = clip(plain(end), endMost).Text, nil, false, true, true
 		}
 		if c.End != "" && !c.Edit {
 			settled++
@@ -267,7 +277,8 @@ func (b *Bridge) syncCards() {
 	if !b.st.NoCards {
 		for _, c := range open {
 			if !slices.ContainsFunc(kept, func(s sentCard) bool { return s.Team == c.Team && s.ID == c.ID }) {
-				kept = append(kept, sentCard{Team: c.Team, Item: c.Item, ID: c.ID, Out: split(cardText(c), b.opt.Service.Longest()-cardRoom)})
+				full, short := cardText(c, b.opt.Service.Longest()-cardRoom)
+				kept = append(kept, sentCard{Team: c.Team, Item: c.Item, ID: c.ID, Out: []string{full.Text}, Marks: full.Marks, Short: &short})
 				changed = true
 			}
 		}
@@ -283,33 +294,132 @@ func (b *Bridge) syncCards() {
 	}
 }
 
-// cardText is the message of a card.
-func cardText(c Card) string {
-	s := c.TeamName
+// What shows of a card without a tap, in UTF-16 units, and the lines a card
+// may carry besides its own words.
+const (
+	visibleMost = 500
+	headMost    = 80 // the team and the kind
+	taskMost    = 100
+	ownWords    = "Or reply to this message with your own words."
+	onComputer  = "The rest is on the card in rig-roll on your computer."
+	mergeAsk    = "\n\nThe check failed. Merge anyway?"
+)
+
+// cardText is a card's one message, of at most most units, and the short one
+// that stays of it once it is settled.
+func cardText(c Card, most int) (full, short Text) {
+	// line is a field as it shows: on one line.
+	line := func(s string) Text {
+		t := formatted(s)
+		t.Text = strings.ReplaceAll(t.Text, "\n", " ")
+		for i := range t.Marks {
+			if t.Marks[i].Kind == Block { // a block would break the line
+				t.Marks[i].Kind = Code
+			}
+		}
+		return t
+	}
+	head := c.TeamName
+	if c.Kind != "" {
+		head += " · " + c.Kind
+	}
+	top := marked(clip(plain(strings.ReplaceAll(head, "\n", " ")), headMost).Text, Bold)
 	if c.Task != "" {
-		s += ": " + c.Task
+		top = join(top, plain("\n"), clip(line(c.Task), taskMost))
 	}
-	s += "\n" + c.Kind + "\n\n" + c.Question + "\n"
-	if len(c.Facts) > 0 {
-		s += "\n- " + strings.Join(c.Facts, "\n- ") + "\n"
+	bold := func(t Text) Text {
+		return Text{t.Text, append([]Mark{{0, len(t.Text), Bold}}, t.Marks...)}
 	}
-	if c.Words {
-		return s + "\nPress Yes or No, or reply to this message with your own words."
+	// The question, then each of why, Yes and No that is set.
+	labels, words := []string{""}, []string{c.Question}
+	for _, f := range [][2]string{{"Why: ", c.Why}, {"Yes: ", c.Yes}, {"No: ", c.No}} {
+		if strings.TrimSpace(f[1]) != "" {
+			labels, words = append(labels, f[0]), append(words, f[1])
+		}
 	}
-	return s + "\nPress Yes or No."
+	visible := func(fields []Text) Text {
+		t := join(top, plain("\n\n"), bold(fields[0]))
+		for i := 1; i < len(fields); i++ {
+			gap := "\n"
+			if i == 1 {
+				gap = "\n\n"
+			}
+			t = join(t, plain(gap+labels[i]), fields[i])
+		}
+		if c.Words {
+			t = join(t, plain("\n\n"+ownWords))
+		}
+		return t
+	}
+	fields, want := make([]Text, len(words)), make([]int, len(words))
+	// The 2 are the break before the details.
+	room := visibleMost - units(mergeAsk) - units(visible(fields).Text) - 2
+	for i, s := range words {
+		fields[i] = line(s)
+		want[i] = units(fields[i].Text)
+	}
+	// The details: what was cut, in full, then the facts.
+	var details []Text
+	for i, n := range shares(want, room) {
+		if n < want[i] {
+			details = append(details, join(plain(labels[i]), formatted(words[i])))
+			fields[i] = clip(fields[i], n)
+		}
+	}
+	for _, f := range c.Facts {
+		details = append(details, join(plain("- "), formatted(f)))
+	}
+	full = visible(fields)
+	short = join(top, plain("\n\n"), bold(clip(line(c.Question), visibleMost-endMost-units(top.Text)-4)))
+	if len(details) == 0 {
+		return full, short
+	}
+	var d Text
+	for i, x := range details {
+		if i > 0 {
+			d = join(d, plain("\n"))
+		}
+		d = join(d, x)
+	}
+	if room := most - units(full.Text) - 2; units(d.Text) > room {
+		p := pieces(d, room-units("\n"+onComputer))[0]
+		d = join(p.slice(0, len(strings.TrimRight(p.Text, " \n"))), plain("\n"+onComputer))
+	}
+	d.Marks = append(d.Marks, Mark{0, len(d.Text), Details})
+	return join(full, plain("\n\n"), d), short
+}
+
+// shares gives each of the lengths its part of room: the short ones leave
+// what they do not use to the longer ones.
+func shares(want []int, room int) []int {
+	order := make([]int, len(want))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return want[a] - want[b] })
+	got := make([]int, len(want))
+	for n, i := range order {
+		got[i] = min(want[i], room/(len(want)-n))
+		room -= got[i]
+	}
+	return got
 }
 
 // look is how a card's last message should read now.
-func (c sentCard) look() (string, []Button) {
+func (c sentCard) look() (Text, []Button) {
+	last := Text{c.Last, c.Marks}
 	switch {
 	case c.End != "":
-		return c.Last + "\n\n" + c.End, nil
+		if c.Short != nil {
+			last = *c.Short
+		}
+		return join(last, plain("\n\n"+c.End)), nil
 	case len(c.Out) > 0:
-		return c.Last, nil
+		return last, nil
 	case c.Confirm:
-		return c.Last + "\n\nThe check failed. Merge anyway?", []Button{{"Merge anyway", "merge"}, {"Cancel", "cancel"}}
+		return join(last, plain(mergeAsk)), []Button{{"Merge anyway", "merge"}, {"Cancel", "cancel"}}
 	}
-	return c.Last, []Button{{"Yes", "yes"}, {"No", "no"}}
+	return last, []Button{{"Yes", "yes"}, {"No", "no"}}
 }
 
 // nextCard is the next piece of a card to send, or else the next message to
@@ -319,7 +429,7 @@ func (b *Bridge) nextCard(token string, chat int64) (func(context.Context) (int6
 		if len(c.Out) == 0 || b.st.NoCards && len(c.Msgs) == 0 {
 			continue
 		}
-		piece, team, id := c.Out[0], c.Team, c.ID
+		piece, team, id := Text{c.Out[0], c.Marks}, c.Team, c.ID
 		var buttons []Button
 		if len(c.Out) == 1 {
 			_, buttons = sentCard{}.look()
@@ -330,7 +440,7 @@ func (b *Bridge) nextCard(token string, chat int64) (func(context.Context) (int6
 				c := b.card(team, id)
 				c.Out = c.Out[1:]
 				if err == nil {
-					c.Msgs, c.Last = append(c.Msgs, msg), piece
+					c.Msgs, c.Last = append(c.Msgs, msg), piece.Text
 				}
 			}
 	}
@@ -352,7 +462,7 @@ func (b *Bridge) nextCard(token string, chat int64) (func(context.Context) (int6
 				// Changed meanwhile: rewritten once more.
 				if c := b.card(team, id); c != nil {
 					now, _ := c.look()
-					c.Edit = now != text
+					c.Edit = now.Text != text.Text
 				}
 			}
 	}

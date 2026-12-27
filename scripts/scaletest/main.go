@@ -133,24 +133,6 @@ func parse(args []string) (options, error) {
 	return o, nil
 }
 
-// syncBuffer is output written by one goroutine and read by another.
-type syncBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
-}
-
-func (s *syncBuffer) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.Write(p)
-}
-
-func (s *syncBuffer) String() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.String()
-}
-
 // stopped is why a number could not be finished: what ran out.
 type stopped struct{ what, why string }
 

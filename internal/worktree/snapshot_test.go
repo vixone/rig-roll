@@ -13,7 +13,6 @@ import (
 // repository as it was: the conflict, what is staged and what is not, and
 // saving wrote nothing.
 func TestASnapshotCarriesAMergeWithAConflict(t *testing.T) {
-	isolate(t)
 	from := newRepo(t)
 	write(t, filepath.Join(from, "a.txt"), "base\n")
 	run(t, from, "add", "a.txt")
@@ -88,7 +87,6 @@ func TestASnapshotCarriesAMergeWithAConflict(t *testing.T) {
 // A git folder of its own inside a worktree, with or without a commit, does
 // not stop the snapshot: it is left out and named.
 func TestASnapshotLeavesOutAFolderThatIsItsOwnRepository(t *testing.T) {
-	isolate(t)
 	dir := newRepo(t)
 	write(t, filepath.Join(dir, "loose.txt"), "loose\n")
 	run(t, dir, "init", "-q", "bare")

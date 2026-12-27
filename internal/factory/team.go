@@ -131,7 +131,7 @@ func (f *Factory) currentConversation(m *Member, about string) *Item {
 // from is the sender's copy (or role); to is a role, which the message
 // reaches on the copy on the task it is about (or the role's chat when it
 // is about none), or one copy by its own name.
-func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool) (string, error) {
+func (f *Factory) MessageMember(from, to, text, about string, endCommand bool) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return "", errors.New("The message is empty.")
@@ -156,8 +156,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 	if stopped != nil {
 		return "", stopped
 	}
-	ending := len(endCommand) > 0 && endCommand[0]
-	if ending && src.Name != f.Lead() {
+	if endCommand && src.Name != f.Lead() {
 		return "", errors.New("Only the Lead can end a member's command. Send the message without end_command.")
 	}
 	if dstRole == nil {
@@ -224,7 +223,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 		dstName = direct.copyLabel()
 	}
 	given := func() {}
-	if ending && direct == nil && to != f.Lead() {
+	if endCommand && direct == nil && to != f.Lead() {
 		// The copy is picked here, so that its commands can be ended.
 		if direct = f.routeCopySkip(dstRole, idOf(conv), skip); direct != nil {
 			given = f.reserve(direct)
@@ -246,7 +245,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 		f.queueLeadNote(idOf(conv), "member", msg, "", false, nil)
 	case direct != nil:
 		var err error
-		if ending {
+		if endCommand {
 			ended, err = direct.sayEnding(msg, given)
 		} else {
 			err = direct.say(msg, "")
@@ -268,7 +267,7 @@ func (f *Factory) MessageMember(from, to, text, about string, endCommand ...bool
 		}
 		if queued != "" {
 			f.changed()
-			if ending {
+			if endCommand {
 				ended = " No command was ended: the message waits for a free copy."
 			}
 			return "Queued for " + dstName + ": all copies are busy. It is given to the first that is free." + ended, nil
@@ -371,12 +370,6 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 	f.mu.Unlock()
 	f.changed()
 	return fmt.Sprintf("The owner has been asked (%s on %s). Their answer %s. If your next step depends on it (and anything you were told to do only after asking does), end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID, comes), nil
-}
-
-// FileRef is a file a member points the owner to.
-type FileRef struct {
-	Path    string `json:"path"`
-	Caption string `json:"caption"`
 }
 
 // SendFile shows the owner a file a member made or found. The path must be
@@ -493,13 +486,8 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 	return "Updated " + id + ".", nil
 }
 
-// CreateTask lets the Lead start a new task, for example to split one
-// message from the owner into several.
-func (f *Factory) CreateTask(member, title, text, about string) (string, error) {
-	return f.CreateTaskIn(member, title, text, about, "")
-}
-
-// CreateTaskIn is CreateTask into a lane: waiting (or "") puts the task in
+// CreateTaskIn lets the Lead start a new task, for example to split one
+// message from the owner into several: waiting (or "") puts the task in
 // line, backlog keeps it for later. While a task it needs is not merged, one
 // for the line sits in Blocked (needs.go).
 func (f *Factory) CreateTaskIn(member, title, text, about, lane string, needs ...string) (string, error) {

@@ -21,7 +21,7 @@ func heldPlan(t *testing.T, plan string, rules []pitest.Rule, messages ...string
 	f.Say("lead", "Plan a change", "")
 	waitFor(t, "the plan's turn", func() bool { return sentWith(t, log, `Stage \"understand\"`) == 1 })
 	for _, m := range messages {
-		if _, err := f.MessageMember("builder", "analyst", m, "T-1"); err != nil {
+		if _, err := f.MessageMember("builder", "analyst", m, "T-1", false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -103,7 +103,7 @@ func TestAReviewersLaterVerdictCounts(t *testing.T) {
 				pitest.Rule{Match: "Look again", Reply: c.late})
 			f.Say("lead", "Make it", "")
 			waitFor(t, "the review's turn", func() bool { return sentWith(t, log, `Stage \"review\"`) == 1 })
-			if _, err := f.MessageMember("builder", "reviewer", "Look again", "T-1"); err != nil {
+			if _, err := f.MessageMember("builder", "reviewer", "Look again", "T-1", false); err != nil {
 				t.Fatal(err)
 			}
 			gate.Open()

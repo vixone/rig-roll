@@ -249,13 +249,8 @@ func (f *Factory) WorkingOn(name string) (copy, task string) {
 	return "", ""
 }
 
-// StageFor names the first stage of the blueprint the role works, or "".
-func (f *Factory) StageFor(role string) string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.stageFor(role)
-}
-
+// stageFor names the first stage of the blueprint the role works, or "".
+// Call with f.mu held.
 func (f *Factory) stageFor(role string) string {
 	if f.def.Blueprint == nil {
 		return ""

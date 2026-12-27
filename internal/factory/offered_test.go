@@ -118,7 +118,7 @@ func TestAnInstallDoesNotCutAWorkingMember(t *testing.T) {
 	fakeOwnerPi(t, false, false)
 	slow := pitest.NewGate(t)
 	f, s, dir, _ := offeredTeam(t, pitest.Rule{Match: "slow one", Reply: "done", Until: slow.File})
-	if _, err := f.SayWith("builder", "slow one", "", nil, false); err != nil {
+	if _, err := f.SayWithMarks("builder", "slow one", "", nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the builder at work", func() bool { return memberOf(f, "builder").Status == "working" })

@@ -61,7 +61,7 @@ func gatedTasks(t *testing.T, n int) map[string]pitest.Gate {
 func newTasks(t *testing.T, f *Factory, n int) {
 	t.Helper()
 	for range n {
-		if _, err := f.CreateTask("lead", "Make it", "Make it.", ""); err != nil {
+		if _, err := f.CreateTaskIn("lead", "Make it", "Make it.", "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -301,7 +301,7 @@ func TestADrainingSeatGivesNothingNew(t *testing.T) {
 	if m := f.freeCopy(it, r); m != nil {
 		t.Fatalf("a stage went to %s", m.Copy)
 	}
-	if m := f.routeCopy(r, ""); m != nil && m.Copy != "builder-1" {
+	if m := f.routeCopySkip(r, "", ""); m != nil && m.Copy != "builder-1" {
 		t.Fatalf("a message went to %s", m.Copy)
 	}
 	delete(f.busy, "builder-1")

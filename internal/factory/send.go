@@ -46,9 +46,8 @@ type sender struct {
 	ctx          context.Context // ends when the team closes
 }
 
-var sendEvery = 5 * time.Minute // how often what waits is tried again
-
 const (
+	sendEvery  = 5 * time.Minute // how often what waits is tried again
 	pushLimit  = 10 * time.Minute
 	fetchLimit = 2 * time.Minute
 )

@@ -22,7 +22,7 @@ func TestOnlyTheLeadOfRigRollIsOfferedTeamNew(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(f.Close)
-		f.SayWith("lead", "hello", "", nil, false)
+		f.SayWithMarks("lead", "hello", "", nil, nil, false)
 		var args string
 		waitFor(t, "the Lead started", func() bool {
 			b, err := os.ReadFile(filepath.Join(dir, ".rig-roll", "sessions", "fake_test-lead.args.json"))

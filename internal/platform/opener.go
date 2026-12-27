@@ -8,13 +8,8 @@ import (
 	"runtime"
 )
 
-// lookPath finds a program on PATH; tests replace it to fake an empty PATH.
-var lookPath = exec.LookPath
-
-var errNotFound = errors.New("not found")
-
 func have(name string) bool {
-	_, err := lookPath(name)
+	_, err := exec.LookPath(name)
 	return err == nil
 }
 

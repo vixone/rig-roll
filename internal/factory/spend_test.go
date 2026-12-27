@@ -22,7 +22,7 @@ func TestSpendLimitPausesAndAsks(t *testing.T) {
 	limit := 1.0
 	f.PatchConfig(ConfigPatch{SpendLimit: &limit})
 	f.AddSpend(1.5)
-	if _, err := f.MessageMember("analyst", "builder", "hello", ""); err == nil || !strings.Contains(err.Error(), "spend limit") {
+	if _, err := f.MessageMember("analyst", "builder", "hello", "", false); err == nil || !strings.Contains(err.Error(), "spend limit") {
 		t.Fatalf("team message past the limit: %v", err)
 	}
 	f.Say("lead", "Add a file", "")

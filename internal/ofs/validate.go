@@ -38,7 +38,7 @@ func (l *loader) loadCore() {
 		if role == "foreman" {
 			foremen = append(foremen, name)
 		}
-		w := &Worker{Name: name, Role: role, Prompt: doc.body, Front: doc.raw}
+		w := &Worker{Role: role, Prompt: doc.body, Front: doc.raw}
 		w.Lowest, w.Highest = l.scale(file, name, role, doc.raw)
 		f.Workers[name] = w
 	}

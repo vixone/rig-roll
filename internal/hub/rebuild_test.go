@@ -28,7 +28,7 @@ func TestOnlyTheFactoryOnRigRollsCheckoutCanRebuild(t *testing.T) {
 	if b := h.Busy(); len(b) != 0 {
 		t.Fatalf("busy at start: %v", b)
 	}
-	h.Factory("other").SayWith("builder", "slow", "", nil, false)
+	h.Factory("other").SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitFor(t, "busy", func() bool {
 		b := h.Busy()
 		return len(b) == 1 && strings.HasPrefix(b[0], "Other: Builder is working")

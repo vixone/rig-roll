@@ -71,7 +71,6 @@ func Main(m *testing.M) {
 	if !split {
 		// A test that starts this program again (the store's does) gets a
 		// copy that runs at once, under the place taken here.
-		os.Setenv(shardEnv, "solo")
 		code = runSolo(m)
 	}
 	os.RemoveAll(dir)

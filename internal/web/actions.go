@@ -75,9 +75,8 @@ type action struct {
 	Why string
 	// Undo says how to undo it, for the activity line.
 	Undo string
-	// Member: any member may use the tool (not only the Lead). Read: it
-	// only reads, so it needs no reason and leaves no line.
-	Member, Read bool
+	// Read: the tool only reads, so it needs no reason and leaves no line.
+	Read bool
 	// self, when set, refuses the Lead naming itself as the member to act
 	// on: "You are the Lead: you cannot <self>."
 	self string
@@ -209,37 +208,33 @@ func (c *actCtx) notWhileWorking() error {
 	return fmt.Errorf("%s is working%s now, and stopping it would cut that work short. Send it again with anyway true only if you mean it, and tell the owner why.", cp, on)
 }
 
-func done(s string) func(*actCtx) (string, error) {
-	return func(*actCtx) (string, error) { return s, nil }
-}
-
 var actions []*action
 
 func init() {
 	actions = []*action{
 		// --- tools every member has ---
-		{Name: "member.message", Tool: "message_member", Route: "POST /api/f/{id}/say", Member: true, Say: "send a member a message"},
-		{Name: "member.ask", Tool: "ask_owner", Member: true, Say: "ask the owner on a card"},
-		{Name: "member.note_add", Tool: "note_add", Member: true, Say: "keep a note"},
-		{Name: "member.note_list", Tool: "note_list", Member: true, Say: "list your notes"},
-		{Name: "member.note_search", Tool: "note_search", Member: true, Read: true, Say: "find notes of yours by their words"},
-		{Name: "member.note_remove", Tool: "note_remove", Member: true, Say: "remove one of your notes"},
-		{Name: "member.send_file", Tool: "send_file", Member: true, Say: "show the owner a file"},
-		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
-		{Name: "member.tools", Tool: "tools", Member: true, Say: "tell rig-roll which tools a Pi has"},
-		{Name: "member.hold", Tool: "hold", Member: true, Read: true, Say: "ask whether a restart holds the next step"},
-		{Name: "member.limit_seen", Tool: "limit_seen", Member: true, Say: "tell rig-roll how much of its model's usage limit is used"},
+		{Name: "member.message", Tool: "message_member", Route: "POST /api/f/{id}/say", Say: "send a member a message"},
+		{Name: "member.ask", Tool: "ask_owner", Say: "ask the owner on a card"},
+		{Name: "member.note_add", Tool: "note_add", Say: "keep a note"},
+		{Name: "member.note_list", Tool: "note_list", Say: "list your notes"},
+		{Name: "member.note_search", Tool: "note_search", Read: true, Say: "find notes of yours by their words"},
+		{Name: "member.note_remove", Tool: "note_remove", Say: "remove one of your notes"},
+		{Name: "member.send_file", Tool: "send_file", Say: "show the owner a file"},
+		{Name: "member.item_update", Tool: "item_update", Say: "change an item's summary"},
+		{Name: "member.tools", Tool: "tools", Say: "tell rig-roll which tools a Pi has"},
+		{Name: "member.hold", Tool: "hold", Read: true, Say: "ask whether a restart holds the next step"},
+		{Name: "member.limit_seen", Tool: "limit_seen", Say: "tell rig-roll how much of its model's usage limit is used"},
 		// The decisions log: every member searches it, the Lead adds.
-		{Name: "log.search", Tool: "log_search", Member: true, Read: true, Say: "search the team's decisions log"},
+		{Name: "log.search", Tool: "log_search", Read: true, Say: "search the team's decisions log"},
 		{Name: "log.add", Tool: "log_add", Say: "add a decision or a finding to the team's decisions log"},
 
 		// --- extra tools, only for roles whose spec asks (x-rig-roll extras) ---
-		{Name: "member.testhub", Tool: "testhub", Member: true, Say: "start or stop a test copy of rig-roll"},
-		{Name: "member.browser", Tool: "browser", Member: true, Say: "click through the test copy's page"},
-		{Name: "member.git_view", Tool: "git_view", Member: true, Say: "read git's log, diff and status"},
-		{Name: "member.run_checks", Tool: "run_checks", Member: true, Say: "run go vet and go test"},
-		{Name: "member.junk_list", Tool: "junk_list", Member: true, Say: "keep a clean-up's list of junk code"},
-		{Name: "member.design", Tool: "design", Member: true, Say: "make mock pages with impeccable and show them to the owner in a new browser tab"},
+		{Name: "member.testhub", Tool: "testhub", Say: "start or stop a test copy of rig-roll"},
+		{Name: "member.browser", Tool: "browser", Say: "click through the test copy's page"},
+		{Name: "member.git_view", Tool: "git_view", Say: "read git's log, diff and status"},
+		{Name: "member.run_checks", Tool: "run_checks", Say: "run go vet and go test"},
+		{Name: "member.junk_list", Tool: "junk_list", Say: "keep a clean-up's list of junk code"},
+		{Name: "member.design", Tool: "design", Say: "make mock pages with impeccable and show them to the owner in a new browser tab"},
 
 		// --- the Lead's older tools, kept as they are ---
 		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},
@@ -1455,7 +1450,7 @@ func (s *Server) teamRead(f *factory.Factory, crew bool, what, member string, li
 	if want("actions") {
 		var rows []map[string]string
 		for _, a := range actions {
-			if a.run == nil || a.Member || a.refused(f) != nil {
+			if a.run == nil || a.refused(f) != nil {
 				continue
 			}
 			how, does := "do now", a.Say

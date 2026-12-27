@@ -22,7 +22,7 @@ func TestMemberMessageIsDeliveredAndRecorded(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	if _, err := f.MessageMember("analyst", "builder", "Use the existing helper.", "T-1"); err != nil {
+	if _, err := f.MessageMember("analyst", "builder", "Use the existing helper.", "T-1", false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "delivery", func() bool {
@@ -38,7 +38,7 @@ func TestMemberMessageIsDeliveredAndRecorded(t *testing.T) {
 	if !found {
 		t.Fatal("the message is not recorded in the conversation")
 	}
-	if _, err := f.MessageMember("analyst", "nobody", "hi", "T-1"); err == nil || !strings.Contains(err.Error(), "builder") {
+	if _, err := f.MessageMember("analyst", "nobody", "hi", "T-1", false); err == nil || !strings.Contains(err.Error(), "builder") {
 		t.Fatalf("an unknown member should be refused with the list of members: %v", err)
 	}
 }
@@ -49,24 +49,24 @@ func TestTalkPausesAfterTheLimit(t *testing.T) {
 	f := open(t, dir)
 	conversation(t, f)
 	for i := 0; i < talkLimit; i++ {
-		if _, err := f.MessageMember("analyst", "builder", "ping", "T-1"); err != nil {
+		if _, err := f.MessageMember("analyst", "builder", "ping", "T-1", false); err != nil {
 			t.Fatalf("message %d: %v", i+1, err)
 		}
 	}
-	if _, err := f.MessageMember("analyst", "builder", "one too many", "T-1"); err == nil {
+	if _, err := f.MessageMember("analyst", "builder", "one too many", "T-1", false); err == nil {
 		t.Fatal("message 21 was delivered")
 	}
 	d := pending(item(t, f, "T-1"))
 	if d == nil || d.Kind != "talk" {
 		t.Fatalf("no talk card: %+v", d)
 	}
-	if _, err := f.MessageMember("analyst", "builder", "still?", "T-1"); err == nil {
+	if _, err := f.MessageMember("analyst", "builder", "still?", "T-1", false); err == nil {
 		t.Fatal("delivered while the card waits")
 	}
 	if err := f.Answer(d.ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.MessageMember("analyst", "builder", "again", "T-1"); err != nil {
+	if _, err := f.MessageMember("analyst", "builder", "again", "T-1", false); err != nil {
 		t.Fatalf("after Yes: %v", err)
 	}
 }
@@ -184,7 +184,7 @@ func TestFilesOutsideTheProjectAreRefused(t *testing.T) {
 	if _, err := f.SendFile("builder", "README.md", "the readme", "", 0); err != nil {
 		t.Fatalf("a project file was refused: %v", err)
 	}
-	if _, err := f.SayWith("builder", "Look", "", []string{outside}, false); err == nil {
+	if _, err := f.SayWithMarks("builder", "Look", "", []string{outside}, nil, false); err == nil {
 		t.Fatal("an attachment outside the project was sent")
 	}
 	up, err := f.Upload("../../shot one.png", []byte("png"))
@@ -205,7 +205,7 @@ func TestAttachedPicturesGoAsImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The member's Pi is not running yet: the attachment starts it first.
-	if _, err := f.SayWith("analyst", "What is this?", "", []string{up}, false); err != nil {
+	if _, err := f.SayWithMarks("analyst", "What is this?", "", []string{up}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "prompt with an image", func() bool {
@@ -249,7 +249,7 @@ func TestNewConversationPicturesGoToTheLead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := f.SayWith("lead", "", "", []string{up}, true)
+	id, err := f.SayWithMarks("lead", "", "", []string{up}, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,14 +294,14 @@ func TestLeadMessageWithoutAboutOrNewMakesNoItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.Close)
-	id, err := f.SayWith(f.Lead(), "hello", "", nil, false)
+	id, err := f.SayWithMarks(f.Lead(), "hello", "", nil, nil, false)
 	if err != nil || id != "" {
 		t.Fatalf("id %q err %v", id, err)
 	}
 	if len(f.Items()) != 0 {
 		t.Fatalf("a chat message made an item: %v", f.Items())
 	}
-	id, err = f.SayWith(f.Lead(), "do it", "", nil, true)
+	id, err = f.SayWithMarks(f.Lead(), "do it", "", nil, nil, true)
 	if err != nil || id == "" {
 		t.Fatalf("new conversation: %q %v", id, err)
 	}
@@ -311,13 +311,13 @@ func TestOnlyTheLeadCreatesTasks(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t)
 	f := open(t, dir)
-	if _, err := f.CreateTask("builder", "", "Do it", ""); err == nil || err.Error() != "Only the Lead can create tasks." {
+	if _, err := f.CreateTaskIn("builder", "", "Do it", "", ""); err == nil || err.Error() != "Only the Lead can create tasks." {
 		t.Fatalf("builder: %v", err)
 	}
-	if _, err := f.CreateTask("lead", "", "  ", ""); err == nil || err.Error() != "Say what the task is." {
+	if _, err := f.CreateTaskIn("lead", "", "  ", "", ""); err == nil || err.Error() != "Say what the task is." {
 		t.Fatalf("empty: %v", err)
 	}
-	out, err := f.CreateTask("lead", "", "Fix the footer", "T-1")
+	out, err := f.CreateTaskIn("lead", "", "Fix the footer", "T-1", "")
 	if err != nil || !strings.HasPrefix(out, "Created T-1.") {
 		t.Fatalf("%q %v", out, err)
 	}

@@ -614,14 +614,11 @@ func serve(args []string) error {
 	return err
 }
 
-// listen opens the server's port on 127.0.0.1. Port 0 takes a free one
-// (the test hub does); addr is the address it really got.
-func listen(port int) (net.Listener, string, error) { return listenAt("", port) }
-
 // listenAt opens bind (host:port, from --listen), or the port on 127.0.0.1
 // when bind is "". addr is where the server is called on this machine:
 // for every address (0.0.0.0, ::, or none) that is 127.0.0.1, so the
-// members' tools and the command line call back inside.
+// members' tools and the command line call back inside. Port 0 takes a free
+// one (the test hub does).
 func listenAt(bind string, port int) (net.Listener, string, error) {
 	if bind == "" {
 		ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))

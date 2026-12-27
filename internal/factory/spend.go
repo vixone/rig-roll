@@ -34,19 +34,3 @@ func (f *Factory) spendCardOpen() bool {
 	}
 	return false
 }
-
-// SpendToday is what the factory spent today.
-func (f *Factory) SpendToday() float64 {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.st.Spend[today()]
-}
-
-// AddSpend counts spend for today, as if Pi had reported it (tests).
-func (f *Factory) AddSpend(v float64) {
-	f.mu.Lock()
-	f.st.Spend[today()] += v
-	f.saveState()
-	f.wakeScale()
-	f.mu.Unlock()
-}

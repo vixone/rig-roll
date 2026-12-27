@@ -43,7 +43,7 @@ func endingTurn(t *testing.T, press string, rules ...pitest.Rule) (f *Factory, l
 	release = sync.OnceFunc(func() { close(let) })
 	t.Cleanup(release)
 	send := func(words string) {
-		if _, err := f.SayWith("builder", words, "", nil, false); err != nil {
+		if _, err := f.SayWithMarks("builder", words, "", nil, nil, false); err != nil {
 			t.Fatal(err)
 		}
 	}

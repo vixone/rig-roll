@@ -244,7 +244,6 @@ func TestTheHoldNamesTheNarrowSeat(t *testing.T) {
 // Two Reviewers review two tasks side by side: each copy in its own task's
 // worktree and in the Reviewer's own session for that task (T-71, (c)).
 func TestTwoReviewersWorkSideBySideApart(t *testing.T) {
-	scalePass = scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
 	review := pitest.NewGate(t)
 	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})

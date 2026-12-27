@@ -3525,10 +3525,26 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
 The owner talks to a team's Lead from his phone. There is one bot and one
 paired phone for the whole rig-roll. Telegram is the only service; it sits
 behind `chat.Service` (`internal/chat`: check a token, receive after a
-place, send plain text with buttons, send and download a file, rewrite a
+place, send formatted text with buttons, send and download a file, rewrite a
 sent message, end a press, the longest message and file), and the teams are behind
 `chat.Teams`. A second service is a second `Service`; `factory` and `hub`
 know neither.
+
+- **Formatting (T-387).** Text crosses `chat.Service` as `chat.Text`: the
+  words, plain, and marks that name places in them (bold, code, a block of
+  code, details). Only `internal/chat/telegram` turns marks into Telegram's
+  `entities`, counted in UTF-16 units; details are an
+  `expandable_blockquote`. `parse_mode` is never sent, so no agent's words are
+  read as markup and a stray sign refuses nothing. Telegram allows no code in
+  a quote and no bold on code, so such code stays plain in a card's details
+  and bold is cut around it. It shows the first 100 formatted places of a
+  message.
+- **Markdown.** In the Lead's answers, reports, results and a card's fields
+  rig-roll reads fenced code blocks, `#` headings, backticks and `**bold**`
+  and takes their signs out. `__bold__` needs two words, and stars by a
+  letter, digit or `/` (`2**10`, `src/**/*.go`) stay, as does every unpaired
+  sign. Lists, links, italics and anything that looks like HTML arrive as
+  written. File captions, `/status` and `/stats` are not formatted.
 
 - **Setting up.** The *Phone* button on All factories opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
@@ -3556,8 +3572,9 @@ know neither.
   paired phone reaches a Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the
   Lead makes it: no item of its own, marked "From your phone" on the page.
-  The Lead's final reply of that turn goes back as plain text, cut into
-  messages of at most 4096 UTF-16 units. Nothing else of the turn does. The
+  The Lead's final reply of that turn goes back formatted, cut into messages
+  of at most 4096 UTF-16 units, each with its own formatting. Nothing else of
+  the turn does. The
   phone is also told when the Lead is busy, was stopped or gave no answer,
   and when something it sent is not taken.
   Words that reply to a message of the bot's go with the start of that message,
@@ -3705,12 +3722,18 @@ A card auto mode answers or the Lead holds is not sent; it goes once the
 Lead passes it on, with his reason. A team's server sends its own teams'
 cards through its own bot.
 
-- **The message** names the team and the task and holds the kind, the
-  question and the facts; a merge card also says how its check went and how
-  its criteria stand, and is sent once a running check has ended. A long
-  card goes in several messages, with *Yes* and *No* under the last.
-  Telegram can read it.
-- **Answering.** *Yes*, *No* and a reply to any of the card's messages (the
+- **The message (T-387)** is always one, with *Yes* and *No* under it. In
+  order: the team and the kind in bold; the task's number and title; the
+  question in bold; *Why:*, *Yes:* and *No:*, each only when the card has it
+  (`chat.Card`); for a card that takes the owner's own words, a line that
+  says so; then the facts in a quote that stays collapsed until tapped. What
+  shows without a tap is at most 500 UTF-16 units. A question, *Why*, *Yes* or
+  *No* too long for that is cut with "…" and stands in full first in the
+  quote. Facts that do not fit in the message are cut, and its last line says
+  that the rest is on the card in rig-roll on his computer. A merge card also
+  says how its check went and how its criteria stand, and is sent once a
+  running check has ended. Telegram can read it.
+- **Answering.** *Yes*, *No* and a reply to the card's message (the
   owner's own words) are the page's answers (`AnswerWith`). A reply to an
   open card does not go to the Lead. *Yes* on a merge whose check failed rewrites
   the message to *Merge anyway?* with *Merge anyway* and *Cancel*. A refused
@@ -3718,18 +3741,20 @@ cards through its own bot.
   tasks takes only Yes or No) is sent back in the same words and the card
   stays open.
 - **Settled.** A card answered anywhere, or closed because its task stopped
-  or moved, or its team was removed, has its message rewritten to say so,
-  without buttons. A late or second press changes nothing and says what
+  or moved, or its team was removed, has its message rewritten to its head,
+  task, question and what became of it, without details or buttons. A late or second press changes nothing and says what
   became of the card. A late reply in words changes nothing on the card
   either, but goes to the team's Lead as a message, quoting the card's number,
   its question and what became of it, and the phone says so (a picture does
   not go, as above). A team that cannot be opened keeps its cards.
-- **Restarts.** `chat.json` keeps each card's pieces and message numbers,
+- **Restarts.** `chat.json` keeps each card's message and its number,
   saved before the first is sent and after each, and a press before it is
   given to its card. So no card is lost, none sent twice and no answer
   carried out twice, with one exception: a crash or a lost answer between
   Telegram taking a message and rig-roll saving that can send that message
-  once more. Telegram gives no way to ask whether it arrived.
+  once more. Telegram gives no way to ask whether it arrived. A card saved
+  before T-387 has no formatting and may be in several messages: it is sent,
+  rewritten and answered as it was saved.
 - **The switch** in the Phone window (`PUT /api/chat/cards`) is on by
   default. Off, no new card is sent; a card already on the phone can still
   be answered and is still rewritten. Turned on again, or with a phone newly

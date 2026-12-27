@@ -38,11 +38,12 @@ type Service interface {
 	// the service still holds) and returns them in order. It confirms to
 	// the service all up to after.
 	Receive(ctx context.Context, token string, after int64) ([]Message, error)
-	// Send sends one plain text message of at most Longest, with buttons
-	// under it if any, and gives its number in the chat.
-	Send(ctx context.Context, token string, chat int64, text string, buttons []Button) (int64, error)
+	// Send sends one message of at most Longest, formatted as its marks say
+	// (text.go), with buttons under it if any, and gives its number in the
+	// chat. Its words are never read as markup.
+	Send(ctx context.Context, token string, chat int64, text Text, buttons []Button) (int64, error)
 	// Edit rewrites a sent message; without buttons it loses those it had.
-	Edit(ctx context.Context, token string, chat, id int64, text string, buttons []Button) error
+	Edit(ctx context.Context, token string, chat, id int64, text Text, buttons []Button) error
 	// Ack ends a press, with a short note shown on the phone if any.
 	Ack(ctx context.Context, token, press, text string) error
 	// Longest is the most one message holds, in UTF-16 units.
@@ -920,7 +921,7 @@ func (b *Bridge) collect() {
 			err := b.once(r.Ref, func() {
 				bot, _, _ := strings.Cut(b.st.Token, ":")
 				if p := b.st.Phone; p != nil && strings.HasPrefix(r.Ref, fmt.Sprintf("%s:%d:", bot, p.Chat)) {
-					b.put(keyOf(t), answer(label(teams, t), r, len(teams) > 1))
+					b.putText(keyOf(t), answer(label(teams, t), r, len(teams) > 1))
 					b.st.Talk = talk{keyOf(t), b.opt.Now()}
 				}
 			})
@@ -934,8 +935,8 @@ func (b *Bridge) collect() {
 }
 
 // answer is what the phone is sent for a reply.
-func answer(team string, r Reply, named bool) string {
-	text := strings.TrimSpace(r.Text)
+func answer(team string, r Reply, named bool) Text {
+	text := r.Text
 	switch {
 	case r.Stopped:
 		text = "The Lead was stopped before it answered."
@@ -943,9 +944,9 @@ func answer(team string, r Reply, named bool) string {
 		text = "The Lead gave no answer. See rig-roll on your computer."
 	}
 	if named {
-		text = team + ":\n" + text
+		return join(plain(team+":\n"), formatted(text))
 	}
-	return text
+	return formatted(text)
 }
 
 func (b *Bridge) deliverOut() {
@@ -1041,11 +1042,11 @@ func (b *Bridge) next(token string, chat int64) (func(context.Context) (int64, e
 				if p.Edit != 0 {
 					// Rejected: the question cannot be changed any
 					// more, so what it became goes as a new message.
-					if err := b.opt.Service.Edit(ctx, token, chat, p.Edit, p.Text, nil); !errors.Is(err, ErrRejected) {
+					if err := b.opt.Service.Edit(ctx, token, chat, p.Edit, p.formatted(), nil); !errors.Is(err, ErrRejected) {
 						return p.Edit, err
 					}
 				}
-				return b.opt.Service.Send(ctx, token, chat, p.Text, p.Buttons)
+				return b.opt.Service.Send(ctx, token, chat, p.formatted(), p.Buttons)
 			}, func(msg int64, err error) {
 				b.st.Out = b.st.Out[1:]
 				if err == nil {

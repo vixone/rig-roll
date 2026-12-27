@@ -466,7 +466,6 @@ type Factory struct {
 	// passes; a test that drives logHolds by hand sets it.
 	scaleQuiet bool
 	limits     goalLimits // goals at their limits (goallimits.go)
-	defErr     string
 	// leadWait is the answer channel of each Lead turn a run waits for;
 	// leadImgs the pictures sent with a turn; leadWake starts the Lead's
 	// queue (leadq.go). Guarded by mu.
@@ -773,13 +772,6 @@ func (f *Factory) writeState() error {
 	f.queueMoved()
 	f.st.Format = FileFormat
 	return store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st)
-}
-
-// SaveState writes state.json now.
-func (f *Factory) SaveState() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.saveState()
 }
 
 func (f *Factory) changed() {

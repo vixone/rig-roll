@@ -152,9 +152,8 @@ func (s *standin) complete(w http.ResponseWriter, r *http.Request) {
 		p.asked[member] = true
 		if len(p.asked) == p.n {
 			p.released = time.Now()
-			p.atOnce = p.n
-			if p.kind == "run" {
-				p.atOnce, p.out = 0, 0
+			if p.kind != "run" {
+				p.atOnce = p.n
 			}
 			close(p.release)
 		}

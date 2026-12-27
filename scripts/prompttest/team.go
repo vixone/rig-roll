@@ -27,7 +27,7 @@ const runTime = 30 * time.Minute
 type view struct {
 	Spend   float64
 	Waiting []struct{ Item, Decision, Kind string }
-	Items   []struct{ ID, Kind, State string }
+	Items   []struct{ Kind, State string }
 	Members []struct {
 		Name, Status, Model, Thinking string
 		Cost                          float64

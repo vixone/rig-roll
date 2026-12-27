@@ -350,7 +350,7 @@ func TestNoLeadNoAcceptance(t *testing.T) {
 	f.mu.Lock()
 	f.def.Foreman = ""
 	f.mu.Unlock()
-	f.newConversation("Do it", "Do it", "you", nil)
+	f.newConversationIn(LaneWaiting, "Do it", "Do it", "you", nil, nil)
 	it := mergeCardOf(t, f, "T-1")
 	b, _ := os.ReadFile(log)
 	if strings.Contains(string(b), "Judge each criterion") || strings.Contains(string(b), "Write a short report") || strings.Contains(cardLine(it), "Met ") {

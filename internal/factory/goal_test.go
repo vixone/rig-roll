@@ -129,7 +129,7 @@ func TestOneLeadTurnFilesTwentyPiecesAndNothingStartsBeforeYes(t *testing.T) {
 
 	f.Close()
 	f = open(t, dir)
-	d = cardShown(t, f, "T-1", "plan")
+	cardShown(t, f, "T-1", "plan")
 	if n := taskCount(f); n != 1 {
 		t.Errorf("%d tasks after a restart, before the Yes", n)
 	}
@@ -356,7 +356,7 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	dir := goalProject(t)
 	sg, split := splitGate(t)
 	bg, rules := builtPieces(t, 4)
-	log := pitest.Use(t, append([]pitest.Rule{split}, rules...)...)
+	pitest.Use(t, append([]pitest.Rule{split}, rules...)...)
 	f := open(t, dir)
 	d := planned(t, f, sg, pc(1), pc(2), pc(3), pc(4))
 	three := 3
@@ -419,7 +419,7 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	}
 	f.Close()
 	bg, rules = builtPieces(t, 4)
-	log = pitest.Use(t, rules...)
+	log := pitest.Use(t, rules...)
 	f = open(t, dir)
 	f.wakeEngine()
 	stopped()

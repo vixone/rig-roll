@@ -67,7 +67,7 @@ func (f *Factory) seatLook(r *role) *Member {
 	if f.looker == nil || f.looker.Name != r.Name {
 		f.looker = &Member{f: f, Name: r.Name, Copy: r.Name + "-look", N: 1, aside: true, look: true, session: "-", status: "idle", idle: closedChan()}
 	}
-	f.looker.role, f.looker.Kind, f.looker.Index = r, r.Kind, r.Index
+	f.looker.role, f.looker.Kind = r, r.Kind
 	return f.looker
 }
 

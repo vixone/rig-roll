@@ -31,11 +31,11 @@ func defOf(lead string, stages ...string) *ofs.Factory {
 	root := &ofs.Scope{}
 	def := &ofs.Factory{Foreman: lead, Workers: map[string]*ofs.Worker{}, Blueprint: &ofs.Blueprint{Root: root}}
 	if lead != "" {
-		def.Workers[lead] = &ofs.Worker{Name: lead, Role: "foreman"}
+		def.Workers[lead] = &ofs.Worker{Role: "foreman"}
 	}
 	for _, s := range stages {
 		p := strings.Split(s, ":")
-		def.Workers[p[1]] = &ofs.Worker{Name: p[1], Role: p[2]}
+		def.Workers[p[1]] = &ofs.Worker{Role: p[2]}
 		root.Stages = append(root.Stages, &ofs.Stage{Name: p[0], Worker: p[1]})
 	}
 	if len(root.Stages) > 0 {
