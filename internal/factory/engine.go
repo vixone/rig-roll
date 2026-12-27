@@ -528,15 +528,16 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			m.stageTask, m.stageGen = it.ID, g // stageMoved (earlystop.go)
 			m.mu.Unlock()
 		}
+		// The note is built here: the title and the definition are read under the lock.
+		note := fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s as %s.", stage.Name, it.ID, it.Title, f.named("this member"), wi.ID)
+		if try > 1 {
+			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s again as %s (try %d of %d).", stage.Name, it.ID, it.Title, f.named("this member"), wi.ID, try, tries)
+		}
 		f.mu.Unlock()
 		if m.Name != lead {
 			// Working members keep one session per conversation; only the
 			// Lead keeps one long session.
 			m.useSession(f.conversationSession(m.Name, it.ID), work, fmt.Sprintf("Session for %s: it starts from %s prompt and the stage brief.", it.ID, f.Named("this member's")))
-		}
-		note := fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s as %s.", stage.Name, it.ID, it.Title, f.Named("this member"), wi.ID)
-		if try > 1 {
-			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to %s again as %s (try %d of %d).", stage.Name, it.ID, it.Title, f.Named("this member"), wi.ID, try, tries)
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Text: note, About: wi.ID})
 		seen := f.lookAtCheckout(it.ID)

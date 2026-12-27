@@ -97,7 +97,7 @@ func TestTwoQueuedTasksBringUpASecondBuilderThatStopsWhenIdle(t *testing.T) {
 	f.Answer(pending(item(t, f, first)).ID, "yes", "")
 	// The size changes made no Lead turn of their own; the next one starts
 	// with the team line, after the turn's label.
-	if _, err := f.MessageMember(copiesOf(f, "builder"), "lead", "Anything else?", ""); err != nil {
+	if _, err := f.MessageMember(copiesOf(f, "builder"), "lead", "Anything else?", "", false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "a Lead prompt with the team line", func() bool {

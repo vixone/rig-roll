@@ -296,7 +296,6 @@ func TestNoIdleFreshStartWhileTheDailyLimitHolds(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
 	f := open(t, dir)
 	setHandover(t, f, 1500)
-	hookIdleNote(t, func(m *Member) {})
 	f.mu.Lock()
 	one := 1.0
 	f.st.Config.SpendLimit = &one

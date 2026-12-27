@@ -180,7 +180,10 @@ func TestWorkingOnFindsABusyCopy(t *testing.T) {
 	if c, task := f.WorkingOn("builder"); c != "Builder" || task != "T-4" {
 		t.Fatalf("%q %q", c, task)
 	}
-	if st := f.StageFor("builder"); st == "" {
+	f.mu.Lock()
+	st := f.stageFor("builder")
+	f.mu.Unlock()
+	if st == "" {
 		t.Fatal("no stage for builder")
 	}
 }

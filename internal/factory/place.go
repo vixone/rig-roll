@@ -355,16 +355,6 @@ func (f *Factory) places() []TaskPlace {
 	return append(append(run, wait...), line...)
 }
 
-// placeOf is one task's place, as places says it. The caller holds f.mu.
-func (f *Factory) placeOf(id string) (TaskPlace, bool) {
-	for _, p := range f.places() {
-		if p.ID == id {
-			return p, true
-		}
-	}
-	return TaskPlace{}, false
-}
-
 // Places is every open task's place, for the API and tests.
 func (f *Factory) Places() []TaskPlace {
 	f.mu.Lock()

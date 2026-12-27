@@ -93,7 +93,6 @@ func TestWhatSSHSaidNamesThePartThatFailed(t *testing.T) {
 // the start and hands each connection to an "sshd -i", so no other program
 // can take the port first.
 type sshd struct {
-	t      *testing.T
 	dir    string
 	port   int
 	client Client
@@ -121,7 +120,7 @@ func startSSHD(t *testing.T) *sshd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &sshd{t: t, dir: t.TempDir(), port: ln.Addr().(*net.TCPAddr).Port}
+	s := &sshd{dir: t.TempDir(), port: ln.Addr().(*net.TCPAddr).Port}
 	t.Cleanup(func() { ln.Close() })
 	run(t, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", s.file("host"))
 	run(t, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", s.file("key"))
@@ -232,7 +231,7 @@ func TestARealSSHServer(t *testing.T) {
 	// ssh that ends by itself is noticed.
 	syscall.Kill(tun.cmd.Process.Pid, syscall.SIGKILL)
 	select {
-	case <-tun.Done():
+	case <-tun.done:
 	case <-time.After(10 * time.Second):
 		t.Error("the end of ssh is not noticed")
 	}

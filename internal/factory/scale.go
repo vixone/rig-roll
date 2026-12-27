@@ -71,9 +71,8 @@ type scaleOutput struct {
 
 // scaleStart is a new copy of a role.
 type scaleStart struct {
-	Role, Copy string
-	N          int
-	Reason     string
+	Role   string
+	Reason string
 }
 
 // scaleStop is a copy to stop.
@@ -261,7 +260,7 @@ func scale(in scaleInput) scaleOutput {
 				continue
 			}
 		}
-		out.starts = append(out.starts, scaleStart{Role: r.Name, Copy: fmt.Sprintf("%s-%d", r.Name, num), N: num, Reason: reason})
+		out.starts = append(out.starts, scaleStart{Role: r.Name, Reason: reason})
 		total++
 	}
 

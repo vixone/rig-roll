@@ -169,34 +169,6 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	return nil
 }
 
-// LiveModel asks the member's running Pi which model it is on.
-func (f *Factory) LiveModel(name string) (string, error) {
-	m := f.Member(name)
-	if m == nil {
-		return "", fmt.Errorf("There is no member %q.", name)
-	}
-	if err := m.ensure(); err != nil {
-		return "", err
-	}
-	p := m.running()
-	if p == nil {
-		return "", errEnded
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	resp, err := p.Call(ctx, map[string]any{"type": "get_state"})
-	if err != nil {
-		return "", err
-	}
-	var st struct {
-		Model struct{ ID, Provider string }
-	}
-	if err := json.Unmarshal(resp.Data, &st); err != nil {
-		return "", err
-	}
-	return st.Model.Provider + "/" + st.Model.ID, nil
-}
-
 // ConfigPatch changes the factory's own settings.
 type ConfigPatch struct {
 	Name       *string  `json:"name"`
@@ -499,19 +471,6 @@ func (f *Factory) MemberNames() []string {
 		out = append(out, r.Name)
 	}
 	return out
-}
-
-// AnyRunning returns a running member's Pi command channel, for questions
-// that any Pi can answer, such as the list of models.
-func (f *Factory) AnyRunning() *Member {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, m := range f.members {
-		if m.running() != nil {
-			return m
-		}
-	}
-	return nil
 }
 
 // FreshStart has a member write a handover note and continue in a new session.

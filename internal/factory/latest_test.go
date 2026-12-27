@@ -101,10 +101,10 @@ func TestNewestLine(t *testing.T) {
 func TestSeatStartOrder(t *testing.T) {
 	list := func() []ModelRef { return append(piLists["anthropic"], ModelRef{"openai", "gpt-5"}) }
 	def := &ofs.Factory{Foreman: "lead", Workers: map[string]*ofs.Worker{
-		"lead":    {Name: "lead"},
-		"builder": {Name: "builder", Front: map[string]any{"x-rig-roll": map[string]any{"tier": "strong"}}},
-		"own":     {Name: "own", Front: map[string]any{"model": "openai/gpt-5"}},
-		"gone":    {Name: "gone", Front: map[string]any{"model": "openai/not-offered"}},
+		"lead":    {},
+		"builder": {Front: map[string]any{"x-rig-roll": map[string]any{"tier": "strong"}}},
+		"own":     {Front: map[string]any{"model": "openai/gpt-5"}},
+		"gone":    {Front: map[string]any{"model": "openai/not-offered"}},
 	}}
 	old := map[string]string{"strong": "anthropic/claude-opus-4-8"}
 	for name, c := range map[string]struct {

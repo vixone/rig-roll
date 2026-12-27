@@ -209,12 +209,6 @@ func (s *Saved) look(project string) (p plan, err error) {
 
 func restoredName(branch string) string { return "refs/heads/rig-roll/restored/" + branch }
 
-// Check refuses, writing nothing, what Restore would refuse.
-func (s *Saved) Check(project string) error {
-	_, err := s.look(project)
-	return err
-}
-
 // Restore puts the team into project, a full path; home is rig-roll's own
 // folder, for the added skills. With held the team waits for a release. On
 // an error it has taken back what it made.

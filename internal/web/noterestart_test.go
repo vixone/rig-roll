@@ -20,7 +20,7 @@ func TestOnlyAChangedRuleRestartsAPi(t *testing.T) {
 		t.Helper()
 		turns++
 		text := fmt.Sprintf("Turn number %d.", turns)
-		if _, err := e.f().SayWith(member, text, "", nil, false); err != nil {
+		if _, err := e.f().SayWithMarks(member, text, "", nil, nil, false); err != nil {
 			t.Fatal(err)
 		}
 		wait(t, member+" to answer "+text, func() bool {

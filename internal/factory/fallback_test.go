@@ -44,12 +44,12 @@ func atUse(t *testing.T, use float64, reset time.Time) LimitHeaders {
 	return h
 }
 
-func setClock(t *testing.T, at time.Time) *time.Time {
-	now := at
-	old := limitClock
-	limitClock = func() time.Time { return now }
-	t.Cleanup(func() { limitClock = old })
-	return &now
+// setClock stops the limits' clock at a time for this test. The team's loops
+// read the clock, so limitClock itself is never swapped.
+func setClock(t *testing.T, at time.Time) time.Time {
+	clockAt.Store(&at)
+	t.Cleanup(func() { clockAt.Store(nil) })
+	return at
 }
 
 func fallbackTeam(t *testing.T, rules ...pitest.Rule) (*Factory, string) {
@@ -132,7 +132,7 @@ func TestAMemberAtThePercentTakesItsNextTurnOnTheFallback(t *testing.T) {
 	if got := modelsSent(t, log, "analyst"); strings.Join(got, " ") != "prompt "+opus+" prompt" {
 		t.Fatalf("at 95%%: %v", got)
 	}
-	want := "Analyst now runs on Opus 5.5: Fable 5.2 is at 95% of its limit, back at " + clockWords(reset, *now) + "."
+	want := "Analyst now runs on Opus 5.5: Fable 5.2 is at 95% of its limit, back at " + clockWords(reset, now) + "."
 	if !hasEvent(f, want) {
 		t.Fatalf("no line %q in %v", want, notes(f))
 	}
@@ -145,7 +145,7 @@ func TestAMemberAtThePercentTakesItsNextTurnOnTheFallback(t *testing.T) {
 		t.Fatalf("third: %v", got)
 	}
 	// The limit resets: back on Fable at the next turn.
-	*now = reset.Add(time.Minute)
+	setClock(t, reset.Add(time.Minute))
 	f.Member("analyst").ask("Fourth job")
 	if got := modelsSent(t, log, "analyst"); strings.Join(got[4:], " ") != fable+" prompt" {
 		t.Fatalf("after the reset: %v", got)
@@ -237,12 +237,12 @@ func TestATurnThatFailsOnTheLimitRunsAgainOnTheFallback(t *testing.T) {
 	if got != "prompt "+opus+" prompt" {
 		t.Fatalf("builder models %v", got)
 	}
-	want := "Builder now runs on Opus 5.5: Fable 5.2 hit its usage limit, tried again at " + clockWords(now.Add(limitRetryWait), *now) + "."
+	want := "Builder now runs on Opus 5.5: Fable 5.2 hit its usage limit, tried again at " + clockWords(now.Add(limitRetryWait), now) + "."
 	if !hasEvent(f, want) {
 		t.Fatalf("no line %q", want)
 	}
 	// After the wait, Fable is tried again.
-	*now = now.Add(limitRetryWait + time.Minute)
+	setClock(t, now.Add(limitRetryWait+time.Minute))
 	b := f.Member("builder")
 	b.ask("Later job")
 	if got := modelsSent(t, log, "builder"); got[len(got)-2] == opus || b.modelName() != fable {
@@ -276,7 +276,7 @@ func TestTheFallbackSettingSurvivesARestart(t *testing.T) {
 	f.LimitSeen(atUse(t, 0.5, time.Now().Add(time.Hour)))
 	f.Close()
 	g := open(t, dir)
-	fb := g.Fallbacks()
+	fb := g.Summary().Fallbacks
 	if len(fb) != 1 || fb[0].Model != fable || fb[0].Fallback != opus || fb[0].Percent != 90 || !fb[0].On || fb[0].Used != 50 {
 		t.Fatalf("after restart: %+v", fb)
 	}
@@ -290,13 +290,13 @@ func TestTheSpecsRuleIsUsed(t *testing.T) {
 	os.WriteFile(yaml, append(b, "x-rig-roll:\n  modelFallbacks:\n    - model: "+fable+"\n      fallback: "+opus+"\n      percent: 95\n"...), 0o644)
 	pitest.Use(t)
 	f := open(t, dir)
-	fb := f.Fallbacks()
+	fb := f.Summary().Fallbacks
 	if len(fb) != 1 || !fb[0].FromSpec || fb[0].Percent != 95 || fb[0].Fallback != opus {
 		t.Fatalf("spec rule %+v", fb)
 	}
 	p := 80
 	f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Percent: &p}})
-	if fb := f.Fallbacks(); len(fb) != 1 || fb[0].FromSpec || fb[0].Percent != 80 || fb[0].Fallback != opus {
+	if fb := f.Summary().Fallbacks; len(fb) != 1 || fb[0].FromSpec || fb[0].Percent != 80 || fb[0].Fallback != opus {
 		t.Fatalf("owner's rule %+v", fb)
 	}
 }

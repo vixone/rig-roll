@@ -49,8 +49,8 @@ func TestAReviewThatSendsAClashedTaskBackEndsItsHold(t *testing.T) {
 			return false
 		}
 		x := f.items["T-2"]
-		p, _ := f.placeOf("T-2")
-		line, held, place = x.Summary, f.heldOf(x), p.Short+" "+p.Text
+		s := f.summaryOf(x)
+		line, held, place = x.Summary, f.heldOf(x), s.Place+" "+s.PlaceText
 		return true
 	})
 	if strings.Contains(line, "T-1") || strings.Contains(place, "T-1") || held != nil {

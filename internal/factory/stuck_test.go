@@ -296,14 +296,14 @@ func TestACopyCannotMessageItself(t *testing.T) {
 	m.mu.Lock()
 	m.current = "T-1"
 	m.mu.Unlock()
-	if _, err := f.MessageMember(me, "builder", "Hello, me", "T-1"); err == nil || err.Error() != "That is you." {
+	if _, err := f.MessageMember(me, "builder", "Hello, me", "T-1", false); err == nil || err.Error() != "That is you." {
 		t.Fatalf("to itself: %v", err)
 	}
 	// About no task, the other copy takes it.
 	f.Member(me).mu.Lock()
 	f.Member(me).current = ""
 	f.Member(me).mu.Unlock()
-	got, err := f.MessageMember(me, "builder", "Hello, other", "")
+	got, err := f.MessageMember(me, "builder", "Hello, other", "", false)
 	if err != nil || got != "Delivered to Builder." {
 		t.Fatalf("to the other copy: %q %v", got, err)
 	}

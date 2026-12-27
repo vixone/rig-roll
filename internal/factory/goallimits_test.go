@@ -19,12 +19,18 @@ import (
 // The clock and the free memory of this package's tests. Memory is unknown
 // until a test sets it, so it holds nothing back.
 var (
-	clockAhead atomic.Int64 // nanoseconds
-	fakeFree   atomic.Int64 // bytes; 0 is unknown, -1 none
+	clockAhead atomic.Int64              // nanoseconds
+	clockAt    atomic.Pointer[time.Time] // a time the clock stands at, when a test set one
+	fakeFree   atomic.Int64              // bytes; 0 is unknown, -1 none
 )
 
 func init() {
-	limitClock = func() time.Time { return time.Now().Add(time.Duration(clockAhead.Load())) }
+	limitClock = func() time.Time {
+		if at := clockAt.Load(); at != nil {
+			return *at
+		}
+		return time.Now().Add(time.Duration(clockAhead.Load()))
+	}
 	readMemory = func() (int64, bool) {
 		n := fakeFree.Load()
 		return max(n, 0), n != 0

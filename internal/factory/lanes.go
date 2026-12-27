@@ -582,19 +582,6 @@ func (f *Factory) refresh(it *Item) {
 	stampCard(it)
 }
 
-// move makes one move the table allows, by rig-roll or by hand, and saves
-// the task. Call with f.mu held.
-func (f *Factory) move(it *Item, to, who, why string) error {
-	if !f.laneAllowed(it.Lane, to) {
-		err := fmt.Errorf("%s cannot go from %s to %s.", it.ID, f.laneName(it.Lane), f.laneName(to))
-		f.logMove(MoveLine{Task: it.ID, From: it.Lane, To: to, Who: who, Why: "Refused: " + err.Error(), Gen: it.Gen, Refused: true})
-		return err
-	}
-	f.shift(it, to, who, why)
-	f.saveItem(it)
-	return nil
-}
-
 // moved says whether the task moved since the engine noted its count g
 // before a wait. Then what came back (what) belongs to an older count: it
 // is dropped and logged, and the run does nothing with it (rule b). Call

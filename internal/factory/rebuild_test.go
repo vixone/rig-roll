@@ -24,7 +24,7 @@ func TestOnlyTheLeadOfRigRollGetsHubRebuild(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(f.Close)
-		f.SayWith("lead", "hello", "", nil, false)
+		f.SayWithMarks("lead", "hello", "", nil, nil, false)
 		f.Say("analyst", "hello", "")
 		args := func(m string) string {
 			var b []byte
@@ -68,7 +68,7 @@ func TestBusyNamesWhoIsWorking(t *testing.T) {
 	if b := f.Busy(); len(b) != 0 {
 		t.Fatalf("busy at start: %v", b)
 	}
-	f.SayWith("builder", "slow", "", nil, false)
+	f.SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitFor(t, "builder busy", func() bool {
 		b := f.Busy()
 		return len(b) == 1 && strings.Contains(b[0], "is working")

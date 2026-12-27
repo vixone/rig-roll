@@ -216,12 +216,11 @@ func (t *trial) leadOnly(ctx context.Context, c cell) (got entry) {
 type filed struct {
 	ID, Kind, Title string
 	Needs           []string
-	PartOf          string
 	Run             *struct{ Step string }
 	Goal            *struct {
 		Pieces []struct {
-			Key          string
-			Needs, Files []string
+			Key   string
+			Needs []string
 		}
 	}
 }

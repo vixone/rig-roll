@@ -102,7 +102,6 @@ var alonePairs = []string{
 	"the next member, or the Lead, gets exactly that message", "rig-roll keeps exactly that message",
 	"; another member of the team makes the changes", "",
 	": another member of the team makes the changes", "",
-	" the Lead can ask for it with extra_install (extra design).", " Say so when a mock is asked for.",
 	"; the Lead can ask for it with extra_install (extra design).", ".",
 	"a member's Tools and skills page", "the Tools and skills page",
 	"Tell the owner and the team which", "Tell the owner which",

@@ -115,7 +115,7 @@ func TestWithoutTheChoiceAMessageWaitsForTheCommand(t *testing.T) {
 	if b, _ := os.ReadFile(log); strings.Contains(string(b), "Stop waiting") {
 		t.Fatalf("the refused message was sent:\n%s", b)
 	}
-	out, err := f.MessageMember("lead", "builder", "Stop waiting", "")
+	out, err := f.MessageMember("lead", "builder", "Stop waiting", "", false)
 	if err != nil || out != "Delivered to Builder." {
 		t.Fatalf("%q %v", out, err)
 	}

@@ -115,13 +115,6 @@ func (f *Factory) fallbackRulesLocked() []FallbackInfo {
 	return out
 }
 
-// Fallbacks are the rules in force, for the page and team_read.
-func (f *Factory) Fallbacks() []FallbackInfo {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.fallbackRulesLocked()
-}
-
 // patchFallbackLocked checks p and returns the owner's rules with it. Call
 // with f.mu held; nothing is set.
 func (f *Factory) patchFallbackLocked(p FallbackPatch) ([]ModelFallback, error) {

@@ -51,7 +51,6 @@ func (e Event) Decode(v any) error { return json.Unmarshal(e.Line, v) }
 
 // Response is Pi's answer to one command.
 type Response struct {
-	Command string          `json:"command"`
 	Success bool            `json:"success"`
 	Error   string          `json:"error"`
 	Data    json.RawMessage `json:"data"`
@@ -69,7 +68,6 @@ type Proc struct {
 	waiting map[string]chan Response
 	next    atomic.Int64
 	done    chan struct{}
-	exitErr error
 }
 
 // Start starts Pi and begins reading what it writes. onEvent is called for
@@ -103,14 +101,8 @@ func Start(cfg Config, onEvent func(Event)) (*Proc, error) {
 	return p, nil
 }
 
-// Pid is the process id of the Pi child.
-func (p *Proc) Pid() int { return p.cmd.Process.Pid }
-
 // Done is closed when Pi has exited.
 func (p *Proc) Done() <-chan struct{} { return p.done }
-
-// ExitErr is how Pi exited; read it after Done is closed.
-func (p *Proc) ExitErr() error { return p.exitErr }
 
 func (p *Proc) read(out io.Reader) {
 	r := bufio.NewReaderSize(out, 1<<20)
@@ -124,7 +116,7 @@ func (p *Proc) read(out io.Reader) {
 			break
 		}
 	}
-	p.exitErr = p.cmd.Wait()
+	p.cmd.Wait()
 	p.mu.Lock()
 	for id, c := range p.waiting {
 		close(c)

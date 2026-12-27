@@ -178,7 +178,7 @@ func TestAnExtensionThatShortensTheSessionIsSwitchedOff(t *testing.T) {
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
 	// A turn first: Pi compacts nothing in a new session.
-	if _, err := f.SayWith("builder", "hi", "", nil, false); err != nil {
+	if _, err := f.SayWithMarks("builder", "hi", "", nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	turnsOver(t, f, "builder")
@@ -193,7 +193,7 @@ func TestAnExtensionThatShortensTheSessionIsSwitchedOff(t *testing.T) {
 		t.Fatalf("after the owner's Compact: %+v", r)
 	}
 	before := startArgs(t, dir, "builder")
-	if _, err := f.SayWith("builder", "hello", "", nil, false); err != nil {
+	if _, err := f.SayWithMarks("builder", "hello", "", nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the message given again", func() bool {
@@ -246,7 +246,7 @@ func TestAnExtensionThatBreaksWhileRunning(t *testing.T) {
 	}
 	os.WriteFile(ids[1], []byte("// fakepi: dies\n"), 0o644)
 	switchOn(t, f, "analyst", ids...)
-	f.SayWith("analyst", "hello", "", nil, false)
+	f.SayWithMarks("analyst", "hello", "", nil, nil, false)
 	waitFor(t, "switched off", func() bool { return !ownRow(t, f, "analyst", "broken").On })
 	if r := ownRow(t, f, "analyst", "broken"); r.Fault != "Switched off for Analyst: its Pi ended unexpectedly and named this extension." {
 		t.Fatalf("the row: %+v", r)

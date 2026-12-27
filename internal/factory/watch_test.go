@@ -204,7 +204,6 @@ func TestADrivenTaskNobodyWorksOnIsRepaired(t *testing.T) {
 			f.active = append(f.active, id)
 			gen := f.items[id].Gen
 			f.mu.Unlock()
-			t.Cleanup(func() { f.mu.Lock(); f.active = nil; f.mu.Unlock() })
 			for i := 1; i <= 4; i++ {
 				pass(f, id, nil)
 				if it := item(t, f, id); it.Repairs != i/2 || it.Gen != gen+i/2 || it.Lane != lane {
@@ -229,9 +228,6 @@ func TestADrainRepairsNoDrivenTask(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		pass(f, id, nil)
 	}
-	f.mu.Lock()
-	f.active = nil
-	f.mu.Unlock()
 	if repairLines(t, f, id)+repairLines(t, f, line) != 0 || laneOfTask(f, id) != LaneBuilding {
 		t.Fatal("repaired during a drain")
 	}
@@ -276,8 +272,6 @@ func TestWorkUnderWayIsLeftAlone(t *testing.T) {
 			if c.name == "a long stage" && f.busy["builder-1"] != id {
 				t.Error("the copy was released")
 			}
-			f.active, f.st.LeadQueue, f.busy = nil, nil, map[string]string{}
-			f.lineAt = map[string]time.Time{}
 			f.mu.Unlock()
 			if c.undo != nil {
 				c.undo(f)

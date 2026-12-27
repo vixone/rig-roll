@@ -172,7 +172,7 @@ func TestStopLeavesNoProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pid := p.Pid()
+	pid := p.cmd.Process.Pid
 	p.Stop(2 * time.Second)
 	if platform.Alive(pid) {
 		t.Fatal("Pi still running after Stop")
@@ -191,7 +191,7 @@ func TestUnexpectedExit(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("exit not noticed")
 	}
-	if p.ExitErr() == nil {
+	if p.cmd.ProcessState.Success() {
 		t.Fatal("expected an exit error")
 	}
 	if _, err := p.Call(context.Background(), map[string]any{"type": "get_state"}); err == nil {

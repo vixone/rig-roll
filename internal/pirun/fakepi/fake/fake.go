@@ -140,7 +140,6 @@ var (
 	settling  bool          // the run is over and agent_settled not out yet
 	steering  []string
 	abortCh   chan struct{}
-	lastText  string
 	cost      float64
 	onLog     = func() {} // a test looks at the fake as a line is logged
 )
@@ -514,13 +513,6 @@ func command(line []byte) {
 		lv := levelsFor(modelID)
 		mu.Unlock()
 		respond(id, typ, true, map[string]any{"levels": lv}, "")
-	case "get_commands":
-		respond(id, typ, true, map[string]any{"commands": []any{map[string]any{"name": "skill:fake-skill", "description": "A skill for tests.", "source": "skill", "sourceInfo": map[string]any{"path": "/fake/skills/fake-skill/SKILL.md"}}}}, "")
-	case "get_last_assistant_text":
-		mu.Lock()
-		t := lastText
-		mu.Unlock()
-		respond(id, typ, true, map[string]any{"text": t}, "")
 	case "extension_ui_response":
 		if id == "ext-ask" {
 			no, _ := c["cancelled"].(bool)
@@ -690,7 +682,6 @@ func turn(msg string) bool {
 	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "text", "text": reply}}, "stopReason": "stop"}})
 	emit(map[string]any{"type": "turn_end"})
 	mu.Lock()
-	lastText = reply
 	cost += 0.001
 	sess.Messages = append(sess.Messages, msg)
 	sess.Turns++

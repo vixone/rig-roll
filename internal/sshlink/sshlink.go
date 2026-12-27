@@ -248,9 +248,6 @@ type Tunnel struct {
 	once  sync.Once
 }
 
-// Done is closed when ssh has ended.
-func (t *Tunnel) Done() <-chan struct{} { return t.done }
-
 // Close ends ssh and whatever it started, and waits for it.
 func (t *Tunnel) Close() {
 	t.once.Do(func() {
