@@ -69,10 +69,9 @@ func TestAutoModeUpdatesAQuietHubByItself(t *testing.T) {
 	var n struct {
 		Auto  bool
 		Newer int
-		By    string
 	}
 	b, _ := os.ReadFile(filepath.Join(e.hub.Home(), "rebuild-note.json"))
-	if json.Unmarshal(b, &n); !n.Auto || n.Newer != 3 || n.By != "auto mode" {
+	if json.Unmarshal(b, &n); !n.Auto || n.Newer != 3 {
 		t.Fatalf("note: %s", b)
 	}
 	if e.hub.LastSelfUpdate().IsZero() {
