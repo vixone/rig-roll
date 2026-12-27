@@ -20,9 +20,9 @@ import (
 // The page is drawn in a real browser, on the test hub's team with the stand-in Pi,
 // and three layout rules hold in every view and window: nothing scrolls
 // sideways, nothing is drawn over an open window, and the headings in a row
-// are equally high. Each width is split in two, so no test takes too long. A
-// window covers the page, which the pages' tests draw at all three widths, so
-// the windows take only the widest and the narrowest.
+// are equally high. Each width is split into parts, so no test takes too long.
+// A window covers the page, which the pages' and the chat's tests draw at all
+// three widths, so the windows take only the widest and the narrowest.
 
 //go:embed testdata/rules.js
 var layoutRules string
@@ -32,6 +32,13 @@ func TestLayoutOfPagesAt1280(t *testing.T)   { checkLayout(t, 1280, "pages") }
 func TestLayoutOfPagesAt1000(t *testing.T)   { checkLayout(t, 1000, "pages") }
 func TestLayoutOfWindowsAt1600(t *testing.T) { checkLayout(t, 1600, "windows") }
 func TestLayoutOfWindowsAt1000(t *testing.T) { checkLayout(t, 1000, "windows") }
+
+// Chat and Analytics, and the Settings pages.
+func TestLayoutOfChatAndAnalyticsAt1600(t *testing.T) { checkLayout(t, 1600, "chat") }
+func TestLayoutOfChatAndAnalyticsAt1280(t *testing.T) { checkLayout(t, 1280, "chat") }
+func TestLayoutOfChatAndAnalyticsAt1000(t *testing.T) { checkLayout(t, 1000, "chat") }
+func TestLayoutOfSettingsAt1600(t *testing.T)         { checkLayout(t, 1600, "settings") }
+func TestLayoutOfSettingsAt1000(t *testing.T)         { checkLayout(t, 1000, "settings") }
 
 // A layoutFault is one broken rule.
 type layoutFault struct {

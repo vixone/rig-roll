@@ -100,36 +100,41 @@ async (page, { url, team, long, width, part }) => {
   }, [team, long]);
 
   // Every view and window there is to draw, and how each is opened: a change
-  // to the page's views, bars or windows is followed here.
+  // to the page's views, bars or windows is followed here, in one of the four
+  // parts.
+  // shut closes every window, so the next one opens on a plain page.
+  const shut = () => page.evaluate(() => {
+    Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', sideOpen: false, moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null });
+    render();
+  });
+  const window_ = async (view, open, win, see = win) => { await show(view, open, see, win); await shut(); await settle(); };
   if (part === 'pages') {
     await show('Home', go(url + '/'), '[data-card]');
     await show('New task', async () => { await go(home)(); await settle(); await run(() => newConversation())(); }, '#reply');
     for (const [view, id] of [['A waiting task', ids.waiting], ['A done task', ids.done], ['A task with a long word', ids.long]]) {
       await show(view, go(home + '?m=lead&open=' + id), '#item-title');
     }
-    await show('Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id');
-    await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
-    await show('Chat in full screen', run(() => { setAlone(true); render(); }), '.shell.alone .chat-id');
-    await page.evaluate(() => setAlone(false));
     await show('Board', go(home + '?view=board'), '#board .blane');
     await show('Board with its folded lanes open', async () => {
       const folded = page.locator('#board .bfold');
       for (let n = await folded.count(); n > 0; n--) { await folded.first().click(); await settle(); }
     }, '#board .blane[data-lane="done"]');
     await show("A card's chat on the Board", run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build), '#board-panel .panel-name');
+  } else if (part === 'chat') {
+    await show('Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id');
+    await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
+    await show('Chat in full screen', run(() => { setAlone(true); render(); }), '.shell.alone .chat-id');
+    await page.evaluate(() => setAlone(false));
     await show('Analytics, the team', go(home + '?view=analytics'), '.an-tbl');
     await show('Analytics, spend as a table', () => page.locator('.an-two').getByRole('button', { name: 'Table' }).click(), '.an-two section:first-child .an-tbl');
     await show('Analytics, one seat', go(home + '?view=analytics&seat=builder'), '#an-main');
-  } else {
-    // shut closes every window, so the next one opens on a plain page.
-    const shut = () => page.evaluate(() => {
-      Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', sideOpen: false, moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null });
-      render();
-    });
-    const window_ = async (view, open, win, see = win) => { await show(view, open, see, win); await shut(); await settle(); };
-    const titled = (id) => '[aria-labelledby="' + id + '"]';
+  } else if (part === 'settings') {
     const pages = await page.evaluate(() => SET_NAV.flatMap((g) => g[1]));
     for (const [id, label] of pages) await window_('Settings, ' + label, run((id) => openSettings(id), id), '.setwin');
+    await show('Settings over Tasks', async () => { await go(home + '?m=lead&open=' + ids.long)(); await page.locator('#item-title').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
+    await show('Settings over Chat', async () => { await go(home + '?m=lead&view=chat')(); await page.locator('.chat-id').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
+  } else if (part === 'windows') {
+    const titled = (id) => '[aria-labelledby="' + id + '"]';
     await window_('The list of keys', run(() => { S.modal = 'keys'; render(); }), titled('keys-title'));
     await window_('The switcher', run(() => { S.switcher = true; S.swFid = S.fid; render(); }), titled('sw-title'));
     await window_('New factory', run(() => openNewFactory()), titled('nf-title'));
@@ -160,8 +165,6 @@ async (page, { url, team, long, width, part }) => {
     await page.locator('[data-card]').first().waitFor();
     if (width <= 1125) await side("Home's menu");
     await plan('The plan pop-up on Home', '#spend-all');
-    await show('Settings over Tasks', async () => { await go(home + '?m=lead&open=' + ids.long)(); await page.locator('#item-title').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
-    await show('Settings over Chat', async () => { await go(home + '?m=lead&view=chat')(); await page.locator('.chat-id').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
   }
   return { browser, faults, missing };
 }

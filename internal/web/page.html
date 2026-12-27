@@ -356,6 +356,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
 .fgrid,.fgrid.withteam{grid-template-rows:none}
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
+.root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .hd{padding:8px 12px}
 .sb .ellip.sb-open{display:block !important}
 .col{padding:20px 16px 40px}
