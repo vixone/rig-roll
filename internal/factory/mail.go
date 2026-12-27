@@ -142,7 +142,9 @@ func (f *Factory) settleMail() {
 	for _, e := range f.box.Mail {
 		e.Resend = e.State == mailWaiting
 	}
-	f.saveMail()
+	if len(f.box.Mail) > 0 {
+		f.saveMail()
+	}
 }
 
 // keepMail saves a new message. Its sender is answered only after that.
@@ -442,6 +444,39 @@ func runAll(after []func()) {
 	for _, a := range after {
 		a()
 	}
+}
+
+// endedLead says, on a Lead turn sent again, why it comes again.
+const endedLead = "Your Pi ended before you had answered this, so it comes again. Answer it once.\n\n"
+
+// keepEnded keeps a turn of the Lead whose Pi ended in the queue, to be sent
+// again, at most mailTries times. One a run waits for is that run's to ask
+// again, and one the owner stopped is dropped. Call with f.mu held.
+func (f *Factory) keepEnded(id string, res *leadResult, stopped bool) bool {
+	if res.err == nil || stopped || f.leadWait[id] != nil || !piEnded(res.err) {
+		return false
+	}
+	for _, t := range f.st.LeadQueue {
+		if t.ID != id {
+			continue
+		}
+		if t.Ended >= mailTries {
+			res.err = fmt.Errorf("its Pi ended each of the %d times it had it, so it is dropped. It began: %q", t.Ended+1, ClipRunes(t.Prompt, 160))
+			return false
+		}
+		t.Ended++
+		t.Running = false
+		f.saveState()
+		f.leadChanged(t.Task)
+		return true
+	}
+	return false
+}
+
+// piEnded says whether a turn failed because the Pi ended: in it, or as it
+// was given the words (pirun's own words).
+func piEnded(err error) bool {
+	return errors.Is(err, errEnded) || strings.HasPrefix(err.Error(), "Pi ended") || strings.HasPrefix(err.Error(), "Pi has ended")
 }
 
 // inSession reads a Pi session's file: found, a user line holds the mark;

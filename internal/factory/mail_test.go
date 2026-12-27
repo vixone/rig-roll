@@ -172,7 +172,7 @@ func mailAt(t *testing.T, f *Factory, dir, state string, s *mailSent) (release f
 func TestMailHelper(t *testing.T) {
 	dir, state := os.Getenv("MAILHELPER_DIR"), os.Getenv("MAILHELPER_STATE")
 	if dir == "" {
-		t.Skip("run by TestMailOverStops")
+		t.Skip("run by TestMailOverAKill")
 	}
 	f := open(t, dir)
 	s := &mailSent{}
@@ -215,62 +215,65 @@ func mailKilled(t *testing.T, dir, state string) *mailSent {
 	return s
 }
 
-func TestMailOverStops(t *testing.T) {
-	for _, how := range []string{"restart", "kill", "pi"} {
-		for _, state := range []string{"accepted", "queued", "working"} {
-			t.Run(how+"-"+state, func(t *testing.T) {
-				dir, gate := mailTeam(t)
-				var f *Factory
-				var s *mailSent
-				openGate := func() { os.WriteFile(gate+".open", nil, 0o644) }
-				switch how {
-				case "kill":
-					s = mailKilled(t, dir, state)
-					openGate()
-					f = open(t, dir)
-				default:
-					s = &mailSent{}
-					f = open(t, dir)
-					mailWarm(t, f, dir, s)
-					release := mailAt(t, f, dir, state, s)
-					if how == "restart" {
-						f.Close()
-						release()
-						openGate()
-						f = open(t, dir)
-						break
-					}
-					for _, c := range mailCopies {
-						if p := f.Member(c).running(); p != nil {
-							p.Stop(10 * time.Second)
-						}
-					}
-					openGate()
+// One test for each way of stopping, so that each stays short.
+func TestMailOverARestart(t *testing.T) { mailOverStops(t, "restart") }
+func TestMailOverAKill(t *testing.T)    { mailOverStops(t, "kill") }
+func TestMailOverAPiAlone(t *testing.T) { mailOverStops(t, "pi") }
+
+func mailOverStops(t *testing.T, how string) {
+	for _, state := range []string{"accepted", "queued", "working"} {
+		t.Run(state, func(t *testing.T) {
+			dir, gate := mailTeam(t)
+			var f *Factory
+			var s *mailSent
+			openGate := func() { os.WriteFile(gate+".open", nil, 0o644) }
+			switch how {
+			case "kill":
+				s = mailKilled(t, dir, state)
+				openGate()
+				f = open(t, dir)
+			default:
+				s = &mailSent{}
+				f = open(t, dir)
+				mailWarm(t, f, dir, s)
+				release := mailAt(t, f, dir, state, s)
+				if how == "restart" {
+					f.Close()
 					release()
+					openGate()
+					f = open(t, dir)
+					break
 				}
-				// Newer ones, while the older may still wait.
 				for _, c := range mailCopies {
-					s.send(t, f, c, "")
-				}
-				goOns := 0
-				if state != "accepted" { // a turn was running: it was cut
-					goOns = len(mailCopies)
-				}
-				for end := time.Now().Add(6 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
-					if lost, _, _, n := s.count(dir); lost == 0 && n >= goOns {
-						break
+					if p := f.Member(c).running(); p != nil {
+						p.Stop(10 * time.Second)
 					}
 				}
-				time.Sleep(600 * time.Millisecond) // for a second copy of anything to show
-				lost, doubled, disordered, n := s.count(dir)
-				t.Logf("TABLE %s %s: sent %d lost %d doubled %d out of order %d go-on %d", how, state, len(s.to), lost, doubled, disordered, n)
-				if lost+doubled+disordered != 0 {
-					t.Errorf("lost %d, doubled %d, out of order %d of %d:\n%q", lost, doubled, disordered, len(s.to), userLines(dir))
+				openGate()
+				release()
+			}
+			// Newer ones, while the older may still wait.
+			for _, c := range mailCopies {
+				s.send(t, f, c, "")
+			}
+			goOns := 0
+			if state != "accepted" { // a turn was running: it was cut
+				goOns = len(mailCopies)
+			}
+			for end := time.Now().Add(6 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+				if lost, _, _, n := s.count(dir); lost == 0 && n >= goOns {
+					break
 				}
-				if n != goOns {
-					t.Errorf("go on said %d times, want %d:\n%q", n, goOns, userLines(dir))
-				}
-			})
-		}
+			}
+			time.Sleep(600 * time.Millisecond) // for a second copy of anything to show
+			lost, doubled, disordered, n := s.count(dir)
+			t.Logf("TABLE %s %s: sent %d lost %d doubled %d out of order %d go-on %d", how, state, len(s.to), lost, doubled, disordered, n)
+			if lost+doubled+disordered != 0 {
+				t.Errorf("lost %d, doubled %d, out of order %d of %d:\n%q", lost, doubled, disordered, len(s.to), userLines(dir))
+			}
+			if n != goOns {
+				t.Errorf("go on said %d times, want %d:\n%q", n, goOns, userLines(dir))
+			}
+		})
 	}
 }
