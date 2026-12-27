@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,10 +194,11 @@ var toCard = []pitest.Rule{
 	{Match: "Write a short report", Reply: "Report: the parser is done."},
 }
 
-// holdCheck is a check that runs while the mark file is there.
+// holdCheck is a check that runs while the mark file is there, and no longer
+// than the test program.
 func holdCheck(t *testing.T) (check, mark string) {
 	mark = filepath.Join(t.TempDir(), "hold")
-	return "while [ -f " + mark + " ]; do sleep 0.05; done; echo checked", mark
+	return fmt.Sprintf("while [ -f %s ] && kill -0 %d 2>/dev/null; do sleep 0.05; done; echo checked", mark, os.Getpid()), mark
 }
 
 func mergeCardOf(f *factory.Factory) *factory.Decision {
