@@ -3234,8 +3234,8 @@ call) on a team item; Yes runs it and tells the Lead, No or Other runs
 nothing and tells the Lead, the same call while its card is open gives the
 same card, and neither auto mode nor the Lead answers it:
 
-- the daily limit and the slow-down point, and spend cards: the money is
-  the owner's hold on the team;
+- the daily limit, the slow-down point and the pause at an account's limit,
+  and spend cards: the money is the owner's hold on the team;
 - auto mode on or off: it decides what the owner is asked at all;
 - removing the whole team, and links to other teams and their cards: they
   reach past this team;
@@ -3730,7 +3730,7 @@ cards through its own bot.
 ### 8.12 Pause and resume (T-331)
 
 The owner stops all work for a while, mostly ahead of an account's limit, and
-takes it up later.
+takes it up later. rig-roll does it by itself at that limit (T-380).
 
 - **Who.** *Pause* on the team's page (no end, the reset of the 5-hour limit,
   or a time), or the Lead's `team_pause`, on the owner's word only. It takes
@@ -3750,6 +3750,29 @@ takes it up later.
 - **Resume** goes on in the same session and folder. The paused time counts in
   no work time and no visit, and the time limits of Merging start again. A task
   stopped by hand before stays stopped. A scheduled time missed runs once.
+- **At an account's limit** (T-380) the team pauses by itself, by `rig-roll`,
+  when the 5-hour or the weekly window of an account its members' models run
+  on reaches the team's percent. It goes on by itself at that window's reset,
+  the later one if both are over. An unknown percent or reset, a past reset,
+  no such window or an API key pauses nothing, and a model's own limit does
+  not count.
+  - The percent is `pauseAtPercent`, beside the daily limit in Settings,
+    Spend: 90 unless set, 0 for off. The Lead changes it with `money`, on the
+    owner's Yes. Changing it ends no running pause.
+  - The owner is told once, on the page and the phone: which limit, its
+    percent and when work goes on; for the weekly window also that Resume uses
+    up what is left.
+  - A window pauses a team once (`limitPaused` in its state; reset times
+    within 30 minutes are one window), so the owner's Resume wins, also after
+    a restart. The next window pauses again. A crew counts its team's windows
+    as its own.
+  - A crew keeps its own percent: with the team's off or set higher, a crew
+    can still pause alone, and Resume on the team does not wake it.
+  - The hub looks every 5 seconds, a team before its crews
+    (`internal/hub/limitpause.go`), at the figures it has; nothing more is
+    asked of the providers. Crews are paused with the team. A pause by the
+    owner or the Lead is left as it is; their pause of a team takes along a
+    crew that a limit had paused, unless that crew's pause ends later.
 - **Saved** in the team's state (`pause`), so it survives a restart, a
   rebuild, a rebuild called off and midnight. It is separate from the held
   state of a restored team and from the drain of a rebuild.

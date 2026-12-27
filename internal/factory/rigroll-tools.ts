@@ -684,6 +684,7 @@ export default function (pi: any) {
 			scaling: bool("set: Scaling on or off, only when the owner asks; on, rig-roll adds copies while work waits"),
 			spendLimit: num("money: USD a day, 0 for none"),
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
+			pauseAtPercent: num("money: percent of the account's 5-hour or weekly limit at which the team pauses until it resets, 0 for off"),
 			auto: bool("auto: auto mode on or off"),
 			sendTo: opt('send_to: the branch at the project\'s git address that rig-roll sends merged work to after each merge, "" for off'),
 			leadFree: { type: "object", additionalProperties: { type: "boolean" }, description: "lead_free: action → true to do it without asking" },
