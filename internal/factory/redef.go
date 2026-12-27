@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 
 	"rigroll/internal/ofs"
 	"rigroll/internal/platform"
@@ -28,9 +27,6 @@ import (
 // would give the Lead nothing. It sees pages in the screenshots the
 // Builder and the Reviewer send. The extra "shell" (bash) needs no task
 // folder: it works in .rig-roll/lead-scratch (scratchOf), so the Lead has it.
-
-// redefMu keeps two updates or undos from running at once.
-var redefMu sync.Mutex
 
 // DefBackups is where the files an update replaced are kept.
 func DefBackups(project string) string {
@@ -102,8 +98,6 @@ func (f *Factory) DefinitionFiles(dir string, prompts bool) ([]string, error) {
 // DefinitionUpdate brings the definition up to date from dir: checked
 // first, the old files kept for Undo, then loaded again.
 func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
-	redefMu.Lock()
-	defer redefMu.Unlock()
 	f.yamlMu.Lock() // The update may write factory.yaml.
 	defer f.yamlMu.Unlock()
 	src, err := f.DefinitionSource(dir)
@@ -160,8 +154,6 @@ func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 // auto mode are in factory.yaml too, but no update sets them, so they stay as
 // the owner has them now: an undo must not switch auto mode on.
 func (f *Factory) DefinitionUndo() (string, error) {
-	redefMu.Lock()
-	defer redefMu.Unlock()
 	f.yamlMu.Lock()
 	defer f.yamlMu.Unlock()
 	live := DefDir(f.Project)
