@@ -58,6 +58,16 @@ type Response struct {
 	Data    json.RawMessage `json:"data"`
 }
 
+// ErrEnded matches every error that says Pi has ended, or that a command
+// could not be written to it.
+var ErrEnded = errors.New("Pi has ended")
+
+// ended is an error that matches ErrEnded and keeps its own words.
+type ended struct{ error }
+
+func (e ended) Unwrap() error { return e.error }
+func (ended) Is(t error) bool { return t == ErrEnded }
+
 // Proc is one running Pi.
 type Proc struct {
 	cmd     *exec.Cmd
@@ -176,11 +186,13 @@ func (p *Proc) write(v any) error {
 	defer p.wmu.Unlock()
 	select {
 	case <-p.done:
-		return errors.New("Pi has ended")
+		return ErrEnded
 	default:
 	}
-	_, err = p.stdin.Write(append(b, '\n'))
-	return err
+	if _, err := p.stdin.Write(append(b, '\n')); err != nil {
+		return ended{err} // the pipe is broken or closed: Pi has ended
+	}
+	return nil
 }
 
 // Call sends one command and waits for its answer. A command Pi refuses
@@ -203,7 +215,7 @@ func (p *Proc) Call(ctx context.Context, cmd map[string]any) (Response, error) {
 	select {
 	case resp, ok := <-c:
 		if !ok {
-			return Response{}, errors.New("Pi ended before it answered")
+			return Response{}, ended{errors.New("Pi ended before it answered")}
 		}
 		if !resp.Success {
 			return resp, fmt.Errorf("Pi refused %s: %s", cmd["type"], resp.Error)
