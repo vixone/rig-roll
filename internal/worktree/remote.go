@@ -138,7 +138,14 @@ func Fetch(ctx context.Context, dir string, a Address, acc Access, branch string
 		return "", err
 	}
 	// The + is for rig-roll's own ref here; nothing is written at the address.
-	said, err := remoteGit(ctx, dir, a, acc, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--", a.URL, "+refs/heads/"+branch+":"+remoteRef)
+	var said string
+	// A fetch reads the worktrees' records too (records.go).
+	again(func() string {
+		if said, err = remoteGit(ctx, dir, a, acc, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--", a.URL, "+refs/heads/"+branch+":"+remoteRef); err != nil {
+			return said
+		}
+		return ""
+	})
 	if err != nil {
 		if strings.Contains(said, "couldn't find remote ref") {
 			return "", nil

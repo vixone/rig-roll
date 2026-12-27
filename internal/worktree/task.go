@@ -26,7 +26,19 @@ func IsTask(project, dir string) bool {
 // at base (a branch or a commit); a branch that already exists is checked
 // out as it is, so a reopened task gets its work back. A worktree already
 // there is left alone. The owner's checkout is never switched.
-func AddTask(project, dir, branch, base string) error {
+func AddTask(project, dir, branch, base string) (err error) {
+	// The whole choice again (records.go): `add -b` may make the branch and
+	// then fail, and the next try must check that branch out.
+	again(func() string {
+		if err = addTask(project, dir, branch, base); err != nil {
+			return err.Error()
+		}
+		return ""
+	})
+	return err
+}
+
+func addTask(project, dir, branch, base string) error {
 	if err := checkBranch(project, branch); err != nil {
 		return err
 	}
