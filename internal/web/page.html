@@ -189,6 +189,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .hd-team>svg{flex:none}.hd-team>span{display:flex;flex-direction:column;min-width:0}.hd-team b{font-weight:600}.hd-team small{font-size:11px;color:var(--mute)}
 .hd-team+nav{padding-left:14px;border-left:1px solid var(--line2)}
 .hd-find{display:flex;gap:2px;min-width:0}.hd-find>button{min-width:0;max-width:220px}
+/* The Board's buttons keep one row down to 1000: a crumb the thin bar says goes, the team's name and the
+   count give way, and the search button leaves its words to the count. */
+@media (max-width: 1400px){
+.hd nav:has(>.here:only-child){display:none}
+.hd-team{flex:99 1 120px;min-width:0;max-width:max-content}.hd-team>span{max-width:220px}
+.hd-count{flex:999 1 100px;min-width:0;max-width:max-content;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hd-find .ellip{display:none}
+}
 /* Jump to a task. */
 .jumpwin{display:flex;flex-direction:column;width:100%;max-width:560px;max-height:100%;padding:16px}
 .jumpwin>.sb-jump{margin:12px 0 4px}
@@ -415,9 +423,6 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .hd{padding:8px 12px}
-/* The Board's buttons keep one row at 1000: a crumb the thin bar says goes, and the team's name gives way. */
-.hd nav:has(>.here:only-child){display:none}
-.hd-team{flex:999 1 120px;min-width:0;max-width:180px}
 .col{padding:20px 16px 40px}
 }
 @media (max-width: 700px){.sb-fac .mono{display:none !important}}
@@ -3940,7 +3945,7 @@ function viewFactory() {
   const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat', alone = chatAlone();
   const where = chat ? [['Chat'], [mem.displayName]] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
     : [['Board', () => setMode('board')], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
-  const counts = board && S.board ? h('span', { role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f) : null;
+  const counts = board && S.board ? h('span', { class: 'hd-count', role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f) : null;
   const since = S.since = seeTeam(), wide = barWide(), team = !wide && !board && !figures && !alone;
   return h('div', { class: 'shell' + (alone ? ' alone' : '') },
     railBar(),

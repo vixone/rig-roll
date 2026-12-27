@@ -124,6 +124,12 @@ async (page, { url, team, long, width, part }) => {
       await show(view, go(home + '?m=lead&open=' + id), '#item-title');
     }
     await show('Board', go(home + '?view=board'), '#board .blane');
+    // The words searched for are the longest the header holds: in a window
+    // of 1400px and less it still keeps one row.
+    await show('Board with a long search', run(() => { S.jump = 'words that no task of this team holds anywhere'; render(); }), '#jump-reset');
+    const hd = await page.evaluate(() => document.querySelector('.hd').getBoundingClientRect().height);
+    if (width <= 1400 && hd > 80) missing.push('Board with a long search: the header is ' + Math.round(hd) + ' px high, more than one row');
+    await shut();
     await show('Board with its folded lanes open', async () => {
       const folded = page.locator('#board .bfold');
       for (let n = await folded.count(); n > 0; n--) { await folded.first().click(); await settle(); }
