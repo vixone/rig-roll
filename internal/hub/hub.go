@@ -404,6 +404,7 @@ func (h *Hub) Overview() Overview {
 			continue
 		}
 		s := f.Summary()
+		s.Card = f.TeamCard()
 		o.Factories = append(o.Factories, s)
 		for _, w := range s.Waiting {
 			o.Waiting = append(o.Waiting, WaitingCard{e.ID, s.Name, w})
