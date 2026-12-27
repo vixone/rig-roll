@@ -245,11 +245,16 @@ func TestTheLaneKeepsTheWholeSignInCommand(t *testing.T) {
 // the chat, not two.
 func TestAWaitingMessageSaysTheSignInOnce(t *testing.T) {
 	f, _ := openSigned(t, nativeSignIn, "", "")
-	w := &waitMsg{id: "W-1", role: "builder", text: "hello"}
 	f.mu.Lock()
-	f.waits[w.id], f.msgWait[w.role] = w, 1
+	f.box.Mail = []*mail{{ID: "W-1", To: "builder", Text: "hello"}}
+	f.countMail()
 	f.mu.Unlock()
-	f.deliverLater(w)
+	f.mailStep()
+	waitFor(t, "the message to be tried", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return len(f.box.Mail) == 0
+	})
 	if feed := errorsInFeed(f); len(feed) != 1 {
 		t.Fatalf("the chat's errors: %q", feed)
 	}

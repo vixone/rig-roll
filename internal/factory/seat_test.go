@@ -205,13 +205,15 @@ func TestRemoveSeatIsRefusedWhereTheTeamNeedsIt(t *testing.T) {
 	}
 	f.mu.Lock()
 	delete(f.busy, m.Copy)
-	f.waits["W-1"] = &waitMsg{id: "W-1", role: "builder2", text: "hi"}
+	f.box.Mail = []*mail{{ID: "W-1", To: "builder2", Text: "hi"}}
+	f.countMail()
 	f.mu.Unlock()
 	if _, err := f.RemoveSeat("owner", "builder2", ""); err == nil || err.Error() != "Builder2 has a message waiting. Let it finish first." {
 		t.Fatalf("waiting: %v", err)
 	}
 	f.mu.Lock()
-	delete(f.waits, "W-1")
+	f.box.Mail = nil
+	f.countMail()
 	f.mu.Unlock()
 
 	// The Lead's tool: only the Lead, with a reason, and the same refusals.

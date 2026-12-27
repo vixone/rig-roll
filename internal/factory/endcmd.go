@@ -19,10 +19,10 @@ const endedMark = "The Lead's message ended this command after"
 // endWait is how long the answer to the Lead waits for the commands to end.
 const endWait = 10 * time.Second
 
-// sayEnding is say (given as in sayThen), and ends the commands the member is in, so that it reads
-// the message at once. It says what happened. A tool that is not a command
-// is left to finish.
-func (m *Member) sayEnding(text string, given func()) (string, error) {
+// sayEnding sends the member a message with send, and ends the commands it is
+// in, so that it reads the message at once. It says what happened. A tool that
+// is not a command is left to finish.
+func (m *Member) sayEnding(send func() error) (string, error) {
 	m.mu.Lock()
 	noting := m.idleNote || m.compacting
 	var calls []openCall
@@ -34,7 +34,7 @@ func (m *Member) sayEnding(text string, given func()) (string, error) {
 	m.mu.Unlock()
 	// The message first: it then arrives once, whatever the commands do. Only
 	// the commands running before it are ended, never one it set off.
-	if err := m.sayThen(text, "", nil, given); err != nil {
+	if err := send(); err != nil {
 		return "", err
 	}
 	if noting {
