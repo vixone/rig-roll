@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"rigroll/internal/pirun/pitest"
 )
 
 // extRun loads rigroll-tools.ts in node with a stand-in for Pi and runs
@@ -169,33 +167,23 @@ console.log(JSON.stringify(r.content));`
 func TestTeamReadOffersMemberAndLimit(t *testing.T) {
 	got := extRun(t, "", `const p = tools.team_read.parameters.properties;
 console.log(Object.keys(p).join(",") + "|" + p.member.description + "|" + p.limit.description + "|" + p.limit.type);`)
-	if got != "what,team,member,limit,period|team: one seat or copy in full, e.g. builder: its prompt sections, tools and notes count|scale: how many Scaling lines (10)|number" {
+	if got != "what,team,member,limit,period|with what team: that one seat (or a copy's seat) in full, e.g. builder: its prompt sections, its tools and the ones switched off, and how many notes it has|with what scale: how many Scaling lines (10 by default)|number" {
 		t.Fatalf("team_read parameters: %s", got)
 	}
 }
 
 // The Lead's tools offer the Backlog: the lane of a new task and of a move,
-// and task_list's backlog and archive; the prompt says when to use the lane.
-func TestTheLeadsToolsAndPromptKnowTheBacklog(t *testing.T) {
+// and task_list's backlog and archive; task_create says when to use the lane.
+func TestTheLeadsToolsKnowTheBacklog(t *testing.T) {
 	got := extRun(t, "", `const p = (n) => tools[n].parameters.properties;
 console.log([p("task_create").lane.enum, p("team_task").lane.enum, p("task_move").lane.description.includes("backlog"), p("task_list").backlog.type, p("task_list").archived.type, p("task_list").words.type, p("team_links").into.enum].join("|"));`)
 	if got != "waiting,backlog|waiting,backlog|true|boolean|boolean|string|waiting,backlog" {
 		t.Fatalf("schemas: %s", got)
 	}
-	got = extRun(t, "", `console.log(tools.task_create.description + "|" + tools.task_move.description);`)
-	for i, want := range []string{"Agreed work goes to waiting (the default), or waits for the tasks it needs", "The Backlog is only for ideas still to be decided: agreed work goes to waiting"} {
-		if !strings.Contains(strings.Split(got, "|")[i], want) {
+	got = extRun(t, "", `console.log(tools.task_create.description);`)
+	for _, want := range []string{"Agreed work goes to waiting (the default), or waits for the tasks it needs", "Lane backlog is only for an idea still to be decided"} {
+		if !strings.Contains(got, want) {
 			t.Fatalf("no %q in %s", want, got)
 		}
-	}
-	pitest.Use(t)
-	f, err := Open(Options{ID: "test", Name: "Test", Project: project(t, buildOnly, "builder:implement"), TeamTools: true, Env: func(string) []string { return nil }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(f.Close)
-	const line = "The Backlog: the lane for ideas still to be decided, and nothing else. Work that is agreed never sits there"
-	if !strings.Contains(f.composePrompt(f.member("lead"), f.work), line) || strings.Contains(f.composePrompt(f.member("builder"), f.work), line) {
-		t.Fatal("the Lead's prompt alone must say when to use the Backlog")
 	}
 }

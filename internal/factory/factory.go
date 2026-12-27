@@ -515,6 +515,7 @@ type Factory struct {
 	pausedSum   time.Duration
 	pauseMark   time.Time
 	aside       *Member // the Lead's second session (aside.go)
+	looker      *Member // the retro's look at junk code (retrolook.go)
 	holdShown   map[string]ScaleHold
 	holdGone    map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
@@ -695,11 +696,12 @@ func (f *Factory) startWork() {
 	f.recheckAfterRestart()
 	f.mu.Unlock()
 	f.lookRoom()
-	f.engine.Add(6)
+	f.engine.Add(7)
 	go f.sendLoop()
 	go f.loop()
 	go f.leadLoop()
 	go f.asideLoop()
+	go f.lookLoop()
 	go f.scaleLoop()
 	go f.watchLoop()
 	f.wakeScale()

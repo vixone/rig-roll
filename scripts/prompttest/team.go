@@ -174,12 +174,12 @@ func (t *trial) begin(ctx context.Context, s *server, project, rigroll, spec str
 func (t *trial) work(ctx context.Context, s *server, project string, c cell, j job) (why string, asked bool, models []string, cost float64, err error) {
 	ctx, cancel := context.WithTimeout(ctx, runTime)
 	defer cancel()
-	specs := t.newDir
+	rigroll, specs := t.rigroll, t.newDir
 	if c.Arm == "old" {
-		specs = t.oldDir
+		rigroll, specs = t.oldRigroll, t.oldDir
 	}
 	// Auto mode, so the Lead decides; no route choice, so every role runs.
-	lead, err := t.begin(ctx, s, project, t.rigroll, filepath.Join(specs, c.Team),
+	lead, err := t.begin(ctx, s, project, rigroll, filepath.Join(specs, c.Team),
 		map[string]any{"auto": true, "route": false, "check": "go test ./...", "spendLimit": perRun})
 	if err != nil {
 		return "", false, nil, 0, err

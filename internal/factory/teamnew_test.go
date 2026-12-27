@@ -34,22 +34,22 @@ func TestOnlyTheLeadOfRigRollIsOfferedTeamNew(t *testing.T) {
 		}
 		f.mu.Lock()
 		lead, analyst := f.member("lead"), f.member("analyst")
-		pl, pa := f.composePrompt(lead, f.work), f.composePrompt(analyst, f.work)
+		pa := f.composePrompt(analyst, f.work)
 		el, ea := strings.Join(f.memberEnv(lead), " "), strings.Join(f.memberEnv(analyst), " ")
 		f.mu.Unlock()
-		if strings.Contains(pl, "- team_new:") != can || strings.Contains(pa, "team_new") {
+		if strings.Contains(pa, "team_new") {
 			t.Fatalf("can=%v: prompt line wrong", can)
 		}
 		if strings.Contains(el, "RIGROLL_MAKES_TEAMS=1") != can || strings.Contains(ea, "RIGROLL_MAKES_TEAMS") {
 			t.Fatalf("can=%v: env: lead %q analyst %q", can, el, ea)
 		}
-		if can && !strings.Contains(pl, "New factory window") {
-			t.Fatal("the prompt does not say where a key goes")
-		}
 		t.Setenv("RIGROLL_MAKES_TEAMS", map[bool]string{true: "1"}[can])
 		has := extRunAs(t, true, "", `console.log(Object.keys(tools).join(","));`)
 		if strings.Contains(","+has+",", ",team_new,") != can {
 			t.Fatalf("can=%v: registered %s", can, has)
+		}
+		if can && !strings.Contains(extRunAs(t, true, "", `console.log(tools.team_new.description);`), "New factory window") {
+			t.Fatal("team_new does not say where a key goes")
 		}
 	}
 }

@@ -223,7 +223,7 @@ export default function (pi: any) {
 		name: "ask_owner",
 		label: "Ask the owner",
 		description:
-			"Ask the person who owns the project a question that only they can decide. It becomes a decision card with Yes, No and a free answer; the answer is sent back to you as a message. Do not poll for it. If what you do next depends on the answer, end your turn and the answer will start your next one.",
+			"Ask the person who owns the project a question that only they can decide. It becomes a decision card with Yes, No and a free answer; the answer is sent back to you as a message. Do not poll for it. If what you do next depends on the answer, end your turn: the answer will start your next one. Asked in a stage, the stage then waits for it, and that turn's last message is the hand-over.",
 		promptSnippet: "Ask the owner to decide something",
 		parameters: {
 			type: "object",
@@ -327,14 +327,14 @@ export default function (pi: any) {
 	registerTool({
 		name: "task_create",
 		label: "Create a task",
-		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description. Agreed work goes to waiting (the default), or waits for the tasks it needs: name them in needs, not in the text, and it sits in Blocked and goes to waiting by itself once they are all merged. Lane backlog is only for an idea still to be decided: it is not in line and never starts by itself; you decide it later (task_move), and in auto mode rig-roll asks you about it when nothing waits to start.",
+		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description, and say in your reply which tasks you made. Agreed work goes to waiting (the default), or waits for the tasks it needs: name them in needs, never only in the text (words in the text hold nothing back), and it sits in Blocked and goes to waiting by itself once they are all merged. Lane backlog is only for an idea still to be decided (file it there as a task, not as a note; it costs nothing): it is not in line and never starts by itself; you decide it later (task_move), and in auto mode rig-roll asks you about it when nothing waits to start.",
 		parameters: {
 			type: "object",
 			properties: {
 				text: str("What the task is, with all the context it needs"),
 				title: opt("A short title (optional)"),
 				about: opt("The task this one is split from, e.g. T-14 (optional)"),
-				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (the default) puts it in line; backlog is only for an idea still to be decided" },
+				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (the default) puts it in line; or backlog" },
 				needs: needs("The tasks that must be merged before it starts, e.g. [\"T-9\"] (optional)"),
 			},
 			required: ["text"],
@@ -348,7 +348,7 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_split",
 		label: "Split a goal",
-		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). noCheck: true marks a piece that changes nothing the check could test, such as notes, findings or a report: it goes onto the goal's branch without the check, so the pieces that need it start at once (the goal's end still checks everything). Never mark code, or docs, prompts or templates that tests read. Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. A split with a narrow place is filed only with a reason: a step in which fewer than half of the workers have a piece while as many pieces as workers, or more, wait behind it (one piece that gathers everything at the end is none). Keep clear of one: write what every piece needs into the pieces themselves when it is short; cut the shared thing so that each part holds up only the pieces that use it; or let the others start on a first draft and bring their results in line at the end. workers and cap: only when the goal's words name a number of workers or a spending cap, with those words copied exactly; rig-roll refuses words the goal does not have. The plan then goes on one card: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes.",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). noCheck: true marks a piece that changes nothing the check could test, such as notes, findings or a report: it goes onto the goal's branch without the check, so the pieces that need it start at once (the goal's end still checks everything). Never mark code, or docs, prompts or templates that tests read. Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it (where two parts must edit one file, also for a one-line edit, make them one piece or have one need the other), and needs must not go in a circle. A split with a narrow place is filed only with a reason: a step in which fewer than half of the workers have a piece while as many pieces as workers, or more, wait behind it (one piece that gathers everything at the end is none). Keep clear of one: write what every piece needs into the pieces themselves when it is short; cut the other shared things (types, interfaces, registration points, test helpers) so that each part holds up only the pieces that use it; or let the others start on a first draft and bring their results in line at the end. The plan then goes on one card, which you cannot answer: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes. They go to free workers without a turn of yours. Stopping the goal stops its pieces. At a goal's end a call adds small pieces for what must still be fixed.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -372,13 +372,13 @@ export default function (pi: any) {
 				},
 				workers: {
 					type: "object",
-					properties: { number: { type: "integer", description: "Workers at once" }, words: str("The words of the goal that name it, copied exactly, e.g. 10 workers") },
+					properties: { number: { type: "integer", description: "Workers at once" }, words: str("The words of the goal that name it, copied exactly, e.g. 10 workers; rig-roll refuses words the goal does not have") },
 					required: ["number", "words"],
 					description: "Only when the goal names a number of workers (optional)",
 				},
 				cap: {
 					type: "object",
-					properties: { number: { type: "number", description: "Dollars; 0 for no cap" }, words: str("The words of the goal that name it, copied exactly, e.g. no cap") },
+					properties: { number: { type: "number", description: "Dollars; 0 for no cap" }, words: str("The words of the goal that name it, copied exactly, e.g. no cap; rig-roll refuses words the goal does not have") },
 					required: ["number", "words"],
 					description: "Only when the goal names a spending cap (optional)",
 				},
@@ -394,13 +394,13 @@ export default function (pi: any) {
 	if (process.env.RIGROLL_GOALS === "1") registerTool({
 		name: "goal_change",
 		label: "Settle a piece in trouble",
-		description: "Lead only. Settle a goal's pieces in trouble in one call; all of it happens or nothing. retry: keys of pieces in trouble to try again as they are, keeping their branch and work. drop: keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs. change: unfinished pieces to change (a changed piece in trouble is tried again). add: new pieces, to split a piece again. noCheck in change or add sets or clears the mark of a piece that changes nothing the check could test (notes, findings, a report; never code, or docs, prompts or templates that tests read), which goes onto the goal's branch without the check. Finished pieces cannot change, needs must not go in a circle, and two unfinished pieces that could run together must not own the same file or folder.",
+		description: "Lead only. Settle a goal's pieces in trouble in one call; all of it happens or nothing. Finished pieces cannot change; noCheck, needs and the files of unfinished pieces follow the rules of goal_split.",
 		parameters: {
 			type: "object",
 			properties: {
 				task: opt("The goal, e.g. T-4; left out, the goal of the turn you are on"),
-				retry: needs("Keys of pieces in trouble to try again (optional)"),
-				drop: needs("Keys of unfinished pieces to leave out (optional)"),
+				retry: needs("Keys of pieces in trouble to try again as they are, keeping their branch and work (optional)"),
+				drop: needs("Keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs (optional)"),
 				change: {
 					type: "array",
 					items: {
@@ -416,7 +416,7 @@ export default function (pi: any) {
 						},
 						required: ["key"],
 					},
-					description: "Unfinished pieces to change (optional)",
+					description: "Unfinished pieces to change; a changed piece in trouble is tried again (optional)",
 				},
 				add: {
 					type: "array",
@@ -434,7 +434,7 @@ export default function (pi: any) {
 						},
 						required: ["key", "title", "what", "done", "files"],
 					},
-					description: "New pieces (optional)",
+					description: "New pieces, to split a piece again (optional)",
 				},
 			},
 		},
@@ -447,7 +447,7 @@ export default function (pi: any) {
 		name: "task_edit",
 		label: "Edit a task",
 		description:
-			"Lead only. Change a task. One that waits in line and has not started yet takes a new title, a new whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. A task in the Backlog can be edited the same way. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. What counts as done on a started task that has not ended can be replaced: send id, criteria (the whole new list, 1 to 5; the team's standing criteria stay by themselves) and reason, which the owner reads in the task's chat. Do it when the owner cuts or changes what a started task must do, or the work shows a criterion is wrong, never only to get it passed. Whoever works on it is told without being stopped, and marks already given go and are judged again. With auto mode off the owner says Yes on a card first. The title follows the title rule in your prompt. needs replaces the list of tasks it waits for (an empty list drops them): it sits in Blocked until they are all merged.",
+			"Lead only. Change a task. One that waits in line or in Blocked and has not started yet takes a new title, a new whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. A task in the Backlog can be edited the same way. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. What counts as done on a started task that has not ended can be replaced: send id, criteria (the whole new list, 1 to 5; the team's standing criteria stay by themselves) and reason, which the owner reads in the task's chat. Do it when the owner cuts or changes what a started task must do, or the work shows a criterion is wrong, never only to get it passed. Whoever works on it is told without being stopped, marks already given go and are judged again, and brief.md, the review, your judging and the merge card use the new list. With auto mode off the owner says Yes on a card first. The title follows the title rule in your prompt. needs replaces the list of tasks it waits for: it sits in Blocked until they are all merged. When a needed task is stopped or closed without a merge, the task stays in Blocked and you are told once: change its needs, or stop it.",
 		promptSnippet: "Change a waiting task, or a started task's criteria",
 		parameters: {
 			type: "object",
@@ -485,7 +485,7 @@ export default function (pi: any) {
 		name: "scale_role",
 		label: "Scale a member",
 		description:
-			"Lead only. Fix a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; fix a number only when you know more work is coming, and with Scaling off only when the owner asks. You cannot change a number the owner fixed, and the Lead always runs as one. A number you fix ends by itself once nothing has waited for that member for the idle wait. Say why: it is kept in the Scaling log.",
+			"Lead only. Fix a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; fix a number only when you know more work is coming. With Scaling off, fix one, here or with team_seat, only when the owner asks. To go past the bounds or change a number the owner fixed, use team_seat (action scale, anyway true); the Lead always runs as one. A number you fix ends by itself once nothing has waited for that member for the idle wait. Say why: it is kept in the Scaling log.",
 		promptSnippet: "Fix a member at a number of copies",
 		parameters: {
 			type: "object",
@@ -505,7 +505,7 @@ export default function (pi: any) {
 		name: "seat_remove",
 		label: "Remove a seat",
 		description:
-			"Lead only. Take a seat (a member such as builder2) out of the team, only when the owner asks. Its copies stop, its tab goes away, and its files move to .rig-roll/retired/<name>/; when it is a near-copy of another seat, its notes join that seat's. rig-roll refuses the Lead, a seat a stage of the blueprint names (team_seat remove_stage takes the stage out first), and a seat with a copy at work. team_seat put_back brings it back. Say why: the owner reads it. team: do it to a crew made for your team instead.",
+			"Lead only. Take a seat (a member such as builder2) out of the team, only when the owner asks. Its copies stop, its tab goes away, and its files move to .rig-roll/retired/<name>/ and nothing is deleted; when it is a near-copy of another seat, its notes join that seat's. rig-roll refuses the Lead, a seat a stage of the blueprint names (team_seat remove_stage takes the stage out first), and a seat with a copy at work. team_seat put_back brings it back. Say why: the owner reads it.",
 		promptSnippet: "Remove a seat from the team",
 		parameters: {
 			type: "object",
@@ -525,7 +525,7 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that (task_edit). The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, the name of a stage of the blueprint such as build, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, which may be left out: it has one. The Backlog is only for ideas still to be decided: agreed work goes to waiting, or to blocked behind the task it needs. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it.",
+			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that (task_edit). The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, the name of a stage of the blueprint such as build, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, which may be left out: it has one. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it. A task the owner put in the Backlog is started or closed only on the owner's word: put it to them with ask_owner. rig-roll refuses a move the lanes do not allow.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",
@@ -549,7 +549,7 @@ export default function (pi: any) {
 	registerTool({
 		name: "task_list",
 		label: "See the line of tasks",
-		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting. The Backlog (work kept for later) is one line with its count and the age of the oldest; backlog true names its tasks. Tasks done more than 30 days ago are in the archive and not in this list: archived true lists them instead, words finds one.",
+		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting. The Backlog (work kept for later) is one line with its count and the age of the oldest; backlog true names its tasks. Tasks done more than 30 days ago are in the archive and not in this list: archived true lists them instead, words finds one; it can be read, not started again.",
 		promptSnippet: "See the line of tasks",
 		parameters: { type: "object", properties: { backlog: { type: "boolean", description: "Name every task in the Backlog too (optional)" }, archived: { type: "boolean", description: "List the archived tasks instead: those done more than 30 days ago (optional)" }, words: { type: "string", description: "With archived: only tasks whose id, title or messages hold every one of these words (optional)" } } },
 		async execute(_id: string, p: any) {
@@ -561,7 +561,7 @@ export default function (pi: any) {
 		name: "card_answer",
 		label: "Answer a member's question",
 		description:
-			"Lead only. In auto mode, a member's ask_owner question comes to you first, as a message naming its card (D-n). Answer it for the owner: yes, no, or other with your own words in text. The member gets your answer as if the owner gave it. Pass it on to the owner with answer owner only when it truly needs them.",
+			"Lead only. In auto mode, a member's ask_owner question comes to you first, as a message naming its card (D-n). Answer it for the owner: yes, no, or other with your own words in text; a message_member reply does not answer a card. The member gets your answer as if the owner gave it. Pass it on to the owner with answer owner only when it truly needs them.",
 		promptSnippet: "Answer a member's question card",
 		parameters: {
 			type: "object",
@@ -603,22 +603,22 @@ export default function (pi: any) {
 	group(
 		"team_seat",
 		"Change a seat",
-		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, handoverTokens (its fresh start, your own too), displayName, toolsOff (the whole list of what is off; ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on), sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). remove_stage: take a stage out (stage), only when the owner asks; what led to it goes where it went. It is refused while a task stands at the stage, for the only stage, and where a stage chooses by condition. put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0. team: do it to a crew made for your team instead, its Lead's seat included: only set (model, thinking, toolsOff, sections), scale, bounds and remove_stage.",
+		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: its model and other settings. order: the order of the tabs. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context. scale: fix its copies, or give them back. bounds: its lowest and highest. send_now: give a waiting message to a copy now. add_stage: a new stage. remove_stage: take a stage out, only when the owner asks; what led to it goes where it went. It is refused while a task stands at the stage, for the only stage, and where a stage chooses by condition. put_back: bring a removed seat back as it was, only when the owner asks; it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
 		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "remove_stage", "put_back"],
 		{
-			team: opt("A crew made for your team (name or id), to change its seat; leave out for your own team"),
-			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder"),
-			model: opt("set: provider/id, or latest/<line> such as latest/opus"),
+			team: opt("A crew made for your team (name or id): do it to the crew's seats instead, its Lead's included, and only set (model, thinking, toolsOff, sections), scale, bounds and remove_stage; leave out for your own team"),
+			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder, as team_read lists it under removed"),
+			model: opt("set: provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest"),
 			thinking: opt("set: off, minimal, low, medium, high, xhigh or max"),
-			handoverTokens: num("set: context tokens before the member starts fresh, 0 for never; all its copies share it"),
+			handoverTokens: num("set: context tokens before the member starts fresh, 0 for never, your own too; all its copies share it"),
 			displayName: opt("set: the name shown"),
-			toolsOff: { type: "array", items: { type: "string" }, description: "set: everything to switch off, the whole list: tool names, skill:<name>, and extra:web or extra:design for a whole package (web search, or mock pages with impeccable)" },
+			toolsOff: { type: "array", items: { type: "string" }, description: "set: everything to switch off, the whole list: tool names, skill:<name>, and extra:web or extra:design for a whole package (web search, or mock pages with impeccable). ext:<id> alone switches off one of the owner's own Pi extensions, listed under own in team_read, and keeps the rest; only the owner switches one on" },
 			sections: { type: "object", additionalProperties: { type: "string" }, description: "set: the prompt sections to change, name → new text. By key (heading), either one in any case: role (Role), does (What it does), never (What it must not do), report (How it reports), done (When the work counts as done), facts (Project facts). The sections you do not send are kept; empty text removes a section; any other name is refused. The section rules (Rules) is the owner's: a change to it is refused" },
 			order: { type: "array", items: { type: "string" }, description: "order: the members in tab order" },
 			count: { anyOf: [{ type: "integer", minimum: 0 }, { type: "string", enum: ["auto"] }], description: "scale: copies, or \"auto\"" },
 			lowest: num("bounds: lowest copies"),
 			highest: num("bounds: highest copies"),
-			anyway: bool("Go ahead although it stops work under way or goes past the bounds"),
+			anyway: bool("Go ahead although it stops work under way, goes past the lowest and highest, or changes a number the owner fixed"),
 			instructions: opt("compact: what to keep"),
 			wait: opt("send_now: the waiting message, e.g. W-2"),
 			copy: opt("send_now: the copy, e.g. builder-1"),
@@ -641,7 +641,7 @@ export default function (pi: any) {
 			add: opt("edit: a small dated correction"),
 			needs: needs("create, edit: the tasks that must be merged before it starts; on edit the whole new list, [] drops them"),
 			about: opt("create: the task it comes from"),
-			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; backlog is only for an idea still to be decided" },
+			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; or backlog" },
 			where: opt("move: first, last, before or after"),
 			ref: opt("move: the other task"),
 			team: opt("hand: the linked team, by name or id"),
@@ -667,10 +667,10 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, check, route, retroEvery, tasksAtOnce, scaling (only when the owner asks). retro: ask for a retro now, when the owner wants one; it comes to you as a turn of its own. export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. tidy_preview: what the next tidy-up removes (folders, merged branches, sessions and files that no open task needs) and what it keeps, and why; tidy does it now, which rig-roll also does by itself at start, once a day and when a task ends. Branches that were never merged go only by the owner's answer on a card. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent, pauseAtPercent), auto (auto true or false), delete_team. These always ask: lead_free (leadFree: action → true or false), and send_to (sendTo: the branch at the project's git address that rig-roll sends merged work to after each merge, \"\" for off; main and master only the owner picks, in Settings). team: the same on a crew made for your team: only set (check, teamCap, tasksAtOnce, scaling), money, auto, send_to and delete_team. There the daily limit and switching auto on are done at once; auto off, send_to and delete_team always ask the owner.",
+		"Lead only. Change the team's settings. set: change them. retro: ask for a retro now, when the owner wants one; it comes to you as a turn of its own. export: write the team's definition to a folder. definition_preview: what updating the team's definition from its source folder would change, file by file; definition_update does it (the owner's bounds are kept; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. tidy_preview: what the next tidy-up removes (folders, merged branches, sessions and files that no open task needs) and what it keeps, and why; tidy does it now, which rig-roll also does by itself at start, once a day and when a task ends. Branches that were never merged go only by the owner's answer on a card. model_fallback: when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money, auto, delete_team. These always ask: lead_free, and send_to (main and master only the owner picks, in Settings).",
 		["set", "retro", "money", "auto", "send_to", "lead_free", "model_fallback", "export", "definition_preview", "definition_update", "definition_undo", "tidy_preview", "tidy", "delete_team"],
 		{
-			team: opt("A crew made for your team (name or id), to change its settings; leave out for your own team"),
+			team: opt("A crew made for your team (name or id), yours to set up: only set (check, teamCap, tasksAtOnce, scaling), money, auto, send_to and delete_team. It is done at once, the daily limit and switching auto on too, the crew's activity shows it with your reason and its Lead is told what concerns its work; auto off, send_to and delete_team always ask the owner. Leave out for your own team"),
 			name: opt("set: the team's name"),
 			teamCap: num("set: the most copies the team runs, the Lead included"),
 			idleMinutes: num("set: minutes before an idle copy stops"),
@@ -686,7 +686,7 @@ export default function (pi: any) {
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			pauseAtPercent: num("money: percent of the account's 5-hour or weekly limit at which the team pauses until it resets, 0 for off"),
 			auto: bool("auto: auto mode on or off"),
-			sendTo: opt('send_to: the branch at the git address, "" for off'),
+			sendTo: opt('send_to: the branch at the project\'s git address that rig-roll sends merged work to after each merge, "" for off'),
 			leadFree: { type: "object", additionalProperties: { type: "boolean" }, description: "lead_free: action → true to do it without asking" },
 			modelFallback: {
 				type: "object",
@@ -706,7 +706,7 @@ export default function (pi: any) {
 	group(
 		"team_pause",
 		"Pause or resume all work",
-		"Lead only. Only when the owner asks. pause: the team and the crews made for it start nothing new, and whoever is working stops before the next model call; a command under way may finish, and you still answer the owner. Stop no task by hand for it. resume: everything the pause held goes on where it was. until: \"5h\" ends the pause at the reset of the 5-hour limit, or give a time; leave it out to wait for the owner's word. team: a crew made for your team, for it alone.",
+		"Lead only. Only on the owner's word, never by your own choice: when the owner says to pause or hold all work for now, use it. pause: the team and the crews made for it start nothing new, and whoever is working stops before the next model call; a command under way may finish, and you still answer the owner. Stop no task by hand for it. resume: everything the pause held goes on where it was. until: \"5h\" ends the pause at the reset of the 5-hour limit, or give a time; leave it out to wait for the owner's word. team: a crew made for your team, for it alone.",
 		["pause", "resume"],
 		{
 			team: opt("A crew made for your team (name or id), to pause or resume it alone; leave out for your own team and its crews"),
@@ -717,7 +717,7 @@ export default function (pi: any) {
 	group(
 		"team_links",
 		"Change links to other teams",
-		"Lead only. Links pass a team's finished work on to another team. A link with when \"hand\" passes only what you hand over (team_task hand), to a team on this computer that works on a clone of this repository. add (to, from, prompt, ask, into, when): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
+		"Lead only. Links pass a team's finished work on to another team. A link with when \"hand\" passes only what you hand over (team_task hand), to a team on this computer that works on a clone of this repository. add (to, from, prompt, ask, into, when): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings. A crew made for your team is linked like any team, its id in from or to.",
 		["add", "ask", "prompt", "into", "remove"],
 		{
 			link: opt("ask, prompt, remove: the link's id"),
@@ -733,7 +733,7 @@ export default function (pi: any) {
 	group(
 		"team_schedule",
 		"Schedules",
-		"Lead only. The tasks the team opens by itself, when the owner asks (\"do this every morning\"). list; add (text, kind, and its time: at for daily and weekdays, every for every, pause for always, cron for cron); change (id and what changes); switch (id, enabled or send); send true is \"Send me the result\": each task's whole result goes to the owner's phone, when he asks for that and has one paired; remove (id); run (id) opens its task now. Times are in the owner's time zone; give zone only when the owner names one. \"always\" starts the next task a pause after the last ended and needs a daily spend limit. No card is raised: do it on the owner's word.",
+		"Lead only. The tasks the team opens by itself. When the owner asks for something every morning, every few hours or again and again, make a schedule of it (add) instead of doing it once. list; add; change; switch: on or off, or sending its results; remove; run: opens its task now. \"always\" starts the next task a pause after the last ended and needs a daily spend limit. No card is raised: do it on the owner's word.",
 		["list", "add", "change", "switch", "remove", "run"],
 		{
 			id: opt("change, switch, remove, run: the schedule, e.g. SC-1"),
@@ -743,9 +743,9 @@ export default function (pi: any) {
 			every: num("every: hours between two runs"),
 			pause: num("always: minutes after the last task ended"),
 			cron: opt("cron: five fields, @daily or @every 90m"),
-			zone: opt("A time zone such as Europe/Berlin"),
+			zone: opt("A time zone such as Europe/Berlin. Times are in the owner's; give it only when the owner names one"),
 			enabled: bool("switch: on or off"),
-			send: bool("add, change, switch: send each result to the owner's phone"),
+			send: bool("add, change, switch: \"Send me the result\": each task's whole result goes to the owner's phone, when he asks for that and has one paired"),
 		},
 	);
 
@@ -761,7 +761,7 @@ export default function (pi: any) {
 		name: "skill_propose",
 		label: "Propose a skill",
 		description:
-			"Lead only. Propose a skill from the internet for a member. rig-roll fetches it from its public GitHub repository, and the owner decides on a card where he can read every file; only his Yes adds it, at the commit he saw. When the repository has several skills you get their folders: call again with one as path. A skill that was added can be switched off with team_seat set, toolsOff skill:<name>.",
+			"Lead only. Propose a skill from the internet for a member. rig-roll fetches it from its public GitHub repository, and the owner decides on a card where he can read every file; only his Yes adds it, at the commit he saw. When the repository has several skills you get their folders: call again with one as path. A skill that was added can be switched off with team_seat set, toolsOff skill:<name>. A skill for a crew's member is the owner's, on the crew's page.",
 		promptSnippet: "Propose a skill from the internet for a member",
 		parameters: {
 			type: "object",
@@ -782,7 +782,7 @@ export default function (pi: any) {
 		name: "extra_install",
 		label: "Ask to install a package",
 		description:
-			"Lead only. Ask to install on this computer the package an extra needs: web (web search) or design (mock pages). The owner decides on a card; only his Yes installs it, and every member with the extra has it at its next start.",
+			"Lead only. Ask to install on this computer the package an extra needs: web (web search) or design (mock pages), when a member's extra needs it and it is not installed. The owner decides on a card; only his Yes installs it, and every member with the extra has it at its next start.",
 		promptSnippet: "Ask to install web search or mock pages",
 		parameters: {
 			type: "object",
@@ -801,16 +801,16 @@ export default function (pi: any) {
 		name: "team_read",
 		label: "See the team as the owner does",
 		description:
-			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the Analytics page's flow figures, and your actions (one with no how is done at once; the others say how they ask the owner). Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. what: all (the default), team, tasks, cards, scale, money, settings, flow, usage or actions; all leaves out flow and usage. usage: what was spent by seat, day, task and tool, and how much was read from the cache. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. team: a crew made for your team (name or id), shown the same way; no other team, a linked one neither. limit: with what scale, how many Scaling lines (10 by default). period: with what flow or usage, today, 7d or all (the default).",
+			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the Analytics page's flow figures (time per lane, tasks sent back, cost by seat and the tasks standing longest), and your actions (one with no how is done at once; the others say how they ask the owner). Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log.",
 		promptSnippet: "See the team as the owner does",
 		parameters: {
 			type: "object",
 			properties: {
-				what: opt("all, team, tasks, cards, scale, money, settings, flow, usage or actions"),
-				team: opt("A crew made for your team (name or id); leave out for your own team"),
-				member: opt("team: one seat or copy in full, e.g. builder: its prompt sections, tools and notes count"),
-				limit: num("scale: how many Scaling lines (10)"),
-				period: opt("flow, usage: today, 7d or all (the default)"),
+				what: opt("all (the default), team, tasks, cards, scale, money, settings, flow, usage or actions; all leaves out flow and usage. usage: what was spent by seat, day, task and tool, and how much was read from the cache"),
+				team: opt("A crew made for your team (name or id), shown the same way; no other team, a linked one neither. Leave out for your own team"),
+				member: opt("with what team: that one seat (or a copy's seat) in full, e.g. builder: its prompt sections, its tools and the ones switched off, and how many notes it has"),
+				limit: num("with what scale: how many Scaling lines (10 by default)"),
+				period: opt("with what flow or usage: today, 7d or all (the default)"),
 			},
 		},
 		async execute(_id: string, p: any) {
@@ -845,7 +845,7 @@ export default function (pi: any) {
 		name: "log_add",
 		label: "Add to the decisions log",
 		description:
-			"Lead only. Add an entry to the team's decisions log: a decision when it is made, a finding at the end of a task. Entries are never changed; to change an earlier decision, add a new one with replaces naming it (e.g. E-4), and the earlier one shows as replaced.",
+			"Lead only. Add an entry to the team's decisions log. Entries are never changed; to change an earlier decision, add a new one with replaces naming it (e.g. E-4), and the earlier one shows as replaced.",
 		promptSnippet: "Add a decision or finding to the log",
 		parameters: {
 			type: "object",
@@ -887,7 +887,7 @@ export default function (pi: any) {
 			name: "team_new",
 			label: "New team",
 			description:
-				"Lead only. Make a new team (action team) or a crew for this team (action crew), when the owner asks for one. A team takes a name, a template and one of: folder (a full path, or one that starts with ~), git (an https or ssh address that needs no key, with branch if not its default one), or neither, for a new folder under rig-roll's projects folder. A crew takes a name, a template and, if you like, prompt (what this team hands it): it works on its own clone of this team's project and is linked to this team. Templates: starter (a Lead, Analyst, Builder and Reviewer; taken when you name none), workers, swarm, debug, solo, research (finds things out; needs no code; never a crew), rig-roll. Never ask for or take a key, token or password in the chat: the owner makes a team that needs one in the New factory window. In a turn the owner's own message started it is done at once; in any other turn it goes to him on an approve card.",
+				"Lead only. Make a new team (action team) or a crew for this team (action crew), only when the owner asks for one. A team takes a name, a template and one of: folder (a full path, or one that starts with ~), git (an https or ssh address that needs no key, with branch if not its default one), or neither, for a new folder under rig-roll's projects folder. A crew takes a name, a template and, if you like, prompt (what this team hands it): it works on its own clone of this team's project and is linked to this team. Templates: starter (a Lead, Analyst, Builder and Reviewer; taken when you name none), workers, swarm, debug, solo, research (finds things out; needs no code; never a crew), rig-roll. Never ask for or take a key, token or password in the chat: the owner makes a team that needs one in the New factory window. In a turn the owner's own message started it is done at once; in any other turn it goes to him on an approve card. When his message asks, make it in that same turn. Then tell him its name, its folder and its address on the page, as the answer gives them.",
 			promptSnippet: "Make a new team, or a crew for this one",
 			parameters: {
 				type: "object",
@@ -1080,7 +1080,7 @@ export default function (pi: any) {
 			name: "design",
 			label: "Design mocks (impeccable)",
 			description:
-				"Mocks with the owner's impeccable skill, in the team's mocks folder only (.rig-roll/mocks). write: write a page file there (path, text; .html, .css, .js, .svg, .json or .md). start: show a page (path, default index.html): starts impeccable's live mode and opens the page in a new tab of the owner's browser at an address on this computer (in Docker no tab can open: give the owner that address). open: open that page again. Mark each choice on a page with data-pick=\"A\", data-pick=\"B\" and so on; every mock page has a \"Tell the Lead\" bar at the bottom with a box, Send and one \"Pick A\" button per mark, and what the owner sends there reaches you as his own message (\"On the mock topbar.html: …\" or \"Picked A on topbar.html\"), so you need not poll for it. The mock stops by itself 10 minutes after its last use once an option is picked, and 2 hours after when none is; design start or open shows the page again. run: run impeccable with args [verb, arguments...], e.g. [\"live-poll\"] to wait up to four minutes for the owner's pick, or [\"live-poll\", \"--reply\", \"ID\", \"done\", \"--file\", \"index.html\"]. status, stop: see or stop the mock.",
+				"Mocks with the owner's impeccable skill, in the team's mocks folder only (.rig-roll/mocks). write: write a page file there (path, text; .html, .css, .js, .svg, .json or .md). start: show a page (path, default index.html): starts impeccable's live mode and opens the page in a new tab of the owner's browser at an address on this computer (in Docker no tab can open). open: open that page again. run: run impeccable with args [verb, arguments...], e.g. [\"live-poll\"] to wait up to four minutes for the owner's pick, or [\"live-poll\", \"--reply\", \"ID\", \"done\", \"--file\", \"index.html\"]. status, stop: see or stop the mock.",
 			promptSnippet: "Make mock pages with impeccable and let the owner pick a variant",
 			parameters: {
 				type: "object",

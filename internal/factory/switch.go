@@ -37,9 +37,9 @@ func (f *Factory) scalingLine() string {
 		return ""
 	}
 	if f.st.Config.NoScale {
-		return "- Scaling is off: each member runs its lowest or fixed number of copies, and only that many tasks run at once. Switch it on only when the owner asks (team_settings, action set, scaling true); with it off, fix a number with scale_role or team_seat only when the owner asks.\n"
+		return "- Scaling is off: each member runs its lowest or fixed number of copies, and only that many tasks run at once.\n"
 	}
-	return "- Scaling is on: rig-roll adds copies while work waits, up to each member's highest. Switch it off only when the owner asks (team_settings, action set, scaling false).\n"
+	return "- Scaling is on: rig-roll adds copies while work waits, up to each member's highest.\n"
 }
 
 // offWaiting counts the tasks that wait because Scaling is off: those in
