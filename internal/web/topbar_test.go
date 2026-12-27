@@ -137,7 +137,7 @@ console.log([null, 'on', 'fixed', 'noroom', 'held', 'off'].map((s) => s ? s + '=
 }
 
 // The header of a page: where you are on the left, then what needs a look,
-// then Auto, the spend and Rebuild, always at the same place. The sidebar
+// then Auto and Rebuild, always at the same place. The sidebar
 // holds the rest: the team's name, the views, the tasks, and at its foot
 // All factories and Settings.
 func TestTheHeaderAndTheSidebarsOrder(t *testing.T) {
@@ -145,7 +145,7 @@ func TestTheHeaderAndTheSidebarsOrder(t *testing.T) {
 	js := treeJS + fn(t, src, "headBar") + fn(t, src, "sideBar") + `
 const mark = (id) => () => h('i', { id }), none = () => null;
 const lateSign = mark('late-sign'), appButton = mark('app-button'), ownerSign = mark('owner-sign'), jumpBox = mark('jump'), viewSwitch = mark('views'), sideTasks = mark('tasks');
-const pauseSign = none, busySign = none, spendBar = none, planSign = none, logo = none, goHome = none;
+const pauseSign = none, busySign = none, planSign = none, logo = none, goHome = none;
 const scaleShown = () => true, signStyle = () => '', SIGN = '', planBox = (x) => x, planWarn = () => '', money = () => '', homePath = (p) => p;
 const S = { hub: {} }, location = { host: 'THE-ADDRESS' };
 const f = { name: 'Team', project: '/p', heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '' } };
@@ -155,7 +155,7 @@ console.log(order(head));
 console.log(order(side));
 console.log(JSON.stringify([head, side]).includes('THE-ADDRESS'));
 `
-	want := "Where you are space late-sign scale-sign held-line auto-toggle spend-open app-button\n" +
+	want := "Where you are space late-sign scale-sign held-line auto-toggle app-button\n" +
 		"fac-switch owner-sign side-open jump views tasks go-home open-settings\n" +
 		"false"
 	if got := node(t, js); got != want {

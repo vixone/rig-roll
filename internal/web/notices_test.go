@@ -114,7 +114,7 @@ let top_ = 300;
 const box = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) });
 const el = { getAttribute: () => 'D-1', getBoundingClientRect: () => ({ top: top_, bottom: top_ + 400 }) };
 let strip = null; // the notices, stuck over the bottom where the page flows
-const document = { hidden: false, querySelector: (s) => s === '.notices' ? strip : el, getElementById: () => box(60, 900) };
+const document = { hidden: false, querySelector: (s) => s === '.notices' ? strip : s === '.footbar' ? null : el, getElementById: () => box(60, 900) };
 Object.assign(S, { view: 'factory', fid: 'a' });
 const tryIt = (why) => { closedHeld = []; delete store['rigroll.closedCards']; sawCard(); console.log(why + ': ' + rows().length); };
 tryIt('in view');

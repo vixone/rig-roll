@@ -112,7 +112,7 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 @media (max-width: 1125px){.notices{position:sticky;bottom:0;z-index:var(--z-notice);flex-direction:column;align-items:stretch}.nlist{flex:1 1 auto;grid-template-columns:minmax(0,1fr)}}
 /* A short desktop window with notices: the list stays low, the chat's feed
    gives way and a long message scrolls in its box, so Send stays above the strip. */
-@media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #say,.root:has(>.notices) #tell{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
+@media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}

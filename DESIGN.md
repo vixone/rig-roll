@@ -251,12 +251,14 @@ The page is made for a computer's screen. It fills the window, and each part scr
 | Part | Width | Holds |
 |---|---|---|
 | Sidebar | 256px | the factory and its switcher, the search, Chat, Board and Analytics, the tasks in groups, All factories and Settings |
-| Header | 48px high | where you are, then the signs and Auto, today's spend, Rebuild |
+| Header | 48px high | where you are, then the signs and Auto, Rebuild |
+| Bar | under the view, 8 by 16px inside | what is under way and next, the box, what is left of the week's limit and today's spend |
 | Column | 720px, centred | the open task, or a chat |
 | Team | 268px | every member and what it does, what the chosen member did, today's figures |
 
-- **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box. You make a task in the Lead's chat or with the plus beside Tasks.
-- **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no team, only the header, the chat's line and the column. What waits on you then stands in the header. The other views always keep the sidebar.
+- **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box of its own; the bar's writes to the Lead. You make a task in the Lead's chat or with the plus beside Tasks.
+- **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no team, only the header, the chat's line, the column and the box. What waits on you then stands in the header. The other views always keep the sidebar.
+- **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. Under 900px, where the page stacks, it stays at the bottom of the window.
 - **The Board** takes the whole width and has no team column. A card opens its task in a 420px panel over the right side.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and one thing takes the warm colour: the small arrow and figure of a conversation that went past the handover limit, in the list and at the fact that says when.
 - **All factories** has the same sidebar with what the wall shows and the templates, then what waits on you as a list, then the wall: cards of at least 320px, 14px apart.
@@ -343,7 +345,7 @@ The page's own list under a button, never the browser's. Three native lists are 
 - **Do** keep a function where the owner finds it when you change the look.
 
 ### Don't:
-- **Don't** put a message box on an open task (the owner took it out twice).
+- **Don't** put a message box inside an open task (the owner took it out twice); the bar under it writes to the Lead.
 - **Don't** let a key answer a card. Keys only move around the page.
 - **Don't** make Board cards draggable. *Move to* asks first.
 - **Don't** use colour or shadow as decoration, or a gradient.
