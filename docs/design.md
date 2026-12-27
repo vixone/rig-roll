@@ -3911,10 +3911,17 @@ team of decisions and findings.
   *replaced* when a later one names it in `replaces`, worked out on read.
 - **The id.** `E-n` (D, T, N, C, L, W and F are taken). n is the highest n
   in the file plus 1.
-- **The tools.** `log_search` for every member: `words` (all must match,
+- **The tools.** `log_search` for every member: `words` (any may match,
   case-insensitive, in id, title, why and task), optional `kind`, `task`,
-  `limit` (20, at most 100), newest first; with `id` it gives that one
-  entry in full. `log_add` for the Lead (kind, title, why, task, replaces);
+  `limit` (20, at most 100); with `id` it gives that one entry in full.
+  Without words the newest come first. With words the best fit comes first
+  (BM25, newest on a tie, `rank.go`): a word of three letters or more also
+  counts inside a longer one, one of two only whole, and words such as "the"
+  not at all. The best 8 show about 160 characters of why around the first
+  word found, the rest only the title, and a hit that lacks a word names it.
+  `note_search` matches and orders notes the same way and shows them whole.
+  It is counted from the file at each call; rig-roll's own searches (the
+  retro's refusals) still want every word, newest first. `log_add` for the Lead (kind, title, why, task, replaces);
   any other member is refused in plain words and told to put it under "For
   the decisions log:" in the hand-over. Both are rows of the action table
   (`internal/web/actions.go`). The page has no route for the log; a No to a

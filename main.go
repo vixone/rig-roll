@@ -83,9 +83,10 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
   rig-roll release ID         let a held team work again
   rig-roll list               factories and what they are doing
   rig-roll log [--team ID] [WORDS]
-                              search a team's decisions log: the newest 20 entries that
-                              hold every word, or one in full by its number (E-7). The
-                              team is the one of the folder you are in, or the only one
+                              search a team's decisions log: 20 entries that hold any
+                              of the words, best first (without words the newest 20),
+                              or one in full by its number (E-7). The team is the one
+                              of the folder you are in, or the only one
   rig-roll remove ID [--delete-files]
                               stop a factory and forget it; its files stay. With
                               --delete-files the team's own folder, .rig-roll in the
