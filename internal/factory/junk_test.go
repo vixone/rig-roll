@@ -144,7 +144,7 @@ func TestJunkFindingEndsListedAndFixesAreFiled(t *testing.T) {
 	ask := func(by string) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		f.items["T-1"].Decisions = []*Decision{{ID: "D-90", Kind: "ask", From: "lead", Question: "Remove API (F2)?", Answer: "yes", By: by}}
+		f.items["T-1"].Decisions = []*Decision{{ID: "D-90", Kind: "ask", From: "lead", Question: "Remove API (F2 of all)?", Answer: "yes", By: by}}
 	}
 	ask("auto mode")
 	if _, err := f.JunkList("lead", []byte(file)); err == nil || !strings.Contains(err.Error(), "owner's word") {
@@ -348,4 +348,131 @@ func TestJunkWordsForTheOwner(t *testing.T) {
 	if report := (&Factory{}).junkReport(l); !strings.Contains(report, want) {
 		t.Errorf("no %q in %s", want, report)
 	}
+}
+
+// A team of one has no one else to check: rig-roll refuses the session that
+// wrote a finding and starts a fresh one (design 8.13).
+func TestJunkATeamOfOneChecksInAFreshSession(t *testing.T) {
+	dir := junkProject(t, soloStage)
+	find, check, again := pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t)
+	log := pitest.Use(t,
+		pitest.Rule{Match: freshWords, Reply: "Checked.", Until: again.File},
+		pitest.Rule{Match: midStageMark, Reply: "NOTE: the list is all."},
+		stepRule(`on the branch rig-roll/T-2-`, check),
+		pitest.Rule{Match: `Stage "build"`, Reply: "Listed.", Until: find.File})
+	f := open(t, dir)
+	f.Say("lead", "find the slop", "")
+	// The stage's request is out: the Lead's Pi runs and works on the task.
+	working := func(branch string) {
+		waitFor(t, "the lead on "+branch, func() bool { return len(sentAs(log, "prompt", "on the branch rig-roll/"+branch)) > 0 })
+	}
+	working("T-1-")
+	if _, err := f.CreateTaskIn("lead", "Check the list", "Check the list all.", "", "waiting", "T-1"); err != nil {
+		t.Fatal(err)
+	}
+	junkCall(t, f, "lead", junkAddCall("all", junkFound(t, 5, 8, nil)))
+	find.Open()
+	waitFor(t, "T-1 listed", func() bool { return item(t, f, "T-1").Ended == EndListed })
+	working("T-2-")
+	inTool(t, f, "lead")
+	verdict := `{"action":"check","list":"all","verdicts":[{"id":"F1","holds":true,"why":"no caller"}]}`
+	if out := junkCall(t, f, "lead", verdict); !strings.Contains(out, "Checked 0.") || !strings.Contains(out, "in this session") {
+		t.Fatal("the session that wrote it checked it: " + out)
+	}
+	steered(t, log)
+	check.Open()
+	waitFor(t, "the request again in a fresh session", func() bool { return on(sentAs(log, "prompt", freshWords), "test-lead.1") })
+	if out := junkCall(t, f, "lead", verdict); !strings.Contains(out, "Checked 1.") {
+		t.Fatal(out)
+	}
+	again.Open()
+	waitFor(t, "T-2 listed", func() bool { return item(t, f, "T-2").Ended == EndListed })
+}
+
+// junkHeld is a team whose build stages hold, with checked findings on a
+// clean-up's list, as two tasks would have left them.
+func junkHeld(t *testing.T, names ...string) (*Factory, pitest.Gate) {
+	t.Helper()
+	dir := junkProject(t, buildOnly, "builder:implement")
+	g := pitest.NewGate(t)
+	pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Left them.", Until: g.File})
+	f := open(t, dir)
+	yes := true
+	lines := strings.Split(junkSource, "\n")
+	for _, name := range names {
+		l := &junkList{Name: name, Findings: []*junkFinding{
+			{ID: "F1", Type: "dead code", File: "a.go", From: 5, To: 8, Text: strings.Join(lines[4:8], "\n"), What: "old does nothing", Action: "delete", Lines: 4, Holds: &yes},
+			{ID: "F2", Type: "dead code", File: "a.go", From: 10, To: 11, Text: strings.Join(lines[9:11], "\n"), What: "API has no caller", Action: "delete", Lines: 2, Holds: &yes},
+		}}
+		if err := f.junkSave(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return f, g
+}
+
+func TestJunkAFixThatRemovesNothingIsNotARemoval(t *testing.T) {
+	f, g := junkHeld(t, "all")
+	junkCall(t, f, "lead", `{"action":"file","list":"all","groups":[{"title":"Drop both","ids":["F1","F2"]}]}`)
+	c := copyAt(t, f, "T-1", "builder")
+	// The Builder edits the file first, then finds F1 wrong: what stays is the
+	// text as it was listed, not what stands at those line numbers now.
+	edited := "package a\n\n// API is what other programs call.\nfunc API() {}\n\n\n\n\n"
+	if err := os.WriteFile(filepath.Join(f.dir, item(t, f, "T-1").Work, "a.go"), []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	junkCall(t, f, c, `{"action":"check","list":"all","verdicts":[{"id":"F1","holds":false,"why":"a plugin loads it"}]}`)
+	if s := f.junkStays(); len(s) != 1 || !strings.HasPrefix(s[0].Text, "// old is called by nothing.\nfunc old() {") {
+		t.Fatalf("stays: %+v", s)
+	}
+	os.WriteFile(filepath.Join(f.dir, item(t, f, "T-1").Work, "a.go"), []byte(junkSource), 0o644)
+	g.Open()
+	waitFor(t, "T-1 ended", func() bool { return item(t, f, "T-1").Lane == LaneDone })
+	it := item(t, f, "T-1")
+	for _, want := range []string{"Removed: 0 findings, merged in no task.", "Left: 1 finding (F2)."} {
+		if !strings.Contains(it.Report, want) {
+			t.Fatalf("no %q in the report: %q", want, it.Report)
+		}
+	}
+	f.mu.Lock()
+	for _, turn := range f.st.LeadQueue {
+		if strings.Contains(turn.Prompt, "file the fixes") || strings.Contains(turn.Prompt, "is listed on") {
+			t.Errorf("the Lead is told to file again: %s", turn.Prompt)
+		}
+	}
+	f.mu.Unlock()
+	// F2 was not removed, so it can be filed again.
+	junkCall(t, f, "lead", `{"action":"file","list":"all","groups":[{"title":"Drop API","ids":["F2"]}]}`)
+}
+
+func TestJunkTwoCleanUpsNeverChangeOneFileAtOnce(t *testing.T) {
+	f, _ := junkHeld(t, "first", "second")
+	junkCall(t, f, "lead", `{"action":"file","list":"first","groups":[{"title":"Drop old","ids":["F1"]}]}`)
+	if out := junkCall(t, f, "lead", `{"action":"file","list":"second","groups":[{"title":"Drop API","ids":["F2"]}]}`); !strings.Contains(out, "(after T-1)") {
+		t.Fatal(out)
+	}
+}
+
+// Ids start at F1 in every list, so the owner's Yes counts only for the list
+// its question names.
+func TestJunkTheOwnersYesNamesTheList(t *testing.T) {
+	f, _ := junkHeld(t, "all", "all-2")
+	for _, name := range []string{"all", "all-2"} {
+		f.mu.Lock()
+		l, err := f.junkRead(name)
+		f.mu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.Findings[0].Owner = "a public function"
+		f.junkSave(l)
+	}
+	f.mu.Lock()
+	id := f.openTask(LaneBacklog, "Ask.", "Ask", "lead", nil, nil, nil)
+	f.items[id].Decisions = []*Decision{{ID: "D-90", Kind: "ask", From: "lead", Question: "Remove F1 of all-2?", Answer: "yes", By: "you"}}
+	f.mu.Unlock()
+	if _, err := f.JunkList("lead", []byte(`{"action":"file","list":"all","groups":[{"title":"Drop old","ids":["F1"]}],"card":"D-90"}`)); err == nil || !strings.Contains(err.Error(), "owner's word") {
+		t.Fatalf("a Yes for another list counted: %v", err)
+	}
+	junkCall(t, f, "lead", `{"action":"file","list":"all-2","groups":[{"title":"Drop old","ids":["F1"]}],"card":"D-90"}`)
 }

@@ -51,6 +51,9 @@ type junkFinding struct {
 	Win    string   `json:"win,omitempty"`   // what gets better
 	By     string   `json:"by"`              // the copy that wrote it, and its task
 	Task   string   `json:"task"`
+	Text   string   `json:"text,omitempty"` // the lines as they were listed: what a stay holds
+
+	Session string `json:"session,omitempty"` // the Pi session that wrote it
 
 	Holds     *bool  `json:"holds,omitempty"` // the second look; nil: none yet
 	Why       string `json:"why,omitempty"`
@@ -100,10 +103,12 @@ type junkRequest struct {
 	Card string `json:"card"` // the owner's Yes for findings only he may say
 }
 
-// junkBy is who calls junk_list: a copy and the task it works on, if any.
+// junkBy is who calls junk_list: a copy, the task it works on, if any, and
+// the Pi session it is in.
 type junkBy struct {
-	copy, task string
-	lead       bool
+	copy, task, session string
+	lead                bool
+	again               bool // a check was refused for want of a fresh session
 }
 
 var junkName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,60}$`)
@@ -135,12 +140,19 @@ func (f *Factory) JunkList(copyName string, raw []byte) (string, error) {
 		return "", fmt.Errorf("There is no member %q.", copyName)
 	}
 	m.mu.Lock()
-	by := junkBy{copy: m.Copy, task: m.current, lead: m.Name == f.def.Foreman}
+	by := &junkBy{copy: m.Copy, task: m.current, session: m.piID, lead: m.Name == f.def.Foreman}
 	m.mu.Unlock()
-	return f.junk(by, in)
+	out, err := f.junk(by, in)
+	if by.again {
+		// Asked before the answer goes back, so it comes after this step.
+		if err := m.Fresh("a finding is checked in another session than the one that wrote it"); err != nil {
+			log.Printf("clean-up: %v", err)
+		}
+	}
+	return out, err
 }
 
-func (f *Factory) junk(by junkBy, in junkRequest) (string, error) {
+func (f *Factory) junk(by *junkBy, in junkRequest) (string, error) {
 	if f.def.Report {
 		return "", errors.New("A research team has no code to clean.")
 	}
@@ -167,7 +179,7 @@ func (f *Factory) junk(by junkBy, in junkRequest) (string, error) {
 		if in.Action == "add" {
 			return f.junkAdd(l, by, it, in.Findings)
 		}
-		return f.junkCheck(l, by, it, in)
+		return f.junkCheck(l, by, in)
 	case "file":
 		if !by.lead {
 			return "", errors.New("Only the Lead files the fixes.")
@@ -293,16 +305,13 @@ func (s junkStay) standsAt(lines []string) int {
 
 func abs(n int) int { return max(n, -n) }
 
-func (f *Factory) junkKeep(l *junkList, it *Item, x *junkFinding, why string) error {
-	lines, err := f.junkLines(it, x.File)
-	if err != nil || x.To > len(lines) {
-		return err // the place has gone: nothing to hold
-	}
+// junkKeep holds a finding's text as one that stays.
+func (f *Factory) junkKeep(l *junkList, x *junkFinding, why string) error {
 	return store.Append(filepath.Join(f.junkDir(), "stays.jsonl"), junkStay{File: x.File, From: x.From, To: x.To, Type: x.Type, What: x.What, Why: why,
-		Text: strings.Join(lines[x.From-1:x.To], "\n"), List: l.Name, At: now()})
+		Text: x.Text, List: l.Name, At: now()})
 }
 
-func (f *Factory) junkAdd(l *junkList, by junkBy, it *Item, in []*junkFinding) (string, error) {
+func (f *Factory) junkAdd(l *junkList, by *junkBy, it *Item, in []*junkFinding) (string, error) {
 	stays := f.junkStays()
 	var added, refused []string
 	for i, x := range in {
@@ -343,10 +352,11 @@ func (f *Factory) junkAdd(l *junkList, by junkBy, it *Item, in []*junkFinding) (
 			no("already in the list as " + l.Findings[j].ID)
 			continue
 		}
-		x.ID, x.By, x.Task = fmt.Sprintf("F%d", len(l.Findings)+1), by.copy, by.task
+		x.ID, x.By, x.Task, x.Session = fmt.Sprintf("F%d", len(l.Findings)+1), by.copy, by.task, by.session
+		x.Text = strings.Join(lines[x.From-1:x.To], "\n")
 		if x.Action == "keep" {
 			x.Lines = 0
-			if err := f.junkKeep(l, it, x, x.Proof); err != nil {
+			if err := f.junkKeep(l, x, x.Proof); err != nil {
 				return "", err
 			}
 		}
@@ -388,7 +398,7 @@ func stayed(stays []junkStay, lines []string, x *junkFinding) string {
 	return ""
 }
 
-func (f *Factory) junkCheck(l *junkList, by junkBy, it *Item, in junkRequest) (string, error) {
+func (f *Factory) junkCheck(l *junkList, by *junkBy, in junkRequest) (string, error) {
 	var done int
 	var refused []string
 	for _, v := range in.Verdicts {
@@ -402,6 +412,10 @@ func (f *Factory) junkCheck(l *junkList, by junkBy, it *Item, in junkRequest) (s
 			refused = append(refused, v.ID+": it stays already")
 		case x.By == by.copy && x.Task == by.task:
 			refused = append(refused, v.ID+": you wrote it in this task. Another member checks it, or you in a later task.")
+		case x.By == by.copy && x.Session == by.session:
+			// Only the Lead keeps one session from task to task.
+			by.again = true
+			refused = append(refused, v.ID+": you wrote it in this session. A fresh one starts after this step: check it there.")
 		case x.Holds != nil && (*v.Holds || !*x.Holds):
 			refused = append(refused, v.ID+": it is checked already")
 		default:
@@ -412,7 +426,7 @@ func (f *Factory) junkCheck(l *junkList, by junkBy, it *Item, in junkRequest) (s
 				x.Lines = max(*v.Lines, 0)
 			}
 			if !*v.Holds {
-				if err := f.junkKeep(l, it, x, x.Why); err != nil {
+				if err := f.junkKeep(l, x, x.Why); err != nil {
 					return "", err
 				}
 			}
@@ -620,8 +634,8 @@ func (f *Factory) junkFile(l *junkList, in junkRequest) (string, error) {
 				return "", fmt.Errorf("%s stays: it is not to be removed. Nothing was filed.", x.ID)
 			case x.Holds == nil:
 				return "", fmt.Errorf("%s had no second look: someone who did not write it checks it first. Nothing was filed.", x.ID)
-			case x.Owner != "" && !f.ownerSaidYes(in.Card, x.ID):
-				return "", fmt.Errorf("%s needs the owner's word (%s), in auto mode too: ask him with ask_owner, naming %s in the question, and after his Yes file it with card set to that card's id. Nothing was filed.", x.ID, x.Owner, x.ID)
+			case x.Owner != "" && !f.ownerSaidYes(in.Card, l.Name, x.ID):
+				return "", fmt.Errorf("%s needs the owner's word (%s), in auto mode too: ask him with ask_owner, naming %s and the clean-up %s in the question, and after his Yes file it with card set to that card's id. Nothing was filed.", x.ID, x.Owner, x.ID, l.Name)
 			case seen[x.ID] || x.Fix != "" && !f.junkGaveUp(x.Fix):
 				return "", fmt.Errorf("%s is filed already. Nothing was filed.", x.ID)
 			}
@@ -632,16 +646,18 @@ func (f *Factory) junkFile(l *junkList, in junkRequest) (string, error) {
 	if err := f.partsHold(); err != nil {
 		return "", err
 	}
-	// The files of each fix that is not merged yet: a new one that shares any
-	// of them waits for it.
+	// The files of each fix that is not merged yet, of any clean-up: a new one
+	// that shares any of them waits for it.
 	busy := map[string][]string{}
 	open := []string{}
-	for _, x := range l.Findings {
-		if it := f.find(x.Fix); it != nil && it.Lane != LaneDone && !f.junkGaveUp(x.Fix) {
-			if busy[x.Fix] == nil {
-				open = append(open, x.Fix)
+	for _, other := range f.junkLists() {
+		for _, x := range other.Findings {
+			if it := f.find(x.Fix); it != nil && it.Lane != LaneDone && !f.junkGaveUp(x.Fix) {
+				if busy[x.Fix] == nil {
+					open = append(open, x.Fix)
+				}
+				busy[x.Fix] = append(busy[x.Fix], x.files()...)
 			}
-			busy[x.Fix] = append(busy[x.Fix], x.files()...)
 		}
 	}
 	var out []string
@@ -692,17 +708,20 @@ func (x *junkFinding) files() []string {
 // junkGaveUp says a fix task ended or stopped with nothing of it merged.
 func (f *Factory) junkGaveUp(id string) bool {
 	it := f.find(id)
-	return it == nil || it.Lane == LaneStopped || it.Lane == LaneDone && !f.needMet(it)
+	return it == nil || it.Lane == LaneStopped || it.Lane == LaneDone && (it.Ended == EndListed || !f.needMet(it))
 }
 
 // ownerSaidYes says whether card is the Lead's question that names finding id
-// and that the owner himself answered Yes.
-func (f *Factory) ownerSaidYes(card, id string) bool {
+// and its clean-up, and that the owner himself answered Yes. Ids start at F1
+// in every list, so the id alone would let an old Yes file another finding.
+func (f *Factory) ownerSaidYes(card, list, id string) bool {
 	named := regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(id) + `\b`)
+	of := regexp.MustCompile(`(?i)(^|[^a-z0-9._-])` + regexp.QuoteMeta(list) + `($|[^a-z0-9_-])`)
 	for _, it := range f.items {
 		for _, d := range it.Decisions {
+			asked := d.Question + "\n" + strings.Join(d.Evidence, "\n")
 			if d.ID == card && d.Kind == "ask" && d.From == f.def.Foreman && d.Answer == "yes" && d.By == "you" &&
-				named.MatchString(d.Question+"\n"+strings.Join(d.Evidence, "\n")) {
+				named.MatchString(asked) && of.MatchString(asked) {
 				return true
 			}
 		}
@@ -745,6 +764,14 @@ func (f *Factory) junkEnd(it *Item) bool {
 	l := f.junkOf(it)
 	if l == nil {
 		return false
+	}
+	if slices.Contains(l.Fixes, it.ID) {
+		// A fix whose findings proved wrong: nothing to merge, so what needs
+		// it goes on, but nothing was removed. junkMoved adds the report.
+		it.Summary = "Nothing removed: the list says why."
+		f.finish(it, EndListed)
+		f.junkDrop(it)
+		return true
 	}
 	waiting := len(l.unchecked())
 	removable, owner, stays := l.sorted()
@@ -833,8 +860,8 @@ func (f *Factory) junkReport(l *junkList) string {
 	var merged []string
 	for _, id := range l.Fixes {
 		it := f.find(id)
-		if it == nil || !f.needMet(it) {
-			continue
+		if it == nil || it.Ended == EndListed || !f.needMet(it) {
+			continue // a listed fix merged nothing
 		}
 		merged = append(merged, id)
 		if f.git && it.MergeCommit != "" {

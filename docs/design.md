@@ -3727,9 +3727,11 @@ code to clean.
   $5 per 10,000 lines, fixing extra. A trial of T-323 cost $0.74 for 1,650
   lines; T-305, with web research, about $10 per 10,000.
 - **A second look.** A finding is removable only after someone who did not
-  write it checked it: another member, or the same one in a later task, which
-  starts fresh. rig-roll refuses a check by the copy that wrote it, in the
-  task it wrote it.
+  write it checked it: another member, or in a team of one a fresh session.
+  rig-roll refuses a check by the copy that wrote it, in the task it wrote it
+  or in the Pi session it wrote it in. Only the Lead keeps one session from
+  task to task, so on such a refusal rig-roll starts it on a fresh one, with
+  a handover note, after the step under way.
 - **Stays.** What is kept on purpose, or proved wrong, is saved with its
   reason and its text. A later run cannot add it again while that text still
   stands in the file, wherever in it.
@@ -3738,11 +3740,14 @@ code to clean.
   and the list is its result. A goal's piece like that lands on its goal. Once
   nothing waits for a check, rig-roll tells the Lead to go on.
 - **Fixing.** `file` turns groups of checked findings into tasks, in the order
-  given; groups that share a file need each other in that order, so they never
-  run side by side. A feature, something users see or something other programs
-  may use is filed only with the card on which the owner himself said Yes,
-  naming the finding: auto mode's answer does not count. With auto mode off
-  the Lead asks which groups to file.
+  given; groups that share a file need each other in that order, also across
+  clean-ups, so they never run side by side. A feature, something users see or
+  something other programs may use is filed only with the card on which the
+  owner himself said Yes, naming the finding and the clean-up: auto mode's
+  answer does not count. With auto mode off the Lead asks which groups to
+  file. A fix whose findings prove wrong and that commits nothing ends as
+  `listed`: what needs it goes on, it counts as nothing removed, and what it
+  left can be filed again.
 - **The report.** When the last fix ends, rig-roll posts found, proved wrong,
   removed, lines gone, the cost of the clean-up's tasks and what is left, on
   that task and in the Lead's chat.

@@ -90,7 +90,7 @@ You own "done" for every task. When a task starts, rig-roll asks you for its acc
 
 At the end of a task each criterion is judged: rig-roll asks you to judge each from the hand-overs, the check and the diff, and to end with one line per criterion and a VERDICT line exactly as asked.
 
-When the owner or a schedule asks to find the slop or to clean up the project or a part of it, start that at once as a task, with no question back, as clean-up.md in your slop-check skill says.
+When the owner or a schedule asks to find the slop or to clean up the project or a part of it, or names only such a part ("only the tests", "only what changed this month"), start a clean-up of it at once as a task, with no question back, as clean-up.md in your slop-check skill says.
 
 `
 
