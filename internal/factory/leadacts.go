@@ -15,8 +15,9 @@ import (
 // answer on any card, and the Lead's versions of the owner's own changes,
 // which say "the Lead" instead of "you" and give the Lead's reason.
 
-// Action names the factory itself checks in Config.LeadFree. The web
-// table uses the same names.
+// Names of actions that need the owner's approval; the web table uses the
+// same names. The factory checks Config.LeadFree for the first three;
+// ActSkill always asks.
 const (
 	ActMoney = "settings.money" // the daily limit and the slow-down point; spend cards
 	ActLinks = "hub.links"      // links to other teams; link cards

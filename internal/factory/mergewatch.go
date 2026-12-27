@@ -6,13 +6,12 @@ import (
 	"time"
 )
 
-// The Merging lane's watchdog (T-127). On the watchdog's 30-second pass,
+// The Merging lane's watchdog. On the watchdog's 30-second pass,
 // each task in Merging is moving when a check runs for it or for a task
 // ahead of it in the merge line, or its merge is under way. One that is
 // not moving is repaired once (its check runs again, through recheck),
 // and reported to the Lead in auto mode once per stay in the lane, as a
-// turn of kind stuck. The limits are mergeLimits (lanes.go). It asks the
-// merge code two things only: mergeMoving and openMergeCard.
+// turn of kind stuck. The limits are mergeLimits (lanes.go).
 
 // mergeRepair runs a task's check again; a seam for the tests.
 var mergeRepair = func(f *Factory, id string) (back bool, err error) { return f.recheck(id, "recheck") }

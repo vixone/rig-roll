@@ -202,7 +202,6 @@ type StageRun struct {
 // owner is asked.
 const visitLimit = 5
 
-// waitingToStart tells a summary that only says a task waits in line.
 // stageDoing is what a member does in a stage, in plain words: build is
 // "building", review "reviewing"; a stage without a word of its own is
 // "working on <stage>".
@@ -229,6 +228,7 @@ func stageDone(stage string) string {
 	return CapitalFirst(stage) + " is done."
 }
 
+// waitingToStart tells a summary that only says a task waits in line.
 func waitingToStart(s string) bool {
 	return strings.HasPrefix(s, "Queued") || s == startingLine || strings.HasPrefix(s, "Going back to the team")
 }
@@ -511,7 +511,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			work = it.Work
 		}
 		// Who has the task now, in the owner's words: the copy and what it
-		// does, never rig-roll's own work-item id (T-112).
+		// does, never rig-roll's own work-item id.
 		it.Summary = fmt.Sprintf("%s is %s.", f.workerLabel(m), stageDoing(stage.Name))
 		f.saveItem(it)
 		f.saveState()

@@ -21,7 +21,7 @@ import (
 type rebuildNote struct {
 	Factory string `json:"factory"`
 	At      string `json:"at"`
-	// Auto marks a self-update of auto mode (T-125): after the restart the
+	// Auto marks a self-update of auto mode: after the restart the
 	// team's activity gets one line and the Lead no turn. Newer is how
 	// many commits it brought.
 	Auto  bool `json:"auto,omitempty"`

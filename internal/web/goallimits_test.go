@@ -2,7 +2,7 @@ package web
 
 import "testing"
 
-// A goal at its limits (T-257): the card at the spending cap asks for one new
+// A goal at its limits: the card at the spending cap asks for one new
 // cap, and the plan card warns when today's spend limit is below the cap.
 func TestTheCapCardAndThePlanCardsWarning(t *testing.T) {
 	src := pageScript(t)

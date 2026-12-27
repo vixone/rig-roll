@@ -9,7 +9,7 @@ import (
 )
 
 // A fresh start or a compaction may be asked for at any time, also while the
-// member works (T-284). On an idle member it is done at once. In a turn, the
+// member works. On an idle member it is done at once. In a turn, the
 // member is asked, by a steer, to stop after the step under way
 // (midstage.go); the request is carried out on the idle member and the work
 // is sent again. Pi's compact aborts the turn under way, so it is never

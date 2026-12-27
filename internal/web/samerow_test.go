@@ -2,7 +2,7 @@ package web
 
 import "testing"
 
-// The member's row in the Board's panel (T-202) and in Chat (T-319): who,
+// The member's row in the Board's panel and in Chat: who,
 // what it does, its model and its context, then More. The panel names the
 // task in its title row above, so its row has the state; Chat's has the
 // task's name. The panel is narrow, so Compact and Fresh start are only in

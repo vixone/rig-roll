@@ -30,7 +30,7 @@ func stepRule(match string, g pitest.Gate) pitest.Rule {
 		Tools: []map[string]any{{"name": "bash", "args": map[string]any{"command": "sleep"}, "until": g.File}}}
 }
 
-// sent are the commands of a type whose line holds words, as "session line".
+// sentAs are the commands of a type whose line holds words, as "session line".
 func sentAs(log, typ, words string) []string {
 	b, _ := os.ReadFile(log)
 	var out []string
@@ -94,7 +94,7 @@ func handedOver(t *testing.T, f *Factory, words string) {
 	})
 }
 
-// quiet waits until the member is done with its turns and what follows them.
+// settled waits until the member is done with its turns and what follows them.
 func settled(t *testing.T, f *Factory, name string) {
 	t.Helper()
 	waitFor(t, "the member to be idle", func() bool {
@@ -210,7 +210,7 @@ func TestCompactPressedInAStageGoesOnAfterIt(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	inTool(t, f, "builder")
 	f.Compact("builder", "keep the names")
-	// Compact then Fresh: the fresh start replaces it (tried elsewhere).
+	// A second press does nothing: the first words stay.
 	f.Compact("builder", "")
 	if f.Asked("builder") != "compact" {
 		t.Fatalf("asked %q", f.Asked("builder"))

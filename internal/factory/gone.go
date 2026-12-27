@@ -7,7 +7,7 @@ import (
 )
 
 // A saved task keeps the name of its stage. When that stage is taken out of
-// the blueprint (T-168), the task goes on as after a hand move to the Lead
+// the blueprint, the task goes on as after a hand move to the Lead
 // (lanes.go): from the blueprint's start, on its own branch. A stage with a
 // new name counts as gone.
 

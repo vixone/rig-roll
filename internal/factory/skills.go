@@ -193,7 +193,7 @@ func (f *Factory) toolsOff(role string) []string {
 	return out
 }
 
-// fault says why a skill is not loaded, or "".
+// skillFault says why a skill is not loaded, or "".
 func (f *Factory) skillFault(s memberSkill) string {
 	if s.added == nil {
 		return ""

@@ -7,7 +7,7 @@ import (
 	"rigroll/internal/update"
 )
 
-// Auto mode updates rig-roll by itself (T-125). While the team that works
+// Auto mode updates rig-roll by itself. While the team that works
 // on rig-roll's own checkout has auto mode on and the checkout has commits
 // the running binary lacks, rig-roll builds them while the members work,
 // then holds the members for the restart (restartwait.go).

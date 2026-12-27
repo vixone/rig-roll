@@ -176,7 +176,7 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 }
 
 // logAdd adds an entry for by (a member, "owner" or "rig-roll") and gives it
-// back. Who may add is checked by the callers (LogAddTool, the page).
+// back. LogAddTool refuses every member but the Lead.
 func (f *Factory) logAdd(by string, in LogIn) (LogEntry, error) {
 	f.logMu.Lock()
 	defer f.logMu.Unlock()

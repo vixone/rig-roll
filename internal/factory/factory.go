@@ -502,9 +502,7 @@ type Factory struct {
 	lookAgain time.Time
 	lateSeen  int
 	// drain is set while a rebuild waits: no new stage starts (drain.go).
-	// holdShown are the holds the Scaling list says now; holdGone when
-	// each went missing, so a hold that flickers between two stages writes
-	// no line (scaling.go). Guarded by mu.
+	// Guarded by mu.
 	drain bool
 	// hold is set while a restart or a pause holds the members, and closed
 	// when they go on (restarthold.go, pause.go). restarting says a restart
@@ -517,24 +515,28 @@ type Factory struct {
 	pauseMark   time.Time
 	aside       *Member // the Lead's second session (aside.go)
 	looker      *Member // the retro's look at junk code (retrolook.go)
-	holdShown   map[string]ScaleHold
-	holdGone    map[string]time.Time
+	// holdShown are the holds the Scaling list says now; holdGone when
+	// each went missing, so a hold that flickers between two stages writes
+	// no line (scaling.go). Guarded by mu.
+	holdShown map[string]ScaleHold
+	holdGone  map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
 	tests testHubs
 	// design is the team's mock site and impeccable's helper (design.go).
 	design designRun
 	// ending are the copies whose stage a move by hand cut, by copy, until
 	// their turn has ended; checkStop stops a task's running check, by
-	// task; laneRefused are the engine's moves the table refused (lanes.go).
-	// Guarded by mu.
+	// task. Guarded by mu.
 	ending    map[string]string
 	checkStop map[string]func()
 	// reviewChecks are the checks that run beside a review, by task
 	// (reviewcheck.go).
 	reviewChecks map[string]*reviewCheck
 	underCheck   map[string]*checkRun // by task (atwork.go)
-	laneRefused  []MoveLine
-	sched        scheduleFile // schedules.go, under mu
+	// laneRefused are the engine's moves the table refused (lanes.go).
+	// Guarded by mu.
+	laneRefused []MoveLine
+	sched       scheduleFile // schedules.go, under mu
 }
 
 // holdEngine, set by a test before Open, keeps the factory's loops idle:

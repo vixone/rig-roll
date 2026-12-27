@@ -14,7 +14,7 @@ import (
 
 const backlogMatch = "you have not judged them yet"
 
-// idle is a team with its loops held, auto mode on and nothing in line.
+// idleTeam is a team with its loops held, auto mode on and nothing in line.
 func idleTeam(t *testing.T) *Factory {
 	t.Helper()
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")

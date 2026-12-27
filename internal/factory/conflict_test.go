@@ -224,8 +224,7 @@ func TestConflictWithoutAReviewStage(t *testing.T) {
 	}
 }
 
-// Two tasks add a test at the same place in one file, as T-14 and C-11 did
-// with internal/factory/auto_test.go.
+// Two tasks add a test at the same place in one file.
 func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	start := "package x\n\nfunc TestOne(t *testing.T) {}\n"
@@ -251,7 +250,7 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	f.Answer(pending(item(t, f, "T-1")).ID, "yes", "")
 	waitFor(t, "A merged", func() bool { return item(t, f, "T-1").State == "done" })
 	head := git(t, dir, "rev-parse", "HEAD")
-	// rig-roll finds the clash itself before B's merge card (T-71): the
+	// rig-roll finds the clash itself before B's merge card: the
 	// Builder resolves it first, and the only card says so.
 	waitFor(t, "card B", func() bool { d := pending(item(t, f, "T-2")); return d != nil && d.Kind == "merge" })
 	d := pending(item(t, f, "T-2"))
@@ -273,7 +272,7 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 }
 
 // A merge refused for another reason than a conflict stays in Merging with
-// a card (T-130); no fix brief goes out, and Yes merges once the checkout
+// a card; no fix brief goes out, and Yes merges once the checkout
 // is clean again.
 func TestADirtyCheckoutStillRefuses(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")

@@ -7,7 +7,7 @@ import (
 )
 
 // sideJS is the sidebar's task list cut from the page, with its real groups
-// (T-172, T-163). shows(pane) lists the groups with their rows; a folded one
+// shows(pane) lists the groups with their rows; a folded one
 // has "+" for its button and only the open task under it.
 func sideJS(t *testing.T, src string) string {
 	t.Helper()
@@ -30,7 +30,7 @@ const notes = () => all(draw(), (n) => n.tag === 'p').map(words).join('|');
 `
 }
 
-// openListJS is the task list and every way of opening a task (T-172). The
+// openListJS is the task list and every way of opening a task. The
 // team: the Lead has a task in each state; Builder's are all finished.
 func openListJS(t *testing.T) string {
 	t.Helper()

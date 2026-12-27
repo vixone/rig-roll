@@ -14,7 +14,7 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// The Lead's look at a task that takes long (T-299). On the watchdog's
+// The Lead's look at a task that takes long. On the watchdog's
 // 30-second pass, the work time of each task whose member works it now is
 // added up. At a sign (longLimits, lanes.go) the Lead gets one turn of kind
 // long, and answers go on, steer or stop. The look itself does not reach the

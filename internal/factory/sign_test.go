@@ -50,7 +50,7 @@ func TestTheScalingSignInEachState(t *testing.T) {
 			"Scaling: on · Builder is fixed at 2 by you, Reviewer is fixed at 1 by the Lead · no other role has room to grow",
 			"Open Settings, Members and choose “rig-roll decides” instead of “Fixed number” for Builder and Reviewer."},
 		// The starter team with Builder fixed: the switch is on, so the
-		// sign does not say off (T-60).
+		// sign does not say off.
 		{"one role fixed, the others at 1 to 1", true, []signRole{{label: "Analyst", lowest: 1, highest: 1}, fix(b(1, 3), 4, "owner"), r(1, 1)}, nil, 5, 6, "fixed",
 			"Scaling: on · Builder is fixed at 4 by you · no other role has room to grow",
 			"Open Settings, Members and choose “rig-roll decides” instead of “Fixed number” for Builder."},
