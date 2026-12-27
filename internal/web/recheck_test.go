@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// T-135: the Lead who asks for the check again is told when none ran,
+// The Lead who asks for the check again is told when none ran,
 // because the task clashed with newer work and went back to its Builder.
 func TestTheLeadIsToldWhenARecheckSendsTheTaskBack(t *testing.T) {
 	check, _ := holdCheck(t)

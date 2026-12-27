@@ -5,7 +5,7 @@ import (
 )
 
 // Settings, Members: each member is one line, and a value opens a small
-// window where it is changed (T-298).
+// window where it is changed.
 
 // memberLineJS is Members with its windows; the pickers and fields inside
 // them are stubs.

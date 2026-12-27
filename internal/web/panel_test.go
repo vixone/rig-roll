@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// panelJS is the board with the real chat pane and its parts (T-112):
+// panelJS is the board with the real chat pane and its parts:
 // the chat's own deeper pieces (a feed entry, the files row) are stubs.
 func panelJS(t *testing.T) string {
 	t.Helper()
@@ -87,7 +87,7 @@ console.log(S.moreOpen + ' ' + focused + ' ' + more().props['aria-expanded']);
 const menu = () => find(panelOf(BUILDER), (n) => n.props.id === 'more-menu');
 const items = () => all(menu(), (n) => n.props.role === 'menuitem');
 console.log(menu().props.role + ' | ' + items().map((b) => text(b) + (b.props['aria-disabled'] ? ' (off)' : '')).join(' | '));
-// Pressed while the copy works, they ask too (T-284).
+// Pressed while the copy works, they ask too.
 items()[2].props.onclick();
 console.log(actions.join(',') + ' ' + S.moreOpen);
 actions.length = 0;

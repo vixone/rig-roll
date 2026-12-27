@@ -7,7 +7,7 @@ import (
 )
 
 // navKeysJS is the page's key listener with the keys that get around it
-// (T-235): W, ?, [ and ], and the switcher's own. Three teams, one on a
+// W, ?, [ and ], and the switcher's own. Three teams, one on a
 // server; press answers true for a key the page takes.
 func navKeysJS(t *testing.T) string {
 	t.Helper()

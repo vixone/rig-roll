@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// A group stays as the owner left it (T-173): no way of opening a task folds
+// A group stays as the owner left it: no way of opening a task folds
 // or unfolds one, and the open task is always in the list. T-4 is finished
 // and T-1 is in the Backlog: both groups are folded at first.
 
