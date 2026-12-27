@@ -643,7 +643,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return false, nil
 		}
-		d := &Decision{Kind: "spend", Evidence: []string{"The limit itself is in Settings, Spend."}}
+		d := &Decision{Kind: "spend", Evidence: []string{"The limit itself is in Settings, Members, under Spend."}}
 		d.say(spendWords(f.Name, f.st.Spend[today()], f.st.Config.spendLimit()))
 		f.raise(it, d)
 		f.mu.Unlock()
