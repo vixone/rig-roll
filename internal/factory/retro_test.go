@@ -272,7 +272,7 @@ func TestTheRetroWaitsBehindEverythingElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Make one", "")
-	f.SayWith("lead", "a word from me", "", nil, false)
+	f.SayWithMarks("lead", "a word from me", "", nil, nil, false)
 	waitFor(t, "all of them waiting", func() bool { return len(leadQueue(f)) == 4 })
 	var kinds []string
 	for _, q := range leadQueue(f) {

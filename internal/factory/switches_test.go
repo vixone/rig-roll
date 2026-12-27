@@ -25,7 +25,9 @@ func TestASwitchChangesTheFolderAndNotTheState(t *testing.T) {
 	f, dir := held(t, linear, "analyst:spec", "builder:implement")
 	state, yaml := filepath.Join(dir, ".rig-roll", "state.json"), filepath.Join(DefDir(dir), "factory.yaml")
 	f.Summary() // fills in the sessions, which the next save writes
-	f.SaveState()
+	f.mu.Lock()
+	f.saveState()
+	f.mu.Unlock()
 	was, before := read(t, state), read(t, yaml)
 	yes, no := true, false
 	for _, step := range []struct {

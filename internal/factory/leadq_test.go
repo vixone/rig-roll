@@ -150,7 +150,7 @@ func TestOwnerMessageGoesAheadOfTaskTurns(t *testing.T) {
 	if w := f.summaryLine(z); w != "Waiting for the Lead: size check (2 ahead)." {
 		t.Fatalf("%s lead wait %q", z, w)
 	}
-	if _, err := f.SayWith("lead", "owner words here", "", nil, false); err != nil {
+	if _, err := f.SayWithMarks("lead", "owner words here", "", nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	q := leadQueue(f)

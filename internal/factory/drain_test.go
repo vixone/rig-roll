@@ -33,7 +33,7 @@ func TestADrainLetsRunningStagesFinishAndStartsNothing(t *testing.T) {
 	if b := f.BusyWith(); len(b) != 0 || len(active(f)) != 0 {
 		t.Fatalf("busy %v, active %v during the drain", b, active(f))
 	}
-	if p, _ := f.placeOf("T-1"); p.Short != "Waits for the rebuild" {
+	if p := placeOf(f, "T-1"); p.Place != "Waits for the rebuild" {
 		t.Fatalf("T-1 place %+v", p)
 	}
 	if n := f.DrainStages(); n != 0 {

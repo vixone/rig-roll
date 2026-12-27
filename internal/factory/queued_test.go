@@ -92,9 +92,11 @@ func TestACopyWithAQueuedMessageOnItsWayIsNotTaken(t *testing.T) {
 			// The owner's words to the copy about another task leave it where it is.
 			b1.useSession(f.conversationSession("builder", "T-4"), "", "Back in the session for T-4.")
 			// The copy is not stopped.
-			if err := f.StopCopy("builder-1"); err == nil {
-				t.Error("builder-1 was stopped")
+			f.mu.Lock()
+			if !f.copyBusy(b1) {
+				t.Error("builder-1 may be stopped")
 			}
+			f.mu.Unlock()
 			// Neither another task's stage takes it, nor T-3's stage another
 			// copy, which would take the session from it: builder-2 is T-3's
 			// copy from before and free again.

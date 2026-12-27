@@ -21,7 +21,7 @@ func TestTheComputerStaysAwakeForThePhone(t *testing.T) {
 	phone.Store(false)
 	waitFor(t, "the release", func() bool { return held.Load() == 0 })
 
-	h.Factory("other").SayWith("builder", "slow", "", nil, false)
+	h.Factory("other").SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitFor(t, "the hold for work", func() bool { return held.Load() == 1 })
 	n := holds.Load()
 	phone.Store(true)

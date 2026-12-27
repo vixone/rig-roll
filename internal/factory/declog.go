@@ -101,7 +101,6 @@ func (f *Factory) readLog() ([]LogEntry, []byte, error) {
 		if json.Unmarshal(line, &e) != nil || logNum(e.ID) <= 0 {
 			continue
 		}
-		e.ReplacedBy = ""
 		out = append(out, e)
 	}
 	by := map[string]string{}

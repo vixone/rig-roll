@@ -40,7 +40,7 @@ const (
 	// memberEnv is set for a team member's Pi and all it starts (memberEnv
 	// in internal/factory/member.go): a member's own test run.
 	memberEnv = "RIGROLL_ROLE"
-	shardEnv  = "RIGROLL_TEST_SHARD" // "list", "solo", or the number of a copy
+	shardEnv  = "RIGROLL_TEST_SHARD" // "list" or the number of a copy
 
 	// noSyncEnv is store.NoSyncEnv, repeated here: the store's own tests
 	// call Main, so this package cannot import the store.

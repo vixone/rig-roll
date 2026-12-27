@@ -276,7 +276,7 @@ func TestTheFallbackSettingSurvivesARestart(t *testing.T) {
 	f.LimitSeen(atUse(t, 0.5, time.Now().Add(time.Hour)))
 	f.Close()
 	g := open(t, dir)
-	fb := g.Fallbacks()
+	fb := g.Summary().Fallbacks
 	if len(fb) != 1 || fb[0].Model != fable || fb[0].Fallback != opus || fb[0].Percent != 90 || !fb[0].On || fb[0].Used != 50 {
 		t.Fatalf("after restart: %+v", fb)
 	}
@@ -290,13 +290,13 @@ func TestTheSpecsRuleIsUsed(t *testing.T) {
 	os.WriteFile(yaml, append(b, "x-rig-roll:\n  modelFallbacks:\n    - model: "+fable+"\n      fallback: "+opus+"\n      percent: 95\n"...), 0o644)
 	pitest.Use(t)
 	f := open(t, dir)
-	fb := f.Fallbacks()
+	fb := f.Summary().Fallbacks
 	if len(fb) != 1 || !fb[0].FromSpec || fb[0].Percent != 95 || fb[0].Fallback != opus {
 		t.Fatalf("spec rule %+v", fb)
 	}
 	p := 80
 	f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Percent: &p}})
-	if fb := f.Fallbacks(); len(fb) != 1 || fb[0].FromSpec || fb[0].Percent != 80 || fb[0].Fallback != opus {
+	if fb := f.Summary().Fallbacks; len(fb) != 1 || fb[0].FromSpec || fb[0].Percent != 80 || fb[0].Fallback != opus {
 		t.Fatalf("owner's rule %+v", fb)
 	}
 }

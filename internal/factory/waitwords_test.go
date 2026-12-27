@@ -42,8 +42,6 @@ func TestTasksWaitForTheLead(t *testing.T) {
 	defer f.mu.Unlock()
 	lineUp(f, []string{"T-1", "T-2"}, "T-3")
 	f.st.Pins = nil
-	saved := f.st.LeadQueue
-	defer func() { f.st.LeadQueue = saved }()
 	f.st.LeadQueue = []*leadTurn{
 		{ID: "L-1", Task: "T-9", Kind: "card", Running: true},
 		{ID: "L-2", Task: "T-1", Kind: "card"},
@@ -52,7 +50,6 @@ func TestTasksWaitForTheLead(t *testing.T) {
 	}
 	r := f.role("builder")
 	r.Highest = 1
-	defer func() { r.Highest = 2 }()
 	h, ok := f.highestHold(r)
 	if !ok {
 		t.Fatal("no hold")
@@ -76,7 +73,6 @@ func TestNewTasksAndStartedTasksAreCountedApart(t *testing.T) {
 	askFor(f, "reviewer", "T-1", "T-2")
 	r := f.role("builder")
 	r.Highest = 1
-	defer func() { r.Highest = 2 }()
 	for _, m := range f.role("reviewer").copies {
 		f.busy[m.Copy] = "T-9"
 	}
@@ -135,7 +131,6 @@ func TestTheReviewerFullHoldsTheLine(t *testing.T) {
 	// Reviewer still holds the line, and the words say so.
 	r := f.role("builder")
 	r.Highest = 4
-	defer func() { r.Highest = 2 }()
 	h, ok = f.highestHold(r)
 	if !ok || !strings.Contains(h.Wait, "5 tasks are at the Reviewer") || h.Log != "New tasks wait in line: 5 tasks are at the Reviewer, and 2 is Reviewer's highest." {
 		t.Fatalf("hold %v %+v", ok, h)

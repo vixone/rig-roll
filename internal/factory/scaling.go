@@ -157,7 +157,7 @@ func (f *Factory) scaleOnce() {
 			}
 		}
 	}
-	changed = f.logHolds(holds, scaleNow()) || changed
+	changed = f.logHolds(holds, time.Now()) || changed
 	f.holds = holds
 	if changed {
 		f.saveState()
@@ -183,9 +183,6 @@ func (f *Factory) scaleOnce() {
 // the same task; without it the list would flap "Held" and "no longer
 // held" in the same second.
 var holdSettle = 15 * time.Second
-
-// scaleNow is the loop's clock; a test may put another in its place.
-var scaleNow = time.Now
 
 // logHolds writes a line to the Scaling list only where a hold really
 // changed: a new hold, or one whose reason changed, says so once; a hold

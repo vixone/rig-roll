@@ -56,7 +56,7 @@ func TestTheHubStreamSaysWhenALeadsRebuildMovesOn(t *testing.T) {
 	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	msgs := e.hubStream()
 	waitMark(t, msgs, "idle")
-	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
+	e.hub.Factory("other").SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitWorking(t, e)
 	if code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{}); code != 200 {
 		t.Fatalf("lead: %d %s", code, msg)

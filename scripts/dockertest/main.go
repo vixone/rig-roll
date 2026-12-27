@@ -761,14 +761,8 @@ func (t *try) call(method, path string, body, out any) error {
 }
 
 func state(it map[string]any) string {
-	if s, ok := it["state"].(string); ok {
-		return s
-	}
-	if inner, ok := it["item"].(map[string]any); ok {
-		s, _ := inner["state"].(string)
-		return s
-	}
-	return ""
+	s, _ := it["state"].(string)
+	return s
 }
 
 // lanIP is an address of this computer on a network other than itself.

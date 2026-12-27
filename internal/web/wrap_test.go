@@ -14,11 +14,6 @@ function find(n, pred) {
   for (const k of n.kids || []) { const r = find(k, pred); if (r) return r; }
   return null;
 }
-function parentOf(root, child) {
-  if (!root || typeof root !== 'object') return null;
-  for (const k of root.kids || []) { if (k === child) return root; const r = parentOf(k, child); if (r) return r; }
-  return null;
-}
 const hasText = (s) => (n) => (n.kids || []).some((k) => k === s);
 const style = (n) => (n && n.props && n.props.style) || '';
 const long = 'Fix the flaky test ' + 'TestAMessageToARoleReachesTheCopyOnTheTask'.padEnd(80, 'X') + ' now';

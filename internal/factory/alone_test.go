@@ -65,10 +65,9 @@ func TestAnAgentAloneHearsOnlyOfWhatItHas(t *testing.T) {
 			extras := f.extrasOn("solo")
 			f.mu.Unlock()
 			t.Setenv("RIGROLL_SKIP", strings.Join(aloneDrops, ","))
-			t.Setenv("RIGROLL_CAN_REBUILD", "1")
 			has := strings.Split(extRunAs(t, true, strings.Join(extras, ","),
 				`console.log(Object.keys(tools).join(","));`), ",")
-			// extRunAs clears the flag for the other cases; ask again with it.
+			// extRunAs passes no RIGROLL_CAN_REBUILD: add its tool by hand.
 			has = append(has, "hub_rebuild")
 			for _, d := range aloneDrops {
 				if slices.Contains(has, d) {

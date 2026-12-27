@@ -39,7 +39,7 @@ func TestTemplatesLoad(t *testing.T) {
 // Port 0 gives the server a free port, and the address it reports is the
 // real one (the test hub starts this way).
 func TestPortZeroTakesAFreePort(t *testing.T) {
-	ln, addr, err := listen(0)
+	ln, addr, err := listenAt("", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

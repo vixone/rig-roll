@@ -217,7 +217,7 @@ func TestStartCreatesFromOwnersBranch(t *testing.T) {
 }
 
 func TestStartRechecksOutExisting(t *testing.T) {
-	project, work := newFactory(t)
+	_, work := newFactory(t)
 	if err := Start(work, "rig-roll/a", "main"); err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,6 @@ func TestStartRechecksOutExisting(t *testing.T) {
 	if err := Start(work, "rig-roll/a", "main"); err != nil {
 		t.Fatal(err)
 	}
-	_ = project
 }
 
 func TestStartKeepsLeftovers(t *testing.T) {

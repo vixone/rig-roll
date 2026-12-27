@@ -36,7 +36,7 @@ func TestTheComputerStaysAwakeWhileAMemberWorks(t *testing.T) {
 	if holds.Load() != 0 {
 		t.Fatal("held awake with every team idle")
 	}
-	h.Factory("other").SayWith("builder", "slow", "", nil, false)
+	h.Factory("other").SayWithMarks("builder", "slow", "", nil, nil, false)
 	waitFor(t, "the hold", func() bool { return held.Load() == 1 })
 	time.Sleep(100 * time.Millisecond)
 	if holds.Load() != 1 {
@@ -46,7 +46,7 @@ func TestTheComputerStaysAwakeWhileAMemberWorks(t *testing.T) {
 	waitFor(t, "the release", func() bool { return held.Load() == 0 })
 
 	// A stop in the middle of a turn lets go too.
-	h.Factory("other").SayWith("builder", "once more", "", nil, false)
+	h.Factory("other").SayWithMarks("builder", "once more", "", nil, nil, false)
 	waitFor(t, "the second hold", func() bool { return held.Load() == 1 })
 	stop()
 	if held.Load() != 0 {

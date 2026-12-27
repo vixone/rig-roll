@@ -9,22 +9,18 @@ import (
 func (l *loader) validateResources() {
 	for _, file := range l.paths("runner") {
 		l.f.Runners = append(l.f.Runners, slug(file))
-		l.advise(file, "Runner")
 	}
 	for _, file := range l.paths("automation") {
 		l.f.Automations = append(l.f.Automations, path.Base(path.Dir(file)))
-		l.advise(file, "Automation")
 		l.checkAutomation(file, l.docs[file].raw)
 		l.f.Crons = append(l.f.Crons, cronsOf(file, l.docs[file])...)
 	}
 	for _, file := range l.paths("webhook") {
 		l.f.Webhooks = append(l.f.Webhooks, slug(file))
-		l.advise(file, "Webhook")
 		l.checkWebhook(file, l.docs[file].raw)
 	}
 	seenScorers := make(map[string]string)
 	for _, file := range l.paths("scorer") {
-		l.advise(file, "Scorer")
 		l.checkScorer(file, l.docs[file].raw, seenScorers)
 	}
 
@@ -38,7 +34,6 @@ func (l *loader) validateResources() {
 	}
 	seenSuites := make(map[string]string)
 	for _, file := range l.paths("benchmark-suite") {
-		l.advise(file, "Benchmark suite")
 		l.checkBenchmark(file, l.docs[file].raw, tasks[path.Dir(file)], seenSuites)
 	}
 }

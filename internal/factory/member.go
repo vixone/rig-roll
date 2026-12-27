@@ -33,7 +33,6 @@ type Member struct {
 	Copy  string // the copy's own name: builder-2, or lead for the Lead
 	N     int    // the copy's number
 	Kind  string // the worker's workerRole in the spec
-	Index int    // the role's place in the team
 	role  *role
 	aside bool // the Lead's second session (aside.go)
 	look  bool // with aside: the retro's look at junk code (retrolook.go)
@@ -187,7 +186,7 @@ func (f *Factory) rebuilds(m *Member) bool {
 func (f *Factory) memberEnv(m *Member) []string {
 	// rig-roll keeps members' sessions by id and does its own handover, so
 	// an extension that replaces the session behind its back is turned off.
-	env := []string{"PI_AUTO_HANDOVER_ENABLED=0", "RIGROLL_ROLE=" + m.Name, "RIGROLL_COPY=" + m.Copy}
+	env := []string{"PI_AUTO_HANDOVER_ENABLED=0", "RIGROLL_ROLE=" + m.Name}
 	if f.opt.Env != nil {
 		// The copy's own name: its tools act as that copy, of its role.
 		env = append(env, f.opt.Env(m.Copy)...)
@@ -992,14 +991,9 @@ func (m *Member) refreshStats() {
 	f.changed()
 }
 
-// ask sends the member one request from the engine and waits until it has
-// finished. It returns the member's last message.
-func (m *Member) ask(text string) (reply string, aborted bool, err error) {
-	return m.askWith(text, "")
-}
-
-// askWith is ask for a stage's turn: stage is the task whose stage's turn
-// this is, or "" (askLocked).
+// askWith sends the member one request from the engine and waits until it
+// has finished. It returns the member's last message. stage is the task
+// whose stage's turn this is, or "" (askLocked).
 func (m *Member) askWith(text, stage string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.releaseAsk()

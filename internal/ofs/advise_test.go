@@ -21,10 +21,9 @@ func TestAnotherToolsKeyOnAWorkerLoads(t *testing.T) {
 }
 
 func TestLoadListsTheAdvisoriesAndTheResources(t *testing.T) {
-	root := tree(t, map[string]string{"builder": "workerRole: implement\n"})
+	root := tree(t, map[string]string{"builder": "workerRole: implement\nmcpServers:\n  search:\n    command: search\n"})
 	os.MkdirAll(filepath.Join(root, "runners"), 0o755)
 	os.WriteFile(filepath.Join(root, "runners", "small.yaml"), []byte("platform:\n  os: linux\n  linux:\n    dockerImage: golang\n"), 0o644)
-	os.MkdirAll(filepath.Join(root, "skills"), 0o755)
 	f, err := Load(root)
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +31,7 @@ func TestLoadListsTheAdvisoriesAndTheResources(t *testing.T) {
 	if len(f.Runners) != 1 || f.Runners[0] != "small" {
 		t.Fatalf("runners %q", f.Runners)
 	}
-	want := []advisory{{"runners/small.yaml", "Runner"}, {"skills", "Skills directory"}}
+	want := []advisory{{"workers/builder/worker.md", "mcpServers"}}
 	if len(f.advisories) != len(want) {
 		t.Fatalf("advisories %v", f.advisories)
 	}

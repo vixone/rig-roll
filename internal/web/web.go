@@ -570,13 +570,6 @@ func (s *Server) member(w http.ResponseWriter, r *http.Request, f *factory.Facto
 		return
 	}
 	out := map[string]any{"sections": sec, "promptPath": path}
-	if r.URL.Query().Get("live") != "" {
-		if m, err := f.LiveModel(name); err == nil {
-			out["liveModel"] = m
-		} else {
-			out["liveError"] = err.Error()
-		}
-	}
 	reply(w, 200, out)
 }
 
