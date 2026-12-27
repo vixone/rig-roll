@@ -279,8 +279,7 @@ console.log(footFollows()); S.toEnd = true; console.log(footFollows() + ' ' + fo
 p.scrollTop = 2100; console.log(footFollows());
 innerWidth = 1440; console.log(footFollows()); innerWidth = 1000;
 S.mode = 'board'; S.toEnd = true; console.log(footFollows() + ' ' + S.toEnd);
-// An open list or menu stands at the top: the page stays on it.
-S.mode = 'chat'; S.sideOpen = true; console.log(footFollows()); S.sideOpen = false;
-S.moreOpen = true; console.log(footFollows()); S.moreOpen = false; console.log(footFollows());
-`, "false", "true false", "true", "false", "false false", "false", "false", "true")
+// An open menu stands at the top: the page stays on it.
+S.mode = 'chat'; S.moreOpen = true; console.log(footFollows()); S.moreOpen = false; console.log(footFollows());
+`, "false", "true false", "true", "false", "false false", "false", "true")
 }

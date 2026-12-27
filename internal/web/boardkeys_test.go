@@ -44,7 +44,7 @@ document.addEventListener = (_, f) => { keydown = f; };
 document.querySelectorAll = () => columns().map((c) => Object.assign(wrap(c, 0), { querySelectorAll: () => stops(c), querySelector: () => wrap(find(c, (n) => is(n, 'blane')), 0) }));
 document.querySelector = (q) => drawn().flat().find((e) => q.includes('"' + e.id + '"')) || null;
 let swKeys = [];
-const sideRows = () => [{ member: 'lead', id: 'T-1' }, { member: 'lead', id: 'T-2' }], curOpenId = () => 'T-1';
+const walkRows = () => [{ member: 'lead', id: 'T-1' }, { member: 'lead', id: 'T-2' }], curOpenId = () => 'T-1';
 const planEscape = () => false, pickEscape = () => false, memberEscape = () => false, navKey = () => false, swKey = (k) => { swKeys.push(k); return true; };
 ` + keys + `
 S.view = 'factory'; S.boardSel = '';
@@ -254,7 +254,7 @@ for (const r of keyRows().kids) console.log(r.kids.map(text).join(': '));
 	got := node(t, js)
 	for _, line := range []string{
 		"↑ ↓ ← →: On the Board: choose a card; Enter opens it, or a folded lane",
-		"J / K: Open the next or previous item in the list (on the Board: the card below or above)",
+		"J / K: Open the next or previous task: waiting on you, in progress, up next, then stopped (on the Board: the card below or above)",
 	} {
 		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(line) + `$`).MatchString(got) {
 			t.Errorf("missing %q in\n%s", line, got)

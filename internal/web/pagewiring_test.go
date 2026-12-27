@@ -138,7 +138,7 @@ function show(more, fac) {
   Object.assign(S, { view: 'factory', fid: 'team', m: 'lead', mode: 'tasks', app: { state: 'idle', newer: 0 }, hub: { factories: [], waiting: [], links: [] }, models: [], fac: team(fac) }, more);
   paint();
 }
-// open puts a conversation task on screen, in the Tasks view and the list.
+// open puts a conversation task on screen, in the Tasks view.
 function open(more, fac) {
   const it = Object.assign({ id: 'T-1', kind: 'conversation', title: 'Fix the door', state: 'open', member: 'lead', decisions: [], blocks: [] }, more);
   show({ items: { 'T-1': it }, open: { lead: 'T-1' } }, Object.assign({ items: [Object.assign({ lane: 'running', phase: 'running' }, it)] }, fac));
@@ -155,7 +155,7 @@ func wired(t *testing.T, steps string) string {
 }
 
 func TestThePageRunsInTheFakeBrowser(t *testing.T) {
-	if got := wired(t, "show(); say(!!$('task-list'), S.view);"); got != "true factory" {
+	if got := wired(t, "show(); say(!!q('.rail'), S.view);"); got != "true factory" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -262,15 +262,15 @@ const stop = (id) => q('[data-stop="' + id + '"]');
 stop('T-1').focus(); S.boardSel = 'T-2'; paint();
 say('card', document.activeElement === stop('T-2'));
 
-open(); S.reveal = 'T-1'; paint();
-say('reveal', q('[data-item="T-1"]').scrolled, S.reveal === '');
+S.hub = { factories: [{ id: 'team', name: 'Team' }], waiting: [], links: [] }; S.squareShown = ''; draw();
+say('square', S.squareShown);
 
 show({ settings: 'members', seatNext: 'builder' });
 say('seat', $('seat-builder').scrolled, S.seatNext === '');
 `)
 	want := `field true true 2 3
 card true
-reveal 1 true
+square team
 seat 1 true`
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -293,7 +293,7 @@ say('team', plan(), ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'ap
 say('spend', $('spend-open').textContent);
 click($('spend-open')); say('opens', S.settings);
 show({}, { scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true } }); say('no sign', !$('scale-sign'));
-show({}, { status: 'waiting', pill: 'Waiting on you', pillItem: 'T-1' });
+show({ mode: 'chat', chatAlone: true }, { status: 'waiting', pill: 'Waiting on you', pillItem: 'T-1' });
 say('sign', !!$('owner-sign'));
 `)
 	want := `keys true
@@ -317,12 +317,12 @@ setTidy = () => h('p', { id: 'marker-tidy' });
 const nav = (name) => app.querySelectorAll('button').find((b) => b.textContent.startsWith(name));
 show(); click(nav('Analytics')); paint(); say('analytics', S.mode, !!$('marker-analytics'));
 show({ settings: 'agent' }); click(button('Tidy')); paint(); say('tidy', S.settings, !!$('marker-tidy'));
-show({ mode: 'board' }); click(q('.sb-title')); say('heading', S.mode);
+show({ mode: 'board' }); click(q('[data-view="chat"]')); say('bar', S.mode);
 show({ mode: 'board', boardOpen: 'T-1' }); click($('chat-full')); say('full', S.mode);
 `)
 	want := `analytics analytics true
 tidy tidy true
-heading tasks
+bar chat
 full chat`
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -510,9 +510,9 @@ tab Now on the fallback`
 func TestThePageNamesWhoIsAtWorkAndEachSeatsFreshStart(t *testing.T) {
 	got := wired(t, `
 open();
-S.fac.items[0].atWork = { kind: 'member', name: 'Builder-2', stage: 'build' }; paint();
+S.fac.items[0].atWork = { kind: 'member', name: 'Builder-2', stage: 'build' }; S.modal = 'jump'; S.jump = 'door'; paint();
 say('row', q('[data-item="T-1"]').getAttribute('title').includes('Builder-2 · build'));
-say('task', q('.work-tag').textContent);
+S.modal = null; S.jump = ''; paint(); say('task', q('.work-tag').textContent);
 
 show({}, { members: [member('lead', { handoverTokens: 90000 }), member('builder', { handoverTokens: 175000 })] });
 for (const seat of ['builder', 'lead']) { an().seat = seat; say(seat, anHand()); }

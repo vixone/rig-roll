@@ -224,9 +224,9 @@ const S = { fid: '', open: {}, items: {}, m: '', mode: 'chat' };
 openFactory('a', '', '');
 const kept = S.mode;
 openFactory('a', '', 'T-7');
-console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead + ' ' + S.reveal);
+console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead);
 `
-	if got := node(t, js); got != "chat | tasks | T-7 T-7" {
+	if got := node(t, js); got != "chat | tasks | T-7" {
 		t.Fatalf("layout after opening: %s", got)
 	}
 }
@@ -311,10 +311,10 @@ function promptKeep() { return keep; } function loadItem(id) { loaded += id; } f
 const S = { m: 'lead', open: {}, mode: 'chat' };
 ` + fn(t, src, "showColumns") + fn(t, src, "openItem") + `
 openItem('reviewer', 'R-17');
-console.log(S.mode + ' | ' + S.m + ' ' + S.open.reviewer + ' ' + S.reveal + ' ' + loaded);
+console.log(S.mode + ' | ' + S.m + ' ' + S.open.reviewer + ' ' + loaded);
 keep = true; openItem('builder', 'B-1'); console.log(S.m); // unsent prompt text the owner keeps
 `
-	if got := node(t, js); got != "tasks | reviewer R-17 R-17 R-17 push\nreviewer" {
+	if got := node(t, js); got != "tasks | reviewer R-17 R-17 push\nreviewer" {
 		t.Fatalf("after openItem: %s", got)
 	}
 }
@@ -904,8 +904,8 @@ console.log(out.join('\n'));
 }
 
 // The owner took the Lead's Mailbox panel off its tab: the queue
-// stays behind it, but the tab draws no panel, empty or full, and the task
-// list is the last thing in the list pane.
+// stays behind it, but the tab draws no panel, empty or full, and neither
+// does the window of tasks.
 func TestTheLeadsTabHasNoMailbox(t *testing.T) {
 	js := openListJS(t) + `
 const queue = [
@@ -913,7 +913,7 @@ const queue = [
   { turn: 'L-2', kind: 'owner', words: 'your message', owner: true, at: '2026-12-21T17:56:00Z' },
   { turn: 'L-3', task: 'T-2', kind: 'report', words: 'report', at: '2026-12-21T15:55:00Z' },
 ];
-S.fac.leadQueue = []; const before = words(draw());
+S.jump = 'task'; S.fac.leadQueue = []; const before = words(draw());
 S.fac.leadQueue = queue; console.log(words(draw()) === before, words(draw()).includes('size check'));
 `
 	if got := node(t, js); got != "true false" {
