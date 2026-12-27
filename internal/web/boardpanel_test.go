@@ -46,7 +46,7 @@ const buttons = (p) => all(find(p, (n) => n.props.class === 'cbox-foot') || p, (
 const press = (p, label) => buttons(p).find((b) => text(b) === label).props.onclick();
 // shape is the panel's parts in order.
 const shape = (p) => {
-  const [task, who, body] = p.kids, [middle, box] = body.kids;
+  const [task, who, body] = p.kids, [middle, , box] = body.kids; // the arrow stands between (T-422)
   return [task.props['data-row'], who.props['data-row'], middle.props.id, area(box).props.id].join(' ');
 };
 const foot = () => footBar({}, cur()).kids.map((k) => k.props.id || (area(k) && area(k).props.id)).join(' ');

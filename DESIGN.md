@@ -273,7 +273,7 @@ At 1180px and less the right bar is away until its button slides it over the pag
 
 ## Depth
 
-A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), the Board's side panel (`-12px 0 32px`), the right bar slid over the page (`-16px 0 32px`), a card being moved on All factories (`0 16px 40px`) and the figures over a chart (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
+A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), the Board's side panel (`-12px 0 32px`), the right bar slid over the page (`-16px 0 32px`), a card being moved on All factories (`0 16px 40px`), the figures over a chart (`0 8px 24px`) and the arrow back to the newest over a chat (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
 
 Every z-index is one of the `--z-` names in `page.html`, never a number. `layers_test.go` checks it.
 
