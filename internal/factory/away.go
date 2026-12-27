@@ -136,7 +136,7 @@ func (f *Factory) reportOf(it *Item, merged bool) string {
 	if it.Goal != nil {
 		report = f.goalHandedReport(it)
 	}
-	if report = forOthers(report, len(it.Run.Criteria) > 0, merged); report == "" {
+	if report = forOthers(dropNeed(report), len(it.Run.Criteria) > 0, merged); report == "" {
 		report = it.Summary
 	}
 	return report

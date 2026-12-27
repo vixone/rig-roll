@@ -215,7 +215,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 		b.WriteString(". There were two rounds of such pieces already, so the owner is asked before any more is built: write your report all the same, saying what is left.")
 	}
 	goOn, _, then := f.goalAfter(it)
-	b.WriteString("\n\nOtherwise write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain. " + then)
+	b.WriteString("\n\nOtherwise write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain." + shortAsk + " " + then)
 	if f.judged(it) {
 		b.WriteString("\n\n## Then judge each criterion\n\n" + criteriaList(r.Criteria) + "\nAfter the report, one line for each criterion, by its number:\n\n" + markForms)
 	}
@@ -242,7 +242,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 		r.Criteria, _ = parseMarks(reply, r.Criteria)
 		r.Judged = changes
 	}
-	it.Report, it.Summary = reply, firstLine(reply)
+	it.Report, it.Summary = reply, summaryLine(reply)
 	if d := droppedLine(it); d != "" {
 		it.Report += "\n\n" + d
 		it.tell(d)

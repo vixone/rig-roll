@@ -153,7 +153,7 @@ func TestTheEndOfATaskIsNewsForThePhoneOnce(t *testing.T) {
 	f.saveItem(f.items[failed])
 	f.mu.Unlock()
 	n = theNews(t, f, 1)[0]
-	if n.How != "failed" || n.Phone || n.Report != "Stopped: the model is down" {
+	if n.How != "failed" || n.Phone || n.Sentence != "The model is down." || n.Report != "" {
 		t.Fatalf("news: %+v", n)
 	}
 }

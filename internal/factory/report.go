@@ -208,7 +208,7 @@ func (f *Factory) writeResult(it *Item) {
 		}
 		text = strings.TrimSpace("Not checked: " + why + ", so treat every link and figure as unconfirmed.\n\n" + text)
 	}
-	it.Summary = firstLine(text)
+	it.Summary = summaryLine(text)
 	text += fmt.Sprintf("\n\nPages that refused to be read: %d.", len(r.RefusedPages))
 	r.RefusedPages = nil // a task sent round again counts its own
 

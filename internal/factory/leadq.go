@@ -517,7 +517,11 @@ func turnHeader(t *leadTurn) string {
 	if task == "" {
 		task = "rig-roll"
 	}
-	return fmt.Sprintf("[%s · %s · %s]\n\n", task, t.ID, t.Kind)
+	head := fmt.Sprintf("[%s · %s · %s]\n\n", task, t.ID, t.Kind)
+	if t.Ref != "" { // outside.go
+		head += phoneAsk + "\n\n"
+	}
+	return head
 }
 
 func activityOf(t *leadTurn) string {

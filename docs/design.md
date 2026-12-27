@@ -3553,6 +3553,10 @@ know neither.
   paired phone reaches a Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the
   Lead makes it: no item of its own, marked "From your phone" on the page.
+  The turn's prompt also says that the owner reads the answer on their phone:
+  the answer first, at most about 600 characters, one idea to a line, no
+  tables, no paths or codes they do not need, more offered in a line and the
+  long version when they ask.
   The Lead's final reply of that turn goes back formatted, cut into messages
   of at most 4096 UTF-16 units, each with its own formatting. Nothing else of
   the turn does. The
@@ -3659,10 +3663,26 @@ again until it works).
   are said in plain words.
 - `/team`, `/unpin` and `/help` as above; any other command (`/word`) answers with the
   list and reaches no Lead. A reply to an open card still answers the card.
-- **Reports.** When a task ends (done, stopped or failed) its short report
-  goes to the phone once, with the team and the task. A choice in the Phone
-  window (`PUT /api/chat/reports`): tasks made with `/task` (at first), all
-  tasks of every team, or none.
+- **Reports.** When a task ends it is told to the phone once, in one message.
+  A choice in the Phone window (`PUT /api/chat/reports`): tasks made with
+  `/task` (at first), all tasks of every team, or none. Without a tap it shows:
+  - in bold, the team and how it ended: done and merged, done and not merged,
+    done (a team or a task with no merge), failed, stopped or closed;
+  - the task's number and title;
+  - one sentence on what is different, or why it failed or stopped;
+  - "You need to: ...", only when there is something to do.
+
+  The whole report is under it, collapsed, cut at a sentence's end with "The
+  rest is on the page." when one message cannot hold it. A report gives the
+  two lines as `In short: ...` and `You need to: ...`; they are ordinary words
+  and stay on the page. The Lead's report turns ask for them, as do the review's
+  brief and a small task's build (rig-roll writes its own reports from those;
+  without one it says who built and who checked the work), and the list of a
+  clean-up has its own. A report without the first line shows its start, cut
+  at a sentence's end. A task that failed or stopped takes both from its
+  summary. rig-roll drops a need that only says to merge, and adds "answer its
+  card" while a card of the task waits. Another team gets the report without
+  the "You need to" line.
 - **Results of schedules.** With "Send me the result" on (8.4), the task's
   whole result goes instead, in as many messages as it takes, with the team
   and the schedule, whatever team is chosen and whatever the choice above.
