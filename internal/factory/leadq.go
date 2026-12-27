@@ -94,6 +94,8 @@ type leadTurn struct {
 	// tells of (stale.go).
 	Listed []listedTask      `json:"listed,omitempty"`
 	Ages   map[string]string `json:"ages,omitempty"`
+	// Call is the call back the Lead asked for in this turn (calls.go).
+	Call *leadCall `json:"call,omitempty"`
 }
 
 // leadCut is a piece the Lead had been given and not answered when the
@@ -128,13 +130,13 @@ var turnStep = map[string]string{"size": "size", "split": "size", "brief": "size
 var kindWords = map[string]string{
 	"size": "size check", "split": "split of a goal", "brief": "brief", "gate": "gate question", "parts": "split of a plan", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
-	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble", "long": "look at a long task", "team": "message from a linked team", "still": "a goal that stands still",
+	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble", "long": "look at a long task", "team": "message from a linked team", "still": "a goal that stands still", "wake": "call back",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
 	"size": "size", "split": "split", "brief": "brief", "gate": "gate", "parts": "plan split", "route": "route", "report": "report", "stage": "stage",
-	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble", "long": "long task", "team": "linked team", "still": "standstill",
+	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble", "long": "long task", "team": "linked team", "still": "standstill", "wake": "call",
 }
 
 func turnWords(kind string) string {
@@ -152,6 +154,17 @@ func (f *Factory) startLead() {
 	f.leadImgs = map[string][]image{}
 	f.leadWake = make(chan struct{}, 1)
 	for _, t := range f.st.LeadQueue {
+		if driven(t.Kind) {
+			t.Call = nil // the step is asked again from its start
+		} else if t.Running && !t.Aside && t.onCall() {
+			if readsAnswer[t.Kind] {
+				// Parked: it waits for its call, and no other turn answers it.
+				t.Running = false
+				f.st.LeadCut = append(f.st.LeadCut, leadCut{ID: t.ID, Task: t.Task, Kind: t.Kind})
+			} else {
+				f.wakeTurn(t)
+			}
+		}
 		if t.Running && t.Aside {
 			// Its prompt is in the second session, which starts empty now.
 			t.Running, t.Aside = false, false
@@ -231,8 +244,10 @@ func (f *Factory) pruneLeadQueue() {
 // for. Call with f.mu held.
 func (f *Factory) orphan(t *leadTurn) bool {
 	it := f.items[t.Task]
-	if t.Kind == "team" {
-		return false // it must arrive, also in a task closed since
+	if t.Kind == "team" || t.Call != nil {
+		// A message must arrive, also in a task closed since; a call is
+		// dropped by callStep.
+		return false
 	}
 	if !driven(t.Kind) {
 		if t.Card != "" && !f.cardHeld(t.Card) {
@@ -307,6 +322,9 @@ func (f *Factory) nextLeadTurn() *leadTurn {
 		if t.Running {
 			return nil // one at a time
 		}
+		if t.onCall() {
+			continue // it waits for its command (calls.go)
+		}
 		if f.heldTurn(t) {
 			continue // its goal is at a limit (goallimits.go)
 		}
@@ -346,7 +364,9 @@ func (f *Factory) leadLoop() {
 			}
 			continue
 		}
-		if t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) || t.Kind == "trouble" && !f.troubleTake(t) || t.Kind == "long" && !f.longTake(t) || t.Kind == "still" && !f.stillTake(t) {
+		// One whose call has come was taken before: it is not asked again
+		// whether it is due.
+		if t.Call == nil && (t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) || t.Kind == "trouble" && !f.troubleTake(t) || t.Kind == "long" && !f.longTake(t) || t.Kind == "still" && !f.stillTake(t)) {
 			f.removeTurn(t.ID) // not due any more; it is asked again
 			f.saveState()
 			f.mu.Unlock()
@@ -360,6 +380,7 @@ func (f *Factory) leadLoop() {
 		lead := f.member(f.def.Foreman)
 		images := f.leadImgs[t.ID]
 		turn := *t
+		called := callText(t)
 		again := ""
 		if turn.Ended > 0 {
 			again = endedLead
@@ -412,6 +433,7 @@ func (f *Factory) leadLoop() {
 		if turn.Kind == "retro" {
 			turn.Prompt = f.withLook(turn.Prompt)
 		}
+		turn.Prompt = called + turn.Prompt
 		var res leadResult
 		stops := 0
 		if lead != nil {
@@ -436,6 +458,15 @@ func (f *Factory) leadLoop() {
 			f.notesMu.Lock() // before f.mu; until its clean-up is through
 		}
 		f.mu.Lock()
+		if f.callEnded(turn.ID, res) { // parked until its call (calls.go)
+			f.mu.Unlock()
+			if turn.Kind == "retro" {
+				f.notesMu.Unlock()
+			}
+			f.changed()
+			lead.idleFresh()
+			continue
+		}
 		if f.keepPaused(turn.ID, res) || f.keepCut(turn.ID, lead, res.err) || f.keepEnded(turn.ID, &res, lead != nil && lead.stopCount() != stops) {
 			f.mu.Unlock()
 			if turn.Kind == "retro" {
@@ -560,6 +591,8 @@ func activityOf(t *leadTurn) string {
 		return "Looking at why the goal stands still" + on
 	case "look":
 		return "Taking the weekly look at old tasks"
+	case "wake":
+		return "Reading what a command wrote" + on
 	case "long":
 		return "Looking at a long task" + on
 	}
@@ -582,7 +615,7 @@ func (f *Factory) leadTurn(task, kind, prompt string, images []image, follow boo
 		t = &leadTurn{ID: f.nextID("L"), Task: task, Kind: kind, At: now()}
 		f.st.LeadQueue = append(f.st.LeadQueue, t)
 	}
-	t.Prompt, t.Follow, t.Running = prompt, follow, false
+	t.Prompt, t.Follow, t.Running, t.Call = prompt, follow, false, nil
 	ch := make(chan leadResult, 1)
 	f.leadWait[t.ID] = ch
 	f.keepImages(t, images)
@@ -645,7 +678,7 @@ func (f *Factory) dropLeadTurns(task string, idleOnly bool) {
 	kept := f.st.LeadQueue[:0]
 	var gone []string
 	for _, t := range f.st.LeadQueue {
-		if t.Task == task && !t.Running && t.Kind != "team" && !(idleOnly && f.leadWait[t.ID] != nil) {
+		if t.Task == task && !t.Running && t.Kind != "team" && !(idleOnly && f.leadWait[t.ID] != nil && t.Call == nil) {
 			gone = append(gone, t.ID)
 			continue
 		}
@@ -698,7 +731,7 @@ type LeadTurnInfo struct {
 // waitsForTask says whether a turn waits for its task, not for the Lead. Call
 // with f.mu held.
 func (f *Factory) waitsForTask(t *leadTurn) bool {
-	return !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t))
+	return !t.Running && (t.onCall() || driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t))
 }
 
 // leadQueueInfo is the mailbox in order, and the line that says what waits
@@ -737,6 +770,9 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 // route choice (2 ahead)." Empty when nothing of the task is in the
 // queue. Call with f.mu held.
 func (f *Factory) leadWaitOf(task string) string {
+	if line, _ := f.waitsOnCommand(task); line != "" {
+		return line
+	}
 	ahead := 0
 	for _, t := range f.leadOrder() {
 		if f.waitsForTask(t) {

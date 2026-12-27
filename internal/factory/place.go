@@ -285,7 +285,10 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 				role = r.Name
 			}
 		}
+		_, parked := f.waitsOnCommand(it.ID)
 		switch lw := f.leadWaitOf(it.ID); {
+		case parked:
+			p.Phase, p.Short, p.Text = PhaseRunning, "Waiting on a command", lw
 		case role != "":
 			p.Phase, p.Short = PhaseWaitsRole, "Waits for "+f.memberName(role)
 			if !strings.HasPrefix(p.Text, "Waiting for") {
