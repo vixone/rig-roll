@@ -53,9 +53,9 @@ func TestPhoneShortOfEachEnd(t *testing.T) {
 		{LaneDone, EndClosed, "", "Closed by you.", false, "Closed by you.", "", "", false},
 		// The sign-in command shows: pressing Continue alone would fail again.
 		{LaneStopped, "", "", "Ann cannot work: " + signInWhy("No model selected", "pi (then type /login)") + " Then press Continue.", true,
-			"Ann cannot work: Pi is not signed in.", "to sign in, run: pi (then type /login). Then press Continue.", "", false},
+			"Ann cannot work: Pi is not signed in.", "sign in, run: pi (then type /login). Then press Continue.", "", false},
 		{LaneStopped, "", "", "Stopped: Ann cannot work: " + signInWhy("401 refused", "pi (then type /login)"), true,
-			"Ann cannot work: the sign-in has expired or was refused.", "to sign in again, run: pi (then type /login).", "", false},
+			"Ann cannot work: the sign-in has expired or was refused.", "sign in again, run: pi (then type /login).", "", false},
 	} {
 		id := newTask(f, "one")
 		f.mu.Lock()

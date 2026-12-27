@@ -149,8 +149,8 @@ func fromSummary(summary string) (said, need string, more bool) {
 			more = true
 		}
 	}
-	need = strings.TrimPrefix(strings.Join(needs, " "), "Then ")
 	// It follows "You need to:".
+	need = strings.TrimPrefix(strings.TrimPrefix(strings.Join(needs, " "), "Then "), "To ")
 	if r := []rune(need); len(r) > 1 && unicode.IsLower(r[1]) {
 		r[0] = unicode.ToLower(r[0])
 		need = string(r)
