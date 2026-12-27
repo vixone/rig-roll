@@ -126,8 +126,8 @@ func (f *Factory) ownRows(role string) []OwnRow {
 }
 
 // loadOwn is what the member's next Pi loads: the extensions switched on for
-// it that are here and start. args are that Pi's arguments without them.
-func (f *Factory) loadOwn(m *Member, dir string, args []string) ownLoad {
+// it that are here and start. args and env are that Pi's, without them.
+func (f *Factory) loadOwn(m *Member, dir string, args, env []string) ownLoad {
 	var load ownLoad
 	f.mu.Lock()
 	var on []string
@@ -155,7 +155,7 @@ func (f *Factory) loadOwn(m *Member, dir string, args []string) ownLoad {
 			i++
 		}
 	}
-	res := f.probeOwn(dir, base, slices.Concat(f.memberEnv(m), ownEnv), exts)
+	res := f.probeOwn(dir, base, slices.Concat(env, ownEnv), exts)
 	var said []string
 	f.mu.Lock()
 	ms := m.state()

@@ -44,12 +44,12 @@ func atUse(t *testing.T, use float64, reset time.Time) LimitHeaders {
 	return h
 }
 
-func setClock(t *testing.T, at time.Time) *time.Time {
-	now := at
-	old := limitClock
-	limitClock = func() time.Time { return now }
-	t.Cleanup(func() { limitClock = old })
-	return &now
+// setClock stops the limits' clock at a time for this test. The team's loops
+// read the clock, so limitClock itself is never swapped.
+func setClock(t *testing.T, at time.Time) time.Time {
+	clockAt.Store(&at)
+	t.Cleanup(func() { clockAt.Store(nil) })
+	return at
 }
 
 func fallbackTeam(t *testing.T, rules ...pitest.Rule) (*Factory, string) {
@@ -132,7 +132,7 @@ func TestAMemberAtThePercentTakesItsNextTurnOnTheFallback(t *testing.T) {
 	if got := modelsSent(t, log, "analyst"); strings.Join(got, " ") != "prompt "+opus+" prompt" {
 		t.Fatalf("at 95%%: %v", got)
 	}
-	want := "Analyst now runs on Opus 5.5: Fable 5.2 is at 95% of its limit, back at " + clockWords(reset, *now) + "."
+	want := "Analyst now runs on Opus 5.5: Fable 5.2 is at 95% of its limit, back at " + clockWords(reset, now) + "."
 	if !hasEvent(f, want) {
 		t.Fatalf("no line %q in %v", want, notes(f))
 	}
@@ -145,7 +145,7 @@ func TestAMemberAtThePercentTakesItsNextTurnOnTheFallback(t *testing.T) {
 		t.Fatalf("third: %v", got)
 	}
 	// The limit resets: back on Fable at the next turn.
-	*now = reset.Add(time.Minute)
+	setClock(t, reset.Add(time.Minute))
 	f.Member("analyst").ask("Fourth job")
 	if got := modelsSent(t, log, "analyst"); strings.Join(got[4:], " ") != fable+" prompt" {
 		t.Fatalf("after the reset: %v", got)
@@ -237,12 +237,12 @@ func TestATurnThatFailsOnTheLimitRunsAgainOnTheFallback(t *testing.T) {
 	if got != "prompt "+opus+" prompt" {
 		t.Fatalf("builder models %v", got)
 	}
-	want := "Builder now runs on Opus 5.5: Fable 5.2 hit its usage limit, tried again at " + clockWords(now.Add(limitRetryWait), *now) + "."
+	want := "Builder now runs on Opus 5.5: Fable 5.2 hit its usage limit, tried again at " + clockWords(now.Add(limitRetryWait), now) + "."
 	if !hasEvent(f, want) {
 		t.Fatalf("no line %q", want)
 	}
 	// After the wait, Fable is tried again.
-	*now = now.Add(limitRetryWait + time.Minute)
+	setClock(t, now.Add(limitRetryWait+time.Minute))
 	b := f.Member("builder")
 	b.ask("Later job")
 	if got := modelsSent(t, log, "builder"); got[len(got)-2] == opus || b.modelName() != fable {
