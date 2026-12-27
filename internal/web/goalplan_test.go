@@ -6,7 +6,7 @@ import "testing"
 // takes what they show. A card of another kind has no such fields.
 func TestThePlanCardsNumbersGoWithItsYes(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + paneJS(t, src) + fn(t, src, "planDraft") + fn(t, src, "planNumbers") + fn(t, src, "planSent") + `
+	js := treeJS + paneJS(t, src) + fn(t, src, "planDraft") + fn(t, src, "planNumbers") + fn(t, src, "planSent") + fn(t, src, "mergeAsk") + fn(t, src, "cardButtons") + `
 const S = { critOpen: {}, items: {}, otherText: '' };
 const sent = [];
 function answer(...a) { sent.push(a); } function render() {}

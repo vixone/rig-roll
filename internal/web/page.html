@@ -344,7 +344,8 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .rbar{grid-area:bar;box-sizing:border-box;min-width:0;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:18px;padding:16px 12px;border-left:1px solid var(--line);background:var(--side);font-size:13px}
 .rbar.over{grid-area:auto;grid-column:1;grid-row:2 / -1;justify-self:end;z-index:var(--z-panel);width:312px;max-width:100%;box-shadow:-16px 0 32px var(--shade)}
 .rbar>*{flex:none}
-.rbar>.ibtn{align-self:flex-end;margin:-8px 0 -12px}
+/* Close stays in sight however far the bar is scrolled. */
+.rbar>.rtop{position:sticky;top:-16px;display:flex;justify-content:flex-end;margin:-16px -12px -12px;padding:8px 12px 4px;background:var(--side)}
 .rbar>.tm{flex:1 0 auto;overflow:visible;padding:0}
 .rnews,.foryou{display:flex;flex-direction:column;gap:2px}
 .foryou{gap:8px}
@@ -578,6 +579,8 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-strip dd>small{display:block;margin-top:2px;min-height:17px;font-size:12px;line-height:1.4;color:var(--mute)}
 .an-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
 .an-four{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;align-items:start}
+/* Beside the right bar the two panels would cut the Seats table. */
+@media (max-width: 1900px){.withbar .an-two{grid-template-columns:minmax(0,1fr)}}
 .an-list{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
 .an-list li{display:flex;align-items:baseline;gap:8px;min-width:0;padding:7px 0;border-top:1px solid var(--line)}.an-list li:first-child{border-top:0}
 .an-list .num{margin-left:auto;flex:none;font-variant-numeric:tabular-nums}
@@ -3777,8 +3780,13 @@ function seeTeam(leaving) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ }
   return v.since || 0;
 }
-setInterval(() => { if (S.view === 'factory' && !document.hidden) render(); }, 60000); // each draw looks
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.view === 'factory' && S.fac && !S.fac.error) seeTeam(true); });
+// Each draw looks; a page that stands still looks each minute and on coming back.
+function lookNow() {
+  if (S.view !== 'factory' || !S.fac || S.fac.error) return;
+  if (document.hidden) seeTeam(true); else if (seeTeam() !== S.since) render();
+}
+setInterval(() => { if (!document.hidden) lookNow(); }, 60000);
+document.addEventListener('visibilitychange', lookNow);
 function barWide() { return innerWidth > 1475; }
 function barUp() { return !chatAlone() && (barWide() ? !pref('barShut', false) : !!S.barOver); }
 function closeBar() { S.barOver = false; focusAfterDraw('bar-toggle'); }
@@ -3854,7 +3862,7 @@ function rightBar(mem, since) {
   if (!barUp()) return null;
   const over = !barWide();
   return h('aside', { class: over ? 'rbar over' : 'rbar', id: 'rbar', 'aria-label': 'News and questions' },
-    over ? closeButton(closeBar, { id: 'bar-close' }) : null,
+    over ? h('div', { class: 'rtop' }, closeButton(closeBar, { id: 'bar-close' })) : null,
     newsPart(since),
     forYou(),
     !over && (S.mode === 'chat' || S.mode === 'tasks') ? teamPane(mem) : null);
@@ -3871,7 +3879,7 @@ function viewFactory() {
   const where = chat ? [['Chat'], [mem.displayName]] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
     : [['Tasks'], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
   const counts = board && S.board ? h('span', { role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f, true) : null;
-  const since = seeTeam(), wide = barWide(), team = !wide && !board && !figures && !alone;
+  const since = S.since = seeTeam(), wide = barWide(), team = !wide && !board && !figures && !alone;
   return h('div', { class: 'shell' + (alone ? ' alone' : '') },
     sideBar(f),
     h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') + (team ? ' withteam' : '') },

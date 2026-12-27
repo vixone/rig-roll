@@ -1974,7 +1974,8 @@ screen; phone widths get no design (the phone talks through Telegram, 8.11).
 reads from a distance (`--scale`). The browser's own zoom comes on top.
 
 **The frame.** The sidebar at the left, the header over the rest, the view in
-the middle with the bar under it, and in Tasks and Chat the team at the right. Every view has its own
+the middle with the bar under it, and at the right of a team's page, in Chat,
+Board, Analytics and Tasks, the right bar (T-400). Every view has its own
 address (`?view=`), so a reload and the browser's Back keep it.
 
 - **Sidebar** (`sideBar`): the factory with its folder, which opens the
@@ -1989,7 +1990,9 @@ address (`?view=`), so a reload and the browser's Back keep it.
 - **Header** (`headBar`): where you are. At the right come the signs, only
   when they have something to say, then Auto and the button of rig-roll itself
   (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while
-  a restart waits, 8.1).
+  a restart waits, 8.1). Last comes the button that folds the right bar away
+  and brings it back; while the bar is away it shows how many cards of this
+  team wait on the owner.
 - **Signs in the header.** The tasks that waited too long (4.3). What is held:
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
@@ -2005,7 +2008,36 @@ address (`?view=`), so a reload and the browser's Back keep it.
   runs several, with its ring, its name and its task, else what it does
   ("working", "idle", "when needed", "off", "cannot start"). A click opens its
   chat. Under it, in a member's chat, what that member did (its findings,
-  builds or reviews, the newest six first). Then what was merged today.
+  builds or reviews, the newest six first). Then what was merged today. The
+  list stands at the foot of the right bar; in a window of 1475 px and less it
+  is one row under the header.
+
+**The right bar** (`rightBar`, T-400) is 312 px wide, beside the header, the
+view and the bar. It holds the news, then the cards for the owner and, in Chat
+and Tasks, the team.
+
+- **News.** The tasks that ended since the owner last looked, the newest first,
+  four of them with "N more" for the rest, headed "Since 9:00". A line is the
+  title without its area ("Page: …") and the time; it says *failed* or
+  *stopped* where that is so. Pieces of a goal are not listed. A click opens
+  the line in place: the sentence about the task's end that the phone gets too
+  (else the task's summary), "You need to: …" when there is something to do,
+  and *Open T-n*. "All that is done" opens the Board with Done unfolded. With
+  nothing new, "Last done" shows the newest four.
+- **Last looked** is kept in the browser for each team: the time the owner last
+  left that team's page for half an hour or more. A visible page counts as
+  looked at; a hidden tab does not.
+- **For you (n).** This team's cards that wait on the owner, not those the Lead
+  holds, each with its question, what Yes does, what No does and the buttons;
+  a card with choices has one button for each, and No. An answer there is the
+  same as on the task's page, the second question before a merge whose check
+  failed included. A click on the question opens the card on its task, for why,
+  the details, the changed files and an answer in the owner's own words. With
+  none it says "Nothing waits for you."
+- **Folding.** The browser keeps the choice. In a window of 1475 px and less
+  the bar is away and the button slides it over the page, with the news and the
+  cards; *Close*, Escape or leaving through it closes it, and this is not kept.
+  With the chat alone there is no bar.
 
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
 Chat, Board, Analytics and Tasks, in three rows. Under 900 px of the page's own,
@@ -2093,7 +2125,7 @@ Steer and Stop, and Attach. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
 `F`, or the button at the end of the line, shows the chat alone: the sidebar,
-the team and the bar's two other rows go, and the sign for what waits on the owner moves into the header
+the right bar and the bar's two other rows go, and the sign for what waits on the owner moves into the header
 (`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
 opens the sidebar to find a task, until `Esc`.
@@ -3048,6 +3080,8 @@ Each point names its decision.
   "N more waiting" opens the rest in a scrolling list. At 1125 px and less one
   shows, and the strip stays at the bottom of the window. They lie below open
   windows. There is no sound.
+- A card that the open right bar shows has no notice; while the bar is away it
+  has one again. Cards of other teams keep theirs.
 - The browser's desktop notification is asked for on the owner's first click
   in the page. A new waiting card then gives a notification naming the factory
   and the card. Clicking it opens that factory.

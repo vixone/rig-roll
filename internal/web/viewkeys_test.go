@@ -139,9 +139,10 @@ for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T'
 	}
 }
 
-// While the chat stands alone the page draws no team column and hides the
-// sidebar until "/" opens it; the sign for what waits on the owner, which the
-// sidebar lists, moves into the header. The other views keep both.
+// While the chat stands alone the page draws no team and no right bar and
+// hides the sidebar until "/" opens it; the sign for what waits on the owner,
+// which the sidebar lists, moves into the header. The other views keep the
+// bar, and in a narrow window Chat and Tasks the team's row.
 func TestTheChatAloneKeepsWhatWaitsInSight(t *testing.T) {
 	src := pageScript(t)
 	js := treeJS + `
@@ -149,25 +150,31 @@ const S = { fac: { name: 'Notes', status: 'waiting', pill: 'Waiting on you · 1 
 const cur = () => ({ name: 'lead', displayName: 'Lead', lead: true }), lead = () => 'lead', memberLook = () => ({}), curOpenId = () => '', an = () => ({ seat: '' });
 const sideBar = () => h('div', { id: 'side' }), headBar = (f, where, extra) => h('header', null, extra), teamPane = () => h('aside', { id: 'team' }), setupBanner = () => null;
 const boardView = () => null, analyticsView = () => null, chatPane = () => null, centrePane = () => null, openItem = (m, id) => { console.log('open', m, id); };
+let wide = true;
+const barWide = () => wide, barUp = () => wide && !chatAlone(), seeTeam = () => 0, barButton = () => null, footBar = () => null, rightBar = () => barUp() ? h('aside', { id: 'bar' }) : null;
 ` + fn(t, src, "chatAlone") + fn(t, src, "ownerSign") + fn(t, src, "viewFactory") + `
 const has = (v, id) => all(v, (n) => n.props.id === id).length;
 for (const mode of ['chat', 'tasks', 'board', 'analytics']) {
   S.mode = mode; const v = viewFactory();
-  console.log(mode, v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign-head'));
+  console.log(mode, v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign-head'), 'bar', has(v, 'bar'), 'team', has(v, 'team'));
 }
 S.mode = 'chat'; all(viewFactory(), (n) => n.props.id === 'owner-sign-head')[0].props.onclick();
 S.chatAlone = false; const v = viewFactory(); console.log(v.props.class, v.kids[1].props.class, 'sign', has(v, 'owner-sign-head'));
+wide = false; for (const mode of ['chat', 'tasks', 'board']) { S.mode = mode; const n = viewFactory(); console.log(mode, n.kids[1].props.class, 'team', has(n, 'team')); }
 `
-	want := `chat shell alone fgrid sign 1
-tasks shell fgrid withteam sign 0
-board shell fgrid sign 0
-analytics shell fgrid sign 0
+	want := `chat shell alone fgrid sign 1 bar 0 team 0
+tasks shell fgrid withbar sign 0 bar 1 team 0
+board shell fgrid withbar sign 0 bar 1 team 0
+analytics shell fgrid withbar sign 0 bar 1 team 0
 open lead T-8
-shell fgrid withteam sign 0`
+shell fgrid withbar sign 0
+chat fgrid withteam team 1
+tasks fgrid withteam team 1
+board fgrid team 0`
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	if !strings.Contains(string(page), ".shell.alone>.sb:not(.open),.shell.alone .tm{display:none}") {
-		t.Error("the two bars are not hidden while the chat stands alone")
+	if !strings.Contains(string(page), ".shell.alone>.sb:not(.open){display:none}") {
+		t.Error("the sidebar is not hidden while the chat stands alone")
 	}
 }
