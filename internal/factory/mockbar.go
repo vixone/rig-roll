@@ -2,9 +2,7 @@ package factory
 
 import (
 	"bytes"
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -49,14 +47,6 @@ const mockBarWords = "Mark each choice on a page with data-pick=\"A\", data-pick
 // pickOnIndexOnly is what design start says when it could not set up
 // impeccable's pick-on-page mode for every page.
 const pickOnIndexOnly = "impeccable's pick-on-page is on for index.html only; use the bar's buttons on this page."
-
-func newToken() (string, error) {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(b), nil
-}
 
 // isPage says whether a name is an HTML page.
 func isPage(name string) bool {

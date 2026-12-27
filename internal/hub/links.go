@@ -1,8 +1,6 @@
 package hub
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -10,6 +8,7 @@ import (
 	"strings"
 
 	"rigroll/internal/factory"
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 )
 
@@ -36,8 +35,8 @@ type Link struct {
 	Why string `json:"why,omitempty"`
 }
 
-// MaxLinkPrompt is the longest prompt a link takes, in characters.
-const MaxLinkPrompt = 1000
+// maxLinkPrompt is the longest prompt a link takes, in characters.
+const maxLinkPrompt = 1000
 
 // cleanPrompt checks the owner's prompt for a link.
 func cleanPrompt(p string) (string, error) {
@@ -45,8 +44,8 @@ func cleanPrompt(p string) (string, error) {
 	if p == "" {
 		return "", errors.New("Say what should happen between these two.")
 	}
-	if len([]rune(p)) > MaxLinkPrompt {
-		return "", fmt.Errorf("Keep it under %d characters.", MaxLinkPrompt)
+	if len([]rune(p)) > maxLinkPrompt {
+		return "", fmt.Errorf("Keep it under %d characters.", maxLinkPrompt)
 	}
 	return p, nil
 }
@@ -63,6 +62,8 @@ func cleanInto(into string) (string, error) {
 }
 
 func (h *Hub) linksPath() string { return filepath.Join(h.opt.Home, "links.json") }
+
+func (h *Hub) registryPath() string { return filepath.Join(h.opt.Home, "registry.json") }
 
 func (h *Hub) loadLinks() error {
 	if _, err := store.ReadJSON(h.linksPath(), &h.links); err != nil {
@@ -182,9 +183,7 @@ func (h *Hub) keepLink(l Link) (Link, error) {
 		}
 	}
 	for {
-		b := make([]byte, 4)
-		rand.Read(b)
-		l.ID = "lnk-" + hex.EncodeToString(b)
+		l.ID = "lnk-" + platform.RandomHex(4)
 		if h.linkIndexLocked(l.ID) < 0 {
 			break
 		}
@@ -198,7 +197,7 @@ func (h *Hub) keepLink(l Link) (Link, error) {
 }
 
 // ErrLinkExists is returned for a second link between the same two factories.
-var ErrLinkExists = errors.New("That link already exists.")
+var ErrLinkExists = errors.New("These two factories are already linked.")
 
 // ErrNoLink is returned for a link id that is not there.
 var ErrNoLink = errors.New("There is no such link.")
@@ -258,7 +257,6 @@ func (h *Hub) changeLink(id string, change func(*Link)) error {
 	return nil
 }
 
-// RemoveLink removes a link.
 func (h *Hub) RemoveLink(id string) error {
 	h.mu.Lock()
 	i := h.linkIndexLocked(id)

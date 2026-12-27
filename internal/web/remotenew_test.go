@@ -331,7 +331,7 @@ function openFactory(id) { opened.push(id); }
 const document = { getElementById: () => null };
 const tick = () => new Promise((r) => setImmediate(r));
 `
-	for _, n := range names {
+	for _, n := range append(names, "nfOpen", "nfNoSend", "nfGitRefusal", "browserZone", "teamID") {
 		js += fn(t, src, n)
 	}
 	return js

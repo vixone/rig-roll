@@ -12,18 +12,9 @@ import (
 // every team idle, and lets go when it is gone. Work holds it either way.
 func TestTheComputerStaysAwakeForThePhone(t *testing.T) {
 	turn := pitest.NewGate(t)
-	pitest.Use(t, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
-	h, _ := newHub(t)
-	if _, err := h.Create(CreateRequest{Name: "Other", Project: defined(t, true)}); err != nil {
-		t.Fatal(err)
-	}
+	h, holds, held, hold := awakeHub(t, pitest.Rule{Match: "slow", Reply: "ok", Until: turn.File})
 	var phone atomic.Bool
-	var holds, held atomic.Int32
-	stop := h.StayAwake(20*time.Millisecond, phone.Load, func() func() {
-		holds.Add(1)
-		held.Add(1)
-		return func() { held.Add(-1) }
-	})
+	stop := h.StayAwake(20*time.Millisecond, phone.Load, hold)
 	defer stop()
 	phone.Store(true)
 	waitFor(t, "the hold for the phone", func() bool { return held.Load() == 1 })

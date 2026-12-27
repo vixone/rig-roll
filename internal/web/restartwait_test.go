@@ -382,7 +382,7 @@ func TestNoCheckOrMergeStartsWhileARestartWaits(t *testing.T) {
 // and Cancel, in place of Build and restart.
 func TestThePageNamesWhatARestartWaitsFor(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + fn(t, src, "appButton") + fn(t, src, "appPanel") + fn(t, src, "rebuildWaits") + `
+	js := treeJS + fn(t, src, "appBusy") + fn(t, src, "appButton") + fn(t, src, "appPanel") + fn(t, src, "rebuildWaits") + `
 function render() {} function loadApp() {} function rebuild() {} function cancelRebuild() {} function restartNow() {}
 function imageButton() {} function howtoButton() {} function rebuildStep() { return 'Waiting…'; } function stepSecs() { return 0; }
 function rebuildSteps() { return null; } function short(x) { return x || ''; }

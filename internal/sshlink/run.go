@@ -11,13 +11,13 @@ import (
 	"rigroll/internal/platform"
 )
 
-// RemoteError is a command that ran on the server and failed there.
-type RemoteError struct {
+// remoteError is a command that ran on the server and failed there.
+type remoteError struct {
 	Code int
 	Said string // the end of what it wrote to its error output
 }
 
-func (e *RemoteError) Error() string {
+func (e *remoteError) Error() string {
 	if e.Said == "" {
 		return fmt.Sprintf("The command on the server ended with code %d.", e.Code)
 	}
@@ -26,7 +26,7 @@ func (e *RemoteError) Error() string {
 
 // Run signs in to d as Open does and runs command in the server's shell, to
 // its end or until ctx ends. A failure to connect is an *Error, a command
-// that failed a *RemoteError. The command is ours: nothing typed on the page
+// that failed a *remoteError. The command is ours: nothing typed on the page
 // reaches it.
 func (c Client) Run(ctx context.Context, d Dest, known, script string, stdin io.Reader, stdout io.Writer) error {
 	path, err := c.path()
@@ -64,9 +64,9 @@ func (c Client) Run(ctx context.Context, d Dest, known, script string, stdin io.
 	case err == nil:
 		return nil
 	case errors.As(err, &exit) && exit.ExitCode() == 255: // ssh's own
-		return c.explain(ctx, path, d, conf, said.String())
+		return c.explain(ctx, d, conf, said.String())
 	case errors.As(err, &exit):
-		return &RemoteError{exit.ExitCode(), strings.TrimSpace(said.String())}
+		return &remoteError{exit.ExitCode(), strings.TrimSpace(said.String())}
 	}
 	return &Error{"", "ssh to " + d.Host + " failed: " + err.Error()}
 }

@@ -129,7 +129,6 @@ func TestSteerAndAbort(t *testing.T) {
 		t.Fatalf("steer not obeyed: %q", got)
 	}
 	p.Call(ctx, map[string]any{"type": "prompt", "message": "forever"})
-	time.Sleep(50 * time.Millisecond)
 	p.Call(ctx, map[string]any{"type": "clear_queue"})
 	if _, err := p.Call(ctx, map[string]any{"type": "abort"}); err != nil {
 		t.Fatal(err)

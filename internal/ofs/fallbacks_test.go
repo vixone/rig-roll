@@ -1,8 +1,6 @@
 package ofs
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -11,9 +9,7 @@ import (
 // provider than Anthropic, or a bad percent, is a problem.
 func TestModelFallbacksAreRead(t *testing.T) {
 	load := func(add string) (*Factory, error) {
-		root := tree(t, map[string]string{"builder": "workerRole: implement\n"})
-		b, _ := os.ReadFile(filepath.Join(root, "factory.yaml"))
-		os.WriteFile(filepath.Join(root, "factory.yaml"), append(b, add...), 0o644)
+		root, _ := withOwn(t, add)
 		return Load(root)
 	}
 	f, err := load("x-rig-roll:\n  modelFallbacks:\n    - model: anthropic/claude-fable-5-2\n      fallback: anthropic/claude-opus-5-5\n      percent: 95\n")

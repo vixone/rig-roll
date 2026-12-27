@@ -20,20 +20,20 @@ func TestMain(m *testing.M) { pitest.Main(m) }
 func TestTheBrowserOpensOnlyTheTestHub(t *testing.T) {
 	allowed := []string{"http://127.0.0.1:5123"}
 	for _, ok := range []string{"http://127.0.0.1:5123/", "http://127.0.0.1:5123/#/f/x"} {
-		if err := CheckURL(ok, allowed); err != nil {
+		if err := checkURL(ok, allowed); err != nil {
 			t.Errorf("%s: %v", ok, err)
 		}
 	}
 	for _, bad := range []string{"https://example.com", "http://127.0.0.1:4600/", "http://localhost:4600", "file:///etc/passwd", "javascript:alert(1)", "http://127.0.0.1.evil.com:5123/", "127.0.0.1:5123"} {
-		if err := CheckURL(bad, allowed); err == nil {
+		if err := checkURL(bad, allowed); err == nil {
 			t.Errorf("%s was let through", bad)
 		}
 	}
 	// What the owner adds is let through, but only on this computer.
-	if err := CheckURL("http://localhost:3000/x", append(allowed, "http://localhost:3000")); err != nil {
+	if err := checkURL("http://localhost:3000/x", append(allowed, "http://localhost:3000")); err != nil {
 		t.Error(err)
 	}
-	if err := CheckURL("http://example.com/", append(allowed, "http://example.com")); err == nil {
+	if err := checkURL("http://example.com/", append(allowed, "http://example.com")); err == nil {
 		t.Error("another host was let through because the list named it")
 	}
 }
@@ -118,7 +118,7 @@ func TestTheTestHubStartsOnAFreePortWithItsOwnData(t *testing.T) {
 	if !strings.HasPrefix(h.URL, "http://127.0.0.1:") || strings.HasSuffix(h.URL, ":4600") {
 		t.Fatalf("url %s", h.URL)
 	}
-	if _, err := os.Stat(filepath.Join(work, Folder, "home", "server.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(work, folder, "home", "server.json")); err != nil {
 		t.Fatal("the test hub's own data folder has no server.json")
 	}
 	if _, err := os.Stat(filepath.Join(owner, "server.json")); err == nil {
@@ -129,27 +129,14 @@ func TestTheTestHubStartsOnAFreePortWithItsOwnData(t *testing.T) {
 		t.Fatal(err)
 	}
 	var hub struct {
-		Factories []struct{ Name string } `json:"factories"`
+		Factories []struct{ ID, Name string } `json:"factories"`
 	}
 	json.NewDecoder(resp.Body).Decode(&hub)
 	resp.Body.Close()
-	b, _ := json.Marshal(hub)
-	if !strings.Contains(string(b), "Test team") {
-		t.Fatalf("the test hub has no test team: %s", b)
+	if len(hub.Factories) == 0 || hub.Factories[0].Name != "Test team" {
+		t.Fatalf("the test hub has no test team: %+v", hub)
 	}
 	// A new test hub starts with seed tasks and notes.
-	var fid struct {
-		Factories []struct{ ID string } `json:"factories"`
-	}
-	json.Unmarshal(b, &fid)
-	resp, err = http.Get(h.URL + "/api/hub")
-	if err == nil {
-		json.NewDecoder(resp.Body).Decode(&fid)
-		resp.Body.Close()
-	}
-	if len(fid.Factories) == 0 {
-		t.Fatal("no factory id")
-	}
 	body := func(path string) string {
 		resp, err := http.Get(h.URL + path)
 		if err != nil {
@@ -160,7 +147,7 @@ func TestTheTestHubStartsOnAFreePortWithItsOwnData(t *testing.T) {
 		io.Copy(&buf, resp.Body)
 		return buf.String()
 	}
-	if got := body("/api/f/" + fid.Factories[0].ID); !strings.Contains(got, seedTasks[0]) || !strings.Contains(got, seedTasks[3]) {
+	if got := body("/api/f/" + hub.Factories[0].ID); !strings.Contains(got, seedTasks[0]) || !strings.Contains(got, seedTasks[3]) {
 		t.Errorf("the seed tasks are missing: %.400s", got)
 	}
 	if got, err := os.ReadFile(filepath.Join(h.Project, ".rig-roll", "notes", "builder.json")); err != nil || !strings.Contains(string(got), "go vet") {
@@ -265,7 +252,11 @@ func TestSeedTasksGoToTheLeadWithThePagesOrigin(t *testing.T) {
 		w.Write([]byte(`{}`))
 	}))
 	defer srv.Close()
-	if err := seedTasksAt(srv.URL); err != nil {
+	a, err := seedAPIAt(srv.URL)
+	if err == nil {
+		err = a.giveTasks()
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != len(seedTasks) {

@@ -42,10 +42,10 @@ func TestADeletedSessionStillCounts(t *testing.T) {
 		}
 	}
 	x := &Index{Dir: dir, Removed: kept}
-	if _, err := x.Conversation("team-builder-T-7"); err != ErrRemoved {
+	if _, err := x.Conversation("team-builder-T-7"); err != errRemoved {
 		t.Fatalf("its text: %v", err)
 	}
-	if _, err := x.Conversation("team-builder-T-8"); err != ErrNoConversation {
+	if _, err := x.Conversation("team-builder-T-8"); err != errNoConversation {
 		t.Fatalf("no such session: %v", err)
 	}
 }

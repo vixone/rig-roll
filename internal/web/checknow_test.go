@@ -8,7 +8,7 @@ import "testing"
 func TestThePageSaysATeamsCheck(t *testing.T) {
 	src := pageScript(t)
 	code := treeJS
-	for _, name := range []string{"checkMin", "teamLine", "tickChecks", "busySign", "factoryCard", "viewSwitcher"} {
+	for _, name := range []string{"checkMin", "teamLine", "tickChecks", "busySign", "factoryCard", "viewSwitcher", "statusSign"} {
 		code += fn(t, src, name)
 	}
 	js := code + `

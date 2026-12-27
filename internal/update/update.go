@@ -18,8 +18,8 @@ import (
 	"time"
 )
 
-// BuildTimeout bounds one build.
-const BuildTimeout = 10 * time.Minute
+// buildTimeout bounds one build.
+const buildTimeout = 10 * time.Minute
 
 // Build is what the running binary was built from.
 type Build struct {
@@ -54,10 +54,10 @@ type Status struct {
 
 // Updater builds and swaps the binary.
 type Updater struct {
-	Exe     string // the running binary
+	exe     string // the running binary
 	Source  string // rig-roll's checkout; empty when unknown
 	Running Build
-	Restart func() // stops the server, which then starts Exe again
+	Restart func() // stops the server, which then starts exe again
 	// Container says rig-roll runs in its Docker image: without a source
 	// there, updating means rebuilding the image.
 	Container bool
@@ -81,48 +81,53 @@ func (u *Updater) SetStep(step string) {
 // New finds the running build and its checkout. sourceFile is a file of
 // package main as the compiler saw it, from runtime.Caller.
 func New(exe, sourceFile string, restart func()) *Updater {
-	u := &Updater{Exe: exe, Restart: restart, Running: Running(), state: "idle"}
-	u.Source = SourceDir(sourceFile)
+	u := &Updater{exe: exe, Restart: restart, Running: Running(), state: "idle"}
+	u.Source = sourceDir(sourceFile)
 	return u
 }
 
-// SourceDir is rig-roll's checkout, the folder of sourceFile (a file of
+// sourceDir is rig-roll's checkout, the folder of sourceFile (a file of
 // package main as the compiler saw it), or "" when that is not rig-roll.
-func SourceDir(sourceFile string) string {
+func sourceDir(sourceFile string) string {
 	// A binary built with -trimpath (the Docker image) has only a relative
 	// path, which says nothing about where the checkout is.
 	if sourceFile == "" || !filepath.IsAbs(sourceFile) {
 		return ""
 	}
-	if dir := filepath.Dir(sourceFile); isRigRoll(dir) {
+	if dir := filepath.Dir(sourceFile); IsRigRoll(dir) {
 		return dir
 	}
 	return ""
 }
 
 // SourceFrom is rig-roll's checkout: the folder dir names (RIGROLL_SOURCE)
-// when it is set, else what SourceDir finds from sourceFile.
+// when it is set, else what sourceDir finds from sourceFile.
 func SourceFrom(dir, sourceFile string) string {
 	if dir != "" {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
 			return ""
 		}
-		return SourceDir(filepath.Join(abs, "main.go"))
+		return sourceDir(filepath.Join(abs, "main.go"))
 	}
-	return SourceDir(sourceFile)
+	return sourceDir(sourceFile)
 }
 
-// ImageUpdate is how rig-roll is updated in its Docker image.
-const ImageUpdate = "git pull, then docker compose up --build"
+// imageUpdate is how rig-roll is updated in its Docker image.
+const imageUpdate = "git pull, then docker compose up --build"
 
-func isRigRoll(dir string) bool {
+// IsRigRoll says whether a folder is a checkout of rig-roll.
+func IsRigRoll(dir string) bool {
 	b, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 	if err != nil {
 		return false
 	}
-	first, _, _ := strings.Cut(string(b), "\n")
-	return strings.TrimSpace(first) == "module rigroll"
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.TrimSpace(l) == "module rigroll" {
+			return true
+		}
+	}
+	return false
 }
 
 // Busy says whether an Updater in state has a build or a restart under way.
@@ -144,18 +149,18 @@ func (u *Updater) Status() Status {
 	u.mu.Unlock()
 	st.Version, st.ReadyMade = st.Running.Words(), readyMade != ""
 	if u.Source == "" && u.Container {
-		st.Error = "This container has no rig-roll source to build from. Update by rebuilding the image: " + ImageUpdate + "."
+		st.Error = "This container has no rig-roll source to build from. Update by rebuilding the image: " + imageUpdate + "."
 		return st
 	}
 	if u.Source == "" && st.ReadyMade {
-		st.Error = "This is a ready-made program, so it has no Rebuild. To update: run git pull in your clone of rig-roll, then scripts/release.sh, run rig-roll stop, put the new program from dist/ in place of " + u.Exe + ", and run rig-roll up."
+		st.Error = "This is a ready-made program, so it has no Rebuild. To update: run git pull in your clone of rig-roll, then scripts/release.sh, run rig-roll stop, put the new program from dist/ in place of " + u.exe + ", and run rig-roll up."
 		return st
 	}
 	if u.Source == "" {
-		st.Error = "rig-roll does not know where its source is. Build it once by hand from its checkout: go build -o " + u.Exe + " ."
+		st.Error = "rig-roll does not know where its source is. Build it once by hand from its checkout: go build -o " + u.exe + " ."
 		return st
 	}
-	if !isRigRoll(u.Source) {
+	if !IsRigRoll(u.Source) {
 		st.Error = "rig-roll's checkout is no longer at " + u.Source + "."
 		return st
 	}
@@ -187,7 +192,7 @@ var ErrBusy = errors.New("rig-roll is already being built.")
 // running binary as <exe>.prev, puts the new one in its place and restarts;
 // on failure nothing is replaced and Status carries the output.
 func (u *Updater) Rebuild() error {
-	if u.Source == "" || !isRigRoll(u.Source) {
+	if u.Source == "" || !IsRigRoll(u.Source) {
 		return errors.New(u.Status().Error)
 	}
 	goBin, err := exec.LookPath("go")
@@ -206,8 +211,8 @@ func (u *Updater) Rebuild() error {
 }
 
 func (u *Updater) build(goBin string) {
-	next := u.Exe + ".next"
-	ctx, cancel := context.WithTimeout(context.Background(), BuildTimeout)
+	next := u.exe + ".next"
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, goBin, "build", "-o", next, ".")
 	cmd.Dir = u.Source
@@ -247,10 +252,10 @@ func (u *Updater) build(goBin string) {
 
 // swap keeps the running binary as .prev and moves next into its place.
 func (u *Updater) swap(next string) error {
-	if err := copyFile(u.Exe, u.Exe+".prev"); err != nil {
+	if err := copyFile(u.exe, u.exe+".prev"); err != nil {
 		return fmt.Errorf("Could not keep the previous binary: %v", err)
 	}
-	return os.Rename(next, u.Exe)
+	return os.Rename(next, u.exe)
 }
 
 func copyFile(from, to string) error {

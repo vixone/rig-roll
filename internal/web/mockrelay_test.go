@@ -464,33 +464,32 @@ func TestAServersMockSaysWhenTheConnectionIsLost(t *testing.T) {
 }
 
 // The link the Lead gives is the server's; a server team's page shows this
-// computer's, and says to update a server that passes no mocks on.
+// computer's, and a mock it does not pass on stays plain text.
 func TestThePageLinksAServersMockToThisComputer(t *testing.T) {
 	src := pageScript(t)
 	js := `
 const h = (tag, a, ...kids) => tag === 'a' ? '<' + a.href + '>' + kids.flat(9).join('') : tag === 'code' ? '{' + kids.flat(9).join('') + '}' : kids.flat(9).join('');
-const S = { view: 'factory', fid: 'lab~team', hub: { servers: [{ id: 'lab', name: 'Lab', mocks: { team: { port: 5001, far: 4000 } } }], factories: [{ id: 'lab~team', server: {}, mockRelay: true }] } };
-` + fn(t, src, "farLocal") + fn(t, src, "hubFactory") + fn(t, src, "linkAt") + fn(t, src, "mockLink") + fn(t, src, "linkOf") + fn(t, src, "mdInline") + `
+const S = { view: 'factory', fid: 'lab~team', hub: { servers: [{ id: 'lab', name: 'Lab', mocks: { team: { port: 5001, far: 4000 } } }] } };
+` + fn(t, src, "farLocal") + fn(t, src, "linkAt") + fn(t, src, "mockLink") + fn(t, src, "linkOf") + fn(t, src, "mdInline") + `
 const at = 'http:/' + '/127.0.0.1:4000/a.html';
 const say = (t) => mdInline(t).flat(9).join('');
 console.log(say('See ' + at + '.'));
 console.log(say('[the mock](' + at + ') [' + at + '](' + at + ')'));
 console.log(say('` + "`" + `127.0.0.1:4000/a.html` + "`" + ` localhost:4000 127.0.0.1:40001/a.html'));
-S.hub.servers[0].mocks = {}; S.hub.factories[0].mockRelay = false;
+S.hub.servers[0].mocks = {};
 console.log(say('127.0.0.1:4000/a.html and 127.0.0.1:3000/api'));
 console.log(say('[the mock](' + at + ')'));
 console.log(say('` + "`" + `127.0.0.1:4000/a.html` + "`" + ` ` + "`" + `npm test` + "`" + `'));
 S.fid = 'team'; console.log(say(at));
 `
 	here := "http://127.0.0.1:5001"
-	old := "(To open mock pages from Lab here, update rig-roll on it.)"
 	want := strings.Join([]string{
 		"See <" + here + "/a.html>" + here + "/a.html.",
 		"<" + here + "/a.html>the mock <" + here + "/a.html>" + here + "/a.html",
 		"{<" + here + "/a.html>" + here + "/a.html} <" + here + ">" + here + " 127.0.0.1:40001/a.html",
-		"127.0.0.1:4000/a.html " + old + " and 127.0.0.1:3000/api",
-		"the mock (http://127.0.0.1:4000/a.html) " + old,
-		"{127.0.0.1:4000/a.html} " + old + " {npm test}", // the words stay out of the code box
+		"127.0.0.1:4000/a.html and 127.0.0.1:3000/api",
+		"the mock (http://127.0.0.1:4000/a.html)",
+		"{127.0.0.1:4000/a.html} {npm test}",
 		"<http://127.0.0.1:4000/a.html>http://127.0.0.1:4000/a.html",
 	}, "\n")
 	if got := node(t, js); got != want {

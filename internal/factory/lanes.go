@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"sort"
@@ -908,7 +909,7 @@ func (f *Factory) begin(it *Item) error {
 // reopened after its merge starts on a new one (rule g). Call with f.mu
 // held.
 func (f *Factory) newBranch(it *Item) string {
-	slug := worktree.Slug(it.Title)
+	slug := cmp.Or(worktree.Slug(it.Title), "untitled")
 	name := "rig-roll/" + it.ID + "-" + slug
 	for n := 2; f.git && worktree.BranchExists(f.Project, name); n++ {
 		name = fmt.Sprintf("rig-roll/%s-%d-%s", it.ID, n, slug)

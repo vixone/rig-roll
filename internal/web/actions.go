@@ -602,7 +602,10 @@ func init() {
 			did: func(c *actCtx) string { return "exported the team to " + c.a.Dir }},
 		{Name: "settings.def_preview", Tool: "team_settings", Verb: "definition_preview", Route: "POST /api/f/{id}/definition/preview", Read: true,
 			Say: "show what an update from the team's source folder would change",
-			run: func(c *actCtx) (string, error) { return c.f.DefinitionPreview(c.a.Dir, c.a.Prompts) }},
+			run: func(c *actCtx) (string, error) {
+				text, _, err := c.f.DefinitionPreview(c.a.Dir, c.a.Prompts)
+				return text, err
+			}},
 		{Name: "settings.def_update", Tool: "team_settings", Verb: "definition_update", Route: "POST /api/f/{id}/definition/update",
 			Say: "update the team from its source folder", Ask: "It changes what each member can do.",
 			Undo: "team_settings action definition_undo, or Undo the last update in Settings, Definition",

@@ -119,9 +119,9 @@ func TestTheLeadReadsTheFlow(t *testing.T) {
 func flowJS(t *testing.T) string {
 	src := pageScript(t)
 	js := tagJS + "const sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (FLOW_PERIODS|AN_CATS|AN_MARKS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
-	for _, name := range []string{"money", "dur", "shortModel", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam", "loadFailed",
+	for _, name := range []string{"money", "dur", "shortModel", "loadFlow", "flowTime", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam", "loadFailed",
 		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatSlot", "anSeatFill", "anSeatName", "anConvName", "anKV", "anStep",
-		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anOver", "anHints", "anConvs", "anSeat"} {
+		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anOver", "anHints", "anConvs", "anSeat", "facPath"} {
 		js += fn(t, src, name)
 	}
 	return js + `
@@ -145,7 +145,7 @@ const document = { documentElement: {}, getElementById() { return null; }, hidde
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
 	js := flowJS(t) + `
-const S = { fid: 'f', flow: null };
+const S = { flowPeriod: 'all', fid: 'f', flow: null, fac: { retroEvery: 20 } };
 anTeam();
 const lane = (lane, name, x) => Object.assign({ lane, name, now: 0, median: 0, under90: 0, total: 0 }, x);
 S.flow = { fid: 'f', period: '7d', a: { spend: 512.5, requests: 1234, perMerged: 12.5, cached: 0.93, read: 3, total: 9, hourly: false,
@@ -174,7 +174,7 @@ console.log(calls.join(',') + '\n' + out);
 	for _, want := range []string{
 		`id="flow-7d" aria-pressed="true"`, `id="flow-all" aria-pressed="false"`, ">Today<", ">7 days<", ">All<",
 		`id="retro-now">Retro now<`, "after every 20 merged tasks",
-		"Merged tasks", ">41<", "38m 0s", "27 %", "$12.50", "$512.50", "1,234 requests", "93%", // tiles
+		"Merged tasks", ">41<", "38m 0s", "27%", "$12.50", "$512.50", "1,234 requests", "93%", // tiles
 		`aria-pressed="true">Team<`, "Builder ×2", "Still reading 6 of 9 conversations", "Spend per day", "$202.50", "40%", "95%", ">T-9<", ">180k<", "$310", // the spend and the seats
 		">T-50<", "A costly one", "sent back ×2", "$42.00", "bash", "12 failed · 12.0%", "2,000", // tasks and tools
 		"<th>Now</th>", "<th>Oldest</th>", "<th>Median</th>", "<th>9 in 10 under</th>", "<th>Total</th>", "<th>Cache</th>",
@@ -200,7 +200,7 @@ console.log(calls.join(',') + '\n' + out);
 // an empty team says so; a task opens as everywhere.
 func TestTheFlowPageLoadsFailsAndOpens(t *testing.T) {
 	js := flowJS(t) + `
-const S = { fid: 'f', flow: null, settings: null };
+const S = { flowPeriod: 'all', fid: 'f', flow: null, settings: null };
 answer = Promise.reject(new Error('down'));
 loadFlow('today');
 setTimeout(() => {
@@ -258,7 +258,7 @@ const conv = () => ({ id: 'f-builder-T-7', model: 'anthropic/claude-opus', think
 // facts that stand out, the chart and the chosen request.
 func TestASeatShowsItsConversationAndTheChosenRequest(t *testing.T) {
 	js := flowJS(t) + convJS + `
-const S = { fid: 'f', mode: 'analytics', view: 'factory', fac: {} };
+const S = { flowPeriod: 'all', fid: 'f', mode: 'analytics', view: 'factory', fac: {} };
 const answers = { '/api/f/f/analytics/seats/builder': { convs: [{ id: 'f-builder-T-7', task: 'T-7', title: 'Make it blue', n: 0, from: t0, to: t0 + 3600000, cost: 1.5, requests: 3, context: 180000, peak: 180000, copy: 'Builder 2' }, { id: 'f-builder-T-6.1', task: 'T-6', n: 1, from: t0 - 9e6, to: t0 - 8e6, cost: 0.2, requests: 4, context: 9000, peak: 9000 }] },
   '/api/f/f/analytics/conv/f-builder-T-7': conv(), '/api/f/f/analytics/conv/f-builder-T-7/item/8': { text: '<b>stop</b> now' }, '/api/f/f/analytics/conv/f-builder-T-7/find?q=needle': { items: [6] } };
 api = (m, p) => { calls.push(p); return p in answers ? Promise.resolve(answers[p]) : Promise.reject(new Error('no ' + p)); };
@@ -333,7 +333,7 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 // waits for Try again; the text of an item never becomes HTML.
 func TestASeatWithNothingAndAFailedLoad(t *testing.T) {
 	js := flowJS(t) + `
-const S = { fid: 'f', mode: 'analytics', view: 'factory', fac: {} };
+const S = { flowPeriod: 'all', fid: 'f', mode: 'analytics', view: 'factory', fac: {} };
 let list = { convs: [] };
 api = (m, p) => { calls.push(p); return p.includes('/seats/') ? Promise.resolve(list) : Promise.reject(new Error('gone')); };
 const tick = () => new Promise((r) => setTimeout(r, 5));

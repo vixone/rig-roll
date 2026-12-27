@@ -43,15 +43,19 @@ func defined(t *testing.T, withGit bool) string {
 	return dir
 }
 
+// handoverScript is what the Leads of twoFactories answer unless a test says
+// otherwise.
+var handoverScript = []pitest.Rule{
+	{Match: "Work came in from", Reply: "Took it on."},
+	{Match: `Stage "build"`, Reply: "Built it."},
+	{Match: "Write a short report", Reply: "Report: the parser is done."},
+}
+
 // twoFactories makes a hub with the factories A and B on their own folders.
 func twoFactories(t *testing.T, withGit bool, rules ...pitest.Rule) (*Hub, *factory.Factory, *factory.Factory) {
 	t.Helper()
 	if rules == nil {
-		rules = []pitest.Rule{
-			{Match: "Work came in from", Reply: "Took it on."},
-			{Match: `Stage "build"`, Reply: "Built it."},
-			{Match: "Write a short report", Reply: "Report: the parser is done."},
-		}
+		rules = handoverScript
 	}
 	pitest.Use(t, rules...)
 	h, _ := newHub(t)
@@ -382,11 +386,7 @@ func TestNoLoopAroundThreeTeams(t *testing.T) {
 
 // handoverRules are twoFactories' default script, with the log returned.
 func handoverRules(t *testing.T) string {
-	return pitest.Use(t,
-		pitest.Rule{Match: "Work came in from", Reply: "Took it on."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it."},
-		pitest.Rule{Match: "Write a short report", Reply: "Report: the parser is done."},
-	)
+	return pitest.Use(t, handoverScript...)
 }
 
 func TestTheLinkedLeadsTurnCarriesTheOwnersPrompt(t *testing.T) {

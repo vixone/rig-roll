@@ -237,9 +237,7 @@ func Commits(project, branch, base string) int {
 			continue
 		}
 		n, err := ofCommits("commits", project, b, headsPrefix+branch, func(from, to string) (int, error) {
-			out, err := git(project, "rev-list", "--count", from+".."+to, "--")
-			n, _ := strconv.Atoi(trim(out))
-			return n, err
+			return countCommits(project, from, to)
 		})
 		if err == nil {
 			return n

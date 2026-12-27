@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"rigroll/internal/factory"
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
 )
@@ -37,9 +37,7 @@ func keyPath(dir string) string { return filepath.Join(dir, "key.json") }
 // NewKey makes a key, keeps its hash in dir and returns it; replaced says
 // there was one before.
 func NewKey(dir string) (key string, replaced bool, err error) {
-	b := make([]byte, 32)
-	rand.Read(b)
-	key = "rigroll_" + hex.EncodeToString(b)
+	key = "rigroll_" + platform.RandomHex(32)
 	replaced = HasKey(dir)
 	sum := sha256.Sum256([]byte(key))
 	if err := store.WriteJSON(keyPath(dir), keyFile{hex.EncodeToString(sum[:])}); err != nil {

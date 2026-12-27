@@ -14,12 +14,12 @@ import (
 
 // The categories of what a context holds, in the order they are drawn.
 const (
-	CatPi     = iota // Pi's own system prompt
-	CatTools         // tool definitions
-	CatPrompt        // rig-roll's prompt
-	CatIn            // messages to the seat
-	CatOut           // the seat's replies
-	CatRes           // tool results
+	catPi     = iota // Pi's own system prompt
+	catTools         // tool definitions
+	catPrompt        // rig-roll's prompt
+	catIn            // messages to the seat
+	catOut           // the seat's replies
+	catRes           // tool results
 	cats
 )
 
@@ -96,8 +96,12 @@ type parsed struct {
 // kept is how many opened conversations stay in memory.
 const kept = 4
 
-// ErrNoConversation is given for a session with no file.
-var ErrNoConversation = errors.New("There is no such conversation.")
+// HandoverOpening is how factory.HandoverPrompt begins: a conversation shows
+// the request for a handover note as one.
+const HandoverOpening = "You are about to continue in a fresh session"
+
+// errNoConversation is given for a session with no file.
+var errNoConversation = errors.New("There is no such conversation.")
 
 // ErrNoItem is given for an item a conversation does not have.
 var ErrNoItem = errors.New("There is no such item in this conversation.")
@@ -142,17 +146,17 @@ func (x *Index) find(id string) (string, fs.FileInfo, error) {
 		return "", nil, err
 	}
 	for i := len(entries) - 1; i >= 0; i-- { // the newest first
-		if e := entries[i]; id != "" && !e.IsDir() && SessionID(e.Name()) == id {
+		if e := entries[i]; id != "" && !e.IsDir() && sessionID(e.Name()) == id {
 			info, err := e.Info()
 			return filepath.Join(x.Dir, e.Name()), info, err
 		}
 	}
 	for _, e := range x.removed() {
-		if id != "" && SessionID(sessionOf(e.Name())) == id {
-			return "", nil, ErrRemoved
+		if id != "" && sessionID(sessionOf(e.Name())) == id {
+			return "", nil, errRemoved
 		}
 	}
-	return "", nil, ErrNoConversation
+	return "", nil, errNoConversation
 }
 
 // Text is an item's full text.
@@ -187,7 +191,7 @@ type entry struct {
 	TargetID      string    `json:"targetId"`
 	FirstKept     string    `json:"firstKeptEntryId"`
 	Summary       string    `json:"summary"`
-	Usage         *Tokens   `json:"usage"`
+	Usage         *tokens   `json:"usage"`
 	System        *message  `json:"systemMessage"`
 	Message       *message  `json:"message"`
 }
@@ -200,7 +204,7 @@ type message struct {
 	Removed    []struct {
 		Name string `json:"name"`
 	} `json:"toolsRemoved"`
-	Usage      *Tokens `json:"usage"`
+	Usage      *tokens `json:"usage"`
 	ToolName   string  `json:"toolName"`
 	ToolCallID string  `json:"toolCallId"`
 	IsError    bool    `json:"isError"`
@@ -324,7 +328,7 @@ func (r *reader) entry(e *entry) {
 		if e.System != nil {
 			r.system(e, e.System, false)
 		}
-		r.add(e, Item{Cat: CatIn, Label: "Summary of what was compacted", Kind: "summary", text: e.Summary})
+		r.add(e, Item{Cat: catIn, Label: "Summary of what was compacted", Kind: "summary", text: e.Summary})
 	case "message":
 		if e.Message != nil {
 			r.message(e, e.Message)
@@ -340,35 +344,35 @@ func (r *reader) message(e *entry, m *message) {
 	case "user":
 		text, images := m.plain()
 		task, why, first := turn(text)
-		r.add(e, Item{Cat: CatIn, Label: first, Kind: why, Task: task, Size: images * imageSize, text: text})
+		r.add(e, Item{Cat: catIn, Label: first, Kind: why, Task: task, Size: images * imageSize, text: text})
 		r.mark(e, Mark{Kind: "turn", Task: task, Why: why, Text: firstLine(first)})
 	case "assistant":
-		if m.Usage == nil || m.Usage.Context() == 0 {
+		if m.Usage == nil || m.Usage.context() == 0 {
 			return // it failed before it was sent
 		}
-		u, n := m.Usage, m.Usage.Context()
+		u, n := m.Usage, m.Usage.context()
 		c.Cost += u.Cost.Total
 		c.Requests = append(c.Requests, Request{At: e.Timestamp.UnixMilli(), Context: n, Output: u.Output, Cost: u.Cost.Total, Cached: float64(u.CacheRead) / float64(n)})
 		for _, b := range m.blocks() {
 			switch b.Type {
 			case "text":
 				if strings.TrimSpace(b.Text) != "" {
-					r.add(e, Item{Cat: CatOut, Kind: "text", Label: b.Text, text: b.Text})
+					r.add(e, Item{Cat: catOut, Kind: "text", Label: b.Text, text: b.Text})
 				}
 			case "thinking":
 				label := b.Thinking
 				if strings.TrimSpace(label) == "" {
 					label = "Thinking, not shown by the model"
 				}
-				r.add(e, Item{Cat: CatOut, Kind: "thinking", Label: label, text: b.Thinking})
+				r.add(e, Item{Cat: catOut, Kind: "thinking", Label: label, text: b.Thinking})
 			case "toolCall":
 				r.calls[b.ID] = brief(b.Arguments)
-				r.add(e, Item{Cat: CatOut, Kind: "call", Tool: b.Name, Label: strings.TrimSpace(b.Name + " " + r.calls[b.ID]), text: indent(b.Arguments)})
+				r.add(e, Item{Cat: catOut, Kind: "call", Tool: b.Name, Label: strings.TrimSpace(b.Name + " " + r.calls[b.ID]), text: indent(b.Arguments)})
 			}
 		}
 	case "toolResult":
 		text, images := m.plain()
-		r.add(e, Item{Cat: CatRes, Tool: m.ToolName, Label: strings.TrimSpace(m.ToolName + " " + r.calls[m.ToolCallID]), Failed: m.IsError, Size: images * imageSize, text: text})
+		r.add(e, Item{Cat: catRes, Tool: m.ToolName, Label: strings.TrimSpace(m.ToolName + " " + r.calls[m.ToolCallID]), Failed: m.IsError, Size: images * imageSize, text: text})
 	}
 }
 
@@ -381,7 +385,7 @@ func (r *reader) system(e *entry, m *message, counts bool) {
 			if label == "" {
 				label = s.key
 			}
-			r.add(e, Item{Cat: CatPi, Label: label, text: s.text})
+			r.add(e, Item{Cat: catPi, Label: label, text: s.text})
 			continue
 		}
 		r.copies++
@@ -396,7 +400,7 @@ func (r *reader) system(e *entry, m *message, counts bool) {
 				head = firstLine(h)
 			}
 			now[head] = part
-			r.add(e, Item{Cat: CatPrompt, Label: head, Copy: r.copies, Changed: r.copies > 1 && r.before[head] != part, text: part})
+			r.add(e, Item{Cat: catPrompt, Label: head, Copy: r.copies, Changed: r.copies > 1 && r.before[head] != part, text: part})
 		}
 		r.before = now
 	}
@@ -405,11 +409,11 @@ func (r *reader) system(e *entry, m *message, counts bool) {
 			Name string `json:"name"`
 		}
 		json.Unmarshal(raw, &d)
-		r.add(e, Item{Cat: CatTools, Tool: d.Name, Label: d.Name, text: indent(raw)})
+		r.add(e, Item{Cat: catTools, Tool: d.Name, Label: d.Name, text: indent(raw)})
 	}
 	for _, t := range m.Removed {
 		for i := len(r.c.Items) - 1; i >= 0; i-- {
-			if it := &r.c.Items[i]; it.Cat == CatTools && it.Tool == t.Name {
+			if it := &r.c.Items[i]; it.Cat == catTools && it.Tool == t.Name {
 				if it.Removed == 0 {
 					it.Removed = len(r.c.Requests) + 1
 				}
@@ -455,7 +459,7 @@ func turn(text string) (task, why, first string) {
 		}
 	} else if m := titleRE.FindStringSubmatch(text); m != nil {
 		task = m[1]
-	} else if strings.HasPrefix(text, "You are about to continue in a fresh session") {
+	} else if strings.HasPrefix(text, HandoverOpening) {
 		return "", "handover", "Write a handover note"
 	}
 	for _, l := range strings.Split(body, "\n") {

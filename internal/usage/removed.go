@@ -1,7 +1,6 @@
 package usage
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -16,14 +15,14 @@ import (
 // name of its session file, not only the session's id: a conversation that
 // is started again under the same id has a file and a summary of its own.
 
-// ErrRemoved is given for a conversation of which only the summary is left.
-var ErrRemoved = errors.New("This conversation's text was removed 30 days after its task was done. What it cost still counts.")
+// errRemoved is given for a conversation of which only the summary is left.
+var errRemoved = errors.New("This conversation's text was removed 30 days after its task was done. What it cost still counts.")
 
 // Keep writes the summary of the session file at path to the folder to. It
 // is called before the file is deleted: after an error it must stay.
 func Keep(path, to string) error {
 	name := filepath.Base(path)
-	if SessionID(name) == "" {
+	if sessionID(name) == "" {
 		return nil // not a session: it has no figures
 	}
 	f := summarise(path)
@@ -61,9 +60,8 @@ func (x *Index) readRemoved(name string) *file {
 	if err != nil {
 		return nil
 	}
-	b, err := os.ReadFile(path)
 	s := &Session{}
-	if err != nil || json.Unmarshal(b, s) != nil {
+	if ok, err := store.ReadJSON(path, s); !ok || err != nil {
 		return nil
 	}
 	return &file{size: info.Size(), changed: info.ModTime(), sum: s}

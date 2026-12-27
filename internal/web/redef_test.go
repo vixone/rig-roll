@@ -89,11 +89,12 @@ func TestTheOwnerUpdatesTheDefinition(t *testing.T) {
 // that folder, and the server's text shows as text.
 func TestThePageCardForTheDefinitionUpdate(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + "const SET_HELP = '', SET_BTN = '', SET_FIELD = '';\n" + fn(t, src, "setHead") + fn(t, src, "setRow") + fn(t, src, "setSwitch") + fn(t, src, "setPart") + fn(t, src, "defCard") + "async " + fn(t, strings.ReplaceAll(src, "\nasync function defDo(", "\nfunction defDo("), "defDo") + `
+	js := tagJS + "const SET_HELP = '', SET_BTN = '', SET_FIELD = '';\n" + fn(t, src, "setHead") + fn(t, src, "setRow") + fn(t, src, "setSwitch") + fn(t, src, "setPart") + fn(t, src, "defCard") + fn(t, src, "facPath") + "async " + fn(t, strings.ReplaceAll(src, "\nasync function defDo(", "\nfunction defDo("), "defDo") + `
 const S = { fid: 'f1', def: null };
 const calls = [];
 function render() {}
-async function api(m, p, b) { calls.push(m + ' ' + p + ' ' + JSON.stringify(b)); if (p.endsWith('/undo')) throw new Error('There is no update to undo.'); return { text: '<b>From x</b>\n  + extras: [browser]' }; }
+let current; // a server older than the page sends none
+async function api(m, p, b) { calls.push(m + ' ' + p + ' ' + JSON.stringify(b)); if (p.endsWith('/undo')) throw new Error('There is no update to undo.'); return { text: '<b>From x</b>\n  + extras: [browser]', current }; }
 (async () => {
   const f = { project: '/p' };
   console.log(defCard(f).includes('value="/p/factory"'), /id="def-update" disabled/.test(defCard(f)));
@@ -103,12 +104,16 @@ async function api(m, p, b) { calls.push(m + ' ' + p + ' ' + JSON.stringify(b));
   await defDo('undo');
   console.log(/id="def-update" disabled/.test(defCard(f)), S.def.text);
   console.log(calls.join(' | '));
+  // Already up to date: there is nothing to update.
+  current = true; await defDo('preview');
+  console.log(/id="def-update" disabled/.test(defCard(f)));
 })();
 `
 	want := `true true
 false true true
 true There is no update to undo.
-POST /api/f/f1/definition/preview {"dir":"/p/factory","prompts":false} | POST /api/f/f1/definition/undo {"dir":"/p/factory","prompts":false}`
+POST /api/f/f1/definition/preview {"dir":"/p/factory","prompts":false} | POST /api/f/f1/definition/undo {"dir":"/p/factory","prompts":false}
+true`
 	if got := node(t, js); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}

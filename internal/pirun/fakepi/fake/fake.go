@@ -32,23 +32,23 @@ import (
 	"time"
 )
 
-type rule struct {
+// Rule is one line of the script.
+type Rule struct {
 	Match   string           `json:"match"`
 	Reply   string           `json:"reply"`
-	Tools   []map[string]any `json:"tools"`
-	DelayMs int              `json:"delayMs"`
-	Exit    bool             `json:"exit"`
+	Tools   []map[string]any `json:"tools,omitempty"`
+	DelayMs int              `json:"delayMs,omitempty"`
+	Exit    bool             `json:"exit,omitempty"`
 	// Parallel runs the tool calls at once, as Pi does with a reply's calls.
-	Parallel bool   `json:"parallel,omitempty"`
-	Once     bool   `json:"once"`
-	Fail     string `json:"fail,omitempty"`
+	Parallel bool `json:"parallel,omitempty"`
+	Once     bool `json:"once,omitempty"`
+	// Fail ends the turn on a failed model call with this message.
+	Fail string `json:"fail,omitempty"`
 	// Model, when set, is the only model (provider/id) the rule answers on.
 	Model string `json:"model,omitempty"`
-	Write *struct {
-		Path, Text string
-	} `json:"write"`
+	Write *Write `json:"write,omitempty"`
 	// LingerMs keeps the turn ending for so long: a steer is refused
-	// already and a prompt still.
+	// already ("not running") and a prompt still ("already").
 	LingerMs int `json:"lingerMs,omitempty"`
 	// Context makes the turn report a model call that used this many
 	// tokens and called tools, before the turn's delay.
@@ -56,8 +56,8 @@ type rule struct {
 	// Cost is dollars the session has spent when the turn's delay starts.
 	Cost float64 `json:"cost,omitempty"`
 	// SignIn, when set, is the file that stands for Pi's sign-in: a fake
-	// started without it refuses prompts that hold Match, as Pi does, until
-	// it is started again (signin.go).
+	// started without it refuses prompts that hold Match, and only those,
+	// until it is started again (signin.go).
 	SignIn string `json:"signIn,omitempty"`
 	// Until, when set, is a gate the turn waits at, in place of a delay:
 	// see held.
@@ -69,12 +69,18 @@ type rule struct {
 	used        bool
 }
 
+// Write is a file the fake writes during a turn.
+type Write struct {
+	Path string `json:"Path"`
+	Text string `json:"Text"`
+}
+
 // held waits out the rule's delay, or waits at its gate, and reports
 // whether the turn was aborted meanwhile. At a gate the turn goes on when
 // the file Until+".open" is there, or when it can take the file Until
 // away: one turn for each time that file is put there. It writes
 // Until+".reached" once it waits there.
-func held(r *rule, abort <-chan struct{}) (aborted bool) {
+func held(r *Rule, abort <-chan struct{}) (aborted bool) {
 	if r.Until == "" {
 		select {
 		case <-time.After(time.Duration(r.DelayMs) * time.Millisecond):
@@ -120,7 +126,7 @@ type session struct {
 var (
 	outMu     sync.Mutex
 	mu        sync.Mutex
-	rules     []*rule
+	rules     []*Rule
 	provider  = "anthropic"
 	modelID   = "claude-haiku-4-5"
 	thinking  = "medium"
@@ -528,7 +534,7 @@ func command(line []byte) {
 	}
 }
 
-func pick(msg string) *rule {
+func pick(msg string) *Rule {
 	mu.Lock()
 	defer mu.Unlock()
 	for i, r := range rules {
@@ -586,7 +592,7 @@ func run(msg string) {
 	if gate := settle; gate != "" {
 		streaming, settling = false, true
 		mu.Unlock()
-		held(&rule{Until: gate}, nil)
+		held(&Rule{Until: gate}, nil)
 		mu.Lock()
 	}
 	streaming, ending, settling, linger, settle = false, false, false, 0, ""
@@ -694,12 +700,12 @@ func turn(msg string) bool {
 }
 
 // signedOut are the rules whose sign-in file was not there at the start.
-var signedOut []*rule
+var signedOut []*Rule
 
 // startSignIn takes the sign-in rules out of the script. Without the file
 // and a model on the command line the model is unknown, as in Pi.
 func startSignIn(args []string) {
-	var rest []*rule
+	var rest []*Rule
 	for _, r := range rules {
 		if r.SignIn == "" {
 			rest = append(rest, r)

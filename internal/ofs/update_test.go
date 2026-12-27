@@ -143,14 +143,9 @@ func TestABrokenSourceChangesNothing(t *testing.T) {
 	}
 }
 
-func TestAMergeThatWouldNotLoadChangesNothing(t *testing.T) {
+func TestAnUnreadableLiveDefinitionChangesNothing(t *testing.T) {
 	src, live, _ := twoDefs(t)
-	// The source is fine, but the live bounds put into the source's front
-	// matter make a worker the loader refuses.
 	write(t, live, "workers/reviewer/worker.md", "---\nworkerRole: review\nx-rig-roll:\n  scale: 7\n---\nr\n")
-	if _, err := Load(live); err == nil {
-		t.Skip("the loader accepts scale: 7")
-	}
 	_, err := PlanUpdate(src, live, false)
 	if err == nil || !strings.Contains(err.Error(), NothingChanged) {
 		t.Fatalf("err = %v", err)

@@ -33,7 +33,7 @@ func TestAnUpdateGivesToolsAtTheNextStartAndCutsNoWork(t *testing.T) {
 	proc := an.proc
 	an.mu.Unlock()
 
-	pre, err := f.DefinitionPreview("", false)
+	pre, _, err := f.DefinitionPreview("", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestABrokenSourceFolderChangesNothing(t *testing.T) {
 	if _, err := os.Stat(DefBackups(dir)); !os.IsNotExist(err) {
 		t.Error("a backup was made")
 	}
-	if _, err := f.DefinitionPreview("nowhere", false); err == nil || !strings.Contains(err.Error(), "no factory.yaml") {
+	if _, _, err := f.DefinitionPreview("nowhere", false); err == nil || !strings.Contains(err.Error(), "no factory.yaml") {
 		t.Errorf("a folder with no definition: %v", err)
 	}
 }
@@ -115,7 +115,7 @@ func TestABrokenSourceFolderChangesNothing(t *testing.T) {
 func TestNoSourceFolderAsksForOne(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	f := open(t, dir)
-	if _, err := f.DefinitionPreview("", false); err == nil || !strings.Contains(err.Error(), "Name the folder") {
+	if _, _, err := f.DefinitionPreview("", false); err == nil || !strings.Contains(err.Error(), "Name the folder") {
 		t.Errorf("err = %v", err)
 	}
 }

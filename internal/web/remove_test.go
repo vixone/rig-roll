@@ -112,7 +112,7 @@ const info = { folder: '/p/one/.rig-roll', running: [], links: [], unsaved: [] }
 const busyInfo = { folder: '/p/one/.rig-roll', running: [{ id: 'T-3', title: 'Build the parser' }], links: [{ from: 'One', to: 'Two' }], unsaved: [{ id: 'T-3', title: 'Build the parser', files: 2 }] };
 const one = { id: 'one', name: 'One', project: '/p/one' };
 `
-	for _, n := range []string{"goneFrom", "factoryGone", "leaveFactory", "forgetTeam", "openRemove", "closeRemove", "doRemove", "removeWords", "viewRemove", "loadHub"} {
+	for _, n := range []string{"goneFrom", "factoryGone", "leaveFactory", "forgetTeam", "serverOf", "serverName", "openRemove", "closeRemove", "doRemove", "removeWords", "viewRemove", "loadHub", "facPath"} {
 		js += fn(t, src, n)
 	}
 	return js
@@ -252,7 +252,7 @@ function h(tag, props, ...kids) {
 }
 function find(n, id) { if (!n || !n.tag) return null; if (n.props.id === id) return n; for (const k of n.kids) { const f = find(k, id); if (f) return f; } return null; }
 const handlers = {};
-` + fn(t, src, "onEvent") + fn(t, src, "factoryCard") + `
+` + fn(t, src, "onEvent") + fn(t, src, "statusSign") + fn(t, src, "factoryCard") + `
 for (const f of [{ id: 'ok', name: 'Ok', open: 0, done: 0 }, { id: 'bad', name: 'Bad', open: 0, done: 0, error: 'broken' }]) {
   const card = factoryCard(f, 0, null), b = find(card, 'rm-card-' + f.id);
   let stopped = false;

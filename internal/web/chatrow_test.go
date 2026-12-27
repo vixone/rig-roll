@@ -59,13 +59,13 @@ console.log(row.props['data-row'] + ' ' + all(row, (n) => n.tag === 'button').ma
   + ' ' + all(pane, (n) => n.tag === 'button' && text(n) === 'Settings').length);
 // The same code draws the Board's row.
 S.mode = 'board'; S.boardOpen = 'T-5';
-console.log(text(panelWho(BUILDER, LK, NOW)));
+console.log(text(panelWho(BUILDER, NOW)));
 S.boardOpen = '';
 // The context keeps its colours there, and only the model gives way to it.
 S.boardOpen = 'T-5';
-const ctx = (tokens) => cls(panelWho(seat(1, { context: { tokens, window: 1000000 } }), LK, NOW), 'panel-ctx').props.style;
+const ctx = (tokens) => cls(panelWho(seat(1, { context: { tokens, window: 1000000 } }), NOW), 'panel-ctx').props.style;
 console.log(ctx(12000) + ', ' + ctx(150000) + ', ' + ctx(175000));
-const q = cls(panelWho(seat(1), LK, NOW), 'panel-quiet');
+const q = cls(panelWho(seat(1), NOW), 'panel-quiet');
 console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.props.style.split(';')[0]).join(' | '));
 `
 	const acts = "|12k of 1MCompactFresh start"
@@ -164,7 +164,7 @@ console.log(act(draw(seat(1, { status: 'idle', copies: [idle[2]] }))));
 console.log(act(draw(LEAD)));
 // The Board's panel names the copy on its task, chosen chip or not.
 S.mode = 'board'; S.m = 'builder'; S.boardOpen = 'T-6'; S.copySel.builder = 'builder-1';
-console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), LK, NOW)));
+console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), NOW)));
 `
 	own := "More for Builder-2: builder-2/compact {}, builder-2/fresh {}\n" +
 		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +

@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -13,9 +12,6 @@ import (
 // index.lock write MERGE_HEAD, change nothing else and cannot run
 // merge --abort either. A git in front of the real one does the same.
 func TestAMergeGitCannotAbortLeavesNoMergeBehind(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the stand-in git is a shell script")
-	}
 	project, work := newFactory(t)
 	branchWith(t, work, "rig-roll/a", "new.txt", "member\n")
 	real, err := exec.LookPath("git")

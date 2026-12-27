@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -64,7 +63,10 @@ func TestAShortRunGetsAPlaceWhileACheckKeepsThemAllBusy(t *testing.T) {
 			}
 		})
 	}
-	for !checkWaits(filepath.Join(dir, "first")) {
+	for {
+		if waiting, _ := filepath.Glob(filepath.Join(dir, "line", "0-*")); len(waiting) > 0 {
+			break
+		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	wide := asks(rankMember, false)
@@ -84,49 +86,22 @@ func TestACopyWithoutATurnGoesFirst(t *testing.T) {
 	inTurn(t, []int{rankTurned, rankTurned, rankMember}, []int{2, 0, 1})
 }
 
-// While a check's copy waits, holding the gate, a member's longer run
-// takes no free place.
-func TestOnlyAShortRunPassesTheGate(t *testing.T) {
+// While a check's copy waits, a member's longer run takes no free place.
+func TestOnlyAShortRunPassesAWaitingCheck(t *testing.T) {
 	dir := ownPlaces(t, 2)
-	gate, err := os.OpenFile(filepath.Join(dir, "first"), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer gate.Close()
-	syscall.Flock(int(gate.Fd()), syscall.LOCK_EX)
+	open := checkInLine(t, dir)
 	fresh, turned := asks(rankMember, false), asks(rankTurned, false)
 	select {
 	case <-fresh:
-		t.Fatal("a fresh copy passed the gate")
+		t.Fatal("a fresh copy passed the check")
 	case <-turned:
-		t.Fatal("a copy that had a turn passed the gate")
+		t.Fatal("a copy that had a turn passed the check")
 	case <-time.After(300 * time.Millisecond):
 	}
 	gets(t, asks(rankTurned, true), "the short run")()
-	syscall.Flock(int(gate.Fd()), syscall.LOCK_UN)
+	open()
 	gets(t, fresh, "the fresh copy")()
 	gets(t, turned, "the other copy")()
-}
-
-// A test program built before the short lanes knows the gate and stands in
-// the line as "2-": a check holds the gate as before and goes before it.
-func TestARunBuiltBeforeStaysOutOfAChecksWay(t *testing.T) {
-	dir := ownPlaces(t, 1)
-	held := takeSlotAs(rankOwner)
-	old, err := os.OpenFile(filepath.Join(dir, "line", "2-00000000000000000001-1-1"), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer old.Close()
-	syscall.Flock(int(old.Fd()), syscall.LOCK_EX)
-	check := asks(rankCheck, false)
-	for end := time.Now().Add(5 * time.Second); !checkWaits(filepath.Join(dir, "first")); time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("the check does not hold the gate")
-		}
-	}
-	held()
-	gets(t, check, "the check")()
 }
 
 // Short runs hold at most half the places ahead of everyone.
@@ -292,18 +267,12 @@ func TestARunThatNamesItsTestsGetsPastAWaitingCheck(t *testing.T) {
 	for _, procs := range []int{1, 2} {
 		dir := ownPlaces(t, 1)
 		held := takeSlotAs(rankOwner)
-		// The gate, as a check's copy holds it while it waits.
-		gate, err := os.OpenFile(filepath.Join(dir, "first"), os.O_CREATE|os.O_RDWR, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer gate.Close()
-		syscall.Flock(int(gate.Fd()), syscall.LOCK_EX)
+		checkInLine(t, dir)
 		cmd, out := startChild(t, "pass", procs)
 		held()
 		// Inside the 30 seconds asked for, and the 25 a test may take.
 		late := time.AfterFunc(20*time.Second, func() { cmd.Process.Kill() })
-		err = cmd.Wait()
+		err := cmd.Wait()
 		late.Stop()
 		if err != nil {
 			t.Errorf("%d procs: the run got no place past the check: %v\n%s", procs, err, out)

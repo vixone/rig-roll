@@ -121,9 +121,9 @@ for (const page of ['scale', 'members']) { calls.length = 0; openSettings(page);
 show({ settings: 'scale', scale: { roles: [], holds: [], tasks: [], notes: ['A <note>'] } });
 say(q('.scale-note').textContent);
 for (const id of ['cfg-cap', 'cfg-idle']) {
-  show({ settings: 'scale' }); calls.length = 0; click($(id).parentNode.querySelectorAll('button').pop()); await due(); say(sent());
+  show({ settings: 'scale' }, { teamCap: 6, idleMinutes: 10 }); calls.length = 0; click($(id).parentNode.querySelectorAll('button').pop()); await due(); say(sent());
 }
-show({ settings: 'spend' }); calls.length = 0; click($('cfg-slow').parentNode.querySelectorAll('button').pop()); await due(); say(sent());
+show({ settings: 'spend' }, { slowAtPercent: 80 }); calls.length = 0; click($('cfg-slow').parentNode.querySelectorAll('button').pop()); await due(); say(sent());
 
 // A held team says so in the top bar, and the line opens what holds it.
 show({ settings: null }, { heldLine: 'Held <b>', heldItem: 'T-9' });

@@ -16,14 +16,14 @@ import (
 	"rigroll/internal/pirun"
 )
 
-// TestedPi is the Pi version rig-roll was built and checked against.
-const TestedPi = "1.11.0"
+// testedPi is the Pi version rig-roll was built and checked against.
+const testedPi = "1.11.0"
 
-// MinNode is the Node.js version Pi needs.
-const MinNode = "22.19.0"
+// minNode is the Node.js version Pi needs.
+const minNode = "22.19.0"
 
-// PiPackage is the npm package that installs Pi.
-const PiPackage = "@earendil-works/pi-coding-agent"
+// piPackage is the npm package that installs Pi.
+const piPackage = "@earendil-works/pi-coding-agent"
 
 // AgentDir is the Pi agent directory rig-roll owns. Members run with it
 // (--agent-dir), so nothing rig-roll needs depends on the owner's own Pi
@@ -55,10 +55,10 @@ func (h *Hub) ensureAgentDir() error {
 // Setup is what the first run checks: Pi, Node.js and the login.
 type Setup struct {
 	Pi          string `json:"pi"`          // installed version, "" when missing
-	PiOK        bool   `json:"piOk"`        // installed and not older than TestedPi
-	Tested      string `json:"tested"`      // TestedPi
+	PiOK        bool   `json:"piOk"`        // installed and not older than testedPi
+	Tested      string `json:"tested"`      // testedPi
 	Node        string `json:"node"`        // installed Node.js version, "" when missing
-	NodeOK      bool   `json:"nodeOk"`      // at least MinNode
+	NodeOK      bool   `json:"nodeOk"`      // at least minNode
 	Install     string `json:"install"`     // the command that installs Pi
 	Login       string `json:"login"`       // "linked", "own", "available" (the owner's Pi has one), "none"
 	OwnerAuth   string `json:"ownerAuth"`   // the owner's own Pi login file
@@ -123,20 +123,18 @@ func ownerAuth() string {
 
 // CheckSetup looks at Pi, Node.js and the login.
 func (h *Hub) CheckSetup() Setup {
-	s := Setup{Tested: TestedPi, AgentDir: h.AgentDir(), OwnerAuth: ownerAuth(), Projects: h.opt.Projects}
+	s := Setup{Tested: testedPi, AgentDir: h.AgentDir(), OwnerAuth: ownerAuth(), Projects: h.opt.Projects}
 	cmd := pirun.Command()
-	s.Fake = len(cmd) > 0 && cmd[0] != "pi"
-	if len(cmd) > 0 {
-		if v := version(run(cmd[0], append(cmd[1:], "--version")...)); v != nil {
-			s.Pi = fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2])
-		}
+	s.Fake = cmd[0] != "pi"
+	if v := version(run(cmd[0], append(cmd[1:], "--version")...)); v != nil {
+		s.Pi = fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2])
 	}
-	s.PiOK = s.Pi != "" && atLeast(s.Pi, TestedPi)
+	s.PiOK = atLeast(s.Pi, testedPi)
 	if v := version(run("node", "--version")); v != nil {
 		s.Node = fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2])
 	}
-	s.NodeOK = s.Node != "" && atLeast(s.Node, MinNode)
-	s.Install = "npm install -g --ignore-scripts " + PiPackage
+	s.NodeOK = atLeast(s.Node, minNode)
+	s.Install = "npm install -g --ignore-scripts " + piPackage
 	s.SignIn = h.signIn()
 	own := filepath.Join(h.AgentDir(), "auth.json")
 	fi, err := os.Lstat(own)
@@ -222,7 +220,7 @@ func (h *Hub) LinkLogin() error {
 		os.Remove(dst)
 	}
 	if err := os.Symlink(src, dst); err != nil {
-		return fmt.Errorf("The login could not be linked (%v). Sign in for rig-roll instead: %s", err, h.CheckSetup().SignIn)
+		return fmt.Errorf("The login could not be linked (%v). Sign in for rig-roll instead: %s", err, h.signIn())
 	}
 	return nil
 }
@@ -230,7 +228,7 @@ func (h *Hub) LinkLogin() error {
 // InstallPi runs the npm command that installs Pi, in the background.
 func (h *Hub) InstallPi() error {
 	if _, err := exec.LookPath("npm"); err != nil {
-		return fmt.Errorf("npm is not installed. Install Node.js %s or newer first (https://nodejs.org), then try again.", MinNode)
+		return fmt.Errorf("npm is not installed. Install Node.js %s or newer first (https://nodejs.org), then try again.", minNode)
 	}
 	h.imu.Lock()
 	defer h.imu.Unlock()
@@ -241,7 +239,7 @@ func (h *Hub) InstallPi() error {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
-		out, err := exec.CommandContext(ctx, "npm", "install", "-g", "--ignore-scripts", PiPackage).CombinedOutput()
+		out, err := exec.CommandContext(ctx, "npm", "install", "-g", "--ignore-scripts", piPackage).CombinedOutput()
 		text := strings.TrimSpace(string(out))
 		if len(text) > 3000 {
 			text = strings.ToValidUTF8(text[len(text)-3000:], "")

@@ -97,7 +97,7 @@ func TestTheLeadReadsMovesAsMoves(t *testing.T) {
 // older tasks.
 func olderJS(t *testing.T, steps string) string {
 	src := pageScript(t)
-	return node(t, sideJS(t, src)+fn(t, src, "loadOlder")+fn(t, src, "openOlder")+fn(t, src, "showOlder")+fn(t, src, "olderPart")+fn(t, src, "doneForGood")+fn(t, src, "stateButton")+`
+	return node(t, sideJS(t, src)+fn(t, src, "facPath")+fn(t, src, "loadOlder")+fn(t, src, "openOlder")+fn(t, src, "showOlder")+fn(t, src, "olderPart")+fn(t, src, "doneForGood")+fn(t, src, "stateButton")+`
 const lists = { lead: [{ id: 'T-3', member: 'lead', state: 'waiting' }, { id: 'T-4', member: 'lead', state: 'done', phase: 'done' }] };
 const S = { fid: 'f', m: 'lead', mode: 'tasks', unfold: {}, jump: '', hub: null };
 const document = { getElementById: () => null };

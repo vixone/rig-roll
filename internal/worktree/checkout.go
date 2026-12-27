@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -30,15 +31,15 @@ func Root(dir string) string {
 // Checkout is what the owner's checkout is on and what is not committed
 // there.
 type Checkout struct {
-	Branch, Head string            // Branch is "" on a detached HEAD
-	Files        map[string]string // a changed file to its status and content
+	branch, head string            // branch is "" on a detached HEAD
+	files        map[string]string // a changed file to its status and content
 }
 
 // Look reads the checkout of project and changes nothing: not even git's
 // index is refreshed. The files under the folder skip are left out.
 func Look(project, skip string) (Checkout, error) {
 	root := Root(project)
-	c := Checkout{Files: map[string]string{}}
+	c := Checkout{files: map[string]string{}}
 	out, err := git(project, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
 	if err != nil {
 		return c, err
@@ -53,10 +54,10 @@ func Look(project, skip string) (Checkout, error) {
 		if len(e) < 4 || rel != "" && strings.HasPrefix(e[3:], rel) {
 			continue
 		}
-		c.Files[e[3:]] = e[:2] + content(filepath.Join(root, filepath.FromSlash(e[3:])))
+		c.files[e[3:]] = e[:2] + content(filepath.Join(root, filepath.FromSlash(e[3:])))
 	}
-	c.Branch = OnBranch(project)
-	c.Head, _ = Head(project, "HEAD")
+	c.branch = OnBranch(project)
+	c.head, _ = Head(project, "HEAD")
 	return c, nil
 }
 
@@ -87,40 +88,39 @@ func (c Checkout) Changes(project string, now Checkout) []string {
 	var out []string
 	short := func(s string) string { return s[:min(7, len(s))] }
 	on := func(x Checkout) string {
-		if x.Branch == "" {
-			return "no branch (" + short(x.Head) + ")"
+		if x.branch == "" {
+			return "no branch (" + short(x.head) + ")"
 		}
-		return x.Branch
+		return x.branch
 	}
 	switch {
-	case c.Branch != now.Branch:
+	case c.branch != now.branch:
 		out = append(out, fmt.Sprintf("it was on %s and is on %s now", on(c), on(now)))
-	case c.Head != now.Head:
+	case c.head != now.head:
 		count := func(from, to string) string {
-			n, _ := git(project, "rev-list", "--count", from+".."+to)
-			return trim(n)
+			n, err := countCommits(project, from, to)
+			if err != nil {
+				return ""
+			}
+			return strconv.Itoa(n)
 		}
-		out = append(out, fmt.Sprintf("%s went from %s to %s (%s new commits, %s gone)", on(c), short(c.Head), short(now.Head), count(c.Head, now.Head), count(now.Head, c.Head)))
+		out = append(out, fmt.Sprintf("%s went from %s to %s (%s new commits, %s gone)", on(c), short(c.head), short(now.head), count(c.head, now.head), count(now.head, c.head)))
 	}
 	var files []string
-	for f, v := range now.Files {
-		if c.Files[f] != v {
+	for f, v := range now.files {
+		if c.files[f] != v {
 			files = append(files, f)
 		}
 	}
-	for f := range c.Files {
-		if _, still := now.Files[f]; !still {
+	for f := range c.files {
+		if _, still := now.files[f]; !still {
 			files = append(files, f)
 		}
 	}
 	// A file a new commit changed is clean both before and after.
-	if c.Head != now.Head && c.Head != "" && now.Head != "" {
-		d, _ := git(project, "diff", "--name-only", "-z", "--no-renames", c.Head, now.Head)
-		for _, f := range strings.Split(d, "\x00") {
-			if f != "" {
-				files = append(files, f)
-			}
-		}
+	if c.head != now.head && c.head != "" && now.head != "" {
+		d, _ := git(project, "diff", "--name-only", "-z", "--no-renames", c.head, now.head)
+		files = append(files, nulList(d)...)
 	}
 	sort.Strings(files)
 	n := 0

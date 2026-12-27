@@ -486,8 +486,8 @@ func TestSlug(t *testing.T) {
 		"Fix the login page":            "fix-the-login-page",
 		"  Add OAuth2 (Google) -- now!": "add-oauth2-google-now",
 		"Café au lait":                  "caf-au-lait",
-		"":                              "untitled",
-		"!!!":                           "untitled",
+		"":                              "",
+		"!!!":                           "",
 		"a very long title that keeps going well past the forty character limit": "a-very-long-title-that-keeps-going-well",
 		"abcdefghijklmnopqrstuvwxyz0123456789abc-defg":                           "abcdefghijklmnopqrstuvwxyz0123456789abc",
 	}
@@ -506,33 +506,19 @@ func TestSlug(t *testing.T) {
 // the ones before it is left out, and the base and branches stay as they
 // were. The tree before each step is what the real merge must start from.
 func TestACandidateMergesTheBranchesInTurn(t *testing.T) {
-	dir := t.TempDir()
-	run := func(args ...string) string {
-		t.Helper()
-		out, err := git(dir, args...)
-		if err != nil {
-			t.Fatalf("git %v: %v", args, err)
-		}
-		return trim(out)
-	}
-	run("init", "-q", "-b", "main")
-	run("config", "user.name", "t")
-	run("config", "user.email", "t@t")
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
-	run("add", ".")
-	run("commit", "-q", "-m", "first")
+	dir := newRepo(t)
 	branch := func(name, file, text string) {
-		run("checkout", "-q", "-b", name, "main")
+		run(t, dir, "checkout", "-q", "-b", name, "main")
 		os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)
-		run("add", ".")
-		run("commit", "-q", "-m", name)
-		run("checkout", "-q", "main")
+		run(t, dir, "add", ".")
+		run(t, dir, "commit", "-q", "-m", name)
+		run(t, dir, "checkout", "-q", "main")
 	}
 	branch("one", "one.txt", "1\n")
 	branch("two", "same.txt", "two\n")
 	branch("three", "same.txt", "three\n")
 	branch("four", "four.txt", "4\n")
-	baseTree := run("rev-parse", "main^{tree}")
+	baseTree := run(t, dir, "rev-parse", "main^{tree}")
 	check := filepath.Join(t.TempDir(), "check")
 	c, err := BuildCandidate(dir, check, "main", []string{"one", "two", "three", "four"})
 	if err != nil {
@@ -562,7 +548,7 @@ func TestACandidateMergesTheBranchesInTurn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if tr, _ := Tree(dir, "HEAD"); tr != run("rev-parse", c.Commit+"^{tree}") {
+	if tr, _ := Tree(dir, "HEAD"); tr != run(t, dir, "rev-parse", c.Commit+"^{tree}") {
 		t.Fatal("the real merges give another tree than the candidate")
 	}
 }
@@ -571,21 +557,21 @@ func TestACandidateMergesTheBranchesInTurn(t *testing.T) {
 // core.bare = true the words say how to set it back, and HEAD stays.
 func TestCheckoutErrorCatchesABareCheckout(t *testing.T) {
 	dir := newRepo(t)
-	if err := CheckoutError(dir); err != nil {
+	if err := checkoutError(dir); err != nil {
 		t.Fatalf("a working tree: %v", err)
 	}
 	run(t, dir, "branch", "side")
 	head := run(t, dir, "rev-parse", "HEAD")
 	run(t, dir, "config", "core.bare", "true")
 	err := Merge(dir, "side")
-	if err == nil || err.Error() != BareSaid {
+	if err == nil || err.Error() != bareSaid {
 		t.Fatalf("Merge: %v", err)
 	}
 	run(t, dir, "config", "core.bare", "false")
 	if run(t, dir, "rev-parse", "HEAD") != head {
 		t.Fatal("HEAD moved")
 	}
-	if err := CheckoutError(filepath.Join(dir, ".git")); err == nil || !strings.Contains(err.Error(), "is not a git working tree") {
+	if err := checkoutError(filepath.Join(dir, ".git")); err == nil || !strings.Contains(err.Error(), "is not a git working tree") {
 		t.Fatalf("inside .git: %v", err)
 	}
 }

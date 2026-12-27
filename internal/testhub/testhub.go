@@ -20,11 +20,12 @@ import (
 	"time"
 
 	"rigroll/internal/store"
+	"rigroll/internal/update"
 	"rigroll/internal/worktree"
 )
 
-// Folder is the test hub's folder inside a worktree. It is never committed.
-const Folder = ".testhub"
+// folder is the test hub's folder inside a worktree. It is never committed.
+const folder = ".testhub"
 
 // Layout is where a test hub keeps its files.
 type Layout struct {
@@ -37,7 +38,7 @@ type Layout struct {
 
 // LayoutOf is the layout of the test hub of a worktree.
 func LayoutOf(work string) Layout {
-	d := filepath.Join(work, Folder)
+	d := filepath.Join(work, folder)
 	return Layout{Dir: d, Bin: filepath.Join(d, "bin"), Home: filepath.Join(d, "home"), Project: filepath.Join(d, "project"), Log: filepath.Join(d, "serve.log")}
 }
 
@@ -56,20 +57,6 @@ var (
 	startTimeout = 60 * time.Second
 	stopTimeout  = 70 * time.Second
 )
-
-// IsRigRoll says whether a folder is a checkout of rig-roll.
-func IsRigRoll(work string) bool {
-	b, err := os.ReadFile(filepath.Join(work, "go.mod"))
-	if err != nil {
-		return false
-	}
-	for _, l := range strings.Split(string(b), "\n") {
-		if strings.TrimSpace(l) == "module rigroll" {
-			return true
-		}
-	}
-	return false
-}
 
 // env is the environment for the test hub's programs: the hub's own, less
 // anything that points at the owner's hub, with the test hub's settings.
@@ -103,7 +90,7 @@ func run(ctx context.Context, dir string, env []string, name string, args ...str
 // the test hub on a free port. ownerHome is the owner's RIGROLL_HOME; the
 // test hub refuses to use it.
 func Start(work, ownerHome string) (*Hub, error) {
-	if !IsRigRoll(work) {
+	if !update.IsRigRoll(work) {
 		return nil, fmt.Errorf("The test hub runs rig-roll from a task's worktree, and %s is not a rig-roll checkout.", work)
 	}
 	l := LayoutOf(work)
@@ -204,12 +191,15 @@ func Start(work, ownerHome string) (*Hub, error) {
 			if resp.StatusCode == 200 {
 				h.URL = url
 				if fresh {
-					err := seedScalingAt(url)
+					a, err := seedAPIAt(url)
 					if err == nil {
-						err = seedTasksAt(url)
+						err = a.switchScaling()
 					}
 					if err == nil {
-						err = seedLanesAt(url)
+						err = a.giveTasks()
+					}
+					if err == nil {
+						err = a.giveLanes()
 					}
 					if err != nil {
 						h.Stop()

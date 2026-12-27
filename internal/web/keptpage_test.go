@@ -20,7 +20,7 @@ function doneForGood() { return false; } function linkify(x) { return x; } funct
 func paneJS(t *testing.T, src string) string {
 	t.Helper()
 	js := ""
-	for _, name := range []string{"centrePane", "taskActs", "workBox", "decisionCard", "cardQuestion", "cardWords", "atTime", "ageText", "seatOf", "menuBox", "moreButton", "lineTag", "theLead"} {
+	for _, name := range []string{"centrePane", "taskActs", "workBox", "decisionCard", "cardQuestion", "cardWords", "atTime", "ageSpan", "ageText", "seatOf", "menuBox", "moreButton", "lineTag", "theLead", "facPath", "browserZone"} {
 		js += fn(t, src, name)
 	}
 	return js

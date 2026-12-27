@@ -48,7 +48,7 @@ func TestNoFieldCanPassAnOptionOrACommandToSSH(t *testing.T) {
 	}
 	for _, v := range []string{"lab", "my-host.example.com", "10.0.0.7", "::1", "[fe80::1]", " lab "} {
 		d, err := (Dest{Host: v, User: "me_2", KeyFile: key}).Clean()
-		if err != nil || d.ServerPort != DefaultServerPort || strings.ContainsAny(d.Host, "[ ") {
+		if err != nil || d.ServerPort != defaultServerPort || strings.ContainsAny(d.Host, "[ ") {
 			t.Errorf("%q: %+v %v", v, d, err)
 		}
 	}
@@ -79,7 +79,7 @@ func TestWhatSSHSaidNamesThePartThatFailed(t *testing.T) {
 		"WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!\nHost key verification failed.": {Changed, "ssh-keygen -R '[10.0.0.1]:2222'"},
 		"something odd": {"", "something odd"},
 	} {
-		e := Client{}.explain(context.Background(), "ssh", Dest{Host: "lab", KeyFile: "/nothing"}, conf, said)
+		e := Client{}.explain(context.Background(), Dest{Host: "lab", KeyFile: "/nothing"}, conf, said)
 		if e.Part != want[0] || !strings.Contains(e.Words, want[1]) {
 			t.Errorf("%q: %q %s", said, e.Part, e.Words)
 		}

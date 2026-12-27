@@ -70,7 +70,7 @@ func TestAKeyInModelsJSONIsASignIn(t *testing.T) {
 	}
 	h, _ := newHub(t)
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "pi"), []byte("#!/bin/sh\necho "+TestedPi+"\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "pi"), []byte("#!/bin/sh\necho "+testedPi+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))

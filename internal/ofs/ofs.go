@@ -106,9 +106,9 @@ type Factory struct {
 	// Crons are the cron times of the automations (schedules.go).
 	Crons []Cron
 
-	// Advisories are parts of the tree that are read and checked but not
+	// advisories are parts of the tree that are read and checked but not
 	// acted on, sorted by where they are.
-	Advisories []Advisory
+	advisories []advisory
 
 	// Ignored says in plain words which parts of the tree rig-roll does not
 	// use, one sentence per kind (ignored.go).
@@ -208,8 +208,8 @@ func Load(root string) (*Factory, error) {
 		return nil, err
 	}
 	l.scan(schemas)
-	if _, ok := l.files["factory.yaml"]; !ok {
-		l.problem("factory.yaml", "Add a regular factory.yaml file at the factory root.")
+	if _, ok := l.files[manifest]; !ok {
+		l.problem(manifest, "Add a regular factory.yaml file at the factory root.")
 	}
 	l.loadCore()
 	l.validateResources()
@@ -345,7 +345,7 @@ func (l *loader) open(name string) (*os.File, error) {
 }
 
 func resourceKind(name string) string {
-	if name == "factory.yaml" {
+	if name == manifest {
 		return "factory"
 	}
 	p := strings.Split(name, "/")

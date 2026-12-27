@@ -78,38 +78,9 @@ func Main(m *testing.M) {
 	os.Exit(code)
 }
 
-// Rule is one line of the fake's script.
-type Rule struct {
-	Match   string           `json:"match"`
-	Reply   string           `json:"reply"`
-	Tools   []map[string]any `json:"tools,omitempty"`
-	DelayMs int              `json:"delayMs,omitempty"`
-	Exit    bool             `json:"exit,omitempty"`
-	// Parallel runs the tool calls at once.
-	Parallel bool `json:"parallel,omitempty"`
-	Once     bool `json:"once,omitempty"`
-	// Fail ends the turn on a failed model call with this message.
-	Fail string `json:"fail,omitempty"`
-	// Model, when set, is the only model (provider/id) the rule answers on.
-	Model string `json:"model,omitempty"`
-	Write *Write `json:"write,omitempty"`
-	// LingerMs holds the moment at a turn's end in which Pi refuses a steer
-	// ("not running") and a prompt ("already") alike.
-	LingerMs int `json:"lingerMs,omitempty"`
-	// Context makes the turn report a model call that used this many
-	// tokens and called tools, before the turn's delay.
-	Context int `json:"context,omitempty"`
-	// Cost is dollars the session has spent when the turn's delay starts.
-	Cost float64 `json:"cost,omitempty"`
-	// SignIn is the file that stands for Pi's sign-in: a fake started
-	// without it refuses prompts that hold Match, and only those.
-	SignIn string `json:"signIn,omitempty"`
-	// Until is a Gate's File: the turn waits there, in place of DelayMs.
-	Until string `json:"until,omitempty"`
-	// SettleUntil is a Gate's File: the turn is over and waits there before
-	// agent_settled, taking steers no run will read.
-	SettleUntil string `json:"settleUntil,omitempty"`
-}
+// Rule is one line of the fake's script. Its Until and SettleUntil take a
+// Gate's File.
+type Rule = fake.Rule
 
 // Gate holds the turns of a rule until the test lets them go on. It stands
 // in for a delay where a test looks at what happens while a member works:
@@ -130,10 +101,7 @@ func (g Gate) Open() { os.WriteFile(g.File+".open", nil, 0o644) }
 func (g Gate) Reached() bool { _, err := os.Stat(g.File + ".reached"); return err == nil }
 
 // Write makes the fake write a file during its turn.
-type Write struct {
-	Path string `json:"Path"`
-	Text string `json:"Text"`
-}
+type Write = fake.Write
 
 // Use points RIGROLL_PI at the fake for this test, with this script. It
 // returns the path of a log of every command the fakes received.

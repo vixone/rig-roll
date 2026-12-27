@@ -3,6 +3,7 @@
 package hub
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -13,7 +14,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -76,8 +76,6 @@ type Options struct {
 	// a team being made (latest.go).
 	FlagTiers map[string]string
 
-	Env       func(factoryID, member string) []string
-	ExtraArgs func(factoryID, member string) []string
 	// URL is the running server's address (http://127.0.0.1:4600). When it
 	// is set, members get rig-roll's team tools, which call back to it with a
 	// token made from AgentKey.
@@ -120,8 +118,7 @@ type Hub struct {
 	broken    map[string]string
 	templates []Template
 
-	smu  sync.Mutex
-	subs map[chan struct{}]struct{}
+	bell platform.Bell
 
 	mmu    sync.Mutex
 	models json.RawMessage
@@ -211,13 +208,13 @@ func Home() string {
 
 // New reads the registry and the templates. Factories are opened by Start.
 func New(opt Options) (*Hub, error) {
-	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, cloning: map[string]bool{}, subs: map[chan struct{}]struct{}{}, handKick: make(chan struct{}, 1)}
+	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, cloning: map[string]bool{}, handKick: make(chan struct{}, 1)}
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	if err := os.MkdirAll(opt.Home, 0o755); err != nil {
 		return nil, err
 	}
-	if _, err := store.ReadJSON(filepath.Join(opt.Home, "registry.json"), &h.reg); err != nil {
-		return nil, fmt.Errorf("%s is damaged: %w", filepath.Join(opt.Home, "registry.json"), err)
+	if _, err := store.ReadJSON(h.registryPath(), &h.reg); err != nil {
+		return nil, fmt.Errorf("%s is damaged: %w", h.registryPath(), err)
 	}
 	if err := h.loadLinks(); err != nil {
 		return nil, err
@@ -256,7 +253,7 @@ func (h *Hub) loadTemplates() error {
 			t.Blurb = ""
 		}
 		t.Roles, t.Report = roles(def), def.Report
-		t.Limit, t.LimitWhy = dailyLimits[id].USD, dailyLimits[id].Why
+		t.Limit, t.LimitWhy = dailyLimits[id].USD, dailyLimits[id].why
 		h.templates = append(h.templates, t)
 	}
 	return nil
@@ -310,7 +307,6 @@ func copyFS(src fs.FS, dst string) error {
 // Plan is the hub's record of the subscription limits.
 func (h *Hub) Plan() *plan.Store { return h.plan }
 
-// Templates lists the templates.
 func (h *Hub) Templates() []Template { return h.templates }
 
 // Start opens every registered factory. One that cannot be opened is listed
@@ -322,19 +318,19 @@ func (h *Hub) Start() {
 	h.started = true
 	h.mu.Unlock()
 	for _, e := range reg {
-		h.open(e)
+		h.open(e, "")
 	}
 	h.startOldCrews()
 	h.handing.Add(1)
-	go func() { defer h.handing.Done(); h.handLoop() }()
+	go func() { defer h.handing.Done(); h.loop(handEvery, h.handKick, h.handRound) }()
 	h.handing.Add(1)
 	go func() { defer h.handing.Done(); h.limitLoop() }() // limitpause.go
 }
 
-// open opens one factory; provider, when given, is the maker a team being
+// open opens one factory; provider, when not "", is the maker a team being
 // made runs on.
-func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
-	f, err := factory.Open(factory.Options{FlagTiers: h.opt.FlagTiers, Provider: strings.Join(provider, ""), Models: h.ModelList,
+func (h *Hub) open(e Entry, provider string) (*factory.Factory, error) {
+	f, err := factory.Open(factory.Options{FlagTiers: h.opt.FlagTiers, Provider: provider, Models: h.ModelList,
 		ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home, SignIn: h.signIn(),
 		OnChange:     func(*factory.Factory) { h.notify(); h.kickHanded() },
 		OnDone:       h.onDone,
@@ -347,20 +343,10 @@ func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 		CanRebuild:   h.opt.SelfSource != "" && worktree.SamePath(e.Project, h.opt.SelfSource),
 		Container:    len(h.opt.Keeps) > 0, // only Docker keeps to some folders
 		Env: func(m string) []string {
-			var env []string
-			if h.opt.URL != "" && len(h.opt.AgentKey) > 0 {
-				env = append(env, "RIGROLL_URL="+h.opt.URL, "RIGROLL_TOKEN="+h.AgentToken(e.ID, m), "RIGROLL_FACTORY="+e.ID, "RIGROLL_MEMBER="+m)
-			}
-			if h.opt.Env != nil {
-				env = append(env, h.opt.Env(e.ID, m)...)
-			}
-			return env
-		},
-		ExtraArgs: func(m string) []string {
-			if h.opt.ExtraArgs == nil {
+			if h.opt.URL == "" || len(h.opt.AgentKey) == 0 {
 				return nil
 			}
-			return h.opt.ExtraArgs(e.ID, m)
+			return []string{"RIGROLL_URL=" + h.opt.URL, "RIGROLL_TOKEN=" + h.AgentToken(e.ID, m), "RIGROLL_FACTORY=" + e.ID, "RIGROLL_MEMBER=" + m}
 		}})
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -443,18 +429,9 @@ func (h *Hub) Overview() Overview {
 	return o
 }
 
-var slugRE = regexp.MustCompile(`[^a-z0-9]+`)
-
 // Slug turns a name into a factory id.
 func Slug(name string) string {
-	s := strings.Trim(slugRE.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	if len(s) > 40 {
-		s = strings.Trim(s[:40], "-")
-	}
-	if s == "" {
-		s = "factory"
-	}
-	return s
+	return cmp.Or(worktree.Slug(name), "factory")
 }
 
 // CreateRequest says how to make a factory.
@@ -614,7 +591,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	before := slices.Clone(h.reg)
 	h.orphanLocked(id)
 	h.reg = append(h.reg, e)
-	err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	err = store.WriteJSON(h.registryPath(), h.reg)
 	if err != nil {
 		h.reg = before
 	}
@@ -646,7 +623,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 		if err := f.PatchConfig(factory.ConfigPatch{SpendLimit: &limit.USD}); err != nil {
 			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit could not be set to %s: %v. Set it in Settings, Spend.", limit.usd(), err))
 		} else {
-			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit is %s. %s Change it in Settings, Spend.", limit.usd(), limit.Why))
+			out.Notes = append(out.Notes, fmt.Sprintf("The daily limit is %s. %s Change it in Settings, Spend.", limit.usd(), limit.why))
 		}
 	}
 	if req.FitCap || big {
@@ -666,14 +643,9 @@ func (h *Hub) source(req CreateRequest) (string, error) {
 	if req.SpecDir != "" {
 		return CheckDir(req.SpecDir)
 	}
-	id := req.Template
-	if id == "" {
-		id = DefaultTemplate
-	}
-	for _, t := range h.templates {
-		if t.ID == id {
-			return t.dir, nil
-		}
+	id := cmp.Or(req.Template, DefaultTemplate)
+	if dir := h.TemplateDir(id); dir != "" {
+		return dir, nil
 	}
 	return "", fmt.Errorf("There is no template %q.", id)
 }
@@ -702,20 +674,30 @@ func importTo(src, dst string, withoutHooks bool) (*ofs.ImportReport, error) {
 // checkImport converts src into a scratch folder and runs the check that
 // opening a team runs, so a team that could never start is not made.
 func checkImport(src string, withoutHooks bool) error {
-	tmp, err := os.MkdirTemp("", "rigroll-import-")
+	d, unread, err := tryImport(src, withoutHooks)
 	if err != nil {
 		return err
+	}
+	if unread != nil {
+		return fmt.Errorf("The factory's definition could not be made from %s: %w", src, unread)
+	}
+	return factory.CheckRunnable(d)
+}
+
+// tryImport converts src into a scratch folder and loads what came of it;
+// unread is why that cannot be read, err why it could not be made.
+func tryImport(src string, withoutHooks bool) (d *ofs.Factory, unread, err error) {
+	tmp, err := os.MkdirTemp("", "rigroll-import-")
+	if err != nil {
+		return nil, nil, err
 	}
 	defer os.RemoveAll(tmp)
 	dir := filepath.Join(tmp, "factory")
 	if _, err := importTo(src, dir, withoutHooks); err != nil {
-		return err
+		return nil, nil, err
 	}
-	d, err := ofs.Load(dir)
-	if err != nil {
-		return fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
-	}
-	return factory.CheckRunnable(d)
+	d, unread = ofs.Load(dir)
+	return d, unread, nil
 }
 
 // freeLocked says why no factory can be made on project now, or nil. The
@@ -765,11 +747,11 @@ func (h *Hub) Rename(id, name string) error {
 	defer h.mu.Unlock()
 	i := h.entryLocked(id)
 	if i < 0 {
-		return fmt.Errorf("There is no factory %q.", id)
+		return &NoFactoryError{id}
 	}
 	old := h.reg[i].Name
 	h.reg[i].Name = name
-	err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	err := store.WriteJSON(h.registryPath(), h.reg)
 	if err != nil {
 		h.reg[i].Name = old // as the file has it
 	}
@@ -790,7 +772,7 @@ func Export(project, dir string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s already exists. Name a new folder.", dst)
 	}
-	if _, err = ofs.Write(factory.DefDir(project), dst, def.Revision); err != nil {
+	if err = ofs.Write(factory.DefDir(project), dst, def.Revision); err != nil {
 		return err
 	}
 	if err := factory.ExportSchedules(project, dst); err != nil {
@@ -820,27 +802,10 @@ func (h *Hub) Close() {
 	h.removals.Wait()
 }
 
-// --- hub events ---
-
-func (h *Hub) notify() {
-	h.smu.Lock()
-	for c := range h.subs {
-		select {
-		case c <- struct{}{}:
-		default:
-		}
-	}
-	h.smu.Unlock()
-}
+func (h *Hub) notify() { h.bell.Ring() }
 
 // Subscribe returns a channel signalled when anything on the hub changes.
-func (h *Hub) Subscribe() (chan struct{}, func()) {
-	c := make(chan struct{}, 1)
-	h.smu.Lock()
-	h.subs[c] = struct{}{}
-	h.smu.Unlock()
-	return c, func() { h.smu.Lock(); delete(h.subs, c); h.smu.Unlock() }
-}
+func (h *Hub) Subscribe() (chan struct{}, func()) { return h.bell.Subscribe() }
 
 // Models lists the models Pi can reach, asked once per server life unless
 // refresh is set.
@@ -887,8 +852,8 @@ func (h *Hub) DefaultModel() string { return h.opt.DefaultModel }
 // Home is rig-roll's own folder, ~/.rig-roll.
 func (h *Hub) Home() string { return h.opt.Home }
 
-// Settings are the hub's own choices kept between starts.
-type Settings struct {
+// settings are the hub's own choices kept between starts.
+type settings struct {
 	StrongModel string `json:"strongModel,omitempty"`
 	ReviewModel string `json:"reviewModel,omitempty"`
 }
@@ -909,7 +874,7 @@ func (e *DamagedSettings) Error() string {
 // before) as tier models.
 func SaveTiers(strong, review string) (map[string]string, error) {
 	p := filepath.Join(Home(), "settings.json")
-	var s Settings
+	var s settings
 	if _, err := store.ReadJSON(p, &s); err != nil {
 		return map[string]string{"strong": strong, "review": review}, &DamagedSettings{p, err}
 	}
@@ -919,9 +884,6 @@ func SaveTiers(strong, review string) (map[string]string, error) {
 		}
 		if review != "" {
 			s.ReviewModel = review
-		}
-		if err := os.MkdirAll(Home(), 0o755); err != nil {
-			return nil, err
 		}
 		if err := store.WriteJSON(p, s); err != nil {
 			return nil, err
