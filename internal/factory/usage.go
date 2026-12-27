@@ -114,7 +114,6 @@ func (f *Factory) sessions(wait time.Duration) ([]*usage.Session, int, int) {
 }
 
 var copyRE = regexp.MustCompile(`^\d+$`)
-var taskIDRE = regexp.MustCompile(`^[A-Z]-\d+$`)
 
 // owners tells whose a session is by its id: <factory>-<seat>, then the
 // task or, for a copy's scratch line, its number, then .<n> after n fresh
@@ -151,7 +150,7 @@ func (f *Factory) owners() func(id string) (seat, task string, n int) {
 				return s, "", n
 			}
 			if tail, ok := strings.CutPrefix(rest, s+"-"); ok {
-				if taskIDRE.MatchString(tail) {
+				if itemIDRE.MatchString(tail) {
 					return s, tail, n
 				}
 				if copyRE.MatchString(tail) {

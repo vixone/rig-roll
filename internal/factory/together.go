@@ -100,13 +100,7 @@ const togetherPrefix = "Checked together with "
 
 // togetherWords is what a task in a shared check says: the others in it.
 func togetherWords(it *Item) string {
-	var others []string
-	for _, id := range it.Run.Together {
-		if id != it.ID {
-			others = append(others, id)
-		}
-	}
-	return togetherPrefix + strings.Join(others, ", ") + "."
+	return togetherPrefix + strings.Join(others(it.Run.Together, it.ID), ", ") + "."
 }
 
 // mergeWaitWords is the line of a task waiting at the merge step for
@@ -341,6 +335,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		return true, f.lostTogether(it, all, lost, still)
 	}
 	var c *worktree.Candidate
+	var in []string    // the tasks in the candidate
 	f.checkJobs.Add(1) // a rebuild waits for the shared check too
 	defer f.checkJobs.Add(-1)
 	r := f.runCheckOn(ids, command, true, func(dir string) (string, []string, error) {
@@ -348,7 +343,6 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		if c, err = worktree.BuildCandidate(f.Project, dir, base, branches); err != nil {
 			return "", nil, fmt.Errorf("rig-roll could not build the candidate for the shared check: %w", err)
 		}
-		var in []string
 		for _, s := range c.Steps {
 			in = append(in, byBranch[s.Branch])
 		}
@@ -383,10 +377,6 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 			}
 		}
 		return true, true
-	}
-	var in []string
-	for _, s := range c.Steps {
-		in = append(in, byBranch[s.Branch])
 	}
 	for _, b := range c.Clashed {
 		x := f.items[byBranch[b]]

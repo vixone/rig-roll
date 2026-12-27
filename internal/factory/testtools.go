@@ -106,11 +106,9 @@ func (f *Factory) TestHub(copy, action string) (string, error) {
 			th.mu.Unlock()
 			return "", errors.New("The test hub runs only from a task's worktree, never from the owner's own checkout.")
 		}
-		select {
-		case <-f.closed:
+		if f.isClosed() {
 			th.mu.Unlock()
 			return "", errors.New("This team is stopping; no test hub starts now.")
-		default:
 		}
 		th.starting[m.Copy] = false
 		th.mu.Unlock()
@@ -120,12 +118,7 @@ func (f *Factory) TestHub(copy, action string) (string, error) {
 		th.mu.Lock()
 		stopped := th.starting[m.Copy]
 		delete(th.starting, m.Copy)
-		closed := false
-		select {
-		case <-f.closed:
-			closed = true
-		default:
-		}
+		closed := f.isClosed()
 		if err == nil && !stopped && !closed {
 			th.hubs[m.Copy] = h
 		}

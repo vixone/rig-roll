@@ -46,6 +46,9 @@ const (
 	goCacheAge = 3 * time.Hour
 )
 
+// workFolders are the folders in rig-roll's own that hold work, not its files.
+var workFolders = []string{"tasks", "work", "check", "lead-scratch"}
+
 // tidyClock is the sweep's clock; tidyCut, set by a test, is asked before
 // each removal and ends the sweep there when it says true, as a crash would.
 var (
@@ -379,7 +382,7 @@ func daysAgo(at, now time.Time) string {
 	}
 }
 
-func day(t time.Time) string { return t.UTC().Format("2006-01-02") }
+func day(t time.Time) string { return t.UTC().Format(dayLayout) }
 
 // inFolder is the copy that is in a turn in dir, or nil: its Pi would lose
 // the folder under its feet. Call with f.mu held.
@@ -908,7 +911,7 @@ func goCacheOld(dir string, rm bool) (n int, size int64, err error) {
 func (f *Factory) eachTmp(age time.Duration, fn func(path string, size int64)) error {
 	now := tidyClock()
 	skip := map[string]bool{}
-	for _, n := range []string{"tasks", "work", "check", "lead-scratch"} {
+	for _, n := range workFolders {
 		skip[filepath.Join(f.dir, n)] = true
 	}
 	return filepath.WalkDir(f.dir, func(path string, d fs.DirEntry, err error) error {
@@ -1151,7 +1154,7 @@ func (f *Factory) dropNamed(names map[string]bool) error {
 		return nil
 	}
 	skip := map[string]bool{}
-	for _, n := range []string{"tasks", "work", "check", "lead-scratch", "uploads", "sessions", "backups", "run"} {
+	for _, n := range append([]string{"uploads", "sessions", "backups", "run"}, workFolders...) {
 		skip[filepath.Join(f.dir, n)] = true
 	}
 	return filepath.WalkDir(f.dir, func(path string, d fs.DirEntry, err error) error {

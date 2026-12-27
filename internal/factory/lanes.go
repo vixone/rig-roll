@@ -861,12 +861,21 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 
 // laneStage is the stage a move into a work lane starts. Call with f.mu held.
 func (f *Factory) laneStage(lane string) string {
-	for _, l := range f.lanes() {
-		if l.ID == lane {
-			return l.Stage
+	l, _ := laneByID(f.lanes(), lane)
+	return l.Stage
+}
+
+// noStops is what No does on a card that moves a task between lanes.
+const noStops = "No stops it; its branch is kept."
+
+// laneByID is the lane of this id in lanes; false when there is none.
+func laneByID(lanes []teamLane, id string) (teamLane, bool) {
+	for _, l := range lanes {
+		if l.ID == id {
+			return l, true
 		}
 	}
-	return ""
+	return teamLane{}, false
 }
 
 // begin gives a task that has not started its branch and worktree, as the
@@ -1055,7 +1064,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		it.Summary = "Moved to the merge by " + by + "."
 	case LaneOwner:
 		card := f.handCard(it, "hand", fmt.Sprintf("%s moved %s to you. Go on at %s?", capital(by), it.ID, where(r)),
-			[]string{"Yes goes on at " + where(r) + ".", "No stops it; its branch is kept.", "Other: your words go to the team with the run."}, "")
+			[]string{"Yes goes on at " + where(r) + ".", noStops, "Other: your words go to the team with the run."}, "")
 		card.Routed = by == "you" // the owner's own move stays his
 	case LaneStopped:
 		it.Ended = EndStopped

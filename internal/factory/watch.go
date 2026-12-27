@@ -130,7 +130,7 @@ func (f *Factory) watchOnce() {
 				continue
 			}
 			f.toOwner(it, fmt.Sprintf("%s Yes goes on at %s.", q, where(it.Run)),
-				[]string{"Yes goes on at " + where(it.Run) + ".", "No stops it; its branch is kept.", "Or move it by hand."}, "", "Nothing was asked of you.")
+				[]string{"Yes goes on at " + where(it.Run) + ".", noStops, "Or move it by hand."}, "", "Nothing was asked of you.")
 			f.logMove(MoveLine{Task: id, From: it.Lane, To: it.Lane, Who: "rig-roll", Why: "Repair: " + what + "; asked you on a card.", Gen: it.Gen})
 			continue
 		}
@@ -202,12 +202,7 @@ func (f *Factory) fixStep(it *Item) (over bool) {
 		f.park(it, LaneDone, it.Ended)
 		return true
 	}
-	stage := ""
-	for _, l := range f.lanes() {
-		if l.ID == it.Lane {
-			stage = l.Stage
-		}
-	}
+	stage := f.laneStage(it.Lane)
 	switch {
 	case it.Lane == LaneMerging:
 		if r.Step != "goalsync" {
@@ -266,7 +261,7 @@ func (f *Factory) askOwnerOn(it *Item, what string, late bool) {
 	case f.isActive(id):
 		f.letGo(it)
 	}
-	f.toOwner(it, q, []string{yes, "No stops it; its branch is kept.", "Or move it by hand."}, "", why)
+	f.toOwner(it, q, []string{yes, noStops, "Or move it by hand."}, "", why)
 	f.free.Broadcast()
 }
 
@@ -284,10 +279,8 @@ func (f *Factory) freeStale() {
 			now = "is in " + f.laneName(at)
 			if workLane(at) && m != nil {
 				worker := m.Name
-				for _, l := range lanes {
-					if l.ID == at {
-						worker = l.Worker
-					}
+				if l, ok := laneByID(lanes, at); ok {
+					worker = l.Worker
 				}
 				if worker == m.Name {
 					continue
