@@ -32,16 +32,13 @@ func TestLoadListsTheAdvisoriesAndTheResources(t *testing.T) {
 	if len(f.Runners) != 1 || f.Runners[0] != "small" {
 		t.Fatalf("runners %q", f.Runners)
 	}
-	want := []Advisory{
-		{"runners/small.yaml", "Runner is read and validated but not enforced or executed by this build."},
-		{"skills", "Skills directory is read and validated but not enforced or executed by this build."},
-	}
-	if len(f.Advisories) != len(want) {
-		t.Fatalf("advisories %v", f.Advisories)
+	want := []advisory{{"runners/small.yaml", "Runner"}, {"skills", "Skills directory"}}
+	if len(f.advisories) != len(want) {
+		t.Fatalf("advisories %v", f.advisories)
 	}
 	for i := range want {
-		if f.Advisories[i] != want[i] {
-			t.Fatalf("advisories %v", f.Advisories)
+		if f.advisories[i] != want[i] {
+			t.Fatalf("advisories %v", f.advisories)
 		}
 	}
 }

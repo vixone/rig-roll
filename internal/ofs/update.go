@@ -86,13 +86,13 @@ func PlanUpdate(src, live string, prompts bool) (*UpdatePlan, error) {
 	}
 	for n := range ldef.Workers {
 		if sdef.Workers[n] == nil {
-			p.NotTouched = append(p.NotTouched, fmt.Sprintf("%s is only in your team: kept as it is.", displayName(n)))
+			p.NotTouched = append(p.NotTouched, fmt.Sprintf("%s is only in your team: kept as it is.", DisplayName(n)))
 		}
 	}
 	sort.Strings(names)
 	for _, n := range names {
 		if ldef.Workers[n] == nil {
-			p.NotTouched = append(p.NotTouched, fmt.Sprintf("%s is only in %s: not added.", displayName(n), src))
+			p.NotTouched = append(p.NotTouched, fmt.Sprintf("%s is only in %s: not added.", DisplayName(n), src))
 			continue
 		}
 		rel := "workers/" + n + "/worker.md"
@@ -106,15 +106,15 @@ func PlanUpdate(src, live string, prompts bool) (*UpdatePlan, error) {
 		}
 		fu, err := mergeWorker(n, rel, sb, lb, prompts)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w\n%s", displayName(n), err, NothingChanged)
+			return nil, fmt.Errorf("%s: %w\n%s", DisplayName(n), err, NothingChanged)
 		}
 		if fu != nil {
 			p.Files = append(p.Files, *fu)
 		}
 	}
 	sort.Strings(p.NotTouched)
-	sy, _ := os.ReadFile(filepath.Join(src, "factory.yaml"))
-	ly, _ := os.ReadFile(filepath.Join(live, "factory.yaml"))
+	sy, _ := os.ReadFile(filepath.Join(src, manifest))
+	ly, _ := os.ReadFile(filepath.Join(live, manifest))
 	if sdef.SchemaVersion == Dialect020 && ldef.SchemaVersion == Dialect01 {
 		ny, err := toSpec020(ly)
 		if err != nil {
@@ -146,11 +146,11 @@ func toSpec020(live []byte) ([]byte, error) {
 	}
 	lines := strings.SplitAfter(string(live), "\n")
 	set := map[string]string{"schemaVersion": `"` + Dialect020 + `"`}
-	if anyRepositories(valueOf(root, "repositories")) {
+	if anyRepositories(get(root, "repositories")) {
 		set["repositories"] = "[]"
 	}
-	if d := valueOf(root, "workerDefaults"); d != nil && d.Kind == yaml.MappingNode && len(d.Content) == 2 {
-		if m := valueOf(d, "model"); m != nil && m.Value == "included" {
+	if d := get(root, "workerDefaults"); d != nil && d.Kind == yaml.MappingNode && len(d.Content) == 2 {
+		if m := get(d, "model"); m != nil && m.Value == "included" {
 			set["workerDefaults"] = "{}"
 		}
 	}
@@ -189,7 +189,7 @@ func anyRepositories(n *yaml.Node) bool {
 		return false
 	}
 	for _, r := range n.Content {
-		if o := valueOf(r, "owner"); o == nil || o.Value != "any" {
+		if o := get(r, "owner"); o == nil || o.Value != "any" {
 			return false
 		}
 	}
@@ -225,7 +225,7 @@ func (f FileUpdate) Label() string {
 	if f.Worker == "" {
 		return f.Path
 	}
-	return displayName(f.Worker) + " (" + f.Path + ")"
+	return DisplayName(f.Worker) + " (" + f.Path + ")"
 }
 
 // mergeWorker is one worker's new worker.md, or nil when it stays as it is.
@@ -305,25 +305,9 @@ func keepScale(sfront, lfront string) (string, error) {
 	if sscale != nil && sameNode(sscale, lscale) {
 		return sfront, nil
 	}
-	ext := mapChild(sdoc.Content[0], "x-rig-roll")
-	set := false
-	for i := 0; i+1 < len(ext.Content); i += 2 {
-		if ext.Content[i].Value == "scale" {
-			ext.Content[i+1] = lscale
-			set = true
-		}
-	}
-	if !set {
-		ext.Content = append(ext.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "scale"}, lscale)
-	}
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(sdoc); err != nil {
-		return "", err
-	}
-	enc.Close()
-	return buf.String(), nil
+	setKey(mapChild(sdoc.Content[0], ownKey), "scale", lscale)
+	out, err := marshal(sdoc)
+	return string(out), err
 }
 
 func frontDoc(front string) (*yaml.Node, error) {
@@ -343,23 +327,11 @@ func scaleNode(front string) (*yaml.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	ext := valueOf(doc.Content[0], "x-rig-roll")
+	ext := get(doc.Content[0], ownKey)
 	if ext == nil {
 		return nil, nil
 	}
-	return valueOf(ext, "scale"), nil
-}
-
-func valueOf(n *yaml.Node, key string) *yaml.Node {
-	if n == nil || n.Kind != yaml.MappingNode {
-		return nil
-	}
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value == key {
-			return n.Content[i+1]
-		}
-	}
-	return nil
+	return get(ext, "scale"), nil
 }
 
 func sameNode(a, b *yaml.Node) bool {
@@ -562,9 +534,9 @@ func RestoreBackup(dir, live string) error {
 	return nil
 }
 
-// LastBackup is the newest backup folder not undone yet, "" when there is
+// lastBackup is the newest backup folder not undone yet, "" when there is
 // none.
-func LastBackup(backups string) (string, UpdateBackup, error) {
+func lastBackup(backups string) (string, UpdateBackup, error) {
 	ents, err := os.ReadDir(backups)
 	if err != nil && !os.IsNotExist(err) {
 		return "", UpdateBackup{}, err
@@ -602,7 +574,7 @@ func backupKey(name string) string {
 // marks it undone. The definition must load afterwards, or nothing is
 // changed. It returns the backup folder and its manifest.
 func UndoUpdate(live, backups string) (string, UpdateBackup, error) {
-	dir, m, err := LastBackup(backups)
+	dir, m, err := lastBackup(backups)
 	if err != nil {
 		return "", m, err
 	}

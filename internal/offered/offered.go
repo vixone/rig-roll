@@ -63,8 +63,9 @@ func Get(id string) (Extra, bool) {
 // list. It gives what a member's Pi loads (web: the package's folder, design:
 // the skill's folder) and the version there, or "". It only reads.
 func Find(id, agentDir string) (path, version string) {
-	for _, src := range packages(agentDir) {
-		dir := packageDir(agentDir, src)
+	packages, _ := settings(agentDir)
+	for _, p := range packages {
+		dir := packageDir(agentDir, p.Source)
 		if dir == "" {
 			continue
 		}
@@ -97,33 +98,6 @@ func Find(id, agentDir string) (path, version string) {
 		}
 	}
 	return "", ""
-}
-
-// packages are the package sources a Pi folder's settings list.
-func packages(base string) []string {
-	raw, err := os.ReadFile(filepath.Join(base, "settings.json"))
-	if err != nil {
-		return nil
-	}
-	var st struct {
-		Packages []json.RawMessage `json:"packages"`
-	}
-	if json.Unmarshal(raw, &st) != nil {
-		return nil
-	}
-	var out []string
-	for _, p := range st.Packages {
-		var src string
-		if json.Unmarshal(p, &src) != nil {
-			var o struct {
-				Source string `json:"source"`
-			}
-			json.Unmarshal(p, &o)
-			src = o.Source
-		}
-		out = append(out, src)
-	}
-	return out
 }
 
 // packageDir is where Pi keeps a package named in its settings.
@@ -159,10 +133,6 @@ func packageDir(base, src string) string {
 func impeccableIn(dir string, skills []string) string {
 	if len(skills) == 0 {
 		skills = []string{"skills"}
-	}
-	isFile := func(p string) bool {
-		st, err := os.Stat(p)
-		return err == nil && !st.IsDir()
 	}
 	for _, s := range skills {
 		root := filepath.Join(dir, filepath.FromSlash(s))
@@ -277,9 +247,6 @@ func (s *Store) begin(id string) (Extra, error) {
 	e, ok := Get(id)
 	if !ok {
 		return e, fmt.Errorf("rig-roll offers no package for %q; it offers web and design.", id)
-	}
-	if s == nil {
-		return e, errors.New("rig-roll cannot install packages here.")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

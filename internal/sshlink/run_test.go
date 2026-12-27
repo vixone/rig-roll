@@ -31,7 +31,7 @@ func TestRunRunsACommandOnARealSSHServer(t *testing.T) {
 	}
 
 	// The command's own failure is not ssh's: it carries what it said.
-	var re *RemoteError
+	var re *remoteError
 	err = s.client.Run(ctx, d, known, "echo no room >&2; exit 3", nil, nil)
 	if !errors.As(err, &re) || re.Code != 3 || !strings.Contains(err.Error(), "no room") {
 		t.Fatal(err)

@@ -65,15 +65,6 @@ func lineUp(rank int, short bool, late func() bool) (release func()) {
 	if os.MkdirAll(queue, 0o700) != nil {
 		return func() {}
 	}
-	// A test program built before the line knows only this file: while a
-	// check's copy holds it, such a program leaves the places alone.
-	gate := filepath.Join(dir, "first")
-	if rank == rankCheck {
-		if g, err := os.OpenFile(gate, os.O_CREATE|os.O_RDWR, 0o600); err == nil {
-			syscall.Flock(int(g.Fd()), syscall.LOCK_EX)
-			defer g.Close()
-		}
-	}
 	mine, leave := ticket(dir, queue, rank)
 	defer func() { leave() }()
 	var lane, long *os.File
@@ -99,7 +90,7 @@ func lineUp(rank int, short bool, late func() bool) (release func()) {
 				mine, leave = ticket(dir, queue, rank)
 			}
 		}
-		if (rank > rankCheck && checkWaits(gate)) || !atFront(queue, mine) {
+		if !atFront(queue, mine) {
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
@@ -172,14 +163,4 @@ func atFront(queue, mine string) bool {
 		os.Remove(path)
 	}
 	return true
-}
-
-// checkWaits reports whether a check's copy waits for a place right now.
-func checkWaits(gate string) bool {
-	g, err := os.OpenFile(gate, os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return false
-	}
-	defer g.Close()
-	return syscall.Flock(int(g.Fd()), syscall.LOCK_SH|syscall.LOCK_NB) != nil
 }

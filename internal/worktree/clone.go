@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -137,7 +138,7 @@ func Clone(ctx context.Context, a Address, branch, dir string, acc Access) error
 func CloneLocal(ctx context.Context, src, branch, dir string) error {
 	path, err := exec.LookPath("git")
 	if err != nil {
-		return errors.New("git is not installed or not on the PATH.")
+		return errors.New(noGit + ".")
 	}
 	cmd := exec.CommandContext(ctx, path, "-c", "core.hooksPath="+os.DevNull, "clone", "--quiet", "--branch="+branch, "--", src, dir)
 	platform.Detach(cmd)
@@ -161,25 +162,37 @@ func Tracks(project, path string) bool {
 	return err == nil && trim(out) != ""
 }
 
+// What git and ssh say, for cloneWords and remoteKind (remote.go).
+var (
+	hostKeyWords = []string{"host key verification failed", "remote host identification has changed"}
+	authWords    = []string{"authentication failed", "could not read username", "could not read password", "access denied", "returned error: 401", "returned error: 403"}
+	downWords    = []string{"could not resolve", "connection refused", "timed out", "failed to connect", "network is unreachable", "no route to host", "connection closed by", "operation too slow"}
+)
+
+func containsAny(s string, words ...string) bool {
+	return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(s, w) })
+}
+
+// hideToken takes the access token out of what git said.
+func hideToken(said string, acc Access) string {
+	if token, err := os.ReadFile(acc.TokenFile); err == nil && len(token) > 0 {
+		said = strings.ReplaceAll(said, strings.TrimSpace(string(token)), "…")
+	}
+	return said
+}
+
 // cloneWords is why git could not clone, in the owner's words.
 func cloneWords(a Address, branch, dir, said string, acc Access) error {
 	low := strings.ToLower(said)
-	has := func(words ...string) bool {
-		for _, w := range words {
-			if strings.Contains(low, w) {
-				return true
-			}
-		}
-		return false
-	}
 	switch {
-	case has("no space left on device", "disk quota exceeded"):
+	case containsAny(low, "no space left on device", "disk quota exceeded"):
 		return fmt.Errorf("There is no room left on the disk to clone into %s.", dir)
-	case branch != "" && has("remote branch "+strings.ToLower(branch)+" not found"):
+	case branch != "" && containsAny(low, "remote branch "+strings.ToLower(branch)+" not found"):
 		return fmt.Errorf("The repository has no branch %q.", branch)
-	case has("host key verification failed", "remote host identification has changed"):
+	case containsAny(low, hostKeyWords...):
 		return needsKey("ssh does not trust the server of %s: it is not known on this computer, or its key has changed. Connect to it once with ssh, or give a deploy key.", a.URL)
-	case has("authentication failed", "could not read username", "could not read password", "permission denied (", "access denied", "returned error: 401", "returned error: 403"):
+	// With its bracket: a local folder can be refused too.
+	case containsAny(low, authWords...) || containsAny(low, "permission denied ("):
 		switch {
 		case acc.TokenFile != "":
 			return needsKey("No access to %s. The access token was refused.", a.URL)
@@ -189,7 +202,7 @@ func cloneWords(a Address, branch, dir, said string, acc Access) error {
 			return needsKey("No access to %s. For a private repository, give a deploy key.", a.URL)
 		}
 		return needsKey("No access to %s. For a private repository, give an access token.", a.URL)
-	case has("repository not found", "does not appear to be a git repository") || regexp.MustCompile(`repository '.*' not found`).MatchString(low):
+	case containsAny(low, "repository not found", "does not appear to be a git repository") || regexp.MustCompile(`repository '.*' not found`).MatchString(low):
 		return needsKey("There is no repository at %s, or the token or key has no access to it.", a.URL)
 	}
 	// git's last word of its own, without the token.
@@ -199,10 +212,8 @@ func cloneWords(a Address, branch, dir, said string, acc Access) error {
 			last = l
 		}
 	}
-	if token, err := os.ReadFile(acc.TokenFile); err == nil && len(token) > 0 {
-		last = strings.ReplaceAll(last, strings.TrimSpace(string(token)), "…")
-	}
-	if has("could not resolve", "connection refused", "timed out", "failed to connect", "network is unreachable", "no route to host", "connection closed by", "operation too slow") {
+	last = hideToken(last, acc)
+	if containsAny(low, downWords...) {
 		return fmt.Errorf("rig-roll cannot reach the server of %s. Check the address and the network. Git said: %s", a.URL, last)
 	}
 	return fmt.Errorf("git could not clone %s: %s", a.URL, last)

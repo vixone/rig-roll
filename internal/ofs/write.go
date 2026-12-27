@@ -10,29 +10,30 @@ import (
 
 // Write copies an immutable OFS revision to a fresh directory. The result is
 // validated as Load does, by the version the folder declares.
-func Write(src, dst, revision string) (*Factory, error) {
+func Write(src, dst, revision string) error {
 	if dst == "" {
-		return nil, fmt.Errorf("provide a destination directory")
+		return fmt.Errorf("provide a destination directory")
 	}
 	dst, err := filepath.Abs(dst)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	dir, err := filepath.EvalSymlinks(filepath.Dir(dst))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	parent, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer parent.Close()
-	return WriteAt(src, parent, filepath.Base(dst), revision)
+	_, err = writeAt(src, parent, filepath.Base(dst), revision)
+	return err
 }
 
-// WriteAt is Write with a destination parent already opened by the caller.
+// writeAt is Write with a destination parent already opened by the caller.
 // Writes and cleanup stay under that directory even if its path moves.
-func WriteAt(src string, parent *os.Root, name, revision string) (*Factory, error) {
+func writeAt(src string, parent *os.Root, name, revision string) (*Factory, error) {
 	if name != filepath.Base(name) || name == "." || name == ".." || !filepath.IsLocal(name) {
 		return nil, fmt.Errorf("provide a single export directory name")
 	}
@@ -83,14 +84,11 @@ func WriteAt(src string, parent *os.Root, name, revision string) (*Factory, erro
 	if err := copyTree(root.FS(), dest); err != nil {
 		return nil, err
 	}
-	readBack := func() (*Factory, error) {
-		current, err := os.Lstat(dest.Name())
-		if err != nil || !os.SameFile(created, current) {
-			return nil, fmt.Errorf("the export directory moved during writing")
-		}
-		return Load(dest.Name())
+	current, err := os.Lstat(dest.Name())
+	if err != nil || !os.SameFile(created, current) {
+		return nil, fmt.Errorf("the export directory moved during writing")
 	}
-	f, err := readBack()
+	f, err := Load(dest.Name())
 	if err != nil {
 		return nil, err
 	}

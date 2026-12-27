@@ -11,15 +11,14 @@ import (
 // oldest of them came to base: along base's own line of commits, so a branch
 // merged into base today counts as today, whenever its work was done.
 func Behind(repo, branch, base string) (int, time.Time, error) {
-	out, err := git(repo, "rev-list", "--count", branch+".."+base, "--")
+	n, err := countCommits(repo, branch, base)
 	if err != nil {
 		return 0, time.Time{}, fmt.Errorf("could not count the commits on %s that are not on %s: %w", base, branch, err)
 	}
-	n, err := strconv.Atoi(trim(out))
-	if err != nil || n == 0 {
-		return 0, time.Time{}, err
+	if n == 0 {
+		return 0, time.Time{}, nil
 	}
-	out, err = git(repo, "log", "--first-parent", "--format=%ct", branch+".."+base, "--")
+	out, err := git(repo, "log", "--first-parent", "--format=%ct", branch+".."+base, "--")
 	if err != nil {
 		return 0, time.Time{}, fmt.Errorf("could not read when %s moved on: %w", base, err)
 	}

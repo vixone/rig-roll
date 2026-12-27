@@ -17,8 +17,8 @@ import (
 	"time"
 )
 
-// Tokens is what one request sent, got back and cost, as Pi writes it.
-type Tokens struct {
+// tokens is what one request sent, got back and cost, as Pi writes it.
+type tokens struct {
 	Input      int `json:"input"`
 	Output     int `json:"output"`
 	CacheRead  int `json:"cacheRead"`
@@ -29,7 +29,7 @@ type Tokens struct {
 }
 
 // Context is the size of what was sent.
-func (t Tokens) Context() int { return t.Input + t.CacheRead + t.CacheWrite }
+func (t tokens) context() int { return t.Input + t.CacheRead + t.CacheWrite }
 
 // Spend is one request, or another line that cost something.
 type Spend struct {
@@ -122,7 +122,7 @@ func (x *Index) start() {
 	here := map[string]bool{}
 	var todo []string
 	look := func(name string, e os.DirEntry) {
-		if e.IsDir() || SessionID(name) == "" || here[name] {
+		if e.IsDir() || sessionID(name) == "" || here[name] {
 			return
 		}
 		info, err := e.Info()
@@ -189,9 +189,9 @@ func (x *Index) start() {
 	}()
 }
 
-// SessionID is the session a file is of: <time>_<id>.jsonl. Empty for any
+// sessionID is the session a file is of: <time>_<id>.jsonl. Empty for any
 // other name.
-func SessionID(name string) string {
+func sessionID(name string) string {
 	rest, ok := strings.CutSuffix(name, ".jsonl")
 	if !ok {
 		return ""
@@ -204,10 +204,10 @@ func SessionID(name string) string {
 type line struct {
 	Type      string    `json:"type"`
 	Timestamp time.Time `json:"timestamp"`
-	Usage     *Tokens   `json:"usage"` // of a usage line and of a compaction
+	Usage     *tokens   `json:"usage"` // of a usage line and of a compaction
 	Message   *struct {
 		Role     string  `json:"role"`
-		Usage    *Tokens `json:"usage"`
+		Usage    *tokens `json:"usage"`
 		ToolName string  `json:"toolName"`
 		IsError  bool    `json:"isError"`
 	} `json:"message"`
@@ -220,7 +220,7 @@ func summarise(path string) *file {
 	if err != nil {
 		return nil
 	}
-	s := &Session{ID: SessionID(filepath.Base(path))}
+	s := &Session{ID: sessionID(filepath.Base(path))}
 	err = eachLine(path, func(b []byte) {
 		var l line
 		if json.Unmarshal(b, &l) != nil || l.Timestamp.IsZero() {
@@ -239,7 +239,7 @@ func summarise(path string) *file {
 		if u == nil {
 			return
 		}
-		n := u.Context()
+		n := u.context()
 		request := l.Message != nil && n > 0
 		s.Spends = append(s.Spends, Spend{l.Timestamp, u.Cost.Total, n, u.CacheRead, request})
 		s.Cost += u.Cost.Total
