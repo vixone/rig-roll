@@ -323,27 +323,8 @@ func (m *Member) startWith(own bool) error {
 	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).Extras, "shell") {
 		scratch = f.scratchOf(m)
 	}
-	f.mu.Unlock()
-	if scratch != "" {
-		// The shell's clones and downloads land here, outside every checkout.
-		if err := os.MkdirAll(scratch, 0o755); err != nil {
-			return err
-		}
-	}
 	run := filepath.Join(f.dir, "run")
-	agents := agentLogs(f.dir)
-	for _, d := range []string{run, agents, filepath.Join(f.dir, "sessions")} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			return err
-		}
-	}
-	if err := f.writeBuiltinSkills(); err != nil {
-		return err
-	}
 	promptFile := filepath.Join(run, m.Copy+".prompt.md")
-	if err := store.WriteFile(promptFile, []byte(prompt)); err != nil {
-		return err
-	}
 	args := []string{"--session-id", sessionID, "--session-dir", filepath.Join(f.dir, "sessions"), "--append-system-prompt", promptFile}
 	if f.opt.AgentDir != "" {
 		args = append([]string{"--agent-dir", f.opt.AgentDir}, args...)
@@ -417,20 +398,42 @@ func (m *Member) startWith(own bool) error {
 		// The owner's pi-web-access: Pi loads the extensions its package.json names.
 		args = append(args, "-e", webExt)
 	}
+	ext := filepath.Join(run, "rigroll-tools.ts")
 	if f.opt.TeamTools {
-		ext := filepath.Join(run, "rigroll-tools.ts")
+		args = append(args, "-e", ext)
+	}
+	env := f.memberEnv(m)
+	// The definition is read above, under the lock: reloadLocked replaces it.
+	f.mu.Unlock()
+	if scratch != "" {
+		// The shell's clones and downloads land here, outside every checkout.
+		if err := os.MkdirAll(scratch, 0o755); err != nil {
+			return err
+		}
+	}
+	agents := agentLogs(f.dir)
+	for _, d := range []string{run, agents, filepath.Join(f.dir, "sessions")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return err
+		}
+	}
+	if err := f.writeBuiltinSkills(); err != nil {
+		return err
+	}
+	if err := store.WriteFile(promptFile, []byte(prompt)); err != nil {
+		return err
+	}
+	if f.opt.TeamTools {
 		if err := store.WriteFile(ext, toolsExtension); err != nil {
 			return err
 		}
-		args = append(args, "-e", ext)
 	}
 	// The owner's extensions that are on for the member, last (ownext.go).
 	var load ownLoad
 	if own {
-		load = f.loadOwn(m, dir, args)
+		load = f.loadOwn(m, dir, args, env)
 		args = load.add(args)
 	}
-	env := f.memberEnv(m)
 	if drops != nil {
 		// The extension registers none of these.
 		env = append(env, "RIGROLL_SKIP="+strings.Join(drops, ","))

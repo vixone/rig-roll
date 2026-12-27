@@ -304,9 +304,8 @@ func TestJunkResearchTeamHasNoCode(t *testing.T) {
 	if len(f.junkEnv()) != 1 || len(f.junkTools()) != 1 {
 		t.Fatal("no junk_list for a team with code")
 	}
-	git := f.git
-	f.def.Report, f.git = true, false // as open sets up a research team
-	defer func() { f.def.Report, f.git = false, git }()
+	// A research team of its own: the loops of a running team read what it is.
+	f = open(t, junkProject(t, buildReview+"x-rig-roll:\n  ends: report\n", "builder:implement", "reviewer:review"))
 	if f.junkEnv() != nil || f.junkTools() != nil {
 		t.Fatal("a research team has junk_list")
 	}
