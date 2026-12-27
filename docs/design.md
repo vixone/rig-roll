@@ -559,18 +559,17 @@ while nothing has started, stopped to backlog (the branch is kept and the
 task goes on from it later; refused while a member's turn is still ending)
 and backlog to done (closed, nothing merged). Every other move, Continue,
 Reopen and a move in line are refused in plain words. Its title and text
-can be edited at any time. The Lead's tasks stand in the page's sidebar in
-groups: Waiting on you, In progress, Up next, Stopped, Backlog and Done.
-Backlog and Done are folded until the owner opens them and stay as they are
-left until another team is opened; opening a task changes no group, and a
-folded group still shows the task that is open. Done shows its newest 30, then
-the rest on a click, and older ones from the archive (4.10). A question a
-member puts to the owner itself stands in Waiting on you too. A page opens
+can be edited at any time. *Jump to a task* shows the Lead's tasks it finds in
+groups: Waiting on you, In progress, Up next, Stopped, Backlog and Done. Done
+shows its newest 30, then the rest on a click, and older ones from the archive
+(4.10). A question a member puts to the owner itself stands in Waiting on you
+too. A page opens
 with the first unfinished task, those waiting on the owner first, or with none
 the newest one.
 
 **A task's tag (T-174; `internal/factory/atwork.go`).** The tag of an open
-task, in the list and at the top of the open task, says who works on it now:
+task, in the tooltip of its row and at the top of the open task, says who works
+on it now:
 "Checking", then "Checking · 2 min", while rig-roll runs its check (before the
 review, before the merge card, or run again; counted from when that check's
 command began, and going up on the open page); the copy and its stage
@@ -1694,10 +1693,10 @@ Tasks that are no goals do not rest or wait. The one template that asks for
 goals is Swarm crew.
 
 **The goal's view (T-264, step 7).** The code is `goalview.go`. A goal with
-pieces is one card on the Board and one row in the list: "3 of 20 done ·
+pieces is one card on the Board and one row in *Jump to a task*: "3 of 20 done ·
 $4.10 of $20". Its pieces have no card, row or count of their own, archived
-ones too; a whole piece id typed in the Jump box finds its goal on the Board
-and the piece in the list. A goal under way is In progress, and waits on the
+ones too; a whole piece id typed in *Jump to a task* finds its goal on the
+Board and the piece in the window. A goal under way is In progress, and waits on the
 owner when a card of its own or of a piece does.
 
 The goal's page shows, in place of "Waits for", one sentence on why it
@@ -2025,22 +2024,36 @@ screen; phone widths get no design (the phone talks through Telegram, 8.11).
 **The size.** The page is drawn at 125% of the measures in `DESIGN.md`, so it
 reads from a distance (`--scale`). The browser's own zoom comes on top.
 
-**The frame.** The sidebar at the left, the header over the rest, the view in
+**The frame.** The thin bar at the left, the header over the rest, the view in
 the middle with the bar under it, and at the right of a team's page, in Chat,
 Board, Analytics and Tasks, the right bar (T-400). Every view has its own
 address (`?view=`), so a reload and the browser's Back keep it.
 
-- **Sidebar** (`sideBar`): the factory with its folder, which opens the
-  switcher; the number of cards that wait on the owner; *Jump to a task*, which
-  finds by number or words and shows what it finds in the same groups, all
-  open, so the state shows (pieces of a task's work are left out; the whole id
-  of one finds it); Chat, Board and Analytics with their keys; then
-  Tasks with the groups of 4.3 and a plus for a new one. A row ends in one word
-  or sign: what a card asks for (*merge*, *question*, *reply*), the ring of the
-  copy at work, or the place in line. At the foot, All factories (with how many
-  cards wait in other teams) and Settings.
-- **Header** (`headBar`): where you are. At the right come the signs, only
-  when they have something to say, then Auto and the button of rig-roll itself
+- **Left bar** (`railBar`, T-401): a square for each team, a server's too, in
+  the order of All factories, with two letters that no other team has
+  (`teamLetters`). The open one is marked; a dot says a card of that team waits
+  on the owner. Pointing names the team, its folder or "on <server>" and how
+  many cards wait; a click opens it, in the same view. Then a plus for a new
+  factory; Chat, Board and Analytics; and at the foot All factories and
+  Settings. With more teams than fit, only the squares scroll, and the open one
+  stays in sight. At 1125 px and less the bar is one row across the top and the
+  squares scroll sideways. It has no list of tasks and Tasks has no sign: a
+  task's page is reached from the Board, *Jump to a task*, a card, the news and
+  `T`.
+- **Jump to a task** (`viewJump`): a window from the header's search button or
+  `/`. It finds by number or words and shows what it finds in the groups of
+  4.3, all open, so the state shows (pieces of a task's work are left out; the
+  whole id of one finds it). A row is the id, the title and one word or sign:
+  what a card asks for (*merge*, *question*, *reply*), the ring of the copy at
+  work, or the place in line; its tooltip has the rest. `Enter` opens the first
+  found. The words stay after the window closes, so the Board keeps to them and
+  the header's button shows them beside a cross. `Esc` clears them, then closes.
+  With the box empty the window holds *Show older* (T-99); with words it offers
+  to search the older tasks too.
+- **Header** (`headBar`): the team's name with its folder or server, which
+  opens the switcher, then where you are; on a task's page *Board* leads back.
+  At the right come the signs, only when they have something to say, then the
+  search button, *New task* on the Board, Auto and the button of rig-roll itself
   (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while
   a restart waits, 8.1). Last comes the button that folds the right bar away
   and brings it back; while the bar is away it shows how many cards of this
@@ -2095,7 +2108,7 @@ and Tasks, the team.
 Chat, Board, Analytics and Tasks, in three rows. Under 900 px of the page's own,
 where it flows, it sticks to the bottom, above the notices (while a menu is open it
 stands at the page's end, so it does not lie over the menu); a chat read at its end
-stays there, except while the Tasks list or a menu is open, and what was just sent
+stays there, except while a menu is open, and what was just sent
 is scrolled into view.
 
 - **What is under way:** "8 under way. Next: <title>", counted as on the
@@ -2139,7 +2152,8 @@ that member wrote), and the card. The story has no box to write in (T-134):
 anything else goes to the Lead, in the bar's box or in Chat. The buttons at the top are what the
 task needs now (Move to Waiting, Run it, Continue, Reopen), *Show on the Board*, and
 More for the rest (Edit or Rename, Run next, Move up and down, Close or Stop).
-With no task open, the page is the box that starts one: Attach, *Later
+A task's page has no list beside it; *Board* in the header leads back. With
+no task open, the page is the box that starts one: Attach, *Later
 (Backlog)* and *Start it*. Most tasks start in the Lead's chat.
 
 **Decision card.** Every card says four short parts (T-388,
@@ -2177,16 +2191,19 @@ step that runs or failed stays in sight. The box, in the bar, holds Send,
 Steer and Stop, and Attach. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
-`F`, or the button at the end of the line, shows the chat alone: the sidebar,
+`F`, or the button at the end of the line, shows the chat alone: the left bar,
 the right bar and the bar's two other rows go, and the sign for what waits on the owner moves into the header
 (`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
-opens the sidebar to find a task, until `Esc`.
+opens *Jump to a task* over it.
 
 **Board.** Every task as a card in its lane (T-99). With words in *Jump to a
 task* only the cards that hold them stay, each lane says *2 of 11*, and the
 header says how many there are. Backlog, Done and Stopped
-are folded until clicked. *Move to* on a card asks before it moves; cards are
+are folded until clicked. A lane's cards that wait in line stand in the order
+they start, saying *Next in line* or *In line 3*, and a stuck one says *Stuck*;
+what waits on the owner stays first. The Done lane's *Show older* opens *Jump
+to a task*. *Move to* on a card asks before it moves; cards are
 not dragged. A card opens the chat on its task in a panel at the right of the Board, beside
 the right bar (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
@@ -2236,7 +2253,11 @@ Scaling has the switch, the team cap, how long an idle copy stays, the
 slow-down point, the tasks started at once, and every change with its time.
 
 **Keys.** `?` shows them on the page; the list is `keyRows` in `page.html`. On
-the Board, after `/`, `Enter` goes to the first card found and `Esc` clears.
+the Board, after `/`, `Enter` closes the window and goes to the first card
+found; `Esc` clears. Outside the Board `J` and `K` walk what *Jump to a task*
+finds, or with no words the tasks waiting on you, in progress, up next and
+stopped; Backlog and Done only as far as the open task. With `F` the left bar
+goes too.
 
 ### 6.4 The prompt editor and `worker.md`
 

@@ -32,7 +32,7 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
 
 4. **First team.** Open http://127.0.0.1:4600. Press *New factory*, then *Pick a template or import a folder*. Type `/projects/demo` as the project folder (it is made for you, as `~/code/demo` on your computer), give the team a name, pick *Starter team* and press *Launch factory*.
 
-5. **First task.** Open *Chat* and tell the Lead what you want, or press the plus beside *Tasks*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
+5. **First task.** Open *Chat* and tell the Lead what you want, or press *New task* on the *Board*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
 
 **Update:** in the clone, `git pull`, then the start command of step 2 again, without the Linux line. More under [With Docker](#with-docker-windows-macos-linux).
 
@@ -61,7 +61,7 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
 5. **First team.** Press *New factory*, then *Pick a template or import a folder*. Type `~/code/demo` as the project folder (it is made for you), give the team a name, pick *Starter team* and press *Launch factory*.
 
-6. **First task.** Open *Chat* and tell the Lead what you want, or press the plus beside *Tasks*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
+6. **First task.** Open *Chat* and tell the Lead what you want, or press *New task* on the *Board*, write it there and press *Start it*. Say Yes on the cards: first the plan, then the merge.
 
 **Update:** in the clone, `git pull`, `go build -o ~/.local/bin/rig-roll .`, `rig-roll stop`, `rig-roll up`. More under [Install](#install).
 
@@ -75,11 +75,11 @@ The page is served on 127.0.0.1, and a rig-roll on a server answers only with it
 
 ### The page
 
-The page is made for a computer's screen. A team has four views:
+The page is made for a computer's screen. At the left of a team's page is a thin bar: a square for each of your teams, with a dot when a card of that team waits on you, a plus for a new one, then Chat, Board and Analytics, and at the foot All factories and Settings. A team has four views:
 
-- **Tasks.** The sidebar holds every task, with what waits on you first. The one you open tells its story from top to bottom: what you asked, how it is judged, who worked on it, and the card that wants your answer.
-- **Chat.** Your talk with one member, the Lead for most things. Pick a member at the right to read or write in its session while it works. `F` shows the chat alone, without the tasks and the team, and `F` again brings them back.
-- **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand.
+- **Tasks.** One task's page. Open it from the Board, or find it with *Jump to a task* (the search button at the top, or `/`). It tells its story from top to bottom: what you asked, how it is judged, who worked on it, and the card that wants your answer.
+- **Chat.** Your talk with one member, the Lead for most things. Pick a member at the right to read or write in its session while it works. `F` shows the chat alone, without the bars at both sides, and `F` again brings them back.
+- **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand, and *New task* at the top starts one.
 - **Analytics.** What the team spent, where the time goes, and what fills each member's context.
 
 At the right of Tasks and Chat stands the team: who works on what. A click on a member opens its chat, with every step. At the top are *Auto* (the team goes on without asking unless it is really blocked) and *Rebuild*, which builds rig-roll from its source and restarts it. Under every view stands a bar: what is under way and next, a box that writes to the Lead (in a chat, to that chat), and what is left of your plan's week with today's spend.
