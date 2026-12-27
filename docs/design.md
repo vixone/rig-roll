@@ -323,6 +323,9 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `backups/format-<n>-<UTC time>/`: the files before an upgrade (below).
 - `backups/notes-<UTC time>-<retro>/`: all members' notes before a retro's
   clean-up (8.10).
+- `backups/prompts-<UTC time>-<retro>/`: per member it changes, the prompt
+  file and the tools and skills switched off before a retro's prompt cuts
+  (8.10).
 - `sessions/`: Pi's `--session-dir`. Session id is `<factory-id>-<member>`.
 - `run/<member>.prompt.md`: the composed text passed to Pi (see 4.5).
 - `tasks/<item-id>/`: the git worktree of one task, removed when the task is
@@ -1239,7 +1242,7 @@ lock held. If anything cannot be read, nothing is removed.
 | `uploads/` | Older than 30 days and named nowhere in `.rig-roll`. |
 | Raw output and stderr in `logs/agents/` and, for removed seats, `retired/*/agents/` | 7 days after the day of the file ended; a month file from before, 7 days after its last write. The chat's events and the moves are kept. |
 | `run/<copy>.prompt.md` | The copy's Pi does not run; each start writes it again. |
-| `backups/format-…` and `backups/notes-…` | After 90 days, never the newest of each kind, and none while an upgrade is unfinished. |
+| `backups/format-…`, `backups/notes-…` and `backups/prompts-…` | After 90 days, never the newest of each kind, and none while an upgrade is unfinished. |
 | Temporary files of a save | Older than a minute; when the team opens, all. |
 
 A damaged task (4.3) loses nothing. When another team works in the same git
@@ -3447,10 +3450,11 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   send-backs so far are more than one, with how many by the review's verdict and
   how many for a clash; the last retro's proposals, each with
   its figure and the owner's answer; what the owner refused in any earlier
-  retro; each seat's size and model and the check command; and the notes to
-  clean up (below).
+  retro; each seat's size and model and the check command; the notes to
+  clean up and the prompts to keep slim (below).
 - **The answer.** One json block: `{"proposals": [{"shows", "change",
-  "figure", "question", "why", "yes", "no", "risk"}], "last", "notes"}`. The
+  "figure", "question", "why", "yes", "no", "risk"}], "last", "notes",
+  "prompts"}`. The
   last five are the card's words (6.3): the question asks for the change
   itself, not for filing a task, and `risk` is what a Yes does that is risky
   or cannot be undone, which stands first in *Yes*. A part left out is filled
@@ -3460,9 +3464,10 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   model; `check` with command) or `rule` (member, text). The first three
   count and a fourth is dropped; no proposal is a valid answer. A proposal
   that cannot be read makes no card and the entry says why. An answer with
-  no readable block, or with none of its proposals readable, makes no card,
-  says so in the activity, and leaves its period and the earlier proposals
-  to the next retro.
+  no readable block, or with none of its proposals readable, makes no
+  proposal card, says so in the activity, and leaves its period and the
+  earlier proposals to the next retro; a notes or prompts part that can be
+  read still counts.
 - **The cards.** Kind `retro`, on a team item, with the four parts (6.3)
   and three lines of details: what the
   figures show, the change in full with what is there now, and the figure
@@ -3490,8 +3495,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
     took the id of a listed note since removed. A member's part that cannot
     be read, names an id the turn did not list, adds an empty note or one
     over 4,000 characters, or would leave more than 100 notes changes nothing
-    of that member. Notes that spoil the whole block change no note, and the
-    proposals are still read. The Lead is told at the start of its next turn
+    of that member. A notes part that spoils the block changes no note; the
+    proposals and the prompts part are still read. The Lead is told at the start of its next turn
     what was left out; the entry says it too.
   - rig-roll carries it out at once, with no card. It copies every member's
     notes to `backups/notes-<UTC time>-<retro>/<seat>.json`, then writes each
@@ -3511,6 +3516,54 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
     always kept, whatever backups of an upgrade are newer.
   - A member keeps at most 100 notes. Rules are not notes, so a full list never
     refuses the owner's Yes on a rule.
+- **Slimmer prompts (T-390; `internal/factory/slim.go`).** A prompt is sent
+  with every turn, so each retro also looks for what can go.
+  - The turn shows each seat, the Lead included: the size of each own section,
+    of its Rules, of rig-roll's added text, and of each skill's listing and
+    tool that is on, in estimated tokens (4 characters each); the full text
+    of its own sections (Rules stand with every member's, above); and how
+    often it used each tool and skill since the last retro. A read of a
+    skill's `SKILL.md` counts as using it. Where not every session could be
+    read, or a session was deleted before rig-roll noted reads, the count is
+    "not known", or "at least". AGENTS.md and Pi's own prompt are not counted.
+  - It asks for lines that are doubled, overridden, contradicting, out of date
+    or without effect, and for skills and tools a member does not need, each
+    with why nothing is lost. Rare use alone is no reason, rig-roll uses some
+    skills itself, only a change to rig-roll shortens its own text, and
+    cutting nothing is a valid answer.
+  - The answer's `prompts` is `{"<seat>": {"cut": [{"section", "old", "new",
+    "why"}], "off": [{"tool" or "skill", "why"}], "back": [ids]}}`. `old` is
+    whole lines that stand in that section exactly once; `new` is shorter or
+    empty and has no `## ` heading. A member's part that cannot be read, names
+    something the member does not have, meets a section changed since the turn
+    was asked for, or would leave no prompt changes nothing of that member; it
+    is reported to the owner and, at its next turn, to the Lead.
+  - A member's own sections, skills and tools change at once, with no card:
+    the plan is saved in `state.json` with the end of the Lead's turn, a copy
+    is saved in `backups/prompts-…/` (without it nothing changes), then each
+    member is written once, so a restart halfway ends the same way. No Pi
+    starts again: a member has the new prompt from its next fresh session, or
+    earlier if its Pi starts again for another reason. The owner gets one
+    message in the Lead's chat: sizes before and after, what went, and how to
+    put it back.
+  - Rules, and the Lead's own prompt, skills and tools, change only with the
+    owner's Yes, in auto mode too: one card per retro (kind `retro`), outside
+    the three proposals, with the old and new lines in the details. A team of
+    one gets every cut on it. Yes writes exactly what the card shows; if one of
+    those lines changed meanwhile, nothing is written and the card says so. No
+    changes nothing and goes to the decisions log, "No to a retro proposal:
+    cut the prompt of …", so later retros are told of it.
+  - The next retro's turn shows what the last one cut and what became of it,
+    the sizes before those cuts and now, and how often tasks were sent back in
+    both periods. `back` puts a cut that was made back, the same way it was
+    cut: at once or on the card.
+  - The retro's entry records the sizes before and after and what was cut.
+  - **To put a cut back by hand**, paste the old text on the member's *Prompt*
+    page, or switch the tool or skill on in its *Tools and skills*. Or stop
+    rig-roll, copy `<seat>.md` from the copy over
+    `.rig-roll/factory/workers/<seat>/worker.md`, and start it again; what the
+    prompt gained since the cut is lost with it. `<seat>.off.json` lists what
+    was off before.
 - **The look at junk code (T-324; `internal/factory/retrolook.go`).** Before
   the Lead's turn, a session of its own, `<lead>-look`, reads for junk code
   with the Lead's skill `slop-check`. The retro's turn waits until it is done.

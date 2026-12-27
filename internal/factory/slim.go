@@ -18,7 +18,6 @@ import (
 	"rigroll/internal/ofs"
 	"rigroll/internal/skills"
 	"rigroll/internal/store"
-	"rigroll/internal/usage"
 )
 
 // A retro keeps the members' prompts slim (design 8.10). Its turn shows what
@@ -363,7 +362,7 @@ func (f *Factory) lastCuts(r retro) string {
 		default:
 			state = "not made: " + d.Result
 		}
-		fmt.Fprintf(&b, "- %s, %s: %s. %s Now: %s\n", c.ID, f.memberName(c.Role), c.words(200), sentence(oneLine(c.Why)), sentence(oneLine(state)))
+		fmt.Fprintf(&b, "- %s, %s: %s. %s Now: %s\n", c.ID, f.memberName(c.Role), c.words(200), sentence(CapitalFirst(oneLine(c.Why))), sentence(CapitalFirst(oneLine(state))))
 	}
 	var sizes []string
 	for _, ro := range f.roles {
@@ -440,7 +439,7 @@ func (c promptCut) full(name string) string {
 	return b.String()
 }
 
-func samLine(a, b string) bool {
+func sameLine(a, b string) bool {
 	return strings.TrimRight(a, " \t") == strings.TrimRight(b, " \t")
 }
 
@@ -448,7 +447,7 @@ func samLine(a, b string) bool {
 func findLines(lines []string, old string) (at, n int) {
 	o := strings.Split(old, "\n")
 	for i := 0; i+len(o) <= len(lines); i++ {
-		if slices.EqualFunc(lines[i:i+len(o)], o, samLine) {
+		if slices.EqualFunc(lines[i:i+len(o)], o, sameLine) {
 			at, n = i, n+1
 		}
 	}
@@ -793,6 +792,10 @@ func (f *Factory) raiseCuts(n int, cuts []promptCut) string {
 			names = append(names, cardName(f.memberName(c.Role))+"'s "+what)
 		}
 	}
+	what := strings.Join(names, " and ")
+	if len(names) > 2 { // the question has to fit its card
+		what = fmt.Sprintf("the prompts of %d members", len(names))
+	}
 	verb := "Shorten"
 	if slices.ContainsFunc(cuts, func(c promptCut) bool { return c.Back != "" }) {
 		verb = "Change"
@@ -804,7 +807,7 @@ func (f *Factory) raiseCuts(n int, cuts []promptCut) string {
 	args, _ := json.Marshal(slimPlan{N: n, Cuts: cuts})
 	d := &Decision{Kind: "retro", Action: cutsCard, Args: string(args), Evidence: evidence}
 	d.say(CardWords{
-		Question: fmt.Sprintf("%s %s as the details show?", verb, strings.Join(names, " and ")),
+		Question: fmt.Sprintf("%s %s as the details show?", verb, what),
 		Why:      fmt.Sprintf(f.named("A retro asks for %d %s of what each turn carries. Rules and the Lead's own prompt change only with your Yes."), len(cuts), plural2(len(cuts), "change", "changes")),
 		Yes:      "Exactly what the details show changes, from each member's next fresh session. A copy is saved first.",
 		No:       "Nothing changes, and later retros are told of your No.",
@@ -998,6 +1001,13 @@ func (f *Factory) applySlim() (said string, ended bool) {
 // slimDo acts on the owner's answer to the card about prompts. Call without
 // f.mu.
 func (f *Factory) slimDo(card string, asked slimPlan, answer, reason string) (string, error) {
+	const done = "Written as the card shows. Each member has it from its next fresh session."
+	f.mu.Lock()
+	written := f.st.Retro.CardDone == card
+	f.mu.Unlock()
+	if written {
+		return done, nil // a restart came between the writing and the record
+	}
 	if answer != "yes" {
 		why := "The owner gave no reason."
 		if reason != "" {
@@ -1017,15 +1027,10 @@ func (f *Factory) slimDo(card string, asked slimPlan, answer, reason string) (st
 		}
 		return "Nothing was changed. The No is in the decisions log (" + e.ID + "), and later retros are told of it.", nil
 	}
-	const done = "Written as the card shows. Each member has it from its next fresh session."
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
 	f.mu.Lock()
 	r := f.st.Retro
-	if r.CardDone == card {
-		f.mu.Unlock()
-		return done, nil
-	}
 	if r.Slim == nil || r.Slim.Card != card {
 		p, err := f.buildSlim(asked.N, asked.Cuts)
 		if err != nil {
@@ -1047,6 +1052,3 @@ func (f *Factory) slimDo(card string, asked slimPlan, answer, reason string) (st
 	}
 	return done, nil
 }
-
-// slimReads is the usage summaries' type, for skillRead's callers.
-var _ = usage.Read{}

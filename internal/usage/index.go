@@ -47,6 +47,12 @@ type Result struct {
 	Failed bool
 }
 
+// Read is one call of the read tool on a Markdown file: how a skill is used.
+type Read struct {
+	At   time.Time
+	Path string
+}
+
 // Session is the summary of one session file.
 type Session struct {
 	ID          string
@@ -57,6 +63,10 @@ type Session struct {
 	Cost        float64
 	Spends      []Spend // in the order of the file
 	Results     []Result
+	Reads       []Read
+	// SkillsCounted says Reads was filled; the stored summary of a file
+	// removed by an older rig-roll lacks it.
+	SkillsCounted bool
 }
 
 // Index holds the summaries of a folder of session files.
@@ -206,6 +216,8 @@ type line struct {
 		Usage    *tokens `json:"usage"`
 		ToolName string  `json:"toolName"`
 		IsError  bool    `json:"isError"`
+		// Content is a list of blocks, or a user's plain text.
+		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
 
@@ -216,7 +228,7 @@ func summarise(path string) *file {
 	if err != nil {
 		return nil
 	}
-	s := &Session{ID: sessionID(filepath.Base(path))}
+	s := &Session{ID: sessionID(filepath.Base(path)), SkillsCounted: true}
 	err = eachLine(path, func(b []byte) {
 		var l line
 		if json.Unmarshal(b, &l) != nil || l.Timestamp.IsZero() {
@@ -228,6 +240,7 @@ func summarise(path string) *file {
 			switch m.Role {
 			case "assistant":
 				u = m.Usage
+				s.Reads = append(s.Reads, reads(l.Timestamp, m.Content)...)
 			case "toolResult":
 				s.Results = append(s.Results, Result{l.Timestamp, m.ToolName, m.IsError})
 			}
@@ -253,6 +266,24 @@ func summarise(path string) *file {
 		return nil
 	}
 	return &file{size: info.Size(), changed: info.ModTime(), sum: s}
+}
+
+// reads are the calls in an assistant's content that read a Markdown file.
+func reads(at time.Time, content json.RawMessage) (out []Read) {
+	var blocks []struct {
+		Type      string         `json:"type"`
+		Name      string         `json:"name"`
+		Arguments map[string]any `json:"arguments"`
+	}
+	if json.Unmarshal(content, &blocks) != nil {
+		return nil
+	}
+	for _, b := range blocks {
+		if p, _ := b.Arguments["path"].(string); b.Type == "toolCall" && b.Name == "read" && strings.HasSuffix(p, ".md") {
+			out = append(out, Read{at, p})
+		}
+	}
+	return out
 }
 
 // eachLine calls do for every full line of a file. A last line without its

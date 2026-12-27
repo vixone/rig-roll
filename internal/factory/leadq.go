@@ -83,6 +83,9 @@ type leadTurn struct {
 	// NotesListed are the notes a retro's turn lists, by member and id, with
 	// each note's sum (cleanup.go).
 	NotesListed map[string]map[string]string `json:"notesListed,omitempty"`
+	// PromptSums are the sums of the sections a retro's turn shows, by
+	// member and section (slim.go).
+	PromptSums map[string]map[string]string `json:"promptSums,omitempty"`
 	// Listed are the Backlog's tasks a turn of kind backlog or look asks
 	// about; Ages the other tasks a look names, with the LaneAt of the stay it
 	// tells of (stale.go).
