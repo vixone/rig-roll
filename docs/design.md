@@ -661,8 +661,8 @@ for weeks with nobody told.
   Each is a turn of its own kind.
 
 **Needs (T-152, build L4; `internal/factory/needs.go`).** A task can name the
-tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
-`team_task`, or the Needs field of the page's Edit form, while it has not
+tasks it needs (`Item.Needs`): `needs` in `task_create` and `task_edit`,
+or the Needs field of the page's Edit form, while it has not
 started. It sits in Blocked until every one of them is merged (without git:
 until its run ended; a task not for merging, 5.1: until it is done), then
 rig-roll puts it at the end of the line. An unknown
@@ -1466,7 +1466,7 @@ about an existing item. The engine then walks the factory's blueprint:
 **Not for merging (T-385, `internal/factory/nomerge.go`).** A study, an audit
 or a trial is something to read. The Lead marks such a task when he files it,
 hands it to another team or while it is under way (`noMerge` in `task_create`,
-`task_edit` and `team_task`), and the owner with "Not for merging" in the
+`task_edit` and `team_task hand`), and the owner with "Not for merging" in the
 task's More menu; "Merge as usual" takes the mark off. Both work until the
 task has ended (a stopped one has not). A marked task runs like any other up
 to its last review. It then has no merge card, rig-roll neither brings its
@@ -2420,9 +2420,9 @@ that name is loaded in its place.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
   the Lead first: the card shows "waiting on the Lead", is left out of the
   owner's waiting list, and the Lead gets the question and its facts as a
-  message. The Lead answers with `card_answer` (yes, no, other with text),
+  message. The Lead answers with `team_card` (yes, no, other with text),
   and the member gets the answer as if the owner gave it; the card shows
-  "Answered by the Lead". `card_answer` with answer `owner` passes it on to
+  "Answered by the Lead". `team_card pass` with a reason passes it on to
   the owner. The owner can still answer such a card; the first answer
   wins and the later one is refused ("This was already answered by …").
   The Lead's own questions, spend-limit cards and every card with auto
@@ -3259,8 +3259,8 @@ finish their stage first.
      words and asked for once more; then the present title stays. When there
      is no size turn, the brief turn asks for the title the same way.
    - A started task's text is locked, but its title can still be changed
-     by the owner (Rename on the page) and by the Lead (`task_edit`,
-     `team_task` edit, with the title only).
+     by the owner (Rename on the page) and by the Lead (`task_edit`, with
+     the title only).
    - Small work goes straight to the implement stage, then the check and
      the merge card. The task says so in a rig-roll line.
 3. *Hand-overs as files.*
@@ -3421,9 +3421,15 @@ The Lead's tools are grouped (`team_seat`, `team_task`, `team_card`,
 `team_settings`, `team_schedule`, `team_links`, `team_notes`), each with an
 `action` field; `team_read` gives the page's picture. Their actions and parts
 are listed in `internal/factory/rigroll-tools.ts`. `skill_propose` proposes a
-skill from the internet for a member. The older tools (`task_*`, `scale_role`,
-`card_answer`, `hub_rebuild`) keep working. Every change needs a reason; it
-goes into the team's activity as "The Lead …: reason.", with how to undo it
+skill from the internet for a member.
+
+There is one way to do each thing (T-409): `task_create`, `task_edit`,
+`task_move` and `task_stop` create, edit, move and stop a task; `team_task`
+does the rest; `team_card` answers and passes on cards. The old names
+(`team_task` create, edit, stop and move, and `card_answer`) still work, for
+a team whose own prompt names them, but no text offers them. `team_task`'s
+`action` therefore has no list of values that Pi would check. A grouped
+tool's change needs a reason; it goes into the team's activity as "The Lead …: reason.", with how to undo it
 where it can be undone.
 
 **Needs the owner's approval.** These do not run when the Lead calls them.
