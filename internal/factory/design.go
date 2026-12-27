@@ -550,11 +550,7 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 		return "", err
 	}
 	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
-	token, err := newToken()
-	if err != nil {
-		ln.Close()
-		return "", err
-	}
+	token := platform.RandomHex(16)
 	files := http.FileServer(http.Dir(dir))
 	quiet := &unasked{m: map[net.Conn]bool{}}
 	srv := &http.Server{ConnState: quiet.state, ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

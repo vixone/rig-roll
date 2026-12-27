@@ -82,12 +82,7 @@ func (l *eventLog) trimAndWake() {
 	if len(l.events) > keepEvents {
 		l.events = append([]Event(nil), l.events[len(l.events)-keepEvents/2:]...)
 	}
-	for c := range l.subs {
-		select {
-		case c <- struct{}{}:
-		default:
-		}
-	}
+	l.bell.Ring()
 }
 
 // restartAll has every member start its Pi again when it is next idle and

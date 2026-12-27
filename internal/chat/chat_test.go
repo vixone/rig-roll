@@ -120,8 +120,10 @@ type rig struct {
 	mu   sync.Mutex
 	now  time.Time
 	logs []string
-	// album is how long the next start waits for the rest of an album.
-	album time.Duration
+	// album is how long the next start waits for the rest of an album,
+	// upload how long it gives an upload; canAwake: it can hold off sleep.
+	album, upload time.Duration
+	canAwake      bool
 }
 
 func newRig(t *testing.T, teams ...string) *rig {
@@ -137,7 +139,7 @@ func newRig(t *testing.T, teams ...string) *rig {
 // start makes a bridge on the home folder, as rig-roll does when it starts.
 func (r *rig) start() {
 	r.t.Helper()
-	b, err := chat.New(chat.Options{Home: r.home, Service: telegram.New(r.url), Teams: r.hub, Retry: 5 * time.Millisecond, Album: r.album,
+	b, err := chat.New(chat.Options{Home: r.home, Service: telegram.New(r.url), Teams: r.hub, Retry: 5 * time.Millisecond, Album: r.album, Upload: r.upload, CanAwake: r.canAwake,
 		Now: func() time.Time { r.mu.Lock(); defer r.mu.Unlock(); return r.now },
 		Log: func(s string) { r.mu.Lock(); defer r.mu.Unlock(); r.logs = append(r.logs, s) }})
 	if err != nil {
@@ -162,10 +164,7 @@ func (r *rig) code() string {
 	if err := r.b.SetToken(context.Background(), token); err != nil {
 		r.t.Fatal(err)
 	}
-	if err := r.b.NewCode(); err != nil {
-		r.t.Fatal(err)
-	}
-	return r.b.Status().Code
+	return r.newCode()
 }
 
 func (r *rig) pair() {
@@ -201,10 +200,7 @@ func (r *rig) read() {
 func TestThePhonePairsWithACodeOnce(t *testing.T) {
 	r := newRig(t, "Alpha")
 	code := r.code()
-	wrong := "000000"
-	if code == wrong {
-		wrong = "111111"
-	}
+	wrong := wrongCode(code)
 	if len(code) != 6 {
 		t.Fatalf("code %q", code)
 	}
@@ -219,10 +215,7 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 	r.tg.Say(standin.From{Text: code})
 
 	// An old code.
-	if err := r.b.NewCode(); err != nil {
-		t.Fatal(err)
-	}
-	old := r.b.Status().Code
+	old := r.newCode()
 	r.forward(11 * time.Minute)
 	if st := r.b.Status(); st.Spent != "old" || st.Code != "" {
 		t.Fatalf("status: %+v", st)
@@ -232,10 +225,7 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 	r.sent(3)
 
 	// A good one, sent as the bare digits.
-	if err := r.b.NewCode(); err != nil {
-		t.Fatal(err)
-	}
-	code = r.b.Status().Code
+	code = r.newCode()
 	r.tg.Say(standin.From{Text: code})
 	got := r.sent(4)
 	if len(got) != 4 || !strings.Contains(got[3], "is paired") || !strings.Contains(got[3], "Alpha") {
@@ -278,10 +268,7 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 // pair2 pairs again and checks that nothing but the welcome was sent since.
 func (r *rig) pair2(n int) {
 	r.t.Helper()
-	if err := r.b.NewCode(); err != nil {
-		r.t.Fatal(err)
-	}
-	r.tg.Say(standin.From{Text: r.b.Status().Code})
+	r.tg.Say(standin.From{Text: r.newCode()})
 	if got := r.sent(n); len(got) != n || !strings.Contains(got[n-1], "paired") {
 		r.t.Fatalf("sent: %q", got)
 	}
@@ -398,7 +385,7 @@ func TestOneTeamLeftAfterTheChosenOneGoes(t *testing.T) {
 func TestNoticesAndTheLeadsAnswer(t *testing.T) {
 	r := newRig(t, "Alpha")
 	r.pair()
-	r.tg.Say(standin.From{Photo: true})
+	r.tg.Say(standin.From{})
 	if got := r.sent(2)[1]; !strings.Contains(got, "only text and pictures") {
 		t.Fatalf("sent: %q", got)
 	}

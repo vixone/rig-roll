@@ -28,11 +28,8 @@ func (s *Server) chatDo(do func(*http.Request) error) http.HandlerFunc {
 			fail(w, http.StatusNotFound, errNoChat)
 			return
 		}
-		if err := do(r); err != nil {
-			fail(w, http.StatusConflict, err)
-			return
-		}
-		reply(w, 200, s.Chat.Status())
+		err := do(r)
+		answer(w, http.StatusConflict, s.Chat.Status(), err)
 	}
 }
 

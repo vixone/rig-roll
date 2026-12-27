@@ -126,7 +126,7 @@ func importInto(src, dst string, withoutHooks bool) (*ImportReport, error) {
 	// A folder that already loads is copied as it is.
 	if version != DialectV1Alpha1 && len(hooks) == 0 {
 		if f, err := Load(src); err == nil {
-			if _, err := WriteAt(src, parent, name, f.Revision); err != nil {
+			if _, err := writeAt(src, parent, name, f.Revision); err != nil {
 				return nil, fmt.Errorf("Cannot copy the factory to %s: %v.", dstAbs, plainErr(err))
 			}
 			return &ImportReport{Dialect: version}, nil
@@ -222,7 +222,6 @@ type importer struct {
 	report  *ImportReport
 	hooks   []Problem // the hooks left out, each already in the report
 	workers map[string]*importWorker
-	foreman string
 	used    map[string]bool // source files carried into the result
 	stages  map[string]bool // stage names written so far
 }
@@ -482,7 +481,7 @@ func (im *importer) blueprint(bp *yaml.Node) *yaml.Node {
 	if len(left) > 0 {
 		im.drop("Blueprint settings %s were left out.", quoteList(left))
 	}
-	if !im.scope(out, bp, worker, "the blueprint", true) {
+	if !im.scope(out, bp, worker, "the blueprint") {
 		return nil
 	}
 	return out
@@ -501,7 +500,7 @@ func findExtends(stages *yaml.Node) string {
 }
 
 // scope writes start and stages of one scope into out.
-func (im *importer) scope(out, src *yaml.Node, scopeWorker, where string, root bool) bool {
+func (im *importer) scope(out, src *yaml.Node, scopeWorker, where string) bool {
 	start := im.edges(get(get(src, "start"), "to"))
 	if start == nil {
 		im.drop("The start of %s names no stage, so the blueprint was left out.", where)
@@ -516,7 +515,7 @@ func (im *importer) scope(out, src *yaml.Node, scopeWorker, where string, root b
 			im.drop("Stage %q in %s is not a mapping, so the blueprint was left out.", kv.key, where)
 			return false
 		}
-		stage, ok := im.stage(kv.key, kv.value, scopeWorker, root)
+		stage, ok := im.stage(kv.key, kv.value, scopeWorker)
 		if !ok {
 			return false
 		}
@@ -530,7 +529,7 @@ func (im *importer) scope(out, src *yaml.Node, scopeWorker, where string, root b
 	return true
 }
 
-func (im *importer) stage(name string, src *yaml.Node, scopeWorker string, root bool) (*yaml.Node, bool) {
+func (im *importer) stage(name string, src *yaml.Node, scopeWorker string) (*yaml.Node, bool) {
 	kept := map[string]*yaml.Node{}
 	for _, key := range []string{"displayName", "description"} {
 		if v, ok := scalar(get(src, key)); ok && strings.TrimSpace(v) != "" {
@@ -550,7 +549,7 @@ func (im *importer) stage(name string, src *yaml.Node, scopeWorker string, root 
 	}
 	if get(src, "stages") != nil {
 		scope := &yaml.Node{Kind: yaml.MappingNode}
-		if !im.scope(scope, src, worker, fmt.Sprintf("stage %q", name), false) {
+		if !im.scope(scope, src, worker, fmt.Sprintf("stage %q", name)) {
 			return nil, false
 		}
 		kept["start"], kept["stages"] = get(scope, "start"), get(scope, "stages")
@@ -753,18 +752,19 @@ func (im *importer) chooseForeman(src, blueprint *yaml.Node) {
 		}
 	}
 	sort.Strings(foremen)
+	var foreman string
 	switch {
 	case len(foremen) == 1:
-		im.foreman = foremen[0]
+		foreman = foremen[0]
 	case len(foremen) > 1:
-		im.foreman = foremen[0]
+		foreman = foremen[0]
 		for _, f := range foremen {
 			if f == wanted {
-				im.foreman = f
+				foreman = f
 			}
 		}
 		for _, f := range foremen {
-			if f != im.foreman {
+			if f != foreman {
 				im.workers[f].role = "custom"
 				im.drop("Worker %q was also marked foreman; the spec allows one foreman, so it is now a custom worker.", f)
 			}
@@ -775,17 +775,17 @@ func (im *importer) chooseForeman(src, blueprint *yaml.Node) {
 			name = fmt.Sprintf("lead-%d", i)
 		}
 		im.workers[name] = &importWorker{name: name, role: "foreman", body: "Lead the team: hand each task to the right worker and follow the blueprint when there is one.\n"}
-		im.foreman = name
+		foreman = name
 		im.drop("The source has no foreman, so a foreman worker %q was added with a one-line prompt.", name)
 	}
 	if blueprint == nil {
 		return
 	}
-	if wanted != im.foreman {
+	if wanted != foreman {
 		if wanted != "" {
-			im.drop("The blueprint was driven by %q, which is not the foreman; it is now driven by the foreman %q.", wanted, im.foreman)
+			im.drop("The blueprint was driven by %q, which is not the foreman; it is now driven by the foreman %q.", wanted, foreman)
 		}
-		blueprint.Content[1] = str(im.foreman)
+		blueprint.Content[1] = str(foreman)
 	}
 	// The spec forbids a blueprint together with spawnableBy, and the foreman
 	// may not staff a nested scope; both are the loader's job to report.
@@ -818,17 +818,11 @@ func (im *importer) dropField(key string, v *yaml.Node) {
 	if detail := summarize(v); detail != "" {
 		label += " (" + detail + ")"
 	}
-	im.drop("%s %s not used by rig-roll and %s left out.", label, verb(label, "is", "are"), verb(label, "was", "were"))
-}
-
-// verb picks a verb form from the label's first word.
-func verb(label, one, many string) string {
-	first, _, _ := strings.Cut(label, " ")
-	switch first {
-	case "The":
-		return one
+	is, was := "are", "were"
+	if strings.HasPrefix(label, "The ") {
+		is, was = "is", "was"
 	}
-	return many
+	im.drop("%s %s not used by rig-roll and %s left out.", label, is, was)
 }
 
 func summarize(v *yaml.Node) string {
@@ -1028,21 +1022,35 @@ func splitFrontMatter(data []byte) (*yaml.Node, string, error) {
 		return nil, "", errors.New("it is not UTF-8 text")
 	}
 	source := lineEndings.Replace(string(data))
-	first, rest, ok := strings.Cut(source, "\n")
-	if !ok || strings.TrimRight(first, " \t") != "---" {
+	front, body, fenced, closed := cutFrontMatter(source)
+	if !fenced {
 		return &yaml.Node{Kind: yaml.MappingNode}, source, nil
 	}
-	var front strings.Builder
+	if !closed {
+		return nil, "", errors.New("its front matter has no closing --- line")
+	}
+	node, err := parseMapping([]byte(front))
+	return node, body, err
+}
+
+// cutFrontMatter cuts a Markdown text with LF line ends at its --- fences,
+// which may have blanks after them. fenced says it starts with one, closed
+// that it has the second too.
+func cutFrontMatter(source string) (front, body string, fenced, closed bool) {
+	first, rest, ok := strings.Cut(source, "\n")
+	if !ok || strings.TrimRight(first, " \t") != "---" {
+		return "", "", false, false
+	}
+	var b strings.Builder
 	for {
 		line, tail, more := strings.Cut(rest, "\n")
 		if strings.TrimRight(line, " \t") == "---" {
-			node, err := parseMapping([]byte(front.String()))
-			return node, tail, err
+			return b.String(), tail, true, true
 		}
 		if !more {
-			return nil, "", errors.New("its front matter has no closing --- line")
+			return "", "", true, false
 		}
-		front.WriteString(line + "\n")
+		b.WriteString(line + "\n")
 		rest = tail
 	}
 }

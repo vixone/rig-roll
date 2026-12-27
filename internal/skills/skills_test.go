@@ -224,42 +224,40 @@ func TestFailuresAreSaidInPlainWords(t *testing.T) {
 	fails("ann/tools/a", "transport 'file' not allowed")
 }
 
+// set gives *p the value v until the test ends.
+func set[T any](t *testing.T, p *T, v T) {
+	old := *p
+	*p = v
+	t.Cleanup(func() { *p = old })
+}
+
 func TestTheLimits(t *testing.T) {
 	leftovers(t)
-	limit := func(t *testing.T, p *int, v int) {
-		old := *p
-		*p = v
-		t.Cleanup(func() { *p = old })
-	}
 	source(t, map[string]string{"SKILL.md": skillMD, "b.md": strings.Repeat("x", 3000), "c.md": strings.Repeat("y", 3000)})
 	for name, c := range map[string]struct {
 		p    *int
 		v    int
 		want string
 	}{
-		"files": {&MaxFiles, 2, "has 3 files. rig-roll adds skills of at most 2 files"},
-		"file":  {&MaxFile, 2048, "b.md is larger than 2 KB"},
-		"total": {&MaxTotal, 4096, "larger than 4 KB together"},
+		"files": {&maxFiles, 2, "has 3 files. rig-roll adds skills of at most 2 files"},
+		"file":  {&maxFile, 2048, "b.md is larger than 2 KB"},
+		"total": {&maxTotal, 4096, "larger than 4 KB together"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			limit(t, c.p, c.v)
+			set(t, c.p, c.v)
 			if _, err := read("ann/tools"); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("%v, want %q", err, c.want)
 			}
 		})
 	}
 	t.Run("repository", func(t *testing.T) {
-		old := MaxRepo
-		MaxRepo = 100
-		defer func() { MaxRepo = old }()
+		set(t, &maxRepo, 100)
 		if _, err := read("ann/tools"); err == nil || !strings.Contains(err.Error(), "so rig-roll does not fetch it") {
 			t.Fatal(err)
 		}
 	})
 	t.Run("time", func(t *testing.T) {
-		old := MaxTime
-		MaxTime = time.Nanosecond
-		defer func() { MaxTime = old }()
+		set(t, &maxTime, time.Nanosecond)
 		if _, err := read("ann/tools"); err == nil || !strings.Contains(err.Error(), "took longer than") {
 			t.Fatal(err)
 		}

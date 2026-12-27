@@ -38,11 +38,11 @@ import (
 
 // The limits of one fetch, variables so tests can shorten them.
 var (
-	MaxTime  = time.Minute
-	MaxRepo  = int64(50 << 20)
-	MaxFiles = 100
-	MaxFile  = 512 << 10
-	MaxTotal = 2 << 20
+	maxTime  = time.Minute
+	maxRepo  = int64(50 << 20)
+	maxFiles = 100
+	maxFile  = 512 << 10
+	maxTotal = 2 << 20
 )
 
 // maxTree is the most git may say about a repository's files, and maxNames
@@ -97,6 +97,7 @@ type Skill struct {
 	Tokens     int    `json:"tokens"`
 	BodyTokens int    `json:"bodyTokens"`
 	Files      []File `json:"files"`
+	hidden     bool   // disable-model-invocation: Pi does not name it in the prompt
 }
 
 // NoLicence is the licence of a skill that names none.
@@ -167,15 +168,13 @@ func Read(ctx context.Context, home string, r Request) (*Skill, error) {
 	if r.Hash != "" && r.Hash != s.Hash {
 		return nil, errors.New("The skill's files are not the ones that were shown. Look at it again before you add it.")
 	}
-	if err := s.weigh(home); err != nil {
-		return nil, err
-	}
+	s.weigh(home)
 	return s, nil
 }
 
 func fromText(text string) (*Skill, error) {
-	if len(text) > MaxFile {
-		return nil, fmt.Errorf("This text is larger than %s, the most one file of a skill may have.", sizeText(int64(MaxFile)))
+	if len(text) > maxFile {
+		return nil, fmt.Errorf("This text is larger than %s, the most one file of a skill may have.", sizeText(int64(maxFile)))
 	}
 	s := &Skill{Licence: NoLicence, Files: []File{{Path: "SKILL.md", data: []byte(text)}}}
 	front, err := s.finish()
@@ -284,7 +283,7 @@ func fromRepo(ctx context.Context, a address, r Request) (*Skill, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	ctx, stop := context.WithTimeout(ctx, MaxTime)
+	ctx, stop := context.WithTimeout(ctx, maxTime)
 	defer stop()
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -300,7 +299,7 @@ func fromRepo(ctx context.Context, a address, r Request) (*Skill, error) {
 	return g.skill(dirName)
 }
 
-// watchSize stops a fetch whose folder grows past MaxRepo: git itself has no
+// watchSize stops a fetch whose folder grows past maxRepo: git itself has no
 // such limit.
 func watchSize(ctx context.Context, dir string, cancel context.CancelCauseFunc) {
 	for {
@@ -309,7 +308,7 @@ func watchSize(ctx context.Context, dir string, cancel context.CancelCauseFunc) 
 			return
 		case <-time.After(100 * time.Millisecond):
 		}
-		if dirSize(dir) > MaxRepo {
+		if dirSize(dir) > maxRepo {
 			cancel(errTooBig)
 			return
 		}
@@ -398,7 +397,7 @@ func (g *repo) fetch(ref string) error {
 	if _, said, err := g.git(4096, "fetch", "-q", "--depth=1", "--no-tags", "--no-recurse-submodules", Remote(g.name), want); err != nil {
 		return g.failed(ref, said, err)
 	}
-	if dirSize(g.dir) > MaxRepo {
+	if dirSize(g.dir) > maxRepo {
 		return g.failed(ref, "", errTooBig)
 	}
 	out, said, err := g.git(4096, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
@@ -434,9 +433,9 @@ func (g *repo) failed(ref, said string, err error) error {
 	}
 	switch {
 	case errors.Is(err, errTooBig) || context.Cause(g.ctx) == errTooBig:
-		return fmt.Errorf("The repository %s is larger than %s, so rig-roll does not fetch it.", g.name, sizeText(MaxRepo))
+		return fmt.Errorf("The repository %s is larger than %s, so rig-roll does not fetch it.", g.name, sizeText(maxRepo))
 	case errors.Is(g.ctx.Err(), context.DeadlineExceeded):
-		return fmt.Errorf("Fetching %s took longer than %s, so rig-roll stopped it. Try again later.", g.name, MaxTime)
+		return fmt.Errorf("Fetching %s took longer than %s, so rig-roll stopped it. Try again later.", g.name, maxTime)
 	case g.ctx.Err() != nil:
 		return errors.New("The fetch was stopped.")
 	case has("could not read Username", "Authentication failed", "not found", "does not appear to be a git repository", "does not exist"):
@@ -549,7 +548,7 @@ func (g *repo) named(all []string, name string) []string {
 // front is what the SKILL.md in folder dir says about itself.
 func (g *repo) front(dir string) (front, bool) {
 	for _, f := range g.files {
-		if f.path != path.Join(dir, "SKILL.md") || f.size > int64(MaxFile) {
+		if f.path != path.Join(dir, "SKILL.md") || f.size > int64(maxFile) {
 			continue
 		}
 		if b, err := g.read(f); err == nil {
@@ -561,7 +560,7 @@ func (g *repo) front(dir string) (front, bool) {
 }
 
 func (g *repo) read(f entry) ([]byte, error) {
-	out, said, err := g.git(MaxFile, "cat-file", "blob", f.id)
+	out, said, err := g.git(maxFile, "cat-file", "blob", f.id)
 	if err != nil {
 		return nil, g.failed("", said, err)
 	}
@@ -592,19 +591,19 @@ func (g *repo) skill(dir string) (*Skill, error) {
 			return nil, fmt.Errorf("The skill has another repository in it (%s). rig-roll adds only skills made of plain files.", shown(p))
 		case !safePath(f.path) || seen[strings.ToLower(p)]:
 			return nil, fmt.Errorf("The skill has a file whose name is not safe on this computer (%s), so rig-roll does not add it.", shown(p))
-		case f.size > int64(MaxFile):
-			return nil, fmt.Errorf("The skill's file %s is larger than %s, the most one file may have.", p, sizeText(int64(MaxFile)))
+		case f.size > int64(maxFile):
+			return nil, fmt.Errorf("The skill's file %s is larger than %s, the most one file may have.", p, sizeText(int64(maxFile)))
 		}
 		seen[strings.ToLower(p)] = true
 		total += f.size
 		f.path = p
 		own = append(own, f)
 	}
-	if len(own) > MaxFiles {
-		return nil, fmt.Errorf("The skill has %d files. rig-roll adds skills of at most %d files.", len(own), MaxFiles)
+	if len(own) > maxFiles {
+		return nil, fmt.Errorf("The skill has %d files. rig-roll adds skills of at most %d files.", len(own), maxFiles)
 	}
-	if total > int64(MaxTotal) {
-		return nil, fmt.Errorf("The skill's files are larger than %s together, the most a skill may have.", sizeText(int64(MaxTotal)))
+	if total > int64(maxTotal) {
+		return nil, fmt.Errorf("The skill's files are larger than %s together, the most a skill may have.", sizeText(int64(maxTotal)))
 	}
 	for _, f := range own {
 		b, err := g.read(f)
@@ -651,7 +650,7 @@ func (g *repo) licence(s *Skill, front front) string {
 		}
 	}
 	for _, f := range g.files {
-		if licenceRE.MatchString(f.path) && f.size <= int64(MaxFile) && strings.HasPrefix(f.mode, "100") {
+		if licenceRE.MatchString(f.path) && f.size <= int64(maxFile) && strings.HasPrefix(f.mode, "100") {
 			if b, err := g.read(f); err == nil {
 				return licenceName(b) + " (the repository's " + f.path + ")"
 			}
@@ -751,6 +750,7 @@ func (s *Skill) finish() (front, error) {
 		return f, errors.New("it gives no description, and Pi does not load a skill without one.")
 	}
 	s.Name, s.Description = f.name, shown(strings.Join(strings.Fields(f.description), " "))
+	s.hidden = f.hidden
 	return f, nil
 }
 
@@ -777,18 +777,13 @@ func shown(text string) string {
 
 // weigh counts the skill's tokens, characters divided by 4: what Pi writes
 // into the prompt of every turn, and the SKILL.md itself.
-func (s *Skill) weigh(home string) error {
-	f, err := parseFront(s.Files[0].data)
-	if err != nil {
-		return err
-	}
-	if !f.hidden {
+func (s *Skill) weigh(home string) {
+	if !s.hidden {
 		xml := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
 		s.Tokens = tokens(fmt.Sprintf("  <skill>\n    <name>%s</name>\n    <description>%s</description>\n    <location>%s</location>\n  </skill>\n",
 			xml.Replace(s.Name), xml.Replace(s.Description), xml.Replace(Main(home, s.folder()))))
 	}
 	s.BodyTokens = tokens(string(s.Files[0].data))
-	return nil
 }
 
 func tokens(s string) int { return (utf8.RuneCountInString(s) + 3) / 4 }
@@ -892,7 +887,7 @@ func hashDir(dir string) (string, error) {
 		if err != nil {
 			return err
 		}
-		if total += i.Size(); !i.Mode().IsRegular() || total > int64(MaxTotal) || len(sums) >= MaxFiles {
+		if total += i.Size(); !i.Mode().IsRegular() || total > int64(maxTotal) || len(sums) >= maxFiles {
 			return errors.New("not a skill rig-roll kept")
 		}
 		b, err := os.ReadFile(p)

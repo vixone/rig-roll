@@ -92,7 +92,7 @@ const reads = async (copies) => {
 func TestTheSeparatorGoesAwayWithTheModel(t *testing.T) {
 	js := chatRowJS(t) + `
 for (const mem of [seat(1), seat(1, { context: {} })]) {
-  const [model, ctx] = cls(panelWho(mem, LK, NOW), 'panel-quiet').kids;
+  const [model, ctx] = cls(panelWho(mem, NOW), 'panel-quiet').kids;
   console.log(JSON.stringify(text(model)) + ' ' + JSON.stringify(ctx ? text(ctx) : null) + ' ' + model.props.style + ' | ' + model.kids[0].props.style);
 }
 `

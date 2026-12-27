@@ -9,10 +9,10 @@ import (
 // What setup installs beside rig-roll. Pi and playwright-cli are the
 // Dockerfile's (a test holds them to it).
 const (
-	NodeVersion       = "22.24.0"
-	GoVersion         = "1.27.5"
-	PiVersion         = "1.11.0"
-	PlaywrightVersion = "0.1.26"
+	nodeVersion       = "22.24.0"
+	goVersion         = "1.27.5"
+	piVersion         = "1.11.0"
+	playwrightVersion = "0.1.26"
 	packages          = "git openssh-client ca-certificates less procps ripgrep fd-find python3-pip python3-venv build-essential make curl xz-utils sudo"
 )
 
@@ -208,9 +208,9 @@ rm -rf /opt/rig-roll`
 // rig-roll that goes there.
 func steps(arch, gitName, gitEmail, sum string) []step {
 	r := strings.NewReplacer(
-		"@NODE@", NodeVersion, "@NODEARCH@", nodeFiles[arch][0], "@NODESUM@", nodeFiles[arch][1],
-		"@GO@", GoVersion, "@ARCH@", arch, "@GOSUM@", goSums[arch],
-		"@PI@", PiVersion, "@PLAYWRIGHT@", PlaywrightVersion,
+		"@NODE@", nodeVersion, "@NODEARCH@", nodeFiles[arch][0], "@NODESUM@", nodeFiles[arch][1],
+		"@GO@", goVersion, "@ARCH@", arch, "@GOSUM@", goSums[arch],
+		"@PI@", piVersion, "@PLAYWRIGHT@", playwrightVersion,
 		"@GITNAME@", platform.ShellQuote(gitName), "@GITEMAIL@", platform.ShellQuote(gitEmail), "@SUM@", sum)
 	out := []step{
 		{"Debian packages", packagesScript},

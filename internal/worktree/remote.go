@@ -26,7 +26,7 @@ const remoteRef = "refs/rig-roll/remote"
 func remoteGit(ctx context.Context, dir string, a Address, acc Access, args ...string) (string, error) {
 	gitPath, err := exec.LookPath("git")
 	if err != nil {
-		return "", errors.New("git is not installed or not on the PATH.")
+		return "", errors.New(noGit + ".")
 	}
 	// A transfer that stands still for a minute is given up.
 	opts := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60"}
@@ -84,21 +84,13 @@ func (e *RemoteError) Error() string { return "Git said: " + e.Said }
 
 func remoteKind(said string) RemoteKind {
 	low := strings.ToLower(said)
-	has := func(words ...string) bool {
-		for _, w := range words {
-			if strings.Contains(low, w) {
-				return true
-			}
-		}
-		return false
-	}
 	switch {
 	// Before the network words: ssh says "could not read from remote" either way.
-	case has("authentication failed", "could not read username", "could not read password", "permission denied", "access denied", "returned error: 401", "returned error: 403", "read only", "read-only", "[remote rejected]", "host key verification failed", "remote host identification has changed"):
+	case containsAny(low, authWords...) || containsAny(low, hostKeyWords...) || containsAny(low, "permission denied", "read only", "read-only", "[remote rejected]"):
 		return Refused
-	case has("[rejected]"):
+	case containsAny(low, "[rejected]"):
 		return Rejected
-	case has("could not resolve", "connection refused", "timed out", "failed to connect", "couldn't connect", "network is unreachable", "no route to host", "connection closed by", "connection reset", "operation too slow", "remote end hung up", "returned error: 5"):
+	case containsAny(low, downWords...) || containsAny(low, "couldn't connect", "connection reset", "remote end hung up", "returned error: 5"):
 		return Unreachable
 	}
 	return Refused
@@ -108,9 +100,7 @@ func remoteFailed(ctx context.Context, acc Access, said string, err error) error
 	if said = strings.TrimSpace(said); said == "" {
 		said = err.Error()
 	}
-	if token, e := os.ReadFile(acc.TokenFile); e == nil && len(token) > 0 {
-		said = strings.ReplaceAll(said, strings.TrimSpace(string(token)), "…")
-	}
+	said = hideToken(said, acc)
 	kind := remoteKind(said)
 	if ctx.Err() != nil {
 		kind = Unreachable // stopped or out of time, not refused
@@ -167,11 +157,11 @@ func Push(ctx context.Context, dir string, a Address, acc Access, commit, branch
 // Forward moves the checkout's branch up to commit when that is all it takes;
 // else it changes nothing.
 func Forward(project, commit string) error {
-	if err := CheckoutError(project); err != nil {
+	if err := checkoutError(project); err != nil {
 		return err
 	}
 	if Merging(project) {
-		return errors.New("your checkout is already in the middle of a merge; finish or abort it first")
+		return errMidMerge
 	}
 	_, err := git(project, "merge", "--ff-only", "--no-autostash", "--quiet", commit)
 	return err
@@ -180,7 +170,7 @@ func Forward(project, commit string) error {
 // MergeCommit merges a commit into the branch the checkout is on, as Merge
 // does a task's branch; name is what it is called.
 func MergeCommit(project, commit, name string) error {
-	if err := CheckoutError(project); err != nil {
+	if err := checkoutError(project); err != nil {
 		return err
 	}
 	return merge(project, commit, name, "-m", "Merge "+name)

@@ -61,23 +61,23 @@ func (f *Factory) DefinitionSource(dir string) (string, error) {
 }
 
 // DefinitionPreview says what updating the definition from dir would
-// change, and writes nothing.
-func (f *Factory) DefinitionPreview(dir string, prompts bool) (string, error) {
+// change, and writes nothing. current: the team is already up to date.
+func (f *Factory) DefinitionPreview(dir string, prompts bool) (text string, current bool, err error) {
 	src, err := f.DefinitionSource(dir)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	p, err := ofs.PlanUpdate(src, DefDir(f.Project), prompts)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	text := p.Text()
+	text = p.Text()
 	if len(p.Files) > 0 {
 		if tools := f.toolChanges(p); tools != "" {
 			text += "\n\n" + tools
 		}
 	}
-	return text, nil
+	return text, len(p.Files) == 0, nil
 }
 
 // DefinitionFiles names the files an update from dir would change, one

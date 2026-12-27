@@ -1,7 +1,6 @@
 package ofs
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,11 +19,11 @@ var copyLike = regexp.MustCompile(`-[0-9]+$`)
 // scale reads a worker's x-rig-roll.scale: how few and how many copies of it
 // may run. Missing means 1 and 1. The foreman is always exactly one.
 func (l *loader) scale(file, name, role string, raw map[string]any) (int, int) {
-	title := displayName(name)
+	title := DisplayName(name)
 	if copyLike.MatchString(name) {
 		l.problem(file, "%s: a worker's name may not end in a dash and a number, because copies of a worker are named that way (%s-1, %s-2). Rename the folder.", title, name, name)
 	}
-	ext := object(raw["x-rig-roll"])
+	ext := object(raw[ownKey])
 	v, set := ext["scale"]
 	if !set {
 		return 1, 1
@@ -43,28 +42,16 @@ func (l *loader) scale(file, name, role string, raw map[string]any) (int, int) {
 		if !ok {
 			return def, true
 		}
-		switch n := v.(type) {
-		case int:
-			return n, true
-		case int64:
+		if n, ok := score(v); ok && n == float64(int(n)) {
 			return int(n), true
-		case uint64:
-			return int(n), true
-		case float64:
-			if n == float64(int(n)) {
-				return int(n), true
-			}
 		}
 		l.problem(file, "%s: %s must be a whole number.", title, key)
 		return def, false
 	}
 	lo, ok1 := num("lowest", 1)
-	hi, ok2 := num("highest", lo)
+	hi, ok2 := num("highest", max(lo, 1))
 	if !ok1 || !ok2 {
 		return 1, 1
-	}
-	if _, set := sc["highest"]; !set && hi < 1 {
-		hi = 1
 	}
 	switch {
 	case lo < 0:
@@ -79,9 +66,9 @@ func (l *loader) scale(file, name, role string, raw map[string]any) (int, int) {
 	return 1, 1
 }
 
-// displayName is a worker name as the owner reads it: "code-review" is
+// DisplayName is a worker name as the owner reads it: "code-review" is
 // "Code review".
-func displayName(s string) string {
+func DisplayName(s string) string {
 	s = strings.ReplaceAll(strings.ReplaceAll(s, "-", " "), "_", " ")
 	if s == "" {
 		return s
@@ -112,18 +99,15 @@ func SetScale(root, worker string, lowest, highest int) error {
 		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
 	}
 	top := doc.Content[0]
-	ext := mapChild(top, "x-rig-roll")
+	ext := mapChild(top, ownKey)
 	sc := mapChild(ext, "scale")
 	setInt(sc, "lowest", lowest)
 	setInt(sc, "highest", highest)
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(&doc); err != nil {
+	encoded, err := marshal(&doc)
+	if err != nil {
 		return err
 	}
-	enc.Close()
-	out := "---\n" + buf.String() + "---\n" + body
+	out := "---\n" + string(encoded) + "---\n" + body
 	if err := os.WriteFile(path, []byte(out), 0o644); err != nil {
 		return err
 	}
@@ -134,48 +118,48 @@ func SetScale(root, worker string, lowest, highest int) error {
 	return nil
 }
 
-// splitFront cuts a worker.md into its front matter and its body.
+// splitFront cuts a worker.md, which must have front matter, into it and the
+// body.
 func splitFront(src string) (string, string, error) {
-	src = strings.ReplaceAll(src, "\r\n", "\n")
-	if !strings.HasPrefix(src, "---\n") {
+	front, body, fenced, closed := cutFrontMatter(strings.ReplaceAll(src, "\r\n", "\n"))
+	switch {
+	case !fenced:
 		return "", "", fmt.Errorf("it does not start with a --- front matter fence")
-	}
-	rest := src[4:]
-	if strings.HasPrefix(rest, "---\n") {
-		return "", rest[4:], nil
-	}
-	i := strings.Index(rest, "\n---\n")
-	if i < 0 {
-		if strings.HasSuffix(rest, "\n---") {
-			return rest[:len(rest)-4], "", nil
-		}
+	case !closed:
 		return "", "", fmt.Errorf("it has no closing --- fence")
 	}
-	return rest[:i+1], rest[i+5:], nil
+	return front, body, nil
+}
+
+// keyAt is where key's value stands in a mapping node's content, -1 when the
+// mapping has no such key.
+func keyAt(n *yaml.Node, key string) int {
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return i + 1
+		}
+	}
+	return -1
+}
+
+// setKey sets key in a mapping node, adding it at the end when it is new.
+func setKey(n *yaml.Node, key string, v *yaml.Node) {
+	if i := keyAt(n, key); i >= 0 {
+		n.Content[i] = v
+		return
+	}
+	put(n, key, v)
 }
 
 func mapChild(n *yaml.Node, key string) *yaml.Node {
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value == key {
-			if v := n.Content[i+1]; v.Kind == yaml.MappingNode {
-				return v
-			}
-			n.Content[i+1] = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-			return n.Content[i+1]
-		}
+	if i := keyAt(n, key); i >= 0 && n.Content[i].Kind == yaml.MappingNode {
+		return n.Content[i]
 	}
 	v := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-	n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, v)
+	setKey(n, key, v)
 	return v
 }
 
 func setInt(n *yaml.Node, key string, v int) {
-	val := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: fmt.Sprint(v)}
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value == key {
-			n.Content[i+1] = val
-			return
-		}
-	}
-	n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, val)
+	setKey(n, key, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: fmt.Sprint(v)})
 }

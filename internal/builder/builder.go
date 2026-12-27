@@ -6,11 +6,10 @@ package builder
 
 import (
 	"context"
-	"embed"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,11 +29,11 @@ var toolsExtension []byte
 //go:embed prompt.md
 var systemPrompt string
 
-//go:embed skills
-var skillsFS embed.FS
+//go:embed skills/new-factory/SKILL.md
+var newFactorySkill []byte
 
-// Tools are the builder's own tools, from its extension.
-var Tools = []string{"list_templates", "inspect_project", "set_folder", "propose_factory"}
+// ownTools are the builder's own tools, from its extension.
+var ownTools = []string{"list_templates", "inspect_project", "set_folder", "propose_factory"}
 
 // Options say how the builder starts.
 type Options struct {
@@ -147,7 +146,7 @@ func (b *Builder) Say(id, text string) error {
 	b.mu.Unlock()
 	msg := text
 	if first {
-		msg = b.context(c) + "\n\n" + note + "\n\nThe owner says:\n" + text
+		msg = b.context() + "\n\n" + note + "\n\nThe owner says:\n" + text
 	} else if note != "" {
 		msg = note + "\n\nThe owner says:\n" + text
 	}
@@ -175,7 +174,7 @@ func (b *Builder) busyLocked() bool {
 }
 
 // context is what the builder is told at the start of a dialog.
-func (b *Builder) context(c *Chat) string {
+func (b *Builder) context() string {
 	s := "This is the New factory dialog. Use the new-factory skill. The owner wants a factory: a standing team that works on one project folder."
 	if b.opt.Container {
 		s += " rig-roll runs in Docker: projects are under /projects, so propose a new folder there."
@@ -266,22 +265,15 @@ func (b *Builder) ensure(chat string) error {
 	args := []string{"--agent-dir", b.opt.Hub.AgentDir(), "--session-dir", filepath.Join(b.dir, "sessions"), "--session-id", "builder-" + chat,
 		// --tools is an allowlist that covers extension tools too, so the
 		// builder's own tools are named with the read-only built-in ones.
-		"--tools", "read,grep,find,ls," + strings.Join(Tools, ","), "--no-skills", "-e", filepath.Join(run, "builder-tools.ts"),
+		"--tools", "read,grep,find,ls," + strings.Join(ownTools, ","), "--no-skills", "-e", filepath.Join(run, "builder-tools.ts"),
 		"--append-system-prompt", filepath.Join(run, "prompt.md")}
-	skills, _ := fs.ReadDir(skillsFS, "skills")
-	for _, s := range skills {
-		data, err := fs.ReadFile(skillsFS, "skills/"+s.Name()+"/SKILL.md")
-		if err != nil {
-			continue
-		}
-		p := filepath.Join(run, "skills", s.Name(), "SKILL.md")
-		if err := store.WriteFile(p, data); err != nil {
-			return err
-		}
-		args = append(args, "--skill", filepath.Dir(p))
+	skill := filepath.Join(run, "skills", "new-factory")
+	if err := store.WriteFile(filepath.Join(skill, "SKILL.md"), newFactorySkill); err != nil {
+		return err
 	}
+	args = append(args, "--skill", skill)
 	// The guide to the members' prompts, for a custom team.
-	if err := store.WriteFile(filepath.Join(run, "skills", "new-factory", "role-prompts.md"), rigskills.RolePrompts()); err != nil {
+	if err := store.WriteFile(filepath.Join(skill, "role-prompts.md"), rigskills.RolePrompts()); err != nil {
 		return err
 	}
 	model, err := b.pickModel()

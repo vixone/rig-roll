@@ -20,6 +20,33 @@ type OwnExt struct {
 	Files []string // what Pi is given with -e
 }
 
+// listed is one entry of the packages in a Pi folder's settings.json.
+type listed struct {
+	Source     string    `json:"source"`
+	Extensions *[]string `json:"extensions"`
+	Autoload   *bool     `json:"autoload"`
+}
+
+// settings reads what a Pi folder's settings.json lists. A field that reads
+// wrong leaves the others.
+func settings(base string) (packages []listed, extensions []string) {
+	var st struct {
+		Packages   []json.RawMessage `json:"packages"`
+		Extensions []string          `json:"extensions"`
+	}
+	if raw, err := os.ReadFile(filepath.Join(base, "settings.json")); err == nil {
+		json.Unmarshal(raw, &st)
+	}
+	for _, p := range st.Packages {
+		var o listed
+		if json.Unmarshal(p, &o.Source) != nil {
+			json.Unmarshal(p, &o)
+		}
+		packages = append(packages, o)
+	}
+	return packages, st.Extensions
+}
+
 // Own lists the extensions that the Pi of the folder agentDir loads for every
 // project, but those rig-roll offers itself (Extras). It only reads.
 func Own(agentDir string) []OwnExt {
@@ -35,22 +62,8 @@ func Own(agentDir string) []OwnExt {
 			out = append(out, e)
 		}
 	}
-	var st struct {
-		Packages   []json.RawMessage `json:"packages"`
-		Extensions []string          `json:"extensions"`
-	}
-	if raw, err := os.ReadFile(filepath.Join(agentDir, "settings.json")); err == nil {
-		json.Unmarshal(raw, &st) // a field that reads wrong leaves the others
-	}
-	for _, p := range st.Packages {
-		var o struct {
-			Source     string    `json:"source"`
-			Extensions *[]string `json:"extensions"`
-			Autoload   *bool     `json:"autoload"`
-		}
-		if json.Unmarshal(p, &o.Source) != nil {
-			json.Unmarshal(p, &o)
-		}
+	packages, extensions := settings(agentDir)
+	for _, o := range packages {
 		if o.Autoload != nil && !*o.Autoload && o.Extensions == nil {
 			continue
 		}
@@ -58,7 +71,7 @@ func Own(agentDir string) []OwnExt {
 	}
 	// Of the patterns in settings, those that switch a found file off or on.
 	var over []string
-	for _, p := range st.Extensions {
+	for _, p := range extensions {
 		if p != "" && strings.ContainsAny(p[:1], "!+-") {
 			over = append(over, p)
 		}

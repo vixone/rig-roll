@@ -18,6 +18,7 @@ import (
 	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
 	"rigroll/internal/plan"
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
 	"rigroll/internal/usage"
@@ -49,7 +50,6 @@ type Options struct {
 	Container  bool                         // rig-roll runs in Docker; members are told what that means
 	OnChange   func(f *Factory)             // called when the factory's state, cards or items change
 	Env        func(member string) []string // extra environment for a member's Pi
-	ExtraArgs  func(member string) []string // extra flags for a member's Pi
 	// OnDone is called, outside the factory's lock, when a task's run ends
 	// as done with work to pass on (not when the owner said No to its merge).
 	OnDone func(f *Factory, d Done)
@@ -571,7 +571,6 @@ func Open(opt Options) (_ *Factory, err error) {
 		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.tidyFailed, f.tidyQuiet = map[string]string{}, holdEngine
 	f.free = sync.NewCond(&f.mu)
-	f.log.init()
 	def, err := ofs.Load(DefDir(opt.Project))
 	if err != nil {
 		return nil, fmt.Errorf("The factory's definition in %s cannot be read:\n%w", DefDir(opt.Project), err)
@@ -930,7 +929,7 @@ type eventLog struct {
 	seq    int64
 	list   int64 // the last item event's list number
 	events []Event
-	subs   map[chan struct{}]struct{}
+	bell   platform.Bell
 	dir    string
 
 	// fileMu is held while an event is written to its member's file and
@@ -999,8 +998,6 @@ func (l *eventLog) restore(member string) {
 
 const keepEvents = 6000
 
-func (l *eventLog) init() { l.subs = map[chan struct{}]struct{}{} }
-
 func (l *eventLog) add(e Event) Event {
 	l.mu.Lock()
 	l.seq++
@@ -1046,19 +1043,11 @@ func (l *eventLog) since(seq int64) []Event {
 	return append([]Event(nil), l.events[i:]...)
 }
 
-func (l *eventLog) subscribe() (chan struct{}, func()) {
-	c := make(chan struct{}, 1)
-	l.mu.Lock()
-	l.subs[c] = struct{}{}
-	l.mu.Unlock()
-	return c, func() { l.mu.Lock(); delete(l.subs, c); l.mu.Unlock() }
-}
-
 // Since returns the events after seq.
 func (f *Factory) Since(seq int64) []Event { return f.log.since(seq) }
 
 // Subscribe returns a channel that is signalled when events are added.
-func (f *Factory) Subscribe() (chan struct{}, func()) { return f.log.subscribe() }
+func (f *Factory) Subscribe() (chan struct{}, func()) { return f.log.bell.Subscribe() }
 
 func (f *Factory) emit(e Event) Event { return f.log.add(e) }
 

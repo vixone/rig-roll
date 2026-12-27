@@ -57,8 +57,8 @@ func gitIn(dir string, env []string, stdin io.Reader, stdout io.Writer, args ...
 
 // Top reports whether dir is the top folder of a work tree.
 func Top(dir string) bool {
-	out, err := git(dir, "rev-parse", "--show-toplevel")
-	return err == nil && SamePath(trim(out), dir)
+	root := Root(dir)
+	return root != "" && SamePath(root, dir)
 }
 
 // gitPath is a file of dir's own git folder.

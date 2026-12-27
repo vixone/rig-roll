@@ -13,11 +13,12 @@ import (
 	"time"
 
 	"rigroll/internal/factory"
+	"rigroll/internal/platform"
 	"rigroll/internal/worktree"
 )
 
 // handEvery is how often handed tasks are looked at when nothing changes.
-var handEvery = 3 * time.Second
+const handEvery = 3 * time.Second
 
 // canTake says why work cannot go from one team to the other, or nil.
 func (h *Hub) canTake(from, to *factory.Factory) error {
@@ -113,7 +114,7 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 		}
 	}
 	newAway := func() factory.Away {
-		a := factory.Away{Key: randomHex(8), Link: link.ID, Team: link.To, Name: name, Status: factory.AwaySending}
+		a := factory.Away{Key: platform.RandomHex(8), Link: link.ID, Team: link.To, Name: name, Status: factory.AwaySending}
 		if link.Ask {
 			a.Status = factory.AwayAsking
 		}
@@ -156,25 +157,28 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 	return strings.Join(said, " "), nil
 }
 
-func (h *Hub) kickHanded() {
-	select {
-	case h.handKick <- struct{}{}:
-	default:
-	}
-}
+func (h *Hub) kickHanded() { poke(h.handKick) }
 
-// handLoop looks at the handed tasks until the hub closes.
-func (h *Hub) handLoop() {
-	t := time.NewTicker(handEvery)
+// loop runs round now, at each kick and every so often, until the hub closes.
+func (h *Hub) loop(every time.Duration, kick <-chan struct{}, round func()) {
+	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
-		h.handRound()
+		round()
 		select {
-		case <-h.handKick:
+		case <-kick:
 		case <-t.C:
 		case <-h.ctx.Done():
 			return
 		}
+	}
+}
+
+// poke asks a loop for a round now, without waiting for it.
+func poke(kick chan<- struct{}) {
+	select {
+	case kick <- struct{}{}:
+	default:
 	}
 }
 

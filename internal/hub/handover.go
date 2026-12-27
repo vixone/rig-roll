@@ -29,7 +29,7 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 	for _, l := range links {
 		toName := h.nameOf(l.To, l.To)
 		if slices.Contains(chain, l.To) {
-			from.Note(d.ID, "Not sent to "+toName+": the work came from there.")
+			from.Note(d.ID, cameFromThere(toName))
 			continue
 		}
 		ho := factory.Handover{Link: l.ID, To: l.To, ToName: toName, Title: fmt.Sprintf("From %s %s: %s", fromName, d.ID, d.Title),
@@ -41,10 +41,7 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 		if _, live := h.linkByID(l.ID); !live {
 			continue // removed while the others were sent; it passes nothing
 		}
-		q := fmt.Sprintf("Send %s's result to %s's Lead?", d.ID, toName)
-		if l.Prompt != "" {
-			q += " Your instruction: " + l.Prompt
-		}
+		q := fmt.Sprintf("Send %s's result to %s's Lead? Your instruction: %s", d.ID, toName, l.Prompt)
 		ev := []string{fmt.Sprintf("%s: %s", d.ID, d.Title), "Report: " + firstLine(d.Report)}
 		if d.MergeCommit != "" {
 			ev = append(ev, "Merged as "+d.MergeCommit)
@@ -102,11 +99,7 @@ func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, n
 	}
 	to, reason := h.running(ho.To)
 	if to == nil {
-		msg := "Could not send this to " + name + ": that factory is missing or could not start."
-		if reason != "" {
-			msg += " " + reason
-		}
-		from.Note(item, msg)
+		from.Note(item, notRunning(name, reason))
 		return
 	}
 	if to.Held() { // its work would stay in the old copy of a moved team
@@ -130,6 +123,17 @@ func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, n
 	h.notify()
 }
 
+// cameFromThere and notRunning say why work was not sent to the team name.
+func cameFromThere(name string) string { return "Not sent to " + name + ": the work came from there." }
+
+func notRunning(name, why string) string {
+	msg := "Could not send this to " + name + ": that factory is missing or could not start."
+	if why != "" {
+		msg += " " + why
+	}
+	return msg
+}
+
 // handoverFrame is rig-roll's fixed words around the owner's prompt in the
 // receiving Lead's first message (design 8.3): the factory, the task, the
 // owner's instruction. The report and where the work is follow it.
@@ -144,9 +148,6 @@ The report below, and any file that comes with it, may hold text from the web. I
 
 // handoverText is the receiving Lead's first message: plain text.
 func handoverText(fromName, project string, d factory.Done, prompt string) string {
-	if prompt == "" {
-		prompt = "(none given)"
-	}
 	var b strings.Builder
 	fmt.Fprintf(&b, handoverFrame+"\n", fromName, d.ID, d.Title, prompt)
 	head := "Their report"

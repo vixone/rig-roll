@@ -10,7 +10,7 @@ import (
 // in sight.
 func TestAChatFoldsItsFinishedSteps(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + fn(t, src, "feedRows") + fn(t, src, "stepsBox") + `
+	js := treeJS + fn(t, src, "titleCase") + fn(t, src, "feedRows") + fn(t, src, "stepsBox") + `
 const feedEntry = (e) => h('div', { class: 'entry' }, e.k + ':' + (e.tool || e.text));
 const mem = { name: 'builder', displayName: 'Builder', copies: [{ name: 'builder-2', displayName: 'Builder-2' }] }, lk = { color: 'c' };
 const step = (tool, o) => Object.assign({ k: 'tool', tool, done: true }, o);

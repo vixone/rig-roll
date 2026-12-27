@@ -14,19 +14,11 @@ import (
 
 // offeredInstall begins an install and returns at once; the row follows it.
 func (s *Server) offeredInstall(w http.ResponseWriter, r *http.Request) {
-	if err := s.Hub.Offered().Start(r.PathValue("extra")); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]bool{"ok": true})
+	answer(w, http.StatusBadRequest, map[string]bool{"ok": true}, s.Hub.Offered().Start(r.PathValue("extra")))
 }
 
 func (s *Server) offeredRemove(w http.ResponseWriter, r *http.Request) {
-	if err := s.Hub.Offered().Remove(r.PathValue("extra")); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, map[string]bool{"ok": true})
+	answer(w, http.StatusBadRequest, map[string]bool{"ok": true}, s.Hub.Offered().Remove(r.PathValue("extra")))
 }
 
 // named is an offered package as a sentence names it.

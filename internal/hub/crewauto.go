@@ -4,7 +4,6 @@ package hub
 // the owner asked for each hand-over already.
 
 import (
-	"path/filepath"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -24,7 +23,7 @@ func (h *Hub) markCrewAuto(id string) error {
 		return &NoFactoryError{id}
 	}
 	h.reg[i].CrewAuto = true
-	return store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	return store.WriteJSON(h.registryPath(), h.reg)
 }
 
 // startOldCrews gives the crews made before the same start, once. One that is

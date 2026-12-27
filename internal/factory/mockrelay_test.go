@@ -68,7 +68,7 @@ func TestATeamsSummaryNamesItsMockButNotItsToken(t *testing.T) {
 	pitest.Use(t)
 	f := openTeam(t, designTeam(t))
 	t.Cleanup(f.Close)
-	if s := f.Summary(); !s.MockRelay || s.Mock != nil {
+	if s := f.Summary(); s.Mock != nil {
 		t.Fatalf("%+v", s.Mock)
 	}
 	for _, a := range [][2]string{{"write", "<body>x</body>"}, {"start", ""}} {

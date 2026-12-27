@@ -18,7 +18,7 @@ var dailyLimits = map[string]dailyLimit{
 
 type dailyLimit struct {
 	USD float64
-	Why string
+	why string
 }
 
 // usd says a limit's amount as the owner reads it.

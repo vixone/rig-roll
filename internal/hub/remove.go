@@ -77,7 +77,7 @@ func (e *LeftError) Unwrap() error { return e.Err }
 
 // testHubWait is how long deleting waits for a test hub that is still
 // being built in a task's worktree.
-var testHubWait = 3 * time.Minute
+const testHubWait = 3 * time.Minute
 
 // RemovalPreview says what removing the factory would stop and take along.
 // It reads the folder itself, so it works for a factory that cannot start.
@@ -250,7 +250,7 @@ func (h *Hub) drop(id string, files bool) (e Entry, f *factory.Factory, lerr, er
 		}
 	}
 	next := append(append([]Entry{}, h.reg[:i]...), h.reg[i+1:]...)
-	if err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), next); err != nil {
+	if err := store.WriteJSON(h.registryPath(), next); err != nil {
 		return e, nil, nil, fmt.Errorf("The factory was not removed: %w", err)
 	}
 	h.reg = next

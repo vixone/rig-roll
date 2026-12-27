@@ -29,8 +29,8 @@ const (
 	Codex     = "openai-codex"
 )
 
-// WarnAt is the percent from which the top bar shows a limit unasked.
-const WarnAt = 80
+// warnAt is the percent from which the top bar shows a limit unasked.
+const warnAt = 80
 
 const (
 	// askEvery: a provider's address is asked when a figure is older than
@@ -199,7 +199,7 @@ func (s *Store) View() View {
 	auth := s.auth()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := View{WarnAt: WarnAt}
+	v := View{WarnAt: warnAt}
 	for _, id := range ids {
 		v.Providers = append(v.Providers, s.viewLocked(id, s.signIn(auth, id)))
 	}

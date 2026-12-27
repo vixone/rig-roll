@@ -85,13 +85,10 @@ func (o Options) check(ctx context.Context) (facts, error) {
 	if err := o.Run(ctx, "sh -c "+platform.ShellQuote(checkScript), nil, &out); err != nil {
 		return facts{}, stopped(ctx, err)
 	}
-	said, taken := map[string]string{}, ""
+	said := map[string]string{}
 	for _, line := range strings.Split(out.String(), "\n") {
 		if k, v, ok := strings.Cut(strings.TrimSpace(line), "="); ok {
 			said[k] = v
-			if k == "taken" {
-				taken = v
-			}
 		}
 	}
 	f := facts{name: said["name"], installed: said["installed"] == "yes", ours: said["ours"] == "yes", user: said["user"] == "yes", sudo: said["uid"] != "0"}
@@ -117,8 +114,8 @@ func (o Options) check(ctx context.Context) (facts, error) {
 		return f, errors.New("You sign in there as a user who is not root, and sudo asks for a password. Sign in as root, or let that user run sudo without a password.")
 	case f.user && !f.ours:
 		return f, errors.New("There is already a user named rigroll on the server that rig-roll did not make, so nothing is set up there.")
-	case taken != "":
-		return f, fmt.Errorf("There is already a program at %s on the server that rig-roll did not put there, so nothing is set up there.", taken)
+	case said["taken"] != "":
+		return f, fmt.Errorf("There is already a program at %s on the server that rig-roll did not put there, so nothing is set up there.", said["taken"])
 	case said["port"] == "taken" && !f.installed:
 		return f, errors.New("Something already listens on port 4600 of the server, which rig-roll uses.")
 	case free < 5000 && !f.ours:
@@ -150,7 +147,7 @@ rig-roll server setup installs there:
 rig-roll listens on 127.0.0.1:4600 there only. No port is opened, and SSH and the firewall stay as they are.
 It takes about 3 GB of disk.
 %s
-`, packages, NodeVersion, GoVersion, PiVersion, PlaywrightVersion, o.Source, o.Note)
+`, packages, nodeVersion, goVersion, piVersion, playwrightVersion, o.Source, o.Note)
 	if yes, err := o.Ask("Install?", false); err != nil {
 		return err
 	} else if !yes {
@@ -206,24 +203,24 @@ type team struct{ ID, Name, Project string }
 const saved = "/home/rigroll/rig-roll-save.tar.gz"
 
 // Remove names the server's teams and, only on a yes, offers to save them into
-// dir and removes rig-roll from the server. gone says that it did. name is the
-// server's, for the files.
-func Remove(ctx context.Context, o Options, name, dir string) (gone bool, err error) {
+// dir and removes rig-roll from the server. name is the server's, for the
+// files.
+func Remove(ctx context.Context, o Options, name, dir string) error {
 	f, err := o.check(ctx)
 	if f.name == "" && err != nil {
-		return false, err
+		return err
 	}
 	// A server that setup would refuse can still be cleared of what it left.
 	if !f.ours && !f.installed {
-		return false, errors.New("rig-roll is not set up on this server, so there is nothing to remove.")
+		return errors.New("rig-roll is not set up on this server, so there is nothing to remove.")
 	}
 	said, err := o.read(ctx, f, "cat /home/rigroll/.rig-roll/registry.json 2>/dev/null || echo '[]'")
 	if err != nil {
-		return false, stopped(ctx, err)
+		return stopped(ctx, err)
 	}
 	var teams []team
 	if err := json.Unmarshal([]byte(said), &teams); err != nil {
-		return false, fmt.Errorf("The server's list of teams cannot be read, so nothing was removed: %v", err)
+		return fmt.Errorf("The server's list of teams cannot be read, so nothing was removed: %v", err)
 	}
 	if len(teams) == 0 {
 		fmt.Fprintln(o.Out, "The server has no teams.")
@@ -238,33 +235,33 @@ Removing takes away the service, /opt/rig-roll, the commands rig-roll and pi, an
 /home/rigroll: the teams, the model sign-in and the project folders there. Merged work that is only on the server is
 lost with them. The Debian packages stay.`)
 	if yes, err := o.Ask("Remove rig-roll from the server?", false); err != nil {
-		return false, err
+		return err
 	} else if !yes {
-		return false, ErrNo
+		return ErrNo
 	}
 	save := false
 	if len(teams) > 0 {
 		if save, err = o.Ask("Save the teams to this computer first?", true); err != nil {
-			return false, err
+			return err
 		}
 	}
 	if save {
 		// Stopped first, so that nothing is done after a team is saved.
 		if _, err := o.read(ctx, f, "systemctl stop rig-roll"); err != nil {
-			return false, fmt.Errorf("Nothing was removed. rig-roll on the server could not be stopped: %w", err)
+			return fmt.Errorf("Nothing was removed. rig-roll on the server could not be stopped: %w", err)
 		}
 		for _, t := range teams {
 			if err := o.save(ctx, f, t, filepath.Join(dir, fmt.Sprintf("rig-roll-%s-%s-%s.tar.gz", name, t.ID, time.Now().Format("20060102-150405")))); err != nil {
 				// Also when Ctrl-C ended the save.
 				_, serr := o.read(context.WithoutCancel(ctx), f, "systemctl start rig-roll")
-				return false, errors.Join(fmt.Errorf("Nothing was removed: the team %s could not be saved.\n%w", t.Name, err), serr)
+				return errors.Join(fmt.Errorf("Nothing was removed: the team %s could not be saved.\n%w", t.Name, err), serr)
 			}
 		}
 	}
 	if _, err := o.read(ctx, f, removeScript); err != nil {
-		return false, fmt.Errorf("The removal failed part way. Run the same command again.\n%w", err)
+		return fmt.Errorf("The removal failed part way. Run the same command again.\n%w", err)
 	}
-	return true, nil
+	return nil
 }
 
 // save saves a team on the server and copies the file here, readable by the

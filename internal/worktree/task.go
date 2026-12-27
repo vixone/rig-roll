@@ -50,19 +50,12 @@ func addTask(project, dir, branch, base string) error {
 	if isWorktreeOf(project, dir) {
 		return nil
 	}
-	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
-		return fmt.Errorf("the folder %s already exists and is not a worktree of this repository; move it away so rig-roll can make the task's worktree there", dir)
-	}
-	// Forget worktrees whose folders were deleted by hand, so the same
-	// place and branch can be used again.
-	if err := prune(project); err != nil {
-		return fmt.Errorf("could not clean up old worktrees: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
-		return fmt.Errorf("could not create %s: %w", filepath.Dir(dir), err)
+	if err := readyFolder(project, dir, "the task's"); err != nil {
+		return err
 	}
 	if BranchExists(project, branch) {
-		if at := checkedOutAt(project, branch); at != "" {
+		all, _ := checkouts(project)
+		if at := all[branch]; at != "" {
 			return fmt.Errorf("the branch %s is already checked out in %s, and git allows a branch in only one folder at a time. Switch that folder to another branch, then try again", branch, at)
 		}
 		if _, err := git(project, "worktree", "add", dir, branch); err != nil {
@@ -85,18 +78,6 @@ func addTask(project, dir, branch, base string) error {
 	return nil
 }
 
-// checkedOutAt is the folder where branch is checked out, or "" when it is
-// checked out nowhere.
-func checkedOutAt(project, branch string) string {
-	all, _ := trees(project)
-	for _, t := range all {
-		if t.branch == branch {
-			return t.path
-		}
-	}
-	return ""
-}
-
 // RemoveTask removes the task's worktree at dir. Anything left uncommitted
 // is committed to its branch first with message, so nothing is lost, and
 // the branch is kept. A folder that is already gone is only forgotten.
@@ -114,9 +95,6 @@ func RemoveTask(project, dir, message string) error {
 	}
 	if Merging(dir) {
 		return fmt.Errorf("a merge is still under way in %s, so rig-roll kept the worktree", dir)
-	}
-	if message == "" {
-		message = "rig-roll: save changes left in the task's worktree"
 	}
 	if err := keepLoose(dir); err != nil {
 		return fmt.Errorf("could not save what was left in the worktree, so rig-roll kept it: %w", err)
