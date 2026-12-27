@@ -399,7 +399,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .fgrid.withstrip{grid-template-columns:minmax(0,1fr) 48px;grid-template-areas:"head head" "body strip" "foot strip"}
 .withstrip>.rbar.over{grid-column:1 / -1}
 .strip{grid-area:strip;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--side)}
-.strip-in{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
+.strip-in{flex:1;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
 .strip-list{position:relative;align-self:stretch;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 2px;border-top:1px solid var(--line);scrollbar-width:none}
 .strip-seat{position:relative;flex:none;display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;padding:0;border:1px solid transparent;border-radius:10px;background:transparent}
 .strip-seat:hover{background:var(--hover)}.strip-seat[aria-pressed=true]{border-color:var(--accent);background:var(--lit)}
@@ -3865,6 +3865,12 @@ function seatStrip() {
   const [first, ...rest] = members().flatMap((m) => ((m.copies || []).length ? m.copies : [undefined]).map((c) => stripSeat(m, c, waiting)));
   return h('aside', { class: 'strip', 'aria-label': 'Team' },
     h('div', { class: 'strip-in' }, first, h('div', { class: 'strip-list' }, rest)));
+}
+// stripPlace ends the strip above the notices where the page flows: taller,
+// the page's end pushes the Lead out of sight. A redraw takes the style away.
+function stripPlace() {
+  const strip = document.querySelector('.strip-in'), notices = document.querySelector('.notices');
+  if (strip && notices && innerWidth <= 1125) strip.style.maxHeight = 'calc(100vh / var(--scale) - ' + notices.offsetHeight + 'px)';
 }
 // ---------- the right bar (T-400) ----------
 // In Chat and Tasks the team, then the news since the owner last looked and
@@ -8307,6 +8313,7 @@ function draw() {
   evenHeads();
   planPlace();
   footPlace();
+  stripPlace();
   anAfter();
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;

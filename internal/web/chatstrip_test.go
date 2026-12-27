@@ -147,3 +147,16 @@ for (const w of [1728, 1000]) {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+// Where the page flows the strip sticks above the notices: taller, the page's
+// end would push the Lead out of sight.
+func TestTheStripEndsAboveTheNotices(t *testing.T) {
+	want(t, barJS(t, "stripPlace")+`
+const strip = { style: {} }; let notices = null, innerWidth = 1000;
+const document = { querySelector: (s) => (s === '.strip-in' ? strip : notices) };
+stripPlace(); console.log('[' + (strip.style.maxHeight || '') + ']');
+notices = { offsetHeight: 114 }; stripPlace(); console.log(strip.style.maxHeight);
+strip.style = {}; innerWidth = 1440; stripPlace(); console.log('[' + (strip.style.maxHeight || '') + ']');
+`,
+		"[]", "calc(100vh / var(--scale) - 114px)", "[]")
+}
