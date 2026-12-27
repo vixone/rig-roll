@@ -1,6 +1,8 @@
 // Package fake is the fake Pi. It speaks Pi's RPC protocol well enough for rig-roll's tests. It answers
 // prompts from a script, keeps a named session in a file so a restarted
-// process remembers it, and records how it was started.
+// process remembers it, and records how it was started. As Pi does, it also
+// appends each message of a turn to <time>_<id>.jsonl in the session folder,
+// the user's as the turn starts.
 //
 // The script is a JSON file named by FAKEPI_SCRIPT:
 //
@@ -156,6 +158,25 @@ func sessPath() string {
 		return ""
 	}
 	return filepath.Join(sessDir, "fake_"+sessID+".json")
+}
+
+// logMessage appends a message to the session file, as Pi writes it.
+func logMessage(role, text, stop string) {
+	if sessDir == "" || sessID == "" {
+		return
+	}
+	now := time.Now().UTC()
+	old, _ := filepath.Glob(filepath.Join(sessDir, "*_"+sessID+".jsonl"))
+	old = append(old, filepath.Join(sessDir, now.Format("2006-01-02T15-04-05-000Z")+"_"+sessID+".jsonl"))
+	m := map[string]any{"role": role, "content": []any{map[string]any{"type": "text", "text": text}}}
+	if stop != "" {
+		m["stopReason"] = stop
+	}
+	b, _ := json.Marshal(map[string]any{"type": "message", "timestamp": now.Format(time.RFC3339Nano), "message": m})
+	if f, err := os.OpenFile(old[0], os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+		f.Write(append(b, '\n'))
+		f.Close()
+	}
 }
 
 func saveSession() {
@@ -597,6 +618,7 @@ func run(msg string) {
 
 // aborted ends a turn that was aborted.
 func aborted() bool {
+	logMessage("assistant", "", "aborted")
 	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "aborted"}})
 	emit(map[string]any{"type": "turn_end"})
 	return true
@@ -607,6 +629,7 @@ func turn(msg string) bool {
 	emit(map[string]any{"type": "turn_start"})
 	emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": msg}})
 	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user", "content": msg}})
+	logMessage("user", msg, "")
 	r := pick(msg)
 	reply := "Done: " + firstLine(msg)
 	if strings.Contains(strings.ToLower(msg), "what did you just do") {
@@ -626,6 +649,7 @@ func turn(msg string) bool {
 		settle = r.SettleUntil
 		if r.Fail != "" {
 			// A model call that fails at once, as with a lapsed subscription.
+			logMessage("assistant", "", "error")
 			emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "error", "errorMessage": r.Fail}})
 			emit(map[string]any{"type": "turn_end"})
 			return false
@@ -679,6 +703,7 @@ func turn(msg string) bool {
 	for _, part := range strings.SplitAfter(reply, " ") {
 		emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": 0, "delta": part}})
 	}
+	logMessage("assistant", reply, "stop")
 	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "text", "text": reply}}, "stopReason": "stop"}})
 	emit(map[string]any{"type": "turn_end"})
 	mu.Lock()
