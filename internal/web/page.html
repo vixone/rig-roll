@@ -229,10 +229,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .fbody{grid-area:body;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* The bar under a team's page (T-399): what is under way, the box in one line
    that grows, and the week's limit. */
-.footbar{grid-area:foot;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px var(--column-pad);border-top:1px solid var(--line);background:var(--bg)}
+.footbar{grid-area:foot;position:relative;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px var(--column-pad);border-top:1px solid var(--line);background:var(--bg)}
 .footbar .cbox{display:flex;align-items:flex-end}
 .footbar .cbox textarea{flex:1;min-width:0;padding:11px 14px}
 .footbar .cbox-foot{flex:none;flex-wrap:nowrap;padding:6px}
+/* The arrow back to the newest (T-422) floats just above the box, over the
+   conversation's last lines. Beside the Board it stands on a line of no
+   height between the feed and the box. */
+.toend{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:var(--z-stick);width:32px;height:32px;padding:0;display:grid;place-items:center;border:1px solid var(--edge);border-radius:50%;background:var(--pop);color:var(--ink);box-shadow:0 8px 24px var(--shade)}
+.toend:hover{background:var(--raised);border-color:var(--edge2)}
+.toend[hidden]{display:none}
+.toend-at{position:relative;flex:none;height:0}
+@media (hover: none){.toend{width:40px;height:40px}}
+[id=feed]:focus-visible,[id=centre-scroll]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .under{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 0;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;text-align:left}
 .under:hover{color:var(--ink)}
 .under i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)}
@@ -459,6 +468,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .rbar.over{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-topbar)}
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
+.root:has(#more-menu) .footbar .toend{display:none} /* a static bar holds it no longer */
 .hd{padding:8px 12px}
 .col{padding:20px 16px 40px}
 }
@@ -762,7 +772,7 @@ const I = {
   board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z', bars: 'M5 20V10M12 20V4M19 20v-7', talk: 'M4 5h16v11H10l-6 4z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   updown: ['M8 10l4-4 4 4', 'M8 14l4 4 4-4'], again: ['M20 12a8 8 0 1 1-2.4-5.7', 'M20 4v5h-5'], dots: ['dot:5,12,1.7', 'dot:12,12,1.7', 'dot:19,12,1.7'], clock: ['circle:12,12,8', 'M12 7.5V12l3 2'],
   phone: ['rect:7,3,10,18,2', 'M11 18h2'], server: ['rect:4,4,16,7,2', 'rect:4,13,16,7,2', 'M8 7.5h0M8 16.5h0'],
-  right: 'M4 12h15M13 6l6 6-6 6', plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18',
+  right: 'M4 12h15M13 6l6 6-6 6', newest: 'M12 5v14M6 13l6 6 6-6', plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18',
   find: ['circle:11,11,7', 'M20 20l-3.5-3.5'], check: 'M5 12l4 4 10-10', side: ['rect:4,4,16,16,2', 'M14 4v16'],
   full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', unfull: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   sliders: ['M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0', 'circle:15,6,2.5', 'circle:9,12,2.5', 'circle:17,18,2.5'],
@@ -4583,6 +4593,7 @@ function boardView(mem, lk) {
       w ? panelWho(mem, now) : panelNobody(panelTask(), now),
       h('div', { style: 'flex: 1; min-height: 0; display: flex; flex-direction: column' },
         w ? chatPane(mem, lk, false) : panelStory(panelTask(), S.items[S.boardOpen]),
+        h('div', { class: 'toend-at' }, toEndButton()),
         panelBox(mem, w))) : null,
     S.boardAsk ? boardAskBox() : null);
 }
@@ -4962,7 +4973,7 @@ function centrePane(mem) {
   const partLink = (id, key, title) => h('span', { style: 'white-space: nowrap' }, h('button', { class: 'lnk mono', type: 'button', title: title || null, style: 'font-size: 12px', onclick: () => openItem(lead(), id) }, id), h('span', { style: 'color: var(--mute)' }, ' part ' + key));
   const waited = pendingDec && dec.asked ? ageSpan(Date.now() - Date.parse(dec.asked)) : '';
   const entry = (b, i) => editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule) ? null : blockEntry(b); // the form shows it
-  return pane(h('div', { id: 'centre-scroll', style: 'flex: 1; min-height: 0; overflow: auto' },
+  return pane(h('div', { id: 'centre-scroll', tabindex: '0', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('article', { class: 'col', 'aria-labelledby': editing ? null : 'item-title' },
       // A goal's "Stop goal" goes under its title where the two have no room side by side.
       h('div', { style: 'display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px' },
@@ -5553,7 +5564,7 @@ function chatPane(mem, lk, full) {
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid var(--line); background: var(--you-tint); font-size: 12px; color: var(--you)' }, mem.runsOn) : null,
     board ? null : holdLine(mem),
     board ? null : copyStrip(mem),
-    h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 22px ' + (full ? '0 22px ' : '') + pad + '; display: flex; flex-direction: column; gap: 14px; min-height: 160px' },
+    h('div', { id: 'feed', tabindex: '0', style: 'flex: 1; overflow: auto; padding: 22px ' + (full ? '0 22px ' : '') + pad + '; display: flex; flex-direction: column; gap: 14px; min-height: 160px' },
       full ? h('div', { style: 'flex: none; width: min(var(--column), calc(100cqw - 32px)); display: flex; flex-direction: column; gap: 18px' }, rows) : rows));
   // The box is under it: the Board's panel draws its own (panelBox), and the
   // Chat view's stands in the bar below (footBar).
@@ -5578,6 +5589,7 @@ function footBar(f, mem) {
   const own = S.mode === 'tasks' && mem.lead && !curOpenId();
   const box = S.mode === 'chat' ? (mem.name ? chatBox(mem) : null) : !own && lead() ? tellBox() : null;
   return h('footer', { class: 'footbar', 'aria-label': 'Under way, message box and limits' },
+    S.mode === 'chat' || S.mode === 'tasks' ? toEndButton() : null,
     alone ? null : underRow(f), box, alone ? null : weekRow(f));
 }
 // tellBox writes to the Lead from a view that is not a chat. Its draft is the
@@ -5648,14 +5660,58 @@ function footPlace() {
 }
 
 // footFollows says whether the draw ends at the page's end: where the page
-// flows it is the chat's scroll, so a chat read at its end stays there, and
-// what was just sent is shown wherever the page stood. Not while a menu
-// is open: it stands at the top.
+// flows it is the chat's and a task page's scroll, so one read at its end
+// stays there, and what was just sent is shown wherever the page stood. Not
+// while a menu is open: it stands at the top. A task just opened is not
+// followed: the page stays where it was.
 function footFollows() {
   const p = document.scrollingElement, sent = S.toEnd;
   S.toEnd = false;
-  return !!p && S.mode === 'chat' && !S.moreOpen && innerWidth <= 900 && (!!sent || p.scrollHeight - p.scrollTop - p.clientHeight < 80);
+  return !!p && (S.mode === 'chat' || S.mode === 'tasks' && !!curOpenId() && S.centreShown === curOpenId())
+    && !S.moreOpen && pageFlows() && (!!sent || nearEnd(p));
 }
+// nearEnd is the distance at which a conversation follows what arrives, and
+// past which the arrow back to the newest shows (T-422).
+function nearEnd(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 80; }
+function pageFlows() { return innerWidth <= 900; }
+
+// ---------- the arrow back to the newest (T-422) ----------
+function toEndButton() {
+  const words = 'Go to the newest message';
+  return h('button', { class: 'toend', id: 'to-end', 'data-key': 'to-end', type: 'button', 'aria-label': words, title: words, hidden: !S.away, onclick: goToEnd }, icon(I.newest, 16));
+}
+// chatText is the conversation on screen; chatScroll is what scrolls it, the
+// page itself where the page flows, but not beside the Board.
+function chatText() { return document.getElementById('feed') || document.getElementById('centre-scroll') || document.getElementById('panel-story'); }
+function chatScroll(text) { return text && (pageFlows() && S.mode !== 'board' ? document.scrollingElement : text); }
+// toEndSync shows the arrow while the reader is away from the end.
+function toEndSync() {
+  const text = chatText(), el = chatScroll(text), b = document.getElementById('to-end');
+  S.away = !!el && !S.gliding && !nearEnd(el);
+  if (!b) return;
+  if (!S.away && document.activeElement === b && text) text.focus({ preventScroll: true });
+  b.hidden = !S.away;
+}
+// goToEnd glides to the newest and reads the end anew each frame, so text that
+// arrives meanwhile is reached too: a smooth scroll keeps its first target.
+function goToEnd() {
+  const text = chatText(), el = chatScroll(text);
+  if (!el) return;
+  text.focus({ preventScroll: true });
+  const from = el.scrollTop, start = performance.now();
+  S.gliding = true;
+  const step = () => {
+    if (!S.gliding) return; // the reader took over
+    const t = stillness() ? 1 : Math.min(1, (performance.now() - start) / 200);
+    el.scrollTop = from + (el.scrollHeight - el.clientHeight - from) * t;
+    if (t < 1) return requestAnimationFrame(step);
+    S.gliding = false;
+    toEndSync();
+  };
+  toEndSync();
+  step();
+}
+function glideStop() { if (S.gliding) { S.gliding = false; toEndSync(); } }
 
 // ---------- the new factory dialog ----------
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
@@ -8435,6 +8491,11 @@ function fitBox(el) {
 }
 function fitBoxes() { for (const id in GROW_BOXES) fitBox(document.getElementById(id)); }
 addEventListener('resize', fitBoxes);
+// What moves the end of a conversation without a redraw. After the listener
+// above, so a box that grew has grown.
+for (const t of ['scroll', 'toggle', 'load']) addEventListener(t, toEndSync, true);
+for (const t of ['input', 'resize']) addEventListener(t, toEndSync);
+for (const t of ['wheel', 'touchstart']) addEventListener(t, glideStop, { capture: true, passive: true });
 
 // The board's lane headers are as high as the tallest of them, so a name or a
 // line that wraps leaves the row even.
@@ -8456,9 +8517,9 @@ function draw() {
   // Settings may have gone to another member; the task behind it stays.
   if (!S.settings && S.setBack) { if (S.mode === 'tasks' && S.m !== S.setBack) { S.m = S.setBack; syncAddress(); } S.setBack = ''; }
   const feedEl = document.getElementById('feed');
-  const stick = !feedEl || feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 80;
+  const stick = !feedEl || nearEnd(feedEl);
   const ceOld = document.getElementById('centre-scroll');
-  const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
+  const centreStick = !!ceOld && nearEnd(ceOld);
   const notices = viewNotices(), follow = footFollows();
   const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
     S.stale ? stalePage() : null,
@@ -8537,6 +8598,7 @@ function draw() {
   // The model the arrow keys reached is kept in view inside its list.
   if (S.modelScroll) { const r = document.querySelector('[data-mrow="sel"]'); if (r) r.scrollIntoView({ block: 'nearest' }); S.modelScroll = false; }
   sawCard();
+  toEndSync();
 }
 // keepFocus runs a draw and, if it swapped the focused field for a new one
 // with the same id, puts the focus and the caret back.
