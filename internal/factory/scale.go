@@ -121,6 +121,7 @@ func scale(in scaleInput) scaleOutput {
 	type plan struct {
 		r      *scaleRole
 		live   []scaleCopy
+		added  []scaleCopy  // started by this pass
 		ended  map[int]bool // numbers of copies stopped because they ended
 		free   int
 		wanted int
@@ -174,8 +175,10 @@ func scale(in scaleInput) scaleOutput {
 		plans = append(plans, p)
 	}
 
-	// Scale up, one copy per role per pass. Roles with work waiting take
-	// turns by their oldest waiting stage; the rest follow in team order.
+	// Scale up, one copy per role per pass; ended copies are all replaced in
+	// the pass that drops them, so none is away when a message comes. Roles
+	// with work waiting take turns by their oldest waiting stage; the rest
+	// follow in team order.
 	order := append([]*plan(nil), plans...)
 	sort.SliceStable(order, func(i, j int) bool {
 		a, b := order[i].r, order[j].r
@@ -187,9 +190,11 @@ func scale(in scaleInput) scaleOutput {
 		}
 		return false
 	})
-	for _, p := range order {
+	for i := 0; i < len(order); i++ {
+		p := order[i]
 		r := p.r
-		n := len(p.live)
+		live := slices.Concat(p.live, p.added)
+		n := len(live)
 		lowest := r.lowest(in.off)
 		below := n < lowest && (p.pin == nil || n < p.pin.N)
 		need := !in.off && r.Waiting > p.free && n < p.wanted
@@ -198,8 +203,11 @@ func scale(in scaleInput) scaleOutput {
 			continue
 		}
 		num := 1
-		for slices.ContainsFunc(p.live, func(c scaleCopy) bool { return c.N == num }) {
+		for slices.ContainsFunc(live, func(c scaleCopy) bool { return c.N == num }) {
 			num++
+		}
+		if len(p.added) > 0 && !(p.ended[num] && (below || pinUp)) {
+			continue
 		}
 		label := fmt.Sprintf("%s-%d", r.Label, num)
 		var reason string
@@ -252,6 +260,8 @@ func scale(in scaleInput) scaleOutput {
 		}
 		out.starts = append(out.starts, scaleStart{Role: r.Name, Reason: reason})
 		total++
+		p.added = append(p.added, scaleCopy{N: num})
+		i-- // the same role again: another ended copy may need replacing
 	}
 
 	// Scale down, the highest-numbered idle copy first: at once while the
