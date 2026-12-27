@@ -197,7 +197,7 @@ func (h *Hub) keepLink(l Link) (Link, error) {
 }
 
 // ErrLinkExists is returned for a second link between the same two factories.
-var ErrLinkExists = errors.New("That link already exists.")
+var ErrLinkExists = errors.New("These two factories are already linked.")
 
 // ErrNoLink is returned for a link id that is not there.
 var ErrNoLink = errors.New("There is no such link.")

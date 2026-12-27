@@ -1831,7 +1831,7 @@ under an open task.
   offered; only an `https` address reaches a server.
 - **A server's mocks** (T-218) open on the laptop. While a team shows one, its
   summary carries `mock` (the site's port, the page, a count of showings; never
-  the token) and `mockRelay`. The laptop opens two ports of its own for it, the
+  the token). The laptop opens two ports of its own for it, the
   mock site and impeccable's helper, on `127.0.0.1` (in Docker: a free place of
   the published mock ports; with none free the link says so, and the laptop
   tries again until one is), so the mock is never at the page's address and

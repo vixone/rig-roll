@@ -173,7 +173,7 @@ func TestMiddlePaneForgottenWhenHiddenSoItReopensAtBottom(t *testing.T) {
 // and keeps the focus.
 func TestAttachmentRowIsAlwaysThere(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + `
+	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + fn(t, src, "removeButton") + `
 const h = (tag, attrs, ...kids) => ({ tag, attrs, kids });
 const icon = () => null, uploadURL = (p) => p, render = () => {}, I = {};
 const empty = attRow([], () => {});
@@ -190,7 +190,7 @@ console.log(!!empty, /display: none/.test(empty.attrs.style), /display: none/.te
 // other file's chip holds its name and the button; an upload shows "…".
 func TestEachWaitingFileIsOneChip(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + `
+	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + fn(t, src, "removeButton") + `
 const h = (tag, attrs, ...kids) => ({ tag, attrs, kids: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) });
 const icon = () => ({ tag: 'svg', attrs: {}, kids: [] }), uploadURL = (p) => '/u/' + p, I = {};
 const all = (n, f, out = []) => { if (n && typeof n === 'object') { if (f(n)) out.push(n); (n.kids || []).forEach((k) => all(k, f, out)); } return out; };
@@ -266,12 +266,11 @@ console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead + ' ' + S.reveal);
 
 func TestLinkGroupsShareOneColour(t *testing.T) {
 	src := pageScript(t)
-	js := "const LINK_COLOURS = ['c1', 'c2'];\n" + fn(t, src, "linkGroups") + fn(t, src, "linkErrorText") + `
+	js := "const LINK_COLOURS = ['c1', 'c2'];\n" + fn(t, src, "linkGroups") + `
 const g = linkGroups(['a', 'b', 'c', 'd', 'e', 'f'], [{ from: 'a', to: 'b' }, { from: 'c', to: 'b' }, { from: 'e', to: 'd' }, { from: 'f', to: 'gone' }]);
-const dup = new Error('That link already exists.'); dup.status = 409;
-console.log(JSON.stringify([g, linkErrorText(dup), linkErrorText(new Error('Say what should happen between these two.'))]));
+console.log(JSON.stringify(g));
 `
-	want := `[{"a":"c1","b":"c1","c":"c1","d":"c2","e":"c2"},"These two factories are already linked.","Say what should happen between these two."]`
+	want := `{"a":"c1","b":"c1","c":"c1","d":"c2","e":"c2"}`
 	if got := node(t, js); got != want {
 		t.Fatalf("groups:\n got %s\nwant %s", got, want)
 	}
@@ -399,7 +398,7 @@ console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m
 		}
 	}
 	post := "const S = { fid: 'a' };\nasync function api(method, path, body) { console.log(method + ' ' + path + ' ' + JSON.stringify(body)); }\n" +
-		fn(t, src, "itemPost") + fn(t, src, "moveItem") + "moveItem('T-3', 'up', 'T-5');\n"
+		fn(t, src, "facPath") + fn(t, src, "itemPost") + fn(t, src, "moveItem") + "moveItem('T-3', 'up', 'T-5');\n"
 	if got, want := node(t, post), `POST /api/f/a/items/T-3/move {"where":"up","ref":"T-5"}`; got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -508,7 +507,7 @@ out.push(first('fab52'), first('opus 5'), first('son55'), first('SON55'), first(
 out.push(rankModels(models, '').map((r) => r.i).join(','));
 out.push(String(fuzzyScore('abc', 'acb')));
 out.push(JSON.stringify(fuzzyScore('cs', 'claude-sonnet').idx));
-out.push(String(fuzzyScore('son', 'claude-sonnet').score > fuzzyScore('son', 'xsxoxn').score));
+out.push(String(fuzzyScore('son', 'claude-sonnet') !== null && fuzzyScore('son', 'xsxoxn') === null));
 out.push(JSON.stringify(fuzzyScore('fab52', 'anthropic/claude-fable-5-2').idx));
 console.log(out.join(' | '));
 `
@@ -518,12 +517,12 @@ console.log(out.join(' | '));
 	}
 	// T-75: "opus" listed sonnet, mistral-large and deepseek-r1 too, from
 	// letters scattered inside their words. Now only the opus models, the
-	// whole word first; a slip ("opsu") still finds them; strict fuzzy
-	// needs each run to start a word.
+	// whole word first; a slip ("opsu") still finds them; the fuzzy
+	// score needs each run to start a word.
 	js2 := js[:strings.LastIndex(js, "const first")] + `
 const ids = (q) => rankModels(models, q).map((r) => r.id.split('/')[1]).join(',');
 console.log([ids('opus'), ids('opsu'), ids('Opus 4.5'), ids('sonet'), ids('cs45'), ids('large'), ids('r1'),
-  String(fuzzyScore('opus', 'claude-sonnet-4-5', true)), String(fuzzyScore('cs', 'claude-sonnet', true) !== null),
+  String(fuzzyScore('opus', 'claude-sonnet-4-5')), String(fuzzyScore('cs', 'claude-sonnet') !== null),
   JSON.stringify(rankModels(models, 'opus')[0].idIdx)].join(' | '));
 `
 	want2 := "claude-opus-4-5,claude-opus-5 | claude-opus-4-5,claude-opus-5 | claude-opus-4-5 | claude-sonnet-4-5,claude-sonnet-5-5 | claude-sonnet-4-5 | mistral-large | deepseek-r1 | null | true | [17,18,19,20]"
@@ -586,7 +585,7 @@ console.log([S.focusNext, a, b, c].join('\n'));
 
 func TestThinkingShowsTheModelsLevels(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "card") + fn(t, src, "shortModel") + fn(t, src, "tokensText") + fn(t, src, "setAgent") + `
+	js := tagJS + fn(t, src, "card") + fn(t, src, "shortModel") + fn(t, src, "tokensText") + regexp.MustCompile(`const THINK_ALL = .*\n`).FindString(src) + fn(t, src, "setAgent") + `
 function memberLook() { return { color: 'c', tint: 't' }; }
 function modelPicker() { return ''; } function patchMember() {}
 const S = { models: [] };
@@ -618,26 +617,26 @@ func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 	}
 }
 
-func TestARoleWithCopiesShowsItsCountAndStrip(t *testing.T) {
+func TestARoleWithCopiesSaysHowManyWork(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + `
+	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + `
 const one = { displayName: 'Reviewer', statusText: 'Working on R-1 for T-2', status: 'working', working: 1, copies: [{ name: 'reviewer-1' }] };
 const two = { displayName: 'Builder', statusText: 'Working on S-1 for T-1', status: 'working', working: 1, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', status: 'working', running: true },
   { name: 'builder-2', displayName: 'Builder-2', task: '', status: 'idle', running: true }] };
-console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two)].join(' | '));
+console.log([roleStatus(one), roleStatus(two)].join(' | '));
 `
-	want := "Reviewer | Working on R-1 for T-2 | Builder ×2 | 1 working"
+	want := "Working on R-1 for T-2 | 1 working"
 	if got := node(t, js); got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
 }
 
-// A role's tab, its scale and the button on a waiting message: fixed,
+// A role's line, its scale and the button on a waiting message: fixed,
 // at 0 copies, failing.
 func TestARolesScaleInWords(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "scaleChoice") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
+	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "scaleChoice") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
 const SCALE_DECIDES = 'rig-roll decides';
 const fixed = { displayName: 'Builder', status: 'working', working: 1, pin: { n: 3, by: 'owner' }, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', stage: 'build', status: 'working', running: true },
@@ -646,13 +645,19 @@ const none = { displayName: 'Reviewer', statusText: 'Idle', status: 'idle', lowe
 const failing = { displayName: 'Analyst', statusText: 'Idle', status: 'idle', hold: { kind: 'failing' }, copies: [] };
 const byLead = { displayName: 'Builder', pin: { n: 2, by: 'lead', why: 'three tasks need building' }, copies: [] };
 const lead = { displayName: 'Lead', lead: true, statusText: 'Idle', copies: [{ name: 'lead' }] };
-console.log([roleTab(fixed), roleStatus(fixed), scaleChoice(fixed),
-  roleTab(none), roleStatus(none), quiet(none), roleStatus(failing), scaleChoice(byLead), scaleChoice(none),
-  roleStatus(lead), quiet(lead), scaleChoice(lead), sendNowLabel(fixed, 'builder-1')].join(' | '));
+console.log([roleStatus(fixed), scaleChoice(fixed),
+  roleStatus(none), quiet(none), roleStatus(failing), scaleChoice(byLead), scaleChoice(none),
+  roleStatus(lead), quiet(lead), sendNowLabel(fixed, 'builder-1')].join(' | '));
 `
-	want := "Builder ×2 · fixed | 1 working | Fixed at 3 by you | " +
-		"Reviewer | starts when needed | true | cannot start | Fixed at 2 by the Lead | rig-roll decides, 1 to 3 | " +
-		"Idle | false | Always one | Send to Builder-1 now"
+	want := "1 working | Fixed at 3 by you | " +
+		"starts when needed | true | cannot start | Fixed at 2 by the Lead | rig-roll decides, 1 to 3 | " +
+		"Idle | false | Send to Builder-1 now"
+	// The scale control takes it that its seat is not the Lead: both ways in leave him out.
+	for _, guard := range []string{"own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem)", "memberCopies(m)))\n          : cell('ms-' + m.name, 'Copies'"} {
+		if !strings.Contains(src, guard) {
+			t.Errorf("the Lead may reach the scale control: the page lacks %q", guard)
+		}
+	}
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -677,8 +682,7 @@ const cases = [
   { lowest: 1, highest: 1, pin: { n: 2, by: 'owner' }, copies: [] },
   { lowest: 1, highest: 3, pin: { n: 0, by: 'owner' }, copies: [] },
   { lowest: 1, highest: 3, hold: { kind: 'cap', wait: 'Held by the team cap: 6 of 6 copies run.' }, copies: [] },
-  { lowest: 1, highest: 1, copies: [] },
-  { lead: true, copies: [] }];
+  { lowest: 1, highest: 1, copies: [] }];
 cases.forEach((m) => { m.displayName = 'Builder'; });
 console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)]).join('\n'));
 `
@@ -693,7 +697,6 @@ console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)
 		"Off: fixed at 0 copies by you. No work goes to this seat.",
 		"Held by the team cap: 6 of 6 copies run.",
 		"None runs now. One starts when work comes.",
-		"The Lead always runs as one.",
 		"Scaling is switched off for the team, so it stays at one copy. The Scaling switch is at the top of Settings, Scaling.",
 	}, "\n")
 	if got := node(t, js); got != want {
@@ -821,7 +824,7 @@ func TestThePageShowsScaling(t *testing.T) {
 	for _, want := range []string{
 		"board ? null : copyStrip(mem),", "id: 'held-line'", "showItem(f.heldItem)",
 		"['scale', 'Scaling']", "['members', 'Members']", "case 'scale': return { body: setScale() };", "case 'members': return { body: setMembers() };", "if (S.settings === 'scale' || S.settings === 'members') loadScale();",
-		"'/waiting/' + encodeURIComponent(wait) + '/now'",
+		"facPath('/waiting/') + encodeURIComponent(wait) + '/now'",
 		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "patch: (n) => ({ slowAtPercent: n })",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
@@ -916,8 +919,8 @@ console.log(r.join(' '));
 func TestNumberFieldsHaveNoBrowserSpinner(t *testing.T) {
 	css := regexp.MustCompile(`(?s)<style>(.*)</style>`).FindStringSubmatch(string(page))[1]
 	for _, want := range []string{
-		"input[type=number]{-moz-appearance:textfield;appearance:textfield}",
-		"input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}",
+		"input[type=number]{appearance:textfield}",
+		"input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("the style lacks %q", want)

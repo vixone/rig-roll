@@ -37,7 +37,7 @@ func openListJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	keys := regexp.MustCompile(`(?s)\ndocument\.addEventListener\('keydown', \(ev\) => \{.*?\n\}\);\n`).FindString(src)
-	partOf := regexp.MustCompile(`id: 'part-of', [^\n]*?onclick: (\(\) => openItem\(lead\(\), it\.parent\)) \}`).FindStringSubmatch(src)
+	partOf := regexp.MustCompile(`id: 'part-of', [^\n]*?onclick: (\(\) => openItem\(lead\(\), it\.parent \|\| it\.partOf\)) \}`).FindStringSubmatch(src)
 	if keys == "" || partOf == nil {
 		t.Fatal("the page lacks the keys or the Part of link")
 	}
