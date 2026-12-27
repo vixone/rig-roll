@@ -205,7 +205,7 @@ func TestRemoveSeatIsRefusedWhereTheTeamNeedsIt(t *testing.T) {
 	}
 	f.mu.Lock()
 	delete(f.busy, m.Copy)
-	f.box.Mail = []*mail{{ID: "W-1", To: "builder2", Text: "hi"}}
+	f.box.Mail = []*mail{{ID: "W-1", To: "builder2", Text: "hi", Phase: mailWaiting}}
 	f.countMail()
 	f.mu.Unlock()
 	if _, err := f.RemoveSeat("owner", "builder2", ""); err == nil || err.Error() != "Builder2 has a message waiting. Let it finish first." {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -54,6 +55,7 @@ type mail struct {
 	taken     bool        // Pi took it
 	p         *pirun.Proc // the Pi it was handed to
 	notBefore time.Time   // no next try before then
+	failed    error       // why it could not be given, on its last try
 }
 
 const (
@@ -194,12 +196,16 @@ func (f *Factory) removeMail(e *mail) {
 }
 
 // countMail counts the messages that wait for a free copy of each role, which
-// is work waiting for it. Call with f.mu held.
+// is work waiting for it: more of it wakes the scaling, as when a pause
+// after a failed try has passed. Call with f.mu held.
 func (f *Factory) countMail() {
+	was := maps.Clone(f.msgWait)
 	clear(f.msgWait)
 	for _, e := range f.box.Mail {
 		if e.free() && e.Named == "" && !time.Now().Before(e.notBefore) {
-			f.msgWait[e.To]++
+			if f.msgWait[e.To]++; f.msgWait[e.To] > was[e.To] {
+				f.wakeScale()
+			}
 		}
 	}
 }
@@ -269,7 +275,7 @@ func (f *Factory) pickMail(e *mail) (*Member, func()) {
 
 // onItsWay marks a message as going to m. Call with f.mu held.
 func (f *Factory) onItsWay(e *mail, m *Member) {
-	e.sending = true
+	e.sending, e.failed = true, nil
 	if e.Task != "" {
 		m.mu.Lock()
 		m.current = e.Task
@@ -313,7 +319,39 @@ func (f *Factory) dispatch(e *mail, m *Member, given func()) (wait string, err e
 // giveMail gives a message that is on its way to its copy. What becomes of it
 // is told by the calls sayThen and sayLocked make here, by its mark.
 func (f *Factory) giveMail(e *mail, m *Member, given func()) error {
+	// Never twice: one that was handed out before may be in that session by
+	// now. The file is read outside f.mu.
+	f.mu.Lock()
+	session, mark := e.SessionID, e.Mark
+	f.mu.Unlock()
+	found, done := f.inSession(session, mark)
+	f.mu.Lock()
+	gone := !slices.Contains(f.box.Mail, e) // a Stop dropped it meanwhile
+	if found && !gone {
+		f.alreadyThere(e, done)
+	}
+	f.mu.Unlock()
+	if found || gone {
+		given()
+		return nil
+	}
 	return m.sayThen(e.Text+"\n\n["+e.Mark+"]", e.ReplyTo, e.images, given)
+}
+
+// alreadyThere is for a message about to be given whose session holds it.
+// Call with f.mu held.
+func (f *Factory) alreadyThere(e *mail, done bool) {
+	switch m := f.copyNamed(e.Copy); {
+	case done:
+		f.removeMail(e)
+		return
+	case m != nil && m.sessKey() == e.Session && m.Busy():
+		e.Phase, e.taken, e.p, e.sending = mailArrived, true, m.running(), false // its turn runs
+	default:
+		f.cutMail(e)
+	}
+	f.countMail()
+	f.saveMail()
 }
 
 // markedMail is the message whose words these are, or nil. Call with f.mu
@@ -361,7 +399,7 @@ func (f *Factory) mailSaid(m *Member, text string, err error) bool {
 		f.mu.Unlock()
 		return e != nil
 	}
-	e.sending = false
+	e.sending, e.failed = false, err
 	if err != nil {
 		after := f.mailFailed(e, m, err)
 		f.mu.Unlock()
@@ -651,12 +689,13 @@ func (f *Factory) asksAgain(e *mail) bool {
 	return ok && f.stageResumes(&mail{To: e.To, Task: task})
 }
 
-// mailStopped drops, for good, what a Stop of the copy drops.
+// mailStopped drops, for good, what a Stop of the copy drops: what its Pi was
+// handed, and a go on. One that waits is in no Pi's queue and stays.
 func (f *Factory) mailStopped(copy string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, e := range slices.Clone(f.box.Mail) {
-		if e.Copy == copy && e.Phase != mailHeld && (e.SessionID != "" || e.GoOn) {
+		if e.Copy == copy && e.Phase != mailHeld && (e.Phase != mailWaiting || e.GoOn) {
 			f.removeMail(e)
 		}
 	}
@@ -737,21 +776,6 @@ func (f *Factory) mailStep() {
 			f.removeMail(e)
 			continue
 		}
-		// Never twice: one that was handed out before may be in that
-		// session by now.
-		if found, done := f.inSession(e.SessionID, e.Mark); found {
-			switch m := f.copyNamed(e.Copy); {
-			case done:
-				f.removeMail(e)
-			case m != nil && m.sessKey() == e.Session && m.Busy():
-				e.Phase, e.taken, e.p = mailArrived, true, m.running() // its turn runs
-				f.saveMail()
-			default:
-				f.cutMail(e)
-				f.saveMail()
-			}
-			continue
-		}
 		m, given := f.pickMail(e)
 		if m == nil {
 			continue
@@ -761,6 +785,8 @@ func (f *Factory) mailStep() {
 			if err := f.giveMail(e, m, given); err != nil && !isSignIn(err) {
 				f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "A message that was waiting could not be given: " + err.Error()})
 			}
+			f.changed() // it no longer offers "Send to ... now"
 		}()
 	}
+	f.countMail() // a pause may have passed with no copy free
 }

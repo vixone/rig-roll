@@ -236,3 +236,122 @@ func TestALeadTurnWhosePiEndedIsTriedAgain(t *testing.T) {
 		t.Fatalf("given %d times, %d still queued", n, queued())
 	}
 }
+
+// only puts one message in the line, waiting unless change says otherwise.
+func only(f *Factory, change func(e *mail)) *mail {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	e := &mail{ID: "W-1", To: "builder", Text: "the words", Mark: "m-00000001", Phase: mailWaiting}
+	change(e)
+	f.box.Mail = []*mail{e}
+	f.countMail()
+	return e
+}
+
+// A message with a Pi, or set aside, does not wait: nothing lists it, so it
+// keeps no seat, and "Send now" cannot give it again.
+func TestOnlyAMessageThatWaitsIsListed(t *testing.T) {
+	f := open(t, oneBuilder(t))
+	for phase, listed := range map[string]int{mailWaiting: 1, mailHanded: 0, mailArrived: 0, mailHeld: 0} {
+		only(f, func(e *mail) { e.Phase = phase })
+		f.mu.Lock()
+		n := len(f.waitsFor("builder"))
+		f.mu.Unlock()
+		if n != listed {
+			t.Errorf("%s: %d listed", phase, n)
+		}
+		if listed == 0 {
+			if err := f.SendNow("W-1", "builder-1"); err == nil || !strings.Contains(err.Error(), "no longer waiting") {
+				t.Errorf("%s: send now says %v", phase, err)
+			}
+		}
+	}
+}
+
+func TestSendNowSaysWhenItCouldNotGive(t *testing.T) {
+	dir := oneBuilder(t)
+	t.Setenv("RIGROLL_PI", filepath.Join(t.TempDir(), "no-pi-here"))
+	f := open(t, dir)
+	only(f, func(*mail) {})
+	if err := f.SendNow("W-1", "builder-1"); err == nil || !strings.Contains(err.Error(), "could not be given to Builder-1") {
+		t.Fatalf("send now says %v", err)
+	}
+	for _, e := range f.Since(0) {
+		if strings.HasPrefix(e.Text, "Sent to ") {
+			t.Fatalf("it also says %q", e.Text)
+		}
+	}
+}
+
+// One that waits to go again, and is in its old session by now, is not given.
+func TestAMessageFoundInItsSessionIsNotGivenAgain(t *testing.T) {
+	dir := oneBuilder(t)
+	f := open(t, dir)
+	for _, line := range []string{
+		`{"type":"message","message":{"role":"user","content":[{"type":"text","text":"the words\n\n[m-00000001]"}]}}`,
+		`{"type":"message","message":{"role":"assistant","stopReason":"stop"}}`,
+	} {
+		if err := store.Append(filepath.Join(dir, ".rig-roll", "sessions", "x_old.jsonl"), json.RawMessage(line)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	only(f, func(e *mail) { e.Copy, e.SessionID = "builder-1", "old" })
+	f.mailStep()
+	waitFor(t, "it to leave the line", func() bool { return boxLen(f) == 0 })
+	if n := linesWith(dir, "the words"); n != 1 {
+		t.Fatalf("given %d times", n)
+	}
+}
+
+func TestAMessageCountsAsWorkAgainAfterItsPause(t *testing.T) {
+	f := open(t, oneBuilder(t))
+	f.mu.Lock()
+	f.busy["builder-1"] = "T-9"
+	f.mu.Unlock()
+	e := only(f, func(e *mail) { e.notBefore = time.Now().Add(time.Hour) })
+	waiting := func() int {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.msgWait["builder"]
+	}
+	if n := waiting(); n != 0 {
+		t.Fatalf("in its pause it counts %d", n)
+	}
+	f.mu.Lock()
+	e.notBefore = time.Now()
+	f.mu.Unlock()
+	f.mailStep()
+	if n := waiting(); n != 1 {
+		t.Fatalf("after its pause it counts %d", n)
+	}
+}
+
+func TestStopKeepsWhatOnlyWaits(t *testing.T) {
+	f := open(t, oneBuilder(t))
+	was := func(phase string, goOn bool) bool {
+		only(f, func(e *mail) { e.Phase, e.GoOn, e.Copy, e.SessionID = phase, goOn, "builder-1", "old" })
+		f.mailStopped("builder-1")
+		return boxLen(f) == 1
+	}
+	if !was(mailWaiting, false) {
+		t.Error("a message that only waits was dropped")
+	}
+	if was(mailHanded, false) || was(mailArrived, false) || was(mailWaiting, true) {
+		t.Error("what a Pi was handed, or a go on, was kept")
+	}
+}
+
+// A limit on the account or on spending is no try: the message is given.
+func TestALimitUsesUpNoTry(t *testing.T) {
+	dir := oneBuilder(t, pitest.Rule{Match: "limited words", Fail: chatGPTLimit, Once: true})
+	f := open(t, dir)
+	f.mu.Lock()
+	limit := 1.0
+	f.st.Config.SpendLimit, f.st.Spend = &limit, map[string]float64{today(): 2}
+	f.mu.Unlock()
+	say(t, f, "builder", "limited words")
+	waitFor(t, "the message to be given", func() bool { return linesWith(dir, "limited words") > 0 && boxLen(f) == 0 })
+	if n := feedErrors(f, "set aside"); n != 0 {
+		t.Fatal("it was set aside")
+	}
+}

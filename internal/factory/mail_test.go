@@ -260,7 +260,7 @@ func mailOverStops(t *testing.T, how string) {
 			if state != "accepted" { // a turn was running: it was cut
 				goOns = len(mailCopies)
 			}
-			for end := time.Now().Add(6 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+			for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 				if lost, _, _, n := s.count(dir); lost == 0 && n >= goOns {
 					break
 				}

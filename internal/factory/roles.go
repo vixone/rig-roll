@@ -443,7 +443,7 @@ func (f *Factory) SendNow(id, copy string) error {
 	f.mu.Lock()
 	var e *mail
 	for _, x := range f.box.Mail {
-		if x.ID == id && !x.sending && x.Named == "" {
+		if x.ID == id && x.free() && x.Named == "" {
 			e = x
 		}
 	}
@@ -463,6 +463,16 @@ func (f *Factory) SendNow(id, copy string) error {
 	if err := f.giveMail(e, m, func() {}); err != nil {
 		return err
 	}
+	f.mu.Lock()
+	failed, held := e.failed, e.Phase == mailHeld
+	f.mu.Unlock()
+	switch {
+	case held:
+		return fmt.Errorf("It could not be given to %s in %d tries, so it is set aside: %w", label, mailTries, failed)
+	case failed != nil:
+		f.changed()
+		return fmt.Errorf("It could not be given to %s now. It is saved and tried again: %w", label, failed)
+	}
 	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Sent to " + label + " now."})
 	f.changed()
 	return nil
@@ -473,7 +483,7 @@ func (f *Factory) SendNow(id, copy string) error {
 func (f *Factory) waitsFor(role string) []string {
 	out := []string{}
 	for _, e := range f.box.Mail {
-		if e.To == role && !e.sending && e.Named == "" {
+		if e.To == role && e.free() && e.Named == "" {
 			out = append(out, e.ID)
 		}
 	}
