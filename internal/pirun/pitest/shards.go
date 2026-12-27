@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"runtime"
@@ -92,8 +93,8 @@ var soloFlags = []string{
 
 // runSplit runs the tests in several copies of this program and returns
 // the exit code. split is false when it did not: the caller then runs them
-// itself.
-func runSplit() (code int, split bool) {
+// itself. over is the file of a check's second run (guard.go), or "".
+func runSplit(over string) (code int, split bool) {
 	n := procs()
 	if n < 2 || os.Getenv(shardEnv) != "" {
 		return 0, false
@@ -228,8 +229,20 @@ func runSplit() (code int, split bool) {
 	}
 	wg.Wait()
 	saveTimes(file, ran)
+	limit, summary := seconds(capEnv, capSeconds), os.Getenv(summaryEnv)
+	// A check's file takes the place of GitHub's summary. One that cannot be
+	// written is left out, and the limit fails the run.
+	if f, err := os.OpenFile(over, os.O_WRONLY, 0); err == nil {
+		f.Close()
+		summary = over
+		if !guard(io.Discard, ran, 0, limit) {
+			// go test would keep the package as passed and not time it
+			// again; the file's name is new for each check.
+			read.lines = append(read.lines, "getenv "+overEnv)
+		}
+	}
 	read.save()
-	if !judge(os.Stdout, ran, seconds(budgetEnv, budgetSeconds), seconds(capEnv, capSeconds), os.Getenv(summaryEnv)) {
+	if !judge(os.Stdout, ran, seconds(budgetEnv, budgetSeconds), limit, summary) {
 		failed = true
 	}
 	if failed {

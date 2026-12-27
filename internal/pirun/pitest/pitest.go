@@ -43,6 +43,9 @@ func Main(m *testing.M) {
 		os.Exit(1)
 	}
 	bin = exe + " " + fakeArg
+	// Taken away at once, so that no test or program it starts sees it.
+	over := os.Getenv(overEnv)
+	os.Unsetenv(overEnv)
 	if os.Getenv(shardEnv) != "" {
 		// A copy started by runSplit below, or one that only names the
 		// tests: what Main sets is in its environment already.
@@ -67,7 +70,7 @@ func Main(m *testing.M) {
 		flag.Parse()
 	}
 	usualLimit()
-	code, split := runSplit()
+	code, split := runSplit(over)
 	if !split {
 		// A test that starts this program again (the store's does) gets a
 		// copy that runs at once, under the place taken here.

@@ -2928,6 +2928,16 @@ Each point names its decision.
   also when rig-roll merges the base cleanly into its branch before its turn;
   any other new commit, a resolved conflict too, is checked (a piece goes
   back to its worker). The others are checked on their own.
+- A busy computer alone fails no check (T-403, `internal/factory/slow.go`).
+  The second run names a file in `RIGROLL_TEST_OVER`; the test guard
+  (`internal/pirun/pitest`) writes the tests over the time limit there, with
+  their seconds, instead of failing on them, and `go test` keeps no such
+  result. So a second run that exits clean, `go vet` and the rest of the
+  command included, had nothing else wrong: the check passes, its note names
+  each test over the limit, and the Lead is told of each once, as of a test
+  that failed by luck. A test over the limit that the branches under check
+  add or change makes the check count as failed, on time only. A project
+  whose tests do not use the guard sees no change.
 - When it runs:
   - beside a stage whose worker has the role `review`: the review starts
     while the check waits or runs, and its brief says so (T-200,

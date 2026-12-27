@@ -21,11 +21,14 @@ import (
 // go test shows a package's output with -v or when the package fails, so
 // the names over the budget are seen then, and the limit is seen always.
 //
-// On GitHub the limit does not fail the run (judge).
+// On GitHub the limit does not fail the run (judge), and neither does it in
+// the second run of a check rig-roll makes, which names a file in
+// RIGROLL_TEST_OVER (internal/factory/flaky.go).
 const (
 	budgetEnv     = "RIGROLL_TEST_BUDGET"
 	capEnv        = "RIGROLL_TEST_CAP"
 	summaryEnv    = "GITHUB_STEP_SUMMARY" // the file GitHub shows on a run's page
+	overEnv       = "RIGROLL_TEST_OVER"   // overEnv in internal/factory/flaky.go
 	budgetSeconds = 3.0
 	capSeconds    = 25.0
 )
