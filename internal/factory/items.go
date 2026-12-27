@@ -96,6 +96,9 @@ type Item struct {
 	Gen     int      `json:"gen,omitempty"`
 	Repairs int      `json:"repairs,omitempty"`
 	Needs   []string `json:"needs,omitempty"`
+	// NoMerge marks a task whose work is kept on its branch and never merged
+	// (nomerge.go).
+	NoMerge bool `json:"noMerge,omitempty"`
 	// Goal is what a goal carries, and PartOf the goal a piece belongs to
 	// (goal.go).
 	Goal   *Goal  `json:"goal,omitempty"`
@@ -866,6 +869,7 @@ func (f *Factory) openTask(lane, text, titleText, who string, pictures []string,
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin, Needs: needs}
+	it.NoMerge = origin != nil && origin.NoMerge // handed over marked
 	if lane == LaneWaiting && !f.needsMet(it) {
 		lane = LaneBlocked
 	}

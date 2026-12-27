@@ -112,6 +112,7 @@ type actArgs struct {
 	HandoverTokens                          *int // team_seat set
 	Extra                                   string
 	ToolsOff, Needs                         *[]string
+	NoMerge                                 *bool           // task create, edit, hand
 	Extensions                              json.RawMessage // team_seat set: refused
 	Sections                                map[string]string
 	Order                                   []string
@@ -434,7 +435,7 @@ func init() {
 		// --- tasks ---
 		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
 			run: func(c *actCtx) (string, error) {
-				return c.f.CreateTaskIn(c.f.Lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane, deref(c.a.Needs)...)
+				return c.f.CreateTaskMarked(c.f.Lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane, c.a.NoMerge != nil && *c.a.NoMerge, deref(c.a.Needs)...)
 			},
 			did: func(c *actCtx) string {
 				if strings.EqualFold(strings.TrimSpace(c.a.Lane), factory.LaneBacklog) {
@@ -444,7 +445,7 @@ func init() {
 			}},
 		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit an unstarted task (words, needs) or a started one's title",
 			run: func(c *actCtx) (string, error) {
-				return c.f.EditTaskWith(c.f.Lead(), c.a.ID, factory.TaskEdit{Title: c.a.Title, Text: c.a.Text, Add: c.a.Add, Needs: c.a.Needs})
+				return c.f.EditTaskWith(c.f.Lead(), c.a.ID, factory.TaskEdit{Title: c.a.Title, Text: c.a.Text, Add: c.a.Add, Needs: c.a.Needs, NoMerge: c.a.NoMerge})
 			},
 			did: func(c *actCtx) string { return "edited " + c.a.ID }},
 		{Name: "task.close", Tool: "team_task", Verb: "close", Route: "POST /api/f/{id}/items/{item}/state", Say: "close any task or item; a running task stops",
@@ -499,7 +500,11 @@ func init() {
 
 		{Name: "task.hand", Tool: "team_task", Verb: "hand", Say: "hand tasks or a goal to a linked team the owner asked for",
 			run: func(c *actCtx) (string, error) {
-				return c.s.Hub.Hand(c.f.ID, c.a.Team, c.handed(), c.a.Title, c.a.Text)
+				var mark []bool
+				if c.a.NoMerge != nil {
+					mark = []bool{*c.a.NoMerge}
+				}
+				return c.s.Hub.Hand(c.f.ID, c.a.Team, c.handed(), c.a.Title, c.a.Text, mark...)
 			},
 			did: func(c *actCtx) string {
 				return "handed " + firstOf(strings.Join(c.handed(), ", "), c.a.Title, c.a.Text) + " to " + c.a.Team

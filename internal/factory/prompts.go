@@ -199,7 +199,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	if v := strings.TrimSpace(s.Inputs); v != "" {
 		fmt.Fprintf(&b, "## What this stage takes in\n\n%s\n\n", v)
 	}
-	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request))
+	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request)+f.keptNeeds(it))
 	b.WriteString(f.reportBrief(it))
 	if !f.leadLike() && len(r.Log) == 0 {
 		// No Lead's turn told it (stale.go).
@@ -314,7 +314,9 @@ func (f *Factory) reportPrompt(it *Item) string {
 	if r.Handover != "" {
 		fmt.Fprintf(&b, "The last hand-over, from %s:\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
 	}
-	if f.git {
+	if keeps(it) {
+		fmt.Fprintf(&b, "The changes are on the branch %s. This task is not for merging: there is no merge card, nothing is merged and rig-roll runs no check at the end. Say in your report what there is to read, and that it stays on that branch.\n\n", it.Branch)
+	} else if f.git {
 		fmt.Fprintf(&b, "The changes are on the branch %s. rig-roll asks the owner whether to merge it, on a merge card; the merge is theirs.\n\n", it.Branch)
 	}
 	if shots := f.shotsLine(it); shots != "" {

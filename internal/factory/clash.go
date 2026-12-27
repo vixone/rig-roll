@@ -204,7 +204,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 		when = "card" // a clash is fixed as one found before a new card
 	}
 	impl := f.implementStage()
-	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || f.onGoalRoad(it) {
+	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || keeps(it) || f.onGoalRoad(it) {
 		return false
 	}
 	spent := r.Fixes >= conflictRounds && !asked

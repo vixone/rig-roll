@@ -100,6 +100,8 @@ type Origin struct {
 	// from Base and ends without a merge, its branch going back.
 	Handed bool   `json:"handed,omitempty"`
 	Base   string `json:"base,omitempty"`
+	// NoMerge is the handed task's mark "not for merging".
+	NoMerge bool `json:"noMerge,omitempty"`
 }
 
 // Handover is what a link card keeps so the work can be sent once the owner

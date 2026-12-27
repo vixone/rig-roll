@@ -247,6 +247,7 @@ func (f *Factory) advance(it *Item, step, stage string) {
 	r := it.Run
 	r.Gate = 0
 	delete(f.clashFiles, it.ID)
+	r.KeptReported = r.KeptReported && step == "merge"
 	f.goLane(it, f.laneOfStep(it, step, stage))
 	if step == "merge" && r.Step != "merge" {
 		it.Rank = f.nextRank()
@@ -327,7 +328,7 @@ func (f *Factory) awaitPieces(it *Item) {
 // (goalend.go). Like awaitPieces it is a goal's own move, outside the table.
 // Call with f.mu held; the caller saves.
 func (f *Factory) startGoalEnd(it *Item) {
-	it.Run.Step = "goalsync"
+	it.Run.Step, it.Run.KeptReported = "goalsync", false
 	f.shift(it, LaneMerging, "rig-roll", "Every piece is in.")
 	f.derive(it)
 }
@@ -1000,7 +1001,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 	r, to := it.Run, it.Lane
 	by := f.named(whoWords(who))
 	defer f.derive(it)
-	it.Ended = ""
+	it.Ended, r.KeptReported = "", false
 	if from == LaneStopped && !parked(to) {
 		f.st.Config.StoppedOn = ""
 	}

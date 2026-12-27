@@ -47,6 +47,9 @@ type Run struct {
 	// Unchecked: the run came on from a "ready" review whose check never
 	// ran, so it runs before the merge.
 	Unchecked bool `json:"unchecked,omitempty"`
+	// KeptReported: the Lead's report of a marked task was asked with the
+	// mark on (nomerge.go).
+	KeptReported bool `json:"keptReported,omitempty"`
 	// Log is one line per stage worked, for Results; Route is the Lead's
 	// size call (small or normal), empty when it was not asked.
 	Log   []StageRun `json:"log,omitempty"`
@@ -358,7 +361,7 @@ func (f *Factory) drive(id string) {
 			merged = it.Result.Merged
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
-			if f.opt.OnDone != nil && it.Summary != notMerged && it.Ended != EndHandedBack && !(handedIn(it) && it.Ended == EndListed) && !f.isClosed() {
+			if f.opt.OnDone != nil && it.Summary != notMerged && it.Ended != EndHandedBack && it.Ended != EndKept && !(handedIn(it) && it.Ended == EndListed) && !f.isClosed() {
 				done = &Done{ID: it.ID, Title: it.Title, Report: f.reportOf(it, it.MergeCommit != ""), Branch: it.Branch, MergeCommit: it.MergeCommit}
 				done.Nothing = it.Run.Nothing
 				if it.Origin != nil {
@@ -1249,7 +1252,11 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Route = route
 		if route == "small" {
 			f.advance(it, "work", st.Name)
-			it.tell(fmt.Sprintf("Started %s. The Lead judged it small, so it goes straight to %s (%s), then rig-roll's check and the merge card.%s", it.ID, f.memberName(st.Worker), st.Name, branchLine(it, f)))
+			then := "rig-roll's check and the merge card"
+			if keeps(it) {
+				then = "the report, and is not merged"
+			}
+			it.tell(fmt.Sprintf("Started %s. The Lead judged it small, so it goes straight to %s (%s), then %s.%s", it.ID, f.memberName(st.Worker), st.Name, then, branchLine(it, f)))
 		} else {
 			f.advance(it, "restart", r.Stage) // the normal start, without asking again
 			r.Visits = map[string]int{}
@@ -1370,8 +1377,9 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
+		kept := keeps(it) // no merge, so no check at the end (nomerge.go)
 		judge := f.judged(it)
-		if judge && f.git {
+		if judge && f.git && !kept {
 			// The criteria are judged with rig-roll's check and the diff; a
 			// check of the same commit is not run again.
 			// Unless the check waits for the merge (T-376).
@@ -1396,7 +1404,10 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, err
 			}
 		}
-		text, sum := f.ownReport(it)
+		var text, sum string
+		if !kept {
+			text, sum = f.ownReport(it)
+		}
 		if judge && text != "" {
 			if marks, all := f.reviewMet(it); all {
 				r.Criteria, r.Judged = marks, len(r.Changes)
@@ -1445,6 +1456,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
 		it.Report, it.Summary = reply, firstLine(reply)
+		r.KeptReported = kept
 		if !judge || !f.accept(it, reply) {
 			f.advance(it, "merge", r.Stage)
 		}
@@ -1472,6 +1484,9 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
+		}
+		if keeps(it) {
+			return f.keepBranch(it)
 		}
 		// One merge at a time: a task that finished second waits for the
 		// first one's card to be answered and its merge to end.
@@ -1641,7 +1656,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if f.judgeAgain(it) {
+		if f.judgeAgain(it) || keeps(it) {
 			return true, nil // changed during the check: no card on old marks
 		}
 		if n == 0 {
