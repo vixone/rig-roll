@@ -339,7 +339,7 @@ func TestPiecesGoToWorkersUpToTheCardsNumberWithNoLeadTurn(t *testing.T) {
 	mergeGoal(t, f, "T-1", func() bool { never(); it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
 
 	for _, p := range pieceTasks(t, f, "T-1") {
-		if p.Ended != EndOnGoal {
+		if p.Ended != endOnGoal {
 			t.Errorf("%s ended %q", p.ID, p.Ended)
 		}
 	}
@@ -369,7 +369,7 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	var first string
 	waitFor(t, "one on the goal", func() bool {
 		for _, p := range pieceTasks(t, f, "T-1") {
-			if p.Ended == EndOnGoal {
+			if p.Ended == endOnGoal {
 				first = p.ID
 				return true
 			}
@@ -432,7 +432,7 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	mergeGoal(t, f, "T-1", func() bool { return item(t, f, "T-1").State == "done" })
 	b, _ := os.ReadFile(log)
 	for _, p := range pieceTasks(t, f, "T-1") {
-		if p.Ended != EndOnGoal {
+		if p.Ended != endOnGoal {
 			t.Errorf("%s ended %q", p.ID, p.Ended)
 		}
 		if p.ID == first && strings.Contains(string(b), "# "+first+":") {

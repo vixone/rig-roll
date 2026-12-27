@@ -145,7 +145,7 @@ func (f *Factory) JunkList(copyName string, raw []byte) (string, error) {
 	out, err := f.junk(by, in)
 	if by.again {
 		// Asked before the answer goes back, so it comes after this step.
-		if err := m.Fresh("a finding is checked in another session than the one that wrote it"); err != nil {
+		if err := m.fresh("a finding is checked in another session than the one that wrote it"); err != nil {
 			log.Printf("clean-up: %v", err)
 		}
 	}
@@ -864,7 +864,7 @@ func (f *Factory) junkPiece(it, goal *Item) bool {
 		return false
 	}
 	it.Summary = "Listed, for its goal " + goal.ID + "."
-	f.finish(it, EndOnGoal)
+	f.finish(it, endOnGoal)
 	f.junkDrop(it)
 	f.saveItem(it)
 	return true

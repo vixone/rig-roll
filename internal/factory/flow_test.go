@@ -65,7 +65,7 @@ func laneRow(t *testing.T, p FlowPage, lane string) FlowLane {
 
 func TestFlowGivesTheLaneTableTilesAndSendBacks(t *testing.T) {
 	moves, tasks := flowDay()
-	p := flowOf(testLanes, FlowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
+	p := flowOf(testLanes, flowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
 
 	if len(p.Lanes) != 8 {
 		t.Fatalf("lanes: %d rows, want 8 (no Done or Stopped): %+v", len(p.Lanes), p.Lanes)
@@ -80,7 +80,7 @@ func TestFlowGivesTheLaneTableTilesAndSendBacks(t *testing.T) {
 	}
 	for lane, w := range want {
 		got := laneRow(t, p, lane)
-		w.LaneID, w.Name = lane, LaneName(lane)
+		w.LaneID, w.Name = lane, laneName(lane)
 		if got != w {
 			t.Errorf("%s: %+v, want %+v", lane, got, w)
 		}
@@ -119,7 +119,7 @@ func TestFlowNamesTheTaskSentBackMost(t *testing.T) {
 		mv("2026-12-20T05:20:00Z", "T-2", LaneBuilding, LaneMerging),
 		mv("2026-12-20T05:30:00Z", "T-2", LaneMerging, LaneBuilding))
 	moves[len(moves)-1].Why = "Fixing a clash with hub in a.go."
-	p := flowOf(testLanes, FlowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
+	p := flowOf(testLanes, flowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
 	if b := p.SentBack[0]; b.Count != 3 || b.Worst != "T-2" || b.Times != 2 {
 		t.Errorf("verdict sent back: %+v", b)
 	}
@@ -142,8 +142,8 @@ func TestFlowPeriodsKeepOnlyTheTimeInside(t *testing.T) {
 		flowTask{id: "T-0", lane: LaneDone, ended: "2026-12-01T02:00:00Z", seconds: 7200, cost: 5, merged: true},
 		flowTask{id: "T-4", lane: LaneOwner, laneAt: "2026-12-10T06:00:00Z"})
 
-	all := flowOf(testLanes, FlowAll, at, moves, tasks)
-	week := flowOf(testLanes, FlowWeek, at, moves, tasks)
+	all := flowOf(testLanes, flowAll, at, moves, tasks)
+	week := flowOf(testLanes, flowWeek, at, moves, tasks)
 	if all.Merged != 2 || week.Merged != 1 || all.MergedEver != 2 || week.MergedEver != 2 {
 		t.Errorf("merged: all %d, 7d %d (ever %d %d)", all.Merged, week.Merged, all.MergedEver, week.MergedEver)
 	}
@@ -171,25 +171,25 @@ func TestFlowPeriodsKeepOnlyTheTimeInside(t *testing.T) {
 	}
 
 	// Today starts at midnight here.
-	since := flowSince(FlowToday, at)
+	since := flowSince(flowToday, at)
 	if at.Sub(since) < time.Hour {
 		at = at.Add(2 * time.Hour)
-		since = flowSince(FlowToday, at)
+		since = flowSince(flowToday, at)
 	}
 	stamp := func(d time.Duration) string { return since.Add(d).UTC().Format(time.RFC3339) }
 	today := []MoveLine{mv(stamp(-time.Hour), "T-5", "old", LaneMerging), mv(stamp(time.Minute), "T-5", LaneMerging, LaneDone)}
 	tt := []flowTask{{id: "T-5", lane: LaneDone, ended: stamp(time.Minute), seconds: 3660, merged: true}}
-	p := flowOf(testLanes, FlowToday, at, today, tt)
+	p := flowOf(testLanes, flowToday, at, today, tt)
 	if r := laneRow(t, p, LaneMerging); r.Total != 60 || r.Stays != 1 || r.Median != 3660 || p.Merged != 1 {
 		t.Errorf("today: %+v merged %d", r, p.Merged)
 	}
-	if p := flowOf(testLanes, FlowToday, at, today, nil); p.Merged != 0 {
+	if p := flowOf(testLanes, flowToday, at, today, nil); p.Merged != 0 {
 		t.Errorf("no task files: merged %d", p.Merged)
 	}
 }
 
 func TestFlowOfNothingIsEmptyNotBroken(t *testing.T) {
-	p := flowOf(testLanes, FlowAll, time.Now(), nil, nil)
+	p := flowOf(testLanes, flowAll, time.Now(), nil, nil)
 	if len(p.Lanes) != 8 || p.Amber != "" || len(p.SentBack) != 2 || p.Longest == nil || p.Seats == nil || p.WorkShare != 0 || p.PerMerged != 0 {
 		t.Fatalf("empty flow: %+v", p)
 	}
@@ -199,8 +199,8 @@ func TestFlowOfNothingIsEmptyNotBroken(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"", "week", "TODAY"} {
-		if FlowPeriod(bad) != FlowAll {
-			t.Errorf("period %q gives %q", bad, FlowPeriod(bad))
+		if flowPeriod(bad) != flowAll {
+			t.Errorf("period %q gives %q", bad, flowPeriod(bad))
 		}
 	}
 }
@@ -235,7 +235,7 @@ func TestFlowReadsTheMovesLogAndTheSeats(t *testing.T) {
 	f.mu.Unlock()
 
 	p := f.Flow("nonsense")
-	if p.Period != FlowAll || p.Amber != LaneBuilding {
+	if p.Period != flowAll || p.Amber != LaneBuilding {
 		t.Fatalf("period %q amber %q", p.Period, p.Amber)
 	}
 	if r := laneRow(t, p, LaneBuilding); r.Now != 1 || r.Oldest != "T-7" || r.Total < 7200 || r.Stays != 0 {

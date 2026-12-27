@@ -241,10 +241,10 @@ func window(period, day string, at time.Time) (since, end time.Time, name string
 // Analytics gives the team view for a period (today, 7d or all), or for one
 // day written 2026-12-23.
 func (f *Factory) Analytics(period, day string) AnalyticsPage {
-	period = FlowPeriod(period)
+	period = flowPeriod(period)
 	at := flowNow()
 	since, end, day := window(period, day, at)
-	p := AnalyticsPage{Period: period, Day: day, Hourly: day != "" || period == FlowToday, Bars: []UsageBar{}, Tasks: []UsageTask{}, Tools: []UsageTool{}}
+	p := AnalyticsPage{Period: period, Day: day, Hourly: day != "" || period == flowToday, Bars: []UsageBar{}, Tasks: []UsageTask{}, Tools: []UsageTool{}}
 	all, read, total := f.sessions(usageWait)
 	p.Read, p.Total = read, total
 	whose, alive := f.owners(), f.alive()

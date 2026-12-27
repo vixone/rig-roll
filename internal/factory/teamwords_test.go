@@ -149,7 +149,7 @@ func TestAGoalAtItsLimitStillTakesATeamsMessage(t *testing.T) {
 	f.mu.Lock()
 	f.items["T-8"] = &Item{ID: "T-8", Title: "A goal", Lane: LaneBacklog, Goal: &Goal{}, RestUntil: time.Now().Add(time.Hour).UTC().Format(time.RFC3339)}
 	f.items["T-9"] = &Item{ID: "T-9", Title: "A piece", Lane: LaneBacklog, PartOf: "T-8"}
-	cut := f.heldTurn(&LeadTurn{Task: "T-9", Kind: "team", Limited: true})
+	cut := f.heldTurn(&leadTurn{Task: "T-9", Kind: "team", Limited: true})
 	f.mu.Unlock()
 	if !cut {
 		t.Fatal("a message the account's limit cut off is sent again during the rest")
@@ -170,7 +170,7 @@ func TestALateTeamMessageLeavesTheHandoverNote(t *testing.T) {
 		pitest.Rule{Match: "you are in a fresh session now", Reply: "Still ready."},
 		pitest.Rule{Match: midStageMark, Reply: "NOTE: use tabs."},
 		pitest.Rule{Match: "Say when you are ready", Reply: "Ready.", SettleUntil: settle.File},
-		pitest.Rule{Match: "Use tabs.", Reply: "Noted.", Context: DefaultHandoverAt + 1, Until: more.File})
+		pitest.Rule{Match: "Use tabs.", Reply: "Noted.", Context: defaultHandoverAt + 1, Until: more.File})
 	dir := project(t, buildOnly, "builder:implement")
 	f := open(t, dir)
 	f.mu.Lock()

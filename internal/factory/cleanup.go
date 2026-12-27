@@ -187,7 +187,7 @@ func salvageRetro(block string, cause error) (retroAnswer, bool) {
 
 // planClean works out the clean-up an answer asks for; nil when it asks for
 // none. Call with f.notesMu and f.mu held.
-func (f *Factory) planClean(n int, t *LeadTurn, ans retroAnswer) *noteClean {
+func (f *Factory) planClean(n int, t *leadTurn, ans retroAnswer) *noteClean {
 	if ans.notesErr == nil && (len(ans.Notes) == 0 || string(ans.Notes) == "null") {
 		return nil
 	}
@@ -443,10 +443,10 @@ func (f *Factory) cleanLog(c *noteClean, figures string) {
 	}
 	why := c.Why
 	if tail != "" {
-		tail = ClipRunes(tail, LogWhyMax/2)
-		why = ClipRunes(why, LogWhyMax-utf8.RuneCountInString(tail)-1) + "\n" + tail
+		tail = ClipRunes(tail, logWhyMax/2)
+		why = ClipRunes(why, logWhyMax-utf8.RuneCountInString(tail)-1) + "\n" + tail
 	}
-	if p, err := f.LogSearch(LogQuery{Kind: "retro"}); err == nil {
+	if p, err := f.logSearch(LogQuery{Kind: "retro"}); err == nil {
 		for _, e := range p.Entries {
 			if e.Why == why && strings.HasPrefix(e.Title, fmt.Sprintf("Retro %d: ", c.N)) {
 				return

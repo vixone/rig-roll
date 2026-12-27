@@ -506,7 +506,7 @@ func TestAMemberStartedFreshWhileItWaitsGetsTheBrief(t *testing.T) {
 	f, log, _ := askRig(t)
 	d := buildAsks(t, f, log)
 	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
-	if err := f.Member(item(t, f, "T-1").Run.Members["builder"]).Fresh("you asked for it"); err != nil {
+	if err := f.Member(item(t, f, "T-1").Run.Members["builder"]).fresh("you asked for it"); err != nil {
 		t.Fatal(err)
 	}
 	f.CardAnswer("lead", d, "yes", "")

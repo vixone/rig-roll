@@ -49,9 +49,7 @@ func TestAMembersAnswerGivesAllThreeAnthropicLimits(t *testing.T) {
 	f, s := planTeam(t)
 	h5, d7 := time.Unix(1797892800, 0).UTC().Format(time.RFC3339), time.Unix(1798286400, 0).UTC().Format(time.RFC3339)
 	want := fmt.Sprintf("5-hour=26@%s Weekly=56@%s Fable=58@%s", h5, d7, d7)
-	if _, err := f.LimitSeen("analyst", limitSample(t, "fable-200.json")); err != nil {
-		t.Fatal(err)
-	}
+	f.LimitSeen(limitSample(t, "fable-200.json"))
 	if got := planFigures(s, plan.Anthropic); got != want {
 		t.Fatalf("after Fable: %s", got)
 	}
@@ -59,7 +57,7 @@ func TestAMembersAnswerGivesAllThreeAnthropicLimits(t *testing.T) {
 	h := limitSample(t, "opus-200.json")
 	h.Headers["anthropic-ratelimit-unified-usage-scopes"] = `{"others":{"264d05e766ec":{"utilization":0.61,"resets_at":1798286400},"ffff":{"utilization":0.9,"resets_at":1798286400}}}`
 	h.Headers["anthropic-ratelimit-unified-5h-status"] = "rejected"
-	f.LimitSeen("analyst", h)
+	f.LimitSeen(h)
 	want = fmt.Sprintf("5-hour=100@%s Weekly=56@%s Fable=61@%s", h5, d7, d7)
 	if got := planFigures(s, plan.Anthropic); got != want {
 		t.Fatalf("after Opus: %s", got)
@@ -70,7 +68,7 @@ func TestWithoutTheScopesHeaderTheModelsWindowIsItsLimit(t *testing.T) {
 	f, s := planTeam(t)
 	h := limitSample(t, "fable-200.json")
 	delete(h.Headers, "anthropic-ratelimit-unified-usage-scopes")
-	f.LimitSeen("analyst", h)
+	f.LimitSeen(h)
 	if got := planFigures(s, plan.Anthropic); !strings.Contains(got, "Fable=58@") {
 		t.Fatal(got)
 	}
@@ -86,7 +84,7 @@ func TestAMembersAnswerGivesChatGPTsLimits(t *testing.T) {
 		"x-codex-bengal-primary-used-percent": "3", "x-codex-bengal-primary-window-minutes": "10080", "x-codex-bengal-limit-name": "Spark",
 		"x-codex-gone-primary-used-percent": "0", "x-codex-gone-primary-window-minutes": "0",
 	}}
-	f.LimitSeen("analyst", in)
+	f.LimitSeen(in)
 	writeAuth(t, s, `{"openai-codex":{"type":"oauth","access":"t","expires":99999999999999}}`)
 	got := planFigures(s, plan.Codex)
 	for _, w := range []string{"5-hour=12@", "Weekly=44.5@", "Weekly · Spark=3@"} {

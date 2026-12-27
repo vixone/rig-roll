@@ -244,7 +244,7 @@ func TestAMessageReachesTheTasksSessionBeforeItsStageMovesThere(t *testing.T) {
 	f := open(t, dir)
 	f.mu.Lock()
 	b1 := f.copyNamed("builder-1")
-	f.putOnSession(b1, f.ConversationSession("builder", "T-1"), "")
+	f.putOnSession(b1, f.conversationSession("builder", "T-1"), "")
 	f.busy["builder-1"] = "T-3"
 	f.mu.Unlock()
 	if _, err := f.deliver("builder", "T-3", "Gamma waits for you.", "", nil); err != nil {

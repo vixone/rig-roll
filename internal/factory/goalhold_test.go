@@ -69,7 +69,7 @@ func TestTheHeldLineCountsWhatReallyWaits(t *testing.T) {
 	// p1 holds two, p4 holds three through a chain; p8 is done and p9
 	// dropped, so neither counts.
 	f, goal, pieces := heldGoal(t, 4, nil, []int{1}, []int{1}, nil, []int{4}, []int{5}, []int{6}, []int{4}, []int{4})
-	pieces[7].State, pieces[7].Ended = "done", EndOnGoal
+	pieces[7].State, pieces[7].Ended = "done", endOnGoal
 	goal.Goal.Pieces[8].Dropped = true
 	want := "{At:0 Of:4 Waiting:3 ID:T-5 Title:Task T-5 Stands:waiting}"
 	if got, _ := holdLine(f, goal); got != want {
@@ -104,7 +104,7 @@ func TestTheHeldLineGoesAway(t *testing.T) {
 
 	// Only the piece that is worked on and a finished one are left.
 	for _, x := range pieces[1:] {
-		x.State, x.Ended = "done", EndOnGoal
+		x.State, x.Ended = "done", endOnGoal
 	}
 	line(false, "nothing waits")
 	for _, x := range pieces[1:] {

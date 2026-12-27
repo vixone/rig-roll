@@ -25,8 +25,8 @@ type Criterion struct {
 	Why  string `json:"why,omitempty"`
 }
 
-// MaxCriteria is the most criteria the Lead may set for a task.
-const MaxCriteria = 5
+// maxCriteria is the most criteria the Lead may set for a task.
+const maxCriteria = 5
 
 // briefMark starts the brief turn's prompt; the size prompt never has it.
 const briefMark = "Write the brief for this task."
@@ -34,7 +34,7 @@ const briefMark = "Write the brief for this task."
 // leadLike says whether the team has a Lead that works Lead turns. The
 // caller holds f.mu.
 func (f *Factory) leadLike() bool {
-	return f.def.Foreman != "" && f.member(f.def.Foreman) != nil
+	return f.member(f.def.Foreman) != nil
 }
 
 // briefAsked says whether a new task gets a brief turn of its own: a team
@@ -46,7 +46,7 @@ func (f *Factory) briefAsked() bool {
 // criteriaAsk is the part of the size and brief prompts that asks for the
 // criteria. The caller holds f.mu.
 func (f *Factory) criteriaAsk() string {
-	s := fmt.Sprintf("You own \"done\" for this task. Write 1 to %d numbered acceptance criteria, each one a thing someone can check in the result. Fewer is better for small work.", MaxCriteria)
+	s := fmt.Sprintf("You own \"done\" for this task. Write 1 to %d numbered acceptance criteria, each one a thing someone can check in the result. Fewer is better for small work.", maxCriteria)
 	if f.st.Config.Auto {
 		s += " Auto mode is on, so the owner is not asked: before the criteria, state in a line or two the assumptions you made about what the owner wants."
 	}
@@ -73,13 +73,6 @@ TITLE: <title>`,
 		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), f.criteriaAsk(), nothingAsk(it), titleAsk(it.Title))
 }
 
-// askLeadBrief asks the Lead for a task's criteria when no size turn is
-// asked.
-func (f *Factory) askLeadBrief(task, prompt string, images []Image) (string, error) {
-	text, _, err := f.leadTurn(task, "brief", prompt, images, false)
-	return text, err
-}
-
 var (
 	criteriaHead = regexp.MustCompile(`(?im)^[\s*#_]*CRITERIA[*_]*:`)
 	criterionRow = regexp.MustCompile(`^\s*(?:\d+[.)]|[-*])\s+(.+)$`)
@@ -88,7 +81,7 @@ var (
 
 // parseCriteria reads the last CRITERIA: block of a Lead's reply: numbered
 // lines up to a SIZE: line, a blank line or anything else, at most
-// MaxCriteria. A reply without the block has none. before is the text
+// maxCriteria. A reply without the block has none. before is the text
 // ahead of the block.
 func parseCriteria(text string) (criteria []string, before string) {
 	all := criteriaHead.FindAllStringIndex(text, -1)
@@ -120,7 +113,7 @@ func parseCriteria(text string) (criteria []string, before string) {
 			continue
 		}
 		criteria = append(criteria, c)
-		if len(criteria) == MaxCriteria {
+		if len(criteria) == maxCriteria {
 			break
 		}
 	}
@@ -205,7 +198,7 @@ func (f *Factory) briefLine(it *Item) string {
 // It is not part of worker.md, so editing the prompt cannot remove it.
 var leadBlock = `## Your role as Lead
 
-You own "done" for every task of this team. When a task starts, rig-roll asks you for its acceptance criteria: 1 to ` + strconv.Itoa(MaxCriteria) + ` numbered things someone can check in the result. They are kept in the task's brief.md, which every member works to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it. The one exception: when the turn offers NOTHING TO DO and that is your answer, end with that line instead, with no CRITERIA: block.
+You own "done" for every task of this team. When a task starts, rig-roll asks you for its acceptance criteria: 1 to ` + strconv.Itoa(maxCriteria) + ` numbered things someone can check in the result. They are kept in the task's brief.md, which every member works to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it. The one exception: when the turn offers NOTHING TO DO and that is your answer, end with that line instead, with no CRITERIA: block.
 
 At the end of a task each criterion is judged. When the Reviewer did not find every one met, or no one reviewed the task, rig-roll asks you: judge each from the hand-overs, the check and the diff, and end with one line per criterion and a VERDICT line exactly as asked. Accept the task, or send it back to a stage and name the criterion it missed.
 

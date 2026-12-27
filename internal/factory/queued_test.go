@@ -90,7 +90,7 @@ func TestACopyWithAQueuedMessageOnItsWayIsNotTaken(t *testing.T) {
 				t.Errorf("T-4's message did not wait: %q %v", wait, err)
 			}
 			// The owner's words to the copy about another task leave it where it is.
-			b1.useSession(f.ConversationSession("builder", "T-4"), "", "Back in the session for T-4.")
+			b1.useSession(f.conversationSession("builder", "T-4"), "", "Back in the session for T-4.")
 			// The copy is not stopped.
 			if err := f.StopCopy("builder-1"); err == nil {
 				t.Error("builder-1 was stopped")

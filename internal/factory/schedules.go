@@ -257,11 +257,7 @@ func (f *Factory) apply(s Schedule, in ScheduleChange) (*Schedule, error) {
 	}
 	if on || s.Kind != old.Kind || s.At != old.At || s.Every != old.Every || s.Pause != old.Pause || s.Cron != old.Cron || s.Zone != old.Zone {
 		s.Skipped = ""
-		if now := scheduleNow(); s.Kind == AllTheTime {
-			s.Next = utcText(now)
-		} else {
-			s.Next = s.nextAfter(time.Time{}, now)
-		}
+		s.Next = s.nextAfter(time.Time{}, scheduleNow())
 	}
 	return &s, nil
 }

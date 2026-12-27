@@ -211,7 +211,7 @@ func (s *laneSim) do(op string) {
 			}
 			if st != nil && st.Worker == f.def.Foreman && !has {
 				// A stage the Lead works itself is one of its turns.
-				l := &LeadTurn{ID: f.nextID("L"), Task: id, Kind: "stage", Prompt: "x", At: now()}
+				l := &leadTurn{ID: f.nextID("L"), Task: id, Kind: "stage", Prompt: "x", At: now()}
 				f.st.LeadQueue = append(f.st.LeadQueue, l)
 				f.leadWait[l.ID] = make(chan leadResult, 1)
 				s.turns = append(s.turns, simTurn{l.ID, id, it.Gen})
@@ -254,7 +254,7 @@ func (s *laneSim) do(op string) {
 			has = has || l.Task == id
 		}
 		if it.Lane == LaneLead && kind != "" && !has && runCard(it) == nil {
-			l := &LeadTurn{ID: f.nextID("L"), Task: id, Kind: kind, Prompt: "x", At: now()}
+			l := &leadTurn{ID: f.nextID("L"), Task: id, Kind: kind, Prompt: "x", At: now()}
 			f.st.LeadQueue = append(f.st.LeadQueue, l)
 			f.leadWait[l.ID] = make(chan leadResult, 1)
 			s.turns = append(s.turns, simTurn{l.ID, id, it.Gen})

@@ -13,9 +13,9 @@ import (
 // check: no gates, review, report or merge card of its own (goalend.go ends
 // the goal).
 
-// EndOnGoal is how a piece ends that is on its goal's branch. It meets the
+// endOnGoal is how a piece ends that is on its goal's branch. It meets the
 // needs within its goal at once, and those outside it once the goal is merged.
-const EndOnGoal = "on-goal"
+const endOnGoal = "on-goal"
 
 // goalOf is the goal whose branch a piece is built on, or nil. Call with
 // f.mu held.
@@ -143,7 +143,7 @@ func (f *Factory) landPiece(it, goal *Item, there bool) (bool, error) {
 func (f *Factory) pieceOn(it, goal *Item) {
 	it.tell(fmt.Sprintf("Put %s onto %s, the branch of %s.", it.Branch, goal.Branch, goal.ID))
 	it.Summary = "On the branch of its goal " + goal.ID + "."
-	f.finish(it, EndOnGoal)
+	f.finish(it, endOnGoal)
 	f.dropWork(it)
 	f.saveItem(it)
 }

@@ -44,7 +44,7 @@ func TestTasksWaitForTheLead(t *testing.T) {
 	f.st.Pins = nil
 	saved := f.st.LeadQueue
 	defer func() { f.st.LeadQueue = saved }()
-	f.st.LeadQueue = []*LeadTurn{
+	f.st.LeadQueue = []*leadTurn{
 		{ID: "L-1", Task: "T-9", Kind: "card", Running: true},
 		{ID: "L-2", Task: "T-1", Kind: "card"},
 		{ID: "L-3", Task: "T-2", Kind: "member"},

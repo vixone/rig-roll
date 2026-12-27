@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	"rigroll/internal/ofs"
 )
 
 // Remove this seat: the owner's button on a seat's card in Settings, Team
@@ -15,33 +13,20 @@ import (
 // other seat's highest as it is. A seat the team needs stays: the Lead, a
 // seat a stage of the blueprint names, a seat with a copy at work.
 
-// stageNaming is the first stage of the blueprint, nested ones included, that
-// names a worker, or "". Call with f.mu held.
+// stageNaming is the first stage of the blueprint that names a worker, or "".
+// Call with f.mu held.
 func (f *Factory) stageNaming(worker string) string {
-	if f.def.Blueprint == nil {
-		return ""
-	}
-	var walk func(s *ofs.Scope) string
-	walk = func(s *ofs.Scope) string {
-		if s == nil {
-			return ""
+	for _, st := range f.def.Blueprint.Root.Stages {
+		if st.Worker == worker {
+			return st.Name
 		}
-		for _, st := range s.Stages {
-			if st.Worker == worker {
-				return st.Name
-			}
-			if n := walk(st.Nested); n != "" {
-				return n
-			}
-		}
-		return ""
 	}
-	return walk(f.def.Blueprint.Root)
+	return ""
 }
 
 // removable says whether a seat may be removed now, and why not. Call with
 // f.mu held.
-func (f *Factory) removable(r *Role) error {
+func (f *Factory) removable(r *role) error {
 	label := f.memberName(r.Name)
 	if r.Name == f.def.Foreman {
 		return fmt.Errorf("%s leads the team and cannot be removed.", label)
@@ -78,9 +63,6 @@ func (f *Factory) removable(r *Role) error {
 // retired folder with its files. PutBackSeat brings it back.
 func (f *Factory) RemoveSeat(by, role, why string) (string, error) {
 	why = strings.TrimSpace(why)
-	if by != "lead" && by != "parent" {
-		by = "owner"
-	}
 	if by != "owner" && why == "" {
 		return "", errors.New("Say why, in a few plain words (why); the owner reads it.")
 	}

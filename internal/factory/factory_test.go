@@ -345,8 +345,8 @@ func TestVisitLimitAsksTheOwner(t *testing.T) {
 			n++
 		}
 	}
-	if n != VisitLimit {
-		t.Fatalf("%d visits before the card, want %d", n, VisitLimit)
+	if n != visitLimit {
+		t.Fatalf("%d visits before the card, want %d", n, visitLimit)
 	}
 	f.Answer(d.ID, "no", "")
 	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
@@ -487,7 +487,7 @@ func TestPromptSectionsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "worker.md")
 	os.WriteFile(p, []byte("---\nworkerRole: spec   # keep me\nmodel: x\n---\nold body\n"), 0o644)
-	if err := WritePrompt(p, body); err != nil {
+	if err := writePrompt(p, body); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)

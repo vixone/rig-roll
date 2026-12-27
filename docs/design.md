@@ -2957,7 +2957,7 @@ Each point names its decision.
 - The extra `shell` (`x-rig-roll.extras`) adds Pi's `bash` for looking
   things up, fetching and running checks, started from the scratch folder
   `.rig-roll/lead-scratch` (made at start). Every Lead file has it, rig-roll's
-  own and the templates', except the Research team's; its one rule sentence (`ShellRule`, limits.go)
+  own and the templates', except the Research team's; its one rule sentence (`shellRule`, limits.go)
   keeps changes to the project's files in a task.
 - Every prompt states the worktree boundary: work only inside the worktree,
   read the project elsewhere if needed, and change nothing outside it.

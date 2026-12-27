@@ -155,7 +155,7 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		f.sayPaidPick(m, line, *model)
 	}
 	if len(p.Sections) > 0 {
-		if err := f.SetPromptSections(name, p.Sections); err != nil {
+		if err := f.setPromptSections(name, p.Sections); err != nil {
 			return err
 		}
 	}
@@ -180,7 +180,7 @@ func (f *Factory) LiveModel(name string) (string, error) {
 	}
 	p := m.running()
 	if p == nil {
-		return "", ErrEnded
+		return "", errEnded
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -520,7 +520,7 @@ func (f *Factory) FreshStart(name string) error {
 	if m == nil {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}
-	return m.Fresh("you asked for it")
+	return m.fresh("you asked for it")
 }
 
 // Compact has Pi summarise a member's older messages now.
@@ -529,7 +529,7 @@ func (f *Factory) Compact(name, instructions string) error {
 	if m == nil {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}
-	return m.Compact(instructions)
+	return m.compact(instructions)
 }
 
 // AddStage puts a new stage into the blueprint after another one: the new

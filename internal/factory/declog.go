@@ -21,7 +21,8 @@ import (
 // log_add, and a No to a retro proposal goes in as the owner's. There is no
 // page for it. Entries imported from the old mission store keep their source.
 
-// LogEntry is one entry of the decisions log.
+// LogEntry is one entry of the decisions log. Exported for the storing trial
+// (architecture/trials/store).
 type LogEntry struct {
 	ID       string `json:"id"`
 	Kind     string `json:"kind"` // decision | finding | retro (rig-roll's own, retro.go)
@@ -40,8 +41,6 @@ type LogEntry struct {
 // LogIn is what an add gives.
 type LogIn struct {
 	Kind, Title, Why, Task, Replaces string
-	// Set only by the import.
-	At, Source string
 	// retro lets rig-roll itself write an entry of kind retro.
 	retro bool
 }
@@ -53,12 +52,12 @@ type LogQuery struct {
 	Task  string
 	ID    string // one entry
 	Limit int    // 0: all
-	Now   bool   // leave out the entries a later one replaced; ID still finds one
+	now   bool   // leave out the entries a later one replaced; ID still finds one
 }
 
-// LogPage is a search's answer: the newest Limit matches, how many match
+// logPage is a search's answer: the newest Limit matches, how many match
 // and how many entries the log has.
-type LogPage struct {
+type logPage struct {
 	Entries []LogEntry `json:"entries"`
 	Total   int        `json:"total"`
 	All     int        `json:"all"`
@@ -66,8 +65,8 @@ type LogPage struct {
 
 // The limits of an entry.
 const (
-	LogTitleMax = 160
-	LogWhyMax   = 4000
+	logTitleMax = 160
+	logWhyMax   = 4000
 )
 
 // LogLeadOnlyText is the refusal a member who is not the Lead gets.
@@ -143,12 +142,12 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 	if strings.ContainsAny(in.Title, "\r\n") {
 		return in, errors.New("The title is one line; put the rest in why.")
 	}
-	if n := utf8.RuneCountInString(in.Title); n > LogTitleMax {
-		return in, fmt.Errorf("The title is %d characters; keep it to %d and put the rest in why.", n, LogTitleMax)
+	if n := utf8.RuneCountInString(in.Title); n > logTitleMax {
+		return in, fmt.Errorf("The title is %d characters; keep it to %d and put the rest in why.", n, logTitleMax)
 	}
 	in.Why = strings.TrimSpace(strings.ReplaceAll(in.Why, "\r\n", "\n"))
-	if n := utf8.RuneCountInString(in.Why); n > LogWhyMax {
-		return in, fmt.Errorf("Why is %d characters; keep it to %d and name files for the rest.", n, LogWhyMax)
+	if n := utf8.RuneCountInString(in.Why); n > logWhyMax {
+		return in, fmt.Errorf("Why is %d characters; keep it to %d and name files for the rest.", n, logWhyMax)
 	}
 	in.Task = strings.ToUpper(strings.TrimSpace(in.Task))
 	if in.Task != "" && !logTaskRe.MatchString(in.Task) {
@@ -172,22 +171,16 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 	return in, nil
 }
 
-// LogAdd adds an entry for by (a member, "owner", "rig-roll" or "import") and gives it
+// logAdd adds an entry for by (a member, "owner" or "rig-roll") and gives it
 // back. Who may add is checked by the callers (LogAddTool, the page).
-func (f *Factory) LogAdd(by string, in LogIn) (LogEntry, error) {
+func (f *Factory) logAdd(by string, in LogIn) (LogEntry, error) {
 	f.logMu.Lock()
 	defer f.logMu.Unlock()
 	entries, data, err := f.readLog()
 	if err != nil {
 		return LogEntry{}, err
 	}
-	return f.logAppend(by, in, entries, data)
-}
-
-// logAppend writes one entry. Call with f.logMu held, entries and data
-// fresh from readLog.
-func (f *Factory) logAppend(by string, in LogIn, entries []LogEntry, data []byte) (LogEntry, error) {
-	in, err := logClean(in, entries)
+	in, err = logClean(in, entries)
 	if err != nil {
 		return LogEntry{}, err
 	}
@@ -195,11 +188,7 @@ func (f *Factory) logAppend(by string, in LogIn, entries []LogEntry, data []byte
 	for _, e := range entries {
 		n = max(n, logNum(e.ID))
 	}
-	at := in.At
-	if at == "" {
-		at = time.Now().UTC().Format(time.RFC3339)
-	}
-	e := LogEntry{ID: fmt.Sprintf("E-%d", n+1), Kind: in.Kind, At: at, Title: in.Title, Why: in.Why, Task: in.Task, By: by, Replaces: in.Replaces, Source: in.Source}
+	e := LogEntry{ID: fmt.Sprintf("E-%d", n+1), Kind: in.Kind, At: time.Now().UTC().Format(time.RFC3339), Title: in.Title, Why: in.Why, Task: in.Task, By: by, Replaces: in.Replaces}
 	line, err := json.Marshal(e)
 	if err != nil {
 		return LogEntry{}, err
@@ -225,20 +214,20 @@ func (f *Factory) logAppend(by string, in LogIn, entries []LogEntry, data []byte
 	return e, nil
 }
 
-// LogSearch searches the log: the newest matches first.
-func (f *Factory) LogSearch(q LogQuery) (LogPage, error) {
+// logSearch searches the log: the newest matches first.
+func (f *Factory) logSearch(q LogQuery) (logPage, error) {
 	f.logMu.Lock()
 	entries, _, err := f.readLog()
 	f.logMu.Unlock()
 	if err != nil {
-		return LogPage{}, err
+		return logPage{}, err
 	}
 	return logSearch(entries, q), nil
 }
 
-// logSearch is LogSearch on entries read already.
-func logSearch(entries []LogEntry, q LogQuery) LogPage {
-	p := LogPage{All: len(entries), Entries: []LogEntry{}}
+// logSearch is logSearch on entries read already.
+func logSearch(entries []LogEntry, q LogQuery) logPage {
+	p := logPage{All: len(entries), Entries: []LogEntry{}}
 	words := strings.Fields(strings.ToLower(q.Words))
 	kind := strings.ToLower(strings.TrimSpace(q.Kind))
 	task := strings.ToUpper(strings.TrimSpace(q.Task))
@@ -246,7 +235,7 @@ func logSearch(entries []LogEntry, q LogQuery) LogPage {
 	var hits []LogEntry
 	for _, e := range entries {
 		if (kind != "" && e.Kind != kind) || (task != "" && e.Task != task) || (id != "" && e.ID != id) ||
-			(q.Now && id == "" && e.ReplacedBy != "") {
+			(q.now && id == "" && e.ReplacedBy != "") {
 			continue
 		}
 		if hasAll(e.ID+"\n"+e.Title+"\n"+e.Why+"\n"+e.Task, words) {
@@ -275,7 +264,7 @@ func (f *Factory) LogAddTool(member string, in LogIn) (string, error) {
 	if f.RoleOf(member) != f.Lead() {
 		return "", errors.New(LogLeadOnlyText)
 	}
-	e, err := f.LogAdd(f.RoleOf(member), in)
+	e, err := f.logAdd(f.RoleOf(member), in)
 	if err != nil {
 		return "", err
 	}
@@ -296,8 +285,8 @@ func (f *Factory) LogSearchTool(q LogQuery) (string, error) {
 	case q.Limit > 100:
 		q.Limit = 100
 	}
-	q.Now = true
-	p, err := f.LogSearch(q)
+	q.now = true
+	p, err := f.logSearch(q)
 	if err != nil {
 		return "", err
 	}

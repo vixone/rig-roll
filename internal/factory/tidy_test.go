@@ -89,10 +89,7 @@ func want(t *testing.T, got []string, want ...string) {
 // tidyLog is every line of the tidy log.
 func tidyLog(t *testing.T, f *Factory) []TidyLine {
 	t.Helper()
-	files, err := monthFiles(filepath.Join(f.Dir(), "logs"), "tidy-", ".jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
+	files := monthFiles(filepath.Join(f.Dir(), "logs"), "tidy-")
 	var out []TidyLine
 	for _, p := range files {
 		b, _ := os.ReadFile(p)
@@ -748,7 +745,7 @@ func TestI13I14TheLeadsTurnsAndTheirPicturesGo(t *testing.T) {
 	id, _, _ := built(t, f, "Ended")
 	end(t, f, id, EndMerged)
 	f.mu.Lock()
-	f.st.LeadQueue = []*LeadTurn{
+	f.st.LeadQueue = []*leadTurn{
 		{ID: "L-1", Task: id, Kind: "route", Prompt: "Which way?", Images: true},
 		{ID: "L-2", Task: id, Kind: "owner", Prompt: "Mine", Owner: true, Images: true},
 	}
@@ -790,7 +787,7 @@ func TestI17PicturesNothingNamesGo(t *testing.T) {
 	}
 	inTurn := up("turn", 400)
 	f.mu.Lock()
-	f.st.LeadQueue = []*LeadTurn{{ID: "L-1", Kind: "owner", Owner: true, Prompt: "uploads/20261020-101010-turn.png"}}
+	f.st.LeadQueue = []*leadTurn{{ID: "L-1", Kind: "owner", Owner: true, Prompt: "uploads/20261020-101010-turn.png"}}
 	f.saveState()
 	f.mu.Unlock()
 	// The raw output is no reason to keep one: it goes itself.
@@ -1055,7 +1052,7 @@ func TestOwnsNamesEverythingOfATask(t *testing.T) {
 	f.items["S-9"] = &Item{ID: "S-9", Kind: "work", Parent: id, Summary: "20261020-101010-a.png"}
 	f.st.Sessions["test-builder-"+id] = &SessionState{ID: "x"}
 	f.st.Members["builder"].SessionCost = map[string]float64{"test-builder-" + id + ".2": 1}
-	f.st.LeadQueue = []*LeadTurn{{ID: "L-5", Task: id, Kind: "note"}}
+	f.st.LeadQueue = []*leadTurn{{ID: "L-5", Task: id, Kind: "note"}}
 	f.busy["builder-1"] = id
 	f.mu.Unlock()
 	all, _, err := f.owns("")

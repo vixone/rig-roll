@@ -30,7 +30,7 @@ func oldLane(role string) string {
 // heir is the first of the lanes whose stage an old lane held.
 func heir(lanes []teamLane, old string) (teamLane, bool) {
 	for _, l := range lanes {
-		if l.Kind == KindWork && oldLane(l.Role) == old {
+		if l.Kind == kindWork && oldLane(l.Role) == old {
 			return l, true
 		}
 	}

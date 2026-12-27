@@ -266,7 +266,7 @@ Say no when the parts are small, under about 20 minutes of work each: every part
 Answer with the one line SPLIT: no, or else in exactly this form. Every criterion of the task is covered by at least one part, and each part has 1 to %d criteria of its own that someone can check in that part alone.
 
 SPLIT: yes
-%s`, it.ID, it.Title, strings.TrimSpace(it.Run.Handover), rows.String(), crit.String(), MaxCriteria, form.String())
+%s`, it.ID, it.Title, strings.TrimSpace(it.Run.Handover), rows.String(), crit.String(), maxCriteria, form.String())
 }
 
 var (
@@ -317,8 +317,8 @@ func readSplit(reply string, parts []Part, criteria int) (yes bool, why string) 
 		switch n := len(got[p.Key]); {
 		case n == 0:
 			return false, "part " + p.Key + " has no criteria"
-		case n > MaxCriteria:
-			return false, fmt.Sprintf("part %s has more than %d criteria", p.Key, MaxCriteria)
+		case n > maxCriteria:
+			return false, fmt.Sprintf("part %s has more than %d criteria", p.Key, maxCriteria)
 		}
 		parts[i].Criteria = got[p.Key]
 	}

@@ -46,7 +46,7 @@ func (f *Factory) outsideOwn(owned []string, onto, tip string) string {
 func (f *Factory) landUnchecked(it, goal *Item) (bool, error) {
 	it.Check = nil // an earlier round's result is not about this work
 	goOn, err := f.landPiece(it, goal, false)
-	if it.Ended == EndOnGoal { // a clash sends it back instead
+	if it.Ended == endOnGoal { // a clash sends it back instead
 		it.Summary = "On the branch of its goal " + goal.ID + ", not checked by itself: the goal's end checks everything."
 		it.tell("It was not checked by itself, since it changes nothing the check could test. The goal's end checks everything.")
 		f.saveItem(it)

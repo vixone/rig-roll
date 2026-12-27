@@ -14,9 +14,10 @@ import (
 // with --skill.
 
 // findExtra is rig-roll's copy of an extra's package, or the owner's: the
-// path Pi loads and its version, own true for the owner's. "" when neither.
-func (f *Factory) findExtra(id string) (path, version string, own bool) {
-	return findExtra(f.opt.Offered, id)
+// path Pi loads, or "" when neither has it.
+func (f *Factory) findExtra(id string) string {
+	path, _, _ := findExtra(f.opt.Offered, id)
+	return path
 }
 
 func findExtra(store *offered.Store, id string) (path, version string, own bool) {
@@ -31,7 +32,7 @@ const askForExtra = " The owner installs it with Install on a member's Tools and
 
 // findWebAccess is the folder of pi-web-access, which Pi loads with -e.
 func (f *Factory) findWebAccess() (string, error) {
-	if p, _, _ := f.findExtra("web"); p != "" {
+	if p := f.findExtra("web"); p != "" {
 		return p, nil
 	}
 	return "", errors.New("web search is not installed on this computer (pi-web-access)." + askForExtra + "web).")
@@ -39,7 +40,7 @@ func (f *Factory) findWebAccess() (string, error) {
 
 // findImpeccable is the folder of the impeccable skill.
 func (f *Factory) findImpeccable() (string, error) {
-	if p, _, _ := f.findExtra("design"); p != "" {
+	if p := f.findExtra("design"); p != "" {
 		return p, nil
 	}
 	return "", errors.New("impeccable is not installed on this computer (pi-impeccable)." + askForExtra + "design).")
@@ -80,7 +81,7 @@ func packagesOff(toolsOff []string) []string {
 func (f *Factory) extrasOn(role string) []string {
 	off := packagesOff(f.toolsOff(role))
 	var out []string
-	for _, e := range extOf(f.def.Workers[role]).Extras {
+	for _, e := range extOf(f.def.Workers[role]).extras {
 		if !contains(off, e) && !(e == "writing" && f.alone()) { // the skill is about briefing others
 			out = append(out, e)
 		}
@@ -142,7 +143,7 @@ func (f *Factory) OfferedChanged(id string, files bool) {
 	f.mu.Lock()
 	if files && f.opt.TeamTools {
 		for role, w := range f.def.Workers {
-			if contains(extOf(w).Extras, id) {
+			if contains(extOf(w).extras, id) {
 				f.restartIdle(role)
 			}
 		}
@@ -155,6 +156,6 @@ func (f *Factory) OfferedChanged(id string, files bool) {
 // HasExtraPackage says whether an extra's package is there, rig-roll's or the
 // owner's.
 func (f *Factory) HasExtraPackage(id string) bool {
-	p, _, _ := f.findExtra(id)
+	p := f.findExtra(id)
 	return p != ""
 }

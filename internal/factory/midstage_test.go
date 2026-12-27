@@ -18,7 +18,7 @@ func TestAStagePastTheLimitGoesOnInAFreshSession(t *testing.T) {
 	log := pitest.Use(t,
 		pitest.Rule{Match: "you are in a fresh session now", Reply: "Built all of it."},
 		pitest.Rule{Match: midStageMark, Reply: "NOTE: half of it is built."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: DefaultHandoverAt + 1, Until: build.File})
+		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: defaultHandoverAt + 1, Until: build.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the note asked for", func() bool {
@@ -65,8 +65,8 @@ func TestAStagePastTheLimitGoesOnInAFreshSession(t *testing.T) {
 func TestNoNoteIsAskedUnderTheLimit(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	log := pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Context: DefaultHandoverAt - 1, DelayMs: 200},
-		pitest.Rule{Match: "Make alpha", Reply: "On it.", Context: DefaultHandoverAt - 1, DelayMs: 200})
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Context: defaultHandoverAt - 1, DelayMs: 200},
+		pitest.Rule{Match: "Make alpha", Reply: "On it.", Context: defaultHandoverAt - 1, DelayMs: 200})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the hand-over", func() bool {

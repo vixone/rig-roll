@@ -16,8 +16,8 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// CheckTimeout is how long the factory's check command may run.
-var CheckTimeout = 15 * time.Minute
+// checkTimeout is how long the factory's check command may run.
+var checkTimeout = 15 * time.Minute
 
 // checkKeep is how much of the check's output is kept.
 const checkKeep = 64 << 10
@@ -50,9 +50,9 @@ type CheckResult struct {
 	Stands string `json:"stands,omitempty"`
 }
 
-// FirstEnv marks a test run as a check's. firstEnv in
+// firstEnv marks a test run as a check's. firstEnv in
 // internal/pirun/pitest/shards.go is the same name.
-const FirstEnv = "RIGROLL_TEST_FIRST"
+const firstEnv = "RIGROLL_TEST_FIRST"
 
 // convDir is the folder of a conversation's files: hand-overs, the diff and
 // the check's output.
@@ -208,7 +208,6 @@ func (f *Factory) writeDiff(conv, base, branch string) string {
 	if err != nil {
 		return ""
 	}
-	os.MkdirAll(f.convDir(conv), 0o755)
 	if store.WriteFile(p, []byte(d)) != nil {
 		return ""
 	}
@@ -433,13 +432,7 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 		return
 	}
 	it.Checking = false
-	if r == nil {
-		if f.isClosed() || it.CheckStopped {
-			it.CheckStopped = true // stopped by a restart
-		}
-	} else {
-		it.CheckStopped = false
-	}
+	it.CheckStopped = r == nil && (f.isClosed() || it.CheckStopped) // stopped by a restart
 	d := it.pending()
 	if d != nil && d.Kind == "merge" {
 		d.Check = r

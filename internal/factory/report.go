@@ -57,7 +57,7 @@ func ResearchNeedsWeb(def *ofs.Factory) bool {
 		return false
 	}
 	for _, w := range def.Workers {
-		if slices.Contains(extOf(w).Extras, "web") {
+		if slices.Contains(extOf(w).extras, "web") {
 			return true
 		}
 	}
@@ -67,7 +67,7 @@ func ResearchNeedsWeb(def *ofs.Factory) bool {
 // webReader says whether the member reads web pages for a research team, so
 // it writes nothing. The caller holds f.mu.
 func (f *Factory) webReader(m *Member) bool {
-	return f.def.Report && slices.Contains(extOf(f.def.Workers[m.Name]).Extras, "web")
+	return f.def.Report && slices.Contains(extOf(f.def.Workers[m.Name]).extras, "web")
 }
 
 // reportEnv is the environment of a web reader: pi-web-access keeps its
@@ -197,7 +197,7 @@ func (f *Factory) writeResult(it *Item) {
 	if rs := f.reviewStage(); rs != nil && r.Stage == rs.Name && text != "" && r.Reviewed == len(r.Changes) {
 		r.Criteria, _ = parseMarks(r.Handover, r.Criteria)
 		for _, c := range r.Criteria {
-			if c.Mark == MarkNotMet {
+			if c.Mark == markNotMet {
 				text += fmt.Sprintf("\n\nNot met: %s (%s)", c.Text, c.Why)
 			}
 		}
@@ -218,10 +218,7 @@ func (f *Factory) writeResult(it *Item) {
 		name = day + "-" + it.Schedule + "-" + it.ID + ".md"
 	}
 	path := filepath.Join(f.resultsDir(), name)
-	err := os.MkdirAll(f.resultsDir(), 0o755)
-	if err == nil {
-		err = store.WriteFile(path, []byte(fmt.Sprintf("# %s: %s\n\nResult of %s\n\n%s\n", it.ID, it.Title, day, text)))
-	}
+	err := store.WriteFile(path, []byte(fmt.Sprintf("# %s: %s\n\nResult of %s\n\n%s\n", it.ID, it.Title, day, text)))
 	b := Block{Who: "rig-roll", To: "you", Text: text, Files: []string{path}, At: now(), Result: true}
 	if err != nil {
 		b.Text += "\n\nThe result could not be kept as a file: " + err.Error()

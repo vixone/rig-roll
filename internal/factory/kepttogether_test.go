@@ -10,11 +10,11 @@ import (
 // one by one, or from another clock, do not get the first reading.
 func TestTasksKeptByOneAnswerGetOneTime(t *testing.T) {
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
-	var listed []ListedTask
+	var listed []listedTask
 	var reply string
 	for i := 1; i <= 3; i++ {
 		id := later(t, f, "lead", fmt.Sprintf("Idea %d", i), "Think.")
-		listed = append(listed, ListedTask{ID: id, Gen: f.items[id].Gen})
+		listed = append(listed, listedTask{ID: id, Gen: f.items[id].Gen})
 		reply += id + ": keep: still right.\n"
 	}
 	at := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)

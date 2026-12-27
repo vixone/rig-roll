@@ -195,7 +195,7 @@ func TestARecheckWithNoFixRoundsLeft(t *testing.T) {
 	recheck := func(t *testing.T, text string, start func(*Factory, string) (bool, error)) (f *Factory, dir, base string) {
 		f, dir, _, _ = cardOnList(t)
 		f.mu.Lock()
-		f.items["T-1"].Run.Fixes = ConflictRounds
+		f.items["T-1"].Run.Fixes = conflictRounds
 		f.mu.Unlock()
 		base = moveBase(t, dir, "list.txt", text)
 		if back, err := start(f, "T-1"); err != nil || back {

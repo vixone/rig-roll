@@ -275,10 +275,10 @@ func TestATurnNothingAnswersLeavesTheMailbox(t *testing.T) {
 	f.items["T-8"].Ended = EndClosed
 	f.items["T-9"] = conv("T-9", "open", "", &Run{Step: "merge"})
 	f.st.LeadQueue = append(f.st.LeadQueue,
-		&LeadTurn{ID: "L-71", Task: "T-7", Kind: "report"},
-		&LeadTurn{ID: "L-72", Task: "T-8", Kind: "card"},
-		&LeadTurn{ID: "L-73", Task: "T-9", Kind: "report"},
-		&LeadTurn{ID: "L-74", Task: "T-6", Kind: "route"},
+		&leadTurn{ID: "L-71", Task: "T-7", Kind: "report"},
+		&leadTurn{ID: "L-72", Task: "T-8", Kind: "card"},
+		&leadTurn{ID: "L-73", Task: "T-9", Kind: "report"},
+		&leadTurn{ID: "L-74", Task: "T-6", Kind: "route"},
 	)
 	f.mu.Unlock()
 	f.kickLead()
@@ -304,7 +304,7 @@ func TestACutTurnIsNeverAnsweredInsideTheNext(t *testing.T) {
 	f := open(t, dir)
 	f.mu.Lock()
 	f.items["T-62"] = conv("T-62", "open", "", &Run{Step: "report", Paused: "stopped"})
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: "L-80", Task: "T-62", Kind: "report", Running: true})
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: "L-80", Task: "T-62", Kind: "report", Running: true})
 	f.saveState()
 	f.mu.Unlock()
 	f.Close()
@@ -340,7 +340,7 @@ func TestTheMailboxKeepsItsMailOverARestart(t *testing.T) {
 	f.TellLead("slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
 	f.TellLead("a plain note")
-	pic := []Image{{Type: "image", Data: "aGVsbG8=", MimeType: "image/png"}}
+	pic := []image{{Type: "image", Data: "aGVsbG8=", MimeType: "image/png"}}
 	f.queueLeadNote("", "owner", "look at this picture", "", true, pic)
 	q := leadQueue(f)
 	if len(q) != 3 || q[1].Kind != "owner" || q[1].At == "" || !q[1].Images || q[2].Words != "note from rig-roll" {

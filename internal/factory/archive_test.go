@@ -162,7 +162,7 @@ func TestATaskSomethingWaitsForIsNotArchived(t *testing.T) {
 	f.raiseCard(f.items[ids[0]], &Decision{Kind: "ask", From: "builder", Question: "Which?"})
 	f.items[opened].Needs = []string{ids[1]}
 	f.saveItem(f.items[opened])
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: "L-900", Task: ids[2], Owner: true})
+	f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: "L-900", Task: ids[2], Owner: true})
 	f.mu.Unlock()
 	put(t, f, "items/damaged/"+ids[3]+".json", "{", 0)
 	at(t, time.Now().Add(days(31)))

@@ -117,7 +117,7 @@ func TestTheNoteLimitCountsCharacters(t *testing.T) {
 		if _, _, err := cleanNotes(nil, add, map[string]string{}, now()); (err == nil) != ok {
 			t.Errorf("a cleanup's note of %d letters: %v", n, err)
 		}
-		p := &RetroProposal{Shows: "x", Figure: "y", Change: RetroChange{Type: "rule", Member: "builder", Text: ae(n)}}
+		p := &retroProposal{Shows: "x", Figure: "y", Change: retroChange{Type: "rule", Member: "builder", Text: ae(n)}}
 		if err := f.checkProposal(p); (err == nil) != ok {
 			t.Errorf("a rule of %d letters: %v", n, err)
 		}
@@ -126,7 +126,7 @@ func TestTheNoteLimitCountsCharacters(t *testing.T) {
 
 // A capital first letter keeps a name's letters whole.
 func TestACapitalLetterStaysWhole(t *testing.T) {
-	for got, want := range map[string]string{Title("über-team"): "Über team", stageDone("über"): "Über is done.", LaneName("über"): "Über"} {
+	for got, want := range map[string]string{title("über-team"): "Über team", stageDone("über"): "Über is done.", laneName("über"): "Über"} {
 		if got != want {
 			t.Errorf("%q, want %q", got, want)
 		}

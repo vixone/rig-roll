@@ -43,11 +43,11 @@ func laneLimit(l teamLane) time.Duration {
 	case LaneOwner:
 		return ownerLimit
 	case LaneMerging:
-		return mergeLimits.InLane
+		return mergeLimits.inLane
 	case LaneStopped:
 		return 30 * dayLong
 	}
-	if l.Kind == KindWork {
+	if l.Kind == kindWork {
 		return dayLong
 	}
 	return 0
@@ -162,7 +162,7 @@ func (f *Factory) watchAges() {
 	if f.lookDue() {
 		tell = true
 		if f.leadLike() {
-			f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Kind: "look", At: now()})
+			f.st.LeadQueue = append(f.st.LeadQueue, &leadTurn{ID: f.nextID("L"), Kind: "look", At: now()})
 			f.saveState()
 			f.kickLead()
 		} else {
@@ -199,7 +199,7 @@ func (f *Factory) hasOld() bool {
 // lookTake writes the weekly look's prompt as the Lead takes it, and says
 // false when there is nothing to list any more. The notes are at its head,
 // as at every turn's. Call with f.mu held.
-func (f *Factory) lookTake(t *LeadTurn) bool {
+func (f *Factory) lookTake(t *leadTurn) bool {
 	if !f.mayLook() || !f.hasOld() {
 		return false
 	}
@@ -226,7 +226,7 @@ func (f *Factory) lookTake(t *LeadTurn) bool {
 		return true
 	}
 	for _, it := range old {
-		t.Listed = append(t.Listed, ListedTask{ID: it.ID, Gen: it.Gen, Edits: len(it.Edits)})
+		t.Listed = append(t.Listed, listedTask{ID: it.ID, Gen: it.Gen, Edits: len(it.Edits)})
 	}
 	b.WriteString("\nThe tasks below have been in the Backlog for more than " + daysWords(backlogOld) + " since they came in or since they were last kept there. Decide each one now: does it still fit the project as it is today? rig-roll carries your lines out, so do not move or stop these tasks yourself in this turn.\n\n")
 	b.WriteString(f.judgeAsk(old))
@@ -247,7 +247,7 @@ func (f *Factory) stillLine(it *Item) string {
 // lookEnded takes the Lead's answer to a weekly look and gives back what
 // tells the owner. A turn that failed or was stopped counts as none. Call
 // with f.mu held, the turn out of the queue.
-func (f *Factory) lookEnded(t *LeadTurn, res leadResult) func() {
+func (f *Factory) lookEnded(t *leadTurn, res leadResult) func() {
 	kind, text := "note", ""
 	if why := noAnswer(res); why != "" {
 		f.lookAgain = staleNow().Add(backlogRetry)

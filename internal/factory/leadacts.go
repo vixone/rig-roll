@@ -271,7 +271,7 @@ func (f *Factory) stageFor(role string) string {
 // StopBy ends the current turn of a member, as Stop does, with who in the
 // note ("the Lead").
 func (f *Factory) StopBy(name, who string) error {
-	return f.stopMember(name, Title(who)+" stopped this member.")
+	return f.stopMember(name, title(who)+" stopped this member.")
 }
 
 // FreshStartBy starts a fresh session for a member the Lead names, after
@@ -300,12 +300,9 @@ func (f *Factory) CompactBy(name, instructions string) error {
 	return m.request(Want{Kind: "compact", Instructions: instructions, Lead: true})
 }
 
-// SetItemStateBy is SetItemState, with who ("you" or "the Lead") and the
-// reason in the lines the owner reads.
+// SetItemStateBy is SetItemState for the Lead or another team, with who did
+// it and the reason in the lines the owner reads.
 func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
-	if who == "you" || who == "" {
-		return f.SetItemState(id, state)
-	}
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil {

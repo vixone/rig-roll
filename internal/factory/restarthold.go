@@ -112,7 +112,7 @@ func (f *Factory) heldWords() string {
 
 // heldInfo names the role's copies that wait for the restart or the pause,
 // the Lead's second session too. Call with f.mu held.
-func (f *Factory) heldInfo(info *MemberInfo, r *Role) {
+func (f *Factory) heldInfo(info *MemberInfo, r *role) {
 	working := 0
 	for _, m := range f.members {
 		if m.role != r {

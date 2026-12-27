@@ -33,7 +33,7 @@ func TestAnOlderUsageReadingDoesNotOverwriteANewerOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-held
-	if _, _, err := m.askWith("first", nil, ""); err != nil {
+	if _, _, err := m.askWith("first", ""); err != nil {
 		t.Fatal(err)
 	}
 	// Time for the turn's own reading to come in ahead of the held one, if

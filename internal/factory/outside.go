@@ -58,7 +58,7 @@ func (f *Factory) SayOutside(text, quote, ref string, pictures [][]byte) (waits,
 	if m == nil {
 		return false, false, err
 	}
-	var images []Image
+	var images []image
 	if len(pictures) > 0 {
 		// Without f.mu: it starts the Lead's Pi.
 		if text, _, images, err = f.phonePictures(m, text, ref, pictures); err != nil {
@@ -75,7 +75,7 @@ func (f *Factory) SayOutside(text, quote, ref string, pictures [][]byte) (waits,
 		waits = waits || t.Running && !t.Aside || t.Owner
 	}
 	queue, taken := f.st.LeadQueue, f.st.OutsideTaken
-	turn := &LeadTurn{ID: f.nextID("L"), Kind: "owner", Prompt: asReply(quote, text), Owner: true, Ref: ref, At: now()}
+	turn := &leadTurn{ID: f.nextID("L"), Kind: "owner", Prompt: asReply(quote, text), Owner: true, Ref: ref, At: now()}
 	f.st.LeadQueue = append(queue, turn)
 	f.st.OutsideTaken = append(taken, ref)
 	if n := len(f.st.OutsideTaken); n > outsideKept {
@@ -98,7 +98,7 @@ func (f *Factory) SayOutside(text, quote, ref string, pictures [][]byte) (waits,
 
 // keepOutside keeps the answer of an ended turn that came from outside. Call
 // with f.mu held; the caller saves.
-func (f *Factory) keepOutside(t *LeadTurn, res leadResult) {
+func (f *Factory) keepOutside(t *leadTurn, res leadResult) {
 	if t.Ref == "" {
 		return
 	}

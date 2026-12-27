@@ -438,7 +438,7 @@ func TestARefusedPushGetsACardOnlyTheOwnerAnswers(t *testing.T) {
 	s.f.mu.Lock()
 	lead := s.f.leadMayAnswer(d, "yes", true)
 	s.f.mu.Unlock()
-	if lead == nil || !ownerKeeps(d.Kind) {
+	if lead == nil {
 		t.Error("the Lead may answer it")
 	}
 	if err := s.f.Answer(d.ID, "yes", ""); err == nil {

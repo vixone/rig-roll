@@ -87,10 +87,10 @@ func (r *longRig) set(do func(it *Item)) {
 	do(r.f.items[r.id])
 }
 
-func (r *longRig) looks() []LeadTurn {
+func (r *longRig) looks() []leadTurn {
 	r.f.mu.Lock()
 	defer r.f.mu.Unlock()
-	var out []LeadTurn
+	var out []leadTurn
 	for _, x := range r.f.st.LeadQueue {
 		if x.Kind == "long" {
 			out = append(out, *x)
@@ -165,7 +165,7 @@ func (r *longRig) line(words string) {
 	}
 }
 
-func (r *longRig) watch() LongWatch {
+func (r *longRig) watch() longWatch {
 	r.f.mu.Lock()
 	defer r.f.mu.Unlock()
 	return *r.f.st.Long[r.id]
@@ -377,7 +377,7 @@ func TestASteerWithNoTurnGoesWithTheNextBrief(t *testing.T) {
 	m.mu.Lock()
 	m.noting = true // its turn takes no words now
 	m.mu.Unlock()
-	r.f.steerLook(r.id, &LongLook{Stage: "build", Visit: 0}, "The Lead looked at this after 31 minutes in build", "One run is enough.")
+	r.f.steerLook(r.id, &longLook{Stage: "build", Visit: 0}, "The Lead looked at this after 31 minutes in build", "One run is enough.")
 	r.line("No turn could take it now, so it goes with the next brief: One run is enough.")
 	r.set(func(it *Item) {
 		if !slices.ContainsFunc(it.Run.Notes, func(n string) bool { return strings.HasSuffix(n, "One run is enough.") }) {
@@ -481,7 +481,7 @@ func TestTheLooksTextHoldsWhatTheLeadNeeds(t *testing.T) {
 		r.f.items[id] = &Item{ID: id, Kind: "conversation", State: "done", Run: &Run{Log: []StageRun{{Stage: "build", Seconds: s}}}}
 	}
 	work := r.f.workOf(r.f.items[r.id])
-	r.f.st.Long = map[string]*LongWatch{r.id: {Stage: "build", Visit: 1, Next: 1800, Looks: []string{"Dec 26 09:00: an earlier look's line"}}}
+	r.f.st.Long = map[string]*longWatch{r.id: {Stage: "build", Visit: 1, Next: 1800, Looks: []string{"Dec 26 09:00: an earlier look's line"}}}
 	r.f.mu.Unlock()
 	for _, m := range []string{"Wait for the real event, not for 50 ms", "Give the slow test 5 more seconds"} {
 		if out, err := exec.Command("git", "-C", work, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-qm", m).CombinedOutput(); err != nil {

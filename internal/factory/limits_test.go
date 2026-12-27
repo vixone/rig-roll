@@ -55,7 +55,7 @@ func TestTemplatesLetOnlyTheBuilderWrite(t *testing.T) {
 	for _, tpl := range []string{"../../templates/starter", "../../templates/debug", "../../factory"} {
 		f := loadDef(t, tpl)
 		for name, w := range f.Workers {
-			if got, want := writes(extOf(w).Tools), w.Role == "implement"; got != want {
+			if got, want := writes(extOf(w).tools), w.Role == "implement"; got != want {
 				t.Errorf("%s: %s writes=%v", tpl, name, got)
 			}
 		}
