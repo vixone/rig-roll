@@ -93,7 +93,7 @@ func coverageGaps(routes, tools []string, ts string, table []*action) []string {
 			gaps = append(gaps, "two rows are called "+a.Name)
 		}
 		names[a.Name] = true
-		if a.Verb != "" && has[a.Tool] && !strings.Contains(ts, `"`+a.Verb+`"`) {
+		if a.Verb != "" && a.Now == "" && has[a.Tool] && !strings.Contains(ts, `"`+a.Verb+`"`) {
 			gaps = append(gaps, a.Name+": rigroll-tools.ts does not offer the action "+a.Verb)
 		}
 		if a.Route != "" && a.Tool == "" && a.Why == "" {
