@@ -1435,7 +1435,8 @@ branch and says the files are not in the project's. The tidy-up keeps the
 branch and never asks about it. A goal's mark counts for the whole goal. A
 handed task takes the mark along and goes back as any other; the team that
 handed it holds the mark, also one set or removed meanwhile. A project
-without git has nothing to merge and no mark.
+without git has nothing to merge and no mark. A marked task is not split: a
+split not yet filed is dropped when the mark is set, and stays dropped.
 
 Rules:
 

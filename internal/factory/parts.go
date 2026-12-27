@@ -390,6 +390,7 @@ func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
 		parts[keep].Task = it.ID
 		it.Split = &Split{Keep: parts[keep].Key, Parts: parts}
 	}
+	f.unsplit(it) // marked while the Lead answered (nomerge.go)
 	f.saveItem(it)
 	return true, nil
 }

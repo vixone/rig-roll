@@ -163,3 +163,61 @@ func TestTheTidyUpKeepsAMarkedTasksBranch(t *testing.T) {
 		t.Fatal("the branch went")
 	}
 }
+
+// Parts are tasks of their own, without the mark: a split that waits when the
+// mark is set, or is answered after it, is built as one task.
+func TestAMarkedTaskIsNotSplit(t *testing.T) {
+	for _, c := range []struct{ name, blueprint, gate string }{
+		{"while the parts card is open", linear, partsGate},
+		{"while the gate card is open", gated, "plan-approval"},
+		{"while the Lead looks at the parts", linear, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := partsProject(t, c.blueprint)
+			g := pitest.NewGate(t)
+			var more []pitest.Rule
+			if c.gate == "" {
+				more = append(more, pitest.Rule{Match: partsTurn, Reply: splitYes, Until: g.File})
+			}
+			pitest.Use(t, partsRules(twoParts, splitYes, more...)...)
+			f := open(t, dir)
+			setAuto(t, f, c.gate == "")
+			f.Say("lead", "Write a and b", "")
+			var card string
+			if c.gate == "" {
+				waitFor(t, "the parts turn", func() bool { return leadRunning(f, "parts") })
+			} else {
+				card = gateCard(t, f, c.gate).ID
+			}
+			mark(t, f, "T-1", true)
+			g.Open()
+			if c.gate == "plan-approval" { // its own question still stands
+				if err := f.Answer(card, "yes", ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+			it := item(t, f, "T-1")
+			if it.Ended != EndKept || !it.Split.One || taskIDs(f) != "T-1" {
+				t.Fatalf("ended %q, split %+v, tasks %s", it.Ended, it.Split, taskIDs(f))
+			}
+			if d := lastKind(it, "gate"); c.gate == partsGate && (!d.Withdrawn || strings.HasSuffix(d.Text, ".")) {
+				t.Fatalf("the card: %+v", d)
+			}
+		})
+	}
+}
+
+// A split already filed stays; the reply names the parts, which keep their
+// own mark.
+func TestMarkingASplitTaskNamesTheOtherParts(t *testing.T) {
+	f, _ := needsTeam(t)
+	a, b := newTask(f, "Write a and b"), newTask(f, "Write b")
+	f.mu.Lock()
+	f.items[a].Split = &Split{Keep: "A", Filed: true, Parts: []Part{{Key: "A", Task: a}, {Key: "B", Task: b}}}
+	f.mu.Unlock()
+	said, err := f.Mark("you", a, true)
+	if err != nil || !strings.Contains(said, "split from it keep their own mark: "+b+".") {
+		t.Fatalf("%q %v", said, err)
+	}
+}

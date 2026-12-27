@@ -89,12 +89,48 @@ func (f *Factory) Mark(who, id string, on bool) (string, error) {
 	}
 	it.tell(said)
 	if on {
+		f.unsplit(it)
 		f.withdrawMerge(it)
+		said += otherParts(it)
 	}
 	f.saveItem(it)
 	f.saveState()
 	f.wakeEngine()
 	return said, nil
+}
+
+// unsplit builds a marked task as one: its parts would be tasks of their own,
+// without the mark. Call with f.mu held; the caller saves.
+func (f *Factory) unsplit(it *Item) {
+	s := it.Split
+	if !it.NoMerge || s == nil || s.Filed || s.One {
+		return
+	}
+	c := *s // snapshots share the old one
+	c.One = true
+	it.Split = &c
+	if d := lastGate(it, partsGate); d != nil && !d.Used {
+		d.Used, d.Withdrawn, d.By, d.Text = true, true, "rig-roll", "The task was marked not for merging"
+		f.pruneLeadQueue()
+		f.seatCard(it)
+	}
+	it.tell("Not for merging, so the plan is built as one task.")
+}
+
+// otherParts names the parts already split from a task: each is a task with
+// a mark of its own.
+func otherParts(it *Item) string {
+	s := it.Split
+	if s == nil || !s.Filed {
+		return ""
+	}
+	var ids []string
+	for _, p := range s.Parts {
+		if p.Task != it.ID {
+			ids = append(ids, p.Task)
+		}
+	}
+	return " The parts split from it keep their own mark: " + strings.Join(ids, ", ") + "."
 }
 
 // withdrawMerge closes what a marked task had on its way to a merge: its
@@ -104,7 +140,7 @@ func (f *Factory) withdrawMerge(it *Item) {
 	closed := false
 	for _, d := range it.Decisions {
 		if d.Kind == "merge" && !d.Used && !d.Withdrawn {
-			d.Text, d.By = "The task was marked not for merging.", "rig-roll"
+			d.Text, d.By = "The task was marked not for merging", "rig-roll"
 			d.Used, d.Withdrawn, closed = true, true, true
 		}
 	}
