@@ -11,12 +11,12 @@ as what each member is told and what it can do, so write both with care.
 ## 1. Understand the work
 
 - Find the folder: the one in the Project folder line, or one the owner named
-  in the chat (put that one in the line with `set_folder`). Call
+  in the chat. Call
   `inspect_project` on it: it says what is there, how it is built and tested,
   whether it is a git repository, and whether a factory already works there
   (one folder has one factory). If there is none, propose one under `~/code/`
   (under `/projects` when rig-roll runs in Docker) named after the work, and
-  say so. A folder that does not exist is fine: rig-roll makes it on Launch.
+  say so.
 - Where the folder holds code or files and you need more than
   `inspect_project` showed, read them.
 - Work out what one task of this team delivers (a change to code, files the
@@ -109,16 +109,7 @@ translation, cleaned data), leave `result` out.
 
 ### Each member's prompt
 
-Read role-prompts.md beside this file, and write every member by it. Give each:
-
-- `job`: one line for the card;
-- `who`: who it is, what it answers for, and who reads its hand-over;
-- `does`: its steps in order, with the judgment this job needs: what a good
-  practitioner of this trade looks for, what goes wrong in this kind of work and
-  how to catch it, what to do when the request leaves something open;
-- `never`: the lines it must not cross;
-- `report`: what the next one needs in order to act, most important first;
-- `done`: what someone can check.
+Read role-prompts.md beside this file, and write every member by it.
 
 Write for this work and these files. A line that would fit any team says
 nothing: cut it.
@@ -171,8 +162,6 @@ when the owner asks for several. The card shows whether it is on.
   highest 2. Another `lowest` only when he says how many must always run.
 - Different jobs ("a designer, two builders and a tester") stay members of
   their own, each with its own `copies`. The lead is always one.
-- Then tell him in one sentence: rig-roll starts copies as work waits and stops
-  the ones above `lowest` when they are idle, each copy on a task of its own.
 
 ## 5. Name
 

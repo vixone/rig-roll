@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -94,7 +93,26 @@ When the owner or a schedule asks to find the slop or to clean up the project or
 
 `
 
-const aloneCanDo = "\n## What you can do\n\nThe owner sets the team up on the page: its settings, money and spending, seats, links to other teams, skills and extras; say so when asked for one of these. With the tools above you do the rest of what the owner can do with tasks and cards. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\nMerges go through rig-roll's merge card, and Yes on a merge card is the owner's (you may say No or Other): never push to a remote or merge by hand. A card asking the owner to approve something you asked for is theirs alone: do not ask twice and do not answer it.\n"
+const aloneCanDo = "\n## What you can do\n\nThe owner sets the team up on the page: its settings, money and spending, seats, links to other teams, skills and extras; say so when asked for one of these. With your tools you do the rest of what the owner can do with tasks and cards. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\nMerges go through rig-roll's merge card, and Yes on a merge card is the owner's (you may say No or Other). Do not ask twice for something that waits on the owner's approval.\n"
+
+// alonePairs are the phrases of the Lead's text that an agent alone reads
+// otherwise, each before its new words (promptsonce_test.go finds them).
+var alonePairs = []string{
+	"the next member, or the Lead, gets exactly that message", "rig-roll keeps exactly that message",
+	"; another member of the team makes the changes", "",
+	": another member of the team makes the changes", "",
+	" the Lead can ask for it with extra_install (extra design).", " Say so when a mock is asked for.",
+	"; the Lead can ask for it with extra_install (extra design).", ".",
+	"a member's Tools and skills page", "the Tools and skills page",
+	"Tell the owner and the team which", "Tell the owner which",
+	"(card_answer)", "(team_card)",
+	"As the Lead, rig-roll", "rig-roll",
+	"and every member has them on PATH", "and they stay on PATH",
+	"so a copy in your home folder does not take", "so what is in your home folder does not take",
+	"## Working with the team", "## Your tasks",
+	"ask the Lead or the owner", "ask the owner",
+	"; take in what members marked under \"For the decisions log:\" in their hand-overs.", ".",
+}
 
 // aloneText turns what rig-roll writes after the worker's own prompt for a
 // Lead into the text for an agent alone. The worker's prompt and its
@@ -108,8 +126,6 @@ func (f *Factory) aloneText(m *Member, text string) string {
 			p = fmt.Sprintf("You are %s, the only agent of the factory %q, working on the project at %s. rig-roll runs you; the person who owns the project watches you and can write to you.", m.displayName(), f.Name, f.Project)
 		case strings.HasPrefix(p, "The members:"), strings.HasPrefix(p, "When the Reviewer's verdict"):
 			continue
-		case strings.HasPrefix(p, "Members' questions"):
-			p = CardSettleRule
 		case webErr != nil && strings.HasPrefix(p, "web_search and fetch_content:"):
 			continue
 		case webErr != nil && strings.HasPrefix(p, "Right now web_search"):
@@ -121,43 +137,8 @@ func (f *Factory) aloneText(m *Member, text string) string {
 	if webErr != nil { // Pi gets none of these tools then
 		pairs = append(pairs, ", "+strings.Join(WebToolNames, ", "), "")
 	}
-	drops := f.droppedAlone()
 	text = strings.Join(out, "\n\n")
-	if f.st.Linked {
-		text = teamToolLine(text)
-	}
-	s := strings.NewReplacer(append(pairs,
-		"the next member, or the Lead, gets exactly that message", "rig-roll keeps exactly that message",
-		"; another member of the team makes the changes", "",
-		": another member of the team makes the changes", "",
-		" the Lead can ask for it with extra_install (extra design).", " Say so when a mock is asked for.",
-		"; the Lead can ask for it with extra_install (extra design).", ".",
-		"a member's Tools and skills page", "the Tools and skills page",
-		"Tell the owner and the team which", "Tell the owner which",
-		"(card_answer)", "(team_card)",
-		"As the Lead, rig-roll", "rig-roll",
-		"and every member has them on PATH", "and they stay on PATH",
-		"so a copy in your home folder does not take", "so what is in your home folder does not take",
-		"## Working with the team\n\nrig-roll gives you tools for teamwork:", "## Your tools from rig-roll\n",
-		"A task that has started keeps its text: message the member working on it instead.", "A task that has started keeps its text.",
-		"stops a member's stage", "stops a stage",
-		"It waits until every member is idle", "It waits until you are idle",
-		"ask the Lead or the owner", "ask the owner",
-		"; take in what members marked under \"For the decisions log:\" in their hand-overs.", ".",
-	)...).Replace(text)
-	var lines []string
-	for _, l := range strings.Split(s, "\n") {
-		if rest, ok := strings.CutPrefix(l, "- "); ok {
-			name := rest[:max(strings.IndexAny(rest, ":,"), 0)]
-			if name == "team_seat" { // one line for the grouped tools
-				l = "- team_task, team_card: what the owner can do to a task or a card on the page, each with an action field and a reason the owner reads: close, reopen, continue or recheck any task; answer or pass on any card."
-			} else if slices.Contains(drops, name) {
-				continue
-			}
-		}
-		lines = append(lines, l)
-	}
-	s = strings.Join(lines, "\n")
+	s := strings.NewReplacer(append(pairs, alonePairs...)...).Replace(text)
 	if i := strings.Index(s, "\n## What you can do\n"); i >= 0 {
 		s = s[:i] + aloneCanDo
 	}

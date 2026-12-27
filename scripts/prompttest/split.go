@@ -6,6 +6,8 @@ package main
 //
 //	go run ./scripts/prompttest -split -base <commit> -rounds 2
 //
+// With -teams only those templates run, each on every request and arm.
+//
 // The arm "old" is the base commit's rig-roll and templates, "new" this
 // tree's, and "kept" this tree's rig-roll with the base's templates: a team
 // made before the change. A wording changed after a trial runs under a name
@@ -37,7 +39,18 @@ var splitJobs = []job{
 // splitCells are one round's runs: the two templates whose Lead filed work
 // before, on all three requests, and one run each of the Leads that split in
 // their own way. Only "Lead and workers" is tried as a team kept from before.
-func splitCells(round int, arms []string) (cells []cell) {
+// With teams given (-teams), each of them runs every request and arm instead.
+func splitCells(round int, teams, arms []string) (cells []cell) {
+	for _, j := range splitJobs {
+		for _, team := range teams {
+			for _, arm := range arms {
+				cells = append(cells, cell{team, j.Name, arm, round})
+			}
+		}
+	}
+	if len(teams) > 0 {
+		return cells
+	}
 	for _, j := range splitJobs {
 		for _, arm := range arms {
 			cells = append(cells, cell{"workers", j.Name, arm, round})
@@ -54,24 +67,7 @@ func splitCells(round int, arms []string) (cells []cell) {
 
 var faults = job{Name: "two-faults", Ask: "Two things are wrong. The sales report is off: an order with a pen at 0.29 and a notebook at 0.57 shows a total of 0.84, and it must show 0.86. And an order takes an item with a price below zero, which should be an error."}
 
-func (t *trial) splits(ctx context.Context, tmp string, rounds, parallel int, only string) error {
-	// The old rig-roll, built from the base commit's whole tree.
-	src, old := filepath.Join(tmp, "src"), filepath.Join(tmp, "rig-roll-old")
-	tar := filepath.Join(tmp, "src.tar")
-	if err := os.MkdirAll(src, 0o700); err != nil {
-		return err
-	}
-	build := exec.CommandContext(ctx, "go", "build", "-o", old, ".")
-	build.Dir = src
-	for _, c := range []*exec.Cmd{
-		exec.CommandContext(ctx, "git", "archive", "-o", tar, t.base),
-		exec.CommandContext(ctx, "tar", "-xf", tar, "-C", src),
-		build,
-	} {
-		if out, err := c.CombinedOutput(); err != nil {
-			return fmt.Errorf("%s: %v: %s", c, err, out)
-		}
-	}
+func (t *trial) splits(ctx context.Context, teams []string, rounds, parallel int, only string) error {
 	ended := make(chan *entry)
 	running := 0
 	wait := func() {
@@ -85,7 +81,7 @@ func (t *trial) splits(ctx context.Context, tmp string, rounds, parallel int, on
 		}
 	}()
 	for round := 1; round <= rounds; round++ {
-		for _, c := range splitCells(round, t.arms) {
+		for _, c := range splitCells(round, teams, t.arms) {
 			if t.ledger.done(c) || only != "" && !slices.Contains(strings.Split(only, ","), c.Job) {
 				continue
 			}
@@ -108,7 +104,7 @@ func (t *trial) splits(ctx context.Context, tmp string, rounds, parallel int, on
 			}
 			running++
 			go func() {
-				got := t.leadOnly(ctx, c, old)
+				got := t.leadOnly(ctx, c)
 				if err := t.ledger.finish(e, got); err != nil {
 					fmt.Println("ledger:", err)
 				}
@@ -121,7 +117,7 @@ func (t *trial) splits(ctx context.Context, tmp string, rounds, parallel int, on
 
 // leadOnly gives a team the job, waits until the Lead's first turn on it has
 // ended and stops everything. Why holds what was filed.
-func (t *trial) leadOnly(ctx context.Context, c cell, old string) (got entry) {
+func (t *trial) leadOnly(ctx context.Context, c cell) (got entry) {
 	start := time.Now()
 	got = entry{State: "infra", Base: t.base, Head: t.head}
 	defer func() { got.Secs = time.Since(start).Seconds() }()
@@ -141,7 +137,7 @@ func (t *trial) leadOnly(ctx context.Context, c cell, old string) (got entry) {
 	s := &server{dir: dir, ended: make(chan struct{})}
 	rigroll, specs := t.rigroll, t.newDir
 	if c.Arm == "old" {
-		rigroll = old
+		rigroll = t.oldRigroll
 	}
 	if !strings.HasPrefix(c.Arm, "new") {
 		specs = t.oldDir
