@@ -14,7 +14,7 @@ func (h *Hub) Folder(p string) (dir string, isNew bool, err error) {
 	if err != nil || len(h.opt.Keeps) == 0 || h.keeps(dir) {
 		return dir, isNew, err
 	}
-	return "", false, fmt.Errorf("%s cannot be used: rig-roll runs in Docker, and a factory's folder must be under %s.", dir, strings.Join(h.opt.Keeps, " or "))
+	return "", false, fmt.Errorf("%s cannot be used: rig-roll runs in Docker, and a team's folder must be under %s.", dir, strings.Join(h.opt.Keeps, " or "))
 }
 
 // keeps says dir is in a kept folder, both as it is spelled and where its

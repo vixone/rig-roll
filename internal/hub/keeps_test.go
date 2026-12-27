@@ -27,7 +27,7 @@ func TestAHubInDockerRefusesFoldersItDoesNotKeep(t *testing.T) {
 	outside := []string{"~", "~/code/x", base, "/", out, projects + "-old", projects + "/../out",
 		projects + "/way-out", projects + "/way-out/new", projects + "/dangling", projects + "/dangling/new"}
 	for _, p := range append([]string{source, source + "/x"}, outside...) {
-		if dir, _, err := user.Folder(p); err == nil || !strings.HasSuffix(err.Error(), "a factory's folder must be under "+projects+".") {
+		if dir, _, err := user.Folder(p); err == nil || !strings.HasSuffix(err.Error(), "a team's folder must be under "+projects+".") {
 			t.Errorf("%s: %q %v, want refused", p, dir, err)
 		}
 	}
@@ -52,7 +52,7 @@ func TestAHubInDockerRefusesFoldersItDoesNotKeep(t *testing.T) {
 		}
 	}
 	_, _, err := user.Folder("~/code/x")
-	want := filepath.Join(base, "code", "x") + " cannot be used: rig-roll runs in Docker, and a factory's folder must be under " + projects + "."
+	want := filepath.Join(base, "code", "x") + " cannot be used: rig-roll runs in Docker, and a team's folder must be under " + projects + "."
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v\nwant %s", err, want)
 	}

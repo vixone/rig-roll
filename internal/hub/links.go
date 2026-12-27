@@ -142,10 +142,10 @@ func (h *Hub) AddLinkWhen(from, to, prompt string, ask bool, into, when string) 
 	known := h.knownLocked(from) && h.knownLocked(to)
 	h.mu.Unlock()
 	if !known {
-		return Link{}, errors.New("Pick two factories that exist.")
+		return Link{}, errors.New("Pick two teams that exist.")
 	}
 	if from == to {
-		return Link{}, errors.New("A factory cannot hand work to itself.")
+		return Link{}, errors.New("A team cannot hand work to itself.")
 	}
 	if when == "hand" {
 		if err := h.handPair(from, to); err != nil {
@@ -189,7 +189,7 @@ func (h *Hub) keepLink(l Link) (Link, error) {
 }
 
 // ErrLinkExists is returned for a second link between the same two factories.
-var ErrLinkExists = errors.New("These two factories are already linked.")
+var ErrLinkExists = errors.New("These two teams are already linked.")
 
 // ErrNoLink is returned for a link id that is not there.
 var ErrNoLink = errors.New("There is no such link.")

@@ -434,7 +434,7 @@ func (f *Factory) remember(key, id string) {
 }
 
 // ErrStopping says the team takes no work now; the sender tries again.
-var ErrStopping = errors.New("the factory is stopping")
+var ErrStopping = errors.New("the team is stopping")
 
 // OpenPassed opens a task with work a link sent, once per key: a second
 // call answers with the first one's task.

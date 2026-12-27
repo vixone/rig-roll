@@ -227,7 +227,7 @@ func TestOnlyTheNamedCallsForMakingATeamArePassedOn(t *testing.T) {
 			t.Error(c, "is not passed on")
 		}
 	}
-	for _, c := range []string{"POST setup", "POST setup/login", "POST setup/install", "GET setup/x", "GET factories", "DELETE factories", "POST factories/x", "GET folders", "POST folders/x",
+	for _, c := range []string{"POST setup", "POST setup/login", "POST setup/install", "GET setup/x", "GET teams", "DELETE teams", "POST factories/x", "GET folders", "POST folders/x",
 		"GET builder", "GET builder/chats", "POST builder/chats/x", "DELETE builder/chats/x", "GET builder/chats/x/say", "POST builder/chats/x/other", "POST builder/chats/x/say/y",
 		"POST builder/tool/propose_factory", "POST builder/chats/../say", "GET hub", "GET app", "POST shutdown", "POST links", "GET servers"} {
 		method, path, _ := strings.Cut(c, " ")

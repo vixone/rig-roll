@@ -266,8 +266,7 @@ func TestAServersTeamAnswersThroughThisRigRollAndOnlyIt(t *testing.T) {
 	for _, r := range allRoutes(t, "team") {
 		p := r[1]
 		own := strings.HasPrefix(p, "/api/f/team") || p == "/api/models" || strings.HasPrefix(p, "/api/offered/")
-		// A crew is made only on this computer.
-		if own && !strings.HasSuffix(p, "/events") && !strings.HasSuffix(p, "/reveal") && !strings.HasSuffix(p, "/crew") { // reveal opens a window
+		if own && !strings.HasSuffix(p, "/events") && !strings.HasSuffix(p, "/reveal") { // reveal opens a window
 			routes = append(routes, r)
 		}
 	}

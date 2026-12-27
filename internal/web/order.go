@@ -19,7 +19,7 @@ func (s *Server) moveFactory(w http.ResponseWriter, r *http.Request) {
 	}
 	sa, id, far := strings.Cut(in.ID, "~")
 	sb, before, farB := strings.Cut(in.Before, "~")
-	err := errors.New("A factory only moves within its own section.")
+	err := errors.New("A team only moves within its own section.")
 	switch {
 	case !far && !farB:
 		err = s.Hub.MoveFactory(in.ID, in.Before)
@@ -50,7 +50,7 @@ func (s *Server) moveKept(server, id, before string) error {
 	i, j := slices.Index(order, id), slices.Index(order, before)
 	if i < 0 || i == j || (before != "" && j < 0) {
 		rm.mu.Unlock()
-		return errors.New("There is no such place to move the factory to.")
+		return errors.New("There is no such place to move the team to.")
 	}
 	order = slices.Delete(order, i, i+1)
 	if before == "" {

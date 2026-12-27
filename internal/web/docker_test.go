@@ -66,7 +66,7 @@ func TestTheAllowedHostIsServedAndNoOtherIs(t *testing.T) {
 		}
 	}
 	if len(e.hub.Entries()) != 0 {
-		t.Fatal("a refused request made a factory")
+		t.Fatal("a refused request made a team")
 	}
 	// The browser's page, through the published port.
 	resp, b := e.hostDo("POST", "/api/factories", "127.0.0.1:4600", "http://127.0.0.1:4600", body("Outside"))

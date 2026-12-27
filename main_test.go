@@ -316,10 +316,10 @@ func TestLogPicksItsTeam(t *testing.T) {
 		{both, "", at("work"), "outer", ""},
 		{both, "", at("work/toolbox"), "outer", ""},
 		{both, "outer", at("work/tool"), "outer", ""},
-		{both, "nobody", at("work"), "", "There is no factory \"nobody\""},
+		{both, "nobody", at("work"), "", "There is no team \"nobody\""},
 		{both, "", at("workshop"), "", "This folder has no team"},
 		{both[:1], "", at("workshop"), "outer", ""},
-		{nil, "", root, "", "No factories yet"},
+		{nil, "", root, "", "No teams yet"},
 	} {
 		got, err := logTeam(c.es, c.id, c.dir)
 		if c.err != "" {

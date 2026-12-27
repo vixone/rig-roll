@@ -1,6 +1,6 @@
 package web
 
-// team_new says that a crew and a swarm start on auto mode (teamnew.go).
+// team_new says that a crew starts on auto mode (teamnew.go).
 
 import (
 	"strings"
@@ -13,9 +13,8 @@ func TestTheNewTeamCardSaysAutoMode(t *testing.T) {
 		body map[string]any
 		says bool
 	}{
-		"a crew":  {map[string]any{"action": "crew", "name": "Helpers"}, true},
-		"a swarm": {map[string]any{"action": "team", "name": "Many", "template": "swarm"}, true},
-		"a team":  {map[string]any{"action": "team", "name": "Few"}, false},
+		"a crew": {map[string]any{"action": "crew", "name": "Helpers"}, true},
+		"a team": {map[string]any{"action": "team", "name": "Few"}, false},
 	} {
 		out := e.teamNew(c.body)
 		var facts []string

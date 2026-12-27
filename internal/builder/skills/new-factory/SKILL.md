@@ -1,9 +1,9 @@
 ---
 name: new-factory
-description: Propose a new rig-roll factory (a standing team on one project folder) in the New factory dialog.
+description: Propose a new rig-roll team (a standing team on one project folder) in the New team dialog.
 ---
 
-# New factory
+# New team
 
 Make the smallest team that does this owner's work well. A team is only as good
 as what each member is told and what it can do, so write both with care.
@@ -13,8 +13,8 @@ as what each member is told and what it can do, so write both with care.
 - Find the folder: the one in the Project folder line, or one the owner named
   in the chat. Call
   `inspect_project` on it: it says what is there, how it is built and tested,
-  whether it is a git repository, and whether a factory already works there
-  (one folder has one factory). If there is none, propose one under `~/code/`
+  whether it is a git repository, and whether a team already works there
+  (one folder has one team). If there is none, propose one under `~/code/`
   (under `/projects` when rig-roll runs in Docker) named after the work, and
   say so.
 - Where the folder holds code or files and you need more than
@@ -32,14 +32,10 @@ Call `list_templates`. Take a template when it fits the work:
 
 - building or changing software, also a new app from nothing: the Starter team;
 - a lead and some number of workers or builders, and no other job ("a lead and
-  10 workers", "a lead and one worker"): Lead and workers (id `workers`), with
+  10 workers", "a lead and one worker", "a swarm"): Lead and workers (id `workers`), with
   the numbers of step 4. "Worker" with no job named means they build code. Call
   `propose_factory` at once and ask nothing first, neither what the work is nor
   which folder (step 1 gives one);
-- one big goal that many workers should build side by side ("a swarm", "a swarm
-  crew"): Swarm crew (id `swarm`). Say that six workers cost about $40 an hour
-  at list prices with Claude Sonnet, that its daily limit is $150, and that it
-  runs on auto mode: it goes on without asking, except when really blocked;
 - chasing a fault: Debug and fix;
 - finding something out on the web and reporting it (the best offers for a
   thing, prices, news), once or again and again: Research;
@@ -148,8 +144,8 @@ A number of people doing the same job is one member that runs as copies, never
 ten members. Copies work side by side only in a git repository, each on a task
 of its own.
 
-A new team starts with Scaling off and one copy of each member. Only Swarm
-crew (up to 10 Workers) and Lead and workers (up to 2) start with it on.
+A new team starts with Scaling off and one copy of each member. Only Lead
+and workers (up to 2 Workers) starts with it on.
 Giving `copies` above 1 switches it on for that team, so give `copies` only
 when the owner asks for several. The card shows whether it is on.
 
@@ -165,7 +161,7 @@ when the owner asks for several. The card shows whether it is on.
 
 ## 5. Name
 
-Give the factory a short name in sentence case.
+Give the team a short name in sentence case.
 
 ## 6. Again and again
 

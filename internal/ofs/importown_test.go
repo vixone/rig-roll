@@ -40,7 +40,7 @@ func TestImportKeepsRigRollsOwnSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !f.AskLead || len(f.ModelFallbacks) != 1 || f.ModelFallbacks[0].Percent != 90 {
-		t.Fatalf("factory's x-rig-roll lost: AskLead %v, fallbacks %+v", f.AskLead, f.ModelFallbacks)
+		t.Fatalf("team's x-rig-roll lost: AskLead %v, fallbacks %+v", f.AskLead, f.ModelFallbacks)
 	}
 	b := f.Workers["builder"]
 	if b.Lowest != 2 || b.Highest != 4 {

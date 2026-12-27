@@ -141,7 +141,7 @@ func TestChangeWithoutOwnOriginIsRefused(t *testing.T) {
 		}
 	}
 	if len(e.hub.Entries()) != 0 {
-		t.Fatal("a refused request made a factory")
+		t.Fatal("a refused request made a team")
 	}
 	if resp, _ := e.do("PATCH", "/api/f/x/config", "http://evil.example", map[string]string{}, nil); resp.StatusCode != 403 {
 		t.Errorf("PATCH with a foreign Origin: %d", resp.StatusCode)
@@ -199,8 +199,8 @@ func TestCreateListsTheFactoryOnce(t *testing.T) {
 	if resp, b := e.do("POST", "/api/factories", e.origin(), body, nil); resp.StatusCode != 200 {
 		t.Fatalf("%d %s", resp.StatusCode, b)
 	}
-	if resp, b := e.do("POST", "/api/factories", e.origin(), body, nil); resp.StatusCode == 200 || !strings.Contains(string(b), "One folder has one factory") {
-		t.Fatalf("second factory on the same folder: %d %s", resp.StatusCode, b)
+	if resp, b := e.do("POST", "/api/factories", e.origin(), body, nil); resp.StatusCode == 200 || !strings.Contains(string(b), "One folder has one team") {
+		t.Fatalf("second team on the same folder: %d %s", resp.StatusCode, b)
 	}
 	if resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": "X", "project": filepath.Join(dir, "README.md")}, nil); resp.StatusCode != 400 || !strings.Contains(string(b), "is a file") {
 		t.Fatalf("a file as the folder: %d %s", resp.StatusCode, b)
@@ -356,7 +356,7 @@ func TestCreateRefusesASpecThatCannotStart(t *testing.T) {
 	resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": "Warp", "project": dir, "specDir": spec}, nil)
 	var got struct{ Error string }
 	json.Unmarshal(b, &got)
-	if resp.StatusCode != 400 || got.Error != "The factory has no blueprint with a start, so rig-roll does not know who goes first." {
+	if resp.StatusCode != 400 || got.Error != "The team has no blueprint with a start, so rig-roll does not know who goes first." {
 		t.Fatalf("%d %s", resp.StatusCode, b)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".rig-roll")); !os.IsNotExist(err) {

@@ -308,7 +308,7 @@ func TestAReviewWithoutACheckSaysSoAsBefore(t *testing.T) {
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	cardShown(t, f, "T-1", "merge")
-	if n := promptsWith(t, log, `Stage "review"`, "This factory has no check command"); n != 1 {
+	if n := promptsWith(t, log, `Stage "review"`, "This team has no check command"); n != 1 {
 		t.Fatalf("%d briefs", n)
 	}
 }

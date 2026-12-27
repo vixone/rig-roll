@@ -88,7 +88,7 @@ func TestEverySharedPartIsNamed(t *testing.T) {
 		"benchmarks/b/suite.yaml":     "worker: acme/y\ncorrectnessScorer:\n  runner: acme/z\nconfigurations:\n  - name: c\n    workers:\n      - worker: w\n        model: router:acme/q\n",
 	})
 	wantLines(t, got,
-		`The factory extends the shared part "acme/base"`, `The factory extends the shared part "acme/more"`,
+		`The team extends the shared part "acme/base"`, `The team extends the shared part "acme/more"`,
 		`workerDefaults.runner names the shared runner "acme/linux"`, `workerDefaults.model names the shared model router "acme/cheap"`,
 		`The blueprint names the shared worker "acme/boss"`, `Stage "inner" extends the shared part "acme/parts@v1 loop"`,
 		`spawnableBy names the shared worker "acme/boss"`, `workers/w/worker.md: model names the shared model router "acme/deep"`,
@@ -227,7 +227,7 @@ func TestSharedPartsStopEvenAnImportWithoutHooks(t *testing.T) {
 		files map[string]string
 		want  string
 	}{
-		"extends":          {"extends: acme/base\n", nil, `The factory extends the shared part "acme/base"`},
+		"extends":          {"extends: acme/base\n", nil, `The team extends the shared part "acme/base"`},
 		"imports":          {"", map[string]string{"imports/acme.yaml": "source: x\n"}, "imports/acme.yaml: This file in imports/"},
 		"shared reference": {"", map[string]string{"workers/w/worker.md": "---\nrunner: acme/linux\n---\nW.\n"}, `the shared runner "acme/linux"`},
 		"with a hook":      {"extends: acme/base\nhooks: [{format: cursor, path: /h}]\n", nil, `The hook "/h"`},

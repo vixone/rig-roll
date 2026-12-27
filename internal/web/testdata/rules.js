@@ -188,7 +188,7 @@ async (page, { url, team, long, width, part }) => {
     })) missing.push(view + ': ' + o);
   };
   if (part === 'pages') {
-    await show('No factory', factories(-1), '.start h1');
+    await show('No team', factories(-1), '.start h1');
     await own();
     await show('The page without an address', go(url + '/'), '.chat-id');
     await show('New task', async () => { await go(home)(); await settle(); await run(() => newConversation())(); }, '#reply');
@@ -218,7 +218,7 @@ async (page, { url, team, long, width, part }) => {
       for (let n = await folded.count(); n > 0; n--) { await folded.first().click(); await settle(); }
     }, '#board .blane[data-lane="done"]');
     // More factories than the bar has room for: they scroll.
-    await show('Board with many factories', factories(30), '#rail-more-29');
+    await show('Board with many teams', factories(30), '#rail-more-29');
     await own();
     // Stop shows only while the member works: then the box stands under its feed.
     // The questions below take the panel's height, so the notices the views above
@@ -392,12 +392,15 @@ async (page, { url, team, long, width, part }) => {
   } else if (part === 'windows') {
     const titled = (id) => '[aria-labelledby="' + id + '"]';
     await window_('The list of keys', run(() => { S.modal = 'keys'; render(); }), titled('keys-title'));
-    await window_('New factory', run(() => openNewFactory()), titled('nf-title'));
+    await window_('New team', run(() => openNewFactory()), titled('nf-title'));
     await window_('Connect a server', run(() => openConnect()), titled('sv-title'));
     await window_('Phone', run(() => openPhone()), titled('phone-title'));
     await window_('Pause', run(() => { S.modal = 'pause'; render(); }), titled('pause-title'));
-    await window_('Remove the factory', run(() => { openRemove({ id: S.fid, name: S.fac.name, project: S.fac.project }, ''); }), titled('rm-title'));
-    await window_('Hire a crew', run(() => openCrew(S.fid, '')), titled('cw-title'));
+    await window_('Remove the team', run(() => { openRemove({ id: S.fid, name: S.fac.name, project: S.fac.project }, ''); }), titled('rm-title'));
+    await window_('Describe a new team', run(() => { openNewFactory(); nfMode('chat'); }), titled('nf-title'));
+    await window_('Import a team', run(() => { openNewFactory(); nfMode('import'); }), titled('nf-title'));
+    await window_('Add a member', async () => { await run(() => { openSettings('members'); openAddMember(); })(); await page.locator('#am-name').waitFor(); }, titled('am-title'));
+    await window_('The menu of a member', run(() => { openSettings('members'); S.cell = 'mx-builder'; S.cellShow = true; render(); }), '.mwin');
     await window_('Add a skill', run(() => openSkill(members()[0])), titled('sk-title'));
     for (const [cell, label] of [['mm', 'Model'], ['mt', 'Thinking'], ['ms', 'Copies'], ['mfb', 'Fresh start']]) {
       await window_(label + ' of a member', run((cell) => { openSettings('members'); S.cell = cell + '-builder'; S.cellShow = true; render(); }, cell), '.mwin');
@@ -415,7 +418,7 @@ async (page, { url, team, long, width, part }) => {
     // What opens from the bar: over 900px or not, the open bar is there.
     const bar = (open) => async () => { await run(() => { if (!barWide()) S.barOver = true; else setPref('sideShut', false); S.unfold[S.fid] = true; render(); })(); await settle(); await open(); };
     await window_('The rig-roll menu', bar(() => page.locator('#app-logo').click()), '#more-menu');
-    await window_("A factory's menu", bar(async () => { await page.locator('#rail-more-1').hover(); await page.locator('#more-fac-more-1').click(); }), '#more-menu');
+    await window_("A team's menu", bar(async () => { await page.locator('#rail-more-1').hover(); await page.locator('#more-fac-more-1').click(); }), '#more-menu');
     await window_('A new link', bar(() => page.evaluate(() => openTag('more-1', 'more-2'))), '#link-tag');
     await window_('A link', bar(() => page.locator('.side-link').first().click()), '#link-pop');
     await own();

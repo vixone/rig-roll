@@ -69,7 +69,7 @@ func TestRemovingAnIdleFactoryKeepsItsFilesAndItCanComeBack(t *testing.T) {
 		t.Fatalf("create %+v %v", c, err)
 	}
 	if it, ok := h.Factory(c.ID).Item("T-1"); !ok || it.Result == nil {
-		t.Fatal("the new factory does not have the old one's task")
+		t.Fatal("the new team does not have the old one's task")
 	}
 }
 
@@ -107,7 +107,7 @@ func TestRemovingWithFilesWhileAStageRuns(t *testing.T) {
 		t.Errorf("%d Pi processes are left", n)
 	}
 	if has(h, "a") || len(h.Links()) != 0 || there(a.Dir()) {
-		t.Error("the factory, a link or its folder is left")
+		t.Error("the team, a link or its folder is left")
 	}
 	if got, _ := os.ReadFile(filepath.Join(a.Project, "mine.txt")); string(got) != "mine" {
 		t.Error("the project's own file changed")
@@ -119,7 +119,7 @@ func TestRemovingWithFilesWhileAStageRuns(t *testing.T) {
 		t.Errorf("git's worktrees now:\n%s", got)
 	}
 	if !has(h, "b") || !there(filepath.Join(b.Dir(), "factory", "factory.yaml")) || !there(b.WorkDir()) {
-		t.Error("the other factory was touched")
+		t.Error("the other team was touched")
 	}
 }
 
@@ -132,7 +132,7 @@ func TestRemovingAFactoryThatCannotStart(t *testing.T) {
 		h = reopen(t, h.opt.Home)
 		h.Start()
 		if h.Factory("a") != nil {
-			t.Fatal("the broken factory started")
+			t.Fatal("the broken team started")
 		}
 		r, err := h.RemovalPreview("a")
 		if err != nil || r.Name != "A" || len(r.Links) != 1 || len(r.Running) != 0 {
@@ -167,7 +167,7 @@ func refused(t *testing.T, h *Hub, id, why string) {
 		t.Fatalf("got %v, want %q", err, why)
 	}
 	if !has(h, id) {
-		t.Fatal("the factory was removed all the same")
+		t.Fatal("the team was removed all the same")
 	}
 }
 
@@ -182,7 +182,7 @@ func TestASymlinkedTeamFolderIsNeverDeleted(t *testing.T) {
 	}
 	refused(t, h, "a", "is a link to another folder")
 	if h.Factory("a") == nil || !there(filepath.Join(real, "factory", "factory.yaml")) {
-		t.Fatal("the factory stopped or its files went")
+		t.Fatal("the team stopped or its files went")
 	}
 	if err := h.Remove("a"); err != nil || has(h, "a") || !there(filepath.Join(real, "factory")) {
 		t.Fatalf("remove without files: %v", err)
@@ -196,7 +196,7 @@ func TestATeamFolderHoldingOthersIsNotDeleted(t *testing.T) {
 	h.mu.Lock()
 	h.reg[1].Project = inner
 	h.mu.Unlock()
-	refused(t, h, "a", `The factory "B" works in `+inner)
+	refused(t, h, "a", `The team "B" works in `+inner)
 	h.mu.Lock()
 	h.reg[1].Project = b.Project
 	home := h.opt.Home
@@ -222,7 +222,7 @@ func TestAFolderThatCannotAllBeDeletedIsNamed(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	if has(h, "a") {
-		t.Fatal("the factory is still registered")
+		t.Fatal("the team is still registered")
 	}
 }
 
@@ -264,11 +264,11 @@ func TestNoFactoryIsMadeWhileTheOldOneIsRemoved(t *testing.T) {
 func TestRemovingAnUnknownFactory(t *testing.T) {
 	h, _ := newHub(t, "a")
 	for _, id := range []string{"zzz", "../a", ""} {
-		if err := h.RemoveWithFiles(id); err == nil || !strings.Contains(err.Error(), "There is no factory") {
+		if err := h.RemoveWithFiles(id); err == nil || !strings.Contains(err.Error(), "There is no team") {
 			t.Errorf("%q: %v", id, err)
 		}
 	}
 	if _, err := h.RemovalPreview("zzz"); err == nil {
-		t.Error("a preview of no factory")
+		t.Error("a preview of no team")
 	}
 }

@@ -28,6 +28,10 @@ type folderList struct {
 	Parent  string   `json:"parent,omitempty"` // "" at the top
 	Folders []string `json:"folders,omitempty"`
 	NoGit   bool     `json:"noGit,omitempty"` // a folder that is there, without git
+	// Team is the team that works in the folder already, and NoCopy why a new
+	// one cannot work on a copy of it, "" when it can.
+	Team   string `json:"team,omitempty"`
+	NoCopy string `json:"noCopy,omitempty"`
 	// Send says this rig-roll knows "Send merged work to": a laptop's page
 	// asks a server before it makes a team there.
 	Send bool `json:"send,omitempty"`
@@ -60,7 +64,10 @@ func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 			out.State, out.Path = "new", dir
 		default:
 			out.State, out.Path = "exists", dir
-			out.NoGit = !in.Browse && !worktree.IsRepo(dir)
+			if !in.Browse {
+				out.NoGit = !worktree.IsRepo(dir)
+				out.Team, out.NoCopy = s.Hub.TeamOn(dir)
+			}
 		}
 	}
 	if in.Browse {

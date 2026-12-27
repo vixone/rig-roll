@@ -16,7 +16,7 @@ import (
 // rows in the table of actions have makesTeams: nobody else's Lead can use
 // them, and in a turn the owner's own message started they are done at once.
 
-var errMakesTeams = errors.New("Only the team that works on rig-roll itself can make teams. The owner makes one on the page, with New factory or Make a crew.")
+var errMakesTeams = errors.New("Only the team that works on rig-roll itself can make teams. The owner makes one on the page, with New team.")
 
 // refused says why this team's Lead cannot use a at all.
 func (a *action) refused(f *factory.Factory) error {
@@ -46,7 +46,7 @@ func teamRows() []*action {
 			want:   func(c *actCtx) string { return "make the new team " + name(c) },
 			before: newTeamCard,
 		}),
-		row("crew", "POST /api/f/{id}/crew", action{
+		row("crew", "", action{
 			run:    func(c *actCtx) (string, error) { return c.s.newCrew(c, name(c)) },
 			did:    func(c *actCtx) string { return "made the crew " + name(c) },
 			want:   func(c *actCtx) string { return "make the crew " + name(c) + " for this team" },
@@ -85,7 +85,7 @@ func newTeamCard(c *actCtx) ([]string, string, error) {
 	case git == "" && strings.TrimSpace(a.Folder) == "":
 		facts = append(facts, "It gets a new folder under rig-roll's projects folder.")
 	}
-	if a.Action == "crew" || strings.TrimSpace(a.Template) == "swarm" {
+	if a.Action == "crew" {
 		facts = append(facts, "It starts on auto mode: it goes on without asking, except when really blocked.")
 	}
 	b, err := json.Marshal(keep)
@@ -97,7 +97,7 @@ func keyWords(err error) error {
 	if !worktree.NeedsKey(err) {
 		return err
 	}
-	return fmt.Errorf("%w The owner gives it in the New factory window on the page; never ask for it or take it in the chat.", err)
+	return fmt.Errorf("%w The owner gives it in the New team window on the page; never ask for it or take it in the chat.", err)
 }
 
 func (s *Server) newTeam(c *actCtx, name string) (string, error) {

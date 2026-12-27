@@ -95,7 +95,7 @@ func New(opt Options) (*Builder, error) {
 // Open starts a dialog.
 func (b *Builder) Open(kind string) (*Chat, error) {
 	if kind != "factory" {
-		return nil, errors.New("The dialog is for a new factory.")
+		return nil, errors.New("The dialog is for a new team.")
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -175,7 +175,7 @@ func (b *Builder) busyLocked() bool {
 
 // context is what the builder is told at the start of a dialog.
 func (b *Builder) context() string {
-	s := "This is the New factory dialog. Use the new-factory skill. The owner wants a factory: a standing team that works on one project folder."
+	s := "This is the New team dialog. Use the new-factory skill. The owner wants a standing team that works on one project folder."
 	if b.opt.Container {
 		s += " rig-roll runs in Docker: projects are under /projects, so propose a new folder there."
 	}

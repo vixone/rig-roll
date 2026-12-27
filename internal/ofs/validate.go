@@ -59,7 +59,7 @@ func (l *loader) loadCore() {
 		front := l.docs[file].raw
 		if spawn, ok := front["spawnableBy"]; ok {
 			if hasBlueprint {
-				l.problem(file, "Remove spawnableBy when the factory has a blueprint.")
+				l.problem(file, "Remove spawnableBy when the team has a blueprint.")
 			}
 			for _, name := range stringsIn(spawn) {
 				l.checkWorker(file, "spawnableBy", name)
@@ -134,7 +134,7 @@ func (l *loader) checkRepositories() {
 			case len(forges) == 1:
 				forge = forges[0]
 			case len(forges) > 1:
-				l.problem(manifest, "Set repositories[%d].codeForge for %s/%s because the factory lists multiple codeForges.", i, r.owner, r.name)
+				l.problem(manifest, "Set repositories[%d].codeForge for %s/%s because the team lists multiple codeForges.", i, r.owner, r.name)
 			}
 		}
 		if repos[r] == nil {
@@ -299,11 +299,11 @@ func edges(v any) []Edge {
 func (l *loader) stagePrompt(stage, file string) string {
 	name := path.Clean(file)
 	if !fs.ValidPath(name) || name == "." || strings.Contains(file, "\\") {
-		l.problem(manifest, "Stage %q prompt file %q must be a relative path inside the factory root.", stage, file)
+		l.problem(manifest, "Stage %q prompt file %q must be a relative path inside the team folder.", stage, file)
 		return ""
 	}
 	if l.files[name] == nil {
-		l.problem(manifest, "Stage %q prompt file %q is missing or is not a regular file inside the factory root.", stage, file)
+		l.problem(manifest, "Stage %q prompt file %q is missing or is not a regular file inside the team folder.", stage, file)
 		return ""
 	}
 	f, err := l.open(name)
@@ -318,7 +318,7 @@ func (l *loader) stagePrompt(stage, file string) string {
 		return ""
 	}
 	if digest, ok := l.digests[name]; !ok || sha256.Sum256(data) != digest {
-		l.problem(manifest, "Stage %q prompt file %q changed during loading; load the factory again.", stage, file)
+		l.problem(manifest, "Stage %q prompt file %q changed during loading; load the team again.", stage, file)
 		return ""
 	}
 	if !utf8.Valid(data) {

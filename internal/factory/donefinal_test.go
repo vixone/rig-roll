@@ -55,7 +55,7 @@ func keepsDone(t *testing.T, f *Factory, id string) func(what string) {
 			t.Errorf("%s: the moves log changed", what)
 		}
 		if snapshot(f) != snap {
-			t.Errorf("%s: the factory's state changed", what)
+			t.Errorf("%s: the team's state changed", what)
 		}
 	}
 }

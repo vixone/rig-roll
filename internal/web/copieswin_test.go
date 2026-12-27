@@ -239,16 +239,3 @@ func TestTheCopiesWindowRingsTheWholeNumberBox(t *testing.T) {
 		}
 	}
 }
-
-// Remove this seat stays where it was offered, under the two choices.
-func TestTheCopiesWindowKeepsRemoveThisSeat(t *testing.T) {
-	js := memberLineJS(t) + `
-const has = () => all(wins()[0], (n) => n.tag === 'button' && text(n) === 'Remove this seat').length;
-click('ms-builder'); console.log(has() + ' ' + wins()[0].props.class);
-BUILDER.removable = false; console.log(has());
-`
-	want := "1 mwin right copies-win\n0"
-	if got := node(t, js); got != want {
-		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-}

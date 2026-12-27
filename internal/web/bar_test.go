@@ -178,11 +178,11 @@ at(tree(), { moreOpen: 'fac:c' }); entry('Pause all work'); paint(); say(S.modal
 at(tree()); click($('more-fac-b')); paint(); press('Escape'); paint(); say(S.moreOpen, document.activeElement.id);
 `, `Phonepaired | Servers1 | Keys? | Rebuild rig-roll | more-0
 Phoneproblem | Phone: Telegram refused it.
-team Pause all work | Link to… | Make a crew | Move upAlt ↑ (off) | Move downAlt ↓ | Remove
-b Pause all work | Link to… | Make a crew | Move upAlt ↑ | Move downAlt ↓ | Remove
-c Pause all work | Link to… | Make a crew | Move upAlt ↑ | Move downAlt ↓ (off) | Remove
-lab~x Link to… | Remove
-alone Shoppaused Resume | Make a crew | Remove
+team Pause all work | Link to… | Edit members | Move upAlt ↑ (off) | Move downAlt ↓ | Remove
+b Pause all work | Link to… | Edit members | Move upAlt ↑ | Move downAlt ↓ | Remove
+c Pause all work | Link to… | Edit members | Move upAlt ↑ | Move downAlt ↓ (off) | Remove
+lab~x Link to… | Edit members | Remove
+alone Shoppaused Resume | Edit members | Remove
 POST /api/f/team/resume {}
 pause c
 false more-fac-b`)
@@ -294,7 +294,7 @@ click($('start-new')); say(S.modal);
 `, `factory c chat /f/c c
 team
 b
-home Make your first factory false true
+home Roll your own AI team false true
 new`)
 }
 

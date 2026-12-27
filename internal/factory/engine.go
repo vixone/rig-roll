@@ -1708,7 +1708,7 @@ func (f *Factory) step(id string) (bool, error) {
 		// The check's result is on the card itself (Decision.Check), where
 		// "Run the check again" keeps it current.
 		if check == nil && f.st.Config.Check == "" {
-			ev = append(ev, "No check command is set for this factory, so nothing was run.")
+			ev = append(ev, "No check command is set for this team, so nothing was run.")
 		}
 		if check != nil && len(check.Together) > 1 {
 			ev = append(ev, fmt.Sprintf("%s rig-roll's check ran once on %s with %s merged in, in that order.", togetherWords(it), base, strings.Join(check.Together, ", ")))

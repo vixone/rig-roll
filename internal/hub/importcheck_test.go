@@ -32,7 +32,7 @@ func TestImportRefusesATeamThatCannotStart(t *testing.T) {
 	h, _ := newHub(t)
 	nested, _ := filepath.Abs(filepath.Join("..", "ofs", "testdata", "import", "v1alpha1"))
 	for _, c := range []struct{ name, spec, want string }{
-		{"no blueprint", specFolder(t, ""), "The factory has no blueprint with a start, so rig-roll does not know who goes first."},
+		{"no blueprint", specFolder(t, ""), "The team has no blueprint with a start, so rig-roll does not know who goes first."},
 		{"nested stage", nested, `The stage "deliver" has stages inside it. rig-roll cannot run nested stages; flatten them into one list.`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -96,7 +96,7 @@ func TestAReusedDefinitionThatCannotStartKeepsTheRegisteredSentence(t *testing.T
 		t.Fatal(err)
 	}
 	out, err := h.Create(CreateRequest{Name: "Old", Project: project})
-	if err == nil || !strings.HasPrefix(err.Error(), "The factory was registered, but it cannot start: ") || out == nil || !out.Reused {
+	if err == nil || !strings.HasPrefix(err.Error(), "The team was registered, but it cannot start: ") || out == nil || !out.Reused {
 		t.Fatalf("got %+v, %v", out, err)
 	}
 }

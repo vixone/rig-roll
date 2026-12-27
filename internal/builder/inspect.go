@@ -34,7 +34,7 @@ func (b *Builder) Inspect(dir string) (string, error) {
 	var s strings.Builder
 	fmt.Fprintf(&s, "Folder: %s\n", folder)
 	if name := b.factoryIn(folder); name != "" {
-		fmt.Fprintf(&s, "A factory already works here: %q. One folder has one factory.\n", name)
+		fmt.Fprintf(&s, "A team already works here: %q. One folder has one team.\n", name)
 	}
 	if _, err := os.Stat(filepath.Join(folder, ".git")); err == nil {
 		s.WriteString("Git repository: yes (the team works on a branch in a worktree and you approve each merge).\n")

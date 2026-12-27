@@ -21,9 +21,9 @@ func (e *teamsEnv) stages(id string) string {
 
 func TestTheOwnerAndTheLeadRemoveAStage(t *testing.T) {
 	e := startTeams(t)
-	resp, b := e.do("DELETE", "/api/f/"+e.self+"/stages/review", e.origin(), nil, nil)
+	resp, b := e.do("DELETE", "/api/f/"+e.self+"/stages/build", e.origin(), nil, nil)
 	if resp.StatusCode != 409 || !strings.Contains(string(b), "by condition") {
-		t.Fatalf("review: %d %s", resp.StatusCode, b)
+		t.Fatalf("build: %d %s", resp.StatusCode, b)
 	}
 	resp, b = e.do("DELETE", "/api/f/"+e.self+"/stages/understand", e.origin(), nil, nil)
 	if resp.StatusCode != 200 || e.stages(e.self) != "build review" {

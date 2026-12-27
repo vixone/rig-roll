@@ -347,7 +347,7 @@ for (const [id, key, more] of [['say', 'lead', { mode: 'chat' }], ['reply', 'c:l
 show({ mode: 'chat', feeds: { lead: [{ k: 'you', text: 'See [image-1].\n\nThe owner attached:\n- [image-1] /p/up/1-a.png (shown to you as an image)' }] } });
 const mark = q('a.img-mark'); say(mark.textContent, mark.getAttribute('href'), mark.getAttribute('target'));
 
-S.view = 'home'; openNewFactory(); paint();
+S.view = 'home'; openNewFactory(); nfMode('chat'); paint();
 const bd = () => $('bd-say');
 bd().scrollHeight = 100; bd().value = 'longer'; fire('input', bd()); say('bd typed', bd().style.height);
 bd().scrollHeight = 60; bd().value = 'short'; S.bd.draft = 'short'; paint(); say('bd drawn', bd().style.height);
@@ -418,7 +418,7 @@ const sent = () => calls.filter((c) => !c.startsWith('GET')).join(' ; ');
 const members = [member('lead'), member('builder', { removable: true, copies: [{ name: 'builder-1', displayName: 'Builder 1' }, { name: 'builder-2', displayName: 'Builder 2' }] })];
 const seat = (more) => show(Object.assign({ settings: 'members', cell: 'ms-builder', scale: { roles: [], tasks: [], holds: [] }, scaleDraft: {}, scaleAsk: null }, more), { members });
 seat(); calls.length = 0; $('sc-size-hi-builder').value = '4'; fire('input', $('sc-size-hi-builder')); await due(); say('scale', sent());
-seat(); calls.length = 0; click(button('Remove Builder from the team')); await settle(); say('remove', sent(), confirms.length);
+seat(); calls.length = 0; S.cell = 'mx-builder'; paint(); click(button('Remove from the team')); await settle(); say('remove', sent(), confirms.length);
 seat({ scaleAsk: { role: 'builder', text: 'Past Highest?' } });
 calls.length = 0; click(button('Yes, fix it past Highest')); say('yes', sent().includes('"anyway":true'));
 seat({ scaleAsk: { role: 'builder', text: 'Past Highest?' } }); click(button('No, keep it as it is')); say('no', S.scaleAsk);
@@ -461,7 +461,7 @@ func TestThePagesModelsAndResearchTeamsAreWired(t *testing.T) {
 	got := wired(t, `
 const posted = () => calls.filter((c) => c.startsWith('POST')).join(' ; ');
 const web = { title: 'Web search', ready: false, state: 'none', text: 'Free search.', from: 'not installed' };
-const form = (ready) => { openNewFactory('research'); Object.assign(S.nf, { busy: false, name: 'Notes', folder: '/p/notes', provider: 'chatgpt', seats: { makers: [], seats: [], web: Object.assign({}, web, { ready }) } }); paint(); return button('Launch factory'); };
+const form = (ready) => { openNewFactory('research'); Object.assign(S.nf, { busy: false, name: 'Notes', folder: '/p/notes', provider: 'chatgpt', seats: { makers: [], seats: [], web: Object.assign({}, web, { ready }) } }); paint(); return button('Start the team'); };
 S.view = 'home'; S.hub = { factories: [], waiting: [], links: [], templates: [{ id: 'research', name: 'Research', roles: [], members: [] }] };
 say('launch', form(false).hasAttribute('disabled'), form(true).hasAttribute('disabled'));
 calls.length = 0; click(form(true)); await settle(); say('provider', posted().includes('"provider":"chatgpt"'));
@@ -470,11 +470,11 @@ form(false); calls.length = 0; click($('nf-web-install')); say('install', posted
 seatPreview = (req) => h('i', { id: 'marker-seats' }, JSON.stringify(req));
 const proposal = (more) => { S.bd = { chat: { id: 'c1' }, name: 'Notes', where: '' }; return proposalCard(Object.assign({ template: 'research', scaling: true, members: [{ name: 'lead', role: 'foreman', highest: 2 }] }, more)); };
 const card = () => proposal({ schedule: { words: 'daily', text: 'Look again' } });
-const off = () => button('Launch this factory', card()).hasAttribute('disabled');
+const off = () => button('Start this team', card()).hasAttribute('disabled');
 S.nf.seats = { web }; S.nf.check = { noGit: true };
 say('proposal', card().querySelector('#marker-seats').textContent.includes('"chat":"c1"'), off(), card().querySelector('#np-schedule').textContent.includes('daily'), card().textContent.includes('More copies won'));
 S.nf.seats = null; say('code proposal', off(), card().textContent.includes('More copies won'));
-calls.length = 0; click(button('Launch this factory', card())); await settle(); say('confirm', posted().includes('"provider":"chatgpt"'));
+calls.length = 0; click(button('Start this team', card())); await settle(); say('confirm', posted().includes('"provider":"chatgpt"'));
 S.modal = null;
 
 const scale = (more) => { show({ settings: 'members', scale: { roles: [], holds: [], tasks: [] } }, Object.assign({ git: false }, more)); return $('set-atonce').closest('.mlim').textContent; };

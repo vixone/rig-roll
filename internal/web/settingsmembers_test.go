@@ -29,7 +29,7 @@ say(q('.scale-note').textContent, q('#part-scale').textContent.includes('Waits f
 say(q('#set-body').querySelectorAll('.mhead').map((x) => x.children.map((c) => c.textContent).join()).join(' | '));
 say(lines());
 say(!!$('cfg-cap'), !!q('.mwin'), q('#part-spend').querySelectorAll('[role="meter"]').length);
-`, `Members,How work runs,Schedules
+`, `Members,How work runs,Schedules,Definition,Tidy
 Members
 Scaling,Limits
 A <note> true false false

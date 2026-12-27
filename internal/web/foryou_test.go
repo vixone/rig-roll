@@ -169,7 +169,7 @@ say('first', at(look(0)));
 say('29 min', at(look(29)));
 say('29 more', at(look(29)));
 say('30 min away', at(look(30)));
-S.fid = 'b'; say('another factory', at(look(1)));
+S.fid = 'b'; say('another team', at(look(1)));
 // A hidden tab writes nothing; hiding it notes that the page was seen.
 document.hidden = true; const was = store['rigroll.looked.*']; look(5); say('hidden', store['rigroll.looked.*'] === was);
 look(0, true); say('on hiding', JSON.parse(store['rigroll.looked.*']).seen === clock);
@@ -181,7 +181,7 @@ say('private', at(look(0)) > 0, at(look(45)) > 0);
 29 min 0
 29 more 0
 30 min away 58
-another factory 58
+another team 58
 hidden true
 on hiding true
 private true true`

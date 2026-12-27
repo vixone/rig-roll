@@ -42,7 +42,7 @@ func (f *Factory) SayOutside(text, quote, ref string, pictures [][]byte) (waits,
 		m := f.member(f.def.Foreman)
 		switch {
 		case m == nil:
-			return nil, errors.New("This factory has no Lead.")
+			return nil, errors.New("This team has no Lead.")
 		case f.shut || f.isClosed():
 			return nil, errClosed
 		case f.st.Held: // it would not be answered

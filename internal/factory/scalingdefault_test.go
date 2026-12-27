@@ -37,11 +37,11 @@ func slotsOf(f *Factory) int {
 }
 
 // A new team starts with Scaling off and one copy of each member, but for
-// the Swarm crew and Lead and workers, which start with it on.
+// Lead and workers, which starts with it on.
 func TestANewTeamStartsWithScalingOff(t *testing.T) {
 	realDefault(t)
-	on := map[string]int{"swarm": 10, "workers": 2} // the most Workers
-	for _, name := range []string{"starter", "debug", "research", "solo", "factory", "swarm", "workers"} {
+	on := map[string]int{"workers": 2} // the most Workers
+	for _, name := range []string{"starter", "debug", "research", "solo", "factory", "workers"} {
 		t.Run(name, func(t *testing.T) {
 			f := heldOpen(t, template(t, name, true))
 			if got := !f.Config().NoScale; got != (on[name] > 0) {

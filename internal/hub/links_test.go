@@ -84,7 +84,7 @@ func TestAddLinkSurvivesReload(t *testing.T) {
 func TestAddLinkRefusals(t *testing.T) {
 	h, _ := newHub(t, "a", "b")
 	if _, err := h.AddLink("a", "zzz", "check it", true); err == nil {
-		t.Fatal("unknown factory accepted")
+		t.Fatal("unknown team accepted")
 	}
 	if _, err := h.AddLink("a", "a", "check it", true); err == nil {
 		t.Fatal("link to itself accepted")

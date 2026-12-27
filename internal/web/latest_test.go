@@ -6,11 +6,11 @@ import (
 	"testing"
 )
 
-// The New factory window shows each member's model and, with several
+// The New factory window says what the members run on and, with several
 // providers, a choice of one; what it shows is what Launch asks for.
 func TestThePageShowsTheModelsBeforeLaunch(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "titleCase") + fn(t, src, "nfProvider") + fn(t, src, "nfPath") + fn(t, src, "seatPreview") + `
+	js := tagJS + fn(t, src, "titleCase") + fn(t, src, "nfProvider") + fn(t, src, "nfPath") + fn(t, src, "seatPreview") + fn(t, src, "modelsLine") + fn(t, src, "anSeg") + `
 const S = { nf: { provider: '', seats: null, seatsKey: '' } };
 let ask = null; function soon(k, f) { ask = f; }
 function render() {}
@@ -20,7 +20,7 @@ async function api(m, p, body) { asked.push(p + ' ' + JSON.stringify(body)); ret
   const before = seatPreview({ template: 'starter' });
   await ask(); ask = null;
   const out = String(seatPreview({ template: 'starter' }));
-  console.log([before === null, ask === null, nfProvider(), /Latest Opus \(now 5.6\)/.test(out), /Anthropic/.test(out) && /ChatGPT/.test(out), asked[0]].join('|'));
+  console.log([before === null, ask === null, nfProvider(), /Models: Opus\. Change them later/.test(out), /Anthropic/.test(out) && /ChatGPT/.test(out), asked[0]].join('|'));
 })();
 `
 	want := `true|true|anthropic|true|true|/api/factories/preview {"template":"starter"}`

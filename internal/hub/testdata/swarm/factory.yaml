@@ -1,5 +1,5 @@
 schemaVersion: "0.2.0"
-name: Swarm crew
+name: Swarm
 description: You send one big goal, and workers build its pieces side by side. It runs on auto mode, so the plan starts by itself and it asks only when something needs you. Six workers cost about $40 an hour at list prices with Claude Sonnet.
 repositories: []
 workerDefaults: {}

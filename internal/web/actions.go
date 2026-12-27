@@ -140,6 +140,7 @@ type actArgs struct {
 	Limit                                   int
 	Period                                  string
 	Address, Path, Commit, Hash             string
+	Changes                                 bool // team_seat add_member
 	SendTo                                  *string
 	// team_schedule (schedules.go).
 	Kind, At, Cron, Zone string
@@ -418,6 +419,16 @@ func init() {
 				return "Sent " + c.a.Wait + " to " + c.f.MemberName(c.a.Copy) + ".", nil
 			},
 			did: func(c *actCtx) string { return "sent " + c.a.Wait + " to " + c.f.MemberName(c.a.Copy) + " at once" }},
+		{Name: "seat.add_member", Tool: "team_seat", Verb: "add_member", Route: "POST /api/f/{id}/roles", Say: "add a member to the team, only when the owner asks",
+			run: func(c *actCtx) (string, error) {
+				id, err := c.f.AddMember(factory.NewMember{Name: c.a.Member, Template: strings.TrimSpace(c.a.Template), Job: c.a.Prompt, After: strings.TrimSpace(c.a.After), Changes: c.a.Changes})
+				if err != nil {
+					return "", fmt.Errorf("%w %s", err, memberHelp(c.f))
+				}
+				return "Added " + c.f.MemberName(id) + " (" + id + ") with a stage of its own. The owner can change its model and prompt in Settings.", nil
+			},
+			did:  func(c *actCtx) string { return "added the member " + c.a.Member },
+			Undo: "Remove in its menu in Settings, Members"},
 		{Name: "seat.add_stage", Tool: "team_seat", Verb: "add_stage", Route: "POST /api/f/{id}/stages", Say: "add a stage to the blueprint",
 			run: func(c *actCtx) (string, error) {
 				if err := c.f.AddStage(c.a.After, c.a.Stage, c.a.Worker, c.a.Prompt); err != nil {
@@ -798,7 +809,7 @@ func init() {
 		{Name: "page.chat_cards", Route: "PUT /api/chat/cards", Why: "Whether cards reach the owner's phone is his own choice, for every team."},
 		{Name: "page.chat_reports", Route: "PUT /api/chat/reports", Why: "Which reports reach the owner's phone is his own choice, for every team."},
 		{Name: "page.send_key", Route: "POST /api/f/{id}/send/key", Why: "The key to the git address is the owner's secret; no member gives or changes it."},
-		{Name: "page.factory_move", Route: "POST /api/factories/move", Why: "The owner arranges the factories in his bar; it changes nothing about a team."},
+		{Name: "page.factory_move", Route: "POST /api/factories/move", Why: "The owner arranges the teams in his bar; it changes nothing about a team."},
 		{Name: "page.new_team_preview", Route: "POST /api/factories/preview", Why: "It shows the owner which model each member of a team about to be made would get, and changes nothing."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
@@ -808,7 +819,7 @@ func init() {
 		{Name: "page.release", Route: "POST /api/release", Why: "The command line's release of a held team, with its own token; a held team has no Lead at work."},
 		{Name: "page.agent", Route: "POST /api/agent/{tool}", Why: "This is where the members' tools come in."},
 		{Name: "page.limits", Route: "POST /api/limits", Why: "Opening the top bar's panel asks for newer plan limits; the Lead reads the same figures with team_read, what money, which asks too."},
-		{Name: "page.folders", Route: "POST /api/folders", Why: "The folder line of the New factory window on the hub: it lists this computer's folders for the owner to pick from."},
+		{Name: "page.folders", Route: "POST /api/folders", Why: "The folder line of the New team window on the hub: it lists this computer's folders for the owner to pick from."},
 		{Name: "page.builder_open", Route: "POST /api/builder/chats", Why: "The hub's builder makes new teams in its own chat with the owner; it is not a part of this team."},
 		{Name: "page.builder_say", Route: "POST /api/builder/chats/{chat}/say", Why: "The hub's builder chat is the owner's own."},
 		{Name: "page.builder_confirm", Route: "POST /api/builder/chats/{chat}/confirm", Why: "The hub's builder chat is the owner's own."},
@@ -1506,4 +1517,17 @@ func (s *Server) teamRead(f *factory.Factory, crew bool, what, member string, li
 	}
 	b, err := json.Marshal(out)
 	return string(b), err
+}
+
+// memberHelp lists what add_member can name, for a call that was refused.
+func memberHelp(f *factory.Factory) string {
+	c := f.MemberChoices()
+	var ready, after []string
+	for _, m := range c.Members {
+		ready = append(ready, m.ID+" ("+m.Job+")")
+	}
+	for _, s := range c.Spots {
+		after = append(after, firstOf(s.After, "(empty: before the first)"))
+	}
+	return "Ready-made members for template: " + strings.Join(ready, ", ") + ". It can step in after: " + strings.Join(after, ", ") + "."
 }

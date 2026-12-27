@@ -53,7 +53,7 @@ type Unsaved struct {
 // NoFactoryError is returned for a factory id that is not registered.
 type NoFactoryError struct{ ID string }
 
-func (e *NoFactoryError) Error() string { return fmt.Sprintf("There is no factory %q.", e.ID) }
+func (e *NoFactoryError) Error() string { return fmt.Sprintf("There is no team %q.", e.ID) }
 
 // RefusedError says why a team's files are not deleted. Nothing has changed.
 type RefusedError struct{ Why string }
@@ -69,9 +69,9 @@ type LeftError struct {
 
 func (e *LeftError) Error() string {
 	if e.Folder == "" {
-		return "The factory was removed, but not everything was cleaned up: " + e.Err.Error()
+		return "The team was removed, but not everything was cleaned up: " + e.Err.Error()
 	}
-	return "The factory was removed, but its files could not all be deleted. What is left is in " + e.Folder + ". The reason: " + e.Err.Error()
+	return "The team was removed, but its files could not all be deleted. What is left is in " + e.Folder + ". The reason: " + e.Err.Error()
 }
 
 func (e *LeftError) Unwrap() error { return e.Err }
@@ -242,7 +242,7 @@ func (h *Hub) drop(id string, files bool) (e Entry, f *factory.Factory, lerr, er
 		return e, nil, nil, &NoFactoryError{id}
 	}
 	if h.closing {
-		return e, nil, nil, errors.New("rig-roll is stopping. Remove the factory once it runs again.")
+		return e, nil, nil, errors.New("rig-roll is stopping. Remove the team once it runs again.")
 	}
 	e, f = h.reg[i], h.factories[id]
 	if files {
@@ -252,7 +252,7 @@ func (h *Hub) drop(id string, files bool) (e Entry, f *factory.Factory, lerr, er
 	}
 	next := slices.Delete(slices.Clone(h.reg), i, i+1)
 	if err := store.WriteJSON(h.registryPath(), next); err != nil {
-		return e, nil, nil, fmt.Errorf("The factory was not removed: %w", err)
+		return e, nil, nil, fmt.Errorf("The team was not removed: %w", err)
 	}
 	h.reg = next
 	delete(h.factories, id)
@@ -285,7 +285,7 @@ func (h *Hub) refuseLocked(e Entry) error {
 	}
 	for _, x := range h.reg {
 		if x.ID != e.ID && worktree.Inside(folder, x.Project) {
-			return &RefusedError{fmt.Sprintf("The factory %q works in %s, inside %s, so the folder is not deleted. Remove that factory first.", x.Name, x.Project, folder)}
+			return &RefusedError{fmt.Sprintf("The team %q works in %s, inside %s, so the folder is not deleted. Remove that team first.", x.Name, x.Project, folder)}
 		}
 	}
 	return nil

@@ -55,8 +55,7 @@ func TestOneMemberWindowIsOpenAtATimeAndHoldsItsExplanation(t *testing.T) {
 const state = () => S.cell + ' ' + wins().length + ' ' + S.focusNext;
 click('mm-builder'); console.log(state() + ' ' + byId('mm-builder').props['aria-expanded']);
 console.log(text(wins()[0]));
-console.log(text(wins()[0]).includes('--review-model'));
-click('mm-reviewer'); console.log(text(wins()[0]).includes('--review-model'));
+click('mm-reviewer');
 S.models = null; console.log(text(wins()[0]).startsWith('Asking Pi which models it can reach…') + ' ' + !!find(setMembers(), (n) => n.props.class === 'model-pick') + ' ' + !!byId('mm-reviewer').props.disabled);
 S.models = [];
 click('mt-builder'); console.log(S.cell + ' ' + wins().length + ' ' + S.pickFocus + ' ' + all(wins()[0], (n) => n.props.role === 'option').map((n) => text(n) + (n.props['aria-selected'] === 'true' ? '*' : '')).join(','));
@@ -68,12 +67,10 @@ click('mfb-builder'); console.log(S.cell + '.' + wins().length);
 `
 	want := "mm-builder 1 model-q true\n" +
 		"The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.\n" +
-		"false\n" +
-		"true\n" +
 		"true false false\n" +
 		"mt-builder 1 true off,high*\n" +
 		"ms-builder 1 sc-size-auto-builder\n" +
-		"Remove this seat true\n" +
+		" true\n" +
 		"mfb-builder 1 mf-builder true\n" +
 		"Fresh startCompactionAtWhen a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.How sessions workWorking members start a new Pi session for each task; the Lead keeps one.The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.Below that number, Pi summarises older messages on its own when the context is nearly full.\n" +
 		".0"
@@ -91,9 +88,8 @@ console.log(lines());
 delete BUILDER.line; delete REVIEWER.line; REVIEWER.model = 'openai/gpt';
 console.log(lines());
 `
-	same := "Reviewer reviews on the same provider (anthropic) as Builder. A review is more independent on another one."
 	never := "This model holds 100k tokens, so the fresh start will not come: Pi compacts the chat earlier, at about 84k."
-	want := "0:\n1:\n2:" + same + "\n" +
+	want := "0:\n1:\n2:\n" +
 		"0:\n1:" + never + "\n2:\n" +
 		"0:\n1:" + never + "\n2:"
 	if got := node(t, js); got != want {

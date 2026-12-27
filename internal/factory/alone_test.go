@@ -92,7 +92,7 @@ func TestAnAgentAloneHearsOnlyOfWhatItHas(t *testing.T) {
 					t.Errorf("the prompt says: …%s…", prompt[max(at[0]-80, 0):min(at[1]+40, len(prompt))])
 				}
 			}
-			for _, want := range []string{"the only agent of the factory", "## Your role as Lead", "## Your tasks", "## What you can do", "Merges go through rig-roll's merge card"} {
+			for _, want := range []string{"the only agent of the team", "## Your role as Lead", "## Your tasks", "## What you can do", "Merges go through rig-roll's merge card"} {
 				if !strings.Contains(prompt, want) {
 					t.Errorf("the prompt misses %q", want)
 				}

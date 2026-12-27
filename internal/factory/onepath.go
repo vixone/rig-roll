@@ -21,7 +21,7 @@ func (f *Factory) stopMember(name, note string) error {
 	}
 	f.mu.Unlock()
 	if len(ms) == 0 {
-		return fmt.Errorf("This factory has no member called %q.", name)
+		return fmt.Errorf("This team has no member called %q.", name)
 	}
 	var first error
 	for _, m := range ms {

@@ -1,7 +1,7 @@
 package builder
 
-// A team from the Swarm crew template starts on auto mode, and the New
-// factory chat is told to say so.
+// A team from a template on auto mode starts on it, and the New
+// team chat is told to say so.
 
 import (
 	"io/fs"
@@ -17,7 +17,7 @@ import (
 func TestTheChatsSwarmStartsOnAutoMode(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	pitest.Use(t)
-	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"swarm": os.DirFS("../../templates/swarm")}, Order: []string{"swarm"}})
+	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"swarm": os.DirFS("../hub/testdata/swarm")}, Order: []string{"swarm"}})
 	if err != nil {
 		t.Fatal(err)
 	}

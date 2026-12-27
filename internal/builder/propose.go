@@ -85,12 +85,12 @@ var nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	c := b.chatFor(chat)
 	if c == nil {
-		return "", errors.New("This dialog is not for a new factory.")
+		return "", errors.New("This dialog is not for a new team.")
 	}
 	p.Kind = "factory"
 	p.Name = strings.TrimSpace(p.Name)
 	if p.Name == "" {
-		return "", errors.New("Give the factory a name.")
+		return "", errors.New("Give the team a name.")
 	}
 	folder, _, err := b.opt.Hub.Folder(p.Folder)
 	if err != nil {
@@ -98,7 +98,7 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	}
 	p.Folder = folder
 	if existing := b.factoryIn(folder); existing != "" {
-		return "", fmt.Errorf("The factory %q already works in %s. One folder has one factory; propose another folder.", existing, folder)
+		return "", fmt.Errorf("The team %q already works in %s. One folder has one team; propose another folder.", existing, folder)
 	}
 	if err := checkSchedule(p.Schedule); err != nil {
 		return "", err
@@ -203,7 +203,7 @@ func (b *Builder) ConfirmFrom(chat, name, folder string, from hub.GitSource, pro
 	if strings.TrimSpace(folder) == "" && from.Git == "" {
 		folder = p.Folder
 	}
-	out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, Builtin: p.Template, FitCap: true, GitSource: from, Provider: strings.Join(provider, "")})
+	out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, FitCap: true, GitSource: from, Provider: strings.Join(provider, "")})
 	if err != nil {
 		return nil, err
 	}
@@ -391,17 +391,6 @@ func roleOf(def *ofs.Factory, name string) string {
 		return "foreman"
 	}
 	return "custom"
-}
-
-// ProposedTemplate is the built-in template a chat's proposal was written
-// from, or "".
-func (b *Builder) ProposedTemplate(chat string) string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if c := b.chat[chat]; c != nil && c.Proposal != nil {
-		return c.Proposal.Template
-	}
-	return ""
 }
 
 // Proposed is the spec folder and the project folder of a chat's proposal,

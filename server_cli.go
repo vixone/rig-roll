@@ -256,7 +256,7 @@ func serverSetup(ctx context.Context, args []string) error {
 	} else {
 		ssh += " " + d.Host
 	}
-	fmt.Printf("\n%s is on your page: %s\n\nSign in to a model there, once:\n  %s pi --agent-dir /home/rigroll/.rig-roll/pi-agent\nthen type /login. After that, press New factory on the page and pick %s under Where.\n",
+	fmt.Printf("\n%s is on your page: %s\n\nSign in to a model there, once:\n  %s pi --agent-dir /home/rigroll/.rig-roll/pi-agent\nthen type /login. After that, press New team on the page and pick %s under Where.\n",
 		*name, si.page(), ssh, *name)
 	return nil
 }

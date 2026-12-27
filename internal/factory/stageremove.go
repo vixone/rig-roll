@@ -127,8 +127,15 @@ func bypass(s *ofs.Scope, name string) (next string, from []string, err error) {
 	if len(s.Stages) == 1 {
 		return "", nil, fmt.Errorf("%q is the team's only stage, and a team needs one. Nothing was changed.", name)
 	}
+	// A stage that can send work back, as a review does, is taken for its way
+	// on: without it nothing is sent back.
 	to := s.Stages[i].To
-	if len(to) != 1 || conditional(to) {
+	if conditional(to) {
+		to = slices.DeleteFunc(slices.Clone(to), func(e ofs.Edge) bool {
+			return slices.ContainsFunc(s.Stages[:i], func(st *ofs.Stage) bool { return st.Name == e.Stage })
+		})
+	}
+	if len(to) != 1 {
 		return "", nil, fmt.Errorf("The stage %q chooses where to go next by condition, so rig-roll cannot work out what comes after it. Nothing was changed.", name)
 	}
 	next = to[0].Stage

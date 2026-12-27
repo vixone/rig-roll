@@ -165,7 +165,7 @@ type ContextUsage struct {
 // errEnded is returned when a member's Pi exits during a request.
 var errEnded = errors.New("this member's Pi ended")
 
-var errClosed = errors.New("the factory is stopping")
+var errClosed = errors.New("the team is stopping")
 
 func (m *Member) state() *MemberState { return m.f.st.Members[m.Name] }
 

@@ -683,7 +683,7 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 		"With Scaling on, rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap. With it off, each seat stays at Lowest.",
 		"A copy with nothing to do stops after 10 minutes, or at once while more copies run than Highest. It never stops in the middle of a stage, and a seat never drops below Lowest.",
 		"A fixed number switches rig-roll's choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.",
-		"Money: past 80% of the daily limit no extra copies start; at the limit the factory pauses and asks you.",
+		"Money: past 80% of the daily limit no extra copies start; at the limit the team pauses and asks you.",
 		"You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.",
 	}, "\n")
 	if got := node(t, js); got != want {
@@ -723,18 +723,22 @@ func TestThePageShowsScaling(t *testing.T) {
 }
 
 // A seat fixed at 0 says it is off, not that a copy starts when needed;
-// Remove this seat says in its confirm what happens to the seat's notes and
+// removing a member says in its confirm what happens to its stage, notes and
 // files, and its words go in as text.
 func TestRemoveThisSeatAndOffInWords(t *testing.T) {
 	src := pageScript(t)
 	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "removeSeatText") + `
+const S = { fac: { stageList: [{ name: 'build', worker: 'builder2' }, { name: 'review', worker: 'checker' }] } };
+const members = () => [off, other, checker];
+const checker = { name: 'checker', displayName: 'Checker', role: 'review', copies: [] };
 const off = { name: 'builder2', displayName: 'Builder2', statusText: 'Idle', pin: { n: 0, by: 'owner' }, copies: [], nearOf: 'Builder' };
 const other = { name: 'helper', displayName: 'Helper', statusText: 'Idle', copies: [] };
-console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeatText(other)].join(' | '));
+console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeatText(other), removeSeatText(checker)].join(' | '));
 `
 	want := "Off: fixed at 0 copies by you | starts when needed | " +
-		"Remove Builder2? Its copies stop and its tab goes away. Its notes are added to Builder's notes. Its files move to .rig-roll/retired/builder2/ and are kept; the Lead can bring the seat back when you ask. | " +
-		"Remove Helper? Its copies stop and its tab goes away. Its notes are kept in the retired folder. Its files move to .rig-roll/retired/helper/ and are kept; the Lead can bring the seat back when you ask."
+		"Remove Builder2 from the team? Tasks no longer stop at build and go straight on. Its notes are added to Builder's notes. Its files are kept in .rig-roll/retired/builder2/. | " +
+		"Remove Helper from the team? Its files are kept in .rig-roll/retired/helper/. | " +
+		"Remove Checker from the team? Tasks no longer stop at review and go straight on. Nobody reviews the work before the merge card. Its files are kept in .rig-roll/retired/checker/."
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}

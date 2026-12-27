@@ -21,7 +21,7 @@ func TestOnlyTheFactoryOnRigRollsCheckoutCanRebuild(t *testing.T) {
 		}
 	}
 	if !h.Factory("self").CanRebuild() || h.Factory("other").CanRebuild() {
-		t.Fatal("CanRebuild is on the wrong factory")
+		t.Fatal("CanRebuild is on the wrong team")
 	}
 
 	// Busy is every factory's.

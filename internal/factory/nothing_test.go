@@ -34,7 +34,7 @@ func openSending(t *testing.T, dir string) (*Factory, chan Done) {
 
 func openFrom(t *testing.T, f *Factory) {
 	t.Helper()
-	if _, err := f.OpenLinked("Work came in from the factory A.", "From A T-7: A word", Origin{Factory: "a", FactoryName: "A", Task: "T-7"}, ""); err != nil {
+	if _, err := f.OpenLinked("Work came in from the team A.", "From A T-7: A word", Origin{Factory: "a", FactoryName: "A", Task: "T-7"}, ""); err != nil {
 		t.Fatal(err)
 	}
 }

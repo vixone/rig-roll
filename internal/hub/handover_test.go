@@ -203,7 +203,7 @@ func TestMissingFactoryDoesNotBlock(t *testing.T) {
 	os.RemoveAll(factory.DefDir(b.Project))
 	a.Say("lead", "Build the parser", "")
 	waitFor(t, "the message", func() bool {
-		return said(item(t, a, "T-1"), "Could not send this to B: that factory is missing or could not start.")
+		return said(item(t, a, "T-1"), "Could not send this to B: that team is missing or could not start.")
 	})
 	if it := item(t, a, "T-1"); it.State != "done" || it.Result == nil {
 		t.Fatalf("A's task = %s %+v", it.State, it.Result)
