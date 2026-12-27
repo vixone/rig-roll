@@ -95,7 +95,7 @@ func TestANoChangesNothingOnTheServer(t *testing.T) {
 	if len(f.ran) != 1 || len(*asked) != 1 {
 		t.Fatalf("ran %q, asked %q", f.ran, *asked)
 	}
-	for _, w := range []string{"Ubuntu 24.04.1 LTS", "git openssh-client", "Node " + NodeVersion, "Go " + GoVersion, "Pi " + PiVersion, "Chromium", "rigroll", "127.0.0.1:4600"} {
+	for _, w := range []string{"Ubuntu 24.04.1 LTS", "git openssh-client", "Node " + nodeVersion, "Go " + goVersion, "Pi " + piVersion, "Chromium", "rigroll", "127.0.0.1:4600"} {
 		if !strings.Contains(out.String(), w) {
 			t.Errorf("what it will install does not say %q:\n%s", w, out)
 		}
@@ -144,8 +144,8 @@ func TestAFailedStepIsNamedAndASecondRunGoesThroughThemAll(t *testing.T) {
 		t.Error("asked", *asked)
 	}
 	all := strings.Join(f.ran, "\n")
-	for _, want := range []string{"apt-get install", "node-v" + NodeVersion + "-linux-arm64.tar.xz", "go" + GoVersion + ".linux-arm64.tar.gz",
-		"pi-coding-agent@" + PiVersion, "install-browser chromium", "useradd", "Neil", "rig-roll.new", "systemctl enable rig-roll"} {
+	for _, want := range []string{"apt-get install", "node-v" + nodeVersion + "-linux-arm64.tar.xz", "go" + goVersion + ".linux-arm64.tar.gz",
+		"pi-coding-agent@" + piVersion, "install-browser chromium", "useradd", "Neil", "rig-roll.new", "systemctl enable rig-roll"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("no step did %q", want)
 		}
@@ -199,9 +199,9 @@ const installed = fresh + "installed=yes\nours=yes\nuser=yes\n"
 func TestRemoveNamesTheTeamsAndRemovesNothingWithoutAYes(t *testing.T) {
 	f := &fake{check: installed, teams: two}
 	o, out, asked := options(t, f) // Enter alone: no
-	gone, err := Remove(context.Background(), o, "box", t.TempDir())
-	if gone || !errors.Is(err, ErrNo) {
-		t.Fatal(gone, err)
+	err := Remove(context.Background(), o, "box", t.TempDir())
+	if !errors.Is(err, ErrNo) {
+		t.Fatal(err)
 	}
 	for _, w := range []string{"Demo shop", "Docs", "/home/rigroll", "packages stay"} {
 		if !strings.Contains(out.String(), w) {
@@ -222,9 +222,9 @@ func TestNoAnswerToTheSaveQuestionRemovesNothing(t *testing.T) {
 		}
 		return true, nil
 	}
-	gone, err := Remove(context.Background(), o, "box", t.TempDir())
-	if gone || !errors.Is(err, ErrNo) || f.count("systemctl stop") != 0 || f.count("userdel") != 0 {
-		t.Fatal(gone, err, f.ran)
+	err := Remove(context.Background(), o, "box", t.TempDir())
+	if !errors.Is(err, ErrNo) || f.count("systemctl stop") != 0 || f.count("userdel") != 0 {
+		t.Fatal(err, f.ran)
 	}
 }
 
@@ -232,9 +232,9 @@ func TestRemoveSavesTheTeamsFirst(t *testing.T) {
 	f := &fake{check: installed, teams: two}
 	o, _, asked := options(t, f, true) // yes, and Enter to the save
 	dir := t.TempDir()
-	gone, err := Remove(context.Background(), o, "box", dir)
-	if !gone || err != nil || len(*asked) != 2 {
-		t.Fatal(gone, err, *asked)
+	err := Remove(context.Background(), o, "box", dir)
+	if err != nil || len(*asked) != 2 {
+		t.Fatal(err, *asked)
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "*.tar.gz"))
 	if len(files) != 2 {
@@ -258,9 +258,9 @@ func TestAFailedSaveRemovesNothingAndStartsTheServerAgain(t *testing.T) {
 	f := &fake{check: installed, teams: two, fail: map[string]string{"rig-roll save": "disk full"}}
 	o, _, _ := options(t, f, true)
 	dir := t.TempDir()
-	gone, err := Remove(context.Background(), o, "box", dir)
-	if gone || err == nil || !strings.Contains(err.Error(), "disk full") || !strings.Contains(err.Error(), "Nothing was removed") {
-		t.Fatal(gone, err)
+	err := Remove(context.Background(), o, "box", dir)
+	if err == nil || !strings.Contains(err.Error(), "disk full") || !strings.Contains(err.Error(), "Nothing was removed") {
+		t.Fatal(err)
 	}
 	if f.count("userdel") != 0 || f.count("systemctl start rig-roll") != 1 {
 		t.Fatal(f.ran)
@@ -305,15 +305,15 @@ func TestTheVersionsAreTheDockerImagesAndTheModules(t *testing.T) {
 		return string(b)
 	}
 	docker := read("Dockerfile")
-	for _, want := range []string{"ARG PI_VERSION=" + PiVersion + "\n", "ARG PLAYWRIGHT_CLI_VERSION=" + PlaywrightVersion + "\n",
-		"node:" + strings.Split(NodeVersion, ".")[0] + "-"} {
+	for _, want := range []string{"ARG PI_VERSION=" + piVersion + "\n", "ARG PLAYWRIGHT_CLI_VERSION=" + playwrightVersion + "\n",
+		"node:" + strings.Split(nodeVersion, ".")[0] + "-"} {
 		if !strings.Contains(docker, want) {
 			t.Errorf("the Dockerfile does not have %q", want)
 		}
 	}
 	mod := regexp.MustCompile(`(?m)^go (\d+\.\d+)`).FindStringSubmatch(read("go.mod"))
-	if !strings.HasPrefix(GoVersion, mod[1]+".") {
-		t.Errorf("go.mod asks for Go %s, setup installs %s", mod[1], GoVersion)
+	if !strings.HasPrefix(goVersion, mod[1]+".") {
+		t.Errorf("go.mod asks for Go %s, setup installs %s", mod[1], goVersion)
 	}
 }
 
@@ -326,8 +326,8 @@ func TestCtrlCBeforeAnythingChangesIsNoAnswer(t *testing.T) {
 		"setup, looking":   {"os-release", fresh, Setup},
 		"update, looking":  {"os-release", installed, Update},
 		"update, building": {"build", installed, Update},
-		"remove, looking":  {"os-release", installed, func(ctx context.Context, o Options) error { _, err := Remove(ctx, o, "box", ""); return err }},
-		"remove, listing":  {"registry.json", installed, func(ctx context.Context, o Options) error { _, err := Remove(ctx, o, "box", ""); return err }},
+		"remove, looking":  {"os-release", installed, func(ctx context.Context, o Options) error { return Remove(ctx, o, "box", "") }},
+		"remove, listing":  {"registry.json", installed, func(ctx context.Context, o Options) error { return Remove(ctx, o, "box", "") }},
 	} {
 		ctx, cancel := context.WithCancel(context.Background())
 		f := &fake{check: c.check}

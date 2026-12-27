@@ -1,33 +1,18 @@
 package ofs
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// writeAll writes files into a folder, by slash path.
-func writeAll(t *testing.T, root string, files map[string]string) {
-	t.Helper()
-	for name, text := range files {
-		p := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 // A 0.2.0 folder that loads is copied as it is, so its unused parts are
 // found in the folder and not in the import's report.
 func TestEachPartOfTheFolderThatIsNotUsedIsListed(t *testing.T) {
 	src := t.TempDir()
 	scorer := "---\nname: Quality\nworkers: [builder]\nsecrets: [JUDGE_KEY]\nlabels:\n  - {value: good, score: 1}\n  - {value: poor, score: 0}\npassingScore: 0.5\n---\nJudge.\n"
-	writeAll(t, src, map[string]string{
+	writeFiles(t, src, map[string]string{
 		"factory.yaml": `schemaVersion: "0.2.0"
 name: Full
 codeForges: [github]
@@ -115,7 +100,7 @@ func TestRigRollsOwnTeamsHaveNothingIgnored(t *testing.T) {
 // report names it although it holds nothing.
 func TestAnEmptyNetworkPolicyIsReported(t *testing.T) {
 	src := t.TempDir()
-	writeAll(t, src, map[string]string{
+	writeFiles(t, src, map[string]string{
 		"factory.yaml":           "schemaVersion: v1alpha1\nname: Closed\nnetworkPolicy: {}\nsecrets: []\n",
 		"workers/lead/worker.md": "---\nworkerRole: FOREMAN\n---\nYou lead.\n",
 	})

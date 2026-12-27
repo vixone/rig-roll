@@ -31,7 +31,7 @@ func (l *loader) loadSwitches(f *Factory) {
 		}
 		b, ok := v.(bool)
 		if !ok {
-			l.problem("factory.yaml", "Set x-rig-roll.%s to true or false: %s.", key, what)
+			l.problem(manifest, "Set x-rig-roll.%s to true or false: %s.", key, what)
 			return def
 		}
 		return b
@@ -42,11 +42,11 @@ func (l *loader) loadSwitches(f *Factory) {
 	f.Goals = read("goals", "whether a task is a goal that is split into pieces", false)
 	if v, ok := ext["ends"]; ok {
 		if f.Report = v == "report"; !f.Report {
-			l.problem("factory.yaml", "Set x-rig-roll.ends to report, or leave it out: with report a task ends in a result and not in a merge.")
+			l.problem(manifest, "Set x-rig-roll.ends to report, or leave it out: with report a task ends in a result and not in a merge.")
 		}
 	}
 	if f.Goals && f.Report {
-		l.problem("factory.yaml", "Leave out x-rig-roll.goals or x-rig-roll.ends: a research team has no pieces to build.")
+		l.problem(manifest, "Leave out x-rig-roll.goals or x-rig-roll.ends: a research team has no pieces to build.")
 	}
 }
 
@@ -59,13 +59,14 @@ func SetSwitches(root string, smallRoute, auto *bool) error {
 	return setSwitches(root, map[string]*bool{smallRouteKey: smallRoute, autoKey: auto})
 }
 
-// SetScaling writes x-rig-roll.scaling the same way.
-func SetScaling(root string, on bool) error {
+// SetScaling turns x-rig-roll.scaling on the same way.
+func SetScaling(root string) error {
+	on := true
 	return setSwitches(root, map[string]*bool{scalingKey: &on})
 }
 
 func setSwitches(root string, set map[string]*bool) error {
-	path := filepath.Join(root, "factory.yaml")
+	path := filepath.Join(root, manifest)
 	old, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -118,21 +119,16 @@ func setSwitches(root string, set map[string]*bool) error {
 
 // setBool sets key and says whether that changed anything.
 func setBool(n *yaml.Node, key string, v bool) bool {
-	want := fmt.Sprint(v)
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value != key {
-			continue
-		}
-		o := n.Content[i+1]
+	val := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: fmt.Sprint(v)}
+	if i := keyAt(n, key); i >= 0 {
+		o := n.Content[i]
 		var have bool
 		if o.Kind == yaml.ScalarNode && o.ShortTag() == "!!bool" && o.Decode(&have) == nil && have == v {
 			return false
 		}
-		n.Content[i+1] = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: want,
-			HeadComment: o.HeadComment, LineComment: o.LineComment, FootComment: o.FootComment}
-		return true
+		val.HeadComment, val.LineComment, val.FootComment = o.HeadComment, o.LineComment, o.FootComment
 	}
-	n.Content = append(n.Content, str(key), &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: want})
+	setKey(n, key, val)
 	return true
 }
 

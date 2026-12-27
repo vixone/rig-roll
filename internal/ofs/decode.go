@@ -237,30 +237,3 @@ func (c *yamlConversion) value(n *yaml.Node, depth int) any {
 	}
 	return nil
 }
-
-func entries(n *yaml.Node) []*yaml.Node {
-	if n != nil && n.Kind == yaml.AliasNode {
-		n = n.Alias
-	}
-	if n != nil && n.Kind == yaml.MappingNode {
-		return n.Content
-	}
-	return nil
-}
-
-func keyName(n *yaml.Node) string {
-	if n.Kind == yaml.AliasNode {
-		n = n.Alias
-	}
-	return n.Value
-}
-
-func child(n *yaml.Node, key string) *yaml.Node {
-	items := entries(n)
-	for i := 0; i < len(items); i += 2 {
-		if keyName(items[i]) == key {
-			return items[i+1]
-		}
-	}
-	return nil
-}

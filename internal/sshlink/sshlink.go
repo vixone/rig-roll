@@ -24,8 +24,8 @@ import (
 	"rigroll/internal/platform"
 )
 
-// DefaultServerPort is where a server's rig-roll listens.
-const DefaultServerPort = 4600
+// defaultServerPort is where a server's rig-roll listens.
+const defaultServerPort = 4600
 
 // Dest is a server as the owner gave it. Empty fields are left to his ssh
 // config.
@@ -87,7 +87,7 @@ func (d Dest) Clean() (Dest, error) {
 		return d, &Error{Address, "A port is a number from 1 to 65535."}
 	}
 	if d.ServerPort == 0 {
-		d.ServerPort = DefaultServerPort
+		d.ServerPort = defaultServerPort
 	}
 	if d.KeyFile == "" {
 		return d, nil
@@ -346,7 +346,7 @@ func (c Client) Open(ctx context.Context, d Dest, known string) (*Tunnel, error)
 			return t, nil
 		}
 		t.Close()
-		return nil, c.explain(ctx, path, d, conf, t.said.String())
+		return nil, c.explain(ctx, d, conf, t.said.String())
 	case <-ctx.Done():
 		t.Close()
 		return nil, &Error{Address, "The address does not work: " + d.Host + " did not answer in time."}
@@ -402,14 +402,14 @@ func knownName(d Dest, conf map[string][]string) string {
 	return host
 }
 
-// ChangedWords is what a server with another fingerprint than before means.
-func ChangedWords(d Dest, name string) string {
+// changedWords is what a server with another fingerprint than before means.
+func changedWords(d Dest, name string) string {
 	return "The fingerprint of " + d.Host + " is not the one it had, so rig-roll does not connect. Someone may be in between, or the server was set up again. " +
 		"If you know why, run ssh-keygen -R " + platform.ShellQuote(name) + ", then forget the server here and connect it again."
 }
 
 // explain turns what ssh said as it failed into the part that failed.
-func (c Client) explain(ctx context.Context, path string, d Dest, conf map[string][]string, said string) *Error {
+func (c Client) explain(ctx context.Context, d Dest, conf map[string][]string, said string) *Error {
 	has := func(words ...string) bool {
 		for _, w := range words {
 			if strings.Contains(said, w) {
@@ -421,7 +421,7 @@ func (c Client) explain(ctx context.Context, path string, d Dest, conf map[strin
 	port := first(conf, "port")
 	switch {
 	case has("REMOTE HOST IDENTIFICATION HAS CHANGED"):
-		return &Error{Changed, ChangedWords(d, knownName(d, conf))}
+		return &Error{Changed, changedWords(d, knownName(d, conf))}
 	case has("Host key verification failed"):
 		return &Error{Unknown, "Your ssh does not know the fingerprint of " + d.Host + " yet."}
 	case has("Could not resolve hostname"):
@@ -503,7 +503,7 @@ func (c Client) Fingerprint(ctx context.Context, d Dest) (fingerprint, known str
 	said, _ := output(ctx, path, append(append(args, c.dest(d)...), "--", d.Host)...)
 	line, _ := os.ReadFile(file)
 	if len(line) == 0 {
-		e := c.explain(ctx, path, d, conf, said)
+		e := c.explain(ctx, d, conf, said)
 		if j := first(conf, "proxyjump"); strings.Contains(said, "Host key verification failed") && j != "" && j != "none" {
 			e = &Error{Unknown, "Your ssh does not know the jump host on the way to " + d.Host + " yet. Connect to " + d.Host + " once in a terminal, then try again."}
 		}

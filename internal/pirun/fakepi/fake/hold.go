@@ -110,7 +110,7 @@ func runTool(callID string, t map[string]any, abort <-chan struct{}) (aborted bo
 			}
 			close(stop)
 		}()
-		stopped := held(&rule{Until: gate}, stop)
+		stopped := held(&Rule{Until: gate}, stop)
 		close(over)
 		if stopped {
 			select {

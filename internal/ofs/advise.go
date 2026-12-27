@@ -2,19 +2,12 @@ package ofs
 
 import "sort"
 
-// Advisory is a part of the folder that rig-roll reads and checks but does
+// advisory is a part of the folder that rig-roll reads and checks but does
 // not act on, such as mcpServers or a skills directory.
-type Advisory struct {
-	Where   string
-	Feature string
-}
+type advisory struct{ where, key string }
 
-func advisory(where, feature string) Advisory {
-	return Advisory{where, feature + " is read and validated but not enforced or executed by this build."}
-}
-
-func (l *loader) advise(where, feature string) {
-	l.f.Advisories = append(l.f.Advisories, advisory(where, feature))
+func (l *loader) advise(where, key string) {
+	l.f.advisories = append(l.f.advisories, advisory{where, key})
 }
 
 func (l *loader) collectAdvisories() {
@@ -35,11 +28,11 @@ func (l *loader) collectAdvisories() {
 			collect(file, l.docs[file].raw, "mcpServers", "secrets", "networkPolicy", "requiredRepos")
 		}
 	}
-	sort.Slice(l.f.Advisories, func(i, j int) bool {
-		a, b := l.f.Advisories[i], l.f.Advisories[j]
-		if a.Where != b.Where {
-			return a.Where < b.Where
+	sort.Slice(l.f.advisories, func(i, j int) bool {
+		a, b := l.f.advisories[i], l.f.advisories[j]
+		if a.where != b.where {
+			return a.where < b.where
 		}
-		return a.Feature < b.Feature
+		return a.key < b.key
 	})
 }

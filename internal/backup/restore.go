@@ -100,9 +100,6 @@ func Read(file string) (*Saved, error) {
 				return damaged(file, err)
 			}
 		}
-		if _, err := io.Copy(io.Discard, r); err != nil {
-			return damaged(file, err)
-		}
 		return nil
 	})
 	if err == nil && !end {

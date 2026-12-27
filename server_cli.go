@@ -316,7 +316,7 @@ func serverChange(ctx context.Context, verb string, args []string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := serversetup.Remove(ctx, o, s.ID, dir); err != nil {
+	if err := serversetup.Remove(ctx, o, s.ID, dir); err != nil {
 		return err
 	}
 	si, err := myHub()

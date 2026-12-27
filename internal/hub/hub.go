@@ -14,7 +14,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -430,18 +429,9 @@ func (h *Hub) Overview() Overview {
 	return o
 }
 
-var slugRE = regexp.MustCompile(`[^a-z0-9]+`)
-
 // Slug turns a name into a factory id.
 func Slug(name string) string {
-	s := strings.Trim(slugRE.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	if len(s) > 40 {
-		s = strings.Trim(s[:40], "-")
-	}
-	if s == "" {
-		s = "factory"
-	}
-	return s
+	return cmp.Or(worktree.Slug(name), "factory")
 }
 
 // CreateRequest says how to make a factory.
@@ -782,7 +772,7 @@ func Export(project, dir string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s already exists. Name a new folder.", dst)
 	}
-	if _, err = ofs.Write(factory.DefDir(project), dst, def.Revision); err != nil {
+	if err = ofs.Write(factory.DefDir(project), dst, def.Revision); err != nil {
 		return err
 	}
 	if err := factory.ExportSchedules(project, dst); err != nil {

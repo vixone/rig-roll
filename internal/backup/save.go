@@ -255,7 +255,7 @@ func Save(team Team, home, target string, hold func(func())) (_ *Manifest, err e
 		return add(as, f)
 	}
 	err = walk(dir, ".", func(rel string) error {
-		if _, ok := kept[rel]; ok || slices.Contains(frozen, strings.SplitN(rel, "/", 2)[0]) {
+		if slices.Contains(frozen, strings.SplitN(rel, "/", 2)[0]) {
 			return nil
 		}
 		return copyFile(dir, rel, "team/"+rel)
