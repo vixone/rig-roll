@@ -117,7 +117,7 @@ func (f *Factory) archivedIDs() []string {
 	var out []string
 	for _, e := range entries {
 		id, ok := strings.CutSuffix(e.Name(), ".json")
-		if ok && itemIDRE.MatchString(id) && taskName(id) && !inList(f.st.WorkOld, id) {
+		if ok && itemIDRE.MatchString(id) && taskName(id) && !contains(f.st.WorkOld, id) {
 			out = append(out, id)
 		}
 	}
@@ -292,7 +292,7 @@ func (f *Factory) archiveHeld(id string, a aside) string {
 		}
 	}
 	for _, it := range f.items {
-		if it.Kind == "conversation" && it.Lane != LaneDone && inList(it.Needs, id) {
+		if it.Kind == "conversation" && it.Lane != LaneDone && contains(it.Needs, id) {
 			return it.ID + " names it as a task it needs"
 		}
 	}
@@ -360,7 +360,7 @@ func (f *Factory) archive(id string) error {
 	if it.Kind != "conversation" {
 		list = &f.st.WorkOld
 	}
-	if (it.Kind == "conversation" && it.Result != nil && it.Result.Merged || it.Kind != "conversation" && taskName(id)) && !inList(*list, id) {
+	if (it.Kind == "conversation" && it.Result != nil && it.Result.Merged || it.Kind != "conversation" && taskName(id)) && !contains(*list, id) {
 		*list = append(*list, id)
 		if err := f.writeState(); err != nil {
 			return err

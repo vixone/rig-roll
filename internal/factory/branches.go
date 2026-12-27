@@ -91,7 +91,7 @@ func keepOf(text string, on []CardBranch) (map[string]bool, error) {
 	}
 	keep := map[string]bool{}
 	for _, w := range words[1:] {
-		if inList([]string{"and", "only"}, strings.ToLower(w)) {
+		if contains([]string{"and", "only"}, strings.ToLower(w)) {
 			continue
 		}
 		found := false

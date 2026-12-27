@@ -525,15 +525,13 @@ func (f *Factory) CreateTaskIn(member, title, text, about, lane string, needs ..
 	if text == "" {
 		return "", errors.New("Say what the task is.")
 	}
+	// The title comes from the message itself, before the line that says
+	// which task it was split from.
+	if title = strings.TrimSpace(title); title == "" {
+		title = text
+	}
 	if about = strings.TrimSpace(about); about != "" {
 		text = f.Named("Made by the Lead, split from ") + about + ":\n\n" + text
-	}
-	title = strings.TrimSpace(title)
-	if title == "" {
-		title = text
-		if about != "" {
-			title = strings.SplitN(text, "\n\n", 2)[1]
-		}
 	}
 	f.mu.Lock()
 	if err = f.partsHold(); err == nil {
@@ -625,7 +623,7 @@ func (f *Factory) attach(m *Member, text string, files []string, marks []int) (s
 		} else {
 			fmt.Fprintf(&b, "\n- %s", abs)
 		}
-		mime := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}[strings.ToLower(filepath.Ext(abs))]
+		mime := PictureTypes[strings.ToLower(filepath.Ext(abs))]
 		if mime != "" && takesImages {
 			data, err := os.ReadFile(abs)
 			if err != nil {

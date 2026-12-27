@@ -1023,7 +1023,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 			it.Summary = f.startLine(it)
 		}
 	case LaneBlocked:
-		if !inList(it.Needs, need) {
+		if !contains(it.Needs, need) {
 			it.Needs = append(it.Needs, need)
 		}
 		it.Summary = f.blockedText(it)

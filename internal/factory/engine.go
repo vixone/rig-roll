@@ -1956,7 +1956,7 @@ func (f *Factory) leadImages(paths []string) []Image {
 		if err != nil {
 			continue
 		}
-		mime := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}[strings.ToLower(filepath.Ext(abs))]
+		mime := PictureTypes[strings.ToLower(filepath.Ext(abs))]
 		if mime == "" {
 			continue
 		}

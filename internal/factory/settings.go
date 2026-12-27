@@ -161,11 +161,7 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	}
 	if restart {
 		f.mu.Lock()
-		for _, o := range f.members {
-			o.mu.Lock()
-			o.needRestart = true // every member's prompt names the others
-			o.mu.Unlock()
-		}
+		f.restartAll() // every member's prompt names the others
 		f.mu.Unlock()
 	}
 	f.emitMember(m)
@@ -649,11 +645,7 @@ func (f *Factory) SetOrder(names []string) error {
 	f.mu.Lock()
 	f.st.Order = append([]string{}, names...)
 	f.buildRoles()
-	for _, o := range f.members {
-		o.mu.Lock()
-		o.needRestart = true // every member's prompt lists the others
-		o.mu.Unlock()
-	}
+	f.restartAll() // every member's prompt lists the others
 	f.saveState()
 	f.mu.Unlock()
 	f.changed()

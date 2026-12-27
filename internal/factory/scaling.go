@@ -35,6 +35,15 @@ type Pin struct {
 	At  string `json:"at"`
 }
 
+// words says the fixed number and who fixed it.
+func (p *Pin) words() string {
+	by := "you"
+	if p.By == "lead" {
+		by = "the Lead"
+	}
+	return fmt.Sprintf("fixed at %d by %s", p.N, by)
+}
+
 // ScaleEntry is one line of the Scaling list.
 type ScaleEntry struct {
 	Seq  int    `json:"seq"`
@@ -936,11 +945,7 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 		count = fmt.Sprintf("%d of %d copies", copies, teamCap)
 	}
 	fixed := func(r signRole) string {
-		by := "you"
-		if r.Pin.By == "lead" {
-			by = "the Lead"
-		}
-		return fmt.Sprintf("fixed at %d by %s", r.Pin.N, by)
+		return r.Pin.words()
 	}
 	var room, free, pinned []signRole
 	for _, r := range roles {

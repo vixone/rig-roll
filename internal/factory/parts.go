@@ -512,13 +512,13 @@ func (f *Factory) fileParts(it *Item) {
 	// What waited for the whole task waits for all its parts. Saved before
 	// this task says Filed, so a restart does it again.
 	for _, x := range f.items {
-		if x == it || !isTask(x) || !inList(x.Needs, it.ID) || x.SplitFrom != nil && x.SplitFrom.Task == it.ID ||
+		if x == it || !isTask(x) || !contains(x.Needs, it.ID) || x.SplitFrom != nil && x.SplitFrom.Task == it.ID ||
 			x.Lane == LaneDone || !unstarted(x) && x.Lane != LaneBlocked {
 			continue
 		}
 		needs := slices.Clone(x.Needs)
 		for _, id := range others {
-			if !inList(needs, id) {
+			if !contains(needs, id) {
 				needs = append(needs, id)
 			}
 		}
@@ -648,11 +648,11 @@ func (f *Factory) withParts(id string, needs []string) ([]string, error) {
 	for _, n := range needs {
 		x := f.find(n)
 		if x == nil || x.Split == nil || !x.Split.Filed ||
-			self != nil && (inList(self.Needs, n) || self.SplitFrom != nil && self.SplitFrom.Task == n) {
+			self != nil && (contains(self.Needs, n) || self.SplitFrom != nil && self.SplitFrom.Task == n) {
 			continue
 		}
 		for _, p := range x.Split.Parts {
-			if p.Task == id || inList(out, p.Task) || f.find(p.Task) == nil {
+			if p.Task == id || contains(out, p.Task) || f.find(p.Task) == nil {
 				continue
 			}
 			if err := f.needCircle(id, p.Task); err != nil {

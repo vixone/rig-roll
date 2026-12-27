@@ -394,7 +394,7 @@ func (f *Factory) settle(s *Schedule) bool {
 			s.Failed = nil
 			return true
 		}
-	case it.Lane == LaneStopped && it.Failed && !inList(s.Failed, it.ID):
+	case it.Lane == LaneStopped && it.Failed && !contains(s.Failed, it.ID):
 		s.Failed = append(s.Failed, it.ID)
 		if len(s.Failed) >= failsForOff && s.Enabled {
 			s.Enabled = false

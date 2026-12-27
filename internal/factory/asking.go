@@ -67,7 +67,7 @@ func stageAsks(it *Item) []*Decision {
 func newAsks(it *Item) []*Decision {
 	var out []*Decision
 	for _, d := range stageAsks(it) {
-		if !inList(it.Run.Told, d.ID) {
+		if !contains(it.Run.Told, d.ID) {
 			out = append(out, d)
 		}
 	}
@@ -237,7 +237,7 @@ func tellAnswers(it *Item, lead string) []string {
 // with f.mu held.
 func toldAnswers(it *Item) {
 	for _, d := range it.Decisions {
-		if d.Kind == "ask" && inList(it.Run.Told, d.ID) {
+		if d.Kind == "ask" && contains(it.Run.Told, d.ID) {
 			d.Used = true
 		}
 	}

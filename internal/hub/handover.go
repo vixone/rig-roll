@@ -2,6 +2,7 @@ package hub
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -27,7 +28,7 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 	fromName := h.nameOf(from.ID, from.Name)
 	for _, l := range links {
 		toName := h.nameOf(l.To, l.To)
-		if contains(chain, l.To) {
+		if slices.Contains(chain, l.To) {
 			from.Note(d.ID, "Not sent to "+toName+": the work came from there.")
 			continue
 		}
@@ -177,15 +178,6 @@ func (h *Hub) nameOf(id, def string) string {
 		return h.reg[i].Name
 	}
 	return def
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func firstLine(s string) string {

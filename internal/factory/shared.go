@@ -89,3 +89,16 @@ func (l *eventLog) trimAndWake() {
 		}
 	}
 }
+
+// restartAll has every member start its Pi again when it is next idle and
+// asked something. Needs f.mu held.
+func (f *Factory) restartAll() {
+	for _, o := range f.members {
+		o.mu.Lock()
+		o.needRestart = true
+		o.mu.Unlock()
+	}
+}
+
+// PictureTypes are the picture files a model is shown, by extension.
+var PictureTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}

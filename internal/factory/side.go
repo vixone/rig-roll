@@ -197,11 +197,7 @@ func (f *Factory) slotsWhy() string {
 func (f *Factory) mostWhy(r *Role) string {
 	label := f.memberName(r.Name)
 	if p := f.st.Pins[r.Name]; p != nil {
-		by := "you"
-		if p.By == "lead" {
-			by = "the Lead"
-		}
-		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
+		return label + " is " + p.words()
 	}
 	if n := f.floorOf(r); f.st.Config.NoScale && r.Highest > n {
 		return fmt.Sprintf("%s runs as %d %s while Scaling is off", label, n, plural2(n, "copy", "copies"))
@@ -225,11 +221,7 @@ func (f *Factory) limitWhy(r *Role) string {
 		if n < p.N {
 			return ""
 		}
-		by := "you"
-		if p.By == "lead" {
-			by = "the Lead"
-		}
-		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
+		return label + " is " + p.words()
 	}
 	if f.st.Config.NoScale {
 		if n < f.floorOf(r) {
@@ -357,7 +349,7 @@ func (f *Factory) waitText(id string, r *Role) string {
 	for _, m := range r.copies {
 		t := f.busy[m.Copy]
 		all = all && t != ""
-		if t != "" && !inList(tasks, t) {
+		if t != "" && !contains(tasks, t) {
 			tasks = append(tasks, t)
 		}
 	}
@@ -440,15 +432,6 @@ func (f *Factory) BusyWith() map[string]string {
 	return out
 }
 
-func inList(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
 // mergeAhead names the task whose merge goes before this one's, or "" when
 // it is this task's turn. One merge card is open at a time; a task keeps its
 // turn from the moment it reaches the merge until it leaves that step. The
@@ -467,7 +450,7 @@ func (f *Factory) mergeAhead(it *Item) string {
 			line = append(line, x.ID)
 		}
 	}
-	if !inList(line, it.ID) {
+	if !contains(line, it.ID) {
 		line = append(line, it.ID)
 	}
 	if line[0] != it.ID {
@@ -534,7 +517,7 @@ func (f *Factory) Busy() []string {
 		}
 		m.mu.Unlock()
 		if working {
-			if line := f.workerLabel(m) + " is working"; !inList(out, line) { // the Lead's two sessions
+			if line := f.workerLabel(m) + " is working"; !contains(out, line) { // the Lead's two sessions
 				out = append(out, line)
 			}
 		} else if noting {

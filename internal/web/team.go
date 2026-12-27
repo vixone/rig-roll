@@ -282,8 +282,7 @@ func (s *Server) uploaded(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := f.UploadPath(r.PathValue("name"))
-	types := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
-	ct := types[strings.ToLower(filepath.Ext(p))]
+	ct := factory.PictureTypes[strings.ToLower(filepath.Ext(p))]
 	if p == "" || ct == "" {
 		fail(w, http.StatusNotFound, errors.New("There is no such picture."))
 		return

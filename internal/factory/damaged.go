@@ -67,7 +67,7 @@ func (f *Factory) offerDamaged() {
 	} else {
 		var files []string
 		for _, n := range here {
-			if inList(d.Listed, n) || inList(fresh, n) {
+			if contains(d.Listed, n) || contains(fresh, n) {
 				files = append(files, n)
 			}
 		}

@@ -260,7 +260,7 @@ func (c *ConflictFix) allFiles() []string {
 func (f *Factory) newerBase(it *Item, impl *ofs.Stage) bool {
 	c := it.Run.Conflict
 	work := f.workOf(it)
-	if m, err := worktree.LastMerge(work); err == nil && m != "" && !inList(c.Commits, m) {
+	if m, err := worktree.LastMerge(work); err == nil && m != "" && !contains(c.Commits, m) {
 		c.Commits = append(c.Commits, m)
 	}
 	tip, err := worktree.Head(f.Project, c.Target)

@@ -123,7 +123,7 @@ func (f *Factory) mergeWaitWords(it *Item, ahead string) string {
 		}
 		return ahead + why + " and both change " + fileList(files) + "."
 	}
-	if it.Run != nil && len(it.Run.Together) > 1 && inList(it.Run.Together, ahead) {
+	if it.Run != nil && len(it.Run.Together) > 1 && contains(it.Run.Together, ahead) {
 		return togetherWords(it)
 	}
 	return mergeWait(ahead)
@@ -167,7 +167,7 @@ func groupAhead(it *Item, line []string) string {
 		if id == it.ID {
 			break
 		}
-		if inList(it.Run.Together, id) {
+		if contains(it.Run.Together, id) {
 			return id
 		}
 	}
@@ -177,7 +177,7 @@ func groupAhead(it *Item, line []string) string {
 // sharedResult is the task's shared check result when it still counts for
 // its branch as it is now, else nil. The caller holds f.mu.
 func (f *Factory) sharedResult(it *Item) *CheckResult {
-	if !hasShared(it) || !inList(it.Run.Together, it.ID) || it.Check.Command != f.st.Config.Check {
+	if !hasShared(it) || !contains(it.Run.Together, it.ID) || it.Check.Command != f.st.Config.Check {
 		return nil
 	}
 	if head, err := worktree.Head(f.Project, it.Branch); err != nil || head != it.Check.Head {

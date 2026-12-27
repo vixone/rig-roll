@@ -349,7 +349,7 @@ func (r *Run) keepNotes() {
 		return
 	}
 	for _, n := range r.Notes {
-		if n != interrupted && !inList(c.Notes, n) {
+		if n != interrupted && !contains(c.Notes, n) {
 			c.Notes = append(c.Notes, n)
 		}
 	}

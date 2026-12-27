@@ -300,7 +300,7 @@ func TestI5HandOversStayWithTheirTaskAndGoWithoutOne(t *testing.T) {
 	}
 	lost := put(t, f, "conversations/T-52/brief.md", "a", 0)
 	got := tidy(t, f)
-	if !inList(got, "conversations/T-52") {
+	if !contains(got, "conversations/T-52") {
 		t.Fatalf("went: %v", got)
 	}
 	gone(t, filepath.Dir(lost))
@@ -756,7 +756,7 @@ func TestI13I14TheLeadsTurnsAndTheirPicturesGo(t *testing.T) {
 	one, two, three := put(t, f, "lead-mail/L-1.json", "[]", 0), put(t, f, "lead-mail/L-2.json", "[]", 0), put(t, f, "lead-mail/L-3.json", "[]", 0)
 	other := put(t, f, "lead-mail/notes.json", "[]", 0)
 	got := tidy(t, f)
-	if !inList(got, "the Lead's waiting turn L-1") || !inList(got, "lead-mail/L-3.json") {
+	if !contains(got, "the Lead's waiting turn L-1") || !contains(got, "lead-mail/L-3.json") {
 		t.Fatalf("went: %v", got)
 	}
 	gone(t, one)
