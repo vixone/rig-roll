@@ -19,6 +19,7 @@ import (
 	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
+	"rigroll/internal/usage"
 )
 
 //go:embed rigroll-tools.ts
@@ -1541,7 +1542,7 @@ func (f *Factory) putOnSession(m *Member, id, work string) bool {
 }
 
 // HandoverPrompt asks a member for the note it starts its next session with.
-const HandoverPrompt = "You are about to continue in a fresh session, which will not have this conversation. " +
+const HandoverPrompt = usage.HandoverOpening + ", which will not have this conversation. " +
 	"Write a handover note for yourself: what you are working on, what was decided and why, the files involved " +
 	"(name them, do not paste them), and what comes next. Keep it under 400 words. First save anything that should " +
 	"outlive this conversation with note_add, if you have that tool. Then reply with the handover note only."

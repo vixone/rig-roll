@@ -43,16 +43,16 @@ func asksLate(late func() bool) chan func() {
 	return got
 }
 
-// holdGate holds the gate, as a check's copy does while it waits.
-func holdGate(t *testing.T, dir string) (open func()) {
+// checkInLine stands in the line as a check's copy that waits, until open.
+func checkInLine(t *testing.T, dir string) (open func()) {
 	t.Helper()
-	gate, err := os.OpenFile(filepath.Join(dir, "first"), os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile(filepath.Join(dir, "line", "0-00000000000000000001-1-1"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { gate.Close() })
-	syscall.Flock(int(gate.Fd()), syscall.LOCK_EX)
-	return func() { syscall.Flock(int(gate.Fd()), syscall.LOCK_UN) }
+	t.Cleanup(func() { f.Close() })
+	syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
+	return func() { f.Close() }
 }
 
 // stays fails when the run gets a place within a while.
@@ -70,7 +70,7 @@ func stays(t *testing.T, got chan func(), who string) {
 // one such run at a time, and short runs keep the other lanes.
 func TestALongRunThatWaitedGetsOneLane(t *testing.T) {
 	dir := ownPlaces(t, 4) // two short lanes
-	open := holdGate(t, dir)
+	open := checkInLine(t, dir)
 	first := asksLate(waitsLong(t, 600*time.Millisecond))
 	stays(t, first, "a longer run before its wait")
 	release := gets(t, first, "the longer run after its wait")
@@ -86,7 +86,7 @@ func TestALongRunThatWaitedGetsOneLane(t *testing.T) {
 // alone, and takes both once a lane is free.
 func TestALongRunWaitsForAFreeLane(t *testing.T) {
 	dir := ownPlaces(t, 2) // one short lane
-	holdGate(t, dir)
+	checkInLine(t, dir)
 	short := gets(t, asks(rankMember, true), "the short run")
 	long := asksLate(waitsLong(t, 0))
 	stays(t, long, "a longer run while the lane is taken")

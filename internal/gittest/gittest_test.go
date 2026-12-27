@@ -3,7 +3,6 @@ package gittest
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
@@ -24,9 +23,7 @@ func TestACopyIsARepositoryOfItsOwn(t *testing.T) {
 	if got := git(t, a, "log", "--format=%s by %an <%ae>"); got != "first by t <t@t>" {
 		t.Fatalf("log = %q", got)
 	}
-	if got := git(t, a, "fsck", "--strict"); strings.Contains(got, "error") {
-		t.Fatalf("fsck: %s", got)
-	}
+	git(t, a, "fsck", "--strict")
 	os.WriteFile(filepath.Join(a, "more.txt"), []byte("more\n"), 0o644)
 	git(t, a, "add", ".")
 	git(t, a, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "second")

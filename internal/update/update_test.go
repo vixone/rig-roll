@@ -139,13 +139,13 @@ func TestFailedBuildReplacesNothing(t *testing.T) {
 
 func TestSourceDirIsOnlyRigRollsCheckout(t *testing.T) {
 	dir, _ := source(t, "package main\n\nfunc main() {}\n")
-	if got := SourceDir(filepath.Join(dir, "main.go")); got != dir {
+	if got := sourceDir(filepath.Join(dir, "main.go")); got != dir {
 		t.Fatalf("got %q", got)
 	}
-	if got := SourceDir(filepath.Join(t.TempDir(), "main.go")); got != "" {
+	if got := sourceDir(filepath.Join(t.TempDir(), "main.go")); got != "" {
 		t.Fatalf("another folder: %q", got)
 	}
-	if got := SourceDir(""); got != "" {
+	if got := sourceDir(""); got != "" {
 		t.Fatalf("no file: %q", got)
 	}
 }
@@ -207,7 +207,7 @@ func TestAContainerWithoutSourceSaysHowToUpdate(t *testing.T) {
 func TestSourceDirNeedsAFullPath(t *testing.T) {
 	dir, _ := source(t, "package main\n\nfunc main() {}\n")
 	t.Chdir(filepath.Dir(dir))
-	if got := SourceDir(filepath.Join(filepath.Base(dir), "main.go")); got != "" {
+	if got := sourceDir(filepath.Join(filepath.Base(dir), "main.go")); got != "" {
 		t.Fatalf("a relative path gave %q", got)
 	}
 }

@@ -17,29 +17,21 @@ func Group(cmd *exec.Cmd) {
 }
 
 // Terminate asks a child started with Group, and its children, to stop.
-func Terminate(cmd *exec.Cmd) error {
-	if cmd.Process == nil {
-		return nil
-	}
-	return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
-}
+func Terminate(cmd *exec.Cmd) error { return signalGroup(cmd, syscall.SIGTERM) }
 
 // Interrupt asks a child started with Group, and its children, to stop as
 // Ctrl-C does. A go command removes its work folder from the temp folder on
 // an interrupt; on Terminate or Kill it leaves it there.
-func Interrupt(cmd *exec.Cmd) error {
-	if cmd.Process == nil {
-		return nil
-	}
-	return syscall.Kill(-cmd.Process.Pid, syscall.SIGINT)
-}
+func Interrupt(cmd *exec.Cmd) error { return signalGroup(cmd, syscall.SIGINT) }
 
 // Kill stops a child started with Group, and its children, at once.
-func Kill(cmd *exec.Cmd) error {
+func Kill(cmd *exec.Cmd) error { return signalGroup(cmd, syscall.SIGKILL) }
+
+func signalGroup(cmd *exec.Cmd, sig syscall.Signal) error {
 	if cmd.Process == nil {
 		return nil
 	}
-	return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	return syscall.Kill(-cmd.Process.Pid, sig)
 }
 
 // Alive reports whether a process with this id is running.

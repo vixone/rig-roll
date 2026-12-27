@@ -95,7 +95,7 @@ func TestAConversationSaysWhatEachRequestHeld(t *testing.T) {
 			t.Errorf("request %d: the parts are %d, Pi said %d", i, sum, q.Context)
 		}
 	}
-	if c.Requests[0].By[CatRes] != 0 || c.Requests[1].By[CatRes] == 0 || c.Requests[0].By[CatTools] == 0 {
+	if c.Requests[0].By[catRes] != 0 || c.Requests[1].By[catRes] == 0 || c.Requests[0].By[catTools] == 0 {
 		t.Errorf("a result is held from the request after it: %+v", c.Requests)
 	}
 	var got []string
@@ -162,7 +162,7 @@ func TestAToolTakenAwayStaysInTheContext(t *testing.T) {
 	}
 	var got []string
 	for _, it := range c.Items {
-		if it.Cat == CatTools {
+		if it.Cat == catTools {
 			got = append(got, it.Label+"|"+itoa(it.From+1)+"|"+itoa(it.Until+2)+"|"+itoa(it.Removed+1))
 		}
 	}
@@ -177,7 +177,7 @@ func TestAConversationIsFoundByNameOnly(t *testing.T) {
 	write(t, dir, "x_secret.jsonl", open1)
 	x := &Index{Dir: filepath.Join(dir, "sessions")}
 	for _, id := range []string{"", "secret", "../x_secret", "..", "/etc/passwd"} {
-		if _, err := x.Conversation(id); err != ErrNoConversation {
+		if _, err := x.Conversation(id); err != errNoConversation {
 			t.Errorf("%q: %v", id, err)
 		}
 	}
