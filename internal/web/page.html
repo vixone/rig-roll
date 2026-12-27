@@ -40,17 +40,17 @@
   --ok:#86D99A;--ok-edge:rgba(134,217,154,.4);--ok-tint:rgba(134,217,154,.1);--ok-solid:#17231B;
   --bad:#F08A8A;--bad-edge:rgba(240,138,138,.45);--bad-tint:rgba(240,138,138,.1);--bad-solid:#2A1C1F;
   --turn:#1C1B21;--turn-on:#2A2833;
-  --scale:1; /* 1.25 where the browser can draw the page larger, below */
+  --scale:1; /* the size the page is drawn at, below */
   --veil:rgba(8,7,10,.66);--shade:rgba(0,0,0,.45);--on-ink:rgba(17,16,20,.35);
   --mono:'Geist Mono',ui-monospace,monospace;
   /* The chat's column, and the padding that centres it in the middle of a team's
      page: the conversation and the bar under it use both. */
   --column:720px;--column-pad:max(16px, calc(50% - var(--column) / 2));
 }
-/* The page is drawn a quarter larger than its measures, so it reads from a
-   distance. A height or width of the window (vh, vw) is divided by --scale,
-   and the breakpoints below are widths of the window, not of the page. */
-@supports (zoom: 1){:root{--scale:1.25;zoom:var(--scale)}}
+/* The page is drawn at --scale times its measures. A height or width of the
+   window (vh, vw) is divided by it, and the breakpoints below are widths of
+   the window, not of the page. */
+@supports (zoom: 1){:root{zoom:var(--scale)}}
 html,body{margin:0;background:var(--bg);height:100%}
 *{scrollbar-width:thin;scrollbar-color:var(--track) transparent}
 a{color:var(--accent)}a:hover{color:var(--accent2)}
@@ -101,7 +101,7 @@ summary::-webkit-details-marker{display:none}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;box-sizing:border-box;max-width:min(640px,calc(100vw / var(--scale) - 32px));padding:10px 14px;border-radius:10px;border:1px solid var(--bad-edge);background:var(--bad-solid);color:var(--bad);z-index:var(--z-toast);white-space:pre-wrap}
 select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;height:36px;padding:0 8px}
 /* The notices of waiting cards (T-309): a strip under the view, three side by
-   side, so they lie over nothing. Where the page flows (1125px and less) it
+   side, so they lie over nothing. Where the page flows (900px and less) it
    sticks to the bottom, one wide, on its own ground. */
 .notices{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--bg)}
 .nlist{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:calc(40vh / var(--scale));overflow-y:auto}
@@ -112,21 +112,21 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 .nx{flex:none;width:26px;height:26px;margin:6px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--mute)}
 .nx:hover{background:var(--hover);color:var(--ink)}
 .ngo:focus-visible,.nx:focus-visible{outline-offset:-2px}
-@media (max-width: 1125px){.notices{position:sticky;bottom:0;z-index:var(--z-notice);flex-direction:column;align-items:stretch}.nlist{flex:1 1 auto;grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 900px){.notices{position:sticky;bottom:0;z-index:var(--z-notice);flex-direction:column;align-items:stretch}.nlist{flex:1 1 auto;grid-template-columns:minmax(0,1fr)}}
 /* A short desktop window with notices: the list stays low, the chat's feed
    gives way and a long message scrolls in its box, so Send stays above the strip. */
-@media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
-/* The page fills the window, down to 600px of it (480px drawn a quarter
-   larger). Below 1126px with no notices it stays 800px high, as before. */
+@media (min-width: 901px) and (max-height: 640px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
+/* The page fills the window, down to 480px of it. Below 901px with no notices
+   it stays 640px high, as before. */
 .root{min-height:480px}
-@media (max-width: 1125px){.root:not(:has(>.notices)){min-height:640px}}
+@media (max-width: 900px){.root:not(:has(>.notices)){min-height:640px}}
 /* Beside the Board the feed gives way down to nothing, so the box stays in its
    panel at any height. Where the page flows it keeps its 160px. */
-@media (min-width: 1126px){#board-panel [id=feed]{min-height:0 !important}}
-/* A low desktop window (under 800px): the chat's feed gives way, a long draft
+@media (min-width: 901px){#board-panel [id=feed]{min-height:0 !important}}
+/* A low desktop window (under 640px): the chat's feed gives way, a long draft
    scrolls in a low box and the Board's panel closes up, so nothing runs under
    the bottom bar. */
-@media (min-width: 1126px) and (max-height: 799px){
+@media (min-width: 901px) and (max-height: 639px){
 [id=feed]{min-height:0 !important}
 #tell,#say{max-height:max(44px, calc(50vh / var(--scale) - 180px)) !important;overflow-y:auto !important}
 #board-panel .panel-row{padding-block:4px !important}
@@ -148,7 +148,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .planwrap.shut>.planpop{display:none}
 .appwrap{position:relative}
 .apppop{position:absolute;right:0;top:40px;z-index:var(--z-topbar);width:400px;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--edge);border-radius:10px;background:var(--pop);box-shadow:0 12px 32px var(--shade);text-align:left;font-weight:400;color:var(--ink)}
-@media (max-width: 1125px){
+@media (max-width: 900px){
 .root{height:auto !important;overflow:visible !important}
 .pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid var(--line)}
 .addr{display:none !important}
@@ -164,7 +164,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .shell.alone>.lbar{display:none}
 /* The thin bar: a square for each team, which alone scroll, then the views. */
 .lbar{flex:0 0 68px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0 8px;background:var(--side);border-right:1px solid var(--line)}
-@media (min-width: 1126px){.lbar{overflow:hidden auto;scrollbar-width:none}} /* a very low window: its buttons scroll */
+@media (min-width: 901px){.lbar{overflow:hidden auto;scrollbar-width:none}} /* a very low window: its buttons scroll */
 .lbar-teams{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;gap:6px;padding:3px 4px;overflow:hidden auto;scrollbar-width:none}
 .team{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--line2);border-radius:10px;background:transparent;font-size:12px;font-weight:600;color:var(--soft)}
 .team:hover{border-color:var(--edge2);color:var(--ink)}
@@ -207,8 +207,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .hd nav button{padding:4px 0;border:0;background:transparent;color:var(--mute)}.hd nav button:hover{color:var(--ink)}
 .hd .here{color:var(--ink);font-weight:500}
 /* The team and its folder or server, first in the header. */
-/* The header keeps one row from 1000 up, whatever the window: with the right bar open it is narrower at 1476
-   than at 1440. So a crumb the thin bar says is left out, and the team's name and the count give way. */
+/* The header keeps one row from 800 up, whatever the window: with the right bar open it is narrower at 1181
+   than at 1152. So a crumb the thin bar says is left out, and the team's name and the count give way. */
 .hd nav:has(>.here:only-child){display:none}
 .hd-team{flex:99 1 120px;min-width:0;max-width:max-content;display:flex;align-items:center;gap:8px;margin:-2px 0 -2px -8px;padding:2px 8px;border:0;border-radius:8px;background:transparent;text-align:left;line-height:1.3;color:var(--ink)}
 .hd-team:hover{background:var(--hover)}
@@ -346,15 +346,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .chat-acts{display:flex;align-items:center;gap:2px;margin-left:auto}
 .ctx-asked{font-size:12px;color:var(--mute);white-space:nowrap}
 .panel-quiet .ctx-asked{font-family:Geist,system-ui,sans-serif;font-size:11px}
-@media (max-width: 560px){.panel-quiet .ctx-asked{width:9ch;white-space:normal;text-align:right}}
+@media (max-width: 448px){.panel-quiet .ctx-asked{width:9ch;white-space:normal;text-align:right}}
 .chat-acts .ibtn{border:0}.chat-acts .ibtn:hover,.chat-acts .ibtn[aria-expanded="true"],.chat-acts .ibtn[aria-pressed="true"]{background:var(--hover)}
 .copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:7px 16px;border-bottom:1px solid var(--line)}
 .copies button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;min-width:34px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}.copies button:hover{background:var(--hover);color:var(--ink)}
 .copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
 .seat-hold{padding:8px 16px 8px 58px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
-@media (max-width: 760px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
+@media (max-width: 608px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
 /* Narrow: the context's words wrap, so More and Full screen stay beside them; what is asked for takes its own line. */
-@media (max-width: 760px){.chat-end .ctx-meter{flex:1 1 0 !important;min-width:0}.chat-end .bul{flex:none}.chat-end .ctx-asked{order:1;flex-basis:100%}}
+@media (max-width: 608px){.chat-end .ctx-meter{flex:1 1 0 !important;min-width:0}.chat-end .bul{flex:none}.chat-end .ctx-asked{order:1;flex-basis:100%}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 /* A field's variants; a later one wins where two set the same thing. */
 .field.auto{width:auto}
@@ -384,7 +384,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .story>#away,.story>.goal,.story>.waits{margin-top:0 !important}
 .story .tl{margin:0}
 .story .askcard{padding:12px 14px}
-@media (min-width:1126px){.story{min-height:0}}
+@media (min-width: 901px){.story{min-height:0}}
 .para.wrap,.quiet.wrap{overflow-wrap:anywhere}
 .foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .foot.one{flex-wrap:nowrap}
@@ -392,7 +392,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tick{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .tick>input{flex:0 0 auto;margin:3px 0 0}
 /* A narrow window; !important where the rule replaces an inline style. */
-@media (max-width: 560px){
+@media (max-width: 448px){
 .swgrid{grid-template-columns:minmax(0,1fr) !important}
 /* A member card: the name, then the status on a line of its own. */
 .swgrid .swm>:first-child{flex-wrap:wrap}.swgrid .swm>:first-child>.ellip{white-space:normal}.swgrid .swst{order:1;flex-basis:100% !important}.swgrid .swm .kbd{margin-left:auto}.swgrid .swm>:last-child{flex-wrap:wrap}
@@ -405,7 +405,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .steps>div{display:flex;flex-direction:column;gap:6px;padding:0 8px 8px}
 details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev{transform:rotate(90deg)}
 /* The right bar (T-400): the news, the cards for the owner and, in Chat and
-   Tasks, the team. At 1475px and less it lies over the page, under the header. */
+   Tasks, the team. At 1180px and less it lies over the page, under the header. */
 .rbar{grid-area:bar;box-sizing:border-box;min-width:0;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:18px;padding:16px 12px;border-left:1px solid var(--line);background:var(--side);font-size:13px}
 .rbar.over{grid-area:auto;grid-column:1;grid-row:2 / -1;justify-self:end;z-index:var(--z-panel);width:312px;max-width:100%;box-shadow:-16px 0 32px var(--shade)}
 .rbar>*{flex:none}
@@ -442,7 +442,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .strip-seat:hover{background:var(--hover)}.strip-seat[aria-pressed=true]{border-color:var(--accent);background:var(--lit)}
 .strip-seat:focus-visible{outline-offset:-2px}
 .sdot{position:absolute;top:1px;right:1px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--ok)}.sdot.you{background:var(--you)}
-@media (max-width: 1125px){
+@media (max-width: 900px){
 .shell{flex-direction:column}
 .sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
 .sb-open{display:inline-flex !important}
@@ -462,7 +462,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .hd{padding:8px 12px}
 .col{padding:20px 16px 40px}
 }
-@media (max-width: 700px){.sb-fac .mono{display:none !important}}
+@media (max-width: 560px){.sb-fac .mono{display:none !important}}
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
    Two short lanes share a column, and an empty lane is only its header. */
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
@@ -562,7 +562,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 /* Too narrow for one line: each member's values in two named columns, and a
    window as wide as the row. The second range is where the side list still
    takes its room. */
-@media (max-width: 920px), (min-width: 951px) and (max-width: 1200px){
+@media (max-width: 736px), (min-width: 761px) and (max-width: 960px){
 .mrow{position:relative;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
 .mhead{display:none}.mhead+.seat-card{border-top:0}.mcap{display:block}.mwho{grid-column:1/-1}
 .mcell{position:static}
@@ -570,7 +570,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 [id^=mfb-]{height:auto;min-height:32px}[id^=mfb-] .ellip{white-space:normal}
 .mwin,.mwin.right{top:auto;left:14px;right:14px;width:auto !important;margin-top:4px}
 }
-@media (max-width: 450px){
+@media (max-width: 360px){
 .mwin,.mwin.right{left:4px;right:4px}.mwin:not(.set-pick-list){padding-left:10px;padding-right:10px}
 .mcell:has([id^=mfb-]){grid-column:1/-1}
 .mrow.mset{grid-template-columns:minmax(0,1fr);gap:0}
@@ -606,7 +606,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .scale-ctl .num-field input{color:var(--ink);font-weight:500}
 .scale-ctl .num-field>.num-step:hover:not(:disabled){background:var(--hover) !important}
 .scale-ctl .num-field>.num-step:focus-visible{outline-offset:-2px}
-@media (max-width: 450px){
+@media (max-width: 360px){
 .cpart{padding:12px 10px}.range{gap:5px}
 .scale-ctl .cboxes{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}
 .cboxes button,.cboxes i{gap:4px;padding:0 2px}
@@ -618,7 +618,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .skill-row:focus{outline:none}.skill-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sk-fact{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px}
 .set-navtoggle{display:none}
-@media (max-width: 950px){
+@media (max-width: 760px){
 .setwin{flex-direction:column !important}
 .setnav{flex:none !important;border-right:none !important;border-bottom:1px solid var(--line);padding:8px 12px !important;overflow:visible !important}
 .set-navtoggle{display:flex}
@@ -662,7 +662,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(min-content,1fr);gap:18px;align-items:start}
 .an-four{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;align-items:start}
 /* Beside the right bar the two panels would cut the Seats table. */
-@media (max-width: 1900px){.withbar .an-two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 1520px){.withbar .an-two{grid-template-columns:minmax(0,1fr)}}
 .an-list{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
 .an-list li{display:flex;align-items:baseline;gap:8px;min-width:0;padding:7px 0;border-top:1px solid var(--line)}.an-list li:first-child{border-top:0}
 .an-list .num{margin-left:auto;flex:none;font-variant-numeric:tabular-nums}
@@ -709,9 +709,9 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-tbl .r{text-align:right}
 .an-tbl tr.an-go:hover{background:var(--hover)}.an-tbl tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .an-ctx{display:flex;align-items:center;gap:8px;font-size:12px}.an-ctx .bul{flex:0 0 72px;overflow:visible}
-@media (max-width: 1475px){.an-two{grid-template-columns:minmax(0,1fr)}}
-@media (max-width: 1375px){.an-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.an-strip>div:nth-child(4){border-left:0;padding-left:2px}.an-seat{grid-template-columns:minmax(0,1fr)}.an-convs{position:static;max-height:240px}}
-@media (max-width: 775px){.an-page{padding:14px 16px 40px}.an-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.an-strip>div{border-left:0;padding-left:2px}.an-facts{grid-auto-flow:row}.an-facts button{border-left:0}.an-find{width:100%}.an-pre{margin-left:6px}}
+@media (max-width: 1180px){.an-two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 1100px){.an-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.an-strip>div:nth-child(4){border-left:0;padding-left:2px}.an-seat{grid-template-columns:minmax(0,1fr)}.an-convs{position:static;max-height:240px}}
+@media (max-width: 620px){.an-page{padding:14px 16px 40px}.an-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.an-strip>div{border-left:0;padding-left:2px}.an-facts{grid-auto-flow:row}.an-facts button{border-left:0}.an-find{width:100%}.an-pre{margin-left:6px}}
 </style>
 </head>
 <body>
@@ -1595,7 +1595,7 @@ function openNotice(w) { closeNotice(cardKey(w)); openFactory(w.factory, '', w.i
 function viewNotices() {
   // The open bar shows this team's cards, so they need no notice.
   const inBar = S.view === 'factory' && barUp() ? ((S.fac && S.fac.waiting) || []).map((w) => w.decision) : [];
-  const ws = waitingNotices().filter((w) => w.factory !== S.fid || !inBar.includes(w.decision)), most = innerWidth <= 1125 ? 1 : 3; // one where the page flows
+  const ws = waitingNotices().filter((w) => w.factory !== S.fid || !inBar.includes(w.decision)), most = innerWidth <= 900 ? 1 : 3; // one where the page flows
   if (!ws.length) return null;
   return h('aside', { class: 'notices', 'aria-label': 'Cards that wait on you', 'aria-live': 'polite' },
     h('div', { class: 'nlist' }, (S.allNotices ? ws : ws.slice(0, most)).map((w) => h('div', { class: 'notice' },
@@ -2764,9 +2764,9 @@ function linkGroups(ids, links) {
   ids.forEach((id) => { if (top(id) in colourOf) out[id] = colourOf[top(id)]; });
   return out;
 }
-// pg turns a place on the screen into the page's own pixels: the page is
-// drawn larger (--scale), and the browser gives the pointer, the window and
-// the place of a part as they are on the screen.
+// pg turns a place on the screen into the page's own pixels: the page is drawn
+// at --scale, and the browser gives the pointer, the window and the place of a
+// part as they are on the screen.
 function pg(v) { return v / (document.documentElement.currentCSSZoom || 1); }
 function linksOf(fid) { return liveLinks().filter((l) => l.from === fid || l.to === fid); }
 // wirePath is the curve of the line from one connector to a point.
@@ -3922,11 +3922,11 @@ function seatStrip() {
 // the page's end pushes the Lead out of sight. A redraw takes the style away.
 function stripPlace() {
   const strip = document.querySelector('.strip-in'), notices = document.querySelector('.notices');
-  if (strip && notices && innerWidth <= 1125) strip.style.maxHeight = 'calc(100vh / var(--scale) - ' + notices.offsetHeight + 'px)';
+  if (strip && notices && innerWidth <= 900) strip.style.maxHeight = 'calc(100vh / var(--scale) - ' + notices.offsetHeight + 'px)';
 }
 // ---------- the right bar (T-400) ----------
 // In Chat and Tasks the team, then the news since the owner last looked and
-// the cards that wait on him. In a window of 1475px and less the bar is away
+// the cards that wait on him. In a window of 1180px and less the bar is away
 // until its button slides it over.
 const AWAY = 30 * 60 * 1000, NEWS_SHOWN = 4;
 const lookedHeld = {}; // for a browser that keeps nothing
@@ -3951,7 +3951,7 @@ function lookNow() {
 }
 setInterval(() => { if (!document.hidden) lookNow(); }, 60000);
 document.addEventListener('visibilitychange', lookNow);
-function barWide() { return innerWidth > 1475; }
+function barWide() { return innerWidth > 1180; }
 function barUp() { return !chatAlone() && (barWide() ? !pref('barShut', false) : !!S.barOver); }
 function closeBar() { S.barOver = false; focusAfterDraw('bar-toggle'); }
 function toggleBar() {
@@ -5644,7 +5644,7 @@ function weekRow(f) {
 // to the bottom there. A redraw takes the style away, so draw calls this.
 function footPlace() {
   const bar = document.querySelector('.footbar'), strip = document.querySelector('.notices');
-  if (bar) bar.style.bottom = strip && innerWidth <= 1125 ? strip.offsetHeight + 'px' : '';
+  if (bar) bar.style.bottom = strip && innerWidth <= 900 ? strip.offsetHeight + 'px' : '';
 }
 
 // footFollows says whether the draw ends at the page's end: where the page
@@ -5654,7 +5654,7 @@ function footPlace() {
 function footFollows() {
   const p = document.scrollingElement, sent = S.toEnd;
   S.toEnd = false;
-  return !!p && S.mode === 'chat' && !S.moreOpen && innerWidth <= 1125 && (!!sent || p.scrollHeight - p.scrollTop - p.clientHeight < 80);
+  return !!p && S.mode === 'chat' && !S.moreOpen && innerWidth <= 900 && (!!sent || p.scrollHeight - p.scrollTop - p.clientHeight < 80);
 }
 
 // ---------- the new factory dialog ----------

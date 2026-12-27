@@ -100,7 +100,7 @@ start({ mode: 'tasks' }); say('tasks', !!strip(), seats().filter((b) => b.getAtt
 for (const mode of ['board', 'analytics']) { start({ mode }); say(mode, !!strip()); }
 start({ mode: 'chat', chatAlone: true }); say('alone', !!strip()); S.chatAlone = false; paint();
 click($('bar-toggle')); paint(); say('open', !!strip(), q('.fgrid').classList.contains('withstrip'));
-for (const w of [1475, 1000]) {
+for (const w of [1180, 800]) {
   innerWidth = w; start({ mode: 'chat', barOver: false }); say(w, !!strip(), !!q('#rbar'));
   click($('bar-toggle')); paint(); say(w, 'over', !!strip(), !!q('#rbar .tm'));
 }
@@ -117,10 +117,10 @@ board false
 analytics false
 alone false
 open false false
-1475 true false
-1475 over true true
-1000 true false
-1000 over true true`
+1180 true false
+1180 over true true
+800 true false
+800 over true true`
 	if strings.TrimSpace(got) != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -129,7 +129,7 @@ open false false
 func TestTheOpenBarStartsWithTheTeam(t *testing.T) {
 	got := wired(t, chatStripJS+`
 const parts = () => q('#rbar').children.filter((c) => c.className !== 'rtop').map((c) => c.className).join();
-for (const w of [1728, 1000]) {
+for (const w of [1728, 800]) {
   innerWidth = w;
   for (const mode of ['chat', 'tasks', 'board']) {
     start({ mode, barOver: true }, { waiting: [{ item: 'T-1', decision: 'D-1', question: 'Q' }] });
@@ -140,9 +140,9 @@ for (const w of [1728, 1000]) {
 	want := `1728 chat tm,rnews,foryou true true
 1728 tasks tm,rnews,foryou true true
 1728 board rnews,foryou false false
-1000 chat tm,rnews,foryou true true
-1000 tasks tm,rnews,foryou true true
-1000 board rnews,foryou false false`
+800 chat tm,rnews,foryou true true
+800 tasks tm,rnews,foryou true true
+800 board rnews,foryou false false`
 	if strings.TrimSpace(got) != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -152,7 +152,7 @@ for (const w of [1728, 1000]) {
 // end would push the Lead out of sight.
 func TestTheStripEndsAboveTheNotices(t *testing.T) {
 	want(t, barJS(t, "stripPlace")+`
-const strip = { style: {} }; let notices = null, innerWidth = 1000;
+const strip = { style: {} }; let notices = null, innerWidth = 800;
 const document = { querySelector: (s) => (s === '.strip-in' ? strip : notices) };
 stripPlace(); console.log('[' + (strip.style.maxHeight || '') + ']');
 notices = { offsetHeight: 114 }; stripPlace(); console.log(strip.style.maxHeight);

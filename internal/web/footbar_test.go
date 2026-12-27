@@ -256,7 +256,7 @@ planPlace(); console.log('left' in w.lastChild.style);
 // Where the page flows the bar sticks to the bottom, above the notices.
 func TestTheBarStaysAboveTheNotices(t *testing.T) {
 	want(t, barJS(t, "footPlace")+`
-const bar = { style: {} }; let strip = null, innerWidth = 1000;
+const bar = { style: {} }; let strip = null, innerWidth = 800;
 const document = { querySelector: (s) => (s === '.footbar' ? bar : strip) };
 footPlace(); console.log('[' + bar.style.bottom + ']');
 strip = { offsetHeight: 61 }; footPlace(); console.log(bar.style.bottom);
@@ -269,11 +269,11 @@ innerWidth = 1440; footPlace(); console.log('[' + bar.style.bottom + ']');
 // there, and what was just sent is shown wherever the page stood.
 func TestWhereThePageFlowsTheChatStaysAtItsEnd(t *testing.T) {
 	want(t, barJS(t, "footFollows")+`
-let innerWidth = 1000; const p = { scrollHeight: 3000, scrollTop: 0, clientHeight: 900 };
+let innerWidth = 800; const p = { scrollHeight: 3000, scrollTop: 0, clientHeight: 900 };
 const document = { scrollingElement: p }, S = { mode: 'chat' };
 console.log(footFollows()); S.toEnd = true; console.log(footFollows() + ' ' + footFollows());
 p.scrollTop = 2100; console.log(footFollows());
-innerWidth = 1440; console.log(footFollows()); innerWidth = 1000;
+innerWidth = 1440; console.log(footFollows()); innerWidth = 800;
 S.mode = 'board'; S.toEnd = true; console.log(footFollows() + ' ' + S.toEnd);
 // An open menu stands at the top: the page stays on it.
 S.mode = 'chat'; S.moreOpen = true; console.log(footFollows()); S.moreOpen = false; console.log(footFollows());

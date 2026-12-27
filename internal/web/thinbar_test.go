@@ -127,7 +127,7 @@ say(app.querySelectorAll('.bcol.rail').length, app.querySelectorAll('.bcol.' + b
 }
 
 // The open team's square is scrolled into sight again after the bar was gone,
-// as on All factories, or changed its shape, as at 1125px, and not on each draw.
+// as on All factories, or changed its shape, as at 900px, and not on each draw.
 func TestTheOpenSquareComesBackIntoSight(t *testing.T) {
 	wantSaid(t, barTeams+`
 show({ hub });

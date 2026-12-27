@@ -23,24 +23,26 @@ import (
 // equally high, a message box stays inside what holds it, and the bar under a
 // team's page is one centred column, a chat's as wide as its conversation.
 // Each width is split into parts, so no test takes too long.
-// A window covers the page, which the pages' and the chat's tests draw at all
-// three widths, so the windows take only the widest and the narrowest.
+// A window covers the page, which the pages' and the chat's tests draw at three
+// widths and more, so the windows take only the widest and the narrowest.
 
 //go:embed testdata/rules.js
 var layoutRules string
 
-func TestLayoutOfPagesAt1600(t *testing.T)   { checkLayout(t, 1600, "pages") }
 func TestLayoutOfPagesAt1280(t *testing.T)   { checkLayout(t, 1280, "pages") }
-func TestLayoutOfPagesAt1000(t *testing.T)   { checkLayout(t, 1000, "pages") }
-func TestLayoutOfWindowsAt1600(t *testing.T) { checkLayout(t, 1600, "windows") }
-func TestLayoutOfWindowsAt1000(t *testing.T) { checkLayout(t, 1000, "windows") }
+func TestLayoutOfPagesAt1024(t *testing.T)   { checkLayout(t, 1024, "pages") }
+func TestLayoutOfPagesAt800(t *testing.T)    { checkLayout(t, 800, "pages") }
+func TestLayoutOfWindowsAt1280(t *testing.T) { checkLayout(t, 1280, "windows") }
+func TestLayoutOfWindowsAt800(t *testing.T)  { checkLayout(t, 800, "windows") }
 
-// Chat and Analytics, and the Settings pages.
+// Chat and Analytics, and the Settings pages. Analytics has a layout of its own
+// above 1520px.
 func TestLayoutOfChatAndAnalyticsAt1600(t *testing.T) { checkLayout(t, 1600, "chat") }
 func TestLayoutOfChatAndAnalyticsAt1280(t *testing.T) { checkLayout(t, 1280, "chat") }
-func TestLayoutOfChatAndAnalyticsAt1000(t *testing.T) { checkLayout(t, 1000, "chat") }
-func TestLayoutOfSettingsAt1600(t *testing.T)         { checkLayout(t, 1600, "settings") }
-func TestLayoutOfSettingsAt1000(t *testing.T)         { checkLayout(t, 1000, "settings") }
+func TestLayoutOfChatAndAnalyticsAt1024(t *testing.T) { checkLayout(t, 1024, "chat") }
+func TestLayoutOfChatAndAnalyticsAt800(t *testing.T)  { checkLayout(t, 800, "chat") }
+func TestLayoutOfSettingsAt1280(t *testing.T)         { checkLayout(t, 1280, "settings") }
+func TestLayoutOfSettingsAt800(t *testing.T)          { checkLayout(t, 800, "settings") }
 
 // A layoutFault is one broken rule.
 type layoutFault struct {

@@ -2056,8 +2056,8 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 says what is where and how it behaves. The page is made for a computer's
 screen; phone widths get no design (the phone talks through Telegram, 8.11).
 
-**The size.** The page is drawn at 125% of the measures in `DESIGN.md`, so it
-reads from a distance (`--scale`). The browser's own zoom comes on top.
+**The size.** The page is drawn at the size of the measures in `DESIGN.md`
+(`--scale` is 1). The browser's own zoom comes on top.
 
 **The frame.** The thin bar at the left, the header over the rest, the view in
 the middle with the bar under it, and at the right of a team's page, in Chat,
@@ -2071,7 +2071,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   many cards wait; a click opens it, in the same view. Then a plus for a new
   factory; Chat, Board and Analytics; and at the foot All factories and
   Settings. With more teams than fit, only the squares scroll, and the open one
-  stays in sight. At 1125 px and less the bar is one row across the top and the
+  stays in sight. At 900 px and less the bar is one row across the top and the
   squares scroll sideways. It has no list of tasks and Tasks has no sign: a
   task's page is reached from the Board, *Jump to a task*, a card, the news and
   `T`.
@@ -2089,7 +2089,7 @@ address (`?view=`), so a reload and the browser's Back keep it.
   opens the switcher, then where you are; on a task's page *Board* leads back.
   A place of one word (*Board*, *Analytics*) is left to the left bar, the team's
   name and the Board's count give way, and the search button shows no words (on
-  the Board the count says them), so the header keeps one row from 1000 px up,
+  the Board the count says them), so the header keeps one row from 800 px up,
   with the right bar open or away.
   At the right come the signs, only when they have something to say, then the
   search button, *New task* on the Board, Auto and the button of rig-roll itself
@@ -2146,7 +2146,7 @@ cards for the owner.
   failed included. A click on the question opens the card on its task, for why,
   the details, the changed files and an answer in the owner's own words. With
   none it says "Nothing waits for you."
-- **Folding.** The browser keeps the choice. In a window of 1475 px and less
+- **Folding.** The browser keeps the choice. In a window of 1180 px and less
   the bar is away and the button slides it over the page, the strip too;
   *Close*, Escape or leaving through it closes it, and this is not kept.
   With the chat alone there is no bar.
@@ -2154,9 +2154,9 @@ cards for the owner.
 **The bar** (`footBar`, T-399) stands under the middle of a team's page in
 Chat, Board, Analytics and Tasks, in three rows. The rows are one column, 720 px
 wide and centred under the view, or in a narrower window all but 16 px at each
-side; in Chat its edges are the conversation's, also when that scrolls. Under 900
-px of the page's own,
-where it flows, it sticks to the bottom, above the notices (while a menu is open it
+side; in Chat its edges are the conversation's, also when that scrolls. In a
+window of 900 px and less,
+where the page flows, it sticks to the bottom, above the notices (while a menu is open it
 stands at the page's end, so it does not lie over the menu); a chat read at its end
 stays there, except while a menu is open, and what was just sent
 is scrolled into view.
@@ -3242,7 +3242,7 @@ Each point names its decision.
   were closed or seen is kept in the browser.
 - The notices are a strip along the bottom that the view above makes room
   for, so they lie over nothing. Three show side by side, newest first, and
-  "N more waiting" opens the rest in a scrolling list. At 1125 px and less one
+  "N more waiting" opens the rest in a scrolling list. At 900 px and less one
   shows, and the strip stays at the bottom of the window. They lie below open
   windows. There is no sound.
 - A card that the open right bar shows has no notice; while the bar is away it
