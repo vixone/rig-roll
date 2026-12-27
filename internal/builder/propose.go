@@ -15,6 +15,7 @@ import (
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/ofs"
+	"rigroll/internal/worktree"
 )
 
 // Roles are the worker roles of the Open Factory Spec.
@@ -251,20 +252,11 @@ func (b *Builder) chatFor(id, kind string) *Chat {
 
 func (b *Builder) factoryIn(folder string) string {
 	for _, f := range b.opt.Hub.Overview().Factories {
-		if same(f.Project, folder) {
+		if worktree.SamePath(f.Project, folder) {
 			return f.Name
 		}
 	}
 	return ""
-}
-
-func same(a, b string) bool {
-	ra, err1 := filepath.EvalSymlinks(a)
-	rb, err2 := filepath.EvalSymlinks(b)
-	if err1 != nil || err2 != nil {
-		return filepath.Clean(a) == filepath.Clean(b)
-	}
-	return ra == rb
 }
 
 // writeWorker writes workers/<name>/worker.md in the standard sections.

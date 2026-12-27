@@ -241,12 +241,7 @@ func TestACardOfAParentOutlivesARestart(t *testing.T) {
 	reopen := func() {
 		t.Helper()
 		h.Close()
-		var err error
-		if h, err = New(crewOptions(home)); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(h.Close)
-		h.Start()
+		h = startHub(t, crewOptions(home))
 		a, b = h.Factory("a"), h.Factory("b")
 		h.handRound()
 	}
@@ -284,13 +279,7 @@ func TestACardNoParentCanTakeIsTheOwners(t *testing.T) {
 			if _, err := factory.SetHeld(project, true); err != nil {
 				t.Fatal(err)
 			}
-			again, err := New(crewOptions(home))
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(again.Close)
-			again.Start()
-			*h = again
+			*h = startHub(t, crewOptions(home))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

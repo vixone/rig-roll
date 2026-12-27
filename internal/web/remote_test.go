@@ -425,13 +425,9 @@ func TestConnectedServersAreKeptUntilDisconnected(t *testing.T) {
 	}
 	restart := func() *env {
 		s := &Server{Hub: laptop.hub, KeyDir: laptop.srv.KeyDir, RemoteRetry: 50 * time.Millisecond}
-		ts := httptest.NewUnstartedServer(nil)
-		s.Host = ts.Listener.Addr().String()
-		ts.Config.Handler = s.Handler()
-		ts.Start()
-		t.Cleanup(ts.Close)
+		e := serve(t, s)
 		t.Cleanup(func() { hangUp(s) })
-		return &env{t: t, ts: ts, host: s.Host, hub: laptop.hub, srv: s}
+		return e
 	}
 	hangUp(laptop.srv)
 	tun.set(farGone)

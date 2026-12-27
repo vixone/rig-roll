@@ -144,9 +144,9 @@ func packageDir(base, src string) string {
 			return filepath.Join(base, "git", d)
 		}
 		return ""
-	case strings.HasPrefix(src, "~/"):
-		home, _ := os.UserHomeDir()
-		return filepath.Join(home, src[2:])
+	case src == "~" || strings.HasPrefix(src, "~/"):
+		p, _ := platform.ExpandHome(src)
+		return p
 	case filepath.IsAbs(src):
 		return src
 	case src != "" && !strings.Contains(src, ":"):

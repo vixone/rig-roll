@@ -87,7 +87,7 @@ func (m *Member) idleScope() bool {
 // idleScopeLocked is idleScope's rule. Call with f.mu held.
 func (m *Member) idleScopeLocked() bool {
 	f := m.f
-	return !f.shut && !f.drain && !f.overLimit() && m.state().handoverAt() > 0 &&
+	return !f.shut && !f.noStarts() && !f.overLimit() && m.state().handoverAt() > 0 &&
 		m.ownChat(m.sessKey())
 }
 

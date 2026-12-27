@@ -243,7 +243,7 @@ func TestOldStateWithoutLeadQueueLoads(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t)
 	os.MkdirAll(filepath.Join(dir, ".rig-roll"), 0o755)
-	os.WriteFile(filepath.Join(dir, ".rig-roll", "state.json"), []byte(`{"members":{},"queue":[],"running":""}`), 0o644)
+	os.WriteFile(filepath.Join(dir, ".rig-roll", "state.json"), []byte(`{"format":5,"members":{}}`), 0o644)
 	f := open(t, dir)
 	if q := leadQueue(f); len(q) != 0 {
 		t.Fatalf("queue %+v", q)

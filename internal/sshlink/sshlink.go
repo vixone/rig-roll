@@ -69,15 +69,6 @@ func plainName(s string) bool {
 	}) < 0
 }
 
-func expandHome(p string) string {
-	if rest, ok := strings.CutPrefix(p, "~/"); ok {
-		if home, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(home, rest)
-		}
-	}
-	return p
-}
-
 // Clean trims what was typed and checks every field.
 func (d Dest) Clean() (Dest, error) {
 	d.Host, d.User, d.KeyFile = strings.TrimSpace(d.Host), strings.TrimSpace(d.User), strings.TrimSpace(d.KeyFile)
@@ -101,7 +92,7 @@ func (d Dest) Clean() (Dest, error) {
 	if d.KeyFile == "" {
 		return d, nil
 	}
-	full := expandHome(d.KeyFile)
+	full, _ := platform.ExpandHome(d.KeyFile)
 	// ssh expands % and ${…} in a key file's path.
 	if !filepath.IsAbs(full) || strings.ContainsAny(full, "%$") || strings.IndexFunc(full, unicode.IsControl) >= 0 {
 		return d, &Error{SignIn, "Give the key file as a full path or one that starts with ~/, without % or $."}
@@ -149,7 +140,8 @@ func (c Client) dest(d Dest) []string {
 		a = append(a, "-p", strconv.Itoa(d.Port))
 	}
 	if d.KeyFile != "" {
-		a = append(a, "-i", expandHome(d.KeyFile), "-o", "IdentitiesOnly=yes")
+		key, _ := platform.ExpandHome(d.KeyFile)
+		a = append(a, "-i", key, "-o", "IdentitiesOnly=yes")
 	}
 	return a
 }
@@ -410,12 +402,10 @@ func knownName(d Dest, conf map[string][]string) string {
 	return host
 }
 
-func shellWord(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-
 // ChangedWords is what a server with another fingerprint than before means.
 func ChangedWords(d Dest, name string) string {
 	return "The fingerprint of " + d.Host + " is not the one it had, so rig-roll does not connect. Someone may be in between, or the server was set up again. " +
-		"If you know why, run ssh-keygen -R " + shellWord(name) + ", then forget the server here and connect it again."
+		"If you know why, run ssh-keygen -R " + platform.ShellQuote(name) + ", then forget the server here and connect it again."
 }
 
 // explain turns what ssh said as it failed into the part that failed.
@@ -444,7 +434,7 @@ func (c Client) explain(ctx context.Context, path string, d Dest, conf map[strin
 			if runtime.GOOS == "darwin" {
 				add = "ssh-add --apple-use-keychain "
 			}
-			return &Error{SignIn, "Sign-in failed: the key " + key + " needs its passphrase, and your ssh agent does not have it. Run this once in a terminal: " + add + shellWord(key)}
+			return &Error{SignIn, "Sign-in failed: the key " + key + " needs its passphrase, and your ssh agent does not have it. Run this once in a terminal: " + add + platform.ShellQuote(key)}
 		}
 		return &Error{SignIn, "Sign-in failed: " + d.Host + " refused your key. Check the user and the key file, and that the key's public half is in ~/.ssh/authorized_keys on the server."}
 	case has("cannot listen to port", "Could not request local forwarding"):
@@ -468,7 +458,7 @@ func (c Client) lockedKey(ctx context.Context, d Dest, conf map[string][]string)
 	}
 	loaded, _ := output(ctx, "ssh-add", "-l")
 	for _, f := range files {
-		f = expandHome(f)
+		f, _ = platform.ExpandHome(f)
 		if _, err := os.Stat(f); err != nil {
 			continue
 		}
@@ -564,7 +554,7 @@ func (c Client) Hosts() []string {
 				}
 			case "include":
 				for _, p := range words[1:] {
-					p = expandHome(p)
+					p, _ = platform.ExpandHome(p)
 					if !filepath.IsAbs(p) {
 						p = filepath.Join(home, ".ssh", p)
 					}

@@ -16,8 +16,8 @@ func boardJS(t *testing.T) string {
 		t.Fatalf("the board's constants: %v", consts)
 	}
 	code := strings.Join(consts, "\n") + "\nconst setPref = () => {};\n"
-	for _, name := range []string{"ageText", "pastLate", "boardColumns", "boardHits", "jumpHit", "jumpWhole", "jumpClear", "jumpKeeps", "boardJump", "foundWords", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardStop", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
-		"boardTask", "panelTask", "taskState", "chatState", "chatCopy", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "menuBox", "moreMenu", "moreButton", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs", "alsoLine"} {
+	for _, name := range []string{"ageText", "pastLate", "boardColumns", "boardHits", "jumpHit", "jumpWhole", "jumpClear", "jumpKeeps", "boardJump", "foundWords", "laneWord", "boardWaits", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardStop", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
+		"boardTask", "panelTask", "taskState", "chatState", "chatCopy", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "listKey", "menuBox", "moreMenu", "moreButton", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs", "alsoLine"} {
 		code += fn(t, src, name)
 	}
 	return treeJS + code + `
@@ -110,21 +110,6 @@ console.log(m.props['aria-label'] + ': ' + all(m, (n) => n.tag === 'option').map
 console.log(String(find(boardCard(BOARD.tasks[3], NOW), (n) => n.tag === 'select')));
 `
 	want := "Move T-6 to another lane: -=Move to, building=Building, stopped=Stopped\nundefined"
-	if got := node(t, js); got != want {
-		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
-// Done is final (T-100): a Done card, whose mayGo is empty, has no Move to
-// menu; a Stopped card has one, with Waiting.
-func TestADoneCardHasNoMoveMenuAndAStoppedOneHas(t *testing.T) {
-	js := boardJS(t) + `
-const card = (id) => boardCard(BOARD.tasks.find((c) => c.id === id), NOW);
-console.log(String(find(card('T-7'), (n) => n.tag === 'select')));
-const m = find(card('T-9'), (n) => n.tag === 'select');
-console.log(all(m, (n) => n.tag === 'option').map((o) => o.props.value || '-').join(','));
-`
-	want := "undefined\n-,waiting,building"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

@@ -62,11 +62,7 @@ func TestCreateKeepsToTheKeptFoldersAndTellsTheTeam(t *testing.T) {
 	native, src := newFolderHub(t)
 	base := t.TempDir()
 	projects := filepath.Join(base, "projects")
-	h, err := New(Options{Home: t.TempDir(), Keeps: []string{projects}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h := openHub(t, Options{Home: t.TempDir(), Keeps: []string{projects}})
 	refused := filepath.Join(base, "code", "app")
 	if _, err := h.Create(CreateRequest{Name: "Out", Project: refused, SpecDir: src}); err == nil || !strings.Contains(err.Error(), "must be under "+projects) {
 		t.Fatalf("Create outside: %v", err)

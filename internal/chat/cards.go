@@ -106,6 +106,10 @@ func (b *Bridge) pressed(m Message) {
 		b.st.Press = &press{Answer: "to", Text: b.tapped(data, m.ID), Ack: m.PressID}
 		return
 	}
+	if id, ok := strings.CutPrefix(m.Press, resumeData); ok {
+		b.st.Press = &press{Team: id, Answer: "resume", Ack: m.PressID}
+		return
+	}
 	p := &press{Answer: m.Press, Ack: m.PressID}
 	if c := b.cardOf(m.ID); c != nil {
 		p.Team, p.Item, p.ID = c.Team, c.Item, c.ID
@@ -139,6 +143,10 @@ func (b *Bridge) answerPress() {
 	}
 	b.mu.Unlock()
 	if p == nil || b.ctx.Err() != nil {
+		return
+	}
+	if p.Answer == "resume" {
+		b.answerResume(p, token)
 		return
 	}
 	end, open := rec.End, false

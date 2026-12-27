@@ -45,9 +45,9 @@ func remoteGit(ctx context.Context, dir string, a Address, acc Access, args ...s
 		env = append(env, "RIGROLL_GIT_TOKEN_FILE="+acc.TokenFile)
 	}
 	if acc.KeyFile != "" {
-		env = append(env, "GIT_SSH_COMMAND=ssh -F none -i "+shellQuote(acc.KeyFile)+
+		env = append(env, "GIT_SSH_COMMAND=ssh -F none -i "+platform.ShellQuote(acc.KeyFile)+
 			" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o StrictHostKeyChecking=accept-new"+
-			" -o "+shellQuote(`UserKnownHostsFile="`+acc.KnownHosts+`"`)+
+			" -o "+platform.ShellQuote(`UserKnownHostsFile="`+acc.KnownHosts+`"`)+
 			" -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4", "GIT_SSH_VARIANT=ssh")
 	}
 	cmd := exec.CommandContext(ctx, gitPath, append(opts, args...)...)

@@ -238,7 +238,9 @@ func (f *Factory) watchPiece(it *Item, m *Member, gen int) (end func()) {
 		defer t.Stop()
 		last := time.Now()
 		count := func() {
-			it.Run.Ran += time.Since(last).Seconds()
+			if f.st.Pause == nil {
+				it.Run.Ran += time.Since(last).Seconds()
+			}
 			last = time.Now()
 		}
 		for {

@@ -69,7 +69,7 @@ type Item struct {
 	Report   string `json:"report,omitempty"`
 	// MergeCommit is the owner's branch head right after rig-roll merged.
 	MergeCommit string `json:"mergeCommit,omitempty"`
-	// Ended is how a finished task ended (EndMerged, EndRefused, ...), so
+	// Ended is how a finished task ended (EndMerged, EndNotMerged, ...), so
 	// the page tells a merged task from one that ended with nothing merged.
 	Ended string `json:"ended,omitempty"`
 	// Stuck is set only on the copy Item returns: the task is open, yet
@@ -328,9 +328,6 @@ func (f *Factory) loadItems() error {
 				return fmt.Errorf("The damaged file items/%s could not be moved to items/damaged/: %w", name, err)
 			}
 			continue // the owner gets a card (offerDamaged)
-		}
-		if it.Ended == "" {
-			it.Ended = endedOf(it)
 		}
 		if it.Checking {
 			// Nothing runs while the team opens: the hub stopped before the
@@ -1420,6 +1417,9 @@ func (f *Factory) aheadOf(id string) string {
 		// Still winding down; it goes on at once.
 		return ""
 	}
+	if f.st.Pause != nil {
+		return "the pause"
+	}
 	if f.drain {
 		return "the rebuild"
 	}
@@ -1515,7 +1515,7 @@ type MemberInfo struct {
 	Own []OwnRow `json:"own,omitempty"`
 	// Also is what the Lead's second session is on (aside.go).
 	Also string `json:"also,omitempty"`
-	// Held names the copies that wait for rig-roll's restart.
+	// Held names the copies that wait for rig-roll's restart or for Resume.
 	Held []string `json:"held,omitempty"`
 	// BuiltinSkills are those of Skills that rig-roll carries, by name, each
 	// with its description.
@@ -1543,7 +1543,7 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 	case c.Status == "ended":
 		c.StatusText = "Ended"
 	case c.Status == "working" && held:
-		c.StatusText = restartWaits
+		c.StatusText = f.heldWords()
 	case c.Status == "working" && activity != "":
 		c.StatusText = activity
 	case c.Status == "working":
@@ -1696,6 +1696,8 @@ func (f *Factory) Members() []MemberInfo {
 
 // Summary is the factory as the hub shows it.
 type Summary struct {
+	// Pause is set while the team is paused (pause.go).
+	Pause    *Pause `json:"pause,omitempty"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Project  string `json:"project"`
@@ -1819,7 +1821,7 @@ func (f *Factory) heldLine() (line, first string) {
 func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
+	s := Summary{Pause: f.pauseShown(), ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
 		Git: f.git, Report: f.def.Report, Work: f.workRoot(), Template: f.def.Name,
 		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute, Auto: f.st.Config.Auto}
 	if s.Waiting == nil {

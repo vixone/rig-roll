@@ -19,12 +19,8 @@ func TestAResearchTeamNeedsWebSearch(t *testing.T) {
 	offers(t, models, both...)
 	t.Setenv("FAKEPI_MODELS", models)
 	pitest.Use(t)
-	h, err := New(Options{Home: t.TempDir(), Order: []string{"starter", "research"}, Templates: map[string]fs.FS{
+	h := openHub(t, Options{Home: t.TempDir(), Order: []string{"starter", "research"}, Templates: map[string]fs.FS{
 		"starter": os.DirFS("../../templates/starter"), "research": os.DirFS("../../templates/research")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
 	project := filepath.Join(t.TempDir(), "vacuum")
 	req := CreateRequest{Name: "Vacuum", Template: "research", Project: project}
 

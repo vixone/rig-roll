@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"rigroll/internal/gittest"
 	"rigroll/internal/pirun/pitest"
 )
 
@@ -17,16 +17,7 @@ func TestMain(m *testing.M) { pitest.Main(m) }
 
 const skillMD = "---\nname: tidy\ndescription: Keep it <b>small</b>.\n---\n\n# Tidy\n\nWrite less.\n"
 
-func runGit(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+var runGit = gittest.Run
 
 // source makes repositories on this computer the source: owner/repo is
 // <folder>/owner/repo. It gives that repository, with these files committed.

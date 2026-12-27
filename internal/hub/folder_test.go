@@ -17,11 +17,7 @@ func newFolderHub(t *testing.T, rules ...pitest.Rule) (*Hub, string) {
 	t.Helper()
 	src := factory.DefDir(defined(t, true)) // also skips without git and isolates its config
 	pitest.Use(t, rules...)
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	return h, src
 }
 
@@ -38,7 +34,7 @@ func TestCreateMakesTwoMissingFoldersAndATaskGetsItsWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := gitOut(t, project, "rev-parse", "--show-toplevel"); !same(strings.TrimSpace(got), project) {
+	if got := gitOut(t, project, "rev-parse", "--show-toplevel"); !worktree.SamePath(strings.TrimSpace(got), project) {
 		t.Fatalf("not a repository of its own: %s", got)
 	}
 	if got := gitOut(t, project, "log", "--format=%s"); strings.TrimSpace(got) != "Start the project" {

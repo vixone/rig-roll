@@ -102,12 +102,7 @@ func (h *Hub) knownLocked(id string) bool {
 	if isFar(id) {
 		return farRef.MatchString(id)
 	}
-	for _, e := range h.reg {
-		if e.ID == id {
-			return true
-		}
-	}
-	return false
+	return h.entryLocked(id) >= 0
 }
 
 // AddLink makes a link between two factories, from the one whose work is

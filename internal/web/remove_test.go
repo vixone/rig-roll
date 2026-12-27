@@ -241,7 +241,7 @@ func TestRemoveIsOnTheCardAndInDefinition(t *testing.T) {
 const document = {}; const I = {}; let opened = '', removing = '';
 const S = {};
 function icon() { return null; } function connector() { return null; } function linkMarks() { return []; }
-function memberLook() { return { color: '', tint: '' }; } function statusOf() { return ['Idle', '', '']; }
+function memberLook() { return { color: '', tint: '' }; } function statusOf() { return 'Idle'; }
 function seatRing() { return null; } function glyph() { return null; } function homePath(p) { return p; }
 function openFactory(id) { opened += id; } function openRemove(f, from) { removing += f.id + ' ' + from + ';'; }
 function h(tag, props, ...kids) {

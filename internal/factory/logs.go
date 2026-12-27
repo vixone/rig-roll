@@ -1,8 +1,6 @@
 package factory
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -180,83 +178,8 @@ func (w *dayFile) Close() error {
 	return w.f.Close()
 }
 
-// splitMoves puts the lines of the one moves.log of format 1 into their
-// months and then removes it. A line that is in its month already, from a
-// run a crash cut short, is not written twice.
-func (u *upgrade) splitMoves() error {
-	old := filepath.Join(u.dir, "moves.log")
-	b, err := os.ReadFile(old)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	fi, err := os.Stat(old)
-	if err != nil {
-		return err
-	}
-	lines := map[string][]string{}
-	var months []string
-	month := ""
-	for _, line := range bytes.Split(b, []byte("\n")) {
-		if len(bytes.TrimSpace(line)) == 0 {
-			continue
-		}
-		var l MoveLine
-		if json.Unmarshal(line, &l) == nil {
-			if t, err := time.Parse(time.RFC3339, l.At); err == nil {
-				month = t.UTC().Format(monthLayout)
-			}
-		}
-		// A line with no time, such as one a crash cut, stays with the one
-		// before it.
-		if month == "" {
-			month = fi.ModTime().UTC().Format(monthLayout)
-		}
-		if lines[month] == nil {
-			months = append(months, month)
-		}
-		lines[month] = append(lines[month], string(line))
-	}
-	for _, m := range months {
-		p := movesFile(u.dir, m)
-		have, err := os.ReadFile(p)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		there := map[string]int{}
-		for _, line := range strings.Split(string(have), "\n") {
-			there[line]++
-		}
-		var out bytes.Buffer
-		out.Write(have)
-		if len(have) > 0 && have[len(have)-1] != '\n' {
-			out.WriteByte('\n')
-		}
-		added := false
-		for _, line := range lines[m] {
-			if there[line] > 0 {
-				there[line]--
-				continue
-			}
-			out.WriteString(line + "\n")
-			added = true
-		}
-		if !added {
-			continue
-		}
-		u.next("logs/" + filepath.Base(p))
-		if err := store.WriteFile(p, out.Bytes()); err != nil {
-			return err
-		}
-	}
-	u.next("moves.log")
-	return os.Remove(old)
-}
-
-// oldLogName cuts the name of an agents' log of format 1 where its month
-// goes: helper.events.jsonl into "helper.events-" and ".jsonl".
+// oldLogName cuts the name of an agents' log with no month in it where the
+// month goes: helper.events.jsonl into "helper.events-" and ".jsonl".
 func oldLogName(file string) (prefix, ext string, ok bool) {
 	for _, x := range []string{".events.jsonl", ".stderr.log", ".jsonl"} {
 		if n, ok := strings.CutSuffix(file, x); ok {
@@ -269,7 +192,7 @@ func oldLogName(file string) (prefix, ext string, ok bool) {
 	return "", "", false
 }
 
-// freeMonthName is where in dir a log of format 1, last written at at, goes:
+// freeMonthName is where in dir a log with no month, last written at at, goes:
 // into its month, with a number when that name is there or in taken.
 func freeMonthName(dir, file string, at time.Time, taken map[string]bool) (string, error) {
 	prefix, ext, _ := oldLogName(file)
@@ -289,39 +212,3 @@ func freeMonthName(dir, file string, at time.Time, taken map[string]bool) (strin
 
 // hasMonth says whether an agents' log has its month, or day, in its name.
 func hasMonth(file string) bool { return monthLogRE.MatchString(file) }
-
-// moveAgentLogs moves the logs of format 1 from agents/ to logs/agents/,
-// each whole into the month it was last written in: they are large, and a
-// rename copies nothing. A file already there is never written over.
-func (u *upgrade) moveAgentLogs() error {
-	from, to := filepath.Join(u.dir, "agents"), agentLogs(u.dir)
-	entries, err := os.ReadDir(from)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(to, 0o755); err != nil {
-		return err
-	}
-	for _, e := range entries {
-		if _, _, ok := oldLogName(e.Name()); !ok || e.IsDir() {
-			continue // not a log of rig-roll's
-		}
-		fi, err := e.Info()
-		if err != nil {
-			return err
-		}
-		p, err := freeMonthName(to, e.Name(), fi.ModTime(), nil)
-		if err != nil {
-			return err
-		}
-		u.next("agents/" + e.Name())
-		if err := os.Rename(filepath.Join(from, e.Name()), p); err != nil {
-			return err
-		}
-	}
-	os.Remove(from) // stays when something else is in it
-	return nil
-}

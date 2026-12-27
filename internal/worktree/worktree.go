@@ -200,20 +200,28 @@ func Exclude(project, pattern string) error {
 	return f.Close()
 }
 
-// samePath reports whether a and b name the same folder, following symbolic
-// links (on macOS the temporary folder is reached through one).
-func samePath(a, b string) bool {
-	ea, err1 := filepath.EvalSymlinks(filepath.FromSlash(a))
-	eb, err2 := filepath.EvalSymlinks(filepath.FromSlash(b))
-	if err1 != nil || err2 != nil {
-		return filepath.Clean(a) == filepath.Clean(b)
+// SamePath reports whether a and b name the same folder, following symbolic
+// links (on macOS the temporary folder is reached through one). Each side is
+// made absolute and resolved on its own; one that does not exist is compared
+// as written.
+func SamePath(a, b string) bool {
+	resolve := func(p string) string {
+		p = filepath.FromSlash(p)
+		if abs, err := filepath.Abs(p); err == nil {
+			p = abs
+		}
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return p
 	}
-	ia, err1 := os.Stat(ea)
-	ib, err2 := os.Stat(eb)
+	a, b = resolve(a), resolve(b)
+	ia, err1 := os.Stat(a)
+	ib, err2 := os.Stat(b)
 	if err1 == nil && err2 == nil {
 		return os.SameFile(ia, ib)
 	}
-	return filepath.Clean(ea) == filepath.Clean(eb)
+	return a == b
 }
 
 // isWorktreeOf reports whether work is the top of a work tree that belongs to
@@ -224,16 +232,16 @@ func isWorktreeOf(project, work string) bool {
 	}
 	if w, ok := placeOf(work); ok {
 		if p, ok := placeOf(project); ok {
-			return samePath(w.common, p.common)
+			return SamePath(w.common, p.common)
 		}
 	}
 	top, err := git(work, "rev-parse", "--show-toplevel")
-	if err != nil || !samePath(trim(top), work) {
+	if err != nil || !SamePath(trim(top), work) {
 		return false
 	}
 	a, err1 := git(work, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	b, err2 := git(project, "rev-parse", "--path-format=absolute", "--git-common-dir")
-	return err1 == nil && err2 == nil && samePath(trim(a), trim(b))
+	return err1 == nil && err2 == nil && SamePath(trim(a), trim(b))
 }
 
 // Ensure makes sure a worktree of the repository at project exists at work,

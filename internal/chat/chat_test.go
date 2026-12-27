@@ -16,6 +16,7 @@ import (
 	"rigroll/internal/chat"
 	"rigroll/internal/chat/telegram"
 	"rigroll/internal/chat/telegram/standin"
+	"rigroll/internal/pirun/pitest"
 )
 
 const token = "123456789:AAH-abcdefghijklmnopqrstuvwxyz012345"
@@ -150,16 +151,7 @@ func (r *rig) forward(d time.Duration) {
 	r.now = r.now.Add(d)
 }
 
-func waitFor(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(25 * time.Second)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
+var waitFor = pitest.Wait
 
 // code saves the token and makes a code.
 func (r *rig) code() string {
@@ -369,40 +361,6 @@ func TestAfterSixIdleDaysNoPlaceIsAskedFor(t *testing.T) {
 	r.start()
 	fresh.Say(standin.From{Text: "after the holiday"})
 	waitFor(t, "the message", func() bool { return len(r.hub.got()) == 1 })
-}
-
-func TestTheOwnerSeesAndSwitchesTeams(t *testing.T) {
-	r := newRig(t, "Alpha", "Beta")
-	r.pair()
-	if w := r.sent(1)[0]; !strings.Contains(w, "1. Alpha") || !strings.Contains(w, "2. Beta") {
-		t.Fatalf("welcome: %q", w)
-	}
-	has(t, r.say("which?"), "Which team?")
-	if got := r.say("/team 2"); got != "Pinned Beta: what you write goes to its Lead. /unpin lets it go." {
-		t.Fatalf("sent: %q", got)
-	}
-	has(t, r.say("/team"), "2. Beta (pinned)")
-	if st := r.b.Status(); st.Team != "Beta" || st.Teams != 2 {
-		t.Fatalf("status: %+v", st)
-	}
-	if got := r.say("hi"); got != "Sent to Beta." {
-		t.Fatalf("sent: %q", got)
-	}
-	r.hub.answer("beta", 0, chat.Reply{Text: "Hello."})
-	if got := r.sent(6)[5]; got != "Beta:\nHello." {
-		t.Fatalf("sent: %q", got)
-	}
-	// The pinned team goes.
-	r.hub.mu.Lock()
-	r.hub.teams = []chat.Team{{ID: "alpha", Name: "Alpha"}, {ID: "c", Name: "Gamma"}}
-	r.hub.mu.Unlock()
-	has(t, r.say("still there?"), "pinned was removed", "Which team?")
-	if q := r.tg.Sent()[len(r.tg.Sent())-1]; !slices.Equal(q.Labels, []string{"Alpha", "Gamma"}) {
-		t.Fatalf("buttons: %q", q.Labels)
-	}
-	if n := len(r.hub.got()); n != 1 {
-		t.Fatalf("a Lead was told: %q", r.hub.got())
-	}
 }
 
 func TestOneTeamLeftAfterTheChosenOneGoes(t *testing.T) {

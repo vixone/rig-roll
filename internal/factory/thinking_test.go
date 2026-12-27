@@ -120,7 +120,7 @@ func TestOldMemberStateLoads(t *testing.T) {
 	var st map[string]any
 	json.Unmarshal(b, &st)
 	st["members"].(map[string]any)["analyst"] = map[string]any{"worker": "analyst", "displayName": "Analyst",
-		"model": map[string]any{"provider": "anthropic", "id": "claude-haiku-4-5"}, "thinking": "low", "sessionId": "test-analyst", "cost": 0}
+		"model": map[string]any{"provider": "anthropic", "id": "claude-haiku-4-5"}, "thinking": "low", "cost": 0}
 	b, _ = json.Marshal(st)
 	os.WriteFile(p, b, 0o644)
 	f = open(t, dir)

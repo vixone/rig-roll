@@ -37,11 +37,7 @@ func TestCronAutomationsBecomeSchedulesAndComeBack(t *testing.T) {
 	os.MkdirAll(filepath.Dir(auto), 0o755)
 	os.WriteFile(auto, []byte("---\ntriggers:\n  - {provider: slack, event: message_dm}\n  - {provider: schedule, event: cron_fired, schedule: {cron: \"0 8 * * 1\"}}\n---\nSweep the repository.\n"), 0o644)
 
-	h, err := New(Options{Home: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.Close)
+	h, _ := newHub(t)
 	made, err := h.Create(CreateRequest{Name: "One", Project: t.TempDir(), SpecDir: src})
 	if err != nil {
 		t.Fatal(err)

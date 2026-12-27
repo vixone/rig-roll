@@ -17,7 +17,11 @@ const SelfUpdateSentence = "In auto mode rig-roll updates itself after merged wo
 // caller holds f.mu.
 func (f *Factory) checksAndMerges() []string {
 	var out []string
-	if n := f.checkJobs.Load(); n == 1 {
+	n := f.checkJobs.Load()
+	if f.st.Pause != nil {
+		n = f.checks.Load() // the others wait for Resume
+	}
+	if n == 1 {
 		out = append(out, "a check is running")
 	} else if n > 1 {
 		out = append(out, fmt.Sprintf("%d checks are running", n))
@@ -40,16 +44,17 @@ func (f *Factory) checksAndMerges() []string {
 // was answered and not yet acted on. A task whose merge card waits on the
 // owner does not count: only the owner moves it.
 func (f *Factory) MergeWaiting() bool {
-	if f.checkJobs.Load() > 0 {
-		return true
-	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	paused := f.st.Pause != nil
+	if f.checks.Load() > 0 || !paused && f.checkJobs.Load() > 0 {
+		return true
+	}
 	for _, it := range f.items {
 		if it.Merging {
 			return true
 		}
-		if !openTask(it) || it.Run.Step != "merge" || it.Run.Paused != "" {
+		if paused || !openTask(it) || it.Run.Step != "merge" || it.Run.Paused != "" {
 			continue
 		}
 		if d := it.pending(); d != nil && d.Kind == "merge" {
@@ -70,7 +75,7 @@ func (f *Factory) Quiet() bool {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return len(f.line()) == 0
+	return f.st.Pause != nil || len(f.line()) == 0
 }
 
 // AutoMode says whether the team's auto mode is on.

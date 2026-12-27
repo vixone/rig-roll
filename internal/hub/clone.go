@@ -68,7 +68,7 @@ func (h *Hub) targetFreeLocked(dir string) error {
 // clone takes that folder away. The caller holds h.mu.
 func (h *Hub) cloningLocked(project string) error {
 	for dir := range h.cloning {
-		if same(dir, project) || worktree.Inside(dir, project) {
+		if worktree.SamePath(dir, project) || worktree.Inside(dir, project) {
 			return fmt.Errorf("rig-roll is cloning into %s just now. Try again when that is done.", dir)
 		}
 	}
