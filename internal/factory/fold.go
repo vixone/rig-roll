@@ -55,10 +55,7 @@ func (f *Factory) offerFolds() {
 		}
 		into := near[n]
 		nn, in := f.memberName(n), f.memberName(into)
-		hi := 1
-		if w := f.def.Workers[into]; w != nil {
-			hi = w.Highest
-		}
+		hi := f.def.Workers[into].Highest
 		id := f.nextID("C")
 		it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: nn + " and " + in, State: "open", Created: now()}
 		d := &Decision{Kind: "fold", From: n, Into: into,
@@ -71,9 +68,6 @@ func (f *Factory) offerFolds() {
 		f.items[id] = it
 		it.tell(d.Question)
 		f.raiseCard(it, d)
-		if f.st.Folds == nil {
-			f.st.Folds = map[string]string{}
-		}
 		f.st.Folds[n] = "asked"
 	}
 }

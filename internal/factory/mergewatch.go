@@ -21,7 +21,7 @@ var mergeRepair = func(f *Factory, id string) (back bool, err error) { return f.
 // of it, or its merge runs. Call with f.mu held.
 func (f *Factory) mergeMoving(it *Item) bool {
 	seen := map[string]bool{}
-	for x := it; x != nil && !seen[x.ID] && len(seen) < 50; {
+	for x := it; x != nil && !seen[x.ID]; {
 		seen[x.ID] = true
 		if x.Merging || x.Checking || f.checkStop[x.ID] != nil {
 			return true

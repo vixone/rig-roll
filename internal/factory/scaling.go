@@ -544,9 +544,6 @@ func (f *Factory) SetPin(role string, n *int, by, why string, anyway bool) (stri
 	if r == nil {
 		return "", fmt.Errorf("There is no member %q.", role)
 	}
-	if by != "lead" {
-		by = "owner"
-	}
 	if err := f.checkPin(r, n, r.Lowest, r.Highest, by, why, anyway); err != nil {
 		return "", err
 	}

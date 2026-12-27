@@ -218,10 +218,7 @@ func (f *Factory) writeResult(it *Item) {
 		name = day + "-" + it.Schedule + "-" + it.ID + ".md"
 	}
 	path := filepath.Join(f.resultsDir(), name)
-	err := os.MkdirAll(f.resultsDir(), 0o755)
-	if err == nil {
-		err = store.WriteFile(path, []byte(fmt.Sprintf("# %s: %s\n\nResult of %s\n\n%s\n", it.ID, it.Title, day, text)))
-	}
+	err := store.WriteFile(path, []byte(fmt.Sprintf("# %s: %s\n\nResult of %s\n\n%s\n", it.ID, it.Title, day, text)))
 	b := Block{Who: "rig-roll", To: "you", Text: text, Files: []string{path}, At: now(), Result: true}
 	if err != nil {
 		b.Text += "\n\nThe result could not be kept as a file: " + err.Error()

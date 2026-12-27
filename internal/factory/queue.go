@@ -45,12 +45,13 @@ func (f *Factory) moveTask(who, id, where, ref string) (string, error) {
 			f.mu.Unlock()
 			return "", fmt.Errorf("A task cannot go %s itself.", where)
 		}
-		if it := f.items[ref]; it == nil || it.Kind != "conversation" {
+		x := f.items[ref]
+		if x == nil || x.Kind != "conversation" {
 			err := f.noItem("task", ref)
 			f.mu.Unlock()
 			return "", err
 		}
-		if x := f.items[ref]; !f.inLine(x) || started(x) {
+		if !f.inLine(x) || started(x) {
 			f.mu.Unlock()
 			return "", fmt.Errorf("Put it %s a task that is waiting in line.", where)
 		}

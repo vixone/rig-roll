@@ -122,8 +122,7 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
 (function () {
   var RR = RIGROLL_CFG;
   var host = document.getElementById("rigroll-bar");
-  if (!host) return;
-  var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+  var root = host.attachShadow({ mode: "open" });
   var css = document.createElement("style");
   css.textContent = ":host{all:initial}" +
     ".bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#1f2328;color:#f3f4f6;font:14px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 -2px 8px rgba(0,0,0,.25)}" +

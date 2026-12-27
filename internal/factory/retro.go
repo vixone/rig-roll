@@ -498,9 +498,6 @@ func parseRetro(reply string) (retroAnswer, error) {
 		}
 		out, err = a, nil
 	}
-	if out.Proposals != nil {
-		return out, nil
-	}
 	return out, err
 }
 

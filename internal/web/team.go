@@ -106,7 +106,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var out any
+	var out string
 	switch tool {
 	case "guard":
 		out = f.Guard(copyName, in.Tool, in.Path, in.Command)

@@ -129,7 +129,6 @@ func Scale(in ScaleInput) ScaleOutput {
 		free   int
 		wanted int
 		pin    *ScalePin
-		order  int
 	}
 	slowFrom := 0.0
 	if in.Limit > 0 {
@@ -145,7 +144,7 @@ func Scale(in ScaleInput) ScaleOutput {
 			total += len(r.Copies)
 			continue
 		}
-		p := &plan{r: r, pin: r.Pin, ended: map[int]bool{}, order: i}
+		p := &plan{r: r, pin: r.Pin, ended: map[int]bool{}}
 		if pin := r.Pin; pin != nil && pin.By == "lead" {
 			last := r.LastDemand
 			if pin.At.After(last) {
@@ -190,7 +189,7 @@ func Scale(in ScaleInput) ScaleOutput {
 		if a.Waiting > 0 && !a.OldestWait.Equal(b.OldestWait) {
 			return a.OldestWait.Before(b.OldestWait)
 		}
-		return order[i].order < order[j].order
+		return false
 	})
 	for _, p := range order {
 		r := p.r

@@ -107,7 +107,7 @@ func (l *modelLine) version(id string) (v [2]int, words string, ok bool) {
 	}
 	v[0], _ = strconv.Atoi(g[1])
 	words = g[1]
-	if len(g) > 2 && g[2] != "" {
+	if g[2] != "" {
 		v[1], _ = strconv.Atoi(g[2])
 		words += "." + g[2]
 	}

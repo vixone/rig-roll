@@ -271,8 +271,9 @@ func (f *Factory) setNeeds(it *Item, needs []string, who string) {
 // block puts a task that waits in line into Blocked for its needs. Call
 // with f.mu held; the caller saves.
 func (f *Factory) block(it *Item, who string) {
-	f.shift(it, LaneBlocked, who, f.blockedText(it))
-	it.Summary = f.blockedText(it)
+	why := f.blockedText(it)
+	f.shift(it, LaneBlocked, who, why)
+	it.Summary = why
 	f.derive(it)
 	f.tellLost(it)
 }

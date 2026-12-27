@@ -109,33 +109,22 @@ func (f *Factory) removeNote(member, id string, others bool) error {
 // conversationOf finds the conversation an item belongs to.
 func (f *Factory) conversationOf(id string) *Item {
 	it := f.items[id]
-	if it == nil {
-		return nil
-	}
-	if it.Kind != "conversation" && it.Parent != "" {
-		return f.items[it.Parent]
-	}
-	if it.Kind == "conversation" {
+	if it == nil || it.Kind == "conversation" {
 		return it
 	}
-	return nil
+	return f.items[it.Parent]
 }
 
 // currentConversation is the conversation a member is working for: the
 // one named, or the one its current stage belongs to.
 func (f *Factory) currentConversation(m *Member, about string) *Item {
-	if about != "" {
-		if c := f.conversationOf(about); c != nil {
-			return c
-		}
+	if c := f.conversationOf(about); c != nil {
+		return c
 	}
 	m.mu.Lock()
 	cur := m.current
 	m.mu.Unlock()
-	if cur != "" {
-		return f.conversationOf(cur)
-	}
-	return nil
+	return f.conversationOf(cur)
 }
 
 // MessageMember delivers one member's message to another (spec section 7).

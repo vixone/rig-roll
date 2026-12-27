@@ -176,7 +176,6 @@ func (f *Factory) keepImages(t *LeadTurn, images []Image) {
 	if f.dir == "" {
 		return
 	}
-	os.MkdirAll(filepath.Dir(f.mailFile(t.ID)), 0o755)
 	if err := store.WriteJSON(f.mailFile(t.ID), images); err == nil {
 		t.Images = true
 	}
@@ -693,6 +692,12 @@ type LeadTurnInfo struct {
 	Images  bool   `json:"images,omitempty"`
 }
 
+// waitsForTask says whether a turn waits for its task, not for the Lead. Call
+// with f.mu held.
+func (f *Factory) waitsForTask(t *LeadTurn) bool {
+	return !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t))
+}
+
 // leadQueueInfo is the mailbox in order, and the line that says what waits
 // on the Lead: "3 waiting on Lead: T-41 gate, T-42 report, T-43 route". A
 // turn that waits for its task, not for the Lead, is in the mailbox but
@@ -701,10 +706,9 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 	var out []LeadTurnInfo
 	var parts []string
 	for _, t := range f.leadOrder() {
-		held := !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t))
 		out = append(out, LeadTurnInfo{Turn: t.ID, Task: t.Task, Kind: t.Kind, Words: turnWords(t.Kind), Owner: t.Owner, Running: t.Running,
 			At: t.At, Images: t.Images || len(f.leadImgs[t.ID]) > 0})
-		if t.Running || held {
+		if t.Running || f.waitsForTask(t) {
 			continue
 		}
 		p := kindShort[t.Kind]
@@ -732,7 +736,7 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 func (f *Factory) leadWaitOf(task string) string {
 	ahead := 0
 	for _, t := range f.leadOrder() {
-		if !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t)) {
+		if f.waitsForTask(t) {
 			// Kept from before a restart, or held at a limit: it waits for
 			// its task, which says so itself, not for the Lead.
 			continue

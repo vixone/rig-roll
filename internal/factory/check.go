@@ -208,7 +208,6 @@ func (f *Factory) writeDiff(conv, base, branch string) string {
 	if err != nil {
 		return ""
 	}
-	os.MkdirAll(f.convDir(conv), 0o755)
 	if store.WriteFile(p, []byte(d)) != nil {
 		return ""
 	}
@@ -433,13 +432,7 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 		return
 	}
 	it.Checking = false
-	if r == nil {
-		if f.isClosed() || it.CheckStopped {
-			it.CheckStopped = true // stopped by a restart
-		}
-	} else {
-		it.CheckStopped = false
-	}
+	it.CheckStopped = r == nil && (f.isClosed() || it.CheckStopped) // stopped by a restart
 	d := it.pending()
 	if d != nil && d.Kind == "merge" {
 		d.Check = r

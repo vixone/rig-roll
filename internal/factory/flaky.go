@@ -128,7 +128,6 @@ func (f *Factory) secondPassed(r *CheckResult, id string, convs []string, first 
 	name := "check-first-" + short(r.Commit) + ".txt"
 	file := filepath.Join(f.convDir(convs[0]), name)
 	for _, c := range convs {
-		os.MkdirAll(f.convDir(c), 0o755)
 		store.WriteFile(filepath.Join(f.convDir(c), name), []byte(fmt.Sprintf("$ %s\n# on %s, the first run, FAILED (exit %d)\n%s", r.Command, r.Commit, first.code, first.out)))
 	}
 	var own, lucky []string
@@ -270,9 +269,6 @@ func testFuncs(project, rev, path string, names []string) (map[string]string, er
 	set := token.NewFileSet()
 	// A file that does not parse gives the part that does.
 	file, _ := parser.ParseFile(set, path, src, parser.SkipObjectResolution)
-	if file == nil {
-		return nil, nil
-	}
 	out := map[string]string{}
 	for _, d := range file.Decls {
 		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && slices.Contains(names, fn.Name.Name) {

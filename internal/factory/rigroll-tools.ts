@@ -26,7 +26,7 @@ async function call(tool: string, body: unknown): Promise<string> {
 	});
 	const data: any = await res.json().catch(() => ({}));
 	if (!res.ok) throw new Error(data.error || `rig-roll answered ${res.status}`);
-	return typeof data.result === "string" ? data.result : JSON.stringify(data.result ?? data, null, 2);
+	return data.result ?? "{}"; // "{}": the body could not be read
 }
 
 const text = (s: string) => ({ content: [{ type: "text" as const, text: s }], details: {} });
@@ -577,7 +577,7 @@ export default function (pi: any) {
 		promptSnippet: "See the line of tasks",
 		parameters: { type: "object", properties: { backlog: { type: "boolean", description: "Name every task in the Backlog too (optional)" }, archived: { type: "boolean", description: "List the archived tasks instead: those done more than 30 days ago (optional)" }, words: { type: "string", description: "With archived: only tasks whose id, title or messages hold every one of these words (optional)" } } },
 		async execute(_id: string, p: any) {
-			return text(await call("task_list", { backlog: !!p?.backlog, archived: !!p?.archived, words: p?.words ?? "" }));
+			return text(await call("task_list", p));
 		},
 	});
 
@@ -1131,7 +1131,7 @@ export default function (pi: any) {
 		"openai-codex": /^x-codex(-[a-z0-9_-]+)?-((primary|secondary)-(used-percent|window-minutes|reset-at)|limit-name)$/,
 	};
 	const limitSeen = (provider: string, model: string, headers: Record<string, string>) => {
-		if (!URL || !TOKEN || !Object.keys(headers).length) return;
+		if (!Object.keys(headers).length) return;
 		call("limit_seen", { provider, model, headers }).catch(() => {});
 	};
 	pi.on("after_provider_response", (event: any, ctx: any) => {
@@ -1203,7 +1203,7 @@ export default function (pi: any) {
 					? ["bash", "powershell"].includes(t.name)
 						? "builtin"
 						: "rigroll"
-					: String(t.sourceInfo?.source ?? t.source ?? ""),
+					: String(t.sourceInfo?.source ?? ""),
 			}));
 			await call("tools", { tools: all });
 		} catch {

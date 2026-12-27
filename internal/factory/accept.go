@@ -95,9 +95,7 @@ func (r *Run) clearMarks() {
 	for _, c := range r.Criteria {
 		cs = append(cs, Criterion{Text: c.Text})
 	}
-	if len(cs) > 0 {
-		r.Criteria = cs
-	}
+	r.Criteria = cs
 }
 
 // judged says whether the end of this run needs its criteria judged. The

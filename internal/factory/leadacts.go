@@ -300,12 +300,9 @@ func (f *Factory) CompactBy(name, instructions string) error {
 	return m.request(Want{Kind: "compact", Instructions: instructions, Lead: true})
 }
 
-// SetItemStateBy is SetItemState, with who ("you" or "the Lead") and the
-// reason in the lines the owner reads.
+// SetItemStateBy is SetItemState for the Lead or another team, with who did
+// it and the reason in the lines the owner reads.
 func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
-	if who == "you" || who == "" {
-		return f.SetItemState(id, state)
-	}
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil {

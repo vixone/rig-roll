@@ -349,12 +349,12 @@ func (f *Factory) wantLocked(m *Member) (want *ModelRef, fallback bool, why stri
 	}
 	at := limitClock()
 	reset, err := time.Parse(time.RFC3339, rd.ResetAt)
-	if rd.ResetAt != "" && err == nil && !at.Before(reset) {
+	if err == nil && !at.Before(reset) {
 		return base, false, "" // it has reset
 	}
 	prov, id, _ := strings.Cut(rule.Fallback, "/")
 	back := ""
-	if rd.ResetAt != "" && err == nil {
+	if err == nil {
 		loc, zerr := time.LoadLocation(f.ownerZone())
 		if zerr != nil {
 			loc = time.Local

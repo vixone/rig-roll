@@ -102,9 +102,6 @@ func (f *Factory) openTasks() int {
 // stageIndex is a stage's place in the blueprint, in the order of its
 // declaration; -1 when there is no such stage. The caller holds f.mu.
 func (f *Factory) stageIndex(name string) int {
-	if f.def.Blueprint == nil || f.def.Blueprint.Root == nil {
-		return -1
-	}
 	for i, s := range f.def.Blueprint.Root.Stages {
 		if s.Name == name {
 			return i
@@ -117,9 +114,6 @@ func (f *Factory) stageIndex(name string) int {
 // none does. The caller holds f.mu.
 func (f *Factory) limitLast() int {
 	last := -1
-	if f.def.Blueprint == nil || f.def.Blueprint.Root == nil {
-		return last
-	}
 	limit := map[string]bool{}
 	for _, r := range f.slotsRoles() {
 		limit[r.Name] = true

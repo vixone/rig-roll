@@ -34,7 +34,7 @@ const briefMark = "Write the brief for this task."
 // leadLike says whether the team has a Lead that works Lead turns. The
 // caller holds f.mu.
 func (f *Factory) leadLike() bool {
-	return f.def.Foreman != "" && f.member(f.def.Foreman) != nil
+	return f.member(f.def.Foreman) != nil
 }
 
 // briefAsked says whether a new task gets a brief turn of its own: a team

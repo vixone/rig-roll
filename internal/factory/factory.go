@@ -637,6 +637,9 @@ func Open(opt Options) (_ *Factory, err error) {
 	if f.st.Spend == nil {
 		f.st.Spend = map[string]float64{}
 	}
+	if f.st.Folds == nil {
+		f.st.Folds = map[string]string{}
+	}
 	if f.st.Pause != nil {
 		f.pauseMark = time.Now()
 		f.openHold()
