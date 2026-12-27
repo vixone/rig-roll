@@ -2134,7 +2134,8 @@ opens the sidebar to find a task, until `Esc`.
 task* only the cards that hold them stay, each lane says *2 of 11*, and the
 header says how many there are. Backlog, Done and Stopped
 are folded until clicked. *Move to* on a card asks before it moves; cards are
-not dragged. A card opens the chat on its task in a panel at the right (T-112):
+not dragged. A card opens the chat on its task in a panel at the right of the Board, beside
+the right bar (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
 with the time, the short model, the context, More and Full screen, which opens the chat alone
 in the Chat view. The feed shows only that copy.
