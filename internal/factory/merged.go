@@ -104,12 +104,8 @@ func (f *Factory) backWithMerged(it *Item, impl *ofs.Stage, check *CheckResult) 
 	if r.Conflict != nil {
 		r.dropConflict()
 	}
-	tail := check.Output
-	if len(tail) > 2000 {
-		tail = "…" + tail[len(tail)-2000:]
-	}
-	r.Notes = append(r.Notes, fmt.Sprintf("rig-roll's check before the merge card failed with work merged meanwhile: the task's branch passes it without the newest %s and fails with it. %s is already merged into the branch. Fix what fails and commit.\n\nThe check `%s` exited with %d. All of its output is in %s. It ends:\n\n%s",
-		r.Base, r.Base, check.Command, check.Code, filepath.Join(f.convDir(it.ID), "check.txt"), tail))
+	r.Notes = append(r.Notes, fmt.Sprintf("rig-roll's check before the merge card failed with work merged meanwhile: the task's branch passes it without the newest %s and fails with it. %s is already merged into the branch. Fix what fails and commit.\n\n%s",
+		r.Base, r.Base, f.failedCheckWords(it.ID, check)))
 	r.clearMarks() // the code will change
 	r.Lacked = nil
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The check failed with work merged meanwhile: the task passes it without the newest %s and fails with it. Sending it back to %s before the merge card. Nothing was changed in your checkout.", r.Base, f.heldName(it, impl)), At: now()})
