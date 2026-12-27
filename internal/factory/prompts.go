@@ -112,7 +112,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it. It also writes the report itself when every criterion is met and the check did not fail.\n\n")
 		}
 		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that turn, even when an earlier message in your session has no answer: rig-roll gives that one to you again if it is still needed. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
-		b.WriteString("On a stuck turn (a task stopped moving in Merging), look at the check result and the card, then run the check again (team_task recheck), answer the card (card_answer) or send the task back, and tell the owner in one line.\n\n")
+		b.WriteString("On a stuck turn (a task stopped moving in Merging), look at the check result and the card, then run the check again (team_task recheck), answer the card (team_card) or send the task back, and tell the owner in one line.\n\n")
 	}
 	if f.st.Config.Auto {
 		if m.Name == f.def.Foreman {
@@ -615,7 +615,7 @@ func extrasText(extras []string, scratch string) string {
 			b.WriteString("5. The owner clicks an element on the page, says what to change and presses Go, or cycles your variants and presses Accept. live-poll waits for that and gives the event: generate (write the variants, then reply), accept (variantId is the one the owner picked) or timeout (poll again; after three, tell the owner the page stays open and end your turn). Tell the owner and the team which variant was picked.\n")
 			b.WriteString("6. design stop when you are done; the mock also stops by itself when your Pi ends or the team closes. Shown again with design start or open, it has the 2 hours once more.\n\n")
 		case "writing":
-			b.WriteString("Before you write or edit a task (task_create, task_edit, team_task create or edit), a message that briefs a member, or a prompt section, read the skill task-writing and apply it: each of those is a document another agent acts on.\n\n")
+			b.WriteString("Before you write or edit a task (task_create, task_edit), a message that briefs a member, or a prompt section, read the skill task-writing and apply it: each of those is a document another agent acts on.\n\n")
 		case "shell":
 			b.WriteString(fmt.Sprintf(shellRule, scratch) + "\n\n")
 		case "web":
