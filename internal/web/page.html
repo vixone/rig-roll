@@ -237,7 +237,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wk-bar{position:relative;flex:0 1 200px;min-width:60px;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
 .wk-bar i{display:block;height:100%;background:var(--accent)}
 .wk-bar u{position:absolute;top:0;width:2px;height:100%;background:var(--you)}
-.tm{grid-area:team;box-sizing:border-box;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:12px 12px 16px;font-size:13px}
+.tm{box-sizing:border-box;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:12px 12px 16px;font-size:13px}
 .tm h2{margin:0;font-size:13px;font-weight:600;color:var(--soft)}
 .tm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
 .tm-row{display:flex;align-items:center;gap:9px;box-sizing:border-box;width:100%;min-height:36px;padding:4px 8px;border:0;border-radius:7px;background:transparent;text-align:left;color:var(--ink)}
@@ -396,7 +396,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .rbar>*{flex:none}
 /* Close stays in sight however far the bar is scrolled. */
 .rbar>.rtop{position:sticky;top:-16px;display:flex;justify-content:flex-end;margin:-16px -12px -12px;padding:8px 12px 4px;background:var(--side)}
-.rbar>.tm{flex:1 0 auto;overflow:visible;padding:0}
+.rbar>.tm{overflow:visible;padding:0 0 14px;border-bottom:1px solid var(--line)}
 .rnews,.foryou{display:flex;flex-direction:column;gap:2px}
 .foryou{gap:8px}
 .rbar .rh{margin:0;padding:0 8px 4px;font-size:13px;font-weight:600;color:var(--mute)}
@@ -417,13 +417,16 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .askq:hover b{text-decoration:underline;text-underline-offset:2px}
 .askbtns{display:flex;flex-wrap:wrap;gap:8px}
 .askbtns>.gbtn{flex:1 1 auto;justify-content:center;height:auto;min-height:36px;padding:6px 10px;white-space:normal;overflow-wrap:anywhere}
-@media (max-width: 1475px){
-.fgrid.withteam{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "team" "body" "foot"}
-.tm{flex-direction:row;align-items:center;gap:6px;padding:6px 16px;border-bottom:1px solid var(--line);overflow-x:auto}
-.tm h2,.tm-foot,.tm-parts{display:none}
-.tm-who{display:flex;flex-direction:row-reverse;align-items:center;gap:6px;min-width:0}
-.tm-list{flex-direction:row;flex-wrap:wrap;gap:4px}.tm-row{white-space:nowrap}.tm-row .st{margin-left:0}
-}
+/* The folded bar in Chat and Tasks: a strip with one ring for each seat (T-413). */
+.fgrid.withstrip{grid-template-columns:minmax(0,1fr) 48px;grid-template-areas:"head head" "body strip" "foot strip"}
+.withstrip>.rbar.over{grid-column:1 / -1}
+.strip{grid-area:strip;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--side)}
+.strip-in{flex:1;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
+.strip-list{position:relative;align-self:stretch;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 2px;border-top:1px solid var(--line);scrollbar-width:none}
+.strip-seat{position:relative;flex:none;display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;padding:0;border:1px solid transparent;border-radius:10px;background:transparent}
+.strip-seat:hover{background:var(--hover)}.strip-seat[aria-pressed=true]{border-color:var(--accent);background:var(--lit)}
+.strip-seat:focus-visible{outline-offset:-2px}
+.sdot{position:absolute;top:1px;right:1px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--ok)}.sdot.you{background:var(--you)}
 @media (max-width: 1125px){
 .shell{flex-direction:column}
 .sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
@@ -436,7 +439,8 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sb .sb-list,.sb .sb-jump,.sb .sb-foot,.sb .sb-head{display:none}
 .home{padding:16px 14px 32px}.hwait{grid-template-columns:14px 40px minmax(0,1fr) auto}.hwait .hw-from{display:none}
 .sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
-.fgrid,.fgrid.withteam{grid-template-rows:none}
+.fgrid,.fgrid.withstrip{grid-template-rows:none}
+.strip-in{position:sticky;top:0;flex:none;max-height:calc(100vh / var(--scale))}
 .rbar.over{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-topbar)}
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
@@ -2287,10 +2291,13 @@ function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'
 // setMode changes the view, puts it in the address and draws the page. The
 // typed text stays: it lives in S.drafts, not in the box. A focus still
 // waiting for its box is dropped, so the next key is not typed into it.
-// Tasks is about the Lead's tasks, so it leaves the member the chat was with.
-function setMode(mode) {
+// Tasks is about the Lead's tasks and Chat is the Lead's, so both leave the
+// member looked at before. pickMember opens another's chat; keep is the member
+// whose chat the Board's panel opens full screen.
+function setMode(mode, keep) {
   const was = S.mode;
   S.mode = viewOf(mode); S.focusNext = ''; S.moreOpen = false; S.barOver = false;
+  if (S.mode === 'chat' && !keep && lead() && S.m !== lead()) { S.m = lead(); S.boardOpen = ''; S.boardAsk = null; S.otherOpen = false; S.edit = null; S.partsAll = false; S.toBottom = true; }
   if (S.mode === 'tasks' && was !== 'tasks' && lead()) { S.m = lead(); if (S.open[S.m] === undefined) { const f = firstShown(S.m); if (f) S.open[S.m] = f.id; } const o = S.open[S.m]; if (o && !S.items[o]) loadItem(o); S.toBottom = true; }
   if (S.mode === 'board') loadBoard();
   if (S.mode === 'analytics') anEnter();
@@ -2316,7 +2323,7 @@ function setAlone(on) { S.chatAlone = on; setPref('chatAlone', on); }
 function fullButton(own) {
   const on = !!own && chatAlone();
   return h('button', { class: 'ibtn', id: 'chat-full', type: 'button', title: (on ? 'Leave full screen' : 'Full screen') + (own ? ' (F)' : ''), 'aria-label': 'Full screen', 'aria-pressed': own ? String(on) : null, 'aria-keyshortcuts': own ? 'F' : null,
-    onclick: () => { setAlone(!on); if (!own) setMode('chat'); } }, icon(on ? I.unfull : I.full, 14));
+    onclick: () => { setAlone(!on); if (!own) setMode('chat', S.m); } }, icon(on ? I.unfull : I.full, 14));
 }
 // A sign in the header is one quiet line of words; a long one is cut before
 // the header breaks onto a second line.
@@ -2439,7 +2446,7 @@ document.addEventListener('keydown', (ev) => {
   }
   else if (k === '/') openJump();
   else if (k === 't' && S.mode === 'tasks') newConversation();
-  else if (k === 'c' && S.mode === 'chat') focusSay();
+  else if (k === 'c' && S.mode === 'chat' && S.m === lead()) focusSay();
   else if (k === 'f' && S.mode === 'chat') setAlone(!S.chatAlone);
   else if (view) setMode(view[0]);
   else if (k === ',') openSettings('agent');
@@ -3815,15 +3822,22 @@ function seatWord(m, c) {
   if (c.status === 'ended' || m.status === 'ended') return ['ended', 'var(--bad)'];
   return c.status === 'working' || (m.lead && m.status === 'working') ? ['working', 'var(--soft)'] : [c.running ? 'idle' : 'ready', 'var(--mute)'];
 }
+// seatOn says whether a seat's chat is the one open; with no copy chosen, a
+// role's chat is all of its copies'.
+function seatOn(m, name) {
+  const chosen = S.copySel[m.name] || '';
+  return S.mode === 'chat' && S.m === m.name && ((m.copies || []).length < 2 || !chosen || chosen === name);
+}
+function seatDim(m, c) { return quiet(m) || (!!c && !c.task && c.status !== 'working' && !m.lead); }
 function seatRow(m, c, i) {
   const several = (m.copies || []).length > 1, name = c ? c.name : '', [word, colour, mono] = seatWord(m, c);
-  const chosen = S.copySel[m.name] || '', on = S.m === m.name && S.mode === 'chat' && (!several || !chosen || chosen === name);
+  const on = seatOn(m, name);
   const movable = m.name !== lead() && i === 0;
   return h('li', null, h('button', { class: 'tm-row', type: 'button', 'data-member': i === 0 ? m.name : null, 'aria-pressed': String(on), 'aria-keyshortcuts': i === 0 && m.key <= 9 ? String(m.key) : null,
     title: 'Chat with ' + (c && several ? c.displayName : m.displayName) + (i === 0 && m.key <= 9 ? ' (' + m.key + ')' : '') + '. ' + roleStatus(m) + (movable ? '. Alt with the up or down arrow moves the seat' : ''),
     onclick: () => pickMember(m.name, several ? name : undefined),
     onkeydown: movable ? (ev) => { const d = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[ev.key]; if (ev.altKey && d) { ev.preventDefault(); moveMember(m.name, d); } } : null },
-    seatRing(m, name, 22, quiet(m) || (!!c && !c.task && c.status !== 'working' && !m.lead)),
+    seatRing(m, name, 22, seatDim(m, c)),
     h('span', { class: 'ellip', style: 'min-width: 0' + (quiet(m) ? '; color: var(--mute)' : '') }, c && several ? c.displayName : m.displayName, m.pin && i === 0 ? h('span', { style: 'color: var(--mute)' }, ' · fixed') : null),
     h('span', { class: 'st' + (mono ? ' mono' : ''), style: 'color: ' + colour }, word)));
 }
@@ -3852,10 +3866,46 @@ function teamPane(mem) {
     S.mode === 'chat' || !mem.lead ? seatParts(mem) : null,
     h('div', { class: 'tm-foot' }, h('div', null, h('span', null, git ? 'Merged today' : 'Done today'), h('span', { class: 'mono', style: 'color: var(--ink)' }, String(doneToday(ended))))));
 }
+// ---------- the strip: the right bar folded, in Tasks and Chat (T-413) ----------
+// waitingSeats are the seats a card waits on the owner from: who asked, else
+// whose task it is, else the Lead. Of a role's copies, the one on that task.
+function waitingSeats() {
+  const out = new Set();
+  for (const w of S.fac.waiting || []) {
+    const dec = openCardOf(w), it = (S.fac.items || []).find((x) => x.id === w.item);
+    const who = seatOf((dec && dec.kind === 'ask' && dec.from) || (it && it.member) || lead()) || seatOf(lead());
+    if (!who) continue;
+    const cs = who.mem.copies || [];
+    out.add(who.copy || (cs.find((c) => c.task === w.item) || cs[0] || {}).name || who.mem.name);
+  }
+  return out;
+}
+function stripSeat(m, c, waiting) {
+  const several = (m.copies || []).length > 1, name = c ? c.name : '', seat = name || m.name;
+  const waits = waiting.has(seat), working = !!c && (c.status === 'working' || (m.lead && m.status === 'working'));
+  const says = [c && several ? c.displayName : m.displayName, c && c.task, waits ? 'waiting on you' : seatWord(m, c && Object.assign({}, c, { task: '' }))[0]].filter(Boolean).join(', ');
+  return h('button', { class: 'strip-seat', type: 'button', 'data-seat': seat, 'data-key': seat, 'aria-pressed': String(seatOn(m, name)), title: says, 'aria-label': says, onclick: () => pickMember(m.name, several ? name : undefined) },
+    seatRing(m, name, 28, seatDim(m, c)),
+    waits || working ? h('i', { class: waits ? 'sdot you' : 'sdot', 'aria-hidden': 'true' }) : null);
+}
+// seatStrip is one ring for each seat, the Lead first and outside the part
+// that scrolls, so it stays in sight.
+function seatStrip() {
+  const waiting = waitingSeats();
+  const [first, ...rest] = members().flatMap((m) => ((m.copies || []).length ? m.copies : [undefined]).map((c) => stripSeat(m, c, waiting)));
+  return h('aside', { class: 'strip', 'aria-label': 'Team' },
+    h('div', { class: 'strip-in' }, first, h('div', { class: 'strip-list' }, rest)));
+}
+// stripPlace ends the strip above the notices where the page flows: taller,
+// the page's end pushes the Lead out of sight. A redraw takes the style away.
+function stripPlace() {
+  const strip = document.querySelector('.strip-in'), notices = document.querySelector('.notices');
+  if (strip && notices && innerWidth <= 1125) strip.style.maxHeight = 'calc(100vh / var(--scale) - ' + notices.offsetHeight + 'px)';
+}
 // ---------- the right bar (T-400) ----------
-// The news since the owner last looked, the cards that wait on him and, in
-// Chat and Tasks, the team. In a window of 1475px and less the team stays a
-// row under the header, and the bar is away until its button slides it over.
+// In Chat and Tasks the team, then the news since the owner last looked and
+// the cards that wait on him. In a window of 1475px and less the bar is away
+// until its button slides it over.
 const AWAY = 30 * 60 * 1000, NEWS_SHOWN = 4;
 const lookedHeld = {}; // for a browser that keeps nothing
 // seeTeam notes that this team's page is on screen, or with leaving that it
@@ -3956,9 +4006,9 @@ function rightBar(mem, since) {
   const over = !barWide();
   return h('aside', { class: over ? 'rbar over' : 'rbar', id: 'rbar', 'aria-label': 'News and questions' },
     over ? h('div', { class: 'rtop' }, closeButton(closeBar, { id: 'bar-close' })) : null,
+    S.mode === 'chat' || S.mode === 'tasks' ? teamPane(mem) : null,
     newsPart(since),
-    forYou(),
-    !over && (S.mode === 'chat' || S.mode === 'tasks') ? teamPane(mem) : null);
+    forYou());
 }
 function viewFactory() {
   const f = S.fac;
@@ -3972,10 +4022,10 @@ function viewFactory() {
   const where = chat ? [['Chat'], [mem.displayName]] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
     : [['Board', () => setMode('board')], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
   const counts = board && S.board ? h('span', { class: 'hd-count', role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f) : null;
-  const since = S.since = seeTeam(), wide = barWide(), team = !wide && !board && !figures && !alone;
+  const since = S.since = seeTeam(), wide = barWide(), strip = !board && !figures && !alone && !(wide && barUp());
   return h('div', { class: 'shell' + (alone ? ' alone' : '') },
     railBar(),
-    h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') + (team ? ' withteam' : '') },
+    h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') + (strip ? ' withstrip' : '') },
       headBar(f, where, counts, barButton()),
       h('main', { class: 'fbody' },
         h('div', { 'aria-live': 'polite', class: 'sr' }, S.orderNote || ''),
@@ -3983,7 +4033,7 @@ function viewFactory() {
         f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: calc(34vh / var(--scale)); overflow: auto'),
         h('div', { style: 'flex: 1; min-height: 0; display: flex' },
           board ? boardView(mem, lk) : figures ? analyticsView() : chat ? chatPane(mem, lk, true) : centrePane(mem))),
-      team ? teamPane(mem) : null,
+      strip ? seatStrip() : null,
       footBar(f, mem),
       rightBar(mem, since)));
 }
@@ -8224,7 +8274,7 @@ function keyRows() {
     ['W', 'Open what waits on you; again for the next one'],
     ['J / K', 'Open the next or previous task: waiting on you, in progress, up next, then stopped (on the Board: the card below or above)'],
     ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'],
-    ['C', 'Go to Chat; on Chat, write a message'],
+    ['C', 'Go to the Lead\'s chat; there, write a message. Other members: the keys 1 to 9, the strip at the right, or the team list in the open bar'],
     ['F', 'On Chat, full screen: only the chat, without the bars at both sides; again to bring them back'],
     ['B', 'Go to Board'],
     ['A', 'Go to Analytics'],
@@ -8326,6 +8376,7 @@ function draw() {
   evenHeads();
   planPlace();
   footPlace();
+  stripPlace();
   anAfter();
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
@@ -8346,6 +8397,11 @@ function draw() {
   const seen = square && squares.clientHeight ? S.fid + ' ' + squares.clientWidth + 'x' + squares.clientHeight : '';
   if (seen && S.squareShown !== seen) { squares.scrollTop = square.offsetTop - squares.clientHeight / 2; squares.scrollLeft = square.offsetLeft - squares.clientWidth / 2; }
   S.squareShown = seen;
+  // The same for the open chat's ring in the strip, once for each seat and height.
+  const rings = document.querySelector('.strip-list'), ring = rings && rings.querySelector('[aria-pressed="true"]');
+  const marked = ring && rings.clientHeight ? S.fid + ' ' + ring.getAttribute('data-seat') + ' ' + rings.clientHeight : '';
+  if (marked && S.ringShown !== marked) rings.scrollTop = ring.offsetTop - (rings.clientHeight - ring.clientHeight) / 2;
+  S.ringShown = marked;
   // The card a checklist's number asked for, or the stop an arrow reached.
   if (S.findNext) { const el = document.querySelector('[data-stop="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;

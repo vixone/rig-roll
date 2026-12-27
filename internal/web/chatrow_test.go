@@ -121,7 +121,7 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
   S.moreOpen = true; moreOutside({ target: { closest: () => true } }); const inside = S.moreOpen;
   moreOutside({ target: { closest: () => null } });
   console.log(inside + ' ' + S.moreOpen);
-  S.moreOpen = true; setMode('board'); setMode('chat');
+  S.moreOpen = true; setMode('board'); setMode('chat', 'builder');
   console.log(S.mode + ' ' + S.moreOpen + ' ' + say(idle));
 }
 `

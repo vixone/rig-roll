@@ -177,7 +177,7 @@ For you (0) Nothing waits for you.`
 func TestTheBarFoldsSlidesOverAndGoesWithTheChatAlone(t *testing.T) {
 	got := wired(t, rightBarJS+`
 const btn = () => $('bar-toggle');
-const state = (what) => say(what, !!bar() && bar().className, btn() && btn().getAttribute('aria-expanded'), btn() && (btn().textContent || '-'), !!q('#rbar .tm'), !!q('.tm') && q('.tm').parentNode.classList.contains('fgrid'));
+const state = (what) => say(what, !!bar() && bar().className, btn() && btn().getAttribute('aria-expanded'), btn() && (btn().textContent || '-'), !!q('#rbar .tm'), !!q('.strip'));
 waits([card(1), card(2)], null, {}, {});
 state('wide'); say(btn().getAttribute('aria-label'));
 click(btn()); paint(); state('folded'); say(btn().getAttribute('aria-label'), '|', store['rigroll.barShut']);
@@ -194,7 +194,7 @@ press('Escape'); innerWidth = 1728; S.mode = 'chat'; S.chatAlone = true; paint()
 `)
 	want := `wide rbar true - true false
 Hide news and questions
-folded false false 2 false false
+folded false false 2 false true
 Show news and questions, 2 waiting | 1
 kept true
 back rbar true - true false
@@ -202,7 +202,7 @@ chat rbar true - true false
 board rbar true - false false
 analytics rbar true - false false
 narrow false false 2 false true
-over rbar over true - false true
+over rbar over true - true true
 bar-close
 escape false false 2 false true
 bar-toggle
