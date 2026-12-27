@@ -1,7 +1,9 @@
 package ofs
 
 import (
+	"maps"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -112,11 +114,7 @@ func (f *Factory) askedBy(where, key string) []string {
 // namesIn is what a list or mapping names: its texts, keys, types or
 // repositories, never a value.
 func namesIn(v any) []string {
-	var out []string
-	for key := range object(v) {
-		out = append(out, key)
-	}
-	sort.Strings(out)
+	out := slices.Sorted(maps.Keys(object(v)))
 	for _, item := range array(v) {
 		m := object(item)
 		switch {
@@ -149,10 +147,8 @@ func empty(v any) bool {
 // findSkills fills Skills and Routers, which have no schema of their own,
 // from the names of the scanned files.
 func (l *loader) findSkills(names []string) {
-	seen := map[string]bool{}
-	add := func(list *[]string, kind, name string) {
-		if !seen[kind+name] {
-			seen[kind+name] = true
+	add := func(list *[]string, name string) {
+		if !slices.Contains(*list, name) {
 			*list = append(*list, name)
 		}
 	}
@@ -160,11 +156,11 @@ func (l *loader) findSkills(names []string) {
 		p := strings.Split(name, "/")
 		switch {
 		case p[0] == "skills" && len(p) > 2:
-			add(&l.f.Skills, "skill ", p[1])
+			add(&l.f.Skills, p[1])
 		case p[0] == "workers" && len(p) > 4 && p[2] == "skills":
-			add(&l.f.Skills, "skill ", p[1]+"/"+p[3])
+			add(&l.f.Skills, p[1]+"/"+p[3])
 		case p[0] == "routers" && len(p) > 1:
-			add(&l.f.Routers, "router ", strings.TrimSuffix(strings.TrimSuffix(p[1], ".yaml"), ".yml"))
+			add(&l.f.Routers, strings.TrimSuffix(strings.TrimSuffix(p[1], ".yaml"), ".yml"))
 		}
 	}
 }

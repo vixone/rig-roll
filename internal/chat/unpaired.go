@@ -59,8 +59,7 @@ func (b *Bridge) sendUnpaired() bool {
 		ctx, cancel := context.WithTimeout(b.ctx, 15*time.Second)
 		_, err := b.opt.Service.Send(ctx, token, a.chat, a.text, nil)
 		cancel()
-		var wait RetryAfter
-		if errors.As(err, &wait) && !b.wait(time.Duration(wait), nil) {
+		if wait, ok := errors.AsType[RetryAfter](err); ok && !b.wait(time.Duration(wait), nil) {
 			return false
 		}
 	}

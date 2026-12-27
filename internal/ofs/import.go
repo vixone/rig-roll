@@ -1,13 +1,16 @@
 package ofs
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -289,12 +292,7 @@ func (im *importer) build(doc *yaml.Node, folder string) (map[string][]byte, err
 		return nil, fmt.Errorf("Cannot write the new factory.yaml: %v.", err)
 	}
 	files[manifest] = manifestData
-	names := make([]string, 0, len(im.workers))
-	for n := range im.workers {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
+	for _, n := range slices.Sorted(maps.Keys(im.workers)) {
 		w := im.workers[n]
 		front := &yaml.Node{Kind: yaml.MappingNode}
 		if w.description != "" {
@@ -585,7 +583,7 @@ func (im *importer) localWorker(name, stage string) string {
 		im.drop("Stage %q is staffed by worker %q, which is not in the folder, so a stand-in worker %q was added with a one-line prompt.", stage, name, local)
 	}
 	im.workers[local] = &importWorker{role: "custom", standIn: true,
-		body: fmt.Sprintf("You stand in for the worker %q. Do the stage you are given.\n", orUnnamed(name))}
+		body: fmt.Sprintf("You stand in for the worker %q. Do the stage you are given.\n", cmp.Or(name, "unnamed"))}
 	return local
 }
 
@@ -875,11 +873,7 @@ func (im *importer) dropUnusedFiles() {
 		if len(g) == 0 {
 			continue
 		}
-		var names []string
-		for n := range g {
-			names = append(names, n)
-		}
-		sort.Strings(names)
+		names := slices.Sorted(maps.Keys(g))
 		im.drop("%s (%s) are not used by rig-roll and were left out.", k.label, shortList(names))
 	}
 	if len(other) > 0 {
@@ -905,12 +899,7 @@ func writeImport(parent *os.Root, name string, files map[string][]byte) error {
 		return fmt.Errorf("Cannot open the import folder %s: %v.", name, plainErr(err))
 	}
 	defer dest.Close()
-	paths := make([]string, 0, len(files))
-	for p := range files {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	for _, p := range paths {
+	for _, p := range slices.Sorted(maps.Keys(files)) {
 		local, err := filepath.Localize(p)
 		if err == nil {
 			err = dest.MkdirAll(filepath.Dir(local), 0o700)
@@ -1128,13 +1117,6 @@ func shortList(names []string) string {
 		return strings.Join(names[:most], ", ") + fmt.Sprintf(" and %d more", len(names)-most)
 	}
 	return strings.Join(names, ", ")
-}
-
-func orUnnamed(s string) string {
-	if s == "" {
-		return "unnamed"
-	}
-	return s
 }
 
 func capitalize(s string) string {

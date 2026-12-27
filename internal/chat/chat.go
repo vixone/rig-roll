@@ -301,12 +301,8 @@ func New(opt Options) (*Bridge, error) {
 	if opt.Now == nil {
 		opt.Now = time.Now
 	}
-	if opt.Retry == 0 {
-		opt.Retry = time.Second
-	}
-	if opt.Album == 0 {
-		opt.Album = 3 * time.Second
-	}
+	opt.Retry = cmp.Or(opt.Retry, time.Second)
+	opt.Album = cmp.Or(opt.Album, 3*time.Second)
 	if opt.Log == nil {
 		opt.Log = func(s string) { fmt.Println(time.Now().Format(time.RFC3339), "phone:", s) }
 	}
@@ -481,10 +477,7 @@ func (b *Bridge) Status() Status {
 	teams := b.opt.Teams.ChatTeams()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	s := Status{Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Cards: !b.st.NoCards, Reports: cmp.Or(b.st.Reports, "phone"), Problem: b.recv}
-	if s.Problem == "" {
-		s.Problem = b.send
-	}
+	s := Status{Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Cards: !b.st.NoCards, Reports: cmp.Or(b.st.Reports, "phone"), Problem: cmp.Or(b.recv, b.send)}
 	s.Awake, s.CanAwake = b.st.Awake, b.opt.CanAwake
 	if p := b.st.Phone; p != nil {
 		s.Phone = p.Name

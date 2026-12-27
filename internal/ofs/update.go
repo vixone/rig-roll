@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -81,16 +82,12 @@ func PlanUpdate(src, live string, prompts bool) (*UpdatePlan, error) {
 		return nil, fmt.Errorf("The team's definition in %s cannot be read: %s\n%s", live, problemsText(err), NothingChanged)
 	}
 	p := &UpdatePlan{Source: src, Live: live}
-	var names []string
-	for n := range sdef.Workers {
-		names = append(names, n)
-	}
+	names := slices.Sorted(maps.Keys(sdef.Workers))
 	for n := range ldef.Workers {
 		if sdef.Workers[n] == nil {
 			p.NotTouched = append(p.NotTouched, fmt.Sprintf("%s is only in your team: kept as it is.", DisplayName(n)))
 		}
 	}
-	sort.Strings(names)
 	for _, n := range names {
 		if ldef.Workers[n] == nil {
 			p.NotTouched = append(p.NotTouched, fmt.Sprintf("%s is only in %s: not added.", DisplayName(n), src))

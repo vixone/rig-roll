@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -179,7 +180,7 @@ func (h *Hub) keepLink(l Link) (Link, error) {
 			break
 		}
 	}
-	next := append(append([]Link(nil), h.links...), l)
+	next := append(slices.Clone(h.links), l)
 	if err := store.WriteJSON(h.linksPath(), next); err != nil {
 		return Link{}, err
 	}
@@ -194,12 +195,7 @@ var ErrLinkExists = errors.New("These two factories are already linked.")
 var ErrNoLink = errors.New("There is no such link.")
 
 func (h *Hub) linkIndexLocked(id string) int {
-	for i, l := range h.links {
-		if l.ID == id {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(h.links, func(l Link) bool { return l.ID == id })
 }
 
 // SetLinkAsk switches a link between Ask me first and Automatic.
@@ -236,7 +232,7 @@ func (h *Hub) changeLink(id string, change func(*Link)) error {
 		h.mu.Unlock()
 		return ErrNoLink
 	}
-	next := append([]Link(nil), h.links...)
+	next := slices.Clone(h.links)
 	change(&next[i])
 	if err := store.WriteJSON(h.linksPath(), next); err != nil {
 		h.mu.Unlock()
@@ -255,7 +251,7 @@ func (h *Hub) RemoveLink(id string) error {
 		h.mu.Unlock()
 		return ErrNoLink
 	}
-	next := append(append([]Link(nil), h.links[:i]...), h.links[i+1:]...)
+	next := slices.Concat(h.links[:i], h.links[i+1:]) // nil when none is left, as saved before
 	if err := store.WriteJSON(h.linksPath(), next); err != nil {
 		h.mu.Unlock()
 		return err

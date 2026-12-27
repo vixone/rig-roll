@@ -1,6 +1,7 @@
 package ofs
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
 	"os"
@@ -212,7 +213,7 @@ func (u *unsupportedFinder) hooks(file, setting string, n *yaml.Node, whose stri
 				name = v
 			}
 		}
-		name = orUnnamed(name)
+		name = cmp.Or(name, "unnamed")
 		about := ""
 		if v, ok := scalar(get(h, "format")); ok {
 			about = " (format " + v + ")"
@@ -255,7 +256,7 @@ func sharedName(n *yaml.Node) string {
 			parts = append(parts, s)
 		}
 	}
-	return orUnnamed(strings.Join(parts, " "))
+	return cmp.Or(strings.Join(parts, " "), "unnamed")
 }
 
 func (u *unsupportedFinder) scope(what string, n *yaml.Node) {

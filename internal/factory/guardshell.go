@@ -346,9 +346,7 @@ func (r *shRun) run(command string) {
 		case r.why != "":
 			return
 		case s.open:
-			vars := map[string]string{}
-			maps.Copy(vars, r.vars)
-			subs = append(subs, saved{r.cwd, vars})
+			subs = append(subs, saved{r.cwd, maps.Clone(r.vars)})
 		case s.close:
 			if n := len(subs); n > 0 {
 				r.cwd, r.vars, subs = subs[n-1].cwd, subs[n-1].vars, subs[:n-1]
@@ -623,12 +621,7 @@ func (r *shRun) git(args []string, env map[string]string) {
 		first = names[0]
 	}
 	has := func(flags ...string) bool {
-		for _, a := range rest {
-			if slices.Contains(flags, a) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(rest, func(a string) bool { return slices.Contains(flags, a) })
 	}
 	switch sub {
 	case "init", "clone":

@@ -1,7 +1,8 @@
 package factory
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"time"
 )
 
@@ -22,7 +23,7 @@ func (f *Factory) RunningTasks() []TaskRef {
 			out = append(out, TaskRef{id, it.Title})
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return idNum(out[i].ID) < idNum(out[j].ID) })
+	slices.SortFunc(out, func(a, b TaskRef) int { return cmp.Compare(idNum(a.ID), idNum(b.ID)) })
 	return out
 }
 
@@ -34,9 +35,7 @@ func (f *Factory) job(fn func()) bool {
 		return false
 	}
 	// Close takes f.mu before it waits, so this Add comes before the wait.
-	f.engine.Go(func() {
-		fn()
-	})
+	f.engine.Go(fn)
 	return true
 }
 

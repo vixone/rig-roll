@@ -76,7 +76,7 @@ func (f *Factory) seatLook(r *role) *Member {
 // f.mu held.
 func (f *Factory) lookSkill() string {
 	lead := f.def.Foreman
-	if f.def.Report || !f.git || !f.opt.TeamTools || contains(f.toolsOff(lead), "skill:"+slopCheck) {
+	if f.def.Report || !f.git || !f.opt.TeamTools || slices.Contains(f.toolsOff(lead), "skill:"+slopCheck) {
 		return ""
 	}
 	for _, s := range f.skillsOf(lead, f.work) {
@@ -96,7 +96,7 @@ func (f *Factory) newLook(at string) {
 	case f.lookSkill() == "":
 		r.Look = nil
 	case r.Look == nil || !r.Look.Done || r.Look.Failed != "":
-		r.Look = &junkLook{Since: firstNonEmpty(r.LookAt, r.At), Until: at, Session: fmt.Sprintf("%s-%s-%d", f.ID, f.def.Foreman, time.Now().Unix())}
+		r.Look = &junkLook{Since: cmp.Or(r.LookAt, r.At), Until: at, Session: fmt.Sprintf("%s-%s-%d", f.ID, f.def.Foreman, time.Now().Unix())}
 	}
 }
 
@@ -537,7 +537,7 @@ func (f *Factory) withLook(prompt string) string {
 	var b strings.Builder
 	b.WriteString("\n## Junk code in what was merged\n\n")
 	fmt.Fprintf(&b, "A read-only session of its own has read, with the skill slop-check, lines that the tasks merged %s added or changed and that still stand. Do not read the code again, and fix nothing.\n\n", lookSince(l))
-	fmt.Fprintf(&b, "- This time: %s.\n- The retro before: %s.\n- %s\n", l.figure(), firstNonEmpty(r.Junk, "no figure to compare with"), l.unread(2000))
+	fmt.Fprintf(&b, "- This time: %s.\n- The retro before: %s.\n- %s\n", l.figure(), cmp.Or(r.Junk, "no figure to compare with"), l.unread(2000))
 	if len(l.Findings) > 0 {
 		const most = 40
 		b.WriteString("\n")
@@ -575,8 +575,8 @@ func (f *Factory) junkEnded(said string, read bool) string {
 			follows = "Nothing was found, so no task."
 		}
 		s = fmt.Sprintf("Junk code: %s. The retro before: %s.\nRead %d of %d lines that tasks merged %s added or changed. %s\nWhat follows: %s",
-			l.figure(), firstNonEmpty(r.Junk, "no figure"), l.Read, l.Read+l.UnreadLines, lookSince(l), l.unread(900),
-			firstNonEmpty(follows, f.named("the Lead did not say.")))
+			l.figure(), cmp.Or(r.Junk, "no figure"), l.Read, l.Read+l.UnreadLines, lookSince(l), l.unread(900),
+			cmp.Or(follows, f.named("the Lead did not say.")))
 	}
 	if len(l.NoMerge) > 0 {
 		s += "\nNo merge commit to read for " + ClipRunes(strings.Join(l.NoMerge, ", "), 200) + "."
@@ -584,7 +584,7 @@ func (f *Factory) junkEnded(said string, read bool) string {
 	if read {
 		switch {
 		case l.Failed != "": // the next one looks at this time again
-			r.LookAt = firstNonEmpty(l.Since, lookEver)
+			r.LookAt = cmp.Or(l.Since, lookEver)
 		default:
 			r.LookAt = l.Until
 			if l.figure() != "" {

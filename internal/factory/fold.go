@@ -3,10 +3,10 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 
 	"rigroll/internal/ofs"
@@ -45,12 +45,7 @@ func (f *Factory) nearCopies() map[string]string {
 // about yet. Call with f.mu held, or before the factory runs.
 func (f *Factory) offerFolds() {
 	near := f.nearCopies()
-	var names []string
-	for n := range near {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
+	for _, n := range slices.Sorted(maps.Keys(near)) {
 		if f.st.Folds[n] != "" {
 			continue
 		}

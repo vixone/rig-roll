@@ -1,6 +1,7 @@
 package ofs
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -121,7 +122,7 @@ func TestImportLeavesOutWhatItCannotUse(t *testing.T) {
 		t.Fatalf("agentDefaults.model was not kept: %v", got)
 	}
 	want := map[string]string{"foreman": "foreman", "writer": "implement", "reviewer": "review", "checker": "custom"}
-	if got := roles(f); !mapsEqual(got, want) {
+	if got := roles(f); !maps.Equal(got, want) {
 		t.Fatalf("workers %v, want %v", got, want)
 	}
 	if f.Workers["writer"].Front["model"] != "auto-efficient" || strings.TrimSpace(f.Workers["writer"].Prompt) != "You write release notes." {
@@ -164,7 +165,7 @@ func TestImportV1Alpha1(t *testing.T) {
 		t.Fatalf("dialect %q", r.Dialect)
 	}
 	want := map[string]string{"foreman": "foreman", "triage": "triage", "implementer": "implement", "reviewer": "review", "tester": "custom"}
-	if got := roles(f); !mapsEqual(got, want) {
+	if got := roles(f); !maps.Equal(got, want) {
 		t.Fatalf("workers %v, want %v", got, want)
 	}
 	if f.Workers["triage"].Front["model"] != "gpt-6-1-sol-high" || f.Workers["triage"].Front["description"] != "Reproduces and scopes issues." {
@@ -379,16 +380,4 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 			t.Fatal(err)
 		}
 	}
-}
-
-func mapsEqual(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if b[k] != v {
-			return false
-		}
-	}
-	return true
 }

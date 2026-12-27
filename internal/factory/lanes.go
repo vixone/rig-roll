@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -404,7 +403,7 @@ func (f *Factory) holder(id string) *Member {
 			names = append(names, c)
 		}
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	for _, c := range names {
 		if m := f.copyNamed(c); m != nil && m.Name != f.def.Foreman {
 			return m
@@ -1021,7 +1020,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 			it.Summary = f.startLine(it)
 		}
 	case LaneBlocked:
-		if !contains(it.Needs, need) {
+		if !slices.Contains(it.Needs, need) {
 			it.Needs = append(it.Needs, need)
 		}
 		it.Summary = f.blockedText(it)
@@ -1076,16 +1075,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 }
 
 func dropName(list []string, s string) []string {
-	out := list[:0]
-	for _, x := range list {
-		if x != s {
-			out = append(out, x)
-		}
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
+	return slices.DeleteFunc(list, func(x string) bool { return x == s })
 }
 
 // handCard pauses the run on a card for the owner: a hand move to owner

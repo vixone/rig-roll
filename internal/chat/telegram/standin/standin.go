@@ -23,6 +23,7 @@
 package standin
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"maps"
@@ -98,12 +99,8 @@ func (s *Server) changed() {
 
 // who fills in the sender and the chat of f.
 func who(f From) (from, chat map[string]any) {
-	if f.User == 0 {
-		f.User = 1000
-	}
-	if f.Chat == 0 {
-		f.Chat = f.User
-	}
+	f.User = cmp.Or(f.User, 1000)
+	f.Chat = cmp.Or(f.Chat, f.User)
 	kind := "private"
 	if f.Group {
 		kind = "group"
@@ -165,10 +162,7 @@ func (s *Server) attach(m map[string]any, f From) {
 		s.files = map[string][]byte{}
 	}
 	s.files[id] = f.File
-	size := f.Size
-	if size == 0 {
-		size = int64(len(f.File))
-	}
+	size := cmp.Or(f.Size, int64(len(f.File)))
 	file := map[string]any{"file_id": id, "file_size": size}
 	if f.Mime != "" {
 		file["mime_type"] = f.Mime
@@ -481,13 +475,7 @@ func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, offset int, 
 			return
 		}
 		if offset > 0 {
-			kept := s.updates[:0:0]
-			for _, u := range s.updates {
-				if u["update_id"].(int) >= offset {
-					kept = append(kept, u)
-				}
-			}
-			s.updates = kept
+			s.updates = slices.DeleteFunc(s.updates, func(u update) bool { return u["update_id"].(int) < offset })
 		}
 		if len(s.updates) > 0 {
 			break

@@ -200,12 +200,7 @@ func same(a, b string) bool {
 }
 
 func (fc fence) isOpen(p string) bool {
-	for _, d := range fc.open {
-		if d != "" && inside(d, p) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(fc.open, func(d string) bool { return d != "" && inside(d, p) })
 }
 
 func (fc fence) linkedOver(p string) string {
@@ -227,8 +222,8 @@ func (fc fence) inCheckout(p string) bool {
 func (f *Factory) keepLinked(folder string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if folder != "" && !contains(f.st.LinkedFolders, folder) {
-		f.st.LinkedFolders = append(append([]string(nil), f.st.LinkedFolders...), folder)
+	if folder != "" && !slices.Contains(f.st.LinkedFolders, folder) {
+		f.st.LinkedFolders = append(slices.Clone(f.st.LinkedFolders), folder)
 		f.saveState()
 	}
 }

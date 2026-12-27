@@ -16,7 +16,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -249,10 +248,8 @@ func (h *Hub) loadTemplates() error {
 		if err != nil {
 			return fmt.Errorf("the built-in template %s is broken: %w", id, err)
 		}
-		t := Template{ID: id, Name: def.Name, Blurb: strings.TrimSpace(fmt.Sprint(def.Raw["description"])), dir: dir}
-		if t.Blurb == "<nil>" {
-			t.Blurb = ""
-		}
+		blurb, _ := def.Raw["description"].(string)
+		t := Template{ID: id, Name: def.Name, Blurb: strings.TrimSpace(blurb), dir: dir}
 		t.Roles, t.Report = roles(def), def.Report
 		t.Limit, t.LimitWhy = dailyLimits[id].USD, dailyLimits[id].why
 		h.templates = append(h.templates, t)
@@ -275,14 +272,7 @@ func roles(def *ofs.Factory) []string {
 			add(s.Worker)
 		}
 	}
-	var rest []string
-	for n := range def.Workers {
-		if !seen[n] {
-			rest = append(rest, n)
-		}
-	}
-	sort.Strings(rest)
-	for _, n := range rest {
+	for _, n := range slices.Sorted(maps.Keys(def.Workers)) {
 		add(n)
 	}
 	return out
@@ -315,15 +305,15 @@ func (h *Hub) Templates() []Template { return h.templates }
 func (h *Hub) Start() {
 	h.sweepKeys()
 	h.mu.Lock()
-	reg := append([]Entry(nil), h.reg...)
+	reg := slices.Clone(h.reg)
 	h.started = true
 	h.mu.Unlock()
 	for _, e := range reg {
 		h.open(e, "")
 	}
 	h.startOldCrews()
-	h.handing.Go(func() { ; h.loop(handEvery, h.handKick, h.handRound) })
-	h.handing.Go(func() { ; h.limitLoop() }) // limitpause.go
+	h.handing.Go(func() { h.loop(handEvery, h.handKick, h.handRound) })
+	h.handing.Go(h.limitLoop) // limitpause.go
 }
 
 // open opens one factory; provider, when not "", is the maker a team being
@@ -379,7 +369,7 @@ func (h *Hub) Factory(id string) *factory.Factory {
 func (h *Hub) Entries() []Entry {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return append([]Entry(nil), h.reg...)
+	return slices.Clone(h.reg)
 }
 
 // Overview is everything the hub page shows.
@@ -401,11 +391,9 @@ type WaitingCard struct {
 // Overview describes every factory.
 func (h *Hub) Overview() Overview {
 	h.mu.Lock()
-	reg := append([]Entry(nil), h.reg...)
-	fs := map[string]*factory.Factory{}
-	maps.Copy(fs, h.factories)
-	broken := map[string]string{}
-	maps.Copy(broken, h.broken)
+	reg := slices.Clone(h.reg)
+	fs := maps.Clone(h.factories)
+	broken := maps.Clone(h.broken)
 	h.mu.Unlock()
 	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links(), Plan: h.plan.View()}
 	for _, e := range reg {
@@ -790,7 +778,7 @@ func (h *Hub) Close() {
 	h.clones.Wait()
 	var wg sync.WaitGroup
 	for _, f := range h.allFactories() {
-		wg.Go(func() { ; f.Close() })
+		wg.Go(f.Close)
 	}
 	wg.Wait()
 	h.removals.Wait()

@@ -196,7 +196,7 @@ func (f *Factory) blockedText(it *Item) string {
 func (f *Factory) checkNeeds(id string, needs []string) ([]string, error) {
 	var out []string
 	for _, n := range needs {
-		if n = taskID(n); n == "" || contains(out, n) {
+		if n = taskID(n); n == "" || slices.Contains(out, n) {
 			continue
 		}
 		if n == id {
@@ -250,13 +250,7 @@ func (f *Factory) needCircle(id, need string) error {
 // caller has checked the needs and saves.
 func (f *Factory) setNeeds(it *Item, needs []string, who string) {
 	it.Needs = needs
-	var told []string
-	for _, id := range it.NeedTold {
-		if contains(needs, id) {
-			told = append(told, id)
-		}
-	}
-	it.NeedTold = told
+	it.NeedTold = slices.DeleteFunc(slices.Clone(it.NeedTold), func(id string) bool { return !slices.Contains(needs, id) })
 	switch wait := !f.needsMet(it); {
 	case it.Lane == LaneWaiting && wait:
 		f.block(it, who)
@@ -316,7 +310,7 @@ func (f *Factory) tellLost(it *Item) bool {
 	told := false
 	for _, id := range it.Needs {
 		w := f.needLost(id)
-		if w == "" || contains(it.NeedTold, id) || f.quietPiece(id) {
+		if w == "" || slices.Contains(it.NeedTold, id) || f.quietPiece(id) {
 			continue
 		}
 		it.NeedTold = append(it.NeedTold, id)

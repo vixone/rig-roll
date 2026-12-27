@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -52,7 +53,7 @@ func (f *Factory) toolMember(copy, tool string) (*Member, string, error) {
 	ext := extOf(f.def.Workers[m.Name])
 	off := false
 	if ms := m.state(); ms != nil {
-		off = contains(ms.ToolsOff, tool) || contains(extraToolNames(packagesOff(ms.ToolsOff)), tool)
+		off = slices.Contains(ms.ToolsOff, tool) || slices.Contains(extraToolNames(packagesOff(ms.ToolsOff)), tool)
 	}
 	f.mu.Unlock()
 	if !ext.hasExtraTool(tool) || off {
@@ -296,7 +297,7 @@ func (f *Factory) stopTestHubs() {
 	f.tests.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, h := range hubs {
-		wg.Go(func() { ; h.Stop() })
+		wg.Go(h.Stop)
 	}
 	wg.Wait()
 }

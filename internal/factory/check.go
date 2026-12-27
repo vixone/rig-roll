@@ -173,8 +173,7 @@ type tailBuffer struct{ b bytes.Buffer }
 func (t *tailBuffer) Write(p []byte) (int, error) {
 	t.b.Write(p)
 	if t.b.Len() > 2*checkKeep {
-		rest := t.b.Bytes()[t.b.Len()-checkKeep:]
-		t.b = *bytes.NewBuffer(append([]byte(nil), rest...))
+		t.b.Next(t.b.Len() - checkKeep)
 	}
 	return len(p), nil
 }
@@ -519,7 +518,7 @@ func splitPatch(patch string) map[string]string {
 		if bytes.HasPrefix(line, []byte("diff --git ")) {
 			flush()
 			s := string(bytes.TrimSpace(line))
-			if i := bytes.LastIndex([]byte(s), []byte(" b/")); i >= 0 {
+			if i := strings.LastIndex(s, " b/"); i >= 0 {
 				name = s[i+3:]
 			}
 		}

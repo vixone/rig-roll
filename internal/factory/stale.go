@@ -1,9 +1,9 @@
 package factory
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 )
@@ -118,7 +118,7 @@ func (f *Factory) stoodStill() []*Item {
 			out = append(out, it)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return idNum(out[i].ID) < idNum(out[j].ID) })
+	slices.SortFunc(out, func(a, b *Item) int { return cmp.Compare(idNum(a.ID), idNum(b.ID)) })
 	return out
 }
 
@@ -392,9 +392,8 @@ func (f *Factory) mergedAfter(at time.Time) []*Item {
 			add(f.find(id))
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := ended(out[i]), ended(out[j])
-		return a.Before(b) || a.Equal(b) && idNum(out[i].ID) < idNum(out[j].ID)
+	slices.SortFunc(out, func(a, b *Item) int {
+		return cmp.Or(ended(a).Compare(ended(b)), cmp.Compare(idNum(a.ID), idNum(b.ID)))
 	})
 	return out
 }

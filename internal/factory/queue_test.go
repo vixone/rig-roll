@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -250,9 +251,9 @@ func TestWithTwoBuildersTheOrderPicksWhatStarts(t *testing.T) {
 	var a []string
 	waitFor(t, "a waiting task to start", func() bool {
 		a = active(f)
-		return contains(a, "T-3") || contains(a, "T-4") || contains(a, "T-5")
+		return slices.Contains(a, "T-3") || slices.Contains(a, "T-4") || slices.Contains(a, "T-5")
 	})
-	if !contains(a, "T-5") || contains(a, "T-4") {
+	if !slices.Contains(a, "T-5") || slices.Contains(a, "T-4") {
 		t.Fatalf("active %v, want T-5 first", a)
 	}
 }

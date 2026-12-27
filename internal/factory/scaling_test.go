@@ -9,9 +9,6 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-//go:fix inline
-func ptr[T any](v T) *T { return new(v) }
-
 // quickIdle sets the idle wait to 100 ms.
 func quickIdle(t *testing.T, f *Factory) {
 	t.Helper()

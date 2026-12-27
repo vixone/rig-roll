@@ -1879,10 +1879,7 @@ func (f *Factory) Summary() Summary {
 	case len(s.Waiting) > 0:
 		s.Status = "waiting"
 		n := len(s.Waiting)
-		s.Pill = fmt.Sprintf("Waiting on you · %d decision", n)
-		if n > 1 {
-			s.Pill += "s"
-		}
+		s.Pill = fmt.Sprintf("Waiting on you · %d %s", n, plural2(n, "decision", "decisions"))
 		w := f.items[s.Waiting[0].Item]
 		s.PillMember, s.PillItem = w.Member, w.ID
 		// The owner reads the task's id, never a work item's (T-112).

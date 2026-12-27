@@ -1,7 +1,8 @@
 package factory
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"time"
 )
 
@@ -129,12 +130,8 @@ func (f *Factory) Board() Board {
 		c.Held = f.heldOf(it)
 		b.Tasks = append(b.Tasks, c)
 	}
-	sort.Slice(b.Tasks, func(i, j int) bool {
-		x, y := b.Tasks[i], b.Tasks[j]
-		if x.Since != y.Since {
-			return x.Since > y.Since
-		}
-		return idNum(x.ID) > idNum(y.ID)
+	slices.SortFunc(b.Tasks, func(x, y *BoardCard) int {
+		return cmp.Or(cmp.Compare(y.Since, x.Since), cmp.Compare(idNum(y.ID), idNum(x.ID)))
 	})
 	return b
 }

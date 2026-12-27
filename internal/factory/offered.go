@@ -2,6 +2,7 @@ package factory
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"rigroll/internal/offered"
@@ -69,7 +70,7 @@ type OfferedRow struct {
 func packagesOff(toolsOff []string) []string {
 	var out []string
 	for _, e := range offered.Extras {
-		if contains(toolsOff, "extra:"+e.ID) {
+		if slices.Contains(toolsOff, "extra:"+e.ID) {
 			out = append(out, e.ID)
 		}
 	}
@@ -82,7 +83,7 @@ func (f *Factory) extrasOn(role string) []string {
 	off := packagesOff(f.toolsOff(role))
 	var out []string
 	for _, e := range extOf(f.def.Workers[role]).extras {
-		if !contains(off, e) && !(e == "writing" && f.alone()) { // the skill is about briefing others
+		if !slices.Contains(off, e) && !(e == "writing" && f.alone()) { // the skill is about briefing others
 			out = append(out, e)
 		}
 	}
@@ -106,7 +107,7 @@ func OfferedExtra(store *offered.Store, id string) OfferedRow {
 func offeredRows(store *offered.Store, extras []string) []OfferedRow {
 	var out []OfferedRow
 	for _, e := range offered.Extras {
-		if !contains(extras, e.ID) {
+		if !slices.Contains(extras, e.ID) {
 			continue
 		}
 		state, text := "none", e.Before+" "+e.About+"."
@@ -143,7 +144,7 @@ func (f *Factory) OfferedChanged(id string, files bool) {
 	f.mu.Lock()
 	if files && f.opt.TeamTools {
 		for role, w := range f.def.Workers {
-			if contains(extOf(w).extras, id) {
+			if slices.Contains(extOf(w).extras, id) {
 				f.restartIdle(role)
 			}
 		}

@@ -3,9 +3,10 @@ package ofs_test
 import (
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,12 +64,7 @@ func TestTeamFoldersFollowTheSpec(t *testing.T) {
 
 	schemas := compileSchemas(t, "schemas/0.2.0")
 
-	names := make([]string, 0, len(folders))
-	for name := range folders {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(folders)) {
 		t.Run(name, func(t *testing.T) {
 			docs := readResources(t, folders[name])
 			if docs["factory.yaml"] == nil {
@@ -101,12 +97,7 @@ func TestTeamFoldersFollowTheSpec(t *testing.T) {
 
 func checkAll(t *testing.T, folder string, docs map[string]map[string]any, set map[string]*jsonschema.Schema, version string) {
 	t.Helper()
-	files := make([]string, 0, len(docs))
-	for file := range docs {
-		files = append(files, file)
-	}
-	sort.Strings(files)
-	for _, file := range files {
+	for _, file := range slices.Sorted(maps.Keys(docs)) {
 		schema := set[specKind(file)]
 		if schema == nil {
 			t.Errorf("%s/%s: the %s schemas have no %s schema", folder, file, version, specKind(file))

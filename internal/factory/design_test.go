@@ -1,12 +1,14 @@
 package factory
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -389,9 +391,13 @@ func helperPID(t *testing.T, mocks string) int {
 	if err != nil {
 		t.Fatal("no helper runs")
 	}
-	s := strings.TrimPrefix(string(b), `{"pid":`)
-	n, _ := strconv.Atoi(s[:strings.Index(s, ",")])
-	return n
+	var s struct {
+		PID int `json:"pid"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		t.Fatal(err)
+	}
+	return s.PID
 }
 
 func waitGone(t *testing.T, pid int) {
@@ -525,13 +531,7 @@ func TestTheMockBarReachesTheLead(t *testing.T) {
 		p, _ := leadPrompts(t, log)
 		return indexOf(p, "Picked A on board/x.html") >= 0 && indexOf(p, "On the mock board/x.html: hi there") >= 0
 	})
-	found := false
-	for _, e := range f.Since(0) {
-		if e.Kind == "you" && e.Text == "Picked A on board/x.html" {
-			found = true
-		}
-	}
-	if !found {
+	if !slices.ContainsFunc(f.Since(0), func(e Event) bool { return e.Kind == "you" && e.Text == "Picked A on board/x.html" }) {
 		t.Fatal("the pick is not on the Lead's timeline as the owner's words")
 	}
 }

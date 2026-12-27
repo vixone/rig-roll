@@ -2,15 +2,17 @@ package factory
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -293,9 +295,9 @@ func (f *Factory) owns(only string) (all map[string]*Owned, loose []worktree.Bra
 	}
 	for _, o := range all {
 		for _, l := range [][]string{o.Items, o.Uploads, o.Sessions, o.Entries, o.Turns, o.Mail, o.Copies} {
-			sort.Strings(l)
+			slices.Sort(l)
 		}
-		sort.Slice(o.Costs, func(i, j int) bool { return o.Costs[i][1] < o.Costs[j][1] })
+		slices.SortFunc(o.Costs, func(a, b [2]string) int { return cmp.Compare(a[1], b[1]) })
 	}
 	return all, loose, nil
 }
@@ -470,11 +472,8 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 			ids = append(ids, id)
 		}
 	}
-	sort.Slice(ids, func(i, j int) bool {
-		if x, y := idNum(ids[i]), idNum(ids[j]); x != y {
-			return x < y
-		}
-		return ids[i] < ids[j]
+	slices.SortFunc(ids, func(a, b string) int {
+		return cmp.Or(cmp.Compare(idNum(a), idNum(b)), cmp.Compare(a, b))
 	})
 	keptSize, keptN := int64(0), 0
 	archived := func(id string) bool {
@@ -1073,7 +1072,7 @@ func (f *Factory) planBackups(p *tidyPlan) error {
 			}
 		}
 	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].at.After(all[j].at) })
+	slices.SortStableFunc(all, func(a, b backup) int { return b.at.Compare(a.at) })
 	upgrading := func() string {
 		if exists(upgradeMark(f.dir)) {
 			return "an upgrade is not finished"
@@ -1127,12 +1126,7 @@ func (f *Factory) planUploads(p *tidyPlan, all map[string]*Owned) error {
 	if err := f.dropNamed(old); err != nil {
 		return err
 	}
-	var names []string
-	for name := range old {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(old)) {
 		path := filepath.Join(f.dir, "uploads", name)
 		s := sizeOf(path)
 		n, size = n-1, size-s

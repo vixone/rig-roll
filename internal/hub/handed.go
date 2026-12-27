@@ -6,6 +6,7 @@ package hub
 // from there and nothing is sent twice.
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -363,10 +364,7 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 		n, _, err := worktree.Ahead(to.Project, t.Branch, a.Base)
 		switch {
 		case t.Branch == "" || err == nil && (n == 0 || t.Nothing != ""):
-			why := t.Nothing
-			if why == "" {
-				why = firstLine(t.Report)
-			}
+			why := cmp.Or(t.Nothing, firstLine(t.Report))
 			trouble(theirs + " had nothing to do: " + why)
 		case err != nil:
 			trouble("Could not read the work of " + theirs + ": " + err.Error())
