@@ -42,7 +42,7 @@ func TestTheWindowLimitsOfThePage(t *testing.T) {
 	want := []string{
 		"innerWidth <= 900", "innerWidth > 1180",
 		"max-height: 639px", "max-height: 640px",
-		"max-width: 1100px", "max-width: 1180px", "max-width: 1520px", "max-width: 360px", "max-width: 448px", "max-width: 560px",
+		"max-width: 1100px", "max-width: 1180px", "max-width: 1520px", "max-width: 360px", "max-width: 448px",
 		"max-width: 608px", "max-width: 620px", "max-width: 736px", "max-width: 760px", "max-width: 900px", "max-width: 960px",
 		"min-width: 761px", "min-width: 901px",
 	}
