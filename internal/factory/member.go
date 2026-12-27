@@ -190,6 +190,7 @@ func (f *Factory) memberEnv(m *Member) []string {
 		// The copy's own name: its tools act as that copy, of its role.
 		env = append(env, f.opt.Env(m.Copy)...)
 	}
+	env = append(env, f.junkEnv()...)
 	if m.Name == f.def.Foreman {
 		// The extension registers the Lead's own tools for the Lead alone.
 		env = append(env, "RIGROLL_LEAD=1")
@@ -386,6 +387,7 @@ func (m *Member) startWith(own bool) error {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
 			allow = append(append([]string(nil), allow...), TeamToolNames...)
+			allow = append(allow, f.junkTools()...)
 			if m.Name == f.def.Foreman {
 				allow = append(allow, LeadToolNames...)
 				if f.def.Goals {

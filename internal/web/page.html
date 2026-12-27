@@ -939,7 +939,7 @@ function theLead() {
 // grey; one that ended with nothing merged reads so in amber. An open task
 // that nothing will run reads Not in line. An open task that somebody
 // works on says who (it.atWork, from the server).
-const ENDED = { merged: 'Merged', 'on-goal': 'On the goal’s branch', refused: 'Not merged', 'not-merged': 'Not merged', 'nothing-built': 'Nothing built', stopped: 'Stopped', closed: 'Closed' };
+const ENDED = { merged: 'Merged', 'on-goal': 'On the goal’s branch', refused: 'Not merged', 'not-merged': 'Not merged', 'nothing-built': 'Nothing built', stopped: 'Stopped', closed: 'Closed', listed: 'Listed' };
 function slOf(it) {
   const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
@@ -949,7 +949,7 @@ function slOf(it) {
   if (it.goal && it.goal.ask && it.state !== 'done') return SL.waiting; // a piece of it may ask
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
   if (it.state === 'waiting' && (up || it.wait === 'lead' || onLead)) return ['Waiting on ' + (up ? up + "'s Lead" : theLead()), 'var(--accent)', 'var(--accent-tint)'];
-  if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
+  if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' || it.ended === 'listed' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', 'var(--mute)', 'var(--lit)'];
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, 'var(--you)', 'var(--you-tint)'] : [it.place, 'var(--accent)', 'var(--accent-tint)'];
   if (it.state !== 'done' && it.stuck) return ['Not in line', 'var(--you)', 'var(--you-tint)'];
@@ -1052,7 +1052,7 @@ function forgetTeam() {
     settings: null, setBack: '', seatNext: '', scale: null, scaleDraft: {}, scaleAsk: null, flowFailed: false, orderNote: '',
     prompt: null, promptFor: '', promptLeave: false, agName: undefined, agNameFor: undefined,
     schedules: null, sch: null, sf: null, def: null, exportDir: '',
-    cfgName: null, cfgCap: null, cfgIdle: null, cfgAtOnce: null, cfgCheck: null, cfgRetro: null, cfgLimit: null, cfgSlow: null });
+    cfgName: null, cfgCap: null, cfgIdle: null, cfgAtOnce: null, cfgCheck: null, cfgRetro: null, cfgLimit: null, cfgSlow: null, cfgPauseAt: null });
   if (S.modal === 'skill') { S.sk = null; S.modal = null; }
 }
 function sinceWords(t) {
@@ -3496,7 +3496,7 @@ function rowEnd(it, group) {
   if (group === 'waiting') return words(cardWord(it.id) || (it.goal ? 'reply' : ''));
   if (group === 'next') return it.queue === 1 ? words('next') : it.queue > 1 ? words(String(it.queue)) : words('waits');
   if (group === 'still') return words(it.stuck ? 'stuck' : 'stopped', it.stuck ? 'var(--you)' : '');
-  if (group === 'done') return it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? words((ENDED[it.ended] || it.ended).toLowerCase()) : null;
+  if (group === 'done') return it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' && it.ended !== 'listed' ? words((ENDED[it.ended] || it.ended).toLowerCase()) : null;
   const a = it.atWork;
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? words('trouble', 'var(--you)') : words('handed');
   if (!a) return /^Wait/.test(it.place || '') ? words('waits') : null;
@@ -3569,7 +3569,7 @@ function spendBar(spent, limit) {
   return h('span', { class: 'bul', 'aria-hidden': 'true' }, h('i', { style: 'width: ' + part + '%' + (part >= 80 ? '; background: var(--you)' : '') }));
 }
 // ---------- the pause (pause.go) ----------
-function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.'; }
+function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.' + (p.why ? ' ' + p.why : ''); }
 // pauseLine stands on the team's page and on its card.
 function pauseLine(f, id, btn) {
   return h('div', { class: 'paused', id }, h('span', null, pauseWords(f.pause)),
@@ -3781,7 +3781,7 @@ function waitList(needs, held, go) {
     return h('li', { class: n.lost ? 'lost' : n.met ? 'met' : null },
       n.met ? icon(I.check, 13, { sw: '2.6' }) : icon('circle:12,12,7.5', 13, { sw: '2.6', stroke: n.lost ? 'var(--you)' : 'var(--accent)' }),
       click ? h('button', { type: 'button', onclick: click }, n.id) : h('span', null, n.id),
-      h('span', null, n.met ? (n.onGoal ? 'on the goal’s branch' : merged) : n.lost ? n.place.toLowerCase() : 'in ' + n.place));
+      h('span', null, n.met ? (n.onGoal ? 'on the goal’s branch' : n.listed ? 'listed' : merged) : n.lost ? n.place.toLowerCase() : 'in ' + n.place));
   };
   return h('div', { class: 'waits' }, h('p', null, head),
     h('ul', null, open.map(item), all.filter((n) => n.met).map(item)),
@@ -4424,7 +4424,7 @@ function centrePane(mem, lk) {
   const goal = (line && line.goal) || it.view;
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const acts = taskActs(it), open = !!S.moreOpen && acts.menu.length > 0;
-  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' && !goal || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
+  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' && it.ended !== 'listed' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' && !goal || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
   const seats = Object.keys(r.members || {}).map((role) => seatOf(r.members[role]) || seatOf(role)).filter(Boolean);
   if (!seats.length && !isConv) { const own = seatOf(it.member); if (own) seats.push(own); }
   const fact = (name, ...kids) => h('div', null, h('dt', null, name), h('dd', null, kids));
@@ -5715,10 +5715,10 @@ function cfgStep(o) {
   };
   // The unit stands after the field in a slot of one width, so the fields
   // of a group line up whatever their units are.
-  return h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
+  return h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; max-width: 100%' },
     numField({ id: o.id, value: S[o.key] != null ? S[o.key] : saved, label: o.label, width: o.wide ? '144px' : '64px', buttons: o.wide ? false : undefined, placeholder: o.empty || undefined, size: 36, min: o.min, max: o.max, step: o.any ? 'any' : '1',
       onSet: (v) => { S[o.key] = v; render(); }, onStep: send, onCommit: send }),
-    h('span', { style: 'flex: 0 0 ' + (o.unitWidth || '52px') + '; font-size: 13px; color: var(--mute)' }, o.unit));
+    h('span', { style: 'flex: 0 1 auto; width: ' + (o.unitWidth || '52px') + '; font-size: 13px; color: var(--mute)' }, o.unit));
 }
 function setAgent(mem) {
   const lk = memberLook(mem), ctx = mem.context || {};
@@ -6448,6 +6448,7 @@ function schedForm() {
 // opens it.
 function setSpend(f) {
   const spent = f.spend || 0, limit = f.spendLimit || 0, base = f.baseLimit === undefined ? 10 : f.baseLimit, slow = f.slowAtPercent || 80;
+  const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
   const share = limit ? Math.min(100, spent / limit * 100) : 0, at = limit > 0 && spent >= limit, past = limit > 0 && !at && share >= slow;
   const now = !limit ? 'No limit is set.' : at ? 'The limit is reached: the factory pauses and asks you.' : past ? 'Past the slow-down point: no extra copies start.' : 'No extra copies start past ' + money(limit * slow / 100) + '.';
   return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
@@ -6466,7 +6467,9 @@ function setSpend(f) {
         setRow({ label: 'Spend limit', forId: 'cfg-limit', help: 'For one day. 0 means no limit. At the limit the factory pauses and asks you.',
           ctl: cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) }) }),
         setRow({ label: 'Slow down at', forId: 'cfg-slow', help: 'A share of the spend limit. Past it no extra copies start; the ones running go on.',
-          ctl: cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }) })),
+          ctl: cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }) }),
+        setRow({ label: 'Pause at account limit', forId: 'cfg-pauseat', help: 'When the 5-hour or weekly limit of your Claude or ChatGPT plan reaches this, the team pauses until it resets. 0 switches it off.',
+          ctl: cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', unitWidth: '72px', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) }) })),
       h('span', { style: SET_HELP }, 'The team cap and the idle stop, which also hold copies back, are in ', setLink('Scaling', 'scale'), '.')));
 }
 // stageParts reads one line of f.stages, such as "build (builder), gate

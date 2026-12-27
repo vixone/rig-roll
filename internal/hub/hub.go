@@ -328,6 +328,8 @@ func (h *Hub) Start() {
 	h.startOldCrews()
 	h.handing.Add(1)
 	go func() { defer h.handing.Done(); h.handLoop() }()
+	h.handing.Add(1)
+	go func() { defer h.handing.Done(); h.limitLoop() }() // limitpause.go
 }
 
 // open opens one factory; provider, when given, is the maker a team being
