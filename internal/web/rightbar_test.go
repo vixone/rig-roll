@@ -77,7 +77,7 @@ const items = [
   ended(1, 'Page: old news', 300),
   ended(2, 'Cards: say what Yes does', 20, { summary: 'Merged into main.' }),
   ended(3, 'the door sticks', 10, { lane: 'stopped', failed: true }),
-  ended(4, 'Bar: halt', 5, { lane: 'stopped' }),
+  ended(4, 'Top bar: halt', 5, { lane: 'stopped' }),
   ended(5, 'Page: a part', 1, { partOf: 'T-2' }),
   { id: 'T-6', kind: 'conversation', title: 'Still open', member: 'lead', state: 'open', lane: 'running' }];
 const rows = () => bar().querySelectorAll('[data-news]').map((r) => r.querySelector('button').querySelector('span').textContent);

@@ -3803,8 +3803,9 @@ function barButton() {
   return h('button', { class: 'hbtn', id: 'bar-toggle', type: 'button', 'aria-expanded': String(up), 'aria-label': label, title: label, onclick: toggleBar },
     icon(I.side, 15, { sw: '1.8' }), n ? h('span', { class: 'mono', style: 'color: var(--you)' }, String(n)) : null);
 }
-// newsTitle is a task's title without its area, as in "Page: …".
-function newsTitle(t) { const s = t.replace(/^[^\s:]+:\s+/, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+// newsTitle is a task's title without its area, as in "Top bar: …": an area is
+// what titleStart in internal/factory/title.go takes for one.
+function newsTitle(t) { const s = t.replace(/^\p{Lu}[\p{L}\p{N}'-]*(?: [\p{L}\p{N}'-]+){0,3}: (?=\S)/u, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
 // newsLine is one ended task; a click opens its end in place.
 function newsLine(it) {
   const on = !!S.newsOpen[it.id], end = (S.items[it.id] || {}).end;
