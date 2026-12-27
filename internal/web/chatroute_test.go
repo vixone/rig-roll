@@ -51,6 +51,13 @@ func TestNothingStartsBeforeAPhoneMessageHasATeam(t *testing.T) {
 	}
 }
 
+// phoneViewJS is the Phone window's view as the page has it. A script gives
+// its own h, S and phoneAwake.
+func phoneViewJS(t *testing.T, src string) string {
+	t.Helper()
+	return "const SET_FIELD = '';\nfunction closePhone() {}\n" + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone")
+}
+
 // The Phone window says where a message goes: the only team, the pinned one,
 // or by the rules.
 func TestThePhoneWindowSaysWhereAMessageGoes(t *testing.T) {
@@ -60,10 +67,9 @@ function h(tag, props, ...kids) {
   const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : x == null || x === false ? '' : String(x);
   return flat(kids);
 }
-const SET_FIELD = '', S = {};
-function closePhone() {}
+const S = {};
 function phoneAwake() {} // the keep-awake switch, not what this test reads
-` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone") + `
+` + phoneViewJS(t, src) + `
 const view = (p) => { S.phone = { set: true, paired: true, bot: 'my_bot', ...p }; return viewPhone(); };
 console.log(JSON.stringify({ one: view({ teams: 1, team: 'Shop' }), pinned: view({ teams: 2, team: 'Shop' }), free: view({ teams: 2 }) }));
 `

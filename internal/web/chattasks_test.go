@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"rigroll/internal/chat/telegram"
 	"rigroll/internal/chat/telegram/standin"
 	"rigroll/internal/pirun/pitest"
 )

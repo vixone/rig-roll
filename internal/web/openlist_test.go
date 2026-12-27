@@ -18,15 +18,14 @@ func sideJS(t *testing.T, src string) string {
 	}
 	return js + `
 const slOf = (it) => [it.state === 'waiting' ? 'Waiting on you' : it.state === 'done' ? 'Done' : 'Open', '#fff', '#000'];
-const all = (n, pred, out = []) => { if (n && typeof n === 'object') { if (pred(n)) out.push(n); n.kids.forEach((k) => all(k, pred, out)); } return out; };
 const words = (n) => typeof n === 'object' ? n.kids.map(words).join('') : String(n);
-const by = (p, id) => all(p, (n) => n.attrs.id === id)[0];
+const by = (p, id) => all(p, (n) => n.props.id === id)[0];
 const draw = () => h('div', null, sideTasks());
-const groups = (p) => all(p, (n) => n.attrs['data-group']);
+const groups = (p) => all(p, (n) => n.props['data-group']);
 const head = (g) => g.kids[0];
-const rowsOf = (n) => all(n, (x) => x.attrs['data-item']).map((x) => x.attrs['data-item']).join(' ');
-const shows = (p) => groups(p).map((g) => (head(g).tag === 'button' ? (head(g).attrs['aria-expanded'] === 'true' ? '-' : '+') : '') + words(head(g)) + ': ' + rowsOf(g)).join(' | ');
-const press = (id) => { head(groups(draw()).find((g) => g.attrs['data-group'] === id)).attrs.onclick(); return draw(); };
+const rowsOf = (n) => all(n, (x) => x.props['data-item']).map((x) => x.props['data-item']).join(' ');
+const shows = (p) => groups(p).map((g) => (head(g).tag === 'button' ? (head(g).props['aria-expanded'] === 'true' ? '-' : '+') : '') + words(head(g)) + ': ' + rowsOf(g)).join(' | ');
+const press = (id) => { head(groups(draw()).find((g) => g.props['data-group'] === id)).props.onclick(); return draw(); };
 const notes = () => all(draw(), (n) => n.tag === 'p').map(words).join('|');
 `
 }
@@ -101,7 +100,7 @@ const it = (id, more) => Object.assign(task(id, 'lead', 'open', 'running'), more
 S.fac.items = [it('T-1', { phase: 'not-started', queue: 2 }), it('T-2', { phase: 'not-started', queue: 1 }), it('T-3', { phase: 'stopped', place: 'Blocked', needs: [{ id: 'T-9', met: false }] }),
   it('T-4', { phase: 'stopped' }), it('T-5', { stuck: true }), it('T-6', { atWork: { kind: 'check' } }), it('T-7', {})];
 console.log(shows(draw()));
-console.log(all(draw(), (n) => n.attrs.class === 'sb-end').map(words).join(', '));
+console.log(all(draw(), (n) => n.props.class === 'sb-end').map(words).join(', '));
 `
 	want := "In progress2: T-6 T-7 | Up next3: T-2 T-1 T-3 | Stopped2: T-4 T-5\n" +
 		"checking, next, 2, waits, stopped, stuck"
@@ -116,7 +115,7 @@ func TestAMembersCardIsUnderWaitingOnYou(t *testing.T) {
 	js := openListJS(t) + `
 S.fac.items.push(task('S-3', 'builder', 'waiting', 'owner'));
 console.log(rowsOf(groups(draw())[0]));
-all(draw(), (n) => n.attrs['data-item'] === 'S-3')[0].attrs.onclick(); console.log(S.m, curOpenId());
+all(draw(), (n) => n.props['data-item'] === 'S-3')[0].props.onclick(); console.log(S.m, curOpenId());
 `
 	if got, want := node(t, js), "T-3 S-3\nbuilder S-3"; got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -161,9 +160,9 @@ func TestDoneShowsItsNewest(t *testing.T) {
 	js := openListJS(t) + `
 S.fac.items = [...Array(40).keys()].map((i) => task('T-' + (100 + i), 'lead', 'done', 'done'));
 S.open.lead = 'T-139'; press('done');
-const n = () => all(draw(), (x) => x.attrs['data-item']).length;
+const n = () => all(draw(), (x) => x.props['data-item']).length;
 console.log(n(), rowsOf(draw()).endsWith('T-129 T-139'), words(by(draw(), 'done-all')));
-by(draw(), 'done-all').attrs.onclick(); console.log(n(), !!by(draw(), 'done-all'));
+by(draw(), 'done-all').props.onclick(); console.log(n(), !!by(draw(), 'done-all'));
 press('done'); press('done'); console.log(n());
 `
 	if got, want := node(t, js), "31 true Show all 40\n40 false\n31"; got != want {
@@ -243,7 +242,7 @@ S.mode = 'board'; showOlder(); console.log(S.unfold.done, S.sideOpen, S.older.q 
 func TestARowsHintHoldsWhatItLeavesOut(t *testing.T) {
 	js := openListJS(t) + `
 S.fac.items = [Object.assign(task('T-2', 'lead', 'open', 'running'), { summary: 'Builder is building.', place: 'Building', schedule: 'S-1' })];
-console.log(all(draw(), (n) => n.attrs['data-item'])[0].attrs.title.split('\n').join(' / '));
+console.log(all(draw(), (n) => n.props['data-item'])[0].props.title.split('\n').join(' / '));
 `
 	if got := node(t, js); !strings.HasPrefix(got, "Task T-2 / Open") || !strings.Contains(got, "Builder is building.") || !strings.Contains(got, "From schedule S-1") {
 		t.Errorf("got %s", got)

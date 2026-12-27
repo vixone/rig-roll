@@ -56,9 +56,8 @@ function h(tag, props, ...kids) {
   const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : x == null || x === false ? '' : String(x);
   return '<' + tag + (props && props.id ? ' id="' + props.id + '"' : '') + (props && props.checked ? ' checked' : '') + '>' + flat(kids) + '</' + tag + '>';
 }
-const SET_FIELD = '', S = { phoneToken: '' };
-function closePhone() {}
-` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneAwake") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone") + `
+const S = { phoneToken: '' };
+` + phoneViewJS(t, src) + fn(t, src, "phoneAwake") + `
 const view = (p) => { S.phone = p; return viewPhone(); };
 console.log(JSON.stringify({
   on: view({ set: true, paired: true, canAwake: true, awake: true }),
