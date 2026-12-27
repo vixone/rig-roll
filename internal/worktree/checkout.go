@@ -82,10 +82,35 @@ func content(p string) string {
 	return string(h.Sum(nil))
 }
 
+// Between is the commits that to has and from has not.
+func Between(project, from, to string) ([]string, error) {
+	out, err := git(project, "rev-list", to, "^"+from, "--")
+	return strings.Fields(out), err
+}
+
+// othersBetween is what is left of the commits between c and now without the
+// brought ones: those added and those gone. ok is false when none was added by
+// bringing it, or git cannot tell.
+func (c Checkout) othersBetween(project string, now Checkout, brought []string) (added, gone []string, ok bool) {
+	if len(brought) == 0 || c.head == "" || now.head == "" {
+		return nil, nil, false
+	}
+	all, err := Between(project, c.head, now.head)
+	if err != nil {
+		return nil, nil, false
+	}
+	n := len(all)
+	added = slices.DeleteFunc(all, func(h string) bool { return slices.Contains(brought, h) })
+	gone, err = Between(project, now.head, c.head)
+	return added, gone, err == nil && len(added) < n
+}
+
 // Changes says in plain words how the checkout differs from c by now: its
-// branch, its commits and its files. Nothing when it does not.
-func (c Checkout) Changes(project string, now Checkout) []string {
+// branch, its commits and its files. Nothing when it does not. The commits in
+// brought, and what they changed, are left out.
+func (c Checkout) Changes(project string, now Checkout, brought []string) []string {
 	var out []string
+	added, gone, others := c.othersBetween(project, now, brought)
 	short := func(s string) string { return s[:min(7, len(s))] }
 	on := func(x Checkout) string {
 		if x.branch == "" {
@@ -96,7 +121,7 @@ func (c Checkout) Changes(project string, now Checkout) []string {
 	switch {
 	case c.branch != now.branch:
 		out = append(out, fmt.Sprintf("it was on %s and is on %s now", on(c), on(now)))
-	case c.head != now.head:
+	case c.head != now.head && (!others || len(added)+len(gone) > 0):
 		count := func(from, to string) string {
 			n, err := countCommits(project, from, to)
 			if err != nil {
@@ -104,7 +129,11 @@ func (c Checkout) Changes(project string, now Checkout) []string {
 			}
 			return strconv.Itoa(n)
 		}
-		out = append(out, fmt.Sprintf("%s went from %s to %s (%s new commits, %s gone)", on(c), short(c.head), short(now.head), count(c.head, now.head), count(now.head, c.head)))
+		news, lost := count(c.head, now.head), count(now.head, c.head)
+		if others {
+			news, lost = strconv.Itoa(len(added)), strconv.Itoa(len(gone))
+		}
+		out = append(out, fmt.Sprintf("%s went from %s to %s (%s new commits, %s gone)", on(c), short(c.head), short(now.head), news, lost))
 	}
 	var files []string
 	for f, v := range now.files {
@@ -119,8 +148,15 @@ func (c Checkout) Changes(project string, now Checkout) []string {
 	}
 	// A file a new commit changed is clean both before and after.
 	if c.head != now.head && c.head != "" && now.head != "" {
-		d, _ := git(project, "diff", "--name-only", "-z", "--no-renames", c.head, now.head)
-		files = append(files, nulList(d)...)
+		args := []string{"diff", "--name-only", "-z", "--no-renames", c.head, now.head}
+		if others {
+			// Commit by commit, so a file that both changed is still named.
+			args = append(append([]string{"log", "--no-walk", "-c", "--root", "--no-show-signature", "--format=", "--name-only", "-z", "--no-renames"}, added...), gone...)
+		}
+		if !others || len(added)+len(gone) > 0 {
+			d, _ := git(project, args...)
+			files = append(files, nulList(d)...)
+		}
 	}
 	slices.Sort(files)
 	files = slices.Compact(files)
