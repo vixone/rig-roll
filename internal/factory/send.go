@@ -158,15 +158,16 @@ func (f *Factory) mergeTask(id, branch string) (into string, err error) {
 	f.send.gitMu.Lock()
 	defer f.send.gitMu.Unlock()
 	into, _ = worktree.Current(f.Project)
+	tip, tipErr := worktree.Head(f.Project, branch)
 	f.mu.Lock()
 	if s := f.st.Send; s != nil && s.Local == into {
-		if tip, err := worktree.Head(f.Project, branch); err == nil {
+		if tipErr == nil {
 			s.Tasks = append(slices.DeleteFunc(s.Tasks, func(t sendTask) bool { return t.Task == id }), sendTask{id, tip})
 			f.saveState()
 		}
 	}
 	f.mu.Unlock()
-	if err = worktree.Merge(f.Project, branch); err != nil {
+	if err = f.ownMerge(tip, func() error { return worktree.Merge(f.Project, branch) }); err != nil {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if s := f.st.Send; s != nil {
@@ -458,7 +459,9 @@ func (f *Factory) takeTheirs(ctx context.Context, s send) error {
 	if head, err := worktree.Head(f.Project, s.Local); err == nil && worktree.Contains(f.Project, head, theirs) {
 		return nil
 	}
-	return worktree.MergeCommit(f.Project, theirs, s.Branch+" from the git address")
+	return f.ownMerge(theirs, func() error {
+		return worktree.MergeCommit(f.Project, theirs, s.Branch+" from the git address")
+	})
 }
 
 // takeIn brings new commits of the branch at the address into the checkout
@@ -509,6 +512,8 @@ func (f *Factory) takeIn(id string) {
 	if err == nil && !old {
 		if err = worktree.Forward(f.Project, theirs); err != nil {
 			diverged = !worktree.Contains(f.Project, theirs, head)
+		} else {
+			f.keepOwn(head, theirs)
 		}
 	}
 	f.send.gitMu.Unlock()
