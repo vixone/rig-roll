@@ -25,24 +25,13 @@ type OutsideReply struct {
 	Failed  bool   `json:"failed,omitempty"`
 }
 
-// SayOutside gives the Lead the owner's words from outside the page. waits
-// says that the Lead has other words of his, or a task's turn, to finish
-// first. An error means the message was not taken.
-func (f *Factory) SayOutside(text, ref string) (waits bool, err error) {
-	waits, _, err = f.SayOutsidePictures(text, ref, nil)
-	return waits, err
-}
-
-// SayOutsidePictures is SayOutside with pictures (phonepictures.go), with
-// words or without. blind says the Lead's model takes no images, so it got
-// their paths only.
-func (f *Factory) SayOutsidePictures(text, ref string, pictures [][]byte) (waits, blind bool, err error) {
-	return f.SayQuoted(text, "", ref, pictures)
-}
-
-// SayQuoted is SayOutsidePictures for words that answer a message on the
-// phone: quote is that message (phonequote.go), "" for none.
-func (f *Factory) SayQuoted(text, quote, ref string, pictures [][]byte) (waits, blind bool, err error) {
+// SayOutside gives the Lead the owner's words from outside the page, with
+// pictures (phonepictures.go) or without. quote is the message on the phone
+// they answer (phonequote.go), "" for none. waits says that the Lead has
+// other words of his, or a task's turn, to finish first; blind that the
+// Lead's model takes no images, so it got their paths only. An error means
+// the message was not taken.
+func (f *Factory) SayOutside(text, quote, ref string, pictures [][]byte) (waits, blind bool, err error) {
 	text = strings.TrimSpace(text)
 	if text == "" && len(pictures) == 0 {
 		return false, false, errors.New("There is nothing to send.")

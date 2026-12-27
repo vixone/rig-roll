@@ -67,7 +67,7 @@ func TestTheScalingSignInEachState(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			s := scalingState(tc.enabled, tc.roles, tc.holds, tc.copies, tc.cap)
-			if s.State != tc.state || s.Text != tc.text || s.Hint != tc.hint || s.Enabled != tc.enabled || s.Copies != tc.copies || s.TeamCap != tc.cap {
+			if s.State != tc.state || s.Text != tc.text || s.Hint != tc.hint || s.Enabled != tc.enabled {
 				t.Fatalf("got %+v\nwant %s | %s | %s", s, tc.state, tc.text, tc.hint)
 			}
 		})

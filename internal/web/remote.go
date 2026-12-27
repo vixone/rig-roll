@@ -482,7 +482,7 @@ func (s *Server) hold(rm *remote) error {
 	rm.mu.Unlock()
 	rm.setUp()
 	s.wakeServers()
-	s.farKick()
+	s.Hub.FarKick()
 	go s.retryMocks(ctx, rm)
 	sc := bufio.NewScanner(resp.Body)
 	for sc.Scan() {
@@ -491,7 +491,7 @@ func (s *Server) hold(rm *remote) error {
 			if err := s.fetch(ctx, rm); err != nil {
 				return err
 			}
-			s.farKick()
+			s.Hub.FarKick()
 		}
 	}
 	return rm.lost(sc.Err())

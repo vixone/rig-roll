@@ -25,11 +25,11 @@ type taskStub struct {
 	resumed  []string              // teams (pause_test.go)
 }
 
-func (s *hubStub) AddTask(team, text, ref string) (string, error) {
+func (s *hubStub) AddTask(team, text, ref string, pictures [][]byte) (string, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.taskErr != nil {
-		return "", s.taskErr
+		return "", false, s.taskErr
 	}
 	i := slices.Index(s.taskRefs, ref)
 	if i < 0 {
@@ -37,7 +37,10 @@ func (s *hubStub) AddTask(team, text, ref string) (string, error) {
 		s.taskRefs = append(s.taskRefs, ref)
 		s.tasks = append(s.tasks, team+": "+text)
 	}
-	return "T-" + strconv.Itoa(i+1), nil
+	if len(pictures) > 0 {
+		s.taken = append(s.taken, joined(pictures))
+	}
+	return "T-" + strconv.Itoa(i+1), s.blind && len(pictures) > 0, nil
 }
 
 func (s *hubStub) Standing(team string) (chat.Standing, bool) {

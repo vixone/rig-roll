@@ -8,6 +8,16 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
+// pinOf is the fixed number of a role in the Scaling list, nil for none.
+func pinOf(f *Factory, role string) *Pin {
+	for _, r := range f.Scale().Roles {
+		if r.Name == role {
+			return r.Pin
+		}
+	}
+	return nil
+}
+
 // SetSize saves the whole scale control at once: the range and the
 // choice. A refusal changes nothing; only what changed is logged.
 func TestSetSizeSavesTheRangeAndTheChoiceTogether(t *testing.T) {
@@ -22,7 +32,7 @@ func TestSetSizeSavesTheRangeAndTheChoiceTogether(t *testing.T) {
 		}
 		return -1, -1
 	}
-	pin := func() *Pin { return f.Scale().Pins["builder"] }
+	pin := func() *Pin { return pinOf(f, "builder") }
 	// The owner's lines only: "Started Builder-2: ..." and "Stopped ..." come
 	// from the scale pass, in its own time, and may land between two looks.
 	lines := func() int {

@@ -255,7 +255,7 @@ type ItemSummary struct {
 	// names, Place a few words for a tag, PlaceText the full line.
 	Phase     string `json:"phase,omitempty"`
 	Place     string `json:"place,omitempty"`
-	PlaceText string `json:"placeText,omitempty"`
+	PlaceText string `json:"-"`
 	// LeadWait says the task waits for a turn of the Lead, in plain words:
 	// "Waiting for the Lead: route choice (2 ahead)."
 	LeadWait string `json:"leadWait,omitempty"`
@@ -1184,7 +1184,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			// The change is made first; Yes is recorded only once it
 			// worked, so a change that failed is offered again.
 			f.mu.Unlock()
-			err := f.fold(d.From, d.Into)
+			_, err := f.retireSeat(d.From, d.Into, true)
 			f.mu.Lock()
 			if err = f.foldDone(it, d, err); err != nil {
 				f.mu.Unlock()
@@ -1483,7 +1483,7 @@ type MemberInfo struct {
 	Tools          []ToolInfo   `json:"tools"`       // as the member's Pi reported them; empty until it has started
 	Running        bool         `json:"running"`
 	Lead           bool         `json:"lead"`
-	Session        string       `json:"session"`
+	Session        string       `json:"-"`
 	Asked          string       `json:"asked,omitempty"` // of the role's chat copy (asked.go)
 	// Lowest and Highest are the role's bounds; Copies its copies now.
 	Lowest  int        `json:"lowest"`

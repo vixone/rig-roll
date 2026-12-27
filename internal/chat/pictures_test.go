@@ -30,34 +30,6 @@ type pictureStub struct {
 	blind bool
 }
 
-func (s *hubStub) SayPictures(team, text, quote, ref string, pictures [][]byte) (bool, bool, error) {
-	if s.onSay != nil {
-		s.onSay()
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.err != nil {
-		return false, false, s.err
-	}
-	if !slices.Contains(s.refs, ref) {
-		s.refs = append(s.refs, ref)
-		s.said = append(s.said, team+": "+text)
-		s.quotes = append(s.quotes, quote)
-		s.taken = append(s.taken, joined(pictures))
-	}
-	return s.waits, s.blind, nil
-}
-
-func (s *hubStub) AddPictureTask(team, text, ref string, pictures [][]byte) (string, bool, error) {
-	id, err := s.AddTask(team, text, ref)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err == nil {
-		s.taken = append(s.taken, joined(pictures))
-	}
-	return id, s.blind, err
-}
-
 func joined(pictures [][]byte) string {
 	var out []string
 	for _, p := range pictures {

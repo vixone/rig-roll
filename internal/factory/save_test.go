@@ -29,7 +29,7 @@ func TestAHeldTeamTakesNoMessageFromThePhone(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := open(t, dir)
-	_, err := f.SayOutside("go on", "7:1:1")
+	_, _, err := f.SayOutside("go on", "", "7:1:1", nil)
 	if err == nil || !strings.Contains(err.Error(), "rig-roll release test") {
 		t.Fatalf("a held team said %v", err)
 	}

@@ -2,6 +2,7 @@ package platform
 
 import (
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -68,7 +69,7 @@ func TestWithNoOpenerTheErrorsArePlain(t *testing.T) {
 	old := lookPath
 	lookPath = func(string) (string, error) { return "", errNotFound }
 	defer func() { lookPath = old }()
-	if goos() == "darwin" {
+	if runtime.GOOS == "darwin" {
 		t.Skip("macOS always has an opener")
 	}
 	err := OpenURL("http://127.0.0.1:4600/")

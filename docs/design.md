@@ -1897,7 +1897,7 @@ under an open task.
 | `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to, what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) and the task whose merge it waits for (`held`: `id`, `place`, and `clash`) |
-| `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
+| `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
 
 A server's teams are reached through these (T-212). In the page such a team's
 id is `server~id` (a slug holds no `~`):
@@ -3256,7 +3256,7 @@ rig-roll sends merged work itself (4.6), and pushing and merging by hand have
 no action. Rebuilds stay as `hub_rebuild`.
 The owner can let the Lead do each approval item without asking, one
 setting each, under "The Lead may do without asking" on Settings > How work runs
-(`Config.LeadFree`, `GET /api/f/{id}/actions`).
+(`Config.LeadFree`, `leadAsk` in `GET /api/f/{id}`).
 
 **New teams (T-296).** Only the Lead of the team that works on rig-roll's own
 checkout (the one with `hub_rebuild`), and not an agent alone, has

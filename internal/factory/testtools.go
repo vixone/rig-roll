@@ -258,7 +258,7 @@ func (f *Factory) browserCall(ctx context.Context, m *Member, dir string, c test
 func (f *Factory) closeBrowser(m *Member, dir string) {
 	run := testhub.LayoutOf(dir).Dir
 	if _, err := os.Stat(run); err == nil {
-		testhub.Run(run, []string{"-s=" + f.session(m), "close"})
+		testhub.RunContext(context.Background(), run, []string{"-s=" + f.session(m), "close"})
 	}
 }
 

@@ -122,7 +122,7 @@ func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := checkRunnable(def); err != nil {
+	if err := CheckRunnable(def); err != nil {
 		return "", fmt.Errorf("The updated definition could not run: %v\n%s", err, ofs.NothingChanged)
 	}
 	tools := f.toolChanges(p)

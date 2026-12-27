@@ -195,7 +195,7 @@ func (f *Factory) LiveModel(name string) (string, error) {
 	var st struct {
 		Model struct{ ID, Provider string }
 	}
-	if err := jsonUnmarshal(resp.Data, &st); err != nil {
+	if err := json.Unmarshal(resp.Data, &st); err != nil {
 		return "", err
 	}
 	return st.Model.Provider + "/" + st.Model.ID, nil

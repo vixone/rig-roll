@@ -29,7 +29,7 @@ var (
 // defOf is a definition with these stages, each stage:worker:role.
 func defOf(lead string, stages ...string) *ofs.Factory {
 	root := &ofs.Scope{}
-	def := &ofs.Factory{Foreman: lead, Workers: map[string]*ofs.Worker{}, Blueprint: &ofs.Blueprint{Worker: lead, Root: root}}
+	def := &ofs.Factory{Foreman: lead, Workers: map[string]*ofs.Worker{}, Blueprint: &ofs.Blueprint{Root: root}}
 	if lead != "" {
 		def.Workers[lead] = &ofs.Worker{Name: lead, Role: "foreman"}
 	}
@@ -215,11 +215,8 @@ func TestAStageNamedLikeAFrameLane(t *testing.T) {
 func TestALaneIsTypedInAnyCase(t *testing.T) {
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	id := newTask(f, "Case")
-	if _, err := f.MoveLaneByOwner(id, " Build ", HandMove{Seen: "Waiting", Stage: "build"}); err != nil {
+	if _, err := f.MoveLaneByOwner(id, " Build ", HandMove{Seen: "Waiting"}); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := f.MoveLaneByOwner(id, "Review", HandMove{Seen: "BUILD", Stage: "build"}); err == nil || err.Error() != "build is a stage of Build, not of Review." {
-		t.Fatalf("%v", err)
 	}
 	if _, err := f.MoveLaneByOwner(id, "building", HandMove{Seen: "build"}); err == nil || err.Error() != `There is no lane "building". The lanes are: `+strings.Join(Lanes, ", ")+"." {
 		t.Fatalf("%v", err)

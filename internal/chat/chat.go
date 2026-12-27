@@ -110,12 +110,10 @@ type Reply struct {
 type Teams interface {
 	ChatTeams() []Team
 	// SayOutside gives the team's Lead the owner's words once per ref, with
-	// the message they answer, quoted, or "". waits says the Lead has
-	// something of the owner's to finish first.
-	SayOutside(team, text, quote, ref string) (waits bool, err error)
-	// SayPictures is SayOutside with pictures, with words or without;
-	// blind says the Lead's model takes no images (pictures.go).
-	SayPictures(team, text, quote, ref string, pictures [][]byte) (waits, blind bool, err error)
+	// the message they answer, quoted, or "", and any pictures, with words
+	// or without (pictures.go). waits says the Lead has something of the
+	// owner's to finish first; blind that the Lead's model takes no images.
+	SayOutside(team, text, quote, ref string, pictures [][]byte) (waits, blind bool, err error)
 	// OutsideReplies are the answers not yet taken over with OutsideSent.
 	OutsideReplies(team string) []Reply
 	OutsideSent(team, ref string) error
@@ -140,10 +138,9 @@ type Teams interface {
 	Changed()
 	// ResumeTeam ends a team's pause and says what goes on (pause.go).
 	ResumeTeam(team string) (string, error)
-	// AddTask puts a task with these words in line, once per ref, and
-	// gives its number (tasks.go).
-	AddTask(team, text, ref string) (string, error)
-	AddPictureTask(team, text, ref string, pictures [][]byte) (id string, blind bool, err error)
+	// AddTask puts a task with these words and any pictures in line, once
+	// per ref, and gives its number (tasks.go). blind as for SayOutside.
+	AddTask(team, text, ref string, pictures [][]byte) (id string, blind bool, err error)
 	// Standing is how a team stands; false when it cannot be opened.
 	Standing(team string) (Standing, bool)
 	// Stats are a team's figures of a period, "7d" or "today"; false when it
@@ -251,13 +248,12 @@ type Status struct {
 	Awake    bool `json:"awake"`
 	CanAwake bool `json:"canAwake"`
 
-	Service string `json:"service"`
-	Set     bool   `json:"set"` // a token is saved
-	Bot     string `json:"bot,omitempty"`
-	Paired  bool   `json:"paired"`
-	Phone   string `json:"phone,omitempty"`
-	Code    string `json:"code,omitempty"`
-	Until   string `json:"until,omitempty"`
+	Set    bool   `json:"set"` // a token is saved
+	Bot    string `json:"bot,omitempty"`
+	Paired bool   `json:"paired"`
+	Phone  string `json:"phone,omitempty"`
+	Code   string `json:"code,omitempty"`
+	Until  string `json:"until,omitempty"`
 	// Spent says why the last code no longer works: old or wrong.
 	Spent   string `json:"spent,omitempty"`
 	Team    string `json:"team,omitempty"`
@@ -372,22 +368,16 @@ func (b *Bridge) SetToken(ctx context.Context, token string) error {
 		}
 		return errors.New(name + " cannot be reached, so the token was not saved. Try again.")
 	}
-	return b.reset(state{Token: token, Bot: bot, Took: b.took()})
+	return b.reset(state{Token: token, Bot: bot})
 }
 
 // RemoveToken forgets the bot and the phone.
-func (b *Bridge) RemoveToken() error { return b.reset(state{Took: b.took()}) }
-
-func (b *Bridge) took() []string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.st.Took
-}
+func (b *Bridge) RemoveToken() error { return b.reset(state{}) }
 
 func (b *Bridge) reset(to state) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	to.Awake = b.st.Awake
+	to.Awake, to.Took = b.st.Awake, b.st.Took
 	was := b.st
 	to.NoCards, to.Reports = was.NoCards, was.Reports
 	b.st = to
@@ -465,7 +455,7 @@ func (b *Bridge) Status() Status {
 	teams := b.opt.Teams.ChatTeams()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	s := Status{Service: b.opt.Service.Name(), Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Cards: !b.st.NoCards, Reports: cmp.Or(b.st.Reports, "phone"), Problem: b.recv}
+	s := Status{Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Cards: !b.st.NoCards, Reports: cmp.Or(b.st.Reports, "phone"), Problem: b.recv}
 	if s.Problem == "" {
 		s.Problem = b.send
 	}

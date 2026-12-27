@@ -576,7 +576,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("The factory's definition in %s cannot be read:\n%w", DefDir(opt.Project), err)
 	}
-	if err := checkRunnable(def); err != nil {
+	if err := CheckRunnable(def); err != nil {
 		return nil, err
 	}
 	f.def = def
@@ -668,7 +668,7 @@ func Open(opt Options) (_ *Factory, err error) {
 		f.resumeRuns()
 	}
 	f.freshenWaits()
-	f.dropOrphanTurns()
+	f.pruneLeadQueue() // after resumeRuns
 	if !f.st.Held {
 		f.watchOnce()
 	}
@@ -717,8 +717,9 @@ func (f *Factory) copySwitches() {
 	f.st.Config.NoRoute, f.st.Config.Auto = !f.def.SmallRoute, f.def.Auto
 }
 
-// checkRunnable refuses what the engine cannot run, in plain words.
-func checkRunnable(def *ofs.Factory) error {
+// CheckRunnable reports why rig-roll could not run a definition, in plain
+// words, or nil.
+func CheckRunnable(def *ofs.Factory) error {
 	if def.Blueprint == nil || def.Blueprint.Root == nil || len(def.Blueprint.Root.Start) == 0 {
 		return errors.New("The factory has no blueprint with a start, so rig-roll does not know who goes first.")
 	}
@@ -858,7 +859,7 @@ func (f *Factory) reload(all bool) error {
 func (f *Factory) reloadLocked(all bool) ([]*Member, error) {
 	def, err := ofs.Load(DefDir(f.Project))
 	if err == nil {
-		err = checkRunnable(def)
+		err = CheckRunnable(def)
 	}
 	if err != nil {
 		return nil, err
@@ -1092,13 +1093,8 @@ func (f *Factory) loadEvents() {
 	f.log.mu.Unlock()
 }
 
-func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
-
 // ConversationSession is the session a role uses for one conversation,
 // whichever of its copies works it.
 func (f *Factory) ConversationSession(role, conv string) string {
 	return f.ID + "-" + role + "-" + conv
 }
-
-// CheckRunnable reports why rig-roll could not run a definition, or nil.
-func CheckRunnable(def *ofs.Factory) error { return checkRunnable(def) }

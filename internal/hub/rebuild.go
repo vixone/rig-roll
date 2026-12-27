@@ -19,7 +19,6 @@ import (
 // rebuildNote is rebuild-note.json.
 type rebuildNote struct {
 	Factory string `json:"factory"`
-	By      string `json:"by"`
 	At      string `json:"at"`
 	// Auto marks a self-update of auto mode (T-125): after the restart the
 	// team's activity gets one line and the Lead no turn. Newer is how
@@ -39,17 +38,13 @@ func (h *Hub) notePath() string { return filepath.Join(h.opt.Home, "rebuild-note
 // SaveRebuildNote says the Lead of factory asked for the rebuild about to
 // start.
 func (h *Hub) SaveRebuildNote(factory string) error {
-	by := "lead"
-	if f := h.Factory(factory); f != nil {
-		by = f.Lead()
-	}
-	return store.WriteJSON(h.notePath(), rebuildNote{Factory: factory, By: by, At: time.Now().UTC().Format(time.RFC3339)})
+	return store.WriteJSON(h.notePath(), rebuildNote{Factory: factory, At: time.Now().UTC().Format(time.RFC3339)})
 }
 
 // SaveSelfNote says auto mode set the rebuild about to start, for the
 // team of factory, bringing newer commits.
 func (h *Hub) SaveSelfNote(factory string, newer int) error {
-	return store.WriteJSON(h.notePath(), rebuildNote{Factory: factory, By: "auto mode", At: time.Now().UTC().Format(time.RFC3339), Auto: true, Newer: newer})
+	return store.WriteJSON(h.notePath(), rebuildNote{Factory: factory, At: time.Now().UTC().Format(time.RFC3339), Auto: true, Newer: newer})
 }
 
 // SaveCut adds to the note what the restart cuts, or leaves a note with
@@ -57,7 +52,7 @@ func (h *Hub) SaveSelfNote(factory string, newer int) error {
 func (h *Hub) SaveCut(cut []string) error {
 	var n rebuildNote
 	if ok, err := store.ReadJSON(h.notePath(), &n); !ok || err != nil {
-		n = rebuildNote{By: "page"}
+		n = rebuildNote{}
 	}
 	n.At, n.Cut = time.Now().UTC().Format(time.RFC3339), cut
 	return store.WriteJSON(h.notePath(), n)

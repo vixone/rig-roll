@@ -3,11 +3,12 @@ package platform
 import (
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 )
 
 // CanKeepAwake says whether KeepAwake does anything on this computer.
-func CanKeepAwake() bool { return goos() == "darwin" }
+func CanKeepAwake() bool { return runtime.GOOS == "darwin" }
 
 // KeepAwake keeps the computer from sleeping until stop is called. On a Mac
 // it runs caffeinate: -i holds off the sleep of an idle Mac, -s the sleep

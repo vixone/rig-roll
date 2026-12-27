@@ -30,11 +30,10 @@ func limitSample(t *testing.T, name string) LimitHeaders {
 	}
 	var s struct {
 		Model   string
-		Status  int
 		Headers map[string]string
 	}
 	json.Unmarshal(b, &s)
-	return LimitHeaders{Provider: "anthropic", Model: s.Model, Status: s.Status, Headers: s.Headers}
+	return LimitHeaders{Provider: "anthropic", Model: s.Model, Headers: s.Headers}
 }
 
 // atUse is a sample with Fable's own limit at use (0-1), resetting at reset.

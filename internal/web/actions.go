@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -153,8 +152,6 @@ type actCtx struct {
 	// settings changed.
 	prompt []string
 }
-
-func (c *actCtx) lead() string { return c.f.Lead() }
 
 // handed are the tasks a hand-over names: ids, or the one id.
 func (c *actCtx) handed() []string {
@@ -437,7 +434,7 @@ func init() {
 		// --- tasks ---
 		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
 			run: func(c *actCtx) (string, error) {
-				return c.f.CreateTaskIn(c.lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane, deref(c.a.Needs)...)
+				return c.f.CreateTaskIn(c.f.Lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane, deref(c.a.Needs)...)
 			},
 			did: func(c *actCtx) string {
 				if strings.EqualFold(strings.TrimSpace(c.a.Lane), factory.LaneBacklog) {
@@ -447,7 +444,7 @@ func init() {
 			}},
 		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit an unstarted task (words, needs) or a started one's title",
 			run: func(c *actCtx) (string, error) {
-				return c.f.EditTaskWith(c.lead(), c.a.ID, factory.TaskEdit{Title: c.a.Title, Text: c.a.Text, Add: c.a.Add, Needs: c.a.Needs})
+				return c.f.EditTaskWith(c.f.Lead(), c.a.ID, factory.TaskEdit{Title: c.a.Title, Text: c.a.Text, Add: c.a.Add, Needs: c.a.Needs})
 			},
 			did: func(c *actCtx) string { return "edited " + c.a.ID }},
 		{Name: "task.close", Tool: "team_task", Verb: "close", Route: "POST /api/f/{id}/items/{item}/state", Say: "close any task or item; a running task stops",
@@ -467,7 +464,7 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "reopened " + c.a.ID }},
 		{Name: "task.stop", Tool: "team_task", Verb: "stop", Say: "stop a running or queued task",
-			run: func(c *actCtx) (string, error) { return c.f.StopTask(c.lead(), c.a.ID, c.reason()) },
+			run: func(c *actCtx) (string, error) { return c.f.StopTask(c.f.Lead(), c.a.ID, c.reason()) },
 			did: func(c *actCtx) string { return "stopped " + c.a.ID }, Undo: "Reopen on the task goes on from where it stopped"},
 		{Name: "task.continue", Tool: "team_task", Verb: "continue", Route: "POST /api/f/{id}/items/{item}/continue", Say: "go on with a task that stopped",
 			run: func(c *actCtx) (string, error) {
@@ -478,7 +475,7 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "let " + c.a.ID + " go on" }},
 		{Name: "task.move", Tool: "team_task", Verb: "move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line",
-			run: func(c *actCtx) (string, error) { return c.f.MoveTask(c.lead(), c.a.ID, c.a.Where, c.a.Ref) },
+			run: func(c *actCtx) (string, error) { return c.f.MoveTask(c.f.Lead(), c.a.ID, c.a.Where, c.a.Ref) },
 			did: func(c *actCtx) string {
 				return "moved " + c.a.ID + " " + strings.TrimSpace(c.a.Where+" "+c.a.Ref) + " in line"
 			}},
@@ -509,7 +506,7 @@ func init() {
 			}, Undo: "Take it back on the task brings it here again"},
 		{Name: "task.take_back", Tool: "team_task", Verb: "take_back", Say: "take back a task another team has",
 			run: func(c *actCtx) (string, error) {
-				return c.f.MoveLane(c.lead(), strings.TrimSpace(c.a.ID), factory.LaneWaiting, factory.HandMove{Seen: factory.LaneHanded})
+				return c.f.MoveLane(c.f.Lead(), strings.TrimSpace(c.a.ID), factory.LaneWaiting, factory.HandMove{Seen: factory.LaneHanded})
 			},
 			did: func(c *actCtx) string { return "took back " + c.a.ID }},
 
@@ -760,7 +757,7 @@ func init() {
 				}
 				role := c.f.RoleOf(c.target())
 				add := c.f.AddNote
-				if role == c.lead() { // the Lead's own note
+				if role == c.f.Lead() { // the Lead's own note
 					add = func(m, text string) (factory.Note, error) { return c.f.AddNoteWith(m, text, "") }
 				}
 				n, err := add(role, c.a.Text)
@@ -777,7 +774,7 @@ func init() {
 				}
 				role := c.f.RoleOf(c.target())
 				remove := c.f.RemoveNote
-				if role == c.lead() { // the Lead's own note
+				if role == c.f.Lead() { // the Lead's own note
 					remove = c.f.RemoveOwnNote
 				}
 				if err := remove(role, c.a.ID); err != nil {
@@ -1034,15 +1031,6 @@ type ActionInfo struct {
 	Say  string `json:"say"`
 	Ask  string `json:"ask"`
 	Free bool   `json:"free"`
-}
-
-// leadActions is GET /api/f/{id}/actions.
-func (s *Server) leadActions(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	reply(w, 200, map[string]any{"ask": askList(f)})
 }
 
 func askList(f *factory.Factory) []ActionInfo {

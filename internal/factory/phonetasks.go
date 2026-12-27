@@ -12,17 +12,11 @@ import (
 )
 
 // NewOutsideTask opens a task with the owner's words from the phone, in line
-// like one from the page, and gives its number. A ref makes one task, however
-// often it is handed in.
-func (f *Factory) NewOutsideTask(text, ref string) (string, error) {
-	id, _, err := f.NewOutsidePictureTask(text, ref, nil)
-	return id, err
-}
-
-// NewOutsidePictureTask is NewOutsideTask with pictures (phonepictures.go),
-// kept and named in the task as the page keeps an attachment. blind says the
-// Lead's model takes no images.
-func (f *Factory) NewOutsidePictureTask(text, ref string, pictures [][]byte) (id string, blind bool, err error) {
+// like one from the page, and gives its number. Pictures (phonepictures.go)
+// are kept and named in the task as the page keeps an attachment; blind says
+// the Lead's model takes no images. A ref makes one task, however often it is
+// handed in.
+func (f *Factory) NewOutsideTask(text, ref string, pictures [][]byte) (id string, blind bool, err error) {
 	words := strings.TrimSpace(text)
 	if words == "" {
 		return "", false, errors.New("Write what the task is.")

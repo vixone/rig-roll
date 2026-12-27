@@ -1676,9 +1676,8 @@ async function saveOrder(names, moved, keepFocus) {
   } catch (e) { toast(e.message || String(e)); }
 }
 function members() { return (S.fac && S.fac.members) || []; }
-function curMember() { return members().find((x) => x.name === S.m) || members()[0] || null; }
+function cur() { return members().find((x) => x.name === S.m) || members()[0] || null; }
 function curOpenId() { return S.open[S.m] || ''; }
-function cur() { return curMember(); }
 function itemsOf(m) { return ((S.fac && S.fac.items) || []).filter((it) => it.member === m); }
 function nameOf(member) { const x = members().find((y) => y.name === member); return x ? x.displayName : (member === 'you' ? 'You' : member); }
 function shortModel(m) { return (m || 'Pi default').replace(/^[^/]+\//, ''); }

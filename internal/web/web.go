@@ -159,7 +159,6 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("DELETE /api/offered/{extra}", s.offeredRemove)
 	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
 	m.HandleFunc("GET /api/f/{id}/scale", s.scale)
-	m.HandleFunc("GET /api/f/{id}/actions", s.leadActions)
 	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.putScale)
 	m.HandleFunc("DELETE /api/f/{id}/roles/{role}", s.removeSeat)
 	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.sendNow)
@@ -579,13 +578,13 @@ func (s *Server) itemLane(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Lane, Seen, Stage, Need string
-		Sure                    bool
+		Lane, Seen, Need string
+		Sure             bool
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	out, err := f.MoveLaneByOwner(r.PathValue("item"), in.Lane, factory.HandMove{Seen: in.Seen, Stage: in.Stage, Need: in.Need, Sure: in.Sure})
+	out, err := f.MoveLaneByOwner(r.PathValue("item"), in.Lane, factory.HandMove{Seen: in.Seen, Need: in.Need, Sure: in.Sure})
 	var stops *factory.ErrMoveStops
 	if errors.As(err, &stops) {
 		reply(w, http.StatusConflict, map[string]any{"error": err.Error(), "stops": true, "question": stops.Ask})
@@ -799,11 +798,7 @@ func (s *Server) compact(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		return
 	}
-	var in struct{ Instructions string }
-	if !read(w, r, &in) {
-		return
-	}
-	if err := f.Compact(r.PathValue("m"), in.Instructions); err != nil {
+	if err := f.Compact(r.PathValue("m"), ""); err != nil {
 		fail(w, http.StatusConflict, err)
 		return
 	}
@@ -951,7 +946,7 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 	defer done()
 	far, farDone := s.watchServers()
 	defer farDone()
-	fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
+	fmt.Fprintf(w, "data: {\"app\":%q}\n\n", s.appMark())
 	fl.Flush()
 	for {
 		select {
@@ -962,9 +957,9 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 			case <-wake:
 			default:
 			}
-			fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
+			fmt.Fprintf(w, "data: {\"app\":%q}\n\n", s.appMark())
 		case <-far:
-			fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
+			fmt.Fprintf(w, "data: {\"app\":%q}\n\n", s.appMark())
 		case <-time.After(20 * time.Second):
 			fmt.Fprint(w, ": still here\n\n")
 		case <-r.Context().Done():
@@ -1144,7 +1139,6 @@ func (s *Server) app() AppStatus {
 	if p := s.pendingRebuild(); p != nil {
 		a.Pending, a.PendingBy, a.WaitingOn = true, p.by, s.Hub.Busy()
 		a.WaitingStages = s.Hub.DrainStages()
-		a.Waits = waitsFor(a.WaitingStages)
 	}
 	if a.State == "waiting" {
 		s.waitingStatus(&a)

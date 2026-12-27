@@ -215,7 +215,7 @@ func mockPath(name string) (string, error) {
 	if !mockFiles[strings.ToLower(filepath.Ext(name))] {
 		return "", errors.New("design writes only page files: .html, .css, .js, .svg, .json or .md.")
 	}
-	return filepath.FromSlash(name), nil
+	return name, nil
 }
 
 // designVerbs are the launcher's verbs design runs; the rest (install,
@@ -382,7 +382,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		if len(text) > 2<<20 {
 			return "", errors.New("The file is too big for a mock (more than 2 MB).")
 		}
-		if err := insideMocks(dir, filepath.ToSlash(p)); err != nil {
+		if err := insideMocks(dir, p); err != nil {
 			return "", err
 		}
 		full := filepath.Join(dir, p)
@@ -392,7 +392,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
 			return "", err
 		}
-		return "Wrote " + filepath.ToSlash(p) + " in the mocks folder (" + dir + ").", nil
+		return "Wrote " + p + " in the mocks folder (" + dir + ").", nil
 	case "start", "open":
 		if file == "" {
 			file = "index.html"
@@ -402,7 +402,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 			return "", err
 		}
 		if !isFile(filepath.Join(dir, p)) {
-			return "", fmt.Errorf("There is no %s in the mocks folder yet; write it first with action write.", filepath.ToSlash(p))
+			return "", fmt.Errorf("There is no %s in the mocks folder yet; write it first with action write.", p)
 		}
 		site, err := f.mockSite(m.Copy, dir)
 		if err != nil {
@@ -411,7 +411,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		f.design.mu.Lock()
 		f.design.picked = false
 		f.design.mu.Unlock()
-		page := site + "/" + filepath.ToSlash(p)
+		page := site + "/" + p
 		said := ""
 		if action == "start" {
 			if err := f.startHelper(m.Copy, launcher, dir); err != nil {
@@ -421,8 +421,8 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 				said = pickOnIndexOnly + "\n\n"
 			}
 			a := []string{"live", "--allow-missing-context", "--dev-url", "--auto-config"}
-			if filepath.ToSlash(p) != "index.html" {
-				a = append(a, "--target", filepath.ToSlash(p))
+			if p != "index.html" {
+				a = append(a, "--target", p)
 			}
 			out, err := f.runLauncher(m.Copy, launcher, dir, a)
 			if err != nil {
@@ -430,7 +430,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 			}
 			said = out + "\n\n" + said
 		}
-		f.mockShown(filepath.ToSlash(p))
+		f.mockShown(p)
 		opened := "It opened in a new tab of the owner's browser."
 		if f.opt.Container {
 			opened = "rig-roll runs in Docker and did not open a tab: the owner opens the page by your link."

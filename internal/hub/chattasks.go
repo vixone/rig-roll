@@ -4,13 +4,13 @@ import "rigroll/internal/chat"
 
 // The hub's side of the phone's tasks (internal/chat/tasks.go).
 
-// AddTask puts a task from the phone in a team's line.
-func (h *Hub) AddTask(team, text, ref string) (string, error) {
+// AddTask puts a task from the phone, with any pictures, in a team's line.
+func (h *Hub) AddTask(team, text, ref string, pictures [][]byte) (string, bool, error) {
 	f := h.Factory(team)
 	if f == nil {
-		return "", errNoTeam
+		return "", false, errNoTeam
 	}
-	return f.NewOutsideTask(text, ref)
+	return f.NewOutsideTask(text, ref, pictures)
 }
 
 // Standing is how a team stands.

@@ -130,8 +130,8 @@ func TestImportLeavesOutWhatItCannotUse(t *testing.T) {
 	if _, ok := f.Workers["foreman"].Front["hooks"]; ok {
 		t.Fatal("worker hooks were kept")
 	}
-	if f.Foreman != "foreman" || f.Blueprint.Worker != "foreman" {
-		t.Fatalf("foreman %q, blueprint worker %q", f.Foreman, f.Blueprint.Worker)
+	if f.Foreman != "foreman" {
+		t.Fatalf("foreman %q", f.Foreman)
 	}
 	root := f.Blueprint.Root
 	if got := stageNames(root); !slices.Equal(got, []string{"draft", "check"}) {
@@ -228,8 +228,8 @@ func TestImportAddsForeman(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Foreman != "lead" || f.Blueprint.Worker != "lead" || f.Workers["builder"].Role != "implement" {
-		t.Fatalf("foreman %q, blueprint %q, roles %v", f.Foreman, f.Blueprint.Worker, roles(f))
+	if f.Foreman != "lead" || f.Workers["builder"].Role != "implement" {
+		t.Fatalf("foreman %q, roles %v", f.Foreman, roles(f))
 	}
 	if strings.TrimSpace(f.Workers["lead"].Prompt) == "" {
 		t.Fatal("the added foreman has no prompt")

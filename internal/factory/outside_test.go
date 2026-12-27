@@ -16,7 +16,7 @@ func TestSayOutsideReachesTheLeadOnceAndKeepsItsAnswer(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "how is it going", Reply: "All is well."})
 	dir := project(t, linear, "lead:foreman", "analyst:spec", "builder:implement")
 	f := open(t, dir)
-	if waits, err := f.SayOutside("how is it going", "7:1:1"); err != nil || waits {
+	if waits, _, err := f.SayOutside("how is it going", "", "7:1:1", nil); err != nil || waits {
 		t.Fatalf("say: waits %v, %v", waits, err)
 	}
 	got := replies(t, f, 1)
@@ -39,7 +39,7 @@ func TestSayOutsideReachesTheLeadOnceAndKeepsItsAnswer(t *testing.T) {
 	// Handed in again, after a restart too: taken once.
 	f.Close()
 	f = open(t, dir)
-	if _, err := f.SayOutside("how is it going", "7:1:1"); err != nil {
+	if _, _, err := f.SayOutside("how is it going", "", "7:1:1", nil); err != nil {
 		t.Fatal(err)
 	}
 	if n := sentWith(t, log, "how is it going"); n != 1 {
@@ -61,7 +61,7 @@ func TestSayOutsideAcrossARestartInTheLeadsTurn(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "slow one", Reply: "Done now.", Until: gate.File}, pitest.Rule{Match: "second", Reply: "Second answered."})
 	dir := project(t, linear, "lead:foreman", "analyst:spec", "builder:implement")
 	f := open(t, dir)
-	if _, err := f.SayOutside("slow one", "7:1:1"); err != nil {
+	if _, _, err := f.SayOutside("slow one", "", "7:1:1", nil); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the turn to run", func() bool {
@@ -69,11 +69,11 @@ func TestSayOutsideAcrossARestartInTheLeadsTurn(t *testing.T) {
 		defer f.mu.Unlock()
 		return len(f.st.LeadQueue) == 1 && f.st.LeadQueue[0].Running
 	})
-	if waits, err := f.SayOutside("second", "7:1:2"); err != nil || !waits {
+	if waits, _, err := f.SayOutside("second", "", "7:1:2", nil); err != nil || !waits {
 		t.Fatalf("a busy Lead: waits %v, %v", waits, err)
 	}
 	f.Close()
-	if _, err := f.SayOutside("too late", "7:1:3"); err == nil {
+	if _, _, err := f.SayOutside("too late", "", "7:1:3", nil); err == nil {
 		t.Fatal("a stopping team took a message and would drop it")
 	}
 	gate.Open()
@@ -87,7 +87,7 @@ func TestSayOutsideAcrossARestartInTheLeadsTurn(t *testing.T) {
 func TestSayOutsideTellsWhenTheLeadGaveNoAnswer(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "break", Fail: "the model is down"})
 	f := open(t, project(t, linear, "lead:foreman", "analyst:spec", "builder:implement"))
-	if _, err := f.SayOutside("break", "7:1:1"); err != nil {
+	if _, _, err := f.SayOutside("break", "", "7:1:1", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := replies(t, f, 1); !got[0].Failed || got[0].Text != "" {
