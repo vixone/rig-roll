@@ -58,7 +58,7 @@ func TestTheModelComesBackInTheOwnersTime(t *testing.T) {
 	f, _ := fallbackTeam(t)
 	now := setClock(t, time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC))
 	f.SeenZone("Pacific/Kiritimati") // 14 hours ahead of UTC
-	f.LimitSeen("analyst", atUse(t, 0.95, now.Add(2*time.Hour)))
+	f.LimitSeen(atUse(t, 0.95, now.Add(2*time.Hour)))
 	if _, _, err := f.Member("analyst").ask("A job"); err != nil {
 		t.Fatal(err)
 	}

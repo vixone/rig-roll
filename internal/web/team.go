@@ -142,7 +142,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			out = "Removed " + in.ID + "."
 		}
 	case "limit_seen":
-		out, err = f.LimitSeen(copyName, factory.LimitHeaders{Provider: in.Provider, Model: in.Model, Headers: in.Headers})
+		out = f.LimitSeen(factory.LimitHeaders{Provider: in.Provider, Model: in.Model, Headers: in.Headers})
 	case "testhub":
 		out, err = f.TestHub(copyName, in.Action)
 	case "browser":

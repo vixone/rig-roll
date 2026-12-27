@@ -248,10 +248,10 @@ func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map
 
 // LimitSeen takes the rate-limit headers of one model response a member's
 // Pi received.
-func (f *Factory) LimitSeen(copyName string, in LimitHeaders) (string, error) {
+func (f *Factory) LimitSeen(in LimitHeaders) string {
 	f.planSeen(in)
 	if in.Provider != "anthropic" {
-		return "Not an Anthropic model: nothing to keep.", nil
+		return "Not an Anthropic model: nothing to keep."
 	}
 	own, others := readLimit(in.Headers, limitClock())
 	model := in.Provider + "/" + in.Model
@@ -277,7 +277,7 @@ func (f *Factory) LimitSeen(copyName string, in LimitHeaders) (string, error) {
 	if changed {
 		f.changed()
 	}
-	return "Kept.", nil
+	return "Kept."
 }
 
 // isLimitError says whether a failed model call was Anthropic's usage limit.
@@ -289,21 +289,20 @@ func isLimitError(msg string) bool {
 // limitHit records that m's model failed on its limit. A reading of the
 // last two minutes that is below the rule's percent means the limit hit
 // was the account's, which another model shares: nothing is changed then.
-// It reports whether the member now has a fallback to go to.
-func (f *Factory) limitHit(m *Member) bool {
+func (f *Factory) limitHit(m *Member) {
 	at := limitClock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	base, rule := f.ruleOfLocked(m)
 	if rule == nil {
-		return false
+		return
 	}
 	key := base.String()
 	rd := f.st.Limits[key]
 	if rd != nil {
 		seen, _ := time.Parse(time.RFC3339, rd.Seen)
 		if at.Sub(seen) < 2*time.Minute && !rd.ErrorOnly {
-			return rd.Percent >= float64(rule.Percent)
+			return
 		}
 	}
 	if f.st.Limits == nil {
@@ -315,7 +314,6 @@ func (f *Factory) limitHit(m *Member) bool {
 	}
 	f.st.Limits[key] = nr
 	f.saveState()
-	return true
 }
 
 // ruleOfLocked is m's own model and the rule for it that is on, if any.

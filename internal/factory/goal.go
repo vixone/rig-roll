@@ -616,7 +616,7 @@ func (f *Factory) goalHolds(it *Item) bool {
 		if it.Run != nil && it.PartOf == "" {
 			why = f.heldStep(it)
 		}
-		return why != "" && f.holdWords(it, why)
+		return f.holdWords(it, why)
 	}
 	why := ""
 	if g.Lane == LaneStopped {
@@ -636,12 +636,15 @@ func (f *Factory) goalHolds(it *Item) bool {
 			why = goalWait(g)
 		}
 	}
-	return why != "" && f.holdWords(it, why)
+	return f.holdWords(it, why)
 }
 
 // holdWords puts why a task is held on it, unless a card's question stands
-// there. It returns true.
+// there. It says whether there is a why.
 func (f *Factory) holdWords(it *Item, why string) bool {
+	if why == "" {
+		return false
+	}
 	if it.pending() == nil && it.Summary != why {
 		it.Summary = why
 		f.saveItem(it)
