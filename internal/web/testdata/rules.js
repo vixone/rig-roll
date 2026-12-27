@@ -186,6 +186,10 @@ async (page, { url, team, long, width, part }) => {
     for (const [cell, label] of [['mm', 'Model'], ['mt', 'Thinking'], ['ms', 'Copies'], ['mfb', 'Fresh start']]) {
       await window_(label + ' of a member', run((cell) => { openSettings('members'); S.cell = cell + '-builder'; S.cellShow = true; render(); }, cell), '.mwin');
     }
+    // Members' Scaling and Spend: a window of each.
+    for (const [cell, label] of [['set-atonce', 'Tasks started at once'], ['set-pauseat', 'Pause at account limit']]) {
+      await window_(label, run((cell) => { openSettings('members'); S.cell = cell; S.cellShow = true; render(); }, cell), '.mwin');
+    }
     await window_('The More menu', async () => {
       await run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build)();
       await page.locator('#board-panel #more-btn').click();

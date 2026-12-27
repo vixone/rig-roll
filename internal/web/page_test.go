@@ -647,7 +647,7 @@ console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)
 		"Off: fixed at 0 copies by you. No work goes to this seat.",
 		"Held by the team cap: 6 of 6 copies run.",
 		"None runs now. One starts when work comes.",
-		"Scaling is switched off for the team, so it stays at one copy. The Scaling switch is at the top of Settings, Scaling.",
+		"Scaling is switched off for the team, so it stays at one copy. The Scaling switch is in Settings, Members, under Scaling.",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -688,7 +688,7 @@ console.log(out.join('\n'));
 		`{"hi":"Highest must be at least 1."}`,
 		`{"hi":"Highest must be at least Lowest."}`,
 		`{"hi":"Type a whole number."}`,
-		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Scaling."}`,
+		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Members, under Scaling."}`,
 		`{"n":"A fixed number is 0 or more."}`,
 		`{"n":"Type a whole number."}`,
 		`{"note":"The team cap allows at most 5 here, so Highest 9 is never reached."}`,

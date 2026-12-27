@@ -512,6 +512,12 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .mfresh>span{min-width:0;max-width:100%}.mfresh input{min-width:0}.mfresh input+span{flex-basis:auto !important}
 .mopt{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--soft);text-align:left}
 .mopt[aria-selected=true]{background:var(--lit);color:var(--ink)}
+/* Scaling and Spend, under Members: a setting's name and its value a line,
+   which wraps where a member's value is cut short. */
+.mrow.mset{grid-template-columns:min(190px,45%) minmax(0,1fr);align-items:baseline}
+.mname{min-width:0;padding:6px 0;line-height:20px;font-weight:500}
+.mset .mval{height:auto;min-height:32px;white-space:normal}
+.mset .mhint{margin:0}
 /* Too narrow for one line: each member's values in two named columns, and a
    window as wide as the row. The second range is where the side list still
    takes its room. */
@@ -1630,7 +1636,7 @@ async function loadFactory() {
     }
     const o = S.open[S.m];
     if (o && !S.items[o]) loadItem(o);
-    if (S.settings === 'scale' || S.settings === 'members') loadScale();
+    if (S.settings === 'members') loadScale();
     if (S.settings === 'schedules') loadSchedules();
     // The member's row takes its task's lane and time from the board.
     if (S.mode === 'board' || f.members.some((x) => (x.copies || []).some((c) => c.task))) loadBoard();
@@ -2080,7 +2086,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.sideOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
+function openSettings(name) { const page = name === 'scale' || name === 'spend' ? 'members' : name; if (S.settings && page !== S.settings && promptKeep()) return; if (!S.settings) S.setBack = S.mode === 'tasks' ? S.m : ''; S.settings = page || 'agent'; S.moreOpen = false; S.sideOpen = false; S.settingsTop = true; S.cell = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'members') loadScale(); S.part = page === name ? '' : 'part-' + name; S.partAt = null; S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
 // file button and a drop, which have no cursor, put it at the end. Marker
@@ -2292,8 +2298,8 @@ function fullButton(own) {
 // the header breaks onto a second line.
 const SIGN = 'flex: 0 1 auto; min-width: 0; max-width: 320px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; text-align: left; ';
 // scaleShown says whether the top bar shows the scaling sign: only while
-// scaling holds work back, or tasks wait because it is off. Settings, Scaling
-// shows it always.
+// scaling holds work back, or tasks wait because it is off. Settings,
+// Members shows it always.
 function scaleShown(sc) { return !!sc && (sc.state === 'held' || (sc.state === 'off' && !!sc.waiting)); }
 // ownerSign is the team's sign while a card waits on the owner: "Waiting on
 // you · 1 decision", and a click opens the first waiting item. It stands in
@@ -3557,8 +3563,8 @@ function canRenameTask(it) {
   return !!(it && it.kind === 'conversation' && it.state !== 'done' && !(it.run && (it.run.step === 'done' || it.run.paused === 'closed')));
 }
 // lineTag is a task's short tag: its place in line when it has not
-// started, else what it waits for, in the words task_list and Settings, Scaling
-// use. A running task has none; its line says what it does.
+// started, else what it waits for, in the words task_list and the Scaling
+// list use. A running task has none; its line says what it does.
 function lineTag(it) {
   if (it.goal && it.place === 'Blocked') return ''; // it waits for its own pieces
   if (it.queue > 0) return it.queue === 1 ? 'Next in line' : 'In line ' + it.queue;
@@ -5138,7 +5144,7 @@ function scaleStatus(mem, off, waiting, paused) {
     else if (p.by === 'lead') parts.push('Fixed by the Lead' + why + '.');
     if (cs.length > p.n) parts.push(cs.length + ' run, fixed at ' + p.n + drains);
   } else if (off) {
-    parts.push('Scaling is switched off for the team, so it stays at ' + (lo === 0 ? 'one copy' : 'Lowest (' + lo + ')') + '. The Scaling switch is at the top of Settings, Scaling.');
+    parts.push('Scaling is switched off for the team, so it stays at ' + (lo === 0 ? 'one copy' : 'Lowest (' + lo + ')') + '. The Scaling switch is in Settings, Members, under Scaling.');
     if (waiting) parts.push(waits(waiting) + ' for a free ' + mem.displayName + '.');
   } else if (cs.length > hi) {
     parts.push(cs.length + ' run, Highest is ' + hi + drains);
@@ -5181,7 +5187,7 @@ function scaleChecks(d, cap) {
   if (d.mode === 'fixed') {
     if (!whole(d.n)) out.n = 'Type a whole number.';
     else if (n < 0) out.n = 'A fixed number is 0 or more.';
-    else if (cap > 0 && n + 1 > cap) out.n = 'The team cap is ' + cap + ' copies, the Lead included, so at most ' + (cap - 1) + ' here. Raise the team cap in Settings, Scaling.';
+    else if (cap > 0 && n + 1 > cap) out.n = 'The team cap is ' + cap + ' copies, the Lead included, so at most ' + (cap - 1) + ' here. Raise the team cap in Settings, Members, under Scaling.';
   } else if (!out.hi && cap > 0 && hi > cap - 1) out.note = 'The team cap allows at most ' + (cap - 1) + ' here, so Highest ' + hi + ' is never reached.';
   return out;
 }
@@ -5419,7 +5425,7 @@ function fullAgain(at) {
 }
 // weekRow is what is left of the week's plan limit, with a mark where the
 // team pauses, and today's spend; a server's limits are not known here.
-// Pointing at it shows all the limits, a click opens Settings, Spend.
+// Pointing at it shows all the limits, a click opens Settings, Members, under Spend.
 function weekRow(f) {
   const w = f.far ? null : weekOf(S.hub && S.hub.plan), week = w && w.week, other = w && w.other;
   const leftOf = (x) => Math.max(0, 100 - Math.floor(x.l.percent));
@@ -5431,7 +5437,7 @@ function weekRow(f) {
   const short = other ? (w.several ? other.p.name + ' ' : '') + other.l.label + ' limit: ' + leftOf(other) + '% left' : '';
   const spent = money(f.spend) + (f.spendLimit > 0 ? ' of ' + money(f.spendLimit) : '') + ' today';
   return planBox(h('button', { class: 'week', id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel', onclick: () => openSettings('spend'),
-    'aria-label': [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ') + '. Open Settings, Spend' },
+    'aria-label': [w ? name + ': ' + left : '', mark, short, spent].filter(Boolean).join('. ') + '. Open Settings, Members, under Spend' },
     w ? h('span', null, name) : null,
     week ? h('span', { class: 'wk-bar', 'aria-hidden': 'true', title: mark }, h('i', { style: 'width: ' + leftOf(week) + '%' + (high ? '; background: var(--you)' : '') }),
       pauseAt > 0 ? h('u', { style: 'left: ' + (100 - pauseAt) + '%' }) : null) : null,
@@ -5862,7 +5868,7 @@ function proposalCard(p) {
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
     p.custom && (p.stages || []).length ? h('span', { class: 'mono quiet' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '') + (s.back ? ' (can send back to ' + s.back + ')' : '')).join(' → ')) : null,
     // A server older than this page says nothing about Scaling.
-    typeof p.scaling !== 'boolean' ? null : note('var(--soft)', p.scaling ? 'Scaling: on. rig-roll adds copies while work waits and stops the ones that are idle.' : 'Scaling: off. Switch it on in Settings, Scaling, when you want more copies.'),
+    typeof p.scaling !== 'boolean' ? null : note('var(--soft)', p.scaling ? 'Scaling: on. rig-roll adds copies while work waits and stops the ones that are idle.' : 'Scaling: off. Switch it on in Settings, Members, under Scaling, when you want more copies.'),
     p.cap ? note('var(--soft)', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
     noGit ? note('var(--you)', 'More copies won\'t help until this folder is a git repository.') : null,
     p.schedule ? h('div', { id: 'np-schedule', style: 'display: flex; flex-direction: column; gap: 4px' },
@@ -5954,7 +5960,7 @@ const TOOLS = [
 // in each the pages as [page, label].
 const SET_NAV = [
   ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills']]],
-  ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['spend', 'Spend'], ['work', 'How work runs'], ['schedules', 'Schedules']]],
+  ['Team', [['members', 'Members'], ['work', 'How work runs'], ['schedules', 'Schedules']]],
   ['Factory', [['definition', 'Definition'], ['tidy', 'Tidy']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
@@ -5964,12 +5970,10 @@ function viewSettings() {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    spend: ['Spend', 'What ' + (f.name || 'the team') + ' spent today, and the limits that slow it down and pause it.'],
     work: ['How work runs', f.report ? 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.' : 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
     schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
     definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
-    members: ['Members', 'The model, the thinking level, the copies and the fresh start of each member of ' + (f.name || '') + '. A change applies at once.'],
-    scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
+    members: ['Members', 'Who works in ' + (f.name || 'the team') + ', how it grows and what it may spend. A change applies at once.'],
     tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
   }[page];
@@ -6009,13 +6013,14 @@ function pageBody(page, mem, f) {
     case 'agent': return { body: setAgent(mem) };
     case 'prompt': return { body: setPrompt(mem), footer: promptSave(mem) };
     case 'tools': return { body: setTools(mem) };
-    case 'members': return { body: setMembers() };
-    case 'spend': return { body: setSpend(f) };
+    case 'members': {
+      const part = (id, title, body) => h('div', { id, style: 'scroll-margin-top: 20px' }, setPart(title, '', body));
+      return { body: h('div', { style: 'display: flex; flex-direction: column; gap: 28px' }, setMembers(), part('part-scale', 'Scaling', setScale()), part('part-spend', 'Spend', setSpend(f))) };
+    }
     case 'work': return { body: setWork(f) };
     case 'schedules': return { body: setSchedules() };
     case 'definition': return { body: setDefinition(f) };
     case 'tidy': return { body: setTidy() };
-    case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
   }
 }
@@ -6109,6 +6114,7 @@ function cfgStep(o) {
   const same = (a, b) => { a = String(a).trim(); b = String(b).trim(); return a === b || (a !== '' && b !== '' && Number(a) === Number(b)); };
   if (S[o.key] != null && same(S[o.key], saved)) S[o.key] = null; // the server has it now
   const back = () => { S[o.key] = null; const el = document.getElementById(o.id); if (el) el.value = saved; render(); };
+  S['back:' + o.id] = back; // for Escape in a setting's window
   const send = (v) => {
     S[o.key] = v; render();
     soon('step-' + o.key, async () => {
@@ -6647,6 +6653,8 @@ function memberEscape() {
     el.value = String((members().find((m) => m.name === name) || {}).handoverTokens || 0);
     S['mf:' + S.fid + ':' + name] = null;
   }
+  // So does a number typed in a setting's window.
+  if (S.cell.startsWith('set-') && el && S['back:' + el.id]) S['back:' + el.id]();
   memberClose(true);
   return true;
 }
@@ -6697,39 +6705,51 @@ function scaleTime(at) {
   if (isNaN(d)) return at || '';
   return whenWords(d, ' ');
 }
-// setScale is Settings → Scaling: what holds for the whole team. The
-// Scaling switch beside the sign, the team cap and the idle stop, what
-// holds work back now, and a short How this works. A seat's own copies
-// are on Members. The log of every start and stop is not on the page: the
-// Lead reads it with team_read.
+// setLine is one setting on a line of its own, as a member's line is: the
+// value as plain text, changed in a small window under it that also holds
+// the longer help. o: id, name, face, color, field (the id of what the
+// window changes), ctl() (that field or switch), help, why (what must be
+// known without a click, on the line).
+function setLine(o) {
+  const open = S.cell === o.id;
+  return h('div', { class: 'mrow mset' },
+    h('span', { class: 'mname' }, o.name),
+    h('div', { class: 'mcell' },
+      h('button', { class: 'mval', type: 'button', id: o.id, 'aria-haspopup': 'true', 'aria-expanded': String(open), 'aria-label': o.name + ': ' + o.face + '. Change it',
+        onclick: () => { if (open) S.cell = ''; else { S.cell = o.id; S.cellShow = true; S.focusNext = o.field; } render(); }, style: o.color ? 'color: ' + o.color : null },
+        h('span', null, o.face), icon(I.down, 11, { sw: '2.4' })),
+      open ? h('div', { class: 'mwin', style: 'width: 400px', role: 'dialog', 'aria-label': o.name, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') memberClose(true); } },
+        h('div', { class: 'mfresh', style: 'display: flex; align-items: center; flex-wrap: wrap; gap: 8px' }, h('label', { for: o.field, style: 'color: var(--soft)' }, o.name), o.ctl()),
+        h('p', null, o.help)) : null),
+    o.why ? h('p', { class: 'mhint' }, o.why) : null);
+}
+// setScale is the Scaling part of Settings → Members: what holds for the
+// whole team. The seats' own controls are in the members' table, so no
+// control is in two places.
 function setScale() {
-  const v = S.scale, f = S.fac || {};
-  if (!v) return h('span', { style: 'color: var(--mute)' }, 'Reading the scaling state…');
+  const v = S.scale || { holds: [] }, f = S.fac || {};
   const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: var(--soft); ' + (extra || '') }, txt);
-  const sg = f.scaling;
-  const list = (...kids) => h('div', { class: 'sgrp' }, kids);
+  const sg = f.scaling, words = sg ? sg.text.replace(/^Scaling: /, '') : '';
+  const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      list(
-        sg ? setRow({ id: 'scale-state', sw: true, label: 'Scaling', help: sg.hint || 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest.',
-          ctl: [h('span', { style: 'font-size: 13px; text-align: right; color: ' + (sg.state === 'on' ? 'var(--ok)' : sg.state === 'held' || sg.waiting ? 'var(--you)' : 'var(--mute)') }, sg.text),
-            setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })] }) : null,
-        setRow({ label: 'Team cap', forId: 'cfg-cap', help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.',
-          ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
-        setRow({ label: 'Stop idle copies after', forId: 'cfg-idle', help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.',
-          ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: f.idleMinutes, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
-        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
-          ctl: cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }) })),
-      h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', setLink('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', setLink('Spend', 'spend'), '.')),
+    h('div', { class: 'sgrp' },
+      sg ? setLine({ id: 'set-scaling', name: 'Scaling', face: words.charAt(0).toUpperCase() + words.slice(1), color: sg.state === 'held' || sg.waiting ? 'var(--you)' : '',
+        field: 'scale-switch', ctl: () => setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) }),
+        help: sg.hint || 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest.' }) : null,
+      setLine({ id: 'set-cap', name: 'Team cap', face: count(f.teamCap, 'copy', 'copies'), field: 'cfg-cap',
+        ctl: () => cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }),
+        help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.' }),
+      setLine({ id: 'set-idle', name: 'Stop idle copies after', face: count(f.idleMinutes, 'minute', 'minutes'), field: 'cfg-idle',
+        ctl: () => cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: f.idleMinutes, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }),
+        help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.' }),
+      setLine({ id: 'set-atonce', name: 'Tasks started at once', face: f.tasksAtOnce ? count(f.tasksAtOnce, 'task', 'tasks') : 'Auto', field: 'cfg-atonce',
+        ctl: () => cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }),
+        help: 'Empty means rig-roll decides, from the highest number of copies of the members that build, or with Scaling off their lowest, which this limit cannot then go past. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.',
+        why: f.git ? '' : f.report ? 'A research team runs one task at a time.' : 'This folder has no git, so it is always one.' })),
     (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: var(--you)' }, x)),
-    (v.tasks || []).length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      setHead('Tasks now', 'A task that has started goes on before any task that has not.'),
-      list(v.tasks.map((x) => h('div', { class: 'scale-task', style: 'display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 16px' },
-        h('span', { class: 'mono quiet', style: 'flex: 0 0 56px' }, x.id),
-        cell(x.short, 'flex: 0 0 170px; color: var(--ink)'), cell(x.text, 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere'))))) : null,
     v.holds.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Held now'),
-      list(v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? 'var(--bad)' : 'var(--you)')))))) : null,
+      h('div', { class: 'sgrp' }, v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? 'var(--bad)' : 'var(--you)')))))) : null,
     h('details', { id: 'scale-help', style: 'padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; color: var(--soft)' },
       h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How this works'),
       h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, scaleHelp(f).map((x) => h('li', null, x)))));
@@ -6843,14 +6863,14 @@ function schedForm() {
       ctl: setPicker({ id: 'sch-kind', value: k, label: 'When', width: '220px', right: true, options: SCHED_KINDS, onPick: (v) => { f.kind = v; f.error = ''; } }) }),
     k === 'daily' || k === 'weekdays' ? setRow({ label: 'Time', forId: 'sch-at', help: 'Hours and minutes, such as 08:00.', ctl: text('sch-at', 'at', '96px') }) : null,
     k === 'every' ? setRow({ label: 'Hours between two tasks', forId: 'sch-every', help: 'Counted from when you save.', ctl: num('sch-every', 'every', 'Hours between two tasks', 'hours') }) : null,
-    k === 'always' ? setRow({ label: 'Pause after a task ends', forId: 'sch-pause', help: ['The next task starts this long after the last one ended. It needs a daily spend limit, set in ', setLink('Spend', 'spend'), '.'], ctl: num('sch-pause', 'pause', 'Pause after a task ends', 'minutes') }) : null,
+    k === 'always' ? setRow({ label: 'Pause after a task ends', forId: 'sch-pause', help: ['The next task starts this long after the last one ended. It needs a daily spend limit, set in ', setLink('Members, under Spend', 'spend'), '.'], ctl: num('sch-pause', 'pause', 'Pause after a task ends', 'minutes') }) : null,
     k === 'cron' ? setRow({ label: 'Cron line', forId: 'sch-cron', help: 'Minute, hour, day, month, weekday. 30 7 * * 1,4 is Mondays and Thursdays at 07:30.', ctl: text('sch-cron', 'cron', '220px') }) : null,
     f.error ? h('div', { role: 'alert', style: 'padding: 12px 16px; font-size: 13px; color: var(--bad); overflow-wrap: anywhere' }, f.error) : null,
     h('div', { class: 'foot pad' },
       h('button', { class: 'gbtn', id: 'sch-cancel', onclick: close }, 'Cancel'),
       h('button', { class: 'gbtn ink', id: 'sch-save', onclick: save, style: 'flex: none' }, f.id ? 'Save' : 'Add schedule')));
 }
-// setSpend is Settings → Spend: what the team spent today against today's
+// setSpend is the Spend part of Settings → Members: what the team spent today against today's
 // limit, then the limit and the slow-down point. The week's row in the bar
 // below opens it.
 function setSpend(f) {
@@ -6858,26 +6878,26 @@ function setSpend(f) {
   const pauseAt = f.pauseAtPercent === undefined ? 90 : f.pauseAtPercent;
   const share = limit ? Math.min(100, spent / limit * 100) : 0, at = limit > 0 && spent >= limit, past = limit > 0 && !at && share >= slow;
   const now = !limit ? 'No limit is set.' : at ? 'The limit is reached: the factory pauses and asks you.' : past ? 'Past the slow-down point: no extra copies start.' : 'No extra copies start past ' + money(limit * slow / 100) + '.';
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
-    h('div', { class: 'sgrp' },
-      h('div', { style: 'display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px' },
-        h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap' },
-          h('span', null, h('span', { class: 'mono', style: 'font-size: 18px; font-weight: 600' }, money(spent)), h('span', { style: SET_HELP }, limit ? ' of ' + money(limit) + ' today' : ' today')),
-          h('span', { style: 'font-size: 13px; color: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--mute)') }, now)),
-        limit ? h('div', { role: 'meter', 'aria-label': 'Spent today', 'aria-valuemin': '0', 'aria-valuemax': String(limit), 'aria-valuenow': String(spent), 'aria-valuetext': money(spent) + ' of ' + money(limit),
-          style: 'position: relative; height: 8px; border-radius: 4px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line)' },
-          h('span', { style: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + share + '%; border-radius: 4px; background: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--ok)') }),
-          h('span', { title: 'Slow-down point, ' + slow + '%', style: 'position: absolute; top: -3px; bottom: -3px; left: calc(' + slow + '% - 1px); width: 2px; border-radius: 1px; background: var(--soft)' })) : null,
-        limit > base && base > 0 ? h('span', { style: SET_HELP }, 'Today\'s limit is the spend limit of ' + money(base) + ' and ' + money(limit - base) + ' more that you allowed on a card.') : null)),
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      h('div', { class: 'sgrp' },
-        setRow({ label: 'Spend limit', forId: 'cfg-limit', help: 'For one day. 0 means no limit. At the limit the factory pauses and asks you.',
-          ctl: cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) }) }),
-        setRow({ label: 'Slow down at', forId: 'cfg-slow', help: 'A share of the spend limit. Past it no extra copies start; the ones running go on.',
-          ctl: cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }) }),
-        setRow({ label: 'Pause at account limit', forId: 'cfg-pauseat', help: 'When the 5-hour or weekly limit of your Claude or ChatGPT plan reaches this, the team pauses until it resets. 0 switches it off.',
-          ctl: cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', unitWidth: '72px', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) }) })),
-      h('span', { style: SET_HELP }, 'The team cap and the idle stop, which also hold copies back, are in ', setLink('Scaling', 'scale'), '.')));
+  return h('div', { class: 'sgrp' },
+    h('div', { style: 'display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px' },
+      h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap' },
+        h('span', null, h('span', { class: 'mono', style: 'font-size: 18px; font-weight: 600' }, money(spent)), h('span', { style: SET_HELP }, limit ? ' of ' + money(limit) + ' today' : ' today')),
+        h('span', { style: 'font-size: 13px; color: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--mute)') }, now)),
+      limit ? h('div', { role: 'meter', 'aria-label': 'Spent today', 'aria-valuemin': '0', 'aria-valuemax': String(limit), 'aria-valuenow': String(spent), 'aria-valuetext': money(spent) + ' of ' + money(limit),
+        style: 'position: relative; height: 8px; border-radius: 4px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line)' },
+        h('span', { style: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + share + '%; border-radius: 4px; background: ' + (at ? 'var(--bad)' : past ? 'var(--you)' : 'var(--ok)') }),
+        h('span', { title: 'Slow-down point, ' + slow + '%', style: 'position: absolute; top: -3px; bottom: -3px; left: calc(' + slow + '% - 1px); width: 2px; border-radius: 1px; background: var(--soft)' })) : null,
+      limit > base && base > 0 ? h('span', { style: SET_HELP }, 'Today\'s limit is the spend limit of ' + money(base) + ' and ' + money(limit - base) + ' more that you allowed on a card.') : null),
+    setLine({ id: 'set-limit', name: 'Spend limit', face: base ? money(base) + ' a day' : 'No limit', field: 'cfg-limit',
+      ctl: () => cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) }),
+      help: 'For one day. 0 means no limit. At the limit the factory pauses and asks you.' }),
+    setLine({ id: 'set-slow', name: 'Slow down at', face: slow + '%', field: 'cfg-slow',
+      ctl: () => cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }),
+      help: 'A share of the spend limit. Past it no extra copies start; the ones running go on.',
+      why: limit ? '' : 'No effect without a spend limit' }),
+    setLine({ id: 'set-pauseat', name: 'Pause at account limit', face: pauseAt ? pauseAt + '%' : 'Off', field: 'cfg-pauseat',
+      ctl: () => cfgStep({ id: 'cfg-pauseat', key: 'cfgPauseAt', saved: pauseAt, label: 'Pause at account limit', unit: '%', unitWidth: '72px', min: 0, max: 100, range: 'a whole number from 0 to 100, 0 for off', patch: (n) => ({ pauseAtPercent: n }) }),
+      help: 'When the 5-hour or weekly limit of your Claude or ChatGPT plan reaches this, the team pauses until it resets. 0 switches it off.' }));
 }
 // stageLine is a stage in one line: "build (builder), gate check".
 function stageLine(s) { return s.name + ' (' + s.worker + ')' + (s.gates ? ', gate ' + s.gates : ''); }
@@ -8301,6 +8321,9 @@ function draw() {
   if (!setOpen) S.skNew = S.skGone = null; // "New" and Undo last while Settings is open
   // A sign that opens a setting brings its field into view, once.
   if (S.revealNext) { const el = document.getElementById(S.revealNext); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); S.revealNext = ''; } }
+  // A name of the old Scaling or Spend page opens Members with that part in
+  // sight: once, and once more when the Scaling data comes late.
+  if (S.part && S.settings === 'members' && S.partAt !== !!S.scale) { const el = document.getElementById(S.part); if (el) { el.scrollIntoView({ block: 'start' }); S.partAt = !!S.scale; if (S.partAt) S.part = ''; } }
   // Change on a seat's chat opens Members on that seat's row, once the
   // list has loaded: the row in view, its first field focused.
   if (S.seatNext && S.settings === 'members') { const el = document.getElementById('seat-' + S.seatNext); if (el) { el.scrollIntoView({ block: 'start' }); const fld = el.querySelector('input:not([disabled])'); if (fld) fld.focus({ preventScroll: true }); S.seatNext = ''; } }

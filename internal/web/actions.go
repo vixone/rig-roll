@@ -557,7 +557,7 @@ func init() {
 			},
 			did: func(c *actCtx) string { return "asked for a retro" }},
 		{Name: factory.ActMoney, Tool: "team_settings", Verb: "money", Route: "PATCH /api/f/{id}/config",
-			Say: "change the daily limit, the slow-down point and the pause at the account limit", Ask: "The money is your hold on the team.", Back: "You can set it back in Settings, Spend.",
+			Say: "change the daily limit, the slow-down point and the pause at the account limit", Ask: "The money is your hold on the team.", Back: "You can set it back in Settings, Members, under Spend.",
 			run: func(c *actCtx) (string, error) {
 				if c.a.SpendLimit == nil && c.a.SlowAtPercent == nil && c.a.PauseAtPercent == nil {
 					return "", errors.New("Give spendLimit (USD a day, 0 for none), slowAtPercent or pauseAtPercent (0 for off).")
