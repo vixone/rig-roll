@@ -13,10 +13,11 @@ func boardPanelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	js := boardJS(t)
-	for _, name := range []string{"atWork", "followPanel", "panelNobody", "panelStory", "panelBox", "blockEntry", "composer", "attachButton", "tellBox", "footBar", "curOpenId", "viewFactory", "send", "boxOf", "browserZone", "stopMember"} {
+	for _, name := range []string{"blockEntry", "decHead", "closeButton", "composer", "attachButton", "tellBox", "footBar", "curOpenId", "viewFactory", "send", "boxOf", "browserZone", "stopMember"} {
 		js += fn(t, src, name)
 	}
 	return js + `
+Date.now = () => Date.parse('2026-12-22T12:00:00Z');
 const theLead = () => 'the Lead', cur = () => MEMBERS.find((m) => m.name === S.m), nameOf = (n) => (n === 'you' ? 'You' : n);
 const blockColor = () => '', blockTo = () => '', atTime = () => '', md = (t) => t, linkify = (t) => t;
 const decisionCard = (d) => h('section', { id: 'decision-card' }, d.question);
@@ -73,10 +74,10 @@ for (const id of ['T-1', 'T-2', 'T-5', 'T-6', 'T-7']) {
 		"  Tell the Lead about T-2 | To the Lead, about T-2 | Send",
 		"  Waits for 1 of 1T-1in BacklogYouDo T-2",
 		"T-5: task who chat-of-builder say [under tell week]",
-		"  T-5FiveOpen / Builder-1building · 1 h",
+		"  T-5FiveOpen / Builder-1building · 1 hPi default",
 		"  Steer Builder-1 | To Builder-1 | Stop,Steer",
 		"T-6: task who panel-story say [under tell week]",
-		"  T-6SixOpen / Youowner · 1 h",
+		"  T-6SixOpen / Youwaiting on you · 1 h",
 		"  Tell the Lead about T-6 | To the Lead, about T-6 | Send",
 		"  Decision for youMerge T-6?YouDo T-6builder· last hand-overBuilt it.",
 		"T-7: task who panel-story say [under tell week]",

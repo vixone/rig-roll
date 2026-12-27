@@ -1798,8 +1798,9 @@ under an open task.
   to the team through the Lead's chat and answers cards with their buttons
   (T-134, replacing T-74's box under an open task, E-67; the second time
   after E-14).
-- The Board's task panel is not that read view: it is the live chat of the
-  copy on the task (T-112, E-89), with that chat's own message box.
+- The Board's task panel is not that read view: it has a message box on every
+  card, and shows the live chat of the copy on the task while one works on it
+  (T-112, E-89, T-414; 6.3).
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
@@ -1817,10 +1818,14 @@ under an open task.
   Board and `A` to Analytics; the key of the view shown stays there. Each does
   what its button in the view switch does, and the button's tooltip and
   `aria-keyshortcuts` name it.
-- `POST /say` with `about` (no longer sent by the page's boxes) still puts
-  the words in that task for the member named, with the item's id and title
-  in front, and records them in the task's blocks. If the task's run was
-  stopped, the message continues it; a done task stays done.
+- `POST /say` with `about` puts the words in that task for the member named,
+  with the item's id and title in front, and records them in the task's
+  blocks. If the task's run was stopped, the message continues it; a done
+  task stays done. With `only: true`, which the Board panel's box sends to the
+  Lead for a task nobody works on, the words move nothing: a Backlog, blocked,
+  stopped or done task stays in its lane and nothing starts on it. The Lead's
+  answer is recorded in the task, and on a done or stopped task it is not
+  taken for the report of the work (`internal/factory/wordsonly.go`).
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
 - A message about a task for a seat goes to the copy on that task; while
@@ -2123,9 +2128,9 @@ is scrolled into view.
   Board, Analytics and an open task it writes to the Lead ("Tell the Lead what
   you want"), with Attach and Send, and sending opens the Lead's chat. It keeps
   the same draft and files as the Lead's chat. It is one line high and grows
-  with its text. The New task page and a Board panel that shows the Lead's chat
-  have a box already, so the bar leaves its own out; a panel with another
-  member's chat keeps its box beside the bar's.
+  with its text. The New task page has a box already, so the bar leaves its own
+  out. A Board panel changes nothing in the bar: the panel's box stands beside
+  the bar's, with a draft of its own.
 - **The week's limit:** a bar of what is left, a mark where the team pauses,
   "26% left, full again on Jan 2", and today's spend, of the daily limit if
   there is one, in the warm colour from 80% of it. With several plans it shows
@@ -2212,18 +2217,36 @@ are folded until clicked. A lane's cards that wait in line stand in the order
 they start, saying *Next in line* or *In line 3*, and a stuck one says *Stuck*;
 what waits on the owner stays first. The Done lane's *Show older* opens *Jump
 to a task*. *Move to* on a card asks before it moves; cards are
-not dragged. A card opens the chat on its task in a panel at the right of the Board, beside
-the right bar (T-112):
-row 1 has the task's id, its title and Close; row 2 the copy on it, its state
-with the time, the short model, the context, More and Full screen, which opens the chat alone
-in the Chat view. More holds Change model, *Compact*, *Fresh start* and Settings for the member;
-the task opens with row 1's *Open* button. An asked *Compact* or *Fresh start* is said under
-the context. The feed shows only that copy.
+not dragged.
+
+A card opens its task in a panel at the right of the Board, beside the right
+bar (T-112). The panel has the same four parts on every card (T-414): the
+task's id, its title, *Open* and Close; one row for who has it; the middle; and
+a message box at the bottom.
+
+- **While a copy works on the task** the row has that copy, its state with the
+  time, the short model, the context, More and Full screen, which opens the chat
+  alone in the Chat view. More holds Change model, *Compact*, *Fresh start* and
+  Settings for the member. An asked *Compact* or *Fresh start* is said under the
+  context. The middle is that copy's chat, and the box writes to the copy, with
+  *Stop* and *Steer*.
+- **While nobody does** the row says who has the task or acts next, its lane
+  and how long it has stood there. The middle shows this task only: why it
+  waits or how it ended, the card that waits with its buttons, the request and
+  its criteria, the last hand-over, and what the owner and the Lead said about
+  it. Nothing of the Lead's chat is there. The box says "Tell the Lead about
+  T-n" and writes to the Lead about the task; the words move nothing, and the
+  panel stays open and shows them and the answer. The Lead counts as working
+  on a task only where it is the whole team.
+
+The box's draft belongs to the task. When a copy starts or ends its work while
+the panel is open, the row, the middle and the name on the box change, the typed
+words stay, and they are sent only to the one the box names.
 The arrows, and `J` and `K`, choose a card (T-237): up and down in its column
 (two lanes stacked count as one), left and right to the card nearest in height
 in the column beside it. A folded lane is one stop, an empty open one none; the
 first press takes the first card that waits on the owner. `Enter` opens the
-card's chat or unfolds the lane, `Esc` closes the chat and returns to the card,
+card's panel or unfolds the lane, `Esc` closes the panel and returns to the card,
 and a redraw keeps the choice. No key moves or answers a card.
 
 **Analytics.** Figures for a period and for the team or one seat. A strip of six

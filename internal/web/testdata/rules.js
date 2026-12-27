@@ -204,7 +204,7 @@ async (page, { url, team, long, width, part }) => {
       ["A card's chat on the Board", card, '#board-panel .cbox'],
       ["A card's chat with long drafts", async () => {
         await card();
-        await run(() => { S.drafts[S.m] = S.drafts[lead()] = 'a long draft\n'.repeat(12); render(); })();
+        await run(() => { S.drafts['p:' + S.boardOpen] = S.drafts[lead()] = 'a long draft\n'.repeat(12); render(); })();
       }, '#board-panel .cbox'],
     ];
     for (const height of [700, 600]) {
