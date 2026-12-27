@@ -301,7 +301,7 @@ func (f *Factory) longText(id string, l *LongLook) string {
 	if n := f.returns(it); n > 0 {
 		fmt.Fprintf(&b, "Sent back %d %s.\n", n, plural2(n, "time", "times"))
 	}
-	fmt.Fprintf(&b, "Cost of the task so far: %s.\n", usd(it.Cost))
+	fmt.Fprintf(&b, "Cost of the task so far: %s.\n", Dollars(it.Cost))
 	list := func(title, none string, lines []string) {
 		b.WriteString("\n## " + title + "\n")
 		if len(lines) == 0 {

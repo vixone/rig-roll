@@ -114,7 +114,7 @@ func scheduleLine(v factory.ScheduleView) string {
 		line += ", next " + t.In(zone).Format("Mon 2 Jan 15:04")
 	}
 	if r := v.Run; r != nil {
-		line += fmt.Sprintf("; last %s %s, %.2f USD", r.Task, r.How, r.Cost)
+		line += fmt.Sprintf("; last %s %s, %s", r.Task, r.How, factory.Dollars(r.Cost))
 	}
 	if v.Send {
 		line += "; its result goes to the owner's phone"

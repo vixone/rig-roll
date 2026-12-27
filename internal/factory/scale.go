@@ -258,10 +258,10 @@ func Scale(in ScaleInput) ScaleOutput {
 					"today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend.")
 				continue
 			case slow:
-				hold("slow", fmt.Sprintf("today's spend is %.2f of %.2f USD, past the slow-down point of %d%%.", in.Spend, in.Limit, in.SlowAt),
-					fmt.Sprintf("today's spend is %.2f of %.2f USD, so no extra copies start. Raise the limit in Settings, Spend.", in.Spend, in.Limit),
+				hold("slow", fmt.Sprintf("today's spend is %s of %s, past the slow-down point of %d%%.", Dollars(in.Spend), Dollars(in.Limit), in.SlowAt),
+					fmt.Sprintf("today's spend is %s of %s, so no extra copies start. Raise the limit in Settings, Spend.", Dollars(in.Spend), Dollars(in.Limit)),
 					"the daily limit is near",
-					fmt.Sprintf("today's spend is %.2f of %.2f USD, past the slow-down point, so no extra copies start. Raise the limit in Settings, Spend.", in.Spend, in.Limit))
+					fmt.Sprintf("today's spend is %s of %s, past the slow-down point, so no extra copies start. Raise the limit in Settings, Spend.", Dollars(in.Spend), Dollars(in.Limit)))
 				continue
 			}
 		}

@@ -640,8 +640,8 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return false, nil
 		}
-		f.raise(it, &Decision{Kind: "spend", Question: fmt.Sprintf("%s spent %s today, its limit. Raise the limit for today?", f.Name, usd(f.st.Spend[today()])),
-			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), f.named("No leaves the factory stopped. Members finish the turn they are in; nothing new starts."), "The limit itself is in Settings, Spend."}})
+		f.raise(it, &Decision{Kind: "spend", Question: fmt.Sprintf("%s spent %s today, its limit. Raise the limit for today?", f.Name, Dollars(f.st.Spend[today()])),
+			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", Dollars(f.st.Config.spendLimit())), f.named("No leaves the factory stopped. Members finish the turn they are in; nothing new starts."), "The limit itself is in Settings, Spend."}})
 		f.mu.Unlock()
 		return false, nil
 	}

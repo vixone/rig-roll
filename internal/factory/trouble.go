@@ -193,7 +193,7 @@ func overPiece(r *Run) string {
 	case r.Ran >= pieceLimits.ran.Seconds():
 		return fmt.Sprintf("it has run for %d minutes, the most a piece gets", int(pieceLimits.ran.Minutes()))
 	case r.Spent >= pieceLimits.cost:
-		return fmt.Sprintf("it has cost %s, and a piece gets %s", usd(r.Spent), dollars(pieceLimits.cost))
+		return fmt.Sprintf("it has cost %s, and a piece gets %s", Dollars(r.Spent), Dollars(pieceLimits.cost))
 	}
 	return ""
 }

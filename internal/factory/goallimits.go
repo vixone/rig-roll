@@ -98,7 +98,7 @@ func (f *Factory) goalStop(g *Item) string {
 		return fmt.Sprintf("Resting until %s: the account is at its usage limit. %s goes on by itself then.", f.restWords(t), g.ID)
 	}
 	if overCap(g) {
-		return fmt.Sprintf("%s is held at its spending cap: it spent %s of %s. No new turn starts until you raise it.", g.ID, dollars(cents(g.GoalSpent)), dollars(g.Goal.Cap))
+		return fmt.Sprintf("%s is held at its spending cap: it spent %s of %s. No new turn starts until you raise it.", g.ID, Dollars(cents(g.GoalSpent)), Dollars(g.Goal.Cap))
 	}
 	return ""
 }
@@ -480,9 +480,9 @@ func (f *Factory) capCard(g *Item) *Decision {
 		pieces = "Pieces left: " + strings.Join(left, ", ") + "."
 	}
 	return &Decision{Kind: "cap", Plan: &PlanNumbers{Workers: g.Goal.Workers, Cap: cents(next)},
-		Question: fmt.Sprintf("%s has spent %s of its %s spending cap, so no new turn starts. Raise the cap to %s?", g.ID, dollars(spent), dollars(g.Goal.Cap), dollars(cents(next))),
+		Question: fmt.Sprintf("%s has spent %s of its %s spending cap, so no new turn starts. Raise the cap to %s?", g.ID, Dollars(spent), Dollars(g.Goal.Cap), Dollars(cents(next))),
 		Evidence: []string{
-			fmt.Sprintf("Spent on the goal: %s. Its cap: %s.", dollars(spent), dollars(g.Goal.Cap)),
+			fmt.Sprintf("Spent on the goal: %s. Its cap: %s.", Dollars(spent), Dollars(g.Goal.Cap)),
 			pieces,
 			"Yes raises the cap to the number shown, which you can change on the page, and the goal goes on. No stops the goal; all work is kept.",
 		}}
@@ -546,12 +546,12 @@ func takeCap(it *Item, d *Decision, in []PlanAnswer) error {
 		}
 	}
 	if n.Cap != 0 && !(n.Cap > it.GoalSpent) || math.IsInf(n.Cap, 0) { // 0 lifts the cap
-		return fmt.Errorf("The new cap must be more than the %s spent, or 0 for no limit.", dollars(cents(it.GoalSpent)))
+		return fmt.Errorf("The new cap must be more than the %s spent, or 0 for no limit.", Dollars(cents(it.GoalSpent)))
 	}
 	it.Goal.Cap, d.Plan = n.Cap, &n
-	d.Question = fmt.Sprintf("%s has spent %s. Raise its spending cap to %s?", it.ID, dollars(cents(it.GoalSpent)), dollars(n.Cap))
+	d.Question = fmt.Sprintf("%s has spent %s. Raise its spending cap to %s?", it.ID, Dollars(cents(it.GoalSpent)), Dollars(n.Cap))
 	if n.Cap == 0 {
-		d.Question = fmt.Sprintf("%s has spent %s. Go on with no spending cap?", it.ID, dollars(cents(it.GoalSpent)))
+		d.Question = fmt.Sprintf("%s has spent %s. Go on with no spending cap?", it.ID, Dollars(cents(it.GoalSpent)))
 	}
 	return nil
 }

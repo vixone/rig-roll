@@ -220,9 +220,9 @@ func (f *Factory) upCard(it *Item, d *Decision) UpCard {
 	}
 	if moneyCard(d.Kind, d.Action) {
 		if root.Goal != nil && root.Goal.Cap > 0 {
-			u.Evidence = append(u.Evidence, fmt.Sprintf("The goal has spent %s of its cap of %s.", dollars(cents(root.GoalSpent)), dollars(root.Goal.Cap)))
+			u.Evidence = append(u.Evidence, fmt.Sprintf("The goal has spent %s of its cap of %s.", Dollars(cents(root.GoalSpent)), Dollars(root.Goal.Cap)))
 		}
-		u.Evidence = append(u.Evidence, fmt.Sprintf("%s has spent %s today; its daily limit is %s.", f.Name, dollars(cents(f.st.Spend[today()])), dollars(f.st.Config.spendLimit())))
+		u.Evidence = append(u.Evidence, fmt.Sprintf("%s has spent %s today; its daily limit is %s.", f.Name, Dollars(cents(f.st.Spend[today()])), Dollars(f.st.Config.spendLimit())))
 	}
 	return u
 }
@@ -493,7 +493,7 @@ func (f *Factory) crewPrompt(it *Item, d *Decision) string {
 		b.WriteString("Yes merges it in their folder; past a failed check add confirm true.\n")
 	}
 	if d.Plan != nil {
-		fmt.Fprintf(&b, "The card's numbers: %d workers, cap %s.\n", d.Plan.Workers, dollars(d.Plan.Cap))
+		fmt.Fprintf(&b, "The card's numbers: %d workers, cap %s.\n", d.Plan.Workers, Dollars(d.Plan.Cap))
 	}
 	if moneyCard(c.Kind, "") || c.Kind == "approve" {
 		b.WriteString("This may spend the owner's money. Say Yes only within what the owner said about this work; if it would go beyond that, pass it on.\n")

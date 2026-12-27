@@ -368,7 +368,7 @@ A new goal starts. The owner asked:
 %s%s
 
 Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Set noCheck on a piece that changes nothing the check could test, such as notes, findings or a report: it goes onto the goal's branch without the check, so the pieces that need it start at once. Never set it on code, or on docs, prompts or templates that tests read. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. A narrow place is a step in which fewer than half of the workers (%d, or the number the goal names) have a piece while as many pieces as workers, or more, wait behind it; one piece that gathers everything at the end is none. Keep clear of one: %s. goal_split files a split that has one only with a reason. Where the goal's words name a number of workers or a spending cap ("10 workers", "no cap"), give it as workers or cap: the number (0 for no cap) and the words copied exactly from the goal. rig-roll refuses words the goal does not have. Leave them out otherwise: the plan then proposes %d workers and %s. rig-roll puts the plan on a card: in auto mode the pieces start by themselves unless another team gave the goal, else no piece starts before a Yes. After the call, answer in a line or two.`,
-		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, wider, goalWorkers, dollars(goalCap))
+		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes, goalWorkers, wider, goalWorkers, Dollars(goalCap))
 }
 
 // startGoal begins a goal: no branch, straight to the split turn. Call with
@@ -469,7 +469,7 @@ func planCard(it *Item) *Decision {
 
 func planQuestion(it *Item) string {
 	g := it.Goal
-	cap := "a " + dollars(g.Cap) + " spending cap"
+	cap := "a " + Dollars(g.Cap) + " spending cap"
 	if g.Cap == 0 {
 		cap = "no spending cap"
 	}
@@ -478,7 +478,8 @@ func planQuestion(it *Item) string {
 
 func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural(n)) }
 
-func dollars(v float64) string {
+// Dollars writes a sum of money as people read it: $6 or $6.50.
+func Dollars(v float64) string {
 	if v == math.Trunc(v) {
 		return fmt.Sprintf("$%.0f", v)
 	}
@@ -548,7 +549,7 @@ func (f *Factory) release(it *Item) {
 	}
 	f.awaitPieces(it)
 	it.Summary = fmt.Sprintf("Waits for its %s, at most %d at work at once.", pieceCount(len(all)), it.Goal.Workers)
-	capped := "the spending cap saved on the goal is " + dollars(it.Goal.Cap)
+	capped := "the spending cap saved on the goal is " + Dollars(it.Goal.Cap)
 	if it.Goal.Cap == 0 {
 		capped = "it has no spending cap"
 	}
