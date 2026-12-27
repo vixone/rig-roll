@@ -1,6 +1,11 @@
 package factory
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+)
 
 // tell writes rig-roll's note to the owner on the task. Needs f.mu held.
 func (it *Item) tell(text string) {
@@ -21,4 +26,15 @@ func (f *Factory) openCard(kinds ...string) (*Item, *Decision) {
 		}
 	}
 	return nil, nil
+}
+
+// daysWords is a limit of whole days as people read it: "30 days".
+func daysWords(d time.Duration) string { return fmt.Sprintf("%d days", d/dayLong) }
+
+// thousands is a limit as people read it: "4,000".
+func thousands(n int) string {
+	if n < 1000 {
+		return strconv.Itoa(n)
+	}
+	return fmt.Sprintf("%d,%03d", n/1000, n%1000)
 }

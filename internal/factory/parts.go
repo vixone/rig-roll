@@ -263,10 +263,10 @@ The criteria of the whole task:
 %s
 Say no when the parts are small, under about 20 minutes of work each: every part has its own review, check and merge. You take all the parts or none.
 
-Answer with the one line SPLIT: no, or else in exactly this form. Every criterion of the task is covered by at least one part, and each part has 1 to 5 criteria of its own that someone can check in that part alone.
+Answer with the one line SPLIT: no, or else in exactly this form. Every criterion of the task is covered by at least one part, and each part has 1 to %d criteria of its own that someone can check in that part alone.
 
 SPLIT: yes
-%s`, it.ID, it.Title, strings.TrimSpace(it.Run.Handover), rows.String(), crit.String(), form.String())
+%s`, it.ID, it.Title, strings.TrimSpace(it.Run.Handover), rows.String(), crit.String(), MaxCriteria, form.String())
 }
 
 var (

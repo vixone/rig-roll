@@ -228,7 +228,7 @@ func (f *Factory) lookTake(t *LeadTurn) bool {
 	for _, it := range old {
 		t.Listed = append(t.Listed, ListedTask{ID: it.ID, Gen: it.Gen, Edits: len(it.Edits)})
 	}
-	b.WriteString("\nThe tasks below have been in the Backlog for more than 30 days since they came in or since they were last kept there. Decide each one now: does it still fit the project as it is today? rig-roll carries your lines out, so do not move or stop these tasks yourself in this turn.\n\n")
+	b.WriteString("\nThe tasks below have been in the Backlog for more than " + daysWords(backlogOld) + " since they came in or since they were last kept there. Decide each one now: does it still fit the project as it is today? rig-roll carries your lines out, so do not move or stop these tasks yourself in this turn.\n\n")
 	b.WriteString(f.judgeAsk(old))
 	t.Prompt = b.String()
 	return true
@@ -253,7 +253,7 @@ func (f *Factory) lookEnded(t *LeadTurn, res leadResult) func() {
 		f.lookAgain = staleNow().Add(backlogRetry)
 		kind, text = "error", f.named("The Lead did not get through the weekly look at old tasks: ")+f.named(why)+"."
 		if f.hasOld() { // a look at notes alone has taken them
-			text += " It is asked again in 15 minutes."
+			text += " It is asked again in " + minutes(backlogRetry) + "."
 		}
 	} else {
 		f.looked(t.Ages)
@@ -263,7 +263,7 @@ func (f *Factory) lookEnded(t *LeadTurn, res leadResult) func() {
 		if text == "" {
 			return func() {}
 		}
-		text = f.named("The Lead looked at the tasks that were in the Backlog for over 30 days. ") + text
+		text = f.named("The Lead looked at the tasks that were in the Backlog for over "+daysWords(backlogOld)+". ") + text
 	}
 	lead := f.def.Foreman
 	return func() {
@@ -300,9 +300,9 @@ func (f *Factory) lookCard() {
 		d.Evidence = append(d.Evidence, fmt.Sprintf("%s (%s): in the Backlog for %s.", it.ID, oneLine(it.Title), backlogAge(it)))
 	}
 	if n := len(old); n > 0 {
-		d.Question = fmt.Sprintf("Keep %d %s in the Backlog that %s there for over 30 days?", n, plural2(n, "task", "tasks"), plural2(n, "has been", "have been"))
+		d.Question = fmt.Sprintf("Keep %d %s in the Backlog that %s there for over %s?", n, plural2(n, "task", "tasks"), plural2(n, "has been", "have been"), daysWords(backlogOld))
 		d.Evidence = append(d.Evidence,
-			"Yes keeps "+plural2(n, "it", "them")+"; you are asked again in 30 days.",
+			"Yes keeps "+plural2(n, "it", "them")+"; you are asked again in "+daysWords(backlogOld)+".",
 			"No changes nothing now: start or close the ones you want on the board. You are asked again in a week about those still there.")
 		if n := len(still); n > 0 {
 			d.Evidence = append(d.Evidence, fmt.Sprintf("%s also stood still for long; Yes and No change nothing about %s:", plural2(n, "This task has", "These tasks have"), plural2(n, "it", "them")))

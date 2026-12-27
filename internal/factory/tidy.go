@@ -1135,10 +1135,10 @@ func (f *Factory) planUploads(p *tidyPlan, all map[string]*Owned) error {
 		path := filepath.Join(f.dir, "uploads", name)
 		s := sizeOf(path)
 		n, size = n-1, size-s
-		p.drop("files", f.rel(path), "", "nothing names it, and it is older than 30 days", s, func() string { return f.namedNow(name) }, func() error { return remove(path) })
+		p.drop("files", f.rel(path), "", "nothing names it, and it is older than "+daysWords(uploadAge), s, func() string { return f.namedNow(name) }, func() error { return remove(path) })
 	}
 	if n > 0 {
-		p.stay("files", fmt.Sprintf("%d %s in uploads", n, plural2(n, "file", "files")), "", "a message names them, or they are newer than 30 days", size)
+		p.stay("files", fmt.Sprintf("%d %s in uploads", n, plural2(n, "file", "files")), "", "a message names them, or they are newer than "+daysWords(uploadAge), size)
 	}
 	return nil
 }

@@ -135,7 +135,7 @@ func (f *Factory) cleanWords() string {
 	return strings.NewReplacer("every member's notes, your own included", "your notes", "about 10 per member", "about 10", "team_notes lists", "note_list lists").Replace(cleanAsk)
 }
 
-const cleanForm = "\n\nnotes is the clean-up, by the seat names above: the ids to remove, and new notes that sum up what is worth keeping from them (at most 4,000 characters each). rig-roll saves a copy of all notes, then removes and adds. A note you do not name stays, and a member you do not name keeps all of them. If nothing is to go, leave notes out."
+var cleanForm = "\n\nnotes is the clean-up, by the seat names above: the ids to remove, and new notes that sum up what is worth keeping from them (at most " + thousands(noteLen) + " characters each). rig-roll saves a copy of all notes, then removes and adds. A note you do not name stays, and a member you do not name keeps all of them. If nothing is to go, leave notes out."
 
 // salvageRetro reads an answer that does not parse because of its notes: the
 // proposals still count.
@@ -287,7 +287,7 @@ func cleanNotes(ns []Note, part json.RawMessage, listed map[string]string, at st
 	for _, text := range in.Add {
 		text = strings.TrimSpace(text)
 		if text == "" || utf8.RuneCountInString(text) > noteLen {
-			return nil, nil, errors.New("a new note is empty or longer than 4,000 characters")
+			return nil, nil, fmt.Errorf("a new note is empty or longer than %s characters", thousands(noteLen))
 		}
 		top++
 		out = append(out, Note{ID: fmt.Sprintf("N-%d", top), Text: text, At: at})

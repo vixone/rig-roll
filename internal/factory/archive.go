@@ -247,7 +247,7 @@ func (f *Factory) ArchiveList(words string) string {
 		if words != "" {
 			return fmt.Sprintf("No archived task holds %q.", words)
 		}
-		return "No task is in the archive. A task moves there 30 days after it was done."
+		return "No task is in the archive. A task moves there " + daysWords(archiveAge) + " after it was done."
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d archived %s", n, plural2(n, "task", "tasks"))
@@ -290,7 +290,7 @@ func (f *Factory) young(id string, a aside) bool {
 // "". Call with f.mu held.
 func (f *Factory) archiveHeld(id string, a aside) string {
 	if f.young(id, a) {
-		return id + " is not done, or not for 30 days"
+		return id + " is not done, or not for " + daysWords(archiveAge)
 	}
 	for _, x := range append(f.workItems(id), id) {
 		if d := f.items[x].pending(); d != nil {

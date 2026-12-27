@@ -68,7 +68,7 @@ func (f *Factory) askBranches(due []CardBranch) {
 	}
 	d.Evidence = append(d.Evidence,
 		"Yes deletes "+plural2(n, "it", "all of them")+" for good (git branch -D). The work on "+plural2(n, "it", "them")+" is then gone, and a stopped task among them can no longer go on.",
-		"No keeps "+plural2(n, "it", "all of them")+"; you are asked again in 30 days.",
+		"No keeps "+plural2(n, "it", "all of them")+"; you are asked again in "+daysWords(branchAge)+".",
 		"Other: write which to keep, for example \"keep "+due[0].Task+"\". The others are deleted.")
 	id := f.nextID("C")
 	f.saveState() // so that a crash now does not give the id out twice
