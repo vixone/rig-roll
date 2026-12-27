@@ -15,7 +15,7 @@
 @font-face{font-family:'Geist Mono';font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/geist-mono-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Geist Mono';font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/geist-mono-latin-500-normal.woff2) format('woff2')}
 /* The layers of the page, lowest first: the page's own content, the page's
-   popovers, the windows (Settings, New factory), the
+   popovers, the windows (Settings, New team), the
    error message. Every z-index on the page is one of these names, never a
    number; layers_test.go checks it. A new popover gets a name below
    --z-window. A window is a stacking context of its own, so a menu inside it
@@ -161,7 +161,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* The chat alone (F): no bar. */
 .shell.alone>.side{display:none}
 .column{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
-/* The bar: only the factories scroll. */
+/* The bar: only the teams scroll. */
 .side{flex:0 0 256px;box-sizing:border-box;min-width:0;min-height:0;display:flex;flex-direction:column;gap:1px;padding:8px;background:var(--side);border-right:1px solid var(--line);font-size:13px}
 .side.over{position:absolute;left:0;top:0;bottom:0;z-index:var(--z-panel);width:256px;box-shadow:16px 0 32px var(--shade)}
 .shell:has(>.side.over){padding-left:56px}
@@ -216,7 +216,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .strip-seat{position:relative;flex:none;display:grid;place-items:center;box-sizing:border-box;width:38px;height:36px;padding:0;border:0;border-radius:8px;background:transparent}
 .strip-seat:hover{background:var(--hover)}.strip-seat[aria-current]{background:var(--lit)}
 .side :is(.sb-row,.strip-seat,.team,.side-chev,.side-name):focus-visible{outline-offset:-2px}
-/* The page with nothing to show: no factory, or one that cannot be shown. */
+/* The page with nothing to show: no team, or one that cannot be shown. */
 .start{margin:auto;max-width:520px;padding:24px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;overflow-wrap:anywhere}
 .start h1{margin:0;font-size:20px;font-weight:600}.start>p{margin:0 0 6px;color:var(--mute)}
 .sb-row:hover{background:var(--hover);color:var(--ink)}
@@ -1529,7 +1529,7 @@ function planRow(p, l, warnAt) {
     l.resetAt ? h('span', { style: 'font-size: 11px; color: var(--mute)' }, (Date.parse(l.resetAt) <= Date.now() ? 'Started over ' : 'Starts over ') + scaleTime(l.resetAt)) : null);
 }
 function planPanel(plan) {
-  // The line under the box says the open factory's money; this is everyone's.
+  // The line under the box says the open team's money; this is everyone's.
   const inAll = allTeams().length < 2 ? null : h('div', { id: 'spent-all', style: 'display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line)' }, h('span', null, 'All teams today'), h('span', { class: 'mono' }, money(spentToday())));
   if (!plan) return [h('span', null, 'Plan limits are not known yet.'), inAll];
   const all = plan.providers, signed = all.filter((p) => p.kind === 'plan');
@@ -1857,13 +1857,13 @@ function enter() {
   else { try { localStorage.setItem('rigroll.last', S.fid); } catch { /* private mode */ } connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
 }
-// openFactory opens a factory, a member's chat in it or a task; instead puts it
+// openFactory opens a team, a member's chat in it or a task; instead puts it
 // in the place of the page before it, for Back.
 function openFactory(id, m, open, instead) {
   if (id !== S.fid) forgetTeam();
   S.view = 'factory'; S.fid = id; S.note = ''; barsAway(); S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
   // Opening one item (a waiting card, a notification) shows its page,
-  // so its card can be answered; a factory alone keeps the view.
+  // so its card can be answered; a team alone keeps the view.
   if (open) { showColumns(); if (!m) m = hubLead(id); }
   if (open && m) { S.m = m; S.open[m] = open; }
   syncAddress(!instead); enter();
@@ -2119,7 +2119,7 @@ async function nfNoSend(git, where) {
   if (!where || !git || !git.sendTo || (await api('POST', nfPath('/api/folders', where), { git: git.git })).send) return '';
   return S.nf.whereName + ' runs an older rig-roll that cannot send merged work to the git address. Update rig-roll on ' + S.nf.whereName + ', or leave "Send merged work to" empty.';
 }
-// launch makes the factory, from the template or from the folder to import.
+// launch makes the team, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
 // nfGitRefusal says why no team can be made with the git address typed.
 function nfGitRefusal(git) {
@@ -2502,7 +2502,7 @@ function navKey(key) {
 // press the next one, and after the last the first again. S.wAt is the card
 // opened last. A card the Lead holds is in neither list.
 function openNextWaiting() {
-  // This factory's cards come first; when it has none, those of the others.
+  // This team's cards come first; when it has none, those of the others.
   const own = (S.view === 'factory' && S.fac && S.fac.waiting) || [], list = own.length ? own : waitingAll();
   if (!list.length) return false;
   const num = (w) => Number(w.decision.replace(/\D/g, ''));
@@ -2590,7 +2590,7 @@ async function bdConfirm() {
   const no = nfGitRefusal(git) || (!git && !folder ? 'Name the project folder at the top, or press Browse to pick one.' : '');
   if (no) { bd.error = no; render(); return; }
   bd.busy = true; bd.error = '';
-  // A clone takes a while: the window shows it, as at Launch in the form.
+  // A clone takes a while: the window shows it, as at the start in the form.
   if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
@@ -2603,25 +2603,25 @@ async function bdConfirm() {
 }
 
 // ---------- views: the hub ----------
-// ---------- the factories ----------
-// allTeams is the factories in the order the bar lists them: the server's,
+// ---------- the teams ----------
+// allTeams is the teams in the order the bar lists them: the server's,
 // with a move being saved on top.
 function allTeams() { const all = (S.hub && S.hub.factories) || []; return S.moved ? inOrder(all, S.moved) : all; }
-// inOrder sorts by a saved order of ids; a factory not in it stays after them.
+// inOrder sorts by a saved order of ids; a team not in it stays after them.
 function inOrder(list, ids) { const at = (f) => { const i = ids.indexOf(f.id); return i < 0 ? ids.length : i; }; return list.slice().sort((a, b) => at(a) - at(b)); }
-// lastTeam is the factory the page opens on: the one used last, else the
+// lastTeam is the team the page opens on: the one used last, else the
 // first that can be shown.
 function lastTeam() {
   let id = ''; try { id = localStorage.getItem('rigroll.last') || ''; } catch { /* private mode */ }
   const all = allTeams();
   return all.find((f) => f.id === id) || all.find((f) => !f.error) || all[0] || null;
 }
-// openLast leaves the empty page as soon as there is a factory to show.
+// openLast leaves the empty page as soon as there is a team to show.
 function openLast() {
   const f = S.view === 'home' && lastTeam();
   if (f) { S.mode = 'chat'; openFactory(f.id, '', '', true); }
 }
-// viewStart is the page with no factory: how to make the first one.
+// viewStart is the page with no team: how to make the first one.
 function viewStart() {
   return shell(false, h('div', { class: 'fgrid' }, bareHead(),
     h('main', { class: 'fbody' }, setupBanner(),
@@ -2630,7 +2630,7 @@ function viewStart() {
         h('p', null, 'One agent does a bit of everything. rig-roll gives you a team built for the job: a Lead to talk to, and specialists who plan, build and check. Let it run on its own, or steer it as it goes.'),
         h('button', { class: 'gbtn ink', type: 'button', id: 'start-new', 'aria-keyshortcuts': 'N', onclick: () => openNewFactory() }, 'New team')))));
 }
-// Links whose factories are on the page, and links made here with a server's
+// Links whose teams are on the page, and links made here with a server's
 // team that is not listed now (its server is away, or the team is gone), so
 // that they can still be seen and removed.
 function liveLinks() {
@@ -2669,12 +2669,12 @@ function originText(o) { return o && o.task ? 'From ' + (o.factoryName || o.fact
 // part as they are on the screen.
 function pg(v) { return v / (document.documentElement.currentCSSZoom || 1); }
 // ---------- links: lines in the bar (design 8.3) ----------
-// A link is made by dropping one factory's line on another's, or with Link to…
+// A link is made by dropping one team's line on another's, or with Link to…
 // in its ⋯ menu. The direction is from the one dragged to the one it is
 // dropped on. A small box then asks for the owner's prompt; the prompt is the
-// link. It stands as a line under both factories, and a click opens it.
+// link. It stands as a line under both teams, and a click opens it.
 function linksOf(fid) { return liveLinks().filter((l) => l.from === fid || l.to === fid); }
-// linkTargets are the factories a link from this one can go to.
+// linkTargets are the teams a link from this one can go to.
 function linkTargets(fid) { return allTeams().filter((f) => f.id !== fid && !(serverOf(f.id) && serverOf(fid))); }
 // popAt places a popover of width w next to a point, inside the window.
 function popAt(x, y, w, hgt, vw, vh) {
@@ -2786,7 +2786,7 @@ function viewLinkPop() {
     lp.error ? h('p', { class: 'para', role: 'alert', style: 'color: var(--bad)' }, lp.error) : null);
 }
 // viewOverBar is what floats over the page for the bar: a menu, a link's box,
-// or the factory being dragged.
+// or the team being dragged.
 function viewOverBar() {
   return [S.drag ? viewGhost() : null, S.tag ? viewTag() : null, S.linkPop ? viewLinkPop() : null, barMenu()];
 }
@@ -2802,10 +2802,10 @@ addEventListener('scroll', followLine, true);
 addEventListener('resize', followLine);
 function hubLead(fid) { const f = hubFactory(fid); const l = f && (f.members || []).find((m) => m.lead); return l ? l.name : ''; }
 
-// ---------- moving a factory in the bar ----------
-// A factory moves within its section: this computer's, or one server's.
+// ---------- moving a team in the bar ----------
+// A team moves within its section: this computer's, or one server's.
 function sectionOf(f) { return allTeams().filter((x) => serverOf(x.id) === serverOf(f.id)); }
-// moveTeam puts a factory before another one, or last with before ''.
+// moveTeam puts a team before another one, or last with before ''.
 // S.moved is the new order while it is saved.
 async function moveTeam(id, before) {
   const was = allTeams().map((f) => f.id), all = was.filter((x) => x !== id);
@@ -2819,7 +2819,7 @@ async function moveTeam(id, before) {
   catch (e) { S.orderNote = ''; toast('The new place could not be saved: ' + e.message); }
   S.moved = null; render();
 }
-// stepTeam moves a factory one place up (-1) or down (1).
+// stepTeam moves a team one place up (-1) or down (1).
 function stepTeam(f, d) {
   const all = sectionOf(f), i = all.findIndex((x) => x.id === f.id);
   if (!all[i + d]) return;
@@ -2834,13 +2834,13 @@ function swallowClick() {
 }
 function stillness() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
 // dropAim says what a drop at y on a line does: on it links the two, at its
-// edges it moves the factory there, if both are allowed.
+// edges it moves the team there, if both are allowed.
 function dropAim(id, over, top, height, y) {
   const at = (y - top) / height, links = linkTargets(id).some((f) => f.id === over), moves = serverOf(id) === serverOf(over);
   if (links && (!moves || (at >= .27 && at <= .73))) return 'on';
   return moves ? (at < .5 ? 'before' : 'after') : '';
 }
-// facDown starts a drag of a factory's line with the mouse or a pen; a finger
+// facDown starts a drag of a team's line with the mouse or a pen; a finger
 // scrolls the bar, and the ⋯ menu does the same. S.drag holds what is dragged,
 // the line it is over and what a drop there does.
 function facDown(ev, id) {
@@ -2895,15 +2895,15 @@ function viewGhost() {
     d.place === 'on' ? [icon(I.right, 13, { stroke: 'var(--accent)' }), factoryName(d.over)] : null);
 }
 
-// ---------- removing a factory ----------
-// goneFrom lists the factories the hub had and has no more.
+// ---------- removing a team ----------
+// goneFrom lists the teams the hub had and has no more.
 function goneFrom(was, now) {
   const has = {}; ((now && now.factories) || []).forEach((f) => { has[f.id] = true; });
   // A server that does not answer has removed nothing.
   const lost = {}; ((now && now.servers) || []).forEach((s) => { if (s.state !== 'ok') lost[s.id] = true; });
   return ((was && was.factories) || []).filter((f) => !has[f.id] && !(f.server && lost[f.server.id]));
 }
-// factoryGone: a factory was removed, here or somewhere else. A page that
+// factoryGone: a team was removed, here or somewhere else. A page that
 // shows it goes to another one and says so; the window that is removing it
 // waits for the answer instead.
 function factoryGone(f) {
@@ -2918,7 +2918,7 @@ function leaveFactory() {
   S.view = 'home'; S.fid = '';
   syncAddress(); enter(); // loadHub opens another factory, if there is one
 }
-// openRemove opens the one confirm window, from a factory's menu or from Factory
+// openRemove opens the one confirm window, from a team's menu or from Team
 // config. from is the button's id, which gets the focus back on Cancel.
 async function openRemove(f, from) {
   const rm = S.rm = { server: serverName(serverOf(f.id)), fid: f.id, name: f.name, project: f.project, from, files: false, info: null, busy: false, error: '', removed: false };
@@ -3105,7 +3105,7 @@ function phoneReports(p, busy) {
     h('span', { style: 'color: var(--mute)' }, 'A schedule with “Send me the result” on sends the whole result, whatever you choose here.'));
 }
 
-// ---------- views: a factory ----------
+// ---------- views: a team ----------
 // openHolds says whether a task is open: every unfinished one, so also those
 // waiting on a decision, but not the Backlog's.
 function openHolds(it) { return it.state !== 'done' && it.phase !== 'backlog'; }
@@ -3227,7 +3227,7 @@ function teamLetters(teams) {
 }
 // ---------- the bar at the left ----------
 // One bar holds what is not the page itself: rig-roll's own menu under its
-// logo, For you, every factory with its members, Board, Analytics and links,
+// logo, For you, every team with its members, Board, Analytics and links,
 // and Settings. It folds to a strip; at 1180px and less the strip stays and
 // the open bar lies over the page.
 function barWide() { return innerWidth > 1180; }
@@ -3275,7 +3275,7 @@ function sideOpen() {
       hubServers().map((s) => [sideServer(s), all.filter((f) => f.server && f.server.id === s.id).map(sideFac)])),
     sideSettings(true)];
 }
-// sideServer heads the factories of a server; a click opens the server's own
+// sideServer heads the teams of a server; a click opens the server's own
 // window.
 function sideServer(s) {
   const ok = s.state === 'ok', none = ok && !(s.factories || []).length;
@@ -3283,10 +3283,10 @@ function sideServer(s) {
     icon(I.server, 13, { sw: '1.8' }), h('span', { class: 'ellip' }, s.name),
     !ok || s.note || none ? h('span', { class: 'sb-end', style: ok && !s.note ? null : 'color: ' + (ok ? 'var(--you)' : serverColour(s)) }, !ok ? (s.state === 'connecting' ? 'connecting' : 'not reached') : s.note ? 'see why' : 'no team yet') : null);
 }
-// unfolded says whether a factory's line shows what is under it: the open
+// unfolded says whether a team's line shows what is under it: the open
 // one's does, until the owner folds it.
 function unfolded(f) { return S.unfold[f.id] === undefined ? S.view === 'factory' && f.id === S.fid : S.unfold[f.id]; }
-// facWord is the end of a factory's line: how many cards wait, else what it
+// facWord is the end of a team's line: how many cards wait, else what it
 // does. An unfolded one says what its members do on their own lines.
 function facWord(f, un) {
   const n = waitsIn(f.id), under = f.card && f.card.under;
@@ -3299,7 +3299,7 @@ function facWord(f, un) {
   if (f.busy) return [f.busy.kind, 'var(--ok)'];
   return f.status === 'working' ? [under ? under + ' under way' : 'at work', 'var(--soft)'] : ['idle', ''];
 }
-// facTitle is the rest of what is known of a factory, on pointing at its line.
+// facTitle is the rest of what is known of a team, on pointing at its line.
 function facTitle(f) {
   const n = waitsIn(f.id), c = f.card || {};
   return [f.server ? f.server.name + ' · ' + f.project : homePath(f.project), n ? waitWords(n) : '', f.error || (f.server && f.server.state !== 'ok' ? 'What was last heard: ' : '') + teamLine(f),
@@ -3320,7 +3320,7 @@ function sideFac(f) {
         onclick: () => { S.moreOpen = open ? false : 'fac:' + f.id; S.moreSub = ''; if (S.moreOpen) focusAfterDraw('more-0'); else render(); } }, icon(I.dots, 16)))),
     un ? h('div', { class: 'side-kids' }, facKids(f, on, true)) : null);
 }
-// facKids is what stands under a factory: its members, Board, Analytics and
+// facKids is what stands under a team: its members, Board, Analytics and
 // its links. The open one's come from its own page, which knows more.
 function facKids(f, on, up) {
   const live = on && S.fac && !S.fac.error ? S.fac : null, from = live || f;
@@ -3336,7 +3336,7 @@ function facKids(f, on, up) {
       view('analytics', 'Analytics', 'A', I.bars, '', S.mode === 'analytics')],
     up ? linksOf(f.id).map((l) => sideLink(f, l)) : null];
 }
-// sideLink is one link under a factory: where it sends work, or whose work it
+// sideLink is one link under a team: where it sends work, or whose work it
 // takes, warm when the link has trouble.
 function sideLink(f, l) {
   const out = l.from === f.id, name = factoryName(out ? l.to : l.from), id = 'link-' + f.id + '-' + l.id, open = !!S.linkPop && S.linkPop.fid === f.id && S.linkPop.id === l.id;
@@ -3346,7 +3346,7 @@ function sideLink(f, l) {
     icon(out ? I.right : I.left, 13), h('span', { class: 'ellip' }, name));
 }
 // sideFolded is the strip: the logo, which unfolds it, For you, and a square
-// for each factory, with the members and views of the open one under it.
+// for each team, with the members and views of the open one under it.
 function sideFolded() {
   const all = allTeams(), signs = teamLetters(all);
   const square = (f, i) => {
@@ -3376,7 +3376,7 @@ function appEntries() {
     // Rebuild stands in the header while it has something to say.
     !a || S.appOpen || appNews() ? null : { label: a.container && !a.source ? 'Update in Docker' : a.readyMade && !a.source ? 'How to update rig-roll' : 'Rebuild rig-roll', end: a.running && a.running.revision ? short(a.running.revision) : '', act: () => { S.appOpen = true; loadApp(); render(); } }].filter(Boolean);
 }
-// facEntries are what can be done to one factory; Link to… puts the factories
+// facEntries are what can be done to one team; Link to… puts the teams
 // to choose from in the same menu.
 function facEntries(f) {
   const id = 'more-fac-' + f.id, away = f.server && f.server.state !== 'ok', all = sectionOf(f), i = all.findIndex((x) => x.id === f.id), to = linkTargets(f.id);
@@ -3529,7 +3529,7 @@ function appNews() {
   return !!a && (a.newer > 0 || a.dirty || a.pending || a.state === 'failed' || a.state === 'waiting' || appBusy(a));
 }
 // chatMore is the header's ⋯ in Chat (S.moreOpen is 'team'): what you can do to
-// the member you talk to. What is done to a factory is in the bar, on its line.
+// the member you talk to. What is done to a team is in the bar, on its line.
 function chatMore(mem) {
   const open = S.moreOpen === 'team', id = 'team-more';
   const entries = () => moreEntries(chatMine(mem), true, chatCopy(mem)).concat(chatAlone() ? [] : ['-', { label: 'Full screen', end: 'F', act: () => { setAlone(true); render(); } }]);
@@ -3582,7 +3582,7 @@ async function setPause(id, what, until) {
     toast(out.said, true); loadHub(); if (S.view === 'factory') loadFactory();
   } catch (e) { toast(e.message); }
 }
-// viewPause asks how long the pause of a factory (S.pauseFid) is to last.
+// viewPause asks how long the pause of a team (S.pauseFid) is to last.
 function viewPause() {
   const f = hubFactory(S.pauseFid) || S.fac, first = ((f.members || []).find((m) => m.lead) || {}).displayName || 'its Lead';
   const pause = (until) => setPause(f.id, 'pause', until);
@@ -3616,8 +3616,8 @@ function seatOn(m, name) {
   return S.mode === 'chat' && S.m === m.name && ((m.copies || []).length < 2 || !chosen || chosen === name);
 }
 function seatDim(m, c) { return quiet(m) || (!!c && !c.task && c.status !== 'working' && !m.lead); }
-// seatRow is a member, or one copy of it, under its factory: a click opens the
-// chat with it, also in another factory.
+// seatRow is a member, or one copy of it, under its team: a click opens the
+// chat with it, also in another team.
 function openSeat(f, on, m, copy) {
   if (on) return pickMember(m.name, copy);
   S.mode = 'chat'; openFactory(f.id, m.name, '');
@@ -3658,7 +3658,7 @@ function stripSeat(f, on, m, c, i, waiting) {
     waits || working ? h('i', { class: waits ? 'dot' : 'dot ok', 'aria-hidden': 'true' }) : null);
 }
 // ---------- For you: what waits on the owner, and the news (T-400) ----------
-// A panel beside the bar, opened from it: the cards of every factory, then
+// A panel beside the bar, opened from it: the cards of every team, then
 // what ended since the owner last looked. At 1180px and less it lies over the
 // page.
 const AWAY = 30 * 60 * 1000, NEWS_SHOWN = 4;
@@ -3772,7 +3772,7 @@ function viewFactory() {
       headBar(f, where, counts, mem),
       h('main', { class: 'fbody' },
         h('div', { 'aria-live': 'polite', class: 'sr' }, S.orderNote || ''),
-        // In a factory it stays short of the team's own page, and scrolls.
+        // In a team it stays short of the team's own page, and scrolls.
         f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: calc(34vh / var(--scale)); overflow: auto'),
         h('div', { style: 'flex: 1; min-height: 0; display: flex' },
           board ? boardView(mem, lk) : figures ? analyticsView() : chat ? chatPane(mem, lk, true) : centrePane(mem))),
@@ -5444,7 +5444,7 @@ function goToEnd() {
 }
 function glideStop() { if (S.gliding) { S.gliding = false; toEndSync(); } }
 
-// ---------- the new factory dialog ----------
+// ---------- the new team dialog ----------
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 // ---------- finding by a few letters or in plain words ----------
 // fuzzyHit says how well q is in s, and at which letters: a word's start
@@ -5625,7 +5625,7 @@ function seatPreview(req, of) {
     nf.seatsKey = key;
     soon('seats', async () => {
       let r = null;
-      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch { /* Launch says what is wrong */ }
+      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch { /* the start says what is wrong */ }
       if (S.nf.seatsKey !== key) return;
       S.nf.seats = r; render();
       // While web search installs, ask again until it is there.
@@ -5661,9 +5661,9 @@ async function nfInstallWeb() {
   } catch (e) { toast(e.message); }
 }
 
-// folderLine is the New factory window's one place for where the team works,
+// folderLine is the New team window's one place for where the team works,
 // a project folder or a git address, above the chat and the form; what it
-// says at Launch counts.
+// says at the start counts.
 function folderLine() {
   const nf = S.nf, chk = nf.check, docker = !nf.where && S.app && S.app.container, git = nf.from === 'git';
   const on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
@@ -5759,7 +5759,7 @@ function setFolderLine(v) {
   nfFolder('folder', v); render();
 }
 // nfCheck asks whether the folder in the line is there yet, so the window can
-// say before Launch that it will be made.
+// say before the start that it will be made.
 function nfCheck() {
   const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim(), where = S.nf.where;
   soon('folder', async () => {
@@ -5773,7 +5773,7 @@ function nfCheck() {
 }
 
 // ---------- making a team on a server (design 6.1) ----------
-// nfPath is where a New factory call goes: to this computer, or through it to
+// nfPath is where a New team call goes: to this computer, or through it to
 // the server chosen in Where. A call keeps the choice it began with.
 function nfPath(path, where = S.nf.where) { return where ? '/api/s/' + where + path.slice(4) : path; }
 function nfServer() { return ((S.hub && S.hub.servers) || []).find((s) => s.id === S.nf.where); }
@@ -5818,7 +5818,7 @@ function nfWhereRow() {
         servers.map((s) => btn('nf-at-' + s.id, s.id, s.state === 'ok' ? s.name : s.name + ' · ' + serverState(s), s.state !== 'ok')))),
     nfNotice());
 }
-// nfNotice says, before Launch, what is missing on the server chosen.
+// nfNotice says, before the start, what is missing on the server chosen.
 function nfNotice() {
   const nf = S.nf, s = nfServer(), name = nf.whereName;
   if (!nf.where) return null;
@@ -7115,9 +7115,9 @@ function ignoredList(f) {
     lines(f.warnings, 'var(--you)'), lines(f.ignored, 'var(--ink)'),
     left.length ? h('span', { style: 'color: var(--mute)' }, 'Left out when the folder was imported:') : null, lines(left, 'var(--ink)'));
 }
-// setDefinition is Settings → Definition: what the factory is. Its name,
+// setDefinition is Settings → Definition: what the team is. Its name,
 // what was set when it was launched, what its folder asks for in vain,
-// Export, Update the team's definition, and Remove factory last.
+// Export, Update the team's definition, and Remove team last.
 function setDefinition(f) {
   const fact = (k, v, mono) => h('div', { class: 'dfact' }, h('span', { style: SET_HELP }, k), h('span', { class: mono ? 'mono' : null, style: 'min-width: 0; font-size: 13px; overflow-wrap: anywhere' }, v));
   const ign = ignoredList(f);
@@ -7129,7 +7129,7 @@ function setDefinition(f) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
     h('div', { class: 'sgrp' },
       setRow({ label: 'Name', forId: 'cfg-name', ctl: cfgText({ id: 'cfg-name', key: 'cfgName', saved: f.name || '', patch: (v) => ({ name: v }) }) })),
-    setPart('Set when the team was launched', '',
+    setPart('Set when the team was made', '',
       h('div', { class: 'sgrp' },
         fact('Address', f.address || '', true),
         fact('Project folder', f.project || '', true),

@@ -128,6 +128,8 @@ A team works on one project folder. You tell its Lead what you want, the team bu
 
 ### Making one
 
+![New team: the templates to search at the left; at the right who is in the team chosen, the folder it works on and its name](docs/screenshots/new-team.png)
+
 Press *New team* (`N`). Pick a template from the list, or type a few letters or what is wrong, such as "it crashes", and the list shows what fits. Then say which folder it works on and give it a name:
 
 - *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.

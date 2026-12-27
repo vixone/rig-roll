@@ -59,7 +59,7 @@ func splitCells(round int, teams, arms []string) (cells []cell) {
 		}
 	}
 	if i := slices.IndexFunc(arms, func(a string) bool { return strings.HasPrefix(a, "new") }); i >= 0 && round == 1 {
-		cells = append(cells, cell{"swarm", "independent", arms[i], 1}, cell{"debug", "two-faults", arms[i], 1})
+		cells = append(cells, cell{"debug", "two-faults", arms[i], 1})
 	}
 	return cells
 }
