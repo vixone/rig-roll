@@ -54,16 +54,17 @@ if [ $# -eq 0 ]; then
 fi
 
 # The source without .git and rig-roll's own working folders.
+excluded="--exclude=./.git --exclude=./.rig-roll --exclude=./.testhub --exclude=./dist"
 source_tar() {
-	COPYFILE_DISABLE=1 tar --no-xattrs --exclude=./.git --exclude=./.rig-roll --exclude=./.testhub --exclude=./dist -cf "$1" .
+	COPYFILE_DISABLE=1 tar --no-xattrs $excluded -cf "$1" .
 }
 
 if [ -z "$runs" ]; then
 	# Mounted read-only and copied to a folder the normal user owns.
-	docker run --rm -v "$PWD":/src:ro "$image" sh -c '
+	docker run --rm -e EXCLUDED="$excluded" -v "$PWD":/src:ro "$image" sh -c '
 		set -eu
 		mkdir rig-roll
-		tar -C /src --exclude=./.git --exclude=./.rig-roll --exclude=./.testhub --exclude=./dist -cf - . | tar -C rig-roll -xf -
+		tar -C /src $EXCLUDED -cf - . | tar -C rig-roll -xf -
 		cd rig-roll
 		node --version
 		go test "$@"

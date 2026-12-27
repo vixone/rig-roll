@@ -2679,6 +2679,9 @@ the card where the owner starts to the card where he ends.
     after its implement stage (at the report where the blueprint has none):
     review, check and one merge card here, a clash as for any branch. Their
     temporary branches are then deleted.
+  - **A clean-up back (T-382).** A handed task that made no commits and wrote
+    to a clean-up's list (8.13) ends as `listed` there and, by itself, here:
+    its list comes back in place of a branch, and no trouble is shown.
   - **How far a goal there is (T-336).** Once its pieces are tasks, the task
     here says it in place of the lane there: pieces done of all, those at
     work, being checked, merged or in trouble, the piece that holds up the
@@ -3815,6 +3818,16 @@ code to clean.
   `listed`, not as nothing built: its empty branch goes, needs on it are met,
   and the list is its result. A goal's piece like that lands on its goal. Once
   nothing waits for a check, rig-roll tells the Lead to go on.
+- **A handed clean-up (8.3).** A handed task or goal that only listed ends as
+  `listed` in both teams, and its list is then the giving team's: that team's
+  Lead is told to go on and files the fixes, and the other team's Lead is not
+  asked to. The list joins one of the same name, and nothing there is dropped
+  or renumbered: a finding of the same file, type, lines and text is kept
+  once, with the other's verdict where ours has none or theirs proves it
+  wrong; one that ours judged to stay is not taken. Who wrote and checked it
+  carries the other team's name, so a copy of the same name here may check it.
+  Work with commits comes back as a branch, without the list
+  (`internal/factory/junkhanded.go`).
 - **Fixing.** `file` turns groups of checked findings into tasks, in the order
   given; groups that share a file need each other in that order, also across
   clean-ups, so they never run side by side. A feature, something users see or

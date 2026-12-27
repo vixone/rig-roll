@@ -14,8 +14,11 @@ import (
 // The Project folder line of the New factory window: whether the path in it
 // is there, and the folders to browse. Folder names only, never files.
 
-// projectsDir is where the Docker image keeps the owner's projects.
-var projectsDir = "/projects"
+// DockerProjects is where the Docker image keeps the owner's projects.
+const DockerProjects = "/projects"
+
+// projectsDir is DockerProjects, or a test's folder.
+var projectsDir = DockerProjects
 
 type folderList struct {
 	State   string   `json:"state"` // empty | exists | new | bad
