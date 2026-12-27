@@ -14,8 +14,9 @@
 // name ends in ledger.json, which git ignores.
 //
 // Run it from the repository's root. It signs in with a link to the owner's Pi
-// login, never a copy, and removes everything it made but ledger.json. A cell
-// already judged is not run again. -table only prints the table.
+// login, never a copy, and removes its temporary folders; it keeps the ledger
+// (splitledger.json with -split) and, with -keep, each run's project and log.
+// A cell already judged is not run again. -table only prints the table.
 package main
 
 import (

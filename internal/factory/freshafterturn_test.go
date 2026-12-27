@@ -31,7 +31,7 @@ func holdStatsRead(t *testing.T, role string) (reading <-chan struct{}, release 
 	return in, release
 }
 
-// answered waits for a Fresh start's answer.
+// freshStartAnswer waits for a Fresh start's answer.
 func freshStartAnswer(t *testing.T, ch <-chan error) error {
 	t.Helper()
 	select {

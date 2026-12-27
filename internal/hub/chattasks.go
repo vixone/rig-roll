@@ -32,7 +32,8 @@ func (h *Hub) News() []chat.News {
 		}
 		for _, n := range f.PhoneNews() {
 			out = append(out, chat.News{Team: e.ID, TeamName: e.Name, Item: n.Item, Key: n.Key, Card: n.Card, Task: n.Task,
-				Schedule: n.Schedule, When: n.When, Send: n.Send, Phone: n.Phone, How: n.How, Report: n.Report, Result: n.Result})
+				Schedule: n.Schedule, When: n.When, Send: n.Send, Phone: n.Phone, How: n.How, Report: n.Report, Result: n.Result,
+				Merged: n.Merged, Sentence: n.Sentence, Need: n.Need})
 		}
 	}
 	return out

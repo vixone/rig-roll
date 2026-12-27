@@ -16,7 +16,7 @@ import (
 	"rigroll/internal/store"
 )
 
-// The notes clean-up (T-167). The retro's turn lists every member's notes,
+// The notes clean-up. The retro's turn lists every member's notes,
 // and the Lead's answer names, per member, the notes to remove and new ones
 // that sum up what is worth keeping. rig-roll copies all notes to
 // backups/notes-<UTC time>-<retro>/ and then writes each member's new list

@@ -173,7 +173,7 @@ true true`)
 
 // The fields of Spend, How work runs, Definition and Scaling have real
 // labels: clicking one puts the cursor in its field, and the field is named
-// by it (T-60).
+// by it.
 func TestThePageLabelsItsSettingsFields(t *testing.T) {
 	wantSaid(t, `
 const pages = { spend: ['cfg-limit', 'cfg-slow'], work: ['cfg-check', 'cfg-retro'], definition: ['cfg-name', 'cfg-export'], scale: ['cfg-cap', 'cfg-idle', 'cfg-atonce'] };

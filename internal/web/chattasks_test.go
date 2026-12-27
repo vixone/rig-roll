@@ -39,7 +39,7 @@ func TestATaskFromThePhoneAndItsReport(t *testing.T) {
 	if resp, b := e.do("POST", "/api/f/"+id+"/items/T-1/lane", e.origin(), map[string]any{"lane": "stopped", "seen": item.Lane, "sure": true}, nil); resp.StatusCode != 200 {
 		t.Fatalf("stop: %d %s", resp.StatusCode, b)
 	}
-	if got := said(3); !strings.Contains(got, "Alpha: T-1 Count the pages") || !strings.Contains(got, "stopped") {
+	if got := said(3); got != "Alpha · Stopped\nT-1 Count the pages\n\nStopped by you." {
 		t.Fatalf("report: %q", got)
 	}
 	if resp, b := e.do("PUT", "/api/chat/reports", e.origin(), map[string]any{"which": "some"}, nil); resp.StatusCode != 409 {

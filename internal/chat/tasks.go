@@ -60,6 +60,10 @@ type News struct {
 	Send, Phone    bool
 	How            string // done, done (not merged), closed, failed, stopped or waiting
 	Report, Result string
+	// Of an end with Send off (phoneshort.go): whether its branch was
+	// merged, the sentence that shows first and what the owner must do.
+	Merged         bool
+	Sentence, Need string
 }
 
 // setMenu sets the bot's menu and gives the token it is set for, "" to try
@@ -239,7 +243,7 @@ func (b *Bridge) collectNews() {
 				if t, ok := find(teams, teamKey{Team: n.Team}); ok {
 					from = keyOf(t)
 				}
-				b.putText(from, newsText(n))
+				b.putText(from, newsText(n, b.opt.Service.Longest()))
 				if n.Item == "pause" && n.How == "paused" {
 					b.buttons([]Button{{"Resume", resumeData + n.Team}})
 				}
@@ -261,10 +265,14 @@ var howWords = map[string]string{
 }
 
 // newsText is the message of a piece of news: the whole result for a schedule
-// that sends it, else the short report. The members' words are formatted.
-func newsText(n News) Text {
+// that sends it, else the few lines of a task's end, in one message of at most
+// most units. The members' words are formatted.
+func newsText(n News, most int) Text {
 	if n.Item == "pause" {
 		return plain(n.TeamName + ": " + n.Report)
+	}
+	if !n.Send {
+		return endText(n, most)
 	}
 	under := func(head, body string) Text {
 		head = strings.TrimSpace(head)
@@ -272,9 +280,6 @@ func newsText(n News) Text {
 			return plain(head)
 		}
 		return join(plain(head+"\n\n"), formatted(body))
-	}
-	if !n.Send {
-		return under(n.TeamName+": "+n.Task+"\n"+howWords[n.How], n.Report)
 	}
 	head := n.TeamName + ", schedule " + n.Schedule + " (" + n.When + ")\n" + n.Task
 	if n.How != "done" {

@@ -14,7 +14,7 @@ import (
 	"rigroll/internal/plan"
 )
 
-// The plan limits (T-229): one record for the hub, shown the same in every
+// The plan limits: one record for the hub, shown the same in every
 // team, asked for by the page's POST and by team_read.
 func TestPlanLimitsAreOneForAllTeams(t *testing.T) {
 	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY"} {

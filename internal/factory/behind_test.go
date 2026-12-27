@@ -244,7 +244,8 @@ func TestS6AClashKeepsTheOwnersWordsForTheStageThatWasDue(t *testing.T) {
 	}
 }
 
-// S6: through the whole run, the words are in the fix and in the build.
+// S6: through the whole run, the owner's words for the stage are in the
+// build brief that follows a clash and its fix.
 func TestS6TheBuildAfterAClashReadsTheOwnersWords(t *testing.T) {
 	f, log, plan := clashRun(t, pitest.Rule{Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}})
 	f.mu.Lock()

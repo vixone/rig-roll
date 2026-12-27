@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// T-100: Done is final. Every door that could start a task in Done again
+// Done is final. Every door that could start a task in Done again
 // answers with one sentence, and changes nothing.
 
 // doneTasks gives a task closed by hand and a merged one, both in Done.

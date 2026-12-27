@@ -3,7 +3,7 @@ package web
 import "testing"
 
 // The Lead's second session only sizes tasks: the hub refuses it every
-// call that would act on a task, a card or the team (T-272).
+// call that would act on a task, a card or the team.
 func TestTheLeadsSecondSessionMayOnlyLookAndNote(t *testing.T) {
 	e := start(t)
 	l := &leadEnv{env: e, id: e.create("Tools")}

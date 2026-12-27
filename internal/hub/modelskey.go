@@ -1,7 +1,7 @@
 package hub
 
 // A provider the owner added in Pi's models.json signs in with its own key
-// there (T-183). Pi offers such a provider only when it has one.
+// there. Pi offers such a provider only when it has one.
 
 import (
 	"bytes"

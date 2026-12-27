@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Lines for the Lead that ask nothing of it (token cost design, section 5).
+// Lines for the Lead that ask nothing of it (docs/design.md 8.1).
 // They start no turn: they wait in state.json (State.HeldNotes) and go in
 // front of the Lead's next turn of any kind (leadLoop).
 

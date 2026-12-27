@@ -98,7 +98,7 @@ func noteIDs(ns []Note) string {
 	return strings.Join(ids, " ")
 }
 
-// Notes are found by their words, newest first.
+// Notes are found by any of their words, the best fit first.
 func TestNotesAreFoundByTheirWords(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, project(t, buildOnly, "builder:implement"))
@@ -107,11 +107,11 @@ func TestNotesAreFoundByTheirWords(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := noteIDs(f.SearchNotes("lead", "MERGE check")); got != "N-3" {
-		t.Fatalf("found %q, want N-3", got)
+	if got := noteIDs(f.SearchNotes("lead", "MERGE check")); got != "N-3 N-2" {
+		t.Fatalf("found %q, want N-3 N-2", got)
 	}
-	if got := noteIDs(f.SearchNotes("lead", "merge")); got != "N-3 N-2" {
-		t.Fatalf("found %q, want N-3 N-2 (newest first)", got)
+	if got := noteIDs(f.SearchNotes("lead", "merge")); got != "N-2 N-3" {
+		t.Fatalf("found %q, want N-2 N-3 (the shorter note fits better)", got)
 	}
 }
 

@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -8,7 +9,7 @@ import (
 )
 
 // Steps rig-roll takes itself when there is nothing for the Lead to judge
-// (T-70), so a task costs the Lead fewer turns. A team that wants the Lead
+// so a task costs the Lead fewer turns. A team that wants the Lead
 // on every route and report sets x-rig-roll.leadRoutes: ask in its
 // factory.yaml (ofs.Factory.AskLead).
 
@@ -70,18 +71,28 @@ func (f *Factory) ownReport(it *Item) (string, string) {
 	var b strings.Builder
 	var sum string
 	who := f.memberName(r.From)
+	said, need, rest := splitShort(r.Handover) // phoneshort.go
 	switch {
 	case r.Route != "small" && f.reviewStage() != nil && r.Stage == f.reviewStage().Name && verdict(r.Handover) == "ready":
+		said = cmp.Or(said, fmt.Sprintf("It is built, and %s found it ready.", who))
 		fmt.Fprintf(&b, "Done: %s's verdict is ready.", who)
 		sum = "Reviewed: ready."
 	case r.Route == "small" && f.implementStage() != nil && r.Stage == f.implementStage().Name:
+		said = cmp.Or(said, fmt.Sprintf("%s built it, with no review.", who))
 		fmt.Fprintf(&b, "Done: a small task, built by %s with no plan and no review.", who)
 		sum = "Built: a small task."
 	default:
 		return "", ""
 	}
-	if first := firstLine(r.Handover); first != "" {
+	if first := firstLine(rest); first != "" {
+		if strings.Count(first, "**")%2 == 1 {
+			first = strings.Replace(first, "**", "", 1) // firstLine took the other
+		}
 		fmt.Fprintf(&b, " %s's hand-over starts: %s", who, first)
+	}
+	short := "In short: " + said + "\n" // the same paragraph as "Done:"
+	if need != "" {
+		short += "You need to: " + need + "\n"
 	}
 	b.WriteString("\n\nWhat was done, how it was checked and what is left are in the hand-overs above.")
 	if shots := f.shotsLine(it); shots != "" {
@@ -94,5 +105,5 @@ func (f *Factory) ownReport(it *Item) (string, string) {
 	if f.st.Config.Auto {
 		b.WriteString("\n\nAuto mode was on: no one asked you at the gates; the hand-overs state the team's assumptions.")
 	}
-	return b.String(), sum
+	return short + b.String(), sum
 }

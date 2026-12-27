@@ -14,7 +14,7 @@ import (
 	"rigroll/internal/platform"
 )
 
-// T-293: a check that fails is run once more before its result counts.
+// A check that fails is run once more before its result counts.
 
 // flakyCheck is a check that fails its first run, naming test as failed
 // (no test when empty), and passes after it. count gets a line a run.

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// T-273: a build that worked waits for the members before it replaces the
+// A build that worked waits for the members before it replaces the
 // binary; a failed build asks nobody to wait.
 
 func TestARestartWaitsAfterTheBuildAndBeforeTheSwap(t *testing.T) {

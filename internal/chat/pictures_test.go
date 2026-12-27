@@ -64,7 +64,7 @@ func (r *rig) took(n int) string {
 	return r.hub.pictures()[n-1]
 }
 
-// answers waits for the next message to the phone after before.
+// tells waits for the next message to the phone after before.
 func (r *rig) tells(before int, want ...string) {
 	r.t.Helper()
 	has(r.t, r.sent(before + 1)[before], want...)
@@ -72,7 +72,7 @@ func (r *rig) tells(before int, want ...string) {
 
 func (r *rig) sentCount() int { return len(r.tg.Sent()) }
 
-// waiting reads what chat.json holds.
+// saved reads what chat.json holds.
 func (r *rig) saved() string {
 	b, _ := os.ReadFile(filepath.Join(r.home, "chat.json"))
 	return string(b)

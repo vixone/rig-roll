@@ -249,8 +249,8 @@ func TestAStoppedNeedThatGoesOnIsWaitedForAgain(t *testing.T) {
 	waitLane(t, f, id, LaneWaiting)
 }
 
-// A task blocked by hand before this build, read from its file, starts
-// after the merge. The merge may have been while the team was closed.
+// A task blocked by hand, read from its file, starts after its need is
+// merged. The merge may have been while the team was closed.
 func TestATaskBlockedBeforeStartsAfterTheMerge(t *testing.T) {
 	f, dir := needsTeam(t)
 	a, b := newTask(f, "First"), newTask(f, "Second")

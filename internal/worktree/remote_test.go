@@ -89,6 +89,8 @@ func TestFetchPushAndForwardNeverByForce(t *testing.T) {
 	}
 }
 
+// Nothing is pushed here: remoteKind sorts what git said into a kind of
+// failure.
 func TestPushOverSSHSaysWhyItWasRefused(t *testing.T) {
 	for said, kind := range map[string]RemoteKind{
 		"ERROR: The key you are authenticating with has been marked as read only.\nfatal: Could not read from remote repository.":                          Refused,

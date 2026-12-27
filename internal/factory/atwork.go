@@ -2,7 +2,7 @@ package factory
 
 import "slices"
 
-// Who is at work on a task now (T-174), for the task's tag on the page and
+// Who is at work on a task now, for the task's tag on the page and
 // the owner's board.
 
 // AtWork is who works on a task now: "merge" and "check" are rig-roll,

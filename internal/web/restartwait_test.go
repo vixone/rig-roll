@@ -16,7 +16,7 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// T-273: a restart cuts no running command.
+// A restart cuts no running command.
 
 // restartEnv is a server whose members can call it, and which can be
 // restarted on the same address and home.
@@ -203,7 +203,7 @@ func TestARestartLetsACommandEndAndTheStageGoesOn(t *testing.T) {
 	}
 }
 
-// chats are two members of Other at work: stuck's command does not end,
+// startChats puts two members of Other to work: stuck's command does not end,
 // and free's ends once its gate opens, so free is held before its second.
 func startChats(t *testing.T, limit time.Duration) (r *restartEnv, stuck, free two) {
 	t.Helper()

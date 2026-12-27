@@ -202,7 +202,6 @@ type StageRun struct {
 // owner is asked.
 const visitLimit = 5
 
-// waitingToStart tells a summary that only says a task waits in line.
 // stageDoing is what a member does in a stage, in plain words: build is
 // "building", review "reviewing"; a stage without a word of its own is
 // "working on <stage>".
@@ -229,6 +228,7 @@ func stageDone(stage string) string {
 	return CapitalFirst(stage) + " is done."
 }
 
+// waitingToStart tells a summary that only says a task waits in line.
 func waitingToStart(s string) bool {
 	return strings.HasPrefix(s, "Queued") || s == startingLine || strings.HasPrefix(s, "Going back to the team")
 }
@@ -511,7 +511,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			work = it.Work
 		}
 		// Who has the task now, in the owner's words: the copy and what it
-		// does, never rig-roll's own work-item id (T-112).
+		// does, never rig-roll's own work-item id.
 		it.Summary = fmt.Sprintf("%s is %s.", f.workerLabel(m), stageDoing(stage.Name))
 		f.saveItem(it)
 		f.saveState()
@@ -1064,7 +1064,7 @@ func (f *Factory) step(id string) (bool, error) {
 			}
 			r.Notes = []string{shotMissing + " Take one with the browser on your test hub, look at it, and list it in your hand-over."}
 			r.WorkItem = ""
-			wi.Summary = firstLine(reply)
+			wi.Summary = summaryLine(reply)
 			f.setState(wi, "done")
 			wi.Blocks = append(wi.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
 			it.Blocks = append(it.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
@@ -1087,7 +1087,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if m.Kind == "implement" && f.git && r.Conflict == nil {
 			f.clashWarning(it)
 		}
-		wi.Summary = firstLine(reply)
+		wi.Summary = summaryLine(reply)
 		f.setState(wi, "done")
 		// The stage is over: its member no longer has the task. The next
 		// step (gates, route, the next stage's wait) says who has it.
@@ -1454,7 +1454,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
-		it.Report, it.Summary = reply, firstLine(reply)
+		it.Report, it.Summary = reply, summaryLine(reply)
 		r.KeptReported = kept
 		if !judge || !f.accept(it, reply) {
 			f.advance(it, "merge", r.Stage)

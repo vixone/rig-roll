@@ -50,7 +50,7 @@ func (f *fake) run(_ context.Context, command string, stdin io.Reader, stdout io
 	return nil
 }
 
-// ran says how many commands held part.
+// count says how many of the commands that ran held part.
 func (f *fake) count(part string) int {
 	n := 0
 	for _, c := range f.ran {
