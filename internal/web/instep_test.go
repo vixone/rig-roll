@@ -16,7 +16,7 @@ func stepJS(t *testing.T) string {
 		t.Fatal("the page does not watch whether its tab is hidden")
 	}
 	code := ""
-	for _, name := range []string{"soon", "loadFactory", "loadItem", "loadBoard", "rereadList", "farPath", "connectFactory", "onFactoryEvent", "curOpenId", "boardMove", "laneItem"} {
+	for _, name := range []string{"soon", "loadFactory", "loadItem", "loadBoard", "rereadList", "farPath", "connectFactory", "onFactoryEvent", "curOpenId", "boardMove", "laneItem", "itemPost"} {
 		code += fn(t, src, name)
 	}
 	return `

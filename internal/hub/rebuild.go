@@ -181,6 +181,7 @@ func (h *Hub) MergeWaiting() bool {
 	return false
 }
 
+// allFactories is every team running here.
 func (h *Hub) allFactories() []*factory.Factory {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -202,21 +203,16 @@ func (h *Hub) RebuildNote() string {
 // working".
 func (h *Hub) Busy() []string {
 	h.mu.Lock()
-	var names []string
-	fs := map[string]string{}
-	for _, e := range h.reg {
-		names = append(names, e.ID)
-		fs[e.ID] = e.Name
-	}
+	reg := slices.Clone(h.reg)
 	h.mu.Unlock()
 	var out []string
-	for _, id := range names {
-		f := h.Factory(id)
+	for _, e := range reg {
+		f := h.Factory(e.ID)
 		if f == nil {
 			continue
 		}
 		for _, b := range f.Busy() {
-			out = append(out, fs[id]+": "+b)
+			out = append(out, e.Name+": "+b)
 		}
 	}
 	return out
@@ -231,12 +227,8 @@ func (h *Hub) Notify() { h.notify() }
 func (h *Hub) SetDrain(on bool) {
 	h.mu.Lock()
 	h.drain = on
-	var fs []*factory.Factory
-	for _, f := range h.factories {
-		fs = append(fs, f)
-	}
 	h.mu.Unlock()
-	for _, f := range fs {
+	for _, f := range h.allFactories() {
 		f.SetDrain(on)
 	}
 	h.notify()
@@ -251,14 +243,8 @@ func (h *Hub) Draining() bool {
 
 // DrainStages is how many stages a drain still waits for, in every team.
 func (h *Hub) DrainStages() int {
-	h.mu.Lock()
-	var fs []*factory.Factory
-	for _, f := range h.factories {
-		fs = append(fs, f)
-	}
-	h.mu.Unlock()
 	n := 0
-	for _, f := range fs {
+	for _, f := range h.allFactories() {
 		n += f.DrainStages()
 	}
 	return n
@@ -267,28 +253,17 @@ func (h *Hub) DrainStages() int {
 // WorkingMembers is how many members are in a turn now, in every team here.
 func (h *Hub) WorkingMembers() int {
 	n := 0
-	for _, f := range h.all() {
+	for _, f := range h.allFactories() {
 		n += f.WorkingMembers()
 	}
 	return n
-}
-
-// all is every team running here.
-func (h *Hub) all() []*factory.Factory {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	fs := make([]*factory.Factory, 0, len(h.factories))
-	for _, f := range h.factories {
-		fs = append(fs, f)
-	}
-	return fs
 }
 
 // StopWords names, for the page, what a restart stops: "Stopping 3
 // members and 1 check", or "Stopping" when nothing is at work.
 func (h *Hub) StopWords() string {
 	checks := 0
-	for _, f := range h.all() {
+	for _, f := range h.allFactories() {
 		checks += f.ChecksRunning()
 	}
 	return stopWords(h.WorkingMembers(), checks)

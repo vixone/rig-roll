@@ -11,6 +11,7 @@ import (
 
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
+	"rigroll/internal/platform"
 )
 
 // Agentic access parity: anything the owner can do to a team on the page,
@@ -1073,11 +1074,7 @@ func exportTo(f *factory.Factory, dir string) error {
 	if strings.TrimSpace(dir) == "" {
 		return errors.New("Name the folder to export to.")
 	}
-	if strings.HasPrefix(dir, "~") {
-		if parent, err := hub.CheckDir("~"); err == nil {
-			dir = parent + dir[1:]
-		}
-	}
+	dir, _ = platform.ExpandHome(dir)
 	return hub.Export(f.Project, dir)
 }
 

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"rigroll/internal/ofs"
+	"rigroll/internal/platform"
 )
 
 // Bringing the team's live definition (.rig-roll/factory) up to date from
@@ -48,11 +49,7 @@ func (f *Factory) DefinitionSource(dir string) (string, error) {
 		}
 		return def, nil
 	}
-	if strings.HasPrefix(dir, "~") {
-		if home, err := os.UserHomeDir(); err == nil {
-			dir = home + dir[1:]
-		}
-	}
+	dir, _ = platform.ExpandHome(dir)
 	if !filepath.IsAbs(dir) {
 		dir = filepath.Join(f.Project, dir)
 	}

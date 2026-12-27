@@ -526,17 +526,15 @@ func (s *script) room(more int) error {
 	return nil
 }
 
-func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-
 // commandFor is what a member runs: the owner's command in its own copy of
 // -dir, with his home folder, so that tools find their caches.
 func (h *hub) commandFor(member string) string {
 	line := `unset $(env | sed -n 's/^\(RIGROLL_[A-Za-z_]*\)=.*/\1/p') RIGROLL_HOME PI_OFFLINE XDG_DATA_HOME; `
 	if v := os.Getenv("XDG_DATA_HOME"); v != "" {
-		line += "export XDG_DATA_HOME=" + quote(v) + "; "
+		line += "export XDG_DATA_HOME=" + platform.ShellQuote(v) + "; "
 	}
 	home, _ := os.UserHomeDir()
-	return line + "cd " + quote(filepath.Join(h.dir, "work", member)) + " && HOME=" + quote(home) + " sh -c " + quote(h.s.command) + "; echo exit=$?"
+	return line + "cd " + platform.ShellQuote(filepath.Join(h.dir, "work", member)) + " && HOME=" + platform.ShellQuote(home) + " sh -c " + platform.ShellQuote(h.s.command) + "; echo exit=$?"
 }
 
 const workerMD = `---

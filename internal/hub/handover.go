@@ -37,8 +37,8 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 			h.deliver(from, d.ID, ho, "")
 			continue
 		}
-		if !h.linkLive(l.ID) {
-			continue // removed while the others were sent
+		if _, live := h.linkByID(l.ID); !live {
+			continue // removed while the others were sent; it passes nothing
 		}
 		q := fmt.Sprintf("Send %s's result to %s's Lead?", d.ID, toName)
 		if l.Prompt != "" {
@@ -94,7 +94,7 @@ func (h *Hub) onLinkAnswer(from *factory.Factory, item string, d factory.Decisio
 // says in the sending task what happened.
 func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, note string) {
 	name := h.nameOf(ho.To, ho.ToName)
-	into, live := h.linkInto(ho.Link)
+	l, live := h.linkByID(ho.Link)
 	if ho.Link != "" && !live {
 		from.Note(item, "Not sent to "+name+": the link was removed.")
 		return
@@ -116,36 +116,17 @@ func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, n
 	if note != "" {
 		text += "\n\nThe owner adds: " + note
 	}
-	id, err := to.OpenLinked(text, ho.Title, factory.Origin{Factory: from.ID, FactoryName: h.nameOf(from.ID, from.Name), Task: item, Chain: ho.Chain, Project: from.Project}, into)
+	id, err := to.OpenLinked(text, ho.Title, factory.Origin{Factory: from.ID, FactoryName: h.nameOf(from.ID, from.Name), Task: item, Chain: ho.Chain, Project: from.Project}, l.Into)
 	if err != nil {
 		from.Note(item, "Could not send this to "+name+": "+err.Error())
 		return
 	}
-	if into == factory.LaneBacklog {
+	if l.Into == factory.LaneBacklog {
 		from.Note(item, "Put in "+name+"'s Backlog as "+id+".")
 	} else {
 		from.Note(item, "Sent to "+name+"'s Lead as "+id+".")
 	}
 	h.notify()
-}
-
-// linkLive says whether the link is still there; a removed link passes
-// nothing, even on a card raised before it was removed.
-func (h *Hub) linkLive(id string) bool {
-	_, live := h.linkInto(id)
-	return live
-}
-
-// linkInto is the lane a link's work lands in now ("" is Waiting), and
-// whether the link is still there.
-func (h *Hub) linkInto(id string) (string, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	i := h.linkIndexLocked(id)
-	if i < 0 {
-		return "", false
-	}
-	return h.links[i].Into, true
 }
 
 // handoverFrame is rig-roll's fixed words around the owner's prompt in the
@@ -192,10 +173,8 @@ func handoverText(fromName, project string, d factory.Done, prompt string) strin
 func (h *Hub) nameOf(id, def string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for _, e := range h.reg {
-		if e.ID == id {
-			return e.Name
-		}
+	if i := h.entryLocked(id); i >= 0 {
+		return h.reg[i].Name
 	}
 	return def
 }
