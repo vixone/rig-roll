@@ -78,8 +78,15 @@ func (f *Factory) drainStages() int {
 			n++ // a handover note in idle time (idle.go)
 		}
 	}
+	lead := f.member(f.def.Foreman)
 	for _, t := range f.st.LeadQueue {
-		if t.Task != "" && !f.heldTurn(t) {
+		if t.onCall() && !t.Running {
+			// It waits for its command, also the Lead's own stage: a
+			// rebuild does not wait for that (calls.go).
+			if t.Kind == "stage" && lead != nil && f.busy[lead.Copy] == t.Task {
+				n--
+			}
+		} else if t.Task != "" && !f.heldTurn(t) {
 			n++
 		}
 	}

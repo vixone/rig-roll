@@ -119,6 +119,9 @@ func (f *Factory) Board() Board {
 			}
 			c.MayGo = append(c.MayGo, l)
 		}
+		if line, _ := f.waitsOnCommand(it.ID); line != "" {
+			c.Why = line
+		}
 		c.Goal = f.goalView(it)
 		c.ForYou = it.Lane != LaneDone && it.Lane != LaneStopped && (it.ownerPending() != nil || c.Goal != nil && c.Goal.Ask)
 		if it.Lane == LaneBacklog && it.Run != nil {
