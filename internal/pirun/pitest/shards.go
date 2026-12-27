@@ -163,6 +163,7 @@ func runSplit() (code int, split bool) {
 		ran    = map[string]float64{}
 		clock  waitClock
 		short  = shortRun()
+		late   = lateRun(&clock, short)
 	)
 	defer clock.sayOnStop(stops...)()
 	next := func() (batch []string, number int) {
@@ -187,7 +188,7 @@ func runSplit() (code int, split bool) {
 			mine := rank()
 			for left() > 0 {
 				clock.add(0, 1)
-				taken := lineUp(mine, short)
+				taken := lineUp(mine, short, late)
 				clock.add(1, -1)
 				release := func() { taken(); clock.add(-1, 0) }
 				if mine == rankMember {
