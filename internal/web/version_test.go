@@ -15,7 +15,7 @@ func TestTheAppStatusHasTheVersion(t *testing.T) {
 	u.Running = update.Build{Revision: "d175b5e0123456789", Modified: true}
 	e.srv.Update = u
 	_, b := e.do("GET", "/api/app", "", nil, nil)
-	var a AppStatus
+	var a appStatus
 	json.Unmarshal(b, &a)
 	if a.Version != "d175b5e with uncommitted changes" || a.ReadyMade || !strings.Contains(string(b), `"version"`) {
 		t.Fatalf("app: %s", b)

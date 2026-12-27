@@ -105,15 +105,9 @@ console.log(String(criteriaBox('T-1', [{ text: '<img src=x onerror=alert(1)>', m
 // the merge card repeats it and says the count in its headline.
 func TestTheTaskAndItsMergeCardShowTheCriteria(t *testing.T) {
 	src := pageScript(t)
-	js := criteriaJS(t, src) + paneJS(t, src) + fn(t, src, "decHead") + `
-const LEAD = { name: 'lead', lead: true, displayName: 'Lead', copies: [] }, lead = () => 'lead';
-const S = { m: 'lead', critOpen: {}, items: {}, otherText: '', fac: { items: [] } };
-function curOpenId() { return 'T-1'; } function members() { return [LEAD]; }
-function slOf() { return ['Building', '', '']; } function memberLook() { return { color: '', tint: '' }; }
-function blockColor() { return ''; } function blockTo() { return ''; } function nameOf(x) { return x; } function originText() { return ''; }
-function canEditTask() { return false; } function canRenameTask() { return false; } function lineMoves() { return {}; } function stateButton() { return ''; }
-function doneForGood() { return false; } function editForm() { return ''; } function checkBox() { return null; } function filesBox() { return null; }
-function linkify(x) { return x; } function md(x) { return x; } function fileRow() { return ''; }
+	js := paneStubs + criteriaJS(t, src) + paneJS(t, src) + fn(t, src, "decHead") + `
+function slOf() { return ['Building', '', '']; } function originText() { return ''; }
+function editForm() { return ''; } function checkBox() { return null; } function filesBox() { return null; } function fileRow() { return ''; }
 const cs = ` + judgedThree + `;
 const show = (step, criteria, decisions) => {
   S.items['T-1'] = { id: 'T-1', kind: 'conversation', member: 'lead', title: 'x', state: 'open', run: { step, criteria }, blocks: [{ who: 'you', text: 'THE REQUEST' }, { who: 'builder', text: 'THE BUILD' }], decisions };

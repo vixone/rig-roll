@@ -60,7 +60,7 @@ func tidyPreviewText(p factory.TidyPlan) string {
 	}
 	var moves, goes []factory.TidyEntry
 	for _, e := range p.Remove {
-		if e.Group == "archive" {
+		if e.Group == factory.GroupArchive {
 			moves = append(moves, e)
 		} else {
 			goes = append(goes, e)
@@ -92,7 +92,7 @@ func tidyDoneText(lines []factory.TidyLine) string {
 			failed = append(failed, l.What+" ("+strings.TrimPrefix(l.Result, "failed: ")+")")
 			continue
 		}
-		if l.Group == "archive" {
+		if l.Group == factory.GroupArchive {
 			moved++
 			continue
 		}

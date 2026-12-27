@@ -128,20 +128,17 @@ func TestAPromptChangeKeepsTheOtherSections(t *testing.T) {
 		{"its own heading in the text", map[string]string{"report": "## How it reports\n\nLong."}, with("Short.", "Long.")},
 		{"nothing sent", map[string]string{}, promptFull},
 	}
-	for way, set := range promptWays {
-		t.Run(way, func(t *testing.T) {
-			e := startPrompt(t, promptFull)
-			for _, c := range cases {
-				e.put(promptFull)
-				ok, msg := set(e, c.sec, map[string]any{"thinking": "low"})
-				if !ok {
-					t.Fatalf("%s: refused: %s", c.name, msg)
-				}
-				t.Log(c.name)
-				e.file(c.want)
+	bothWays(t, promptFull, func(t *testing.T, e *promptEnv, set send) {
+		for _, c := range cases {
+			e.put(promptFull)
+			ok, msg := set(e, c.sec, map[string]any{"thinking": "low"})
+			if !ok {
+				t.Fatalf("%s: refused: %s", c.name, msg)
 			}
-		})
-	}
+			t.Log(c.name)
+			e.file(c.want)
+		}
+	})
 }
 
 // The page may send every section it holds, as it reads them.

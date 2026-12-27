@@ -72,14 +72,7 @@ func TestATeamIsMadeOnAServerAndRemovedThere(t *testing.T) {
 	logged := &syncBuffer{}
 	log.SetOutput(logged)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
-	key := keyed(t, server)
-	laptop := rig(t, filepath.Join(t.TempDir(), "laptop-projects"))
-	laptop.srv.KeyDir, laptop.srv.RemoteRetry = t.TempDir(), 50*time.Millisecond
-	tun := tunnelTo(t, server.ts.URL)
-	t.Cleanup(func() { hangUp(laptop.srv) })
-	if code, msg := laptop.connect("Lab", tun.ts.URL, key); code != 200 {
-		t.Fatal(code, msg)
-	}
+	laptop, tun, key := joinLab(t, server)
 
 	// call is what the laptop's page does, and no answer holds the token.
 	call := func(method, path string, body any) (int, map[string]any) {

@@ -266,12 +266,20 @@ for (const f of [{ id: 'ok', name: 'Ok', open: 0, done: 0 }, { id: 'bad', name: 
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	body := fn(t, src, "setDefinition")
-	i, j := strings.Index(body, "defCard(f)"), strings.Index(body, "id: 'cfg-remove'")
-	if i < 0 || j < i || !strings.Contains(body[j:], "openRemove({ id: S.fid") {
-		t.Error("Definition does not end with Remove")
-	}
-	if !strings.Contains(src, "if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); }") || !strings.Contains(src, "under(viewSettings())") {
-		t.Error("Escape or the settings window under the remove window is not handled")
+	// In Definition, Remove comes last; its window holds Settings still, and
+	// Escape closes only that window.
+	got := wired(t, `
+const held = () => { let n = $('cfg-remove'); while (n && !(n.hasAttribute && n.hasAttribute('inert'))) n = n.parentNode; return !!n; };
+show({ settings: 'definition' });
+const all = $('set-body').querySelectorAll('button');
+say('last', all[all.length - 1].getAttribute('id'));
+click($('cfg-remove')); paint();
+say('open', S.modal, held());
+press('Escape'); paint();
+say('closed', !S.modal, S.settings, held());
+`)
+	want = "last cfg-remove\nopen remove true\nclosed true definition false"
+	if strings.TrimSpace(got) != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

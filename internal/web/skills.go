@@ -52,11 +52,11 @@ func (s *Server) skillAdd(w http.ResponseWriter, r *http.Request, f *factory.Fac
 }
 
 func (s *Server) skillRemove(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
-	answer(w, http.StatusBadRequest, map[string]bool{"ok": true}, f.RemoveSkill(r.PathValue("m"), r.PathValue("name")))
+	answer(w, http.StatusBadRequest, map[string]string{}, f.RemoveSkill(r.PathValue("m"), r.PathValue("name")))
 }
 
 func (s *Server) skillUndo(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
-	answer(w, http.StatusBadRequest, map[string]bool{"ok": true}, f.UndoSkill(r.PathValue("m"), r.PathValue("name")))
+	answer(w, http.StatusBadRequest, map[string]string{}, f.UndoSkill(r.PathValue("m"), r.PathValue("name")))
 }
 
 // proposal is the Lead's proposal as a request for the skill.

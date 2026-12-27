@@ -60,7 +60,7 @@ func planningTask(t *testing.T) (*env, string, *factory.Factory) {
 		t.Fatalf("say: %d %s", resp.StatusCode, b)
 	}
 	f := e.hub.Factory(fid)
-	waitUntil(t, "the Analyst at work on T-1", func() bool {
+	wait(t, "the Analyst at work on T-1", func() bool {
 		for _, task := range f.BusyWith() {
 			if task == "T-1" {
 				return laneOnBoard(t, e, fid, "T-1") == "understand"

@@ -102,7 +102,7 @@ func (s *Server) sendSet(w http.ResponseWriter, r *http.Request, f *factory.Fact
 		return
 	}
 	if in.Branch == nil {
-		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+		fail(w, http.StatusBadRequest, errUnread)
 		return
 	}
 	_, err := f.SetSendTo(*in.Branch)

@@ -121,16 +121,16 @@ func TestShowOlderUnderDone(t *testing.T) {
 	got := olderJS(t, `
 console.log(!!by(draw(), 'older-btn'), words(by(press('done'), 'older-btn')));
 S.fac.older = 0; console.log(!!by(draw(), 'older-btn')); S.fac.older = 2;
-by(draw(), 'older-btn').attrs.onclick(); console.log(words(by(draw(), 'older')), focused.join());
+by(draw(), 'older-btn').props.onclick(); console.log(words(by(draw(), 'older')), focused.join());
 await tick(); console.log(older(), '/', words(by(draw(), 'older-btn')), '/', words(by(draw(), 'older')).includes('and 1 more: search to find one.'));
-by(draw(), 'older-q').attrs.oninput({ target: { value: 'C-9' } }); await tick(); console.log(older());
-by(draw(), 'older-q').attrs.oninput({ target: { value: '<b>' } }); await tick(); console.log(words(by(draw(), 'older')));
+by(draw(), 'older-q').props.oninput({ target: { value: 'C-9' } }); await tick(); console.log(older());
+by(draw(), 'older-q').props.oninput({ target: { value: '<b>' } }); await tick(); console.log(words(by(draw(), 'older')));
 S.fac.older = 3; draw(); draw(); await tick(); // a sweep moved one more: read once again
-fails = true; by(draw(), 'older-q').attrs.oninput({ target: { value: 'x' } }); await tick(); console.log(words(by(draw(), 'older')));
-by(draw(), 'older-btn').attrs.onclick(); console.log(!!by(draw(), 'older-q'));
+fails = true; by(draw(), 'older-q').props.oninput({ target: { value: 'x' } }); await tick(); console.log(words(by(draw(), 'older')));
+by(draw(), 'older-btn').props.onclick(); console.log(!!by(draw(), 'older-q'));
 fails = false; lists.lead = []; S.unfold = {}; showOlder(); console.log(S.unfold.done, !!by(draw(), 'older-q'), words(draw()).includes('No task was done in the last 30 days.'));
 // The jump box, when it finds nothing in the list, offers the older ones.
-S.jump = 'plum'; by(draw(), 'jump-older').attrs.onclick(); console.log(S.jump === '', S.unfold.done, S.older.q);
+S.jump = 'plum'; by(draw(), 'jump-older').props.onclick(); console.log(S.jump === '', S.unfold.done, S.older.q);
 console.log(calls.join(' | '));
 console.log(stateButton({ state: 'done', archived: true }) === '', stateButton({ state: 'done' }));
 `)

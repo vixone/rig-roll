@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // Only rules are in a prompt, so only a change to a rule has the member's Pi
@@ -24,17 +23,10 @@ func TestOnlyAChangedRuleRestartsAPi(t *testing.T) {
 		if _, err := e.f().SayWith(member, text, "", nil, false); err != nil {
 			t.Fatal(err)
 		}
-		deadline := time.Now().Add(25 * time.Second)
-		for {
+		wait(t, member+" to answer "+text, func() bool {
 			log, _ := os.ReadFile(os.Getenv("FAKEPI_LOG"))
-			if strings.Contains(string(log), text) && !e.f().Member(member).Busy() {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("%s did not answer %q", member, text)
-			}
-			time.Sleep(20 * time.Millisecond)
-		}
+			return strings.Contains(string(log), text) && !e.f().Member(member).Busy()
+		})
 		return os.Remove(filepath.Join(run, copyName+".prompt.md")) == nil
 	}
 	own := func(member, tool string, body map[string]any) func() {

@@ -37,8 +37,8 @@ var pageVersion = func() string { h := sha256.Sum256(page); return hex.EncodeToS
 //go:embed fonts
 var fonts embed.FS
 
-// CSP is the content policy every page is served with.
-const CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
+// csp is the content policy every page is served with.
+const csp = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
 
 // Server answers the page.
 type Server struct {
@@ -219,13 +219,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("/api/f/{id}/mock/{part}/{path...}", s.mockFar)
 	s.chatRoutes(m)
 	s.mux = m
-	if s.Hub != nil {
-		s.Hub.SetApprover(s.runApproved)
-	}
+	s.Hub.SetApprover(s.runApproved)
 	s.loadServers()
-	if s.Hub != nil {
-		s.Hub.SetFar(s)
-	}
+	s.Hub.SetFar(s)
 	return http.HandlerFunc(s.guard)
 }
 
@@ -278,7 +274,7 @@ func (s *Server) browserHost() string {
 
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", CSP)
+	w.Header().Set("Content-Security-Policy", csp)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(page)
 }
@@ -306,9 +302,15 @@ func fail(w http.ResponseWriter, code int, err error) {
 	reply(w, code, map[string]string{"error": err.Error()})
 }
 
+// maxBody is the largest body a call may send; errUnread refuses one that
+// cannot be read.
+const maxBody = 4 << 20
+
+var errUnread = errors.New("The request could not be read.")
+
 func read(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(v); err != nil {
-		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(v); err != nil {
+		fail(w, http.StatusBadRequest, errUnread)
 		return false
 	}
 	return true
@@ -343,7 +345,7 @@ func answer(w http.ResponseWriter, code int, v any, err error) {
 func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, struct {
 		hub.Overview
-		Servers []ServerView `json:"servers,omitempty"`
+		Servers []serverView `json:"servers,omitempty"`
 	}{s.Hub.Overview(), s.serverViews()})
 }
 
@@ -402,8 +404,8 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]any{"models": m, "latest": factory.LatestChoices(s.Hub.ModelList())})
 }
 
-// FactoryView is GET /api/f/{id}.
-type FactoryView struct {
+// factoryView is GET /api/f/{id}.
+type factoryView struct {
 	factory.Summary
 	Items       []*factory.ItemSummary `json:"items"`
 	StateDir    string                 `json:"stateDir"`
@@ -412,7 +414,7 @@ type FactoryView struct {
 	Address     string                 `json:"address"`
 	// LeadAsk is what the Lead asks the owner for first, with whether the
 	// owner lets it do that without asking (Settings).
-	LeadAsk []ActionInfo `json:"leadAsk"`
+	LeadAsk []actionInfo `json:"leadAsk"`
 }
 
 // StageView is one stage of the team's blueprint, for How work runs.
@@ -423,7 +425,7 @@ type StageView struct {
 }
 
 func (s *Server) factory(w http.ResponseWriter, r *http.Request, f *factory.Factory) {
-	v := FactoryView{Summary: f.Summary(), Items: f.Items(), StateDir: f.Dir(),
+	v := factoryView{Summary: f.Summary(), Items: f.Items(), StateDir: f.Dir(),
 		RevealLabel: platform.RevealLabel(), Address: s.browserHost() + "/f/" + f.ID, LeadAsk: askList(f), StageList: []StageView{}}
 	if v.Items == nil {
 		v.Items = []*factory.ItemSummary{}
@@ -773,27 +775,29 @@ func (s *Server) shutdown(w http.ResponseWriter, r *http.Request) {
 
 // --- event streams ---
 
-func sse(w http.ResponseWriter) (http.Flusher, bool) {
-	fl, ok := w.(http.Flusher)
-	if !ok {
-		return nil, false
-	}
+// An event stream with nothing to say sends stillHere every heartbeat, well
+// within the silence a far server is given (RemoteSilence).
+const (
+	heartbeat = 20 * time.Second
+	stillHere = ": still here\n\n"
+)
+
+// sse starts an event stream. net/http's writers can all flush.
+func sse(w http.ResponseWriter) http.Flusher {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(200)
-	return fl, true
+	return w.(http.Flusher)
 }
 
 func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
-	fl, ok := sse(w)
-	if !ok {
-		return
-	}
+	fl := sse(w)
 	wake, done := s.Hub.Subscribe()
 	defer done()
 	far, farDone := s.watchServers()
 	defer farDone()
-	fmt.Fprintf(w, "data: {\"app\":%q}\n\n", s.appMark())
+	tell := func() { fmt.Fprintf(w, "data: {\"app\":%q}\n\n", s.appMark()) }
+	tell()
 	fl.Flush()
 	for {
 		select {
@@ -804,11 +808,11 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 			case <-wake:
 			default:
 			}
-			fmt.Fprintf(w, "data: {\"app\":%q}\n\n", s.appMark())
+			tell()
 		case <-far:
-			fmt.Fprintf(w, "data: {\"app\":%q}\n\n", s.appMark())
-		case <-time.After(20 * time.Second):
-			fmt.Fprint(w, ": still here\n\n")
+			tell()
+		case <-time.After(heartbeat):
+			fmt.Fprint(w, stillHere)
 		case <-r.Context().Done():
 			return
 		}
@@ -844,10 +848,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, f *factory.Facto
 			reset = true
 		}
 	}
-	fl, ok := sse(w)
-	if !ok {
-		return
-	}
+	fl := sse(w)
 	wake, done := f.Subscribe()
 	defer done()
 	if reset {
@@ -862,8 +863,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, f *factory.Facto
 		fl.Flush()
 		select {
 		case <-wake:
-		case <-time.After(20 * time.Second):
-			fmt.Fprint(w, ": still here\n\n")
+		case <-time.After(heartbeat):
+			fmt.Fprint(w, stillHere)
 		case <-r.Context().Done():
 			return
 		}
@@ -884,7 +885,6 @@ func linkFail(w http.ResponseWriter, err error) {
 func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		From, To, Prompt string
-		Why              string // the old name of prompt
 		Ask              *bool
 		Into             string // waiting (or empty) or backlog
 		When             string // done (or empty) or hand
@@ -893,7 +893,7 @@ func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ask := in.Ask == nil || *in.Ask
-	l, err := s.Hub.AddLinkWhen(in.From, in.To, firstOf(in.Prompt, in.Why), ask, in.Into, in.When)
+	l, err := s.Hub.AddLinkWhen(in.From, in.To, in.Prompt, ask, in.Into, in.When)
 	if err != nil {
 		linkFail(w, err)
 		return
@@ -944,8 +944,8 @@ func (s *Server) removeLink(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{})
 }
 
-// AppStatus is GET /api/app: the build, and a rebuild a Lead asked for.
-type AppStatus struct {
+// appStatus is GET /api/app: the build, and a rebuild a Lead asked for.
+type appStatus struct {
 	update.Status
 	// Note is the line about the last rebuild a Lead asked for.
 	Note string `json:"note,omitempty"`
@@ -968,8 +968,8 @@ type AppStatus struct {
 	Container bool `json:"container,omitempty"`
 }
 
-func (s *Server) app() AppStatus {
-	var a AppStatus
+func (s *Server) app() appStatus {
+	var a appStatus
 	if s.Update == nil {
 		a.Status = update.Status{State: "idle", Newer: -1, Error: "This server cannot build itself."}
 	} else {

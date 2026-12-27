@@ -49,10 +49,7 @@ func TestAPhoneAnswersATeamsCards(t *testing.T) {
 	if err := f.PatchConfig(factory.ConfigPatch{Check: &check}); err != nil {
 		t.Fatal(err)
 	}
-	e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken})
-	_, st, _ := e.api("POST", "/api/chat/code", nil)
-	e.tg.Say(standin.From{Text: "/start " + st.Code})
-	e.until("the pairing", func() bool { return len(e.tg.Sent()) == 1 })
+	e.pair()
 
 	f.Say("lead", "Add a file", "")
 	gate := e.card("Show the owner the plan")

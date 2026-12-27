@@ -53,6 +53,6 @@ func TestTheSwitchesWriteTheFolder(t *testing.T) {
 	if resp, b := e.do("POST", "/api/f/"+e.id+"/decisions/"+card[1], e.origin(), map[string]string{"answer": "yes"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("%d %s", resp.StatusCode, b)
 	}
-	waitFor(t, func() bool { return !e.f().Summary().Auto })
+	wait(t, "auto mode off", func() bool { return !e.f().Summary().Auto })
 	is("after the Yes", true, false)
 }

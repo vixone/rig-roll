@@ -114,15 +114,13 @@ func (e *env) hubCreate(name string) string {
 
 func (e *env) connect(name, address, key string) (int, string) {
 	e.t.Helper()
-	resp, b := e.do("POST", "/api/servers", e.origin(), map[string]string{"name": name, "url": address, "key": key}, nil)
-	var out struct{ Error string }
-	json.Unmarshal(b, &out)
-	return resp.StatusCode, out.Error
+	code, got := e.ask("POST", "/api/servers", map[string]any{"name": name, "url": address, "key": key})
+	return code, got.Error
 }
 
 type farHub struct {
 	Factories []struct{ ID, Name string }
-	Servers   []ServerView
+	Servers   []serverView
 }
 
 func (e *env) hubView(key string) (farHub, string) {
@@ -138,9 +136,9 @@ func (e *env) hubView(key string) (farHub, string) {
 	return h, string(b)
 }
 
-func (e *env) waitServer(state string) ServerView {
+func (e *env) waitServer(state string) serverView {
 	e.t.Helper()
-	var last ServerView
+	var last serverView
 	for i := 0; i < 1000; i++ {
 		if h, _ := e.hubView(""); len(h.Servers) == 1 {
 			if last = h.Servers[0]; last.State == state {
@@ -423,15 +421,9 @@ func TestConnectedServersAreKeptUntilDisconnected(t *testing.T) {
 	if code, msg := laptop.connect("Again", tun.ts.URL, key); code == 200 || !strings.Contains(msg, "already") {
 		t.Error("the same address twice:", code, msg)
 	}
-	restart := func() *env {
-		s := &Server{Hub: laptop.hub, KeyDir: laptop.srv.KeyDir, RemoteRetry: 50 * time.Millisecond}
-		e := serve(t, s)
-		t.Cleanup(func() { hangUp(s) })
-		return e
-	}
 	hangUp(laptop.srv)
 	tun.set(farGone)
-	again := restart()
+	again := laptop.reopen()
 	if v := again.waitServer("unreachable"); v.Name != "Lab" || v.Since == nil || len(v.Factories) != 0 {
 		t.Fatalf("%+v", v)
 	}
@@ -519,7 +511,7 @@ func TestAServersAnswersCannotRunAndAreNotFollowed(t *testing.T) {
 		case "/api/hub":
 			reply(w, 200, map[string]any{"factories": []any{}})
 		case "/api/events":
-			fl, _ := sse(w)
+			fl := sse(w)
 			fl.Flush()
 			<-r.Context().Done()
 		case "/api/app":

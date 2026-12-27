@@ -180,11 +180,12 @@ func (f *fakeFar) add(laptop *env, name, key string) {
 	}
 }
 
-func (f *fakeFar) restart(laptop *env) *env {
-	s := &Server{Hub: laptop.hub, KeyDir: laptop.srv.KeyDir, RemoteRetry: 50 * time.Millisecond, SSH: laptop.srv.SSH}
-	e := serve(f.t, s)
-	f.t.Cleanup(s.Close)
-	return e
+// reopen is the laptop's rig-roll started again, on its hub and saved servers.
+func (e *env) reopen() *env {
+	s := &Server{Hub: e.hub, KeyDir: e.srv.KeyDir, RemoteRetry: 50 * time.Millisecond, SSH: e.srv.SSH}
+	again := serve(e.t, s)
+	e.t.Cleanup(s.Close)
+	return again
 }
 
 func TestASavedSSHServerIsOpenedAtStartAndAfterADrop(t *testing.T) {
@@ -236,7 +237,7 @@ func TestASavedSSHServerIsOpenedAtStartAndAfterADrop(t *testing.T) {
 	if left := far.running(); len(left) != 0 {
 		t.Fatal("ssh left after stop:", left)
 	}
-	again := far.restart(laptop)
+	again := laptop.reopen()
 	again.waitServer("ok")
 	if n := len(far.running()); n != 1 {
 		t.Fatal(n, "tunnels")
@@ -353,7 +354,7 @@ func TestAnotherFingerprintLaterIsRefused(t *testing.T) {
 	laptop.srv.Close()
 	far.newKey("other")
 	sent := far.asked()
-	again := far.restart(laptop)
+	again := laptop.reopen()
 	v := again.waitServer("fingerprint")
 	if !strings.Contains(v.Error, "does not connect") || len(far.running()) != 0 {
 		t.Fatal(v.Error, far.running())

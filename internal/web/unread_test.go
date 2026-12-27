@@ -24,11 +24,11 @@ func TestTeamSeatCompactStillTakesInstructions(t *testing.T) {
 	if resp, b := e.do("POST", "/api/f/"+e.id+"/say", e.origin(), map[string]string{"member": "builder", "text": "Look around"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("say: %d %s", resp.StatusCode, b)
 	}
-	waitFor(t, func() bool { // once its Pi runs
+	wait(t, "the compact to be taken", func() bool { // once its Pi runs
 		c, _ := e.call("lead", "team_seat", map[string]any{"action": "compact", "member": "builder", "instructions": "keep the plan", "reason": "long session"})
 		return c == 200
 	})
-	waitFor(t, func() bool { // it reaches Pi after the answer
+	wait(t, "the compact to reach Pi", func() bool { // it reaches Pi after the answer
 		b, _ := os.ReadFile(promptLog)
 		return strings.Contains(string(b), `"customInstructions":"keep the plan"`)
 	})

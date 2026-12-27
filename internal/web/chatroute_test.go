@@ -16,10 +16,7 @@ func TestNothingStartsBeforeAPhoneMessageHasATeam(t *testing.T) {
 	e := withPhone(t)
 	prompts := pitest.Use(t)
 	alpha, beta := e.create("Alpha"), e.create("Beta")
-	e.api("PUT", "/api/chat/token", map[string]string{"token": secretToken})
-	_, st, _ := e.api("POST", "/api/chat/code", nil)
-	e.tg.Say(standin.From{Text: "/start " + st.Code})
-	e.until("the pairing", func() bool { return len(e.tg.Sent()) == 1 })
+	e.pair()
 	ask := func(n int, text string) standin.Sent {
 		e.tg.Say(standin.From{Text: text})
 		e.until("the question", func() bool { return len(e.tg.Sent()) == n })
@@ -54,6 +51,13 @@ func TestNothingStartsBeforeAPhoneMessageHasATeam(t *testing.T) {
 	}
 }
 
+// phoneViewJS is the Phone window's view as the page has it. A script gives
+// its own h, S and phoneAwake.
+func phoneViewJS(t *testing.T, src string) string {
+	t.Helper()
+	return "const SET_FIELD = '';\nfunction closePhone() {}\n" + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone")
+}
+
 // The Phone window says where a message goes: the only team, the pinned one,
 // or by the rules.
 func TestThePhoneWindowSaysWhereAMessageGoes(t *testing.T) {
@@ -63,10 +67,9 @@ function h(tag, props, ...kids) {
   const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : x == null || x === false ? '' : String(x);
   return flat(kids);
 }
-const SET_FIELD = '', S = {};
-function closePhone() {}
+const S = {};
 function phoneAwake() {} // the keep-awake switch, not what this test reads
-` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone") + `
+` + phoneViewJS(t, src) + `
 const view = (p) => { S.phone = { set: true, paired: true, bot: 'my_bot', ...p }; return viewPhone(); };
 console.log(JSON.stringify({ one: view({ teams: 1, team: 'Shop' }), pinned: view({ teams: 2, team: 'Shop' }), free: view({ teams: 2 }) }));
 `
