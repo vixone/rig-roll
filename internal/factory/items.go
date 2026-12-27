@@ -1378,7 +1378,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			d.Used = true
 			f.park(it, LaneStopped, "")
 			it.Summary = "Stopped at today's spend limit. Press Continue to be asked again."
-			it.tell("Stopped at today's spend limit. Raise the limit in Settings, Members, under Spend, or press Continue to be asked again.")
+			it.tell("Stopped at today's spend limit. Raise the limit in Settings, Members, under Limits, or press Continue to be asked again.")
 			break
 		}
 		if d.Kind == "spend" && answer == "yes" {
@@ -1737,7 +1737,7 @@ type Summary struct {
 	Error      string       `json:"error,omitempty"`
 	Check      string       `json:"check"`
 	SpendLimit float64      `json:"spendLimit"` // today's, with what the owner raised
-	BaseLimit  float64      `json:"baseLimit"`  // as set in Settings, Members, under Spend
+	BaseLimit  float64      `json:"baseLimit"`  // as set in Settings, Members, under Limits
 	Route      bool         `json:"route"`
 	Auto       bool         `json:"auto"`
 	// LeadQueue is the Lead's turns in the order it takes them; LeadLine
@@ -1761,7 +1761,7 @@ type Summary struct {
 	HeldItem string `json:"heldItem,omitempty"`
 	// TeamHeld: the whole team is held, and HeldLine says how to release it.
 	TeamHeld bool `json:"teamHeld,omitempty"`
-	// The three scaling fields, in Settings, Members: two under Scaling, one under Spend.
+	// The three scaling fields, in Settings, Members: two under Scaling, one under Limits.
 	TeamCap       int     `json:"teamCap"`
 	IdleMinutes   float64 `json:"idleMinutes"`
 	SlowAtPercent int     `json:"slowAtPercent"`

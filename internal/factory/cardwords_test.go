@@ -100,7 +100,7 @@ func everyCard() map[string][]CardWords {
 			HandWords("T-12345", long, long, "Build it.", false),
 			HandWords("T-12345", long, long, "Build it.", true),
 		},
-		"approve": {f.approveWords("change the daily limit to 20 USD", "the work needs it", "rig-roll does it now. You can set it back in Settings, Members, under Spend.")},
+		"approve": {f.approveWords("change the daily limit to 20 USD", "the work needs it", "rig-roll does it now. You can set it back in Settings, Members, under Limits.")},
 		"retro": {
 			f.retroWords(retroProposal{Shows: "the check is slow.", Change: retroChange{Type: "task", Title: "Hub: make the check faster", Text: long}}),
 			f.retroWords(retroProposal{Shows: "a rule is missing.", Change: retroChange{Type: "rule", Member: long, Text: long}}),

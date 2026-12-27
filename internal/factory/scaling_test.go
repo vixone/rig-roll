@@ -204,7 +204,7 @@ func TestTheSlowDownPointHoldsANewCopy(t *testing.T) {
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.AddSpend(8.1)
 	f.Say("lead", "Make beta", "")
-	want := "Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Members, under Spend."
+	want := "Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Members, under Limits."
 	waitFor(t, "T-2 held by the spend", func() bool { return item(t, f, "T-2").Summary == want })
 	if err := f.PatchConfig(ConfigPatch{SpendLimit: new(100.0)}); err != nil {
 		t.Fatal(err)

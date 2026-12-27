@@ -2170,7 +2170,7 @@ is scrolled into view.
   is said too. With no plan limit, and for a team on a server, whose limits
   this computer does not know, it shows only the spend. Pointing at the row, or
   reaching it by keyboard, opens the panel of all limits (8.6) upwards; a click
-  opens Settings, Members, under Spend.
+  opens Settings, Members, under Limits.
 
 **All factories.** What waits on the owner in every team, as a list: a click
 opens that task. Then the wall: one card for each factory with its state, what
@@ -2296,12 +2296,17 @@ The copies window has a box for each copy (its task, which the box opens,
 "idle", "busy", or dashed for room for one more), one status line, red only
 when a copy cannot start, and the two choices in a row each. The row not chosen
 is dimmed, and changing its number chooses it.
-Under the members, the same page has a part Scaling (the switch, the team cap,
-how long an idle copy stays, the tasks started at once, the notes, "Held now"
-and "How this works") and a part Spend (today's bar, the spend limit, the
-slow-down point and the pause at the account limit): one line for each setting,
-changed in a window at its value, which holds the longer help. A reason why a
-setting has no effect stays on the line. The old names, Scaling and Spend,
+Under the members, the same page has two tables of the same columns. Scaling is
+one line: the team cap, how long an idle copy stays and the tasks started at
+once. Its heading says how many copies run or what holds them, and has "How it
+works" and the switch; what holds work, the notes and the reason a setting has
+no effect stand under the values. Limits has a line for today's spend, the plan
+and each model with a limit of its own (4.7): what is used now, with a mark
+where the action comes, and what happens when it is near. The slow-down point is
+in the spend limit's window, once there is a limit. The plan's line is the
+fullest 5-hour or weekly limit of the plans the members run on; a server's is
+not known here. Each value is changed in a window at it, which holds the longer
+help. The old names, scale and spend,
 open Members with that part in sight.
 
 **Keys.** `?` shows them on the page; the list is `keyRows` in `page.html`. On
@@ -3164,7 +3169,7 @@ Each point names its decision.
   Each look leaves one line in the task's chat.
 
 **Daily spend limit (`.53` point 2).**
-- Settings > Members, under Spend, has a limit in USD per day: 10 by default, 0 for none. A
+- Settings > Members, under Limits, has a limit in USD per day: 10 by default, 0 for none. A
   new Swarm crew team starts at 150 (5.1).
 - Spend is what Pi reports per session, counted on the day it was reported.
   It is already kept for the meter.
@@ -3176,7 +3181,7 @@ Each point names its decision.
     day;
   - members finish the turn they are in; nothing new starts. Queued
     tasks say they are held, and only one card asks at a time;
-  - raising the limit in Settings > Members, under Spend, answers the open spend cards, and
+  - raising the limit in Settings > Members, under Limits, answers the open spend cards, and
     the runs go on.
 - The owner's own messages to a member are not blocked: the owner is the
   one deciding to spend.
@@ -4110,7 +4115,7 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   no such window or an API key pauses nothing, and a model's own limit does
   not count.
   - The percent is `pauseAtPercent`, beside the daily limit in Settings,
-    Members, under Spend: 90 unless set, 0 for off. The Lead changes it with `money`, on the
+    Members, under Limits: 90 unless set, 0 for off. The Lead changes it with `money`, on the
     owner's Yes. Changing it ends no running pause.
   - The owner is told once, on the page and the phone: which limit, its
     percent and when work goes on; for the weekly window also that Resume uses

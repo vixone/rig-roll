@@ -32,34 +32,31 @@ func TestTheLeadSetsTheModelFallback(t *testing.T) {
 	}
 }
 
-// Settings > Members shows one row per rule, with the fallback in the
-// page's own picker, the percent, the switch and the last reading; no
-// rule, no row.
-func TestTheTeamModelsPageShowsTheFallbackRow(t *testing.T) {
-	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "scaleTime") + fn(t, src, "stepEnds") + fn(t, src, "numField") + fn(t, src, "setHead") + fn(t, src, "setRow") + fn(t, src, "setSwitch") + fn(t, src, "setPicker") + fn(t, src, "fallbackUse") + fn(t, src, "fallbackRows") + `
-function patchConfig() {} function render() {} function soon() {} function icon() { return ''; } function pickKey() {}
-const SET_HELP = '', I = {};
-const S = { pick: 'fb-to-0', fac: { fallbacks: [] }, models: [{ provider: 'anthropic', id: 'claude-fable-5-2' }, { provider: 'anthropic', id: 'claude-opus-5-5' }, { provider: 'openai', id: 'gpt-5' }] };
-console.log(String(fallbackRows()));
-S.fac.fallbacks = [{ model: 'anthropic/claude-fable-5-2', fallback: 'anthropic/claude-opus-5-5', percent: 95, on: true, fromSpec: true, used: 58.4, resetAt: '' }];
-console.log(fallbackRows());
-`
-	got := node(t, js)
-	first, rest, _ := strings.Cut(got, "\n")
-	if first != "null" {
-		t.Fatalf("a row with no rule: %s", first)
-	}
-	for _, want := range []string{"Near a usage limit", "claude-fable-5-2", `aria-label="Fallback for claude-fable-5-2: claude-opus-5-5"`, `role="option" tabindex="-1" aria-selected="true"`, `role="option" tabindex="-1" aria-selected="false"`,
-		`id="fb-pct-0"`, `value="95"`, `id="fb-on-0" role="switch" aria-checked="true"`, "Now at 58% of its own limit.", "From the team's definition."} {
-		if !strings.Contains(rest, want) {
-			t.Errorf("the row lacks %q:\n%s", want, rest)
-		}
-	}
-	if strings.Contains(rest, "<select") {
-		t.Error("the fallback is a native select")
-	}
-	if strings.Contains(rest, "gpt-5") {
-		t.Error("an OpenAI model is offered as a fallback")
-	}
+// Settings > Members, under Limits, has a line for each rule: what is used,
+// and a window with the switch, the page's own picker and the percent. No
+// rule, no line.
+func TestLimitsShowTheModelFallback(t *testing.T) {
+	wantSaid(t, settingsMembersJS+`
+const rule = (more) => ({ fallbacks: [Object.assign({ model: 'anthropic/claude-fable-5-2', fallback: 'anthropic/claude-opus-5-5', percent: 95, on: true, fromSpec: true, used: 58.4, resetAt: '' }, more)] });
+const models = [{ provider: 'anthropic', id: 'claude-fable-5-2' }, { provider: 'anthropic', id: 'claude-opus-5-5' }, { provider: 'openai', id: 'gpt-5' }];
+page({ models }); say(!!$('set-fb-0'));
+page({ models }, rule()); say(used(3), '#', $('set-fb-0').textContent);
+page({ models }, rule({ used: 96 })); say(used(3));
+page({ models }, rule({ used: -1, on: false })); say(used(3), '#', $('set-fb-0').textContent); open('set-fb-0'); say(!!$('fb-to-0'), !!$('fb-pct-0'));
+calls.length = 0; click($('fb-on-0')); say(sent());
+page({ models }, rule()); open('set-fb-0'); say(q('.mwin').textContent.includes("From the team's definition."), $('fb-on-0').getAttribute('aria-checked'), $('fb-pct-0').value);
+calls.length = 0; click($('fb-pct-0').parentNode.querySelectorAll('button').pop()); await due(); say(sent());
+open('fb-to-0'); say('in sight', q('.mwin .set-pick-list').scrolled); say(q('.mwin').querySelectorAll('[role="option"]').map((x) => x.textContent + ' ' + x.getAttribute('aria-selected')).join(), !!q('select'));
+calls.length = 0; click(q('.mwin').querySelectorAll('[role="option"]')[0]); say(sent());
+`, `false
+58%of its own limit # Moves to claude-opus-5-5 at 95%
+96%of its own limit, near it
+not known yet # Stays on it
+false false
+PATCH /api/f/team/config {"modelFallback":{"model":"anthropic/claude-fable-5-2","on":true}}
+true true 95
+PATCH /api/f/team/config {"modelFallback":{"model":"anthropic/claude-fable-5-2","percent":96}}
+in sight 1
+claude-fable-5-2 false,claude-opus-5-5 true false
+PATCH /api/f/team/config {"modelFallback":{"model":"anthropic/claude-fable-5-2","fallback":"anthropic/claude-fable-5-2"}}`)
 }

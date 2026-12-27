@@ -102,5 +102,5 @@ var PictureTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", 
 // word (place.go, side.go). heldSpend is that line at the daily spend limit.
 const (
 	heldWord  = "Held"
-	heldSpend = heldWord + ": today's spend limit is reached. Raise it in Settings, Members, under Spend, or answer the card."
+	heldSpend = heldWord + ": today's spend limit is reached. Raise it in Settings, Members, under Limits, or answer the card."
 )
