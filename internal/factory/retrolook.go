@@ -122,11 +122,12 @@ func (f *Factory) lookLoop() {
 	}
 }
 
-// runLook takes the look that waits, if any. A look the restart or a hold of
-// the team cuts stays as it is and goes on later, in the same session.
+// runLook takes the look that waits, if any. None starts in a pause. A look
+// that a restart, a pause or a hold of the team cuts stays as it is and goes on
+// later, in the same session.
 func (f *Factory) runLook() {
 	f.mu.Lock()
-	if !f.lookWaits() || f.drain || f.st.Held || !f.retroPending() {
+	if !f.lookWaits() || f.noStarts() || f.st.Held || !f.retroPending() {
 		f.mu.Unlock()
 		return
 	}
@@ -163,18 +164,36 @@ func (f *Factory) runLook() {
 	}
 	l.Started = true
 	f.saveState()
+	longest, began, before := lookLongest, time.Now(), f.pausedAll()
 	f.mu.Unlock()
 	var late atomic.Bool
-	timer := time.AfterFunc(lookLongest, func() { late.Store(true); m.stop() })
+	done := make(chan struct{})
+	go func() { // stops a look that runs too long; paused time does not count
+		for {
+			f.mu.Lock()
+			left := longest - time.Since(began) + f.pausedAll() - before
+			f.mu.Unlock()
+			if left <= 0 {
+				late.Store(true)
+				m.stop()
+				return
+			}
+			select {
+			case <-done:
+				return
+			case <-time.After(max(left, lookTick)):
+			}
+		}
+	}()
 	reply, aborted, err := m.askTurn("[rig-roll · junk look]\n\n"+prompt, nil, "", "", "", "Looking for junk code")
-	timer.Stop()
+	close(done)
 	if err == errClosed || f.isClosed() {
 		return
 	}
 	m.refreshStats() // before its Pi stops, or the cost is lost
 	m.shutdown()
 	f.mu.Lock()
-	cut := (aborted || err != nil) && (f.drain || f.st.Held)
+	cut := (aborted || err != nil) && (f.noStarts() || f.st.Held)
 	f.mu.Unlock()
 	switch {
 	case cut:

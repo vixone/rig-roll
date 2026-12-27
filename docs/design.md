@@ -3483,7 +3483,9 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   - `state.json` keeps the look under `retro.look`. After a restart a finished
     one is used and not run again, and a cut one goes on in its session. After
     a Lead turn that failed, the finished look waits for the next retro. None
-    starts while the team is held or rig-roll is stopping.
+    starts while the team is held or paused, or rig-roll is stopping. A pause
+    holds a look under way before its next model call, the paused time is not
+    in its 30 minutes, and Resume goes on.
 
 ### 8.11 The owner's phone (T-206)
 
