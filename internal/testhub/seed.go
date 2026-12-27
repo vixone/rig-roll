@@ -29,6 +29,8 @@ var seedTasks = []string{
 	"Add a search box to the model list",
 	"Show why a role does not grow on Scaling",
 	"Write the README section about the test hub",
+	// A word too long for a narrow column, as real tasks have.
+	"Fix TestAMessageToARoleReachesTheCopyOnTheTaskAndNotBeside",
 }
 
 // laneSeed is a task a new test hub takes to a lane past the plan approval.
@@ -74,9 +76,9 @@ type fakeFile struct {
 	Text string `json:"text"`
 }
 
-// fakeScript is the fake Pi's script: the rules of the lane seeds, then one
+// Script is the fake Pi's script: the rules of the lane seeds, then one
 // line for everything else.
-func fakeScript() []byte {
+func Script() []byte {
 	var rules []fakeRule
 	for _, s := range laneSeeds {
 		// Every prompt on a task starts with "# T-n: <title>" and an empty line.
@@ -109,9 +111,9 @@ func fakeScript() []byte {
 	return b
 }
 
-// writeNotes puts the seed notes into a new project's .rig-roll folder,
+// WriteNotes puts the seed notes into a new project's .rig-roll folder,
 // before the hub opens it.
-func writeNotes(project string) error {
+func WriteNotes(project string) error {
 	dir := filepath.Join(project, ".rig-roll", "notes")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -217,6 +219,23 @@ func (a *seedAPI) say(text string) (string, error) {
 		return "", fmt.Errorf("the seed task %q: %w", text, err)
 	}
 	return out.Item, nil
+}
+
+// Seed gives the new team of the hub at url its seed tasks and waits until
+// each is in its lane. A test that serves the team itself uses it with
+// Script and WriteNotes.
+func Seed(url string) error {
+	a, err := seedAPIAt(url)
+	if err == nil {
+		err = a.switchScaling()
+	}
+	if err == nil {
+		err = a.giveTasks()
+	}
+	if err == nil {
+		err = a.giveLanes()
+	}
+	return err
 }
 
 // switchScaling switches Scaling on: the seed tasks run side by side, and a

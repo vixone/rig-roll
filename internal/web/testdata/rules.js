@@ -1,0 +1,145 @@
+// Draws every view and window of the test hub's page at one width and applies
+// three layout rules that know nothing about any one fault. browser_check_test.go
+// runs it with `playwright-cli run-code`.
+async (page, { url, team, long, width, part }) => {
+  const faults = [], missing = [];
+  // busy is the number of requests on their way, so a view counts as drawn
+  // only when its data is in.
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.busy = 0;
+    window.fetch = (...a) => { window.busy++; return send(...a).finally(() => window.busy--); };
+  });
+  page.setDefaultTimeout(8000);
+  await page.setViewportSize({ width, height: 850 });
+
+  const settle = () => page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    do { await document.fonts.ready; await frame(); await frame(); } while (window.busy);
+  });
+
+  const rules = (win) => page.evaluate((win) => {
+    const out = [];
+    const shown = (e) => e.getClientRects().length > 0;
+    const name = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '');
+    const words = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+
+    // 1. Nothing scrolls sideways, except what is meant to: the board's row
+    // of lanes, code blocks, and what holds a table or a chart.
+    for (const e of document.querySelectorAll('html, body, body *')) {
+      const x = getComputedStyle(e).overflowX;
+      if (e !== document.documentElement && e !== document.body && x !== 'auto' && x !== 'scroll') continue;
+      if (!shown(e) || e.scrollWidth - e.clientWidth <= 2 || e.matches('#board, pre, .an-chart') || e.querySelector(':scope > table')) continue;
+      const edge = e.getBoundingClientRect().right;
+      const out1 = [...e.querySelectorAll('*')].filter((c) => shown(c) && c.getBoundingClientRect().right > edge + 2).pop();
+      out.push({ rule: 'scrolls sideways', element: name(e), detail: (e.scrollWidth - e.clientWidth) + ' px' + (out1 ? ', by ' + name(out1) + ' "' + words(out1) + '"' : '') });
+    }
+
+    // 2. Nothing is drawn over an open window, the topmost one that matches.
+    const d = win && [...document.querySelectorAll(win)].filter(shown).pop();
+    if (d) {
+      // The page behind a window is inert: not hit, though it may be painted on top.
+      const inert = [...document.querySelectorAll('[inert]')];
+      inert.forEach((e) => e.removeAttribute('inert'));
+      // Only the part of the window that shows: one that opens inside a
+      // scrolling page goes on below its edge.
+      let { left, top, right, bottom } = d.getBoundingClientRect();
+      for (let p = d.parentElement; p; p = p.parentElement) {
+        if (getComputedStyle(p).overflowY === 'visible') continue;
+        const c = p.getBoundingClientRect();
+        left = Math.max(left, c.left); top = Math.max(top, c.top); right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
+      }
+      const over = new Map();
+      for (let i = 1; i < 30; i++) for (let j = 1; j < 30; j++) {
+        const e = document.elementFromPoint(left + (right - left) * i / 30, top + (bottom - top) * j / 30);
+        if (e && !d.contains(e) && !e.closest('.toast')) over.set(name(e) + (e.parentElement ? ' in ' + name(e.parentElement) : ''), words(e));
+      }
+      inert.forEach((e) => e.setAttribute('inert', ''));
+      for (const [element, text] of [...over].slice(0, 3)) out.push({ rule: 'is drawn over the window', element, detail: '"' + text + '"' });
+    }
+
+    // 3. The headings of the Board's lanes are equally high.
+    const heads = [...document.querySelectorAll('#board .blane > header')].filter(shown)
+      .map((h) => [h.getBoundingClientRect().height, h.parentElement.getAttribute('aria-label')]);
+    const low = Math.min(...heads.map((h) => h[0]));
+    for (const [px, lane] of heads) if (px - low > 2) out.push({ rule: 'is a taller heading', element: 'heading "' + lane + '"', detail: Math.round(px) + ' px, others ' + Math.round(low) });
+    return out;
+  }, win);
+
+  // show opens one view or window, waits until it is there, and applies the rules.
+  const show = async (view, open, see, win) => {
+    try {
+      await open();
+      await page.locator(see).first().waitFor();
+      await settle();
+    } catch (e) {
+      missing.push(view + ': ' + see + ' did not appear (' + e.message.split('\n')[0] + ')');
+      return;
+    }
+    for (const f of await rules(win)) faults.push({ view, ...f });
+  };
+  const home = url + '/f/' + team;
+  // go opens an address inside the page, as its own links do: a new load for
+  // each view would take most of the test's time.
+  const go = (address) => () => page.evaluate((a) => { history.pushState(null, '', a); readAddress(); enter(); }, address);
+  const run = (code, arg) => () => page.evaluate(code, arg);
+
+  await page.goto(url + '/f/' + team + '?view=board');
+  await page.locator('#board .blane').first().waitFor();
+  await settle();
+  const ids = await page.evaluate(async ([team, long]) => {
+    const tasks = (await api('GET', '/api/f/' + team + '/board')).tasks;
+    const of = (match) => (tasks.find(match) || {}).id;
+    return { long: of((t) => t.title === long), waiting: of((t) => t.lane === 'owner' && t.title !== long), done: of((t) => t.lane === 'done'), build: of((t) => t.lane === 'build') };
+  }, [team, long]);
+
+  if (part === 'pages') {
+    await show('Home', go(url + '/'), '[data-card]');
+    await show('New task', async () => { await go(home)(); await settle(); await run(() => newConversation())(); }, '#reply');
+    for (const [view, id] of [['A waiting task', ids.waiting], ['A done task', ids.done], ['A task with a long word', ids.long]]) {
+      await show(view, go(home + '?m=lead&open=' + id), '#item-title');
+    }
+    await show('Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id');
+    await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
+    await show('Chat in full screen', run(() => { setAlone(true); render(); }), '.shell.alone .chat-id');
+    await page.evaluate(() => setAlone(false));
+    await show('Board', go(home + '?view=board'), '#board .blane');
+    await show('Board with its folded lanes open', async () => {
+      const folded = page.locator('#board .bfold');
+      for (let n = await folded.count(); n > 0; n--) { await folded.first().click(); await settle(); }
+    }, '#board .blane[data-lane="done"]');
+    await show("A card's chat on the Board", run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build), '#board-panel .panel-name');
+    await show('Analytics, the team', go(home + '?view=analytics'), '.an-tbl');
+    await show('Analytics, one seat', go(home + '?view=analytics&seat=builder'), '.an-page');
+  } else {
+    // shut closes every window, so the next one opens on a plain page.
+    const shut = () => page.evaluate(() => {
+      Object.assign(S, { modal: null, settings: null, switcher: false, cell: '', moreOpen: false, boardAsk: null, boardOpen: '', sk: null, rm: null, cw: null });
+      render();
+    });
+    const window_ = async (view, open, win, see = win) => { await show(view, open, see, win); await shut(); await settle(); };
+    const titled = (id) => '[aria-labelledby="' + id + '"]';
+    const pages = await page.evaluate(() => SET_NAV.flatMap((g) => g[1]));
+    for (const [id, label] of pages) await window_('Settings, ' + label, run((id) => openSettings(id), id), '.setwin');
+    await window_('The list of keys', run(() => { S.modal = 'keys'; render(); }), titled('keys-title'));
+    await window_('The switcher', run(() => { S.switcher = true; S.swFid = S.fid; render(); }), titled('sw-title'));
+    await window_('New factory', run(() => openNewFactory()), titled('nf-title'));
+    await window_('Connect a server', run(() => openConnect()), titled('sv-title'));
+    await window_('Phone', run(() => openPhone()), titled('phone-title'));
+    await window_('Pause', run(() => { S.modal = 'pause'; render(); }), titled('pause-title'));
+    await window_('Remove the factory', run(() => { openRemove({ id: S.fid, name: S.fac.name, project: S.fac.project }, ''); }), titled('rm-title'));
+    await window_('Hire a crew', run(() => openCrew(S.fid, '')), titled('cw-title'));
+    await window_('Add a skill', run(() => openSkill(members()[0])), titled('sk-title'));
+    for (const [cell, label] of [['mm', 'Model'], ['mt', 'Thinking'], ['ms', 'Copies'], ['mfb', 'Fresh start']]) {
+      await window_(label + ' of a member', run((cell) => { openSettings('members'); S.cell = cell + '-builder'; S.cellShow = true; render(); }, cell), '.mwin');
+    }
+    await window_('The More menu', async () => {
+      await run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build)();
+      await page.locator('#board-panel #more-btn').click();
+    }, '#more-menu');
+    await window_("The Board's question", run((id) => boardMove(S.board.tasks.find((t) => t.id === id), 'blocked'), ids.waiting), '#board-ask');
+    await show('Settings over Tasks', async () => { await go(home + '?m=lead&open=' + ids.long)(); await page.locator('#item-title').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
+    await show('Settings over Chat', async () => { await go(home + '?m=lead&view=chat')(); await page.locator('.chat-id').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
+  }
+  return { faults, missing };
+}

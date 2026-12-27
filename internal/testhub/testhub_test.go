@@ -202,7 +202,7 @@ func checkLanes(t *testing.T, url string) {
 			in[c.Lane] = c.ID
 		}
 	}
-	if len(b) != 8 || len(in) != 4 {
+	if len(b) != len(seedTasks)+len(laneSeeds) || len(in) != len(laneSeeds) {
 		t.Fatalf("the board: %+v", b)
 	}
 	type item struct {
@@ -263,7 +263,7 @@ func TestSeedTasksGoToTheLeadWithThePagesOrigin(t *testing.T) {
 		t.Fatalf("tasks %v", got)
 	}
 	dir := t.TempDir()
-	if err := writeNotes(dir); err != nil {
+	if err := WriteNotes(dir); err != nil {
 		t.Fatal(err)
 	}
 	var ns []struct{ ID, Text string }
