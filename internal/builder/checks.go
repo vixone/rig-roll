@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"rigroll/internal/factory"
+	"rigroll/internal/update"
 )
 
 // piTools are the tools of Pi a member's tool list can name.
@@ -136,7 +137,7 @@ func checkMember(m MemberSpec, p Proposal) []string {
 	if slices.Contains(m.Extras, "checks") && !exists(p.Folder, "go.mod") {
 		say("has the extra checks, which can only run Go's tests and vet, and %s has no go.mod: give it shell in place of checks.", p.Folder)
 	}
-	if data, _ := os.ReadFile(filepath.Join(p.Folder, "go.mod")); slices.Contains(m.Extras, "browser") && !strings.HasPrefix(string(data), "module rigroll\n") {
+	if slices.Contains(m.Extras, "browser") && !update.IsRigRoll(p.Folder) {
 		say("has the extra browser, which only drives rig-roll's own test copy: leave it out, and give shell to run the project.")
 	}
 	return bad
