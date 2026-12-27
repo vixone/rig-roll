@@ -135,8 +135,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* The shell (DESIGN.md, Layout): the sidebar, the header, the page's own
    column and the team at the right. */
 .shell{display:flex;flex:1;min-height:0}
-/* The chat alone (F): no sidebar, no team. "/" shows the sidebar to search it. */
-.shell.alone>.sb:not(.open),.shell.alone .tm{display:none}
+/* The chat alone (F): no sidebar, no right bar. "/" shows the sidebar to search it. */
+.shell.alone>.sb:not(.open){display:none}
 .sb{flex:0 0 256px;min-width:0;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;gap:1px;padding:12px 10px 10px;background:var(--side);border-right:1px solid var(--line)}
 .sb-fac{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;text-align:left}
 .sb-fac:hover,.sb-row:hover{background:var(--hover);color:var(--ink)}
@@ -163,7 +163,7 @@ button.sb-grp:hover{color:var(--ink)}
 .sb-foot{flex:none;display:flex;flex-direction:column;gap:1px;padding-top:8px;border-top:1px solid var(--line)}
 .ring{display:inline-grid;place-items:center;flex:none;box-sizing:border-box;border-radius:50%;border:1px solid currentColor;font-weight:600;line-height:1;letter-spacing:-.02em}
 .fgrid{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head" "body" "foot"}
-.fgrid.withteam{grid-template-columns:minmax(0,1fr) 268px;grid-template-areas:"head team" "body team" "foot team"}
+.fgrid.withbar{grid-template-columns:minmax(0,1fr) 312px;grid-template-areas:"head bar" "body bar" "foot bar"}
 .hd{grid-area:head;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;box-sizing:border-box;min-height:48px;padding:8px 16px 8px 24px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
 .hd nav{display:flex;align-items:center;gap:8px;min-width:0}
 .hd nav button{padding:4px 0;border:0;background:transparent;color:var(--mute)}.hd nav button:hover{color:var(--ink)}
@@ -191,7 +191,7 @@ button.sb-grp:hover{color:var(--ink)}
 .wk-bar{position:relative;flex:0 1 200px;min-width:60px;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
 .wk-bar i{display:block;height:100%;background:var(--accent)}
 .wk-bar u{position:absolute;top:0;width:2px;height:100%;background:var(--you)}
-.tm{grid-area:team;box-sizing:border-box;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:12px 12px 16px;border-left:1px solid var(--line);font-size:13px}
+.tm{grid-area:team;box-sizing:border-box;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:12px 12px 16px;font-size:13px}
 .tm h2{margin:0;font-size:13px;font-weight:600;color:var(--soft)}
 .tm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
 .tm-row{display:flex;align-items:center;gap:9px;box-sizing:border-box;width:100%;min-height:36px;padding:4px 8px;border:0;border-radius:7px;background:transparent;text-align:left;color:var(--ink)}
@@ -339,9 +339,37 @@ button.sb-grp:hover{color:var(--ink)}
 .steps>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--mute)}.steps>summary:hover{color:var(--ink)}
 .steps>div{display:flex;flex-direction:column;gap:6px;padding:0 8px 8px}
 details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev{transform:rotate(90deg)}
+/* The right bar (T-400): the news, the cards for the owner and, in Chat and
+   Tasks, the team. At 1475px and less it lies over the page, under the header. */
+.rbar{grid-area:bar;box-sizing:border-box;min-width:0;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:18px;padding:16px 12px;border-left:1px solid var(--line);background:var(--side);font-size:13px}
+.rbar.over{grid-area:auto;grid-column:1;grid-row:2 / -1;justify-self:end;z-index:var(--z-panel);width:312px;max-width:100%;box-shadow:-16px 0 32px var(--shade)}
+.rbar>*{flex:none}
+/* Close stays in sight however far the bar is scrolled. */
+.rbar>.rtop{position:sticky;top:-16px;display:flex;justify-content:flex-end;margin:-16px -12px -12px;padding:8px 12px 4px;background:var(--side)}
+.rbar>.tm{flex:1 0 auto;overflow:visible;padding:0}
+.rnews,.foryou{display:flex;flex-direction:column;gap:2px}
+.foryou{gap:8px}
+.rbar .rh{margin:0;padding:0 8px 4px;font-size:13px;font-weight:600;color:var(--mute)}
+.rbar .rh.you{color:var(--you)}
+.rnone{margin:0;padding:0 8px;color:var(--mute)}
+.rnews>.lnk{align-self:flex-start;padding:4px 8px}
+.news{display:flex;gap:8px;align-items:flex-start;width:100%;box-sizing:border-box;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--ink);font-size:13px;line-height:1.4;text-align:left}
+.news:hover{background:var(--hover)}
+.news>svg{flex:none;margin-top:3px;color:var(--mute)}.news[aria-expanded=true]>svg{transform:rotate(90deg)}
+.news>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.news>time{flex:none;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.nmore{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 8px 8px 28px;color:var(--soft);line-height:1.5;overflow-wrap:anywhere}
+.nmore p,.foryou p{margin:0}
+.rbar .askcard{padding:12px;gap:8px;line-height:1.5;color:var(--soft);overflow-wrap:anywhere}
+.rbar .askcard p b{color:var(--ink);font-weight:600}
+.askq{display:flex;flex-direction:column;gap:3px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mute);font-size:12px;text-align:left}
+.askq b{font-size:14px;font-weight:600;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.askq:hover b{text-decoration:underline;text-underline-offset:2px}
+.askbtns{display:flex;flex-wrap:wrap;gap:8px}
+.askbtns>.gbtn{flex:1 1 auto;justify-content:center;height:auto;min-height:36px;padding:6px 10px;white-space:normal;overflow-wrap:anywhere}
 @media (max-width: 1475px){
 .fgrid.withteam{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "team" "body" "foot"}
-.tm{flex-direction:row;align-items:center;gap:6px;padding:6px 16px;border-left:0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tm{flex-direction:row;align-items:center;gap:6px;padding:6px 16px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tm h2,.tm-foot,.tm-parts{display:none}
 .tm-who{display:flex;flex-direction:row-reverse;align-items:center;gap:6px;min-width:0}
 .tm-list{flex-direction:row;flex-wrap:wrap;gap:4px}.tm-row{white-space:nowrap}.tm-row .st{margin-left:0}
@@ -355,6 +383,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .home{padding:16px 14px 32px}.hwait{grid-template-columns:14px 40px minmax(0,1fr) auto}.hwait .hw-from{display:none}
 .sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
 .fgrid,.fgrid.withteam{grid-template-rows:none}
+.rbar.over{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-topbar)}
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
 .root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .hd{padding:8px 12px}
@@ -551,6 +580,8 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-strip dd>small{display:block;margin-top:2px;min-height:17px;font-size:12px;line-height:1.4;color:var(--mute)}
 .an-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(min-content,1fr);gap:18px;align-items:start}
 .an-four{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;align-items:start}
+/* Beside the right bar the two panels would cut the Seats table. */
+@media (max-width: 1900px){.withbar .an-two{grid-template-columns:minmax(0,1fr)}}
 .an-list{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
 .an-list li{display:flex;align-items:baseline;gap:8px;min-width:0;padding:7px 0;border-top:1px solid var(--line)}.an-list li:first-child{border-top:0}
 .an-list .num{margin-left:auto;flex:none;font-variant-numeric:tabular-nums}
@@ -651,7 +682,7 @@ const I = {
   updown: ['M8 10l4-4 4 4', 'M8 14l4 4 4-4'], again: ['M20 12a8 8 0 1 1-2.4-5.7', 'M20 4v5h-5'], dots: ['dot:5,12,1.7', 'dot:12,12,1.7', 'dot:19,12,1.7'], clock: ['circle:12,12,8', 'M12 7.5V12l3 2'],
   phone: ['rect:7,3,10,18,2', 'M11 18h2'], server: ['rect:4,4,16,7,2', 'rect:4,13,16,7,2', 'M8 7.5h0M8 16.5h0'],
   right: 'M4 12h15M13 6l6 6-6 6', plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18',
-  find: ['circle:11,11,7', 'M20 20l-3.5-3.5'], check: 'M5 12l4 4 10-10',
+  find: ['circle:11,11,7', 'M20 20l-3.5-3.5'], check: 'M5 12l4 4 10-10', side: ['rect:4,4,16,16,2', 'M14 4v16'],
   full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', unfull: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   sliders: ['M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0', 'circle:15,6,2.5', 'circle:9,12,2.5', 'circle:17,18,2.5'],
   chip: ['rect:5,5,14,14,2', 'M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3'],
@@ -684,7 +715,9 @@ function onEvent(type) {
 ['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle', 'pointerdown', 'pointerover', 'focusin', 'submit'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
 
 function morph(old, nu) {
-  if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName) { old.parentNode.replaceChild(nu, old); applyValue(nu); return; }
+  // A keyed node (data-key) is never turned into another one: a button under
+  // the keys would answer the next card.
+  if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName || (old.nodeType === 1 && old.getAttribute('data-key') !== nu.getAttribute('data-key'))) { old.parentNode.replaceChild(nu, old); applyValue(nu); return; }
   if (old.nodeType === 3) { if (old.data !== nu.data) old.data = nu.data; return; }
   if (old.nodeType !== 1) return;
   const na = nu.attributes, oa = old.attributes;
@@ -953,6 +986,7 @@ const S = {
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, cell: '',
   schedules: null, sch: null,
   unfold: {}, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
+  barOver: false, newsOpen: {}, newsAll: false,
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
@@ -1103,7 +1137,7 @@ function forgetTeam() {
   Object.assign(S, {
     fac: null, board: null, items: {}, open: {}, m: '', an: null, unfold: {}, jump: '', partsAll: false, moreOpen: false, switcher: false,
     boardOpen: '', boardAsk: null, boardFound: '', boardSel: '', findNext: '', edit: null, otherOpen: false, otherText: '', confirmMerge: '', later: false, copySel: {}, critOpen: {}, diffs: {}, openFiles: {},
-    settings: null, setBack: '', seatNext: '', scale: null, scaleDraft: {}, scaleAsk: null, flowFailed: false, orderNote: '',
+    settings: null, setBack: '', barOver: false, newsOpen: {}, newsAll: false, seatNext: '', scale: null, scaleDraft: {}, scaleAsk: null, flowFailed: false, orderNote: '',
     prompt: null, promptFor: '', promptLeave: false, agName: undefined, agNameFor: undefined,
     schedules: null, sch: null, sf: null, def: null, exportDir: '',
     cfgName: null, cfgCap: null, cfgIdle: null, cfgAtOnce: null, cfgCheck: null, cfgRetro: null, cfgLimit: null, cfgSlow: null, cfgPauseAt: null });
@@ -1479,7 +1513,9 @@ function waitingNotices() {
 function openNotice(w) { closeNotice(cardKey(w)); openFactory(w.factory, '', w.item); }
 // A clicked button is let go: it becomes the next card's, and Enter would press it.
 function viewNotices() {
-  const ws = waitingNotices(), most = innerWidth <= 1125 ? 1 : 3; // one where the page flows
+  // The open bar shows this team's cards, so they need no notice.
+  const inBar = S.view === 'factory' && barUp() ? ((S.fac && S.fac.waiting) || []).map((w) => w.decision) : [];
+  const ws = waitingNotices().filter((w) => w.factory !== S.fid || !inBar.includes(w.decision)), most = innerWidth <= 1125 ? 1 : 3; // one where the page flows
   if (!ws.length) return null;
   return h('aside', { class: 'notices', 'aria-label': 'Cards that wait on you', 'aria-live': 'polite' },
     h('div', { class: 'nlist' }, (S.allNotices ? ws : ws.slice(0, most)).map((w) => h('div', { class: 'notice' },
@@ -1555,6 +1591,8 @@ async function loadFactory() {
     // A server's team: its page address is this computer's, and nothing on it can be shown in a folder here.
     if (fid.indexOf('~') >= 0) Object.assign(f, { id: fid, far: fid.split('~')[0], revealLabel: '', address: location.host + '/f/' + fid });
     S.fac = f;
+    // The right bar shows each waiting card as its task holds it.
+    for (const w of f.waiting || []) if (!openCardOf(w)) loadItem(w.item);
     if (!S.m || !f.members.some((x) => x.name === S.m)) S.m = (f.members.find((x) => x.lead) || f.members[0] || {}).name || '';
     if (S.open[S.m] === undefined) {
       const first = firstShown(S.m);
@@ -1597,7 +1635,8 @@ async function loadPrompt() {
 // change. What the owner has open and typed is kept elsewhere in S.
 function rereadList() {
   if (S.view !== 'factory') return;
-  const shown = [curOpenId(), S.boardOpen];
+  // The right bar's cards and opened news are on screen too.
+  const shown = [curOpenId(), S.boardOpen, ...((S.fac && S.fac.waiting) || []).map((w) => w.item), ...Object.keys(S.newsOpen || {}).filter((id) => S.newsOpen[id])];
   for (const id in S.items) { if (shown.includes(id)) loadItem(id); else delete S.items[id]; } // the rest is read when it is opened
   soon('fac', loadFactory, 250);
 }
@@ -1713,7 +1752,7 @@ function enter() {
 function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) forgetTeam();
-  S.view = 'factory'; S.fid = id; S.sideOpen = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
+  S.view = 'factory'; S.fid = id; S.sideOpen = false; S.barOver = false; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows its page,
   // so its card can be answered; a factory alone keeps the view.
   S.reveal = open || '';
@@ -1894,7 +1933,13 @@ async function stopMember() {
   try { await api('POST', facPath('/stop'), { member: S.m }); } catch (e) { toast(e.message); }
 }
 async function answer(d, ans, text, confirm, more) {
-  try { await api('POST', facPath('/decisions/') + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more)); S.otherOpen = false; S.otherText = ''; const o = curOpenId(); if (o) loadItem(o); loadFactory(); }
+  try {
+    await api('POST', facPath('/decisions/') + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more));
+    const o = curOpenId(), it = o && S.items[o];
+    if (!it || (it.decisions || []).some((x) => x.id === d)) { S.otherOpen = false; S.otherText = ''; }
+    if (o) loadItem(o);
+    loadFactory();
+  }
   catch (e) { toast(e.message); }
 }
 // itemPost is one of the owner's acts on a task (continue, move, its state or
@@ -2187,7 +2232,7 @@ function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'
 // Tasks is about the Lead's tasks, so it leaves the member the chat was with.
 function setMode(mode) {
   const was = S.mode;
-  S.mode = viewOf(mode); S.focusNext = ''; S.moreOpen = false; S.sideOpen = false;
+  S.mode = viewOf(mode); S.focusNext = ''; S.moreOpen = false; S.sideOpen = false; S.barOver = false;
   if (S.mode === 'tasks' && was !== 'tasks' && lead()) { S.m = lead(); if (S.open[S.m] === undefined) { const f = firstShown(S.m); if (f) S.open[S.m] = f.id; } const o = S.open[S.m]; if (o && !S.items[o]) loadItem(o); S.toBottom = true; }
   if (S.mode === 'board') loadBoard();
   if (S.mode === 'analytics') anEnter();
@@ -2250,7 +2295,7 @@ function lateSign(f) {
 function openItem(member, item) {
   if (member !== S.m && promptKeep()) return;
   const from = S.mode;
-  showColumns(); S.boardOpen = ''; S.boardAsk = null; S.sideOpen = false; S.moreOpen = false; S.otherOpen = false; S.edit = null;
+  showColumns(); S.boardOpen = ''; S.boardAsk = null; S.sideOpen = false; S.barOver = false; S.moreOpen = false; S.otherOpen = false; S.edit = null;
   S.m = member; S.open[member] = S.reveal = item; S.toBottom = true; loadItem(item);
   syncAddress(from !== 'tasks'); render();
 }
@@ -2261,7 +2306,7 @@ function showItem(id) { const it = ((S.fac && S.fac.items) || []).find((x) => x.
 function pickMember(name, copy) {
   if (name !== S.m && promptKeep()) return;
   const from = S.mode;
-  S.mode = 'chat'; S.boardOpen = ''; S.boardAsk = null; S.sideOpen = false; S.moreOpen = false; S.otherOpen = false; S.edit = null; S.partsAll = false;
+  S.mode = 'chat'; S.boardOpen = ''; S.boardAsk = null; S.sideOpen = false; S.barOver = false; S.moreOpen = false; S.otherOpen = false; S.edit = null; S.partsAll = false;
   S.m = name; if (copy !== undefined) S.copySel[name] = copy;
   syncAddress(from !== 'chat'); render();
 }
@@ -2288,6 +2333,7 @@ document.addEventListener('keydown', (ev) => {
     else if (moreEscape()) ev.preventDefault();
     else if (memberEscape()) ev.preventDefault();
     else if (pickEscape()) ev.preventDefault();
+    else if (S.barOver && !barWide() && !S.settings && !S.switcher && !S.modal) { ev.preventDefault(); closeBar(); }
     else if (S.mode === 'board' && S.boardAsk && !S.settings) { ev.preventDefault(); S.boardAsk = null; render(); }
     else if (S.mode === 'board' && S.boardOpen && !typing && !S.settings && !S.switcher && !S.modal) { ev.preventDefault(); closeBoardChat(); }
     else if (S.settings && promptKeep()) ev.preventDefault();
@@ -3613,7 +3659,7 @@ function sideTasks() {
 // headBar is the line over every view: where you are, then what needs the
 // owner or costs him: the held signs, Auto, the money and the plan, Rebuild.
 // where is a list of [words, what a click does, whether it is a number].
-function headBar(f, where, extra) {
+function headBar(f, where, extra, end) {
   return h('header', { class: 'hd' },
     h('nav', { 'aria-label': 'Where you are' }, where.map(([text, act, mono], i) => [
       i ? h('span', { 'aria-hidden': 'true', style: 'color: var(--dim)' }, '/') : null,
@@ -3630,7 +3676,8 @@ function headBar(f, where, extra) {
     f.teamHeld ? h('div', { id: 'held-line', style: 'flex: 0 1 auto; min-width: min(100%, 280px); max-width: 420px; padding: 6px 10px; border-radius: 7px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; color: var(--you); background: var(--you-tint)' }, f.heldLine)
       : f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => showItem(f.heldItem) : null, style: SIGN + 'color: var(--you); background: transparent; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
     h('button', { class: 'hbtn', id: 'auto-toggle', type: 'button', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked' + (f.auto ? '. It is on' : '') }, h('span', { class: 'tgl', 'aria-hidden': 'true' }, h('i')), 'Auto'),
-    f.far ? null : appButton());
+    f.far ? null : appButton(),
+    end || null);
 }
 // ---------- the pause (pause.go) ----------
 function pauseWords(p) { return 'Work is paused' + sinceWords(p.at) + ' by ' + p.by + (p.until ? ', until ' + scaleTime(p.until) : '') + '.' + (p.why ? ' ' + p.why : ''); }
@@ -3666,7 +3713,7 @@ function viewPause() {
         h('input', { class: 'field', type: 'time', id: 'pause-time', 'aria-label': 'The time the pause ends', value: S.pauseAt || '', oninput: (ev) => { S.pauseAt = ev.target.value; }, style: 'width: auto; flex: 1 1 120px; height: 36px; color-scheme: dark' }),
         h('button', { class: 'gbtn', type: 'button', id: 'pause-until', style: 'flex: 1 1 auto; justify-content: center', onclick: () => { if (S.pauseAt) pause(S.pauseAt); else toast('Name the time the pause ends.'); } }, 'Pause until then'))));
 }
-// ---------- the team, at the right of Tasks and Chat ----------
+// ---------- the team, in Tasks and Chat ----------
 // seatWord is what a seat, or one copy of it, does now, in a word or a
 // task's number.
 function seatWord(m, c) {
@@ -3714,6 +3761,114 @@ function teamPane(mem) {
     S.mode === 'chat' || !mem.lead ? seatParts(mem) : null,
     h('div', { class: 'tm-foot' }, h('div', null, h('span', null, git ? 'Merged today' : 'Done today'), h('span', { class: 'mono', style: 'color: var(--ink)' }, String(doneToday(ended))))));
 }
+// ---------- the right bar (T-400) ----------
+// The news since the owner last looked, the cards that wait on him and, in
+// Chat and Tasks, the team. In a window of 1475px and less the team stays a
+// row under the header, and the bar is away until its button slides it over.
+const AWAY = 30 * 60 * 1000, NEWS_SHOWN = 4;
+const lookedHeld = {}; // for a browser that keeps nothing
+// seeTeam notes that this team's page is on screen, or with leaving that it
+// goes now, and gives when the owner last left it for half an hour or more
+// (0: never). A hidden tab notes nothing else.
+function seeTeam(leaving) {
+  const key = 'rigroll.looked.' + S.fid, now = Date.now();
+  let v; try { v = JSON.parse(localStorage.getItem(key)); } catch { /* private mode */ }
+  v = v || lookedHeld[key] || {};
+  if (document.hidden && !leaving) return v.since || 0;
+  if (v.seen && now - v.seen >= AWAY) v.since = v.seen;
+  v.seen = now;
+  lookedHeld[key] = v;
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ }
+  return v.since || 0;
+}
+// Each draw looks; a page that stands still looks each minute and on coming back.
+function lookNow() {
+  if (S.view !== 'factory' || !S.fac || S.fac.error) return;
+  if (document.hidden) seeTeam(true); else if (seeTeam() !== S.since) render();
+}
+setInterval(() => { if (!document.hidden) lookNow(); }, 60000);
+document.addEventListener('visibilitychange', lookNow);
+function barWide() { return innerWidth > 1475; }
+function barUp() { return !chatAlone() && (barWide() ? !pref('barShut', false) : !!S.barOver); }
+function closeBar() { S.barOver = false; focusAfterDraw('bar-toggle'); }
+function toggleBar() {
+  if (barWide()) setPref('barShut', barUp());
+  else if (S.barOver) closeBar();
+  else { S.barOver = true; focusAfterDraw('bar-close'); }
+}
+// barButton ends the header: while the bar is away it says how many wait.
+function barButton() {
+  if (chatAlone()) return null;
+  const up = barUp(), n = up ? 0 : ((S.fac && S.fac.waiting) || []).length;
+  const label = (up ? 'Hide' : 'Show') + ' news and questions' + (n ? ', ' + n + ' waiting' : '');
+  return h('button', { class: 'hbtn', id: 'bar-toggle', type: 'button', 'aria-expanded': String(up), 'aria-label': label, title: label, onclick: toggleBar },
+    icon(I.side, 15, { sw: '1.8' }), n ? h('span', { class: 'mono', style: 'color: var(--you)' }, String(n)) : null);
+}
+// newsTitle is a task's title without its area, as in "Top bar: …": an area is
+// what titleStart in internal/factory/title.go takes for one.
+function newsTitle(t) { const s = t.replace(/^\p{Lu}[\p{L}\p{N}'-]*(?: [\p{L}\p{N}'-]+){0,3}: (?=\S)/u, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+// newsLine is one ended task; a click opens its end in place.
+function newsLine(it) {
+  const on = !!S.newsOpen[it.id], end = (S.items[it.id] || {}).end;
+  const how = it.lane !== 'stopped' ? '' : it.failed ? 'failed' : 'stopped';
+  return h('div', { 'data-news': it.id, 'data-key': it.id },
+    h('button', { class: 'news', type: 'button', id: 'news-' + it.id, 'aria-expanded': String(on), title: it.title, onclick: () => { S.newsOpen[it.id] = !on; if (!on) loadItem(it.id); render(); } },
+      icon(I.chev, 12, { sw: '2.4' }),
+      h('span', null, newsTitle(it.title), how ? h('span', { style: 'color: var(' + (it.failed ? '--bad' : '--you') + ')' }, ' · ' + how) : null),
+      h('time', null, scaleTime(it.endedAt))),
+    on ? h('div', { class: 'nmore' },
+      end ? [h('p', null, end.sentence || it.summary), end.need ? h('p', null, 'You need to: ' + end.need) : null] : h('p', null, 'Loading…'),
+      h('button', { class: 'lnk', type: 'button', id: 'news-open-' + it.id, onclick: () => openItem(it.member, it.id) }, 'Open ' + it.id)) : null);
+}
+// newsPart lists what ended since the owner last looked, the newest first; when
+// nothing did, the newest few.
+function newsPart(since) {
+  const all = ((S.fac && S.fac.items) || []).filter((it) => it.kind === 'conversation' && !it.partOf && it.endedAt).sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt));
+  const fresh = since ? all.filter((it) => Date.parse(it.endedAt) > since) : [];
+  const list = fresh.length ? (S.newsAll ? fresh : fresh.slice(0, NEWS_SHOWN)) : all.slice(0, NEWS_SHOWN);
+  return h('section', { class: 'rnews', 'aria-label': 'News' },
+    h('h2', { class: 'rh' }, fresh.length ? 'Since ' + scaleTime(since) : 'Last done'),
+    list.length ? list.map(newsLine) : h('p', { class: 'rnone' }, 'No task has ended yet.'),
+    fresh.length > NEWS_SHOWN ? h('button', { class: 'lnk', type: 'button', id: 'news-more', 'aria-expanded': String(!!S.newsAll), onclick: () => { S.newsAll = !S.newsAll; render(); } }, S.newsAll ? 'Show fewer' : (fresh.length - NEWS_SHOWN) + ' more') : null,
+    h('button', { class: 'lnk', type: 'button', id: 'news-all', onclick: () => { S.boardUnfold.done = true; setMode('board'); } }, 'All that is done'));
+}
+// openCardOf is a waiting card as its task holds it, once that is read.
+function openCardOf(w) { return ((S.items[w.item] || {}).decisions || []).find((d) => d.id === w.decision && !d.answer && !d.withdrawn) || null; }
+// choiceButtons answer a card that offers stages: the first is its Yes, the
+// others are written as the owner's own answer.
+function choiceButtons(dec, at) {
+  return dec.choices.map((c, i) => h('button', { class: i ? 'gbtn' : 'gbtn ink', type: 'button', id: at + '-' + i, 'data-choice': c, onclick: () => answer(dec.id, i ? 'other' : 'yes', i ? c : '') }, c === 'end' ? 'End here' : c.charAt(0).toUpperCase() + c.slice(1)))
+    .concat(h('button', { class: 'gbtn', type: 'button', id: at + '-no', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', '') }, 'No'));
+}
+// barCard is one waiting card: its question opens it on its task.
+function barCard(w) {
+  const it = S.items[w.item], dec = openCardOf(w), at = 'ask-' + w.decision;
+  const kind = dec && (dec.crew ? dec.crew.kind : dec.kind), choices = !!(dec && (dec.choices || []).length);
+  return h('div', { class: 'askcard open', 'data-ask': w.decision, 'data-key': w.decision },
+    h('button', { class: 'askq', type: 'button', id: at + '-q', title: 'Open the card on ' + w.item, onclick: () => showItem(w.item) },
+      h('span', { class: 'mono' }, w.item), h('b', null, dec ? dec.question : w.question)),
+    dec ? [
+      [['Yes', choices ? '' : dec.yes], ['No', dec.no]].filter((p) => p[1]).map(([k, v]) => h('p', null, h('b', null, k + ': '), linkify(v))),
+      mergeAsk(dec, at),
+      dec.action === 'skill.propose' ? h('button', { class: 'gbtn small', type: 'button', id: at + '-read', style: 'align-self: flex-start', onclick: () => openSkillCard(dec) }, 'Read it first') : null,
+      kind === 'plan' || kind === 'cap' ? planNumbers(dec, at) : null,
+      h('div', { class: 'askbtns' }, choices ? choiceButtons(dec, at) : cardButtons(dec, it, null, at))] : null);
+}
+function forYou() {
+  const ws = (S.fac && S.fac.waiting) || [];
+  return h('section', { class: 'foryou', 'aria-label': 'For you' },
+    h('h2', { class: ws.length ? 'rh you' : 'rh' }, 'For you (' + ws.length + ')'),
+    ws.length ? ws.map(barCard) : h('p', { class: 'rnone' }, 'Nothing waits for you.'));
+}
+function rightBar(mem, since) {
+  if (!barUp()) return null;
+  const over = !barWide();
+  return h('aside', { class: over ? 'rbar over' : 'rbar', id: 'rbar', 'aria-label': 'News and questions' },
+    over ? h('div', { class: 'rtop' }, closeButton(closeBar, { id: 'bar-close' })) : null,
+    newsPart(since),
+    forYou(),
+    !over && (S.mode === 'chat' || S.mode === 'tasks') ? teamPane(mem) : null);
+}
 function viewFactory() {
   const f = S.fac;
   if (!f) return h('div', { style: 'margin: auto; color: var(--mute)' }, 'Loading the factory…');
@@ -3726,18 +3881,20 @@ function viewFactory() {
   const where = chat ? [['Chat'], [mem.displayName]] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
     : [['Tasks'], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
   const counts = board && S.board ? h('span', { role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f, true) : null;
+  const since = S.since = seeTeam(), wide = barWide(), team = !wide && !board && !figures && !alone;
   return h('div', { class: 'shell' + (alone ? ' alone' : '') },
     sideBar(f),
-    h('div', { class: 'fgrid' + (board || figures || alone ? '' : ' withteam') },
-      headBar(f, where, counts),
+    h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') + (team ? ' withteam' : '') },
+      headBar(f, where, counts, barButton()),
       h('main', { class: 'fbody' },
         h('div', { 'aria-live': 'polite', class: 'sr' }, S.orderNote || ''),
         // In a factory it stays short of the team's own page, and scrolls.
         f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: calc(34vh / var(--scale)); overflow: auto'),
         h('div', { style: 'flex: 1; min-height: 0; display: flex' },
           board ? boardView(mem, lk) : figures ? analyticsView() : chat ? chatPane(mem, lk, true) : centrePane(mem))),
-      board || figures ? null : teamPane(mem),
-      footBar(f, mem)));
+      team ? teamPane(mem) : null,
+      footBar(f, mem),
+      rightBar(mem, since)));
 }
 // ---------- the board (lanes spec §8, build L5) ----------
 // The server lists the lanes in their order with their names, and each
@@ -4405,14 +4562,15 @@ function cardQuestion(dec) { const m = dec.kind === 'merge' && /^Merge \S+ into 
 // card's numbers until the owner types others.
 function planDraft(dec) {
   const id = S.fid + ' ' + dec.id + ' ' + dec.plan.cap; // card ids repeat between teams
-  if (!S.plan || S.plan.id !== id) S.plan = { id, workers: String(dec.plan.workers), cap: String(dec.plan.cap) };
-  return S.plan;
+  const all = S.plan || (S.plan = {}); // by card: the right bar shows several
+  return all[id] || (all[id] = { workers: String(dec.plan.workers), cap: String(dec.plan.cap) });
 }
-function planNumbers(dec) {
-  const d = planDraft(dec);
+// planNumbers are those fields; at keeps the ids of the right bar's apart.
+function planNumbers(dec, at) {
+  const d = planDraft(dec), pre = (at || 'plan') + '-';
   const field = (key, label, o, help) => h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
-    h('label', { for: 'plan-' + key, style: 'color: var(--soft)' }, label),
-    numField(Object.assign({ id: 'plan-' + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)),
+    h('label', { for: pre + key, style: 'color: var(--soft)' }, label),
+    numField(Object.assign({ id: pre + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)),
     help ? h('span', { style: 'color: var(--mute)' }, help) : null);
   // Another team's card carries its own numbers; this team's limit is not theirs.
   const raise = (dec.crew || dec).kind === 'cap', limit = (!raise && !dec.crew && S.fac && S.fac.spendLimit) || 0;
@@ -4420,7 +4578,7 @@ function planNumbers(dec) {
   return h('div', { style: 'display: flex; gap: 10px 24px; flex-wrap: wrap; font-size: 13px' },
     raise ? null : field('workers', 'Workers at once', { min: 1, max: 10, width: '56px' }),
     field('cap', raise ? 'New spending cap in dollars' : 'Spending cap in dollars', { min: 0, step: 'any', width: '96px', buttons: false }, '0 means no limit'),
-    limit > 0 && (none || limit < Number(d.cap)) ? h('div', { id: 'plan-warn', role: 'status', style: 'flex-basis: 100%; color: var(--you); overflow-wrap: anywhere' }, "Today's spend limit is " + money(limit) + (none ? ', and it still holds this goal with no cap' : ', lower than this cap') + ': rig-roll asks you about that limit first.') : null);
+    limit > 0 && (none || limit < Number(d.cap)) ? h('div', { id: pre + 'warn', role: 'status', style: 'flex-basis: 100%; color: var(--you); overflow-wrap: anywhere' }, "Today's spend limit is " + money(limit) + (none ? ', and it still holds this goal with no cap' : ', lower than this cap') + ': rig-roll asks you about that limit first.') : null);
 }
 // planSent is what a Yes sends; a field that holds no number goes as 0 workers
 // or a cap of -1, which the server refuses in plain words. A cap of 0 is none.
@@ -4435,10 +4593,36 @@ function cardParts(dec) {
   return h('dl', { class: 'cardparts', style: 'margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere' },
     [['Why', dec.why], ['Yes', dec.yes], ['No', dec.no]].filter((p) => p[1]).map((p) => [h('dt', { style: 'font-weight: 600' }, p[0]), h('dd', { style: 'margin: 0' }, linkify(p[1]))]));
 }
+// mergeAsk is the second question before a merge whose check failed.
+function mergeAsk(dec, at) {
+  if (S.confirmMerge !== dec.id) return null;
+  return h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 8px; border: 1px solid var(--bad-edge); background: var(--bad-tint)' },
+    h('span', { style: 'flex: 1 1 240px; color: var(--bad); font-weight: 500' }, 'The check failed. Merge anyway?'),
+    h('button', { class: 'gbtn bad', id: at ? at + '-anyway' : null, onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true); } }, 'Merge anyway'),
+    h('button', { class: 'gbtn', id: at ? at + '-cancel' : null, onclick: () => { S.confirmMerge = ''; render(); } }, 'Cancel'));
+}
+// cardButtons are a card's answers, on its task's page and, with at (the start
+// of their ids), in the right bar, which gives no other: an answer in the
+// owner's words is written on the task.
+function cardButtons(dec, it, other, at) {
+  const [yes, no] = cardWords(dec, it), merge = dec.kind === 'merge';
+  const kind = dec.crew ? dec.crew.kind : dec.kind, numbers = kind === 'plan' || kind === 'cap';
+  const id = (s) => at ? at + '-' + s : null;
+  return [
+    h('button', { class: 'gbtn ink', id: id('yes'), 'data-answer': 'yes', onclick: () => {
+      if (kind !== 'merge' || !dec.check || dec.check.ok) return answer(dec.id, 'yes', '', false, numbers ? planSent(dec) : undefined);
+      S.confirmMerge = dec.id;
+      if (at) focusAfterDraw(at + '-cancel'); else render();
+    } }, yes),
+    merge ? null : h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '') }, no),
+    dec.kind === 'refused' ? h('button', { class: 'gbtn', id: at ? at + '-key' : 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
+    other || null,
+    merge ? h('button', { class: 'gbtn', id: id('no'), 'data-answer': 'no', style: at ? null : 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null];
+}
 // decisionCard is the task's card: the question, why, Yes and No, the
 // details under them, and the answers, or how it was answered.
 function decisionCard(dec, it, pending) {
-  const [yes, no, other] = cardWords(dec, it), merge = dec.kind === 'merge', met = merge ? metWords(dec.criteria) : '';
+  const [, , other] = cardWords(dec, it), merge = dec.kind === 'merge', met = merge ? metWords(dec.criteria) : '';
   const parts = cardParts(dec);
   const evidence = (dec.evidence || []).filter((t) => !(met && /^Met \d+ of \d+\.$/.test(t)));
   const kind = dec.crew ? dec.crew.kind : dec.kind, numbers = kind === 'plan' || kind === 'cap';
@@ -4453,19 +4637,12 @@ function decisionCard(dec, it, pending) {
       evidence.map((t) => h('li', { style: 'display: flex; gap: 9px; align-items: flex-start; color: var(--soft)' }, h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 4px; height: 4px; margin: 8px 3px 0; border-radius: 50%; background: var(--thumb)' }), h('span', { style: (dec.kind === 'retro' ? 'min-width: 0; white-space: pre-wrap; ' : '') + 'overflow-wrap: anywhere' }, linkify(t))))) : null,
     merge ? checkBox(dec, it, pending) : null,
     merge && (dec.files || []).length ? filesBox(dec, it) : null,
-    pending && S.confirmMerge === dec.id ? h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 8px; border: 1px solid var(--bad-edge); background: var(--bad-tint)' },
-      h('span', { style: 'flex: 1 1 240px; color: var(--bad); font-weight: 500' }, 'The check failed. Merge anyway?'),
-      h('button', { class: 'gbtn bad', onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true); } }, 'Merge anyway'),
-      h('button', { class: 'gbtn', onclick: () => { S.confirmMerge = ''; render(); } }, 'Cancel')) : null,
+    pending ? mergeAsk(dec) : null,
     pending && dec.action === 'skill.propose' ? h('button', { class: 'gbtn', id: 'sk-read', style: 'align-self: flex-start', onclick: () => openSkillCard(dec) }, 'Read it first') : null,
     pending ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
       numbers ? planNumbers(dec) : null,
       h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
-        h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes', '', false, numbers ? planSent(dec) : undefined); } }, yes),
-        merge ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', kind === 'retro' ? noReason(dec.id) : '') }, no),
-        dec.kind === 'refused' ? h('button', { class: 'gbtn', id: 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
-        !other || plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other),
-        merge ? h('button', { class: 'gbtn', 'data-answer': 'no', style: 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null),
+        cardButtons(dec, it, !other || plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other))),
       kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
         h('label', { for: 'no-reason', style: 'font-size: 13px; color: var(--mute)' }, 'If No: why? Optional; it goes in the decisions log, and later retros are told.'),
         h('input', { id: 'no-reason', class: 'field', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No' })) : null,

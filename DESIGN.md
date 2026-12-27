@@ -1,6 +1,6 @@
 ---
 name: rig-roll
-description: Graphite. A quiet, dark workspace for standing teams of agents, with the tasks at the left, one centred column to read, and the team at the right.
+description: Graphite. A quiet, dark workspace for standing teams of agents, with the tasks at the left, one centred column to read, and the news, your questions and the team at the right.
 colors:
   bg: "#111014"
   side: "#0D0C10"
@@ -156,12 +156,12 @@ components:
 
 ## Overview
 
-**The look is called Graphite.** It is a quiet, dark workspace. The tasks stand in a sidebar at the left, the thing you read is one column in the middle, and the team is at the right. The page is calm while the team works. Only what waits on you takes a warm colour.
+**The look is called Graphite.** It is a quiet, dark workspace. The tasks stand in a sidebar at the left, the thing you read is one column in the middle, and the right bar holds the news, your questions and the team. The page is calm while the team works. Only what waits on you takes a warm colour.
 
 Three questions decide where a thing goes:
 
-1. What waits on me? It is the first group of the sidebar, in the header and in the tab's title.
-2. What is happening? The team column says who works on what.
+1. What waits on me? It is the first group of the sidebar, the questions in the right bar and the tab's title; in the header when the bar is away.
+2. What is happening? The team list says who works on what.
 3. What was done? The open task tells its story from the request to the merge, on one line down the page.
 
 The page is `internal/web/page.html`. Its colours are CSS variables with the names used here (`--bg`, `--ink`, `--you`). `tokens_test.go` fails when a colour stands anywhere else, and when an ink is hard to read on a surface.
@@ -251,26 +251,27 @@ The page is made for a computer's screen. It fills the window, and each part scr
 | Part | Width | Holds |
 |---|---|---|
 | Sidebar | 256px | the factory and its switcher, the search, Chat, Board and Analytics, the tasks in groups, All factories and Settings |
-| Header | 48px high | where you are, then the signs and Auto, Rebuild |
+| Header | 48px high | where you are, then the signs, Auto, Rebuild and the button that folds the right bar |
 | Bar | under the view, 8 by 16px inside | what is under way and next, the box, what is left of the week's limit and today's spend |
 | Column | 720px, centred | the open task, or a chat |
-| Team | 268px | every member and what it does, what the chosen member did, today's figures |
+| Right bar | 312px | the news since you last looked, the cards that wait on you and, in Chat and Tasks, every member and what it does, what the chosen member did, today's figures |
 
 - **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box of its own; the bar's writes to the Lead. You make a task in the Lead's chat or with the plus beside Tasks.
-- **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no team, only the header, the chat's line, the column and the box. What waits on you then stands in the header. The other views always keep the sidebar.
-- **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. Under 900px, where the page stacks, it stays at the bottom of the window.
-- **The Board** takes the whole width and has no team column. A card opens its task in a 420px panel over the right side.
+- **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no right bar, only the header, the chat's line, the column and the box. What waits on you then stands in the header. The other views always keep the sidebar.
+- **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. At 1125px and less, where the page stacks, it stays at the bottom of the window.
+- **The right bar** stands beside the header, the view and the bar, on Side with a Line at its left. The fold button puts it away, and while it is away the button shows how many cards wait. News are plain rows; a card that waits is an ask card with its buttons sharing the width.
+- **The Board** takes all the width the right bar leaves. A card opens its task in a 420px panel over the right side of the Board, beside the right bar.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and one thing takes the warm colour: the small arrow and figure of a conversation that went past the handover limit, in the list and at the fact that says when.
 - **All factories** has the same sidebar with what the wall shows and the templates, then what waits on you as a list, then the wall: cards of at least 320px, 14px apart.
 - **Settings** is a window of at most 1120 by 820px with a 228px list. A row has its words at the left and its control at the right edge.
 
 Space is 4, 6, 8, 10, 12 and 14px inside things, 16px in cards and 24px at the edge of the page. A row of the sidebar is 30px high, a button in the header 32px, any other control 36px, a field on a card that asks 40px. In a dense row a control is 28px.
 
-Under 1180px the team stands as one row under the header. Under 900px the page stacks, so that it can be used in a small window; that layout gets no design of its own.
+At 1475px and less the team stands as one row under the header, and the right bar, with the news and the cards, is away until its button slides it over the page. At 1125px and less the page stacks, so that it can be used in a small window; that layout gets no design of its own.
 
 ## Depth
 
-A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), the Board's side panel (`-12px 0 32px`), a card being moved on All factories (`0 16px 40px`) and the figures over a chart (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
+A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), the Board's side panel (`-12px 0 32px`), the right bar slid over the page (`-16px 0 32px`), a card being moved on All factories (`0 16px 40px`) and the figures over a chart (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
 
 Every z-index is one of the `--z-` names in `page.html`, never a number. `layers_test.go` checks it.
 

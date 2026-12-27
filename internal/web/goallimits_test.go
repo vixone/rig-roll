@@ -6,7 +6,7 @@ import "testing"
 // cap, and the plan card warns when today's spend limit is below the cap.
 func TestTheCapCardAndThePlanCardsWarning(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + paneJS(t, src) + fn(t, src, "planDraft") + fn(t, src, "planNumbers") + fn(t, src, "planSent") + fn(t, src, "money") + `
+	js := treeJS + paneJS(t, src) + fn(t, src, "planDraft") + fn(t, src, "planNumbers") + fn(t, src, "planSent") + fn(t, src, "mergeAsk") + fn(t, src, "cardButtons") + fn(t, src, "money") + `
 const S = { critOpen: {}, items: {}, otherText: '', fac: { spendLimit: 50 } };
 const sent = [];
 function answer(...a) { sent.push(a); } function render() {}
