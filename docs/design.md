@@ -4049,6 +4049,10 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   the crews made for the team along; a crew made during a pause starts paused.
   *Resume* on the team wakes the crews its pause held. A crew that was paused
   on its own stays paused, and Resume on a crew wakes only that crew.
+  The answer to Pause and Resume names a crew only when it has work: a member
+  in a turn (also one the pause holds, or a restart cut), or a task under way
+  or waiting to start. A task stopped by hand or in the Backlog does not count.
+  An idle crew is paused and resumed all the same.
 - **What holds.** Each member finishes the command it is in and waits before
   its next command or model call (the hold of a restart, `restarthold.go`).
   No step, merge or check starts; a check under way finishes and its result is
