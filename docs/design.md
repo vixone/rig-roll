@@ -1407,7 +1407,9 @@ about an existing item. The engine then walks the factory's blueprint:
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, as the lines `QUESTION:`,
    `WHY:`, `YES:`, `NO:` and up to four facts, ending with the line
-   `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
+   `ASK: yes` or `ASK: no` (no means the gate does not apply here). Without a
+   `QUESTION:` line the card asks the gate's text if that is a question, else
+   whether to pass the gate. On yes a
    decision card is created, the task becomes "Waiting on you" and the
    run pauses on disk. The owner's answer (Yes, No, or other text) resumes it.
    A gate's `outputs`, the form of the answer, go into the Lead's question
