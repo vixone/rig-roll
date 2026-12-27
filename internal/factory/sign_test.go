@@ -15,9 +15,9 @@ func TestTheScalingSignInEachState(t *testing.T) {
 	b := func(lo, hi int) signRole { return signRole{label: "Builder", lowest: lo, highest: hi} }
 	r := func(lo, hi int) signRole { return signRole{label: "Reviewer", lowest: lo, highest: hi} }
 	fix := func(s signRole, n int, by string) signRole { s.pin = &Pin{N: n, By: by}; return s }
-	capHold := ScaleHold{Role: "builder", Kind: "cap", Short: "the team cap of 6", Wait: "Waiting for Builder: the team is at its cap of 6 copies. Raise it in Settings, Scaling, or it goes on when a copy is free."}
-	limitHold := ScaleHold{Role: "builder", Kind: "limit", Short: "the daily spend limit", Wait: "Waiting for Builder: today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend."}
-	slowHold := ScaleHold{Role: "builder", Kind: "slow", Short: "the daily limit is near", Wait: "Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Spend."}
+	capHold := ScaleHold{Role: "builder", Kind: "cap", Short: "the team cap of 6", Wait: "Waiting for Builder: the team is at its cap of 6 copies. Raise it in Settings, Members, under Scaling, or it goes on when a copy is free."}
+	limitHold := ScaleHold{Role: "builder", Kind: "limit", Short: "the daily spend limit", Wait: "Waiting for Builder: today's spend limit is reached, so no extra copies start. Raise it in Settings, Members, under Spend."}
+	slowHold := ScaleHold{Role: "builder", Kind: "slow", Short: "the daily limit is near", Wait: "Waiting for Builder: today's spend is $8.10 of $10, so no extra copies start. Raise the limit in Settings, Members, under Spend."}
 	failHold := ScaleHold{Role: "builder", Kind: "failing", Short: "it cannot start", Wait: "Waiting for Builder: it cannot start."}
 	tests := []struct {
 		name        string
@@ -62,7 +62,7 @@ func TestTheScalingSignInEachState(t *testing.T) {
 			"Raise Highest for a role in Settings, Members, and choose “rig-roll decides” for Builder (fixed at 2 by you)."},
 		{"switched off", false, []signRole{b(1, 3)}, []ScaleHold{capHold}, 3, 6, "off",
 			"Scaling: off · 3 of 6 copies",
-			"Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Settings, Scaling to let rig-roll add copies when work waits."},
+			"Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Settings, Members, under Scaling to let rig-roll add copies when work waits."},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -125,7 +125,7 @@ func TestTheSignSaysHeldByTheCap(t *testing.T) {
 	waitFor(t, "held", func() bool { return f.Summary().Scaling.State == "held" })
 	s := f.Summary().Scaling
 	if s.Text != "Scaling: on, held by the team cap of 3 · 3 of 3 copies" ||
-		s.Hint != "Waiting for Builder: the team is at its cap of 3 copies. Raise it in Settings, Scaling, or it goes on when a copy is free." {
+		s.Hint != "Waiting for Builder: the team is at its cap of 3 copies. Raise it in Settings, Members, under Scaling, or it goes on when a copy is free." {
 		t.Fatalf("held: %+v", s)
 	}
 }
