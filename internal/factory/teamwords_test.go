@@ -70,6 +70,18 @@ func TestALinkedAgentAloneKeepsMessageMember(t *testing.T) {
 	}
 }
 
+// promptSent waits until the Lead's prompt is marked as sent: only then is a
+// team message steered, and no hub here tries a second time (saymeet.go).
+func promptSent(t *testing.T, f *Factory) {
+	t.Helper()
+	lead := f.Member("lead")
+	waitFor(t, "the Lead's prompt marked as sent", func() bool {
+		lead.mu.Lock()
+		defer lead.mu.Unlock()
+		return lead.sending == nil
+	})
+}
+
 // A message steered in as the Lead's turn ends is one Pi takes and no run
 // reads: it goes again in the same turn, and never as a turn of its own too.
 func TestAMessageSteeredAsTheLeadsTurnEndsArrivesOnce(t *testing.T) {
@@ -81,6 +93,7 @@ func TestAMessageSteeredAsTheLeadsTurnEndsArrivesOnce(t *testing.T) {
 	f.mu.Unlock()
 	f.TellLead("Say when you are ready")
 	waitFor(t, "the turn settling", gate.Reached)
+	promptSent(t, f)
 	for i, text := range []string{"Use tabs.", "Name the file."} {
 		if err := f.TakeTeamWord("T-9", "T-1", text, true, TeamWord{Key: fmt.Sprint("k", i), From: "A", To: "B"}); err != nil {
 			t.Fatal(err)
@@ -116,6 +129,7 @@ func TestALateTeamMessageLeavesTheLeadsAnswer(t *testing.T) {
 				t.Fatal(err)
 			}
 			waitFor(t, "the turn settling", gate.Reached)
+			promptSent(t, f)
 			if err := f.TakeTeamWord("T-9", "T-1", "Use tabs.", true, TeamWord{Key: "k", From: "A", To: "B"}); err != nil {
 				t.Fatal(err)
 			}
@@ -178,6 +192,7 @@ func TestALateTeamMessageLeavesTheHandoverNote(t *testing.T) {
 	f.mu.Unlock()
 	f.TellLead("Say when you are ready")
 	waitFor(t, "the turn settling", settle.Reached)
+	promptSent(t, f)
 	if err := f.TakeTeamWord("T-9", "T-1", "Use tabs.", true, TeamWord{Key: "k", From: "A", To: "B"}); err != nil {
 		t.Fatal(err)
 	}
