@@ -245,12 +245,12 @@ func TestWhatReachesPastACrewWaitsForTheOwner(t *testing.T) {
 		t.Error("the card does not name the crew")
 	}
 	answer(off, "yes")
-	waitFor(t, func() bool { return !f.Summary().Auto })
-	waitFor(t, func() bool { return noted(f, "On the owner's Yes, the Lead of Self switched auto mode off") })
+	wait(t, "the crew's auto mode off", func() bool { return !f.Summary().Auto })
+	wait(t, "the crew's line about auto mode", func() bool { return noted(f, "On the owner's Yes, the Lead of Self switched auto mode off") })
 	answer(send, "yes")
-	waitFor(t, func() bool { return noted(f, "turned sending merged work off") })
+	wait(t, "the line about sending", func() bool { return noted(f, "turned sending merged work off") })
 	answer(gone, "yes")
-	waitFor(t, func() bool { return e.hub.Factory(crew) == nil })
+	wait(t, "the crew to be gone", func() bool { return e.hub.Factory(crew) == nil })
 	if e.hub.Factory(e.self) == nil || noted(self, "turned sending merged work off:") {
 		t.Fatal("the parent was touched")
 	}

@@ -64,7 +64,7 @@ func (e *teamsEnv) ownerTurn() {
 	if resp, b := e.do("POST", "/api/f/"+e.self+"/say", e.origin(), map[string]any{"member": "lead", "text": "make me a team"}, nil); resp.StatusCode != 200 {
 		e.t.Fatalf("say: %d %s", resp.StatusCode, b)
 	}
-	waitFor(e.t, e.hub.Factory(e.self).OwnerTurn)
+	wait(e.t, "the owner's turn", e.hub.Factory(e.self).OwnerTurn)
 }
 
 func (e *teamsEnv) teamNew(body map[string]any) string {
@@ -163,7 +163,7 @@ func TestANewTeamOutsideTheOwnersTurnWaitsForHisYes(t *testing.T) {
 		if resp, b := e.do("POST", "/api/f/"+e.self+"/decisions/"+card, e.origin(), map[string]string{"answer": a}, nil); resp.StatusCode != 200 {
 			t.Fatalf("%s: %d %s", a, resp.StatusCode, b)
 		}
-		waitFor(t, func() bool { return e.cards() == 0 })
+		wait(t, "the card to be answered", func() bool { return e.cards() == 0 })
 	}
 	before := e.state()
 	answer(card(map[string]any{"action": "team", "name": "No thanks"}), "no")
@@ -188,9 +188,9 @@ func TestANewTeamOutsideTheOwnersTurnWaitsForHisYes(t *testing.T) {
 		t.Fatalf("the card keeps %q", kept)
 	}
 	answer(id, "yes")
-	waitFor(t, func() bool { return e.hub.Factory("yes-please") != nil })
+	wait(t, "the new team", func() bool { return e.hub.Factory("yes-please") != nil })
 	answer(card(map[string]any{"action": "crew", "name": "Helpers"}), "yes")
-	waitFor(t, func() bool { return e.hub.Factory("helpers") != nil && len(e.hub.Links()) == 1 })
+	wait(t, "the crew and its link", func() bool { return e.hub.Factory("helpers") != nil && len(e.hub.Links()) == 1 })
 }
 
 func TestARefusedNewTeamLeavesNothing(t *testing.T) {
@@ -223,7 +223,7 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 		{map[string]any{"action": "crew", "name": "Readers", "template": "research"}, []string{"A research team takes no handed work"}},
 		{map[string]any{"action": "crew", "name": "Other"}, []string{"There is already a team called Other"}},
 		{map[string]any{"action": "team", "name": "Shut", "git": e.httpsAt + "/o/app.git"}, []string{"No access to", window}},
-		{map[string]any{"action": "team", "name": "Pass", "git": "http" + "s://me:pa55@host/o/app.git"}, []string{window}},
+		{map[string]any{"action": "team", "name": "Pass", "git": "https://me:pa55@host/o/app.git"}, []string{window}},
 		{map[string]any{"action": "team", "name": "Gone", "git": "git@host:o/none.git"}, []string{"There is no repository", window}},
 		{map[string]any{"action": "team"}, []string{"Give the factory a name."}},
 	} {
@@ -239,7 +239,7 @@ func TestARefusedNewTeamLeavesNothing(t *testing.T) {
 // An address with a password in it is refused before any card keeps it.
 func TestNoCardKeepsAPassword(t *testing.T) {
 	e := startTeams(t)
-	code, out := e.tool(e.self, "lead", "team_new", map[string]any{"action": "team", "name": "Pass", "git": "http" + "s://me:pa55@host/o/app.git", "reason": "x"})
+	code, out := e.tool(e.self, "lead", "team_new", map[string]any{"action": "team", "name": "Pass", "git": "https://me:pa55@host/o/app.git", "reason": "x"})
 	if code != http.StatusConflict || !strings.Contains(out, "New factory window") || e.cards() != 0 {
 		t.Fatalf("%d %s, %d cards", code, out, e.cards())
 	}

@@ -10,20 +10,28 @@ import (
 	"rigroll/internal/gittest"
 )
 
+// joinLab connects a laptop's rig-roll to the keyed server, behind a tunnel,
+// as "Lab".
+func joinLab(t *testing.T, server *env) (laptop *env, tun *farTunnel, key string) {
+	t.Helper()
+	key = keyed(t, server)
+	laptop = rig(t, filepath.Join(t.TempDir(), "laptop-projects"))
+	laptop.srv.KeyDir, laptop.srv.RemoteRetry = t.TempDir(), 50*time.Millisecond
+	tun = tunnelTo(t, server.ts.URL)
+	t.Cleanup(func() { hangUp(laptop.srv) })
+	if code, msg := laptop.connect("Lab", tun.ts.URL, key); code != 200 {
+		t.Fatal(code, msg)
+	}
+	return
+}
+
 func TestATeamMadeOnAServerSendsItsMergedWork(t *testing.T) {
 	const token = "s3cret-token"
 	remotes, projects := t.TempDir(), filepath.Join(t.TempDir(), "projects")
 	gittest.Bare(t, remotes, "o/app.git")
 	server := rig(t, projects)
 	address := gittest.HTTPS(t, remotes, token) + "/o/app.git"
-	key := keyed(t, server)
-	laptop := rig(t, filepath.Join(t.TempDir(), "laptop-projects"))
-	laptop.srv.KeyDir, laptop.srv.RemoteRetry = t.TempDir(), 50*time.Millisecond
-	tun := tunnelTo(t, server.ts.URL)
-	t.Cleanup(func() { hangUp(laptop.srv) })
-	if code, msg := laptop.connect("Lab", tun.ts.URL, key); code != 200 {
-		t.Fatal(code, msg)
-	}
+	laptop, _, _ := joinLab(t, server)
 
 	// The server says it can send, so the page does not take it for an older one.
 	_, b := laptop.do("POST", "/api/s/lab/folders", laptop.origin(), map[string]any{"git": address}, nil)

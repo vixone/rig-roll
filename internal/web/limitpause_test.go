@@ -20,7 +20,7 @@ func TestTheLeadChangesThePauseAtALimitOnTheOwnersYes(t *testing.T) {
 	if resp, b := e.do("POST", "/api/f/"+e.id+"/decisions/"+m[1], e.origin(), map[string]string{"answer": "yes"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("yes: %d %s", resp.StatusCode, b)
 	}
-	waitFor(t, func() bool { return e.f().Summary().PauseAtPercent == 0 })
+	wait(t, "the pause to be off", func() bool { return e.f().Summary().PauseAtPercent == 0 })
 	if got := e.lead("team_read", map[string]any{"what": "money"}); !strings.Contains(got, `"pauseAtPercent":0`) {
 		t.Fatal(got)
 	}

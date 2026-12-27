@@ -17,7 +17,7 @@ type SavedServer struct {
 // SavedServers reads the list of the rig-roll whose home folder is home.
 func SavedServers(home string) ([]SavedServer, error) {
 	var f serversFile
-	if _, err := store.ReadJSON(filepath.Join(home, "servers.json"), &f); err != nil {
+	if _, err := store.ReadJSON(filepath.Join(home, serversName), &f); err != nil {
 		return nil, err
 	}
 	var out []SavedServer

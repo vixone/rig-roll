@@ -80,20 +80,16 @@ func TestLinkRoutes(t *testing.T) {
 	}
 }
 
-// The prompt is the link: an empty one is refused in plain words, the old
-// field why still makes one, and PATCH changes it.
+// The prompt is the link: an empty one is refused in plain words, also when
+// only why is sent, and PATCH changes it.
 func TestALinkPromptOverHTTP(t *testing.T) {
 	e := start(t)
 	a, b := e.create("A"), e.create("B")
-	for _, body := range []map[string]any{{"from": a, "to": b}, {"from": a, "to": b, "prompt": "  "}} {
+	for _, body := range []map[string]any{{"from": a, "to": b}, {"from": a, "to": b, "prompt": "  "}, {"from": a, "to": b, "why": "the name before prompt"}} {
 		resp, out := e.do("POST", "/api/links", e.origin(), body, nil)
 		if resp.StatusCode != 400 || !strings.Contains(string(out), "Say what should happen between these two.") {
 			t.Fatalf("empty prompt: %d %s", resp.StatusCode, out)
 		}
-	}
-	resp, out := e.do("POST", "/api/links", e.origin(), map[string]any{"from": b, "to": a, "when": "done", "why": "old words"}, nil)
-	if resp.StatusCode != 200 || !strings.Contains(string(out), `"prompt":"old words"`) {
-		t.Fatalf("why as the prompt: %d %s", resp.StatusCode, out)
 	}
 	id := addLink(t, e, a, b)
 	if resp, _ := e.do("PATCH", "/api/links/"+id, e.origin(), map[string]any{"prompt": "new words"}, nil); resp.StatusCode != 200 {
@@ -200,7 +196,7 @@ func TestALinkPassesWorkOnOverHTTP(t *testing.T) {
 	if resp, body := e.do("POST", "/api/f/"+a+"/decisions/"+w.Decision, e.origin(), map[string]any{"answer": "no"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("no: %d %s", resp.StatusCode, body)
 	}
-	waitUntil(t, "the note", func() bool { _, s := itemOver(t, e, a, "T-1"); return strings.Contains(s, "Not sent to B.") })
+	wait(t, "the note", func() bool { _, s := itemOver(t, e, a, "T-1"); return strings.Contains(s, "Not sent to B.") })
 	if code, _ := itemOver(t, e, b, "T-1"); code == 200 {
 		t.Fatal("B got work after No")
 	}
@@ -210,7 +206,7 @@ func TestALinkPassesWorkOnOverHTTP(t *testing.T) {
 	if resp, body := e.do("POST", "/api/f/"+a+"/decisions/"+w.Decision, e.origin(), map[string]any{"answer": "yes"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("yes: %d %s", resp.StatusCode, body)
 	}
-	waitUntil(t, "B's task", func() bool { code, _ := itemOver(t, e, b, "T-1"); return code == 200 })
+	wait(t, "B's task", func() bool { code, _ := itemOver(t, e, b, "T-1"); return code == 200 })
 	if _, s := itemOver(t, e, b, "T-1"); !strings.Contains(s, "From A T-2") || !strings.Contains(s, "check it") {
 		t.Fatalf("B's task:\n%s", s)
 	}
@@ -221,25 +217,13 @@ func TestALinkPassesWorkOnOverHTTP(t *testing.T) {
 		t.Fatalf("delete: %d", resp.StatusCode)
 	}
 	e.do("POST", "/api/f/"+a+"/decisions/"+w.Decision, e.origin(), map[string]any{"answer": "yes"}, nil)
-	waitUntil(t, "the note", func() bool {
+	wait(t, "the note", func() bool {
 		_, s := itemOver(t, e, a, w.Item)
 		return strings.Contains(s, "Not sent to B: the link was removed.")
 	})
 	if code, _ := itemOver(t, e, b, "T-2"); code == 200 {
 		t.Fatal("a removed link passed work on")
 	}
-}
-
-func waitUntil(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(25 * time.Second)
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	t.Fatalf("timed out waiting for %s", what)
 }
 
 // The Lead's team_links takes the prompt too: add with one, and the verb

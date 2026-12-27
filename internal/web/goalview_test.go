@@ -31,7 +31,7 @@ const S = { fid: 'f', m: 'lead', mode: 'tasks', jump: '', unfold: {}, open: {}, 
 function lead() { return 'lead'; } function itemsOf(m) { return S.fac.items.filter((x) => x.member === m); }
 function members() { return []; } function curOpenId() { return ''; } function newConversation() {}
 console.log(shows(draw()));
-console.log(by(draw(), 'task-list') && all(draw(), (n) => n.attrs['data-item'] === 'T-1').map(words).join());
+console.log(by(draw(), 'task-list') && all(draw(), (n) => n.props['data-item'] === 'T-1').map(words).join());
 // Queue numbers count pieces, so a task behind only pieces can still go first.
 console.log([lineMoves(S.fac.items, 'T-7'), lineMoves(S.fac.items, 'T-8')].map((m) => Object.entries(m).join(';')).join(' '));
 S.jump = 't-3'; console.log(shows(draw()));
@@ -69,18 +69,12 @@ console.log([goal(true), goal(false), goal(true, 'done')].map((it) => slOf(it)[0
 
 func TestAGoalsPageListsItsPiecesAndHasStopAndContinue(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + paneJS(t, src) + fn(t, src, "goalBox") + fn(t, src, "goalLine") + fn(t, src, "money") + goalJS + `
+	js := paneStubs + treeJS + paneJS(t, src) + fn(t, src, "goalBox") + fn(t, src, "goalLine") + fn(t, src, "money") + goalJS + `
 const PIECE_STATES = ` + pieceStates(t, src) + `;
-const LEAD = { name: 'lead', lead: true, displayName: 'Lead', copies: [] }, lead = () => 'lead';
-const S = { m: 'lead', critOpen: {}, items: {}, otherText: '', fac: { items: [] } };
 let open = 'T-1', opened = [], sent = [], asked = [], shown = [], yes = true;
-function curOpenId() { return open; } function members() { return [LEAD]; }
-function slOf() { return ['Open', '', '']; } function memberLook() { return { color: '', tint: '' }; }
-function blockColor() { return ''; } function blockTo() { return ''; } function nameOf(x) { return x; }
-function canEditTask() { return false; } function canRenameTask() { return false; } function lineMoves() { return {}; }
+function curOpenId() { return open; }
 function stateButton(it) { return it.state === 'done' ? 'Reopen' : 'Stop'; }
-function criteriaBox() { return null; } function metWords() { return ''; } function doneForGood() { return false; }
-function linkify(x) { return x; } function md(x) { return x; } function waitList() { return h('div', { class: 'waits' }); }
+function waitList() { return h('div', { class: 'waits' }); }
 function openItem(m, id) { opened.push(id); } function setItemState(id, s) { sent.push(id + ' ' + s); } function continueItem(id) { sent.push(id + ' continue'); }
 function confirm(q) { asked.push(q); return yes; } function render() {} function showOnBoard(it) { shown.push(it.id + ' ' + it.lane); }
 const item = (more) => Object.assign({ id: 'T-1', kind: 'conversation', member: 'lead', title: 'All', state: 'open', lane: 'blocked', run: { step: 'start' }, blocks: [] }, more);

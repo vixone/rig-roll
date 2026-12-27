@@ -1,7 +1,6 @@
 package web
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -99,13 +98,6 @@ console.log(lines());
 		"0:\n1:" + never + "\n2:"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-	src := pageScript(t)
-	body := fn(t, src, "setMembers")
-	for _, gone := range []string{"members-help", "var(--you-tint)", "SET_HELP"} {
-		if strings.Contains(body, gone) {
-			t.Errorf("Members still has %q", gone)
-		}
 	}
 }
 

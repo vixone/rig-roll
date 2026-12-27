@@ -49,7 +49,7 @@ func TestTheLeadUpdatesTheDefinitionOnTheOwnersYes(t *testing.T) {
 		t.Fatalf("yes: %d %s", resp.StatusCode, b)
 	}
 	e.activity("On your Yes, the Lead updated the team's definition from factory/: give the team its browser.")
-	waitFor(t, func() bool { return strings.Contains(builderFile(e.f()), "extras: [browser, checks, git]") })
+	wait(t, "the updated Builder", func() bool { return strings.Contains(builderFile(e.f()), "extras: [browser, checks, git]") })
 	undo := e.lead("team_settings", map[string]any{"action": "definition_undo", "reason": "try it later"})
 	if !strings.Contains(undo, "Put back workers/builder/worker.md") || strings.Contains(builderFile(e.f()), "browser") {
 		t.Fatalf("undo: %s", undo)

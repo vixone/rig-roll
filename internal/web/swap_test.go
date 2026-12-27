@@ -77,5 +77,5 @@ func TestCardsSwapPlacesHereAndWithinAServer(t *testing.T) {
 	}
 	// A new team on the server still comes last.
 	server.hubCreate("Far four")
-	waitUntil(t, "last", func() bool { _, far := laptop.teamIDs(); return far == "far-three far-two team far-four" })
+	wait(t, "last", func() bool { _, far := laptop.teamIDs(); return far == "far-three far-two team far-four" })
 }

@@ -169,7 +169,7 @@ func showMock(t *testing.T, server *env, h *farHelper) {
 // mockHere waits for the server team's mock to have an address on the laptop.
 func mockHere(t *testing.T, laptop *env, key string) (at mockAt) {
 	t.Helper()
-	waitFor(t, func() bool {
+	wait(t, "the mock's address", func() bool {
 		h, _ := laptop.hubView(key)
 		if len(h.Servers) != 1 {
 			return false
@@ -252,7 +252,7 @@ func TestAServersMockOpensOnThisComputer(t *testing.T) {
 		t.Fatal("the page still names the server's helper")
 	}
 	// A tab opens here, at this computer's address.
-	waitFor(t, func() bool {
+	wait(t, "the mock's tab", func() bool {
 		mockOpened.Lock()
 		defer mockOpened.Unlock()
 		for _, u := range mockOpened.list {
@@ -325,7 +325,7 @@ func TestAServersMockOpensOnThisComputer(t *testing.T) {
 
 	// Stopped there, closed here.
 	design(t, server, "stop", "", "")
-	waitFor(t, func() bool {
+	wait(t, "the mock to close", func() bool {
 		a, _, _ := ask(t, "GET", site+"/index.html", "", nil)
 		b, _, _ := ask(t, "GET", helper+"/live.js", "", nil)
 		return a == 0 && b == 0
@@ -456,7 +456,7 @@ func TestAServersMockSaysWhenTheConnectionIsLost(t *testing.T) {
 	if resp, b := laptop.do("DELETE", "/api/servers/lab", laptop.origin(), nil, nil); resp.StatusCode != 200 {
 		t.Fatal(resp.Status, string(b))
 	}
-	waitFor(t, func() bool {
+	wait(t, "the mock to close", func() bool {
 		a, _, _ := ask(t, "GET", site+"/index.html", "", nil)
 		b, _, _ := ask(t, "GET", helper+"/live.js", "", nil)
 		return a == 0 && b == 0
@@ -515,7 +515,7 @@ func TestAServersMockOpensWhenAPlaceFrees(t *testing.T) {
 		t.Fatal(code, msg)
 	}
 	showMock(t, server, h)
-	waitFor(t, func() bool {
+	wait(t, "the mock's error", func() bool {
 		v, _ := laptop.hubView(key)
 		return len(v.Servers) == 1 && v.Servers[0].Mocks["team"].Error == "This computer cannot open the mock: no place"
 	})

@@ -125,7 +125,7 @@ func TestARebuildTheLeadSetIsLeftAlone(t *testing.T) {
 }
 
 // While members work, one self-update is set; the next waits out
-// SelfUpdateGap.
+// selfUpdateGap.
 func TestAWorkingTeamGetsOneSelfUpdateInHalfAnHour(t *testing.T) {
 	u := &fakeUpdater{newer: 1, head: "first-merge"} // Rebuild leaves it idle
 	slow := pitest.NewGate(t)
