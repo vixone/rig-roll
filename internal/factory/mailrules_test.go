@@ -78,14 +78,14 @@ func TestACutMessageAndTheSessionItWasCutIn(t *testing.T) {
 	defer delete(f.items, "T-1")
 	add := func(session, was string) *mail {
 		f.box.Seq++
-		e := &mail{ID: "W-9", To: "builder", Copy: "builder-1", Session: session, SessionID: was, Text: "the words", Mark: newMark(), State: mailHanded}
+		e := &mail{ID: "W-9", To: "builder", Copy: "builder-1", Session: session, SessionID: was, Text: "the words", Mark: newMark(), Phase: mailHanded}
 		f.box.Mail = append(f.box.Mail, e)
 		return e
 	}
 	cut := func(e *mail) bool { f.cutMail(e); return slices.Contains(f.box.Mail, e) }
 
 	first := add(chat, chat)
-	if !cut(first) || !first.GoOn || first.State != mailWaiting || strings.Contains(first.Text, "the words") {
+	if !cut(first) || !first.GoOn || first.Phase != mailWaiting || strings.Contains(first.Text, "the words") {
 		t.Fatalf("a cut message is %+v", first)
 	}
 	if cut(add(chat, chat)) {
@@ -114,8 +114,8 @@ func TestACutMessageAndTheSessionItWasCutIn(t *testing.T) {
 	f.st.Held = true
 	f.mailFailed(e, m, f.errHeld())
 	f.st.Held = false
-	if e.Tries != 0 || e.State != mailWaiting {
-		t.Errorf("after a sign-in and a held team: %d tries, %s", e.Tries, e.State)
+	if e.Tries != 0 || e.Phase != mailWaiting {
+		t.Errorf("after a sign-in and a held team: %d tries, %s", e.Tries, e.Phase)
 	}
 	f.box.Mail = nil
 }
@@ -173,7 +173,7 @@ func TestAMessageThatFailsThreeTimesIsSetAside(t *testing.T) {
 	waitFor(t, "the later message", func() bool { return linesWith(dir, "later words") == 1 })
 	time.Sleep(600 * time.Millisecond)
 	f.mu.Lock()
-	held := len(f.box.Mail) == 1 && f.box.Mail[0].State == mailHeld
+	held := len(f.box.Mail) == 1 && f.box.Mail[0].Phase == mailHeld
 	f.mu.Unlock()
 	// The sender's note quotes it; the builder was never given it.
 	if !held || feedErrors(f, "set aside") != 1 || linesWith(dir, "first words") != 1 {

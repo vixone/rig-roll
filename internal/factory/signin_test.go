@@ -246,7 +246,7 @@ func TestTheLaneKeepsTheWholeSignInCommand(t *testing.T) {
 func TestAWaitingMessageSaysTheSignInOnce(t *testing.T) {
 	f, _ := openSigned(t, nativeSignIn, "", "")
 	f.mu.Lock()
-	f.box.Mail = []*mail{{ID: "W-1", To: "builder", Text: "hello", Mark: "m-00000001", State: mailWaiting}}
+	f.box.Mail = []*mail{{ID: "W-1", To: "builder", Text: "hello", Mark: "m-00000001", Phase: mailWaiting}}
 	f.countMail()
 	f.mu.Unlock()
 	f.mailStep()

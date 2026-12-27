@@ -38,7 +38,7 @@ type mail struct {
 	ReplyTo string `json:"replyTo,omitempty"`
 	Images  bool   `json:"images,omitempty"` // pictures are in mail/<id>.json
 	Mark    string `json:"mark"`             // m-xxxxxxxx, at the end of the text
-	State   string `json:"state"`            // waiting, handed, arrived or held
+	Phase   string `json:"state"`            // waiting, handed, arrived or held
 	// Copy and SessionID are the copy and Pi session it was last handed to.
 	Copy      string `json:"copy,omitempty"`
 	SessionID string `json:"sessionId,omitempty"`
@@ -93,7 +93,7 @@ func (e *mail) dead() bool {
 	}
 }
 
-func (e *mail) free() bool { return e.State == mailWaiting && !e.sending }
+func (e *mail) free() bool { return e.Phase == mailWaiting && !e.sending }
 
 func newMark() string { return fmt.Sprintf("m-%08x", rand.Uint32()) }
 
@@ -125,7 +125,7 @@ func (f *Factory) loadMail() error {
 // settleMail looks, as the hub starts, at what the hub before left: no Pi
 // runs, so what is in a session has arrived and the rest goes again.
 func (f *Factory) settleMail() {
-	f.judgeMail(func(e *mail) bool { return e.State == mailHanded || e.State == mailArrived },
+	f.judgeMail(func(e *mail) bool { return e.Phase == mailHanded || e.Phase == mailArrived },
 		func(e *mail, found, done bool) []func() {
 			switch {
 			case !found:
@@ -140,7 +140,7 @@ func (f *Factory) settleMail() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, e := range f.box.Mail {
-		e.Resend = e.State == mailWaiting
+		e.Resend = e.Phase == mailWaiting
 	}
 	if len(f.box.Mail) > 0 {
 		f.saveMail()
@@ -156,7 +156,7 @@ func (f *Factory) keepMail(e *mail, images []image) error {
 	}
 	f.box.Seq++
 	e.ID = fmt.Sprintf("W-%d", f.box.Seq)
-	e.Mark, e.State = newMark(), mailWaiting
+	e.Mark, e.Phase = newMark(), mailWaiting
 	// A new message tries the older ones for that member again at once.
 	for _, o := range f.box.Mail {
 		if sameMember(o, e) {
@@ -219,7 +219,7 @@ func (f *Factory) older(e *mail) *mail {
 		if o == e {
 			break
 		}
-		if sameMember(o, e) && (o.State == mailWaiting || o.sending || o.State == mailHanded && o.dead()) {
+		if sameMember(o, e) && (o.Phase == mailWaiting || o.sending || o.Phase == mailHanded && o.dead()) {
 			return o
 		}
 	}
@@ -338,7 +338,7 @@ func (f *Factory) mailHanded(m *Member, p *pirun.Proc, text string) {
 	m.mu.Lock()
 	e.SessionID = m.piID
 	m.mu.Unlock()
-	e.State, e.Copy, e.Session, e.p, e.taken = mailHanded, m.Copy, m.sessKey(), p, false
+	e.Phase, e.Copy, e.Session, e.p, e.taken = mailHanded, m.Copy, m.sessKey(), p, false
 	f.saveMail()
 }
 
@@ -415,13 +415,13 @@ func (f *Factory) mailFailed(e *mail, m *Member, err error) []func() {
 
 // backInMail puts a message that did not arrive back in line. Call with f.mu held.
 func (f *Factory) backInMail(e *mail) {
-	e.State, e.taken, e.p, e.sending = mailWaiting, false, nil, false
+	e.Phase, e.taken, e.p, e.sending = mailWaiting, false, nil, false
 }
 
 // holdMail takes a message out of the line, and tells its sender and the
 // owner. Call with f.mu held; the caller runs what it returns once outside.
 func (f *Factory) holdMail(e *mail) []func() {
-	e.State = mailHeld
+	e.Phase = mailHeld
 	said := fmt.Sprintf("A message to %s could not be given in %d tries, so it is set aside; later messages go on. It began: %q", f.memberName(e.To), mailTries, ClipRunes(e.Text, 160))
 	after := []func(){func() { f.emit(Event{Kind: "error", Member: e.To, Text: said}) }}
 	from := f.member(e.From)
@@ -537,7 +537,7 @@ func (f *Factory) judgeMail(pick func(*mail) bool, apply func(e *mail, found, do
 	var looks []look
 	for _, e := range f.box.Mail {
 		if pick(e) {
-			looks = append(looks, look{e: e, session: e.SessionID, mark: e.Mark, state: e.State})
+			looks = append(looks, look{e: e, session: e.SessionID, mark: e.Mark, state: e.Phase})
 		}
 	}
 	f.mu.Unlock()
@@ -551,7 +551,7 @@ func (f *Factory) judgeMail(pick func(*mail) bool, apply func(e *mail, found, do
 	f.mu.Lock()
 	for _, l := range looks {
 		// Unless it was dropped or judged meanwhile.
-		if slices.Contains(f.box.Mail, l.e) && l.e.Mark == l.mark && l.e.State == l.state && !f.isClosed() {
+		if slices.Contains(f.box.Mail, l.e) && l.e.Mark == l.mark && l.e.Phase == l.state && !f.isClosed() {
 			after = append(after, apply(l.e, l.found, l.finished)...)
 		}
 	}
@@ -564,7 +564,7 @@ func (f *Factory) judgeMail(pick func(*mail) bool, apply func(e *mail, found, do
 
 // inPi says whether a message is with a Pi, as far as the hub knows.
 func (e *mail) inPi() bool {
-	return (e.State == mailHanded || e.State == mailArrived) && e.taken && !e.sending
+	return (e.Phase == mailHanded || e.Phase == mailArrived) && e.taken && !e.sending
 }
 
 // mailTurnEnded looks at what m was handed once its turn is over. midNote is
@@ -578,7 +578,7 @@ func (f *Factory) mailAfterTurn(m *Member, which func(*mail) bool, aborted, midN
 		func(e *mail, found, done bool) []func() {
 			switch {
 			case found && aborted && midNote:
-				e.State = mailArrived // the turn goes on
+				e.Phase = mailArrived // the turn goes on
 			case found:
 				f.removeMail(e)
 			case !aborted: // else it is still in Pi's queue
@@ -598,7 +598,7 @@ func (f *Factory) mailPiEnded(p *pirun.Proc, alone bool, driven string) {
 }
 
 func (f *Factory) mailAfterPi(which func(*mail) bool, alone bool, driven string) {
-	f.judgeMail(func(e *mail) bool { return (e.State == mailHanded || e.State == mailArrived) && which(e) },
+	f.judgeMail(func(e *mail) bool { return (e.Phase == mailHanded || e.Phase == mailArrived) && which(e) },
 		func(e *mail, found, done bool) []func() {
 			if found {
 				if done || e.Session == driven {
@@ -656,7 +656,7 @@ func (f *Factory) mailStopped(copy string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, e := range slices.Clone(f.box.Mail) {
-		if e.Copy == copy && e.State != mailHeld && (e.SessionID != "" || e.GoOn) {
+		if e.Copy == copy && e.Phase != mailHeld && (e.SessionID != "" || e.GoOn) {
 			f.removeMail(e)
 		}
 	}
@@ -744,7 +744,7 @@ func (f *Factory) mailStep() {
 			case done:
 				f.removeMail(e)
 			case m != nil && m.sessKey() == e.Session && m.Busy():
-				e.State, e.taken, e.p = mailArrived, true, m.running() // its turn runs
+				e.Phase, e.taken, e.p = mailArrived, true, m.running() // its turn runs
 				f.saveMail()
 			default:
 				f.cutMail(e)
