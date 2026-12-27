@@ -4345,11 +4345,13 @@ function workBox(it) {
   parts.forEach((x) => { const r = rowFor(x.member); if (!r.part) r.part = x; });
   // Whoever holds the task now has a chat to go to.
   const holder = (m) => m && (m.copies || []).find((c) => c.task === it.id) || null;
+  // In a paused team none holds it; the run still says which copy goes on.
+  const seats = Object.values((it.run && it.run.members) || {}), resting = (m) => m && (m.copies || []).find((c) => seats.indexOf(c.name) >= 0) || null;
   members().forEach((m) => { if (holder(m) && (!m.lead || members().length === 1)) rowFor(m.name); });
   if (!rows.length) return null;
   const spent = (s) => s < 60 ? (s >= 1 ? Math.round(s) + ' s' : '') : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
   return h('div', { class: 'rc', 'aria-label': 'Who worked on it', role: 'group' }, rows.map((r) => {
-    const m = members().find((x) => x.name === r.name), one = r.copies.length === 1 ? r.copies[0] : '', at = m && one ? (m.copies || []).find((c) => c.name === one) : null, live = r.part && r.part.state !== 'done', on = holder(m);
+    const m = members().find((x) => x.name === r.name), one = r.copies.length === 1 ? r.copies[0] : '', at = m && one ? (m.copies || []).find((c) => c.name === one) : null, live = r.part && r.part.state !== 'done', on = holder(m) || live && resting(m);
     const who = at || !r.copies.length && on;
     return h('div', { class: 'rc-row' }, m ? seatRing(m, one || who && who.name, 20) : null,
       h('span', { style: 'color: var(--ink); font-weight: 500' }, who ? who.displayName : nameOf(r.name)),

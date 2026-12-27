@@ -70,7 +70,7 @@ var pickMember;
 }
 
 // Whoever has the task now has a button to its own chat on the task, also
-// before a stage has ended; the Lead only where it is the whole team.
+// before a stage has ended or while the team is paused; the Lead only where it is the whole team.
 func TestTheWorkerOnATaskHasItsChatThere(t *testing.T) {
 	want(t, aboutJS(t)+`
 let picked = []; pickMember = (m, c) => picked.push(m + ' ' + c);
@@ -79,6 +79,11 @@ const see = (what, it) => { const b = workBox(it); console.log(what + ': ' + (b 
 see('at work', { id: 'T-5' }).props.onclick(); console.log(picked.join());
 see('ended stage', { id: 'T-5', run: { log: [{ member: 'builder', copy: 'builder-1', stage: 'build', seconds: 120 }] } });
 see('nobody', { id: 'T-6' });
+S.fac = { items: [{ id: 'F-1', parent: 'T-6', member: 'builder', state: 'open' }] };
+see('paused', { id: 'T-6', run: { members: { builder: 'builder-1' } } });
+S.fac.items[0].state = 'done';
+see('its stage over', { id: 'T-6', run: { members: { builder: 'builder-1' } } });
+S.fac = null;
 MEMBERS[0].copies = [{ name: 'lead', displayName: 'Lead', task: 'T-6' }];
 see('the Lead of a team', { id: 'T-6' });
 MEMBERS.pop(); see('the Lead alone', { id: 'T-6' });
@@ -88,6 +93,8 @@ var pickMember;
 		"builder builder-1",
 		"ended stage: Builder-1build2 minOpen chat",
 		"nobody: none",
+		"paused: Builder-1at workOpen chatOpen F-1",
+		"its stage over: builderdoneOpen F-1",
 		"the Lead of a team: none",
 		"the Lead alone: Leadat workOpen chat")
 }
