@@ -51,9 +51,9 @@ console.log(shown(draw(Object.assign(with_(180000), { handoverTokens: 0 }))));
 const label = (mem) => find(bar(draw(mem)), (n) => n.props.role === 'img').props['aria-label'];
 console.log(label(with_(144000)) + ' | ' + label(seat(1, { context: {} })));
 `
-	want := "bar 10% var(--soft), mark 17.5%, 100k of 1M var(--mute)\n" +
-		"bar 15% var(--you), mark 17.5%, 150k of 1M var(--you)\n" +
-		"bar 18% var(--bad), mark 17.5%, 180k of 1M var(--bad)\n" +
+	want := "bar 10% var(--soft), mark 17.5%, 100k of 1M · fresh at 175k var(--mute)\n" +
+		"bar 15% var(--you), mark 17.5%, 150k of 1M · fresh at 175k var(--you)\n" +
+		"bar 18% var(--bad), mark 17.5%, 180k of 1M · fresh at 175k var(--bad)\n" +
 		"bar 0% var(--mute), mark -, No context figures yet var(--mute)\n" +
 		"bar 0% var(--mute), mark -, No context figures yet var(--mute)\n" +
 		"bar 18% var(--soft), mark -, 180k of 1M var(--mute)\n" +

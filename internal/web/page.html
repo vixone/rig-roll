@@ -351,6 +351,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
 .seat-hold{padding:8px 16px 8px 58px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
 @media (max-width: 760px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
+/* Narrow: the context's words wrap, so More and Full screen stay beside them; what is asked for takes its own line. */
+@media (max-width: 760px){.chat-end .ctx-meter{flex:1 1 0 !important;min-width:0}.chat-end .bul{flex:none}.chat-end .ctx-asked{order:1;flex-basis:100%}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 /* A field's variants; a later one wins where two set the same thing. */
 .field.auto{width:auto}
@@ -519,7 +521,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 /* Members: one line per member; a value has no box until it is pointed at,
    focused or open, and its window hangs under it. */
-.mrow{display:grid;grid-template-columns:116px minmax(0,1fr) 84px 100px 80px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
+.mrow{display:grid;grid-template-columns:116px minmax(0,1fr) 84px 92px 136px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
 .mhead{min-height:0;font-size:12px;color:var(--mute)}
 .mwho{display:flex;align-items:center;gap:10px;min-width:0;font-weight:600}
 .mcell{position:relative;min-width:0}.mcap{display:none;font-size:12px;color:var(--mute)}
@@ -549,14 +551,16 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
    window as wide as the row. The second range is where the side list still
    takes its room. */
 @media (max-width: 920px), (min-width: 951px) and (max-width: 1200px){
-.mrow{position:relative;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
+.mrow{position:relative;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
 .mhead{display:none}.mhead+.seat-card{border-top:0}.mcap{display:block}.mwho{grid-column:1/-1}
 .mcell{position:static}
 .mhint{grid-column:1/-1;margin:0}
+[id^=mfb-]{height:auto;min-height:32px}[id^=mfb-] .ellip{white-space:normal}
 .mwin,.mwin.right{top:auto;left:14px;right:14px;width:auto !important;margin-top:4px}
 }
 @media (max-width: 450px){
 .mwin,.mwin.right{left:4px;right:4px}.mwin:not(.set-pick-list){padding-left:10px;padding-right:10px}
+.mcell:has([id^=mfb-]){grid-column:1/-1}
 .mrow.mset{grid-template-columns:minmax(0,1fr);gap:0}
 }
 /* The Copies window (T-318): a box for each copy, one status line, then the
@@ -4492,13 +4496,13 @@ function ctxAsked(mem, cp) {
 // control in Settings, Members; with no copy picked there is no Compact or
 // Fresh start.
 function moreEntries(mem, own, cp) {
-  const at = mem.handoverTokens || 0;
+  const p = fullPoint(mem, (mem.context || {}).window), byItself = p.at ? 'by itself at ' + tokensText(p.at) : '';
   const [compact, freshStart] = ctxActs(mem, cp);
   return [
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
     own && !cp ? null : '-',
-    own && !cp ? null : compact,
-    own && !cp ? null : Object.assign(freshStart, { small: at ? 'by itself at ' + tokensText(at) : '' }),
+    own && !cp ? null : Object.assign(compact, { small: p.compact ? byItself : '' }),
+    own && !cp ? null : Object.assign(freshStart, { small: p.compact ? '' : byItself }),
     '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
@@ -5372,19 +5376,28 @@ function scaleEditor(mem) {
 function scaleChoice(mem) {
   return mem.pin ? 'Fixed at ' + mem.pin.n + ' by ' + (mem.pin.by === 'lead' ? 'the Lead' : 'you') : SCALE_DECIDES + ', ' + mem.lowest + ' to ' + mem.highest;
 }
+// fullPoint is where a member's full chat is acted on: at that many tokens,
+// by a fresh start or (compact) Pi's compaction; 0 is never. A model that
+// holds too few tokens for the member's number has Pi compact earlier
+// (early), at the 16k Pi keeps free below its window.
+function fullPoint(m, win) {
+  const n = m.handoverTokens || 0, early = !!(n && win && n > win - 16384);
+  return { at: early ? Math.max(0, win - 16384) : n, compact: early || m.whenFull === 'compact', early };
+}
 function ctxColor(mem) {
-  const at = mem.handoverTokens || 0, t = (mem.context && mem.context.tokens) || 0;
+  const at = fullPoint(mem, (mem.context || {}).window).at, t = (mem.context && mem.context.tokens) || 0;
   if (at > 0 && t >= at) return 'var(--bad)';
   if (at > 0 && t >= at * 0.8) return 'var(--you)';
   return 'var(--soft)';
 }
 // ctxMeter is how full a member's context is: a bar with its mark where the
-// fresh start comes, then the numbers. With no figures it keeps its place.
+// fresh start or compaction comes, then the numbers and which of the two.
+// With no figures it keeps its place.
 function ctxMeter(mem) {
-  const c = mem.context || {}, at = mem.handoverTokens || 0, k = tokensText;
+  const c = mem.context || {}, p = fullPoint(mem, c.window), at = p.at, k = tokensText;
   const col = c.window ? ctxColor(mem) : 'var(--mute)';
-  const figures = c.window ? k(c.tokens) + ' of ' + k(c.window) : 'No context figures yet';
-  const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '') : figures;
+  const figures = c.window ? k(c.tokens) + ' of ' + k(c.window) + (at ? (p.compact ? ' · compacts at ' : ' · fresh at ') + k(at) : '') : 'No context figures yet';
+  const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? (p.compact ? '; compaction at ' : '; fresh start at ') + k(at) : '') : figures;
   return h('span', { class: 'ctx-meter', style: 'display: inline-flex; align-items: center; gap: 8px; flex: none' },
     h('span', { role: 'img', 'aria-label': label, title: label, class: 'bul', style: 'width: 56px; overflow: visible' },
       h('i', { style: 'width: ' + (c.window ? Math.min(100, c.percent || 0) : 0) + '%; background: ' + col }),
@@ -6635,7 +6648,7 @@ function viewSkill() {
           sk.card || several ? null : s ? btn('sk-add', 'Add to ' + (give.length > 2 ? give.length + ' members' : give.join(', ')), addSkill, sk.busy, true) : btn('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim(), true)))));
 }
 // setMembers is Settings → Members: one line per member with its model,
-// thinking level, copies and fresh start. A value opens a small window where
+// thinking level, copies and what comes when its chat is full. A value opens a small window where
 // it is changed; one is open at a time (S.cell is its value's button id).
 // The seat's scale control is the only one: a seat's chat opens it here.
 const THINK_ALL = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
@@ -6647,29 +6660,35 @@ function memberCopies(m) {
   if (m.lowest !== m.highest) return m.lowest + ' to ' + m.highest;
   return m.lowest === 1 ? 'Always one' : 'Always ' + m.lowest;
 }
-function freshWords(n) { return !n ? 'Never' : n >= 1000 ? Math.round(n / 100) / 10 + 'k' : String(n); }
-// freshNever says that a member's model holds too few tokens for its fresh
-// start to come.
+function freshWords(n, when) { return !n ? 'Never' : (when === 'compact' ? 'Compact at ' : 'Fresh at ') + (n >= 1000 ? Math.round(n / 100) / 10 + 'k' : n); }
+// freshNever says that a member's model holds too few tokens for its number,
+// so Pi compacts earlier.
 function freshNever(m) {
   const mo = (S.models || []).find((x) => x.provider + '/' + x.id === m.model);
   const win = (mo && mo.contextWindow) || (m.context && m.context.window) || 0;
-  return win && (m.handoverTokens || 0) >= win ? 'This model holds ' + tokensText(win) + ' tokens, so the fresh start will not come. Pi\'s own compaction applies.' : '';
+  const p = fullPoint(m, win);
+  return p.early ? 'This model holds ' + tokensText(win) + ' tokens, so ' + (m.whenFull === 'compact' ? '' : 'the fresh start will not come: ') + 'Pi compacts the chat earlier, at about ' + tokensText(p.at) + '.' : '';
 }
-// memberFresh is the window of Fresh start: how full a member's context may
-// get before a fresh start, for all its copies.
+// memberFresh is the window of When full: what comes when a member's context
+// is full, a fresh start or compaction, and at how many tokens, for all its
+// copies.
 function memberFresh(m) {
-  const id = 'mf-' + m.name;
-  return h('div', { class: 'mwin right', style: 'width: 340px', role: 'dialog', 'aria-label': 'Fresh start of ' + m.displayName, onkeydown: (ev) => { if (ev.key === 'Enter') memberClose(true); } },
+  const id = 'mf-' + m.name, compact = m.whenFull === 'compact', what = (compact ? 'Compaction of ' : 'Fresh start of ') + m.displayName;
+  const way = (when, title) => h('button', { type: 'button', class: 'radio', id: id + '-' + when, role: 'radio', 'aria-checked': String((when === 'compact') === compact),
+    onclick: () => { if ((when === 'compact') !== compact) patchMember(m.name, { whenFull: when }, 'Saved.'); } }, title);
+  return h('div', { class: 'mwin right', style: 'width: 340px', role: 'dialog', 'aria-label': 'When the chat of ' + m.displayName + ' is full', onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON') memberClose(true); } },
+    h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'What comes when the chat is full' }, way('fresh', 'Fresh start'), way('compact', 'Compaction')),
     h('div', { class: 'mfresh', style: 'display: flex; align-items: center; flex-wrap: wrap; gap: 8px' },
-      h('label', { for: id, style: 'color: var(--soft); white-space: nowrap' }, 'Fresh start at'),
-      cfgStep({ id, key: 'mf:' + S.fid + ':' + m.name, saved: m.handoverTokens || 0, label: 'Fresh start of ' + m.displayName, unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more',
+      h('label', { for: id, style: 'color: var(--soft); white-space: nowrap' }, 'At'),
+      cfgStep({ id, key: 'mf:' + S.fid + ':' + m.name, saved: m.handoverTokens || 0, label: what, unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more',
         save: (n) => patchMember(m.name, { handoverTokens: n }, 'Saved.') })),
-    h('p', null, 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.'),
+    h('p', null, compact ? 'When a session holds more tokens than this, Pi summarises the older messages and the member goes on in the same session, on any model it runs on. 50,000 or more, or 0 for never.'
+      : 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.'),
     h('p', { style: 'font-weight: 600; color: var(--soft)' }, 'How sessions work'),
     h('ul', null, [
       'Working members start a new Pi session for each task; the Lead keeps one.',
-      'The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.',
-      'Below that number, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))));
+      compact ? null : 'The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.',
+      compact ? null : 'Below that number, Pi summarises older messages on its own when the context is nearly full.'].map((x) => x && h('li', null, x))));
 }
 function setMembers() {
   const ms = members(), models = S.models;
@@ -6708,13 +6727,13 @@ function setMembers() {
         cell('mt-' + m.name, 'Thinking', think, thinking, () => { S.pickFocus = true; }),
         m.lead ? h('div', { class: 'mcell' }, h('span', { class: 'mcap' }, 'Copies'), h('span', { class: 'mfix' }, memberCopies(m)))
           : cell('ms-' + m.name, 'Copies', memberCopies(m), copies, () => { S.focusNext = 'sc-size-' + scaleDraftOf(m).mode + '-' + m.name; }),
-        cell('mfb-' + m.name, 'Fresh start', freshWords(m.handoverTokens), () => memberFresh(m), () => { S.focusNext = 'mf-' + m.name; }),
+        cell('mfb-' + m.name, 'When full', freshWords(m.handoverTokens, m.whenFull), () => memberFresh(m), () => { S.focusNext = 'mf-' + m.name; }),
         warned ? h('p', { class: 'mhint', role: 'status' }, m.displayName + ' reviews on the same provider (' + prov(m) + ') as ' + builders.map((b) => b.displayName).join(', ') + '. A review is more independent on another one.') : null,
         never ? h('p', { class: 'mhint', role: 'status' }, never) : null));
   };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
     h('div', { class: 'sgrp' },
-      h('div', { class: 'mrow mhead' }, ['Member', 'Model', 'Thinking', 'Copies', 'Fresh start'].map((x) => h('span', null, x))),
+      h('div', { class: 'mrow mhead' }, ['Member', 'Model', 'Thinking', 'Copies', 'When full'].map((x) => h('span', null, x))),
       ms.map(row)),
     fallbackRows());
 }
@@ -6728,7 +6747,7 @@ function memberClose(focus) {
 // so Escape closes only that, not the settings window too.
 function memberEscape() {
   if (!S.cell || S.settings !== 'members') return false;
-  // A fresh start typed and not entered goes with its window. The field
+  // A When full number typed and not entered goes with its window. The field
   // gets its saved number back: the browser would send a changed one as the
   // field goes.
   const el = document.activeElement, name = S.cell.slice(4);
@@ -7349,7 +7368,7 @@ function anGap(ms) { const s = Math.round(ms / 1000); if (s < 60) return s + ' s
 function anTk(n) { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e4 ? Math.round(a / 1e3) + 'k' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'k' : String(Math.round(a))); }
 function anPct(a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; }
 // anHand is the fresh-start number of the seat the page shows.
-function anHand() { const m = members().find((x) => x.name === an().seat); return (m && m.handoverTokens) || 0; }
+function anHand() { const m = members().find((x) => x.name === an().seat); return (m && m.whenFull !== 'compact' && m.handoverTokens) || 0; }
 // SEAT_FILLS are the fills of the seats in the spend chart, in the order
 // they are stacked: checked to stay apart for every kind of colour vision on
 // the page's background. A role's text colour is too light for a fill.

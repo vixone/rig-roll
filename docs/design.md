@@ -1035,13 +1035,18 @@ mission-vuhq.40.
    busy Lead go to a second one (below, T-272). What a member knows across
    tasks comes from the notes it reads (8.1) and the project's own files,
    not from a transcript.
-2. **Handover at a token limit.** Each member has its own limit, *Fresh start
-   at*, default 175,000 tokens (the owner's `auto-handover.json`), set in
-   Settings, Members, or by the Lead with `team_seat` set; 0 turns it off. All
-   its copies share it, and a change counts from the next time it is
-   compared. It is kept in the member's saved state (`handoverTokens`); a team
-   from before had one number, which each member takes over once, when the
-   team opens. Before rig-roll gives a member its next request, it checks the
+2. **Handover at a token limit.** Each member has its own limit, *When full*:
+   a number of tokens, default 175,000 (the owner's `auto-handover.json`), and
+   what comes there, a **fresh start** (the default) or **compaction**. Both
+   are set in Settings, Members, or by the Lead with `team_seat` set
+   (`handoverTokens`, `whenFull`: `fresh` or `compact`), and `team_read` shows
+   them; 0 means never. All its copies share them. They are kept in the
+   member's saved state (`whenFull` is left out for a fresh start, so a member
+   saved before keeps its number as one); a team from before had one number,
+   which each member takes over once, when the team opens. A fresh start's
+   number counts from the next time it is compared; how compaction works is at
+   the end of this point. Before rig-roll gives a member set to a fresh start
+   its next request, it checks the
    session's `contextUsage.tokens` from `get_session_stats`. At or over the
    limit, the member is asked for a handover note (under 400 words, files
    named not pasted), then Pi is started again with the session id
@@ -1063,10 +1068,10 @@ mission-vuhq.40.
    fresh session with no note: its request brings the brief and the
    earlier hand-overs, and the folder holds the work. Pi's own auto-compaction stays
    on as the safety net; for a model whose window is at or below the limit,
-   compaction is what applies, and Settings, Members says so beside the
-   number.
+   compaction is what applies, and Settings, Members says so under the
+   member.
    *In the middle of a turn (T-284, `midstage.go`).* The size is read from
-   every answer of the model. A turn that reaches the limit, of any member,
+   every answer of the model. A turn that reaches its fresh start, of any member,
    the Lead too, in a stage or in the owner's own chat, is asked by a steer
    to write its note after the step under way. The work then goes on in a
    fresh session: the note is in its prompt and the request is sent again.
@@ -1076,6 +1081,22 @@ mission-vuhq.40.
    owner's auto-handover extension, gives the new session a random id, which
    rig-roll could not find again after a restart. Starting Pi with an id
    rig-roll chooses keeps sessions resumable.
+   *Compaction (T-421, `compactat.go`).* A member set to it gets no fresh start
+   of its own, before a request, in the middle of one or in idle time: Pi
+   compacts the chat inside the turn and the member goes on in the same
+   session, with nothing sent again. Pi compacts above the model's window less
+   `reserveTokens`, and reads that only from settings every member shares, per
+   exact model. So each member's Pi gets the number as `RIGROLL_COMPACT_AT` (0
+   when not compacting), and `rigroll-tools.ts` wraps the Pi SDK's
+   `SettingsManager.getCompactionReserveTokens` to answer the window less the
+   number. It follows every model, a fallback too, touches no other member or
+   team and writes no file. A change restarts the member's Pi once it is idle,
+   and the next turn goes on in the same session. When the number is above the
+   window less Pi's own reserve (16,384 tokens unless set), that reserve
+   stays, Pi compacts there, earlier, and Settings, Members says so. The
+   smallest number taken is 50,000: much below it, Pi could compact after
+   nearly every call. Pi has no setting for this, so the wrapper is checked at
+   every Pi update; a Pi that never reads it makes an error line on the member.
 3. **No help from extensions** (decision `.41`). Context handling is done by
    rig-roll itself over RPC. Members run with rig-roll's own agent directory
    (4.8), so the owner's billion-context and auto-handover extensions are not
@@ -1084,8 +1105,9 @@ mission-vuhq.40.
    session with a random id.
 4. **On the page.** The row above a member's chat shows the context of the
    copy it names, in figures ("12k of 1M") beside a bar with a mark where the
-   fresh start comes, in the warm colour from 80% of the limit and red at the
-   limit (6.3). With *All* copies picked, or none running, it shows none.
+   chat is full, and the words say which comes there ("fresh at 175k",
+   "compacts at 367k"). The bar is in the warm colour from 80% of that point and
+   red at it (6.3). With *All* copies picked, or none running, it shows none.
    The row's More menu holds **Compact** (RPC `compact`) and **Fresh
    start** (handover note, then a new session as in point 2). On an idle
    member they act at once. On a working one the request is kept with the
@@ -1969,7 +1991,7 @@ under an open task.
 | `PUT /api/chat/reports` | `{which}`: phone, all or none, whose ends are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
 | `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
-| `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, handoverTokens, sections, toolsOff}` |
+| `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, handoverTokens, whenFull, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
 | `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
 | `DELETE /api/f/{id}/members/{m}/skills/{name}` | Take an added skill from a member |
@@ -2197,11 +2219,11 @@ the task it is on, by id and name, which opens on a click; then the short model
 and thinking, which give way first when room is short (T-319). Without a task
 the line says it in words; with no copy running, "None runs now. One starts when
 work comes." or that the seat is off. On its right are the copy's context, with
-a mark where the member's fresh start comes, More and Full screen. The row shows
-what is and More holds what you can do, at every width (T-412): Change model,
-*Compact*, *Fresh start* with the number at which one comes by itself, How many
-copies (Settings, Members, with that seat in view; T-112), and Settings for the
-member. A *Compact* or *Fresh start* that is asked for and has not begun is said
+a mark where the member's chat is full (fresh start or compaction, 4.7), More
+and Full screen. The row shows what is and More holds what you can do, at every
+width (T-412): Change model, *Compact* and *Fresh start*, with the number at
+which one of the two comes by itself under that one, How many copies (Settings,
+Members, with that seat in view; T-112), and Settings for the member. A *Compact* or *Fresh start* that is asked for and has not begun is said
 beside the context and on its entry, which is off. With two or more copies a
 strip under the row has *All* and a number with a dot for each; a number's
 tooltip and label name the copy and its task, and a click shows only that copy's
@@ -2246,7 +2268,7 @@ figures, the spend for each day by seat, the seats, where the time goes lane by
 lane, the retro, then what was sent back, what stands longest, what the tasks
 cost and which tools ran. One seat has its conversations at the left, by day,
 each with its cost and the most its context held, with an arrow when that
-went past the seat's limit. The chosen one shows the
+went past the seat's fresh start (none for a seat set to compaction). The chosen one shows the
 facts that stand out, each a button to its place, and a bar for every request
 with what filled the context. A click on a colour opens what is in it, a click
 on a band under the bars goes to that turn, and the signs above say where the
@@ -2264,11 +2286,11 @@ put; the page scrolls, and starts at the top. A field saves on its own. A page
 with one Save for all of it (Prompt) keeps that in a footer that is always in
 view. Members holds each seat's model, thinking, copies ("rig-roll decides"
 with a lowest and a highest, or "Fixed number"; a role at 0 copies stays) and
-*Fresh start at*, one line per member (two named columns when narrow). A value
+*When full* (4.7), one line per member (two named columns when narrow). A value
 has a box only when pointed at, focused or open, and a click opens its window,
 one at a time; Escape or a click outside closes it. Each explanation, with
 "How sessions work", is in the window where the value is changed. A reviewer on
-the builder's provider, and a fresh start the model will never reach, get an
+the builder's provider, and a number the model is too small for, get an
 amber line under the member.
 The copies window has a box for each copy (its task, which the box opens,
 "idle", "busy", or dashed for room for one more), one status line, red only
