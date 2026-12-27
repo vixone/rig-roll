@@ -5,8 +5,7 @@ import "testing"
 // The member's row in the Board's panel and in Chat: who,
 // what it does, its model and its context, then More. The panel names the
 // task in its title row above, so its row has the state; Chat's has the
-// task's name. The panel is narrow, so Compact and Fresh start are only in
-// its More menu.
+// task's name. Compact and Fresh start are only in the More menu (T-412).
 func TestTheMembersRowOnTheBoardAndInChat(t *testing.T) {
 	js := chatRowJS(t) + `
 const see = (row) => {
@@ -35,7 +34,7 @@ console.log(all(title, (n) => n.tag === 'button').map((b) => b.props.id).join(',
 `
 	panel := "|opus-5-5 · 12k of 1M > more-btn,chat-full right: 16px\n"
 	chat := func(name, does, ids string) string {
-		return name + does + "· opus-5-5|12k of 1MCompactFresh start > " + ids + "ctx-compact,ctx-fresh,more-btn,chat-full right: 16px\n"
+		return name + does + "· opus-5-5|12k of 1M > " + ids + "more-btn,chat-full right: 16px\n"
 	}
 	fast := chat("Builder", "T-5 Make the parser <b>fast</b>", "chat-task,")
 	want := "Builder-1|building · 2 h" + panel +

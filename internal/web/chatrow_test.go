@@ -23,7 +23,7 @@ const itemsOf = (pane) => all(menuOf(pane), (n) => n.props.role === 'menuitem');
 }
 
 // One row stands above the messages: the copy and what it does, the model,
-// the context, Compact, Fresh start and More (chathead_test.go has the
+// the context and More (chathead_test.go has the
 // second line, chatbar_test.go the context). Another row shows only for
 // another model, a copy that cannot start, or the strip of several copies.
 func TestAMembersChatHasOneCalmRow(t *testing.T) {
@@ -68,7 +68,7 @@ console.log(ctx(12000) + ', ' + ctx(150000) + ', ' + ctx(175000));
 const q = cls(panelWho(seat(1), NOW), 'panel-quiet');
 console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.props.style.split(';')[0]).join(' | '));
 `
-	const acts = "|12k of 1MCompactFresh start"
+	const acts = "|12k of 1M"
 	const task = "T-5 Make the parser <b>fast</b>· opus-5-5" + acts
 	const all = "All 2 Builders2 at work. Everything they do, in one chat.· opus-5-5 / All|1|2\n"
 	want := "lead: Leadidle· opus-5-5" + acts + "\n" +
@@ -81,11 +81,11 @@ console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.
 		"held: Builder" + task + "\n" +
 		"other model: Builder" + task + " / Runs on sonnet until 14:00.\n" +
 		"two: " + all +
-		"two, one chosen: Builder-2T-6 Second· opus-5-5|No context figures yetCompactFresh start / All|1|2\n" +
+		"two, one chosen: Builder-2T-6 Second· opus-5-5|No context figures yet / All|1|2\n" +
 		"chosen copy gone: " + all +
 		"a,b\n" +
 		"Builder-1 is working, Builder is working, none\n" +
-		"who chat-task=T-5 Make the parser <b>fast</b>,ctx-compact=Compact,ctx-fresh=Fresh start,more-btn=More,chat-full=Full screen 0\n" +
+		"who chat-task=T-5 Make the parser <b>fast</b>,more-btn=More,chat-full=Full screen 0\n" +
 		"Builder-1building · 2 hopus-5-5 · 12k of 1M\n" +
 		"null, color: var(--you), color: var(--bad)\n" +
 		"opus-5-5 ·  [panel-model] flex: 1 1 0 | 12k of 1M [] flex: none"
@@ -127,9 +127,9 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 `
 	want := "false\n" +
 		"true more-0 true true\n" +
-		"Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k | Fresh start | How many copiesrig-roll decides, 2 to 4 | Settings for Builder\n" +
+		"Change modelclaude-opus-5-5 | Compact | Fresh startby itself at 175k | How many copiesrig-roll decides, 2 to 4 | Settings for Builder\n" +
 		"compact,fresh false\n" +
-		"Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k | Fresh start | Settings for Lead\n" +
+		"Change modelclaude-opus-5-5 | Compact | Fresh startby itself at 175k | Settings for Lead\n" +
 		"Change model false agent,model-q | Compact false  | Fresh start false  | How many copies false members,ms-builder | Settings for Builder false agent compact,fresh\n" +
 		"false\n" +
 		"true false more-btn false chat\n" +
