@@ -3,6 +3,9 @@
 // runs it with `playwright-cli run-code`.
 async (page, { url, team, long, width, part }) => {
   const faults = [], missing = [];
+  // The browser's process: the test kills it, which is quicker than closing it.
+  const cdp = await page.context().browser().newBrowserCDPSession();
+  const browser = (await cdp.send('SystemInfo.getProcessInfo')).processInfo.find((p) => p.type === 'browser').id;
   // busy is the number of requests on their way, so a view counts as drawn
   // only when its data is in.
   await page.addInitScript(() => {
@@ -93,6 +96,8 @@ async (page, { url, team, long, width, part }) => {
     return { long: of((t) => t.title === long), waiting: of((t) => t.lane === 'owner' && t.title !== long), done: of((t) => t.lane === 'done'), build: of((t) => t.lane === 'build') };
   }, [team, long]);
 
+  // Every view and window there is to draw, and how each is opened: a change
+  // to the page's views, bars or windows is followed here.
   if (part === 'pages') {
     await show('Home', go(url + '/'), '[data-card]');
     await show('New task', async () => { await go(home)(); await settle(); await run(() => newConversation())(); }, '#reply');
@@ -141,5 +146,5 @@ async (page, { url, team, long, width, part }) => {
     await show('Settings over Tasks', async () => { await go(home + '?m=lead&open=' + ids.long)(); await page.locator('#item-title').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
     await show('Settings over Chat', async () => { await go(home + '?m=lead&view=chat')(); await page.locator('.chat-id').waitFor(); await run(() => openSettings('agent'))(); }, '.setwin', '.setwin');
   }
-  return { faults, missing };
+  return { browser, faults, missing };
 }

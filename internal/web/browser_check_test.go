@@ -4,10 +4,12 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -18,19 +20,17 @@ import (
 // The page is drawn in a real browser, on the test hub's team with the stand-in Pi,
 // and three layout rules hold in every view and window: nothing scrolls
 // sideways, nothing is drawn over an open window, and the headings in a row
-// are equally high. Each width is split in two, so no test takes too long.
+// are equally high. Each width is split in two, so no test takes too long. A
+// window covers the page, which the pages' tests draw at all three widths, so
+// the windows take only the widest and the narrowest.
 
 //go:embed testdata/rules.js
 var layoutRules string
-
-// longTitle is the seeded task with a very long word (testhub/seed.go).
-const longTitle = "Fix TestAMessageToARoleReachesTheCopyOnTheTaskAndNotBeside"
 
 func TestLayoutOfPagesAt1600(t *testing.T)   { checkLayout(t, 1600, "pages") }
 func TestLayoutOfPagesAt1280(t *testing.T)   { checkLayout(t, 1280, "pages") }
 func TestLayoutOfPagesAt1000(t *testing.T)   { checkLayout(t, 1000, "pages") }
 func TestLayoutOfWindowsAt1600(t *testing.T) { checkLayout(t, 1600, "windows") }
-func TestLayoutOfWindowsAt1280(t *testing.T) { checkLayout(t, 1280, "windows") }
 func TestLayoutOfWindowsAt1000(t *testing.T) { checkLayout(t, 1000, "windows") }
 
 // A layoutFault is one broken rule.
@@ -85,29 +85,56 @@ func checkLayout(t *testing.T, width int, part string) {
 	if err := testhub.WriteConfig(config, dir, []string{e.origin()}); err != nil {
 		t.Fatal(err)
 	}
-	args, _ := json.Marshal(map[string]any{"url": e.origin(), "team": "test-team", "long": longTitle, "width": width, "part": part})
+	args, _ := json.Marshal(map[string]any{"url": e.origin(), "team": "test-team", "long": testhub.LongTask, "width": width, "part": part})
 	script := filepath.Join(dir, "rules-run.js")
 	if err := os.WriteFile(script, fmt.Appendf(nil, "async page => (%s)(page, %s)", layoutRules, args), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Chrome's profile lands in TMPDIR and stays there when the browser is
+	// killed, so it gets a folder of its own, short enough for a socket's path.
+	tmp, err := os.MkdirTemp("/tmp", "layout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(tmp) })
 	session := fmt.Sprintf("layout-%d-%d-%s", os.Getpid(), width, part)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	browser := func(ctx context.Context, args ...string) []byte {
+	browser := func(ctx context.Context, args ...string) ([]byte, error) {
 		cmd := exec.CommandContext(ctx, testhub.Command, append([]string{"-s=" + session, "--raw"}, args...)...)
-		cmd.Dir = dir
+		cmd.Dir, cmd.Env = dir, append(os.Environ(), "TMPDIR="+tmp)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			t.Fatalf("%s %s: %v\n%s", testhub.Command, args[0], err, out)
+			err = fmt.Errorf("%s %s: %w\n%s", testhub.Command, args[0], err, out)
 		}
-		return out
+		return out, err
 	}
-	t.Cleanup(func() { browser(context.Background(), "close") })
-	browser(ctx, "open", "--config="+config)
-	out := browser(ctx, "run-code", "--filename="+script)
 	var found struct {
+		Browser int // the browser's process
 		Faults  []layoutFault
 		Missing []string
+	}
+	t.Cleanup(func() {
+		// `close` waits for Chrome to shut down, long seconds on a busy
+		// computer. Nothing in it is kept, so it is killed.
+		if found.Browser > 0 && syscall.Kill(found.Browser, syscall.SIGKILL) == nil {
+			return
+		}
+		browser(context.Background(), "close")
+	})
+	// The browser starts while the team is seeded: each takes seconds.
+	opened := make(chan error, 1)
+	go func() {
+		_, err := browser(ctx, "open", "--config="+config)
+		opened <- err
+	}()
+	seeded := testhub.Seed(e.origin(), testhub.LongTask, "Add a search box to the model list")
+	if err := errors.Join(<-opened, seeded); err != nil {
+		t.Fatal(err)
+	}
+	out, err := browser(ctx, "run-code", "--filename="+script)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if err := json.Unmarshal(out, &found); err != nil || found.Faults == nil {
 		t.Fatalf("the rules did not run: %v\n%s", err, out)
@@ -122,12 +149,14 @@ func checkLayout(t *testing.T, width int, part string) {
 	}
 }
 
-// testHubTeam serves the test hub's team, with its seed tasks and the
-// stand-in Pi, from this test program: the page under test is the one built
-// into it, and no second rig-roll has to be built first.
+// testHubTeam serves a new team of the test hub, with its stand-in Pi and
+// notes, from this test program: the page under test is the one built into it,
+// and no second rig-roll has to be built first. testhub.Seed gives it its
+// tasks.
 func testHubTeam(t *testing.T) *env {
 	t.Helper()
 	e := startTemplate(t, "starter", "../../templates/starter")
+	connectPhone(e) // the Phone window opens only with a phone bridge
 	var rules []pitest.Rule
 	if err := json.Unmarshal(testhub.Script(), &rules); err != nil {
 		t.Fatal(err)
@@ -139,9 +168,6 @@ func testHubTeam(t *testing.T) *env {
 	}
 	if resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": "Test team", "project": project, "template": "starter"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("create: %d %s", resp.StatusCode, b)
-	}
-	if err := testhub.Seed(e.origin()); err != nil {
-		t.Fatal(err)
 	}
 	return e
 }
