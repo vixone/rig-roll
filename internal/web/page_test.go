@@ -393,10 +393,15 @@ console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	for _, s := range []string{"'Run next'", "'Move up'", "'Move down'", "/move'"} {
+	for _, s := range []string{"'Run next'", "'Move up'", "'Move down'"} {
 		if !strings.Contains(src, s) {
 			t.Errorf("the page has no %s", s)
 		}
+	}
+	post := "const S = { fid: 'a' };\nasync function api(method, path, body) { console.log(method + ' ' + path + ' ' + JSON.stringify(body)); }\n" +
+		fn(t, src, "itemPost") + fn(t, src, "moveItem") + "moveItem('T-3', 'up', 'T-5');\n"
+	if got, want := node(t, post), `POST /api/f/a/items/T-3/move {"where":"up","ref":"T-5"}`; got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }
 
@@ -869,7 +874,7 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 // with plain words for each, and can be switched off like any tool.
 func TestTheToolsPageShowsTheTestTools(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "offeredRow") + `
+	js := tagJS + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "rowCard") + fn(t, src, "toolsButton") + fn(t, src, "setSwitch") + fn(t, src, "offeredRow") + `
 function memberLook() { return { color: 'c' }; } function patchMember() {}
 function icon() { return ''; } const I = {}, SET_HELP = '';
 const TOOLS = [];
@@ -1117,7 +1122,7 @@ console.log(r.join(' '));
 // new-task box, and send() posts no toLead.
 func TestAnOpenTaskHasNoReplyBox(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + paneJS(t, src) + fn(t, src, "decHead") + fn(t, src, "noReason") + fn(t, src, "replyBox") + fn(t, src, "attachButton") + fn(t, src, "send") + `
+	js := tagJS + paneJS(t, src) + fn(t, src, "decHead") + fn(t, src, "noReason") + fn(t, src, "replyBox") + fn(t, src, "composer") + fn(t, src, "attachButton") + fn(t, src, "send") + `
 const I = {};
 function glyph() { return ''; } function seatRing() { return ''; } function lead() { return 'lead'; }
 const LEAD = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
@@ -1182,7 +1187,7 @@ class El extends Node { constructor(t) { super(); this.tag = t; this.attrs = {};
 class Text extends Node { constructor(s) { super(); this.text = s; } }
 const document = { createElement: (t) => new El(t), createTextNode: (s) => new Text(s) };
 const dump = (n) => n instanceof Text ? n.text : '<' + n.tag + '>' + n.kids.map(dump).join('') + '</' + n.tag + '>';
-` + fn(t, src, "h") + fn(t, src, "add") + fn(t, src, "feed") + fn(t, src, "feedText") + fn(t, src, "onFactoryEvent") + `
+` + fn(t, src, "h") + fn(t, src, "element") + fn(t, src, "add") + fn(t, src, "feed") + fn(t, src, "feedText") + fn(t, src, "onFactoryEvent") + `
 const S = { feeds: {}, partial: {} };
 function render() {} function soon() {} function toast() {} function loadItem() {} function loadFactory() {} function pickItem() {}
 onFactoryEvent({ kind: 'delta', member: 'lead', copy: 'lead', text: 'Zeb', about: 'T-62' });
@@ -1266,7 +1271,7 @@ class El extends Node { constructor(t) { super(); this.tag = t; this.attrs = {};
 class Text extends Node { constructor(s) { super(); this.text = s; } }
 const document = { createElement: (t) => new El(t), createTextNode: (s) => new Text(s) };
 const dump = (n) => n instanceof Text ? n.text : '<' + n.tag + '>' + n.kids.map(dump).join('') + '</' + n.tag + '>';
-` + fn(t, src, "h") + fn(t, src, "add") + fn(t, src, "fileRow") + `
+` + fn(t, src, "h") + fn(t, src, "element") + fn(t, src, "add") + fn(t, src, "fileRow") + `
 const I = { file: 'f' }; function icon() { return null; } function api() {} function render() {} function toast() {}
 const S = { revealed: {}, fac: { revealLabel: '' } };
 const none = fileRow('/p/<b>a</b>.txt');
@@ -1503,7 +1508,7 @@ func TestChatTextLinksItsAddresses(t *testing.T) {
 	for _, want := range []string{
 		"typeof p === 'string' ? linkify(p) :",
 		"color: var(--mute)' }, linkify(e.text))",
-		"border-radius: 8px' }, linkify(e.text)));",
+		"border-radius: 8px' }, linkify(e.text));",
 		"}, linkify(cardQuestion(dec))",
 		"'overflow-wrap: anywhere' }, linkify(t))",
 	} {

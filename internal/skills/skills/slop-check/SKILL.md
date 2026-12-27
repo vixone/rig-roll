@@ -9,6 +9,8 @@ Junk is code, text or tests that can go, or be made plainer, with no loss: nothi
 
 If you were asked only to find junk, change nothing.
 
+A clean-up of the project on a rig-roll team (`junk_list`): read [clean-up.md](clean-up.md) first.
+
 ## 1. Before you look
 
 1. Read what the project says about itself: AGENTS.md, CLAUDE.md, README, design docs, decision records and, on a rig-roll team, the decisions log (`log_search`). What someone decided on purpose is not junk, however odd it looks.

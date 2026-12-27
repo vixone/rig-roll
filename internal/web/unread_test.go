@@ -28,8 +28,8 @@ func TestTeamSeatCompactStillTakesInstructions(t *testing.T) {
 		c, _ := e.call("lead", "team_seat", map[string]any{"action": "compact", "member": "builder", "instructions": "keep the plan", "reason": "long session"})
 		return c == 200
 	})
-	b, _ := os.ReadFile(promptLog)
-	if !strings.Contains(string(b), `"customInstructions":"keep the plan"`) {
-		t.Fatalf("Pi got no instructions: %s", b)
-	}
+	waitFor(t, func() bool { // it reaches Pi after the answer
+		b, _ := os.ReadFile(promptLog)
+		return strings.Contains(string(b), `"customInstructions":"keep the plan"`)
+	})
 }

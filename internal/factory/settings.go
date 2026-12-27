@@ -214,6 +214,8 @@ type ConfigPatch struct {
 	TeamCap       *int     `json:"teamCap"`
 	IdleMinutes   *float64 `json:"idleMinutes"`
 	SlowAtPercent *int     `json:"slowAtPercent"`
+	// PauseAtPercent: the pause at an account's limit; 0 is off.
+	PauseAtPercent *int `json:"pauseAtPercent"`
 	// LeadFree sets actions the Lead may do without asking (true) or
 	// must ask the owner for again (false); others are left as they are.
 	LeadFree map[string]bool `json:"leadFree"`
@@ -282,6 +284,10 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.SlowAtPercent != nil && (*p.SlowAtPercent < 1 || *p.SlowAtPercent > 100) {
 		f.mu.Unlock()
 		return errors.New("Slow down at a percent of the daily limit, from 1 to 100.")
+	}
+	if p.PauseAtPercent != nil && (*p.PauseAtPercent < 0 || *p.PauseAtPercent > 100) {
+		f.mu.Unlock()
+		return errors.New("Pause at a percent of the account's limit, from 1 to 100, or 0 for off.")
 	}
 	if p.RetroEvery != nil && *p.RetroEvery < 0 {
 		f.mu.Unlock()
@@ -358,6 +364,10 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.SlowAtPercent != nil {
 		v := *p.SlowAtPercent
 		f.st.Config.SlowAtPercent = &v
+	}
+	if p.PauseAtPercent != nil {
+		v := *p.PauseAtPercent
+		f.st.Config.PauseAtPercent = &v
 	}
 	if p.RetroEvery != nil {
 		v := *p.RetroEvery
@@ -456,6 +466,7 @@ func (f *Factory) Config() Config {
 		return &x
 	}
 	c.TeamCap, c.SlowAtPercent = cp(c.TeamCap), cp(c.SlowAtPercent)
+	c.PauseAtPercent = cp(c.PauseAtPercent)
 	c.RetroEvery, c.TasksAtOnce = cp(c.RetroEvery), cp(c.TasksAtOnce)
 	if c.PageFiles != nil {
 		x := append([]string{}, *c.PageFiles...)

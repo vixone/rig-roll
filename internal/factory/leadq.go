@@ -312,6 +312,9 @@ func (f *Factory) nextLeadTurn() *LeadTurn {
 		if f.heldTurn(t) {
 			continue // its goal is at a limit (goallimits.go)
 		}
+		if t.Kind == "retro" && f.lookWaits() {
+			continue // its look at junk code is not done (retrolook.go)
+		}
 		if driven(t.Kind) && f.leadWait[t.ID] == nil {
 			held = true
 			continue
@@ -418,6 +421,9 @@ func (f *Factory) leadLoop() {
 		f.changed()
 		if turn.Kind == "long" {
 			turn.Prompt = f.longText(turn.Task, turn.Long)
+		}
+		if turn.Kind == "retro" {
+			turn.Prompt = f.withLook(turn.Prompt)
 		}
 		var res leadResult
 		if lead == nil {

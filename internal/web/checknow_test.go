@@ -16,7 +16,7 @@ let NOW = Date.parse('2026-12-23T12:00:00Z'), drawn = 0, opened = '';
 Date.now = () => NOW;
 const ago = (sec) => new Date(NOW - sec * 1000).toISOString();
 const SIGN = '';
-const statusOf = () => ['Working'], homeAll = () => [TEAM], hubFactory = () => TEAM, memberLook = () => ({ color: '', tint: '', list: 'Tasks' }), homePath = (p) => p;
+const statusOf = () => 'Working', homeAll = () => [TEAM], hubFactory = () => TEAM, memberLook = () => ({ color: '', tint: '', list: 'Tasks' }), homePath = (p) => p;
 const render = () => drawn++, showItem = (id) => { opened = id; };
 let TEAM = { id: 'a', name: 'A', project: '/p', open: 1, done: 0, status: 'working', members: [], activity: 'rig-roll is checking T-84. 1 task waits for it.', pill: 'Checking T-84', pillItem: 'T-84' };
 const S = { view: 'home', switcher: false, swFid: 'a', fid: 'a', hub: { factories: [TEAM] }, fac: null };

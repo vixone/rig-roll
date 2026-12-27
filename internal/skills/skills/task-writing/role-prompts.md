@@ -7,7 +7,7 @@ A role prompt is sent again with every turn, so each line must change what the m
 Five sections, each filled. Leave "Project facts" and "Rules" empty unless the owner gave them; New factory fills facts from `inspect_project`.
 
 - **Role**: one or two sentences. Who it is, what it answers for and who reads its hand-over.
-- **What it does**: the steps in order, with the judgment this job needs.
+- **What it does**: the steps in order, with the judgment this job needs: what a good practitioner looks for, what goes wrong in this work and how to catch it, and what to do when the request leaves something open.
 - **What it must not do**: only lines that must never be crossed.
 - **How it reports**: what the reader needs in order to act, most important first.
 - **When the work counts as done**: what someone can check.
@@ -40,14 +40,3 @@ A role needs the tools its job needs. If it must see something happen, it needs 
 - No capitals, "CRITICAL", praise or "be careful": say what careful means here.
 - Add a rule for a mistake you have seen, not for a worry. Cut a line that changes nothing.
 - Use nothing that only one company's model understands.
-
-## Where this comes from
-
-Model makers' prompting guides:
-
-- Anthropic: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices (also prompting-claude-opus-5-6, prompting-claude-sonnet-5-6)
-- OpenAI: https://developers.openai.com/api/docs/guides/prompt-engineering
-- Google: https://ai.google.dev/gemini-api/docs/prompting-strategies
-- xAI (thin): https://docs.grok.com/build/agents-window/learn/customizing-agents
-
-From the decisions log: E-39, E-85, E-138, E-142, E-179.

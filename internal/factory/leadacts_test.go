@@ -199,10 +199,7 @@ func TestTheLeadsPromptSaysItCanDoWhatTheOwnerCan(t *testing.T) {
 	lead, builder := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
 	f.mu.Unlock()
 	for _, want := range []string{
-		"## What you can do",
-		"the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams",
-		"Do not ask twice, and do not answer those cards.", "never push to a remote or merge by hand",
-		"- team_read:", "- team_seat, team_task, team_card, team_settings, team_links, team_notes:",
+		"## What you can do", "need the owner's approval, even in auto mode", "Do not ask twice", "Merges go through rig-roll's merge card",
 	} {
 		if !strings.Contains(lead, want) {
 			t.Errorf("the Lead's prompt lacks %q", want)

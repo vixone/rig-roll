@@ -168,6 +168,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":
 		out, err = f.CreateTaskIn(member, in.Title, in.Text, in.About, in.Lane, deref(in.Needs)...)
+	case "junk_list":
+		out, err = f.JunkList(copyName, raw)
 	case "goal_split":
 		out, err = f.GoalSplit(member, in.Task, in.Pieces, factory.PlanSaid{Workers: in.Workers, Cap: in.Cap, Reason: in.Reason})
 	case "task_stop":

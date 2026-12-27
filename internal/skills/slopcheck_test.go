@@ -23,10 +23,11 @@ func TestTheBuiltInSlopCheckSkill(t *testing.T) {
 	if n := len(strings.Fields(body)); n > 1000 {
 		t.Fatalf("%d words", n)
 	}
-	// language files list old forms and look-alikes, not types of junk.
-	language := map[string]bool{"go.md": true, "javascript.md": true, "python.md": true}
+	// language files list old forms and look-alikes, and clean-up.md how a
+	// team runs a clean-up: neither holds types of junk.
+	language := map[string]bool{"go.md": true, "javascript.md": true, "python.md": true, "clean-up.md": true}
 	files := BuiltinFiles("slop-check")
-	if len(files) != 13 {
+	if len(files) != 14 {
 		t.Fatalf("%d files", len(files))
 	}
 	types := 0

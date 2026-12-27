@@ -52,6 +52,11 @@ type Retro struct {
 	Last []RetroProposal `json:"last,omitempty"`
 	// Clean is the notes clean-up under way (cleanup.go).
 	Clean *noteClean `json:"clean,omitempty"`
+	// Look is the look at junk code for the retro under way, LookAt up to
+	// when the last one used looked, and Junk its figure (retrolook.go).
+	Look   *junkLook `json:"look,omitempty"`
+	LookAt string    `json:"lookAt,omitempty"`
+	Junk   string    `json:"junk,omitempty"`
 }
 
 // RetroProposal is one change the Lead proposes.
@@ -179,6 +184,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 	f.st.Retro.Mark = merged
 	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Kind: "retro", Prompt: prompt, At: at, NotesListed: listed})
 	lead := f.def.Foreman
+	f.newLook(at)
 	f.saveState()
 	f.mu.Unlock()
 	f.emit(Event{Kind: "note", Member: lead, Text: fmt.Sprintf("Retro %d waits for %s. Its proposals come to you as cards.", r.N+1, f.Named("the Lead"))})
@@ -452,6 +458,7 @@ func (f *Factory) roleModel(role string) string {
 type retroAnswer struct {
 	Proposals []RetroProposal `json:"proposals"`
 	Last      string          `json:"last"`
+	Junk      string          `json:"junk"` // what follows from the look
 	Notes     json.RawMessage `json:"notes"`
 	// notesErr is set when the notes spoiled the block and the rest could
 	// still be read.
@@ -647,6 +654,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 	}
 	clean := f.planClean(n, t, ans)
 	r.Clean = clean
+	junk := f.junkEnded(ans.Junk, err == nil)
 	enter := func(title, why string) func() {
 		if clean == nil {
 			return func() { f.retroLog(title, why) }
@@ -658,7 +666,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 		// At, Prev and Last stay: the next retro looks at this period again.
 		why := strings.TrimRight(err.Error(), ".")
 		lead := f.named("the Lead")
-		log := enter(fmt.Sprintf("Retro %d: %s's answer could not be read", n, lead), "It made no card: "+why+".")
+		log := enter(fmt.Sprintf("Retro %d: %s's answer could not be read", n, lead), strings.TrimPrefix(junk+"\nIt made no card: "+why+".", "\n"))
 		return func() {
 			log()
 			say("error", fmt.Sprintf("Retro %d: %s's answer could not be read, so it made no card: %s.%s", n, lead, why, again))
@@ -701,6 +709,9 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 		body = []string{f.named("The Lead proposed no change.")}
 	}
 	body = append(append(body, notes...), "The last retro's proposals: "+last)
+	if junk != "" {
+		body = append([]string{junk}, body...) // first: a long entry is cut at its end
+	}
 	log := enter(title, strings.Join(body, "\n"))
 	return func() {
 		log()

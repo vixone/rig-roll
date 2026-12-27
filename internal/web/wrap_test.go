@@ -54,7 +54,7 @@ func TestALongTitleWrapsOnATeamCard(t *testing.T) {
 	src := pageScript(t)
 	js := wrapJS + fn(t, src, "factoryCard") + `
 const S = {};
-const statusOf = () => ['Working', '#fff', '#000'], openFactory = () => {}, connector = () => null, linkMarks = () => null, memberLook = () => ({ color: '#fff', tint: '#000' }), homePath = (p) => p;
+const statusOf = () => 'Working', openFactory = () => {}, connector = () => null, linkMarks = () => null, memberLook = () => ({ color: '#fff', tint: '#000' }), homePath = (p) => p;
 const card = factoryCard({ id: 'a', name: 'A', project: '/p', open: 1, done: 0, status: 'working', activity: 'Builder works on T-9 ' + long, members: [] }, 0, {});
 const act = find(card, hasText('Builder works on T-9 ' + long));
 console.log(/overflow-wrap: anywhere/.test(style(act)), card.attrs.class.split(' ')[0]);

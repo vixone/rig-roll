@@ -230,9 +230,10 @@ func TestTheLeadIsToldToEditNotRefile(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	lead, builder := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
-	if !strings.Contains(lead, "- task_edit:") || !strings.Contains(lead, "do not stop it and file a new one") {
-		t.Fatalf("lead prompt:\n%s", lead)
+	builder := f.composePrompt(f.member("builder"), f.work)
+	said := extRun(t, "", `console.log(tools.task_edit.description);`)
+	if !strings.Contains(said, "edit it; do not stop it and create a new one") {
+		t.Fatalf("task_edit says:\n%s", said)
 	}
 	if strings.Contains(builder, "task_edit") {
 		t.Fatal("a builder is told about task_edit")
