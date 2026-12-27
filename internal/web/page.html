@@ -57,7 +57,7 @@ button:disabled{cursor:default;opacity:.55}
 .hv{transition:background-color .15s ease,border-color .15s ease}
 .hv:hover{background-color:var(--hover) !important}
 .pri{transition:background-color .15s ease}
-.card:focus{outline:none}.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card:focus{outline:none}
 .conn:hover>span{transform:scale(1.25)}.conn>span{transition:transform .12s ease}
 .pri:hover{background-color:var(--white) !important}
 .no:hover{background-color:var(--bad-tint) !important}
@@ -113,8 +113,8 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
    gives way and a long message scrolls in its box, so Send stays above the strip. */
 @media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
-input[type=number]{-moz-appearance:textfield;appearance:textfield}
-input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+input[type=number]{appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
 /* The plan limits under the spend (T-229): open while it is pointed at or
    focused by keyboard; Escape shuts it. */
 .planpop{display:none}
@@ -583,11 +583,9 @@ function icon(d, size, extra) {
   if (extra && extra.style) s.setAttribute('style', extra.style);
   for (const part of [].concat(d)) {
     let el;
-    if (part.startsWith('circle:')) { const [cx, cy, r] = part.slice(7).split(','); el = document.createElementNS(SVGNS, 'circle'); el.setAttribute('cx', cx); el.setAttribute('cy', cy); el.setAttribute('r', r); }
-    else if (part.startsWith('rect:')) { const [x, y, w, hh, rx] = part.slice(5).split(','); el = document.createElementNS(SVGNS, 'rect'); el.setAttribute('x', x); el.setAttribute('y', y); el.setAttribute('width', w); el.setAttribute('height', hh); if (rx) el.setAttribute('rx', rx); }
-    else if (/^(dot|dash):/.test(part)) { const [cx, cy, r] = part.slice(part.indexOf(':') + 1).split(','); el = document.createElementNS(SVGNS, 'circle'); el.setAttribute('cx', cx); el.setAttribute('cy', cy); el.setAttribute('r', r); if (part[1] === 'o') { el.setAttribute('fill', 'currentColor'); el.setAttribute('stroke', 'none'); } else el.setAttribute('stroke-dasharray', '4 4'); }
+    if (/^(circle|dot|dash):/.test(part)) { const [cx, cy, r] = part.slice(part.indexOf(':') + 1).split(','); el = document.createElementNS(SVGNS, 'circle'); el.setAttribute('cx', cx); el.setAttribute('cy', cy); el.setAttribute('r', r); if (part.startsWith('dot:')) { el.setAttribute('fill', 'currentColor'); el.setAttribute('stroke', 'none'); } else if (part.startsWith('dash:')) el.setAttribute('stroke-dasharray', '4 4'); }
+    else if (/^(fill)?rect:/.test(part)) { const [x, y, w, hh, rx] = part.slice(part.indexOf(':') + 1).split(','); el = document.createElementNS(SVGNS, 'rect'); el.setAttribute('x', x); el.setAttribute('y', y); el.setAttribute('width', w); el.setAttribute('height', hh); if (rx) el.setAttribute('rx', rx); if (part[0] === 'f') { el.setAttribute('fill', 'currentColor'); el.setAttribute('stroke', 'none'); } }
     else if (/^(fill|cut):/.test(part)) { el = document.createElementNS(SVGNS, 'path'); el.setAttribute('d', part.slice(part.indexOf(':') + 1)); if (part[0] === 'f') { el.setAttribute('fill', 'currentColor'); el.setAttribute('stroke', 'none'); } else el.setAttribute('stroke', 'var(--side)'); }
-    else if (part.startsWith('fillrect:')) { const [x, y, w, hh, rx] = part.slice(9).split(','); el = document.createElementNS(SVGNS, 'rect'); el.setAttribute('x', x); el.setAttribute('y', y); el.setAttribute('width', w); el.setAttribute('height', hh); el.setAttribute('rx', rx); el.setAttribute('fill', 'currentColor'); el.setAttribute('stroke', 'none'); }
     else { el = document.createElementNS(SVGNS, 'path'); el.setAttribute('d', part); }
     s.appendChild(el);
   }
@@ -597,7 +595,7 @@ const I = {
   board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z', bars: 'M5 20V10M12 20V4M19 20v-7', talk: 'M4 5h16v11H10l-6 4z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   updown: ['M8 10l4-4 4 4', 'M8 14l4 4 4-4'], again: ['M20 12a8 8 0 1 1-2.4-5.7', 'M20 4v5h-5'], dots: ['dot:5,12,1.7', 'dot:12,12,1.7', 'dot:19,12,1.7'], clock: ['circle:12,12,8', 'M12 7.5V12l3 2'],
   phone: ['rect:7,3,10,18,2', 'M11 18h2'], server: ['rect:4,4,16,7,2', 'rect:4,13,16,7,2', 'M8 7.5h0M8 16.5h0'],
-  plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18',
+  right: 'M4 12h15M13 6l6 6-6 6', plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18',
   find: ['circle:11,11,7', 'M20 20l-3.5-3.5'], check: 'M5 12l4 4 10-10',
   full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', unfull: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   sliders: ['M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0', 'circle:15,6,2.5', 'circle:9,12,2.5', 'circle:17,18,2.5'],
@@ -617,8 +615,7 @@ const GLYPH = {
 function glyph(kind, size) { const g = GLYPH[kind] || GLYPH.next; return icon(g[0], size || 12, { sw: '3', stroke: g[1], style: 'flex: none; color: ' + g[1] }); }
 // logo is the mark: a ring and, off its centre, the one who steers.
 function logo(size) {
-  const s = icon(['circle:12,12,10.4', 'dot:15.2,12,4.6'], size || 22, { sw: '1.5', stroke: 'var(--ink)', style: 'flex: none; color: var(--accent)' });
-  return s;
+  return icon(['circle:12,12,10.4', 'dot:15.2,12,4.6'], size || 22, { sw: '1.5', stroke: 'var(--ink)', style: 'flex: none; color: var(--accent)' });
 }
 function onEvent(type) {
   return function (ev) {
@@ -642,7 +639,7 @@ function morph(old, nu) {
   for (let i = oa.length - 1; i >= 0; i--) { const n = oa[i].name; if (!nu.hasAttribute(n) && !(n === 'open' && keeps)) old.removeAttribute(n); }
   old.__on = nu.__on;
   if (nu.__value !== undefined) { old.__value = nu.__value; if (old.value !== nu.__value && document.activeElement !== old) old.value = nu.__value; }
-  const oc = old.childNodes, nc = Array.prototype.slice.call(nu.childNodes);
+  const oc = old.childNodes, nc = Array.from(nu.childNodes);
   for (let i = 0; i < nc.length; i++) { if (i < oc.length) morph(oc[i], nc[i]); else { old.appendChild(nc[i]); applyValue(nc[i]); } }
   while (oc.length > nc.length) old.removeChild(old.lastChild);
 }
@@ -674,9 +671,7 @@ function mockLink(href) {
   const s = ((S.hub && S.hub.servers) || []).find((x) => x.id === S.fid.slice(0, i));
   const m = s && (s.mocks || {})[S.fid.slice(i + 1)];
   if (m && m.far === +u[1]) return m.port ? { href: 'http:/' + '/127.0.0.1:' + m.port + href.slice(u[0].length) } : { note: m.error };
-  // An older server passes no mocks on.
-  const t = hubFactory(S.fid);
-  return s && t && !t.mockRelay && /\.html?([?#]|$)/i.test(href) ? { note: 'To open mock pages from ' + s.name + ' here, update rig-roll on it.' } : null;
+  return null;
 }
 function linkOf(text) {
   let href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
@@ -749,8 +744,8 @@ function mdLines(lines) {
   lines.forEach((l, i) => { if (i) out.push(h('br')); out.push(mdInline(l)); });
   return out;
 }
-function mdList(lines, start, base) {
-  // lines[start] is an item at indent >= base; returns [element, nextIndex]
+function mdList(lines, start) {
+  // lines[start] is a list item; returns [element, nextIndex]
   const first = /^(\s*)([-*+]|\d+[.)])\s+/.exec(lines[start]);
   const ordered = /\d/.test(first[2]);
   const indent = first[1].length;
@@ -760,7 +755,7 @@ function mdList(lines, start, base) {
     const m = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]);
     if (!m || m[1].length < indent || (m[1].length === indent && /\d/.test(m[2]) !== ordered)) break;
     if (m[1].length > indent) {
-      const r = mdList(lines, i, indent);
+      const r = mdList(lines, i);
       if (items.length) items[items.length - 1].push(r[0]); else items.push([r[0]]);
       i = r[1]; continue;
     }
@@ -846,7 +841,7 @@ function md(text) {
     }
     if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
       endPara();
-      const r = mdList(lines, i, 0);
+      const r = mdList(lines, i);
       out.push(r[0]); i = r[1]; continue;
     }
     if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1])) {
@@ -920,8 +915,7 @@ const BY_ROLE = { foreman: 'lead', spec: 'analyst', triage: 'investigator', impl
 const EXTRA = [['#A9B9CC', 'rgba(169,185,204,.14)'], ['#C9B79C', 'rgba(201,183,156,.14)'], ['#A8CBA0', 'rgba(168,203,160,.14)'], ['#C6A9DE', 'rgba(198,169,222,.14)']];
 function look(name, role, i) {
   const r = ROLES[name] || ROLES[BY_ROLE[role]];
-  if (name && ROLES[name]) return { color: r[1], tint: r[2], list: r[3] };
-  if (r) return { color: r[1], tint: r[2], list: name === 'lead' || role === 'foreman' ? 'Tasks' : r[3] };
+  if (r) return { color: r[1], tint: r[2], list: r[3] };
   const e = EXTRA[(i || 0) % EXTRA.length];
   return { color: e[0], tint: e[1], list: 'Work' };
 }
@@ -997,7 +991,7 @@ async function api(method, path, body) {
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   const r = await fetch(farPath(path), opt);
   let data = null;
-  try { data = await r.json(); } catch (e) { data = null; }
+  try { data = await r.json(); } catch { data = null; }
   if (!r.ok) { const err = new Error((data && data.error) || ('The server answered ' + r.status + '.')); err.status = r.status; err.data = data; throw err; }
   if (path === '/api/hub' && data) mergeServers(data);
   return data;
@@ -1007,6 +1001,8 @@ async function api(method, path, body) {
 // "~" of its own. farPath turns a call's path into the one rig-roll passes on to
 // the server: the team's own calls and, while it is open, the models and
 // packages of the computer it runs on.
+// facPath is a path of a team's API; the team shown, unless fid names one.
+function facPath(rest, fid = S.fid) { return '/api/f/' + encodeURIComponent(fid) + rest; }
 function farPath(path) {
   const m = /^\/api\/f\/([^/?~]+)~([^/?]+)(.*)$/.exec(path);
   if (m) return '/api/s/' + m[1] + '/f/' + m[2] + m[3];
@@ -1014,6 +1010,8 @@ function farPath(path) {
   const i = S.fid.indexOf('~');
   return i < 0 ? path : '/api/s/' + S.fid.slice(0, i) + path.slice(4);
 }
+// teamID is the id of a team, of this computer or of a server.
+function teamID(server, id) { return server ? server + '~' + id : id; }
 function serverOf(fid) { const i = (fid || '').indexOf('~'); return i < 0 ? '' : fid.slice(0, i); }
 // mergeServers puts each server's teams, waiting cards and links with this
 // computer's, their ids prefixed.
@@ -1055,11 +1053,15 @@ function forgetTeam() {
     cfgName: null, cfgCap: null, cfgIdle: null, cfgAtOnce: null, cfgCheck: null, cfgRetro: null, cfgLimit: null, cfgSlow: null, cfgPauseAt: null });
   if (S.modal === 'skill') { S.sk = null; S.modal = null; }
 }
+// whenWords names a moment: the time today, else the day and the time.
+function whenWords(d, sep) {
+  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + sep + t;
+}
 function sinceWords(t) {
   const d = new Date(t || '');
   if (isNaN(d)) return '';
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return ' since ' + (d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time);
+  return ' since ' + whenWords(d, ', ');
 }
 function serverState(s) {
   if (s.state === 'ok') return 'Connected';
@@ -1266,9 +1268,11 @@ function viewConnect() {
 function farLocal(href) { return S.view === 'factory' && S.fid.indexOf('~') >= 0 && /^https?:\/\/(127\.[\d.]+|localhost|0\.0\.0\.0|\[::1\])(?![\w.-])/i.test(href); }
 function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
 function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
+// flashSaved shows a short note of what was saved, for ms.
+function flashSaved(text, ms) { S.saved = text; soon('saved', () => { S.saved = ''; render(); }, ms); }
 
 setInterval(loadApp, 60000);
-async function loadHub() { if (!S.app) loadApp(); try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
+async function loadHub() { try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); pruneClosed(); render(); } catch (e) { toast(e.message); } loadSetup(); loadPhone(); }
 // ---------- plan limits (T-229) ----------
 // How much of the owner's subscription limits is used, in a panel under the
 // spend in both top bars. The hub's overview holds the figures; opening the
@@ -1288,7 +1292,7 @@ function planAge(seen) {
 // planWarn names each provider with a limit at the warning point or above.
 function planWarn(plan) {
   return ((plan && plan.providers) || []).map((p) => {
-    const high = Math.max(-1, ...(p.limits || []).filter(planKnown).map((l) => l.percent));
+    const high = Math.max(-1, ...p.limits.filter(planKnown).map((l) => l.percent));
     return high >= plan.warnAt ? p.name + ' ' + Math.floor(high) + '%' : '';
   }).filter(Boolean).join(', ');
 }
@@ -1298,7 +1302,7 @@ function planSign() {
   const plan = S.hub && S.hub.plan, warn = planWarn(plan);
   if (warn) return h('span', { style: 'color: var(--you)' }, warn);
   let top = null;
-  ((plan && plan.providers) || []).forEach((p) => (p.limits || []).filter(planKnown).forEach((l) => { if (!top || l.percent > top.at) top = { name: p.name, at: l.percent }; }));
+  ((plan && plan.providers) || []).forEach((p) => p.limits.filter(planKnown).forEach((l) => { if (!top || l.percent > top.at) top = { name: p.name, at: l.percent }; }));
   return top ? h('span', null, top.name + ' ' + Math.floor(top.at) + '%') : null;
 }
 function planRow(p, l, warnAt) {
@@ -1313,7 +1317,7 @@ function planRow(p, l, warnAt) {
 }
 function planPanel(plan) {
   if (!plan) return [h('span', null, 'Plan limits are not known yet.')];
-  const all = plan.providers || [], signed = all.filter((p) => p.kind === 'plan');
+  const all = plan.providers, signed = all.filter((p) => p.kind === 'plan');
   const head = h('span', { style: 'font-weight: 600; font-size: 13px' }, 'Plan limits');
   // A server's team runs on the server's sign-ins, not the ones read here.
   const far = S.view === 'factory' && S.fac && S.fac.far;
@@ -1325,7 +1329,7 @@ function planPanel(plan) {
   return [head].concat(signed.map((p) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line)' },
     h('div', { style: 'display: flex; justify-content: space-between; align-items: baseline; gap: 12px' },
       h('span', { style: 'font-weight: 600' }, p.name), h('span', { style: 'font-size: 11px; color: var(--mute)' }, planAge(p.seen))),
-    (p.limits || []).map((l) => planRow(p, l, plan.warnAt)),
+    p.limits.map((l) => planRow(p, l, plan.warnAt)),
     p.note ? h('span', { style: 'color: var(--you)' }, p.note) : null)),
   whose || foot('Dollars are list prices, not a bill.'));
 }
@@ -1369,8 +1373,8 @@ function planEscape() {
 setInterval(() => { if (S.hub && S.hub.plan && S.hub.plan.providers.some((p) => p.kind === 'plan')) render(); }, 30000);
 
 // ---------- notifications (8.6) ----------
-function pref(k, def) { try { const v = localStorage.getItem('rigroll.' + k); return v === null ? def : v === '1'; } catch (e) { return def; } }
-function setPref(k, on) { try { localStorage.setItem('rigroll.' + k, on ? '1' : '0'); } catch (e) { /* private mode */ } render(); }
+function pref(k, def) { try { const v = localStorage.getItem('rigroll.' + k); return v === null ? def : v === '1'; } catch { return def; } }
+function setPref(k, on) { try { localStorage.setItem('rigroll.' + k, on ? '1' : '0'); } catch { /* private mode */ } render(); }
 const seenCards = new Set(); let cardsKnown = false;
 function notifyWaiting() {
   const ws = (S.hub && S.hub.waiting) || [];
@@ -1382,7 +1386,7 @@ function notifyWaiting() {
     try {
       const n = new Notification(w.factoryName + ' is waiting on you', { body: w.item + ': ' + (w.question || w.kind), tag: w.factory + '/' + w.decision });
       n.onclick = () => { window.focus(); openFactory(w.factory, '', w.item); n.close(); };
-    } catch (e) { /* some browsers allow notifications only from a service worker */ }
+    } catch { /* some browsers allow notifications only from a service worker */ }
   });
 }
 document.addEventListener('click', () => {
@@ -1396,8 +1400,8 @@ document.addEventListener('click', () => {
 // the browser, so it holds over a reload.
 function cardKey(w) { return w.factory + '/' + w.decision; }
 let closedHeld = []; // for a browser that keeps nothing
-function closedCards() { let v; try { v = JSON.parse(localStorage.getItem('rigroll.closedCards')); } catch (e) { /* private mode */ } return Array.isArray(v) ? v : closedHeld; }
-function keepClosed(keys) { closedHeld = keys; try { localStorage.setItem('rigroll.closedCards', JSON.stringify(keys)); } catch (e) { /* private mode */ } }
+function closedCards() { let v; try { v = JSON.parse(localStorage.getItem('rigroll.closedCards')); } catch { /* private mode */ } return Array.isArray(v) ? v : closedHeld; }
+function keepClosed(keys) { closedHeld = keys; try { localStorage.setItem('rigroll.closedCards', JSON.stringify(keys)); } catch { /* private mode */ } }
 function closeNotice(key) { keepClosed(closedCards().filter((k) => k !== key).concat(key)); render(); }
 // pruneClosed forgets the cards that wait no longer. A server that does not
 // answer has answered none of its own.
@@ -1446,12 +1450,12 @@ async function loadSetup() {
   try {
     const s = await api('GET', '/api/setup');
     if (JSON.stringify(s) !== JSON.stringify(S.setup)) { S.setup = s; render(); }
-  } catch (e) { /* shown by the next try */ }
+  } catch { /* shown by the next try */ }
 }
 // While Pi or its sign-in is missing, look again, so the notice goes once it is there.
 setInterval(() => { if (S.setup && !S.setup.ready && !document.hidden) loadSetup(); }, 5000);
 async function setupAction(what) {
-  try { S.setup = await api('POST', '/api/setup/' + what, {}); render(); if (what === 'install') setTimeout(function poll() { loadSetup().then(() => { if (S.setup && S.setup.installBusy) setTimeout(poll, 3000); }); }, 3000); }
+  try { S.setup = await api('POST', '/api/setup/' + what, {}); render(); }
   catch (e) { toast(e.message); }
 }
 function setupBanner(style) {
@@ -1481,11 +1485,11 @@ function setupBanner(style) {
   return h('section', { 'aria-label': 'Set up', style: 'display: flex; flex-direction: column; gap: 16px; margin: 14px 24px 0; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--you-edge); background: var(--pop); ' + (style || '') },
     h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--you)' }, 'Set up'), parts);
 }
-async function loadFactory() { if (!S.app) loadApp();
+async function loadFactory() {
   if (!S.fid) return;
   const fid = S.fid;
   try {
-    const f = await api('GET', '/api/f/' + encodeURIComponent(fid));
+    const f = await api('GET', facPath('', fid));
     if (S.fid !== fid) return; // another team's by now
     // A server's team: its page address is this computer's, and nothing on it can be shown in a folder here.
     if (fid.indexOf('~') >= 0) Object.assign(f, { id: fid, far: fid.split('~')[0], revealLabel: '', address: location.host + '/f/' + fid });
@@ -1513,7 +1517,7 @@ async function loadFactory() { if (!S.app) loadApp();
 }
 async function loadItem(id) {
   const fid = S.fid;
-  try { const it = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/items/' + encodeURIComponent(id)); if (S.fid !== fid) return; S.items[id] = it; render(); } catch (e) { /* a removed item is fine */ }
+  try { const it = await api('GET', facPath('/items/', fid) + encodeURIComponent(id)); if (S.fid !== fid) return; S.items[id] = it; render(); } catch { /* a removed item is fine */ }
 }
 async function loadModels(refresh) {
   const from = farPath('/api/models');
@@ -1521,7 +1525,7 @@ async function loadModels(refresh) {
 }
 async function loadPrompt() {
   const m = S.m, fid = S.fid;
-  try { const d = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/members/' + encodeURIComponent(m)); if (S.fid !== fid) return; S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m;
+  try { const d = await api('GET', facPath('/members/', fid) + encodeURIComponent(m)); if (S.fid !== fid) return; S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m;
     const kept = S.keptPrompts && S.keptPrompts[fid + ' ' + m];
     if (kept) { delete S.keptPrompts[fid + ' ' + m]; Object.assign(S.prompt.sections, promptChanged(kept)); S.prompt.dirty = Object.keys(promptChanged(S.prompt)).length > 0; }
     render(); } catch (e) { toast(e.message); }
@@ -1558,12 +1562,12 @@ function connectFactory() {
   if (facES) facES.close();
   S.feeds = {}; S.partial = {}; S.listNo = 0;
   let lost = false;
-  facES = new EventSource(farPath('/api/f/' + encodeURIComponent(S.fid) + '/events'));
+  facES = new EventSource(farPath(facPath('/events')));
   facES.__fid = S.fid;
   facES.onopen = () => { loadApp(); if (lost) { lost = false; rereadList(); } };
   facES.onerror = () => { lost = true; followApp(); };
   facES.onmessage = (msg) => {
-    let e; try { e = JSON.parse(msg.data); } catch (x) { return; }
+    let e; try { e = JSON.parse(msg.data); } catch { return; }
     onFactoryEvent(e);
     if (e.kind === 'text' || e.kind === 'tool_end') anLive();
   };
@@ -1663,17 +1667,17 @@ function moveMember(name, d) {
   const names = members().map((m) => m.name), i = names.indexOf(name), j = i + d;
   if (i < 1 || j < 1 || j >= names.length) return;
   names.splice(i, 1); names.splice(j, 0, name);
-  saveOrder(names, name, true);
+  saveOrder(names, name);
 }
-async function saveOrder(names, moved, keepFocus) {
+async function saveOrder(names, moved) {
   try {
-    await api('PUT', '/api/f/' + S.fid + '/members-order', { order: names });
+    await api('PUT', facPath('/members-order'), { order: names });
     await loadFactory();
     const m = members().find((x) => x.name === moved);
     S.orderNote = (m ? m.displayName : moved) + ' is now number ' + (names.indexOf(moved) + 1) + ' of ' + names.length + '.';
     render();
-    if (keepFocus) { const b = document.querySelector('[data-member="' + moved + '"]'); if (b) b.focus(); }
-  } catch (e) { toast(e.message || String(e)); }
+    const b = document.querySelector('[data-member="' + moved + '"]'); if (b) b.focus();
+  } catch (e) { toast(e.message); }
 }
 function members() { return (S.fac && S.fac.members) || []; }
 function cur() { return members().find((x) => x.name === S.m) || members()[0] || null; }
@@ -1691,7 +1695,7 @@ function tokensText(n) {
 // are. name may be marked-up pieces (markMatch).
 function modelDetails(name, mo) {
   const parts = [];
-  if (name && (!Array.isArray(name) || name.length)) parts.push(name);
+  if (name) parts.push(name);
   if (mo.contextWindow) parts.push(tokensText(mo.contextWindow));
   if ((mo.input || []).indexOf('image') >= 0) parts.push('images');
   const out = [];
@@ -1710,9 +1714,9 @@ function fuzzyStart(t, j) {
 // sensitive; spaces in q are ignored. It gives null when they are not all
 // there, else {score, idx}: higher is better (word starts and unbroken runs
 // count more, gaps a little less), idx the matched positions in text.
-// strict: each run of matched letters must begin where a word begins, so
-// letters scattered inside words do not count.
-function fuzzyScore(q, text, strict) {
+// Each run of matched letters begins where a word begins, so letters
+// scattered inside words do not count.
+function fuzzyScore(q, text) {
   const p = String(q || '').toLowerCase().replace(/\s+/g, ''), t = String(text || ''), low = t.toLowerCase();
   const m = p.length, n = t.length, NO = -Infinity, START = 8, RUN = 6, GAP = 0.3;
   if (!m) return { score: 0, idx: [] };
@@ -1726,10 +1730,10 @@ function fuzzyScore(q, text, strict) {
       if (i > 0 && j >= 2 && prev[j - 2] > NO && prev[j - 2] + GAP * (j - 2) > best) { best = prev[j - 2] + GAP * (j - 2); bestAt = j - 2; }
       if (low[j] !== p[i]) continue;
       const ws = fuzzyStart(t, j), own = 1 + (ws ? START : 0);
-      if (i === 0) { if (!strict || ws) row[j] = own - 0.01 * j; continue; }
+      if (i === 0) { if (ws) row[j] = own - 0.01 * j; continue; }
       let s = NO, f = -1;
       if (j >= 1 && prev[j - 1] > NO) { s = prev[j - 1] + RUN; f = j - 1; }
-      if ((!strict || ws) && bestAt >= 0 && best - GAP * (j - 1) > s) { s = best - GAP * (j - 1); f = bestAt; }
+      if (ws && bestAt >= 0 && best - GAP * (j - 1) > s) { s = best - GAP * (j - 1); f = bestAt; }
       if (f >= 0) { row[j] = s + own; from[j] = f; }
     }
     back.push(from); prev = row;
@@ -1776,7 +1780,7 @@ function rankModels(models, q) {
     const id = mo.provider + '/' + mo.id, name = mo.name || '';
     if (!whole) { out.push({ mo, id, i, tier: 0, score: 0, idIdx: [], nameIdx: [] }); return; }
     const lid = id.toLowerCase(), lname = name.toLowerCase();
-    const a = fuzzyScore(q, id, true), b = fuzzyScore(q, name, true);
+    const a = fuzzyScore(q, id), b = fuzzyScore(q, name);
     const score = Math.max(a ? a.score : -Infinity, b ? b.score : -Infinity, 0);
     const has = (w) => lid.indexOf(w) >= 0 || lname.indexOf(w) >= 0;
     let tier = 0;
@@ -1813,7 +1817,7 @@ async function send(mode) {
   S.sending = true; render();
   const fid = S.fid, drafts = S.drafts, boxes = S.atts; // as they are now: another team may be open when it answers
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(fid) + '/say', { member: S.m, text, about: '', new: isNew, later, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
+    const r = await api('POST', facPath('/say', fid), { member: S.m, text, about: '', new: isNew, later, zone: browserZone(), files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
     drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
     // A new task opens its page; a folded group of the list stays folded.
@@ -1823,17 +1827,17 @@ async function send(mode) {
   S.sending = false; render();
 }
 async function stopMember() {
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/stop', { member: S.m }); } catch (e) { toast(e.message); }
+  try { await api('POST', facPath('/stop'), { member: S.m }); } catch (e) { toast(e.message); }
 }
 async function answer(d, ans, text, confirm, more) {
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/decisions/' + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more)); S.otherOpen = false; S.otherText = ''; const o = curOpenId(); if (o) loadItem(o); loadFactory(); }
+  try { await api('POST', facPath('/decisions/') + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more)); S.otherOpen = false; S.otherText = ''; const o = curOpenId(); if (o) loadItem(o); loadFactory(); }
   catch (e) { toast(e.message); }
 }
 // itemPost is one of the owner's acts on a task (continue, move, its state or
 // lane): the call, then the task and the team read again. It says whether
 // rig-roll took it; a refusal shows as a toast.
 async function itemPost(id, verb, body) {
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/' + verb, body); loadItem(id); loadFactory(); return true; }
+  try { await api('POST', facPath('/items/') + encodeURIComponent(id) + '/' + verb, body); loadItem(id); loadFactory(); return true; }
   catch (e) { toast(e.message); return false; }
 }
 function continueItem(id) { return itemPost(id, 'continue'); }
@@ -1852,7 +1856,7 @@ async function saveEdit() {
   const e = S.edit;
   if (!e) return;
   if (!e.titleOnly && !e.text.trim()) { toast('The text of a task cannot be empty.'); return; }
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(e.id) + '/edit', e.titleOnly ? { title: e.title } : { title: e.title, text: e.text, needs: needIds(e.needs) }); S.edit = null; loadItem(e.id); loadFactory(); }
+  try { await api('POST', facPath('/items/') + encodeURIComponent(e.id) + '/edit', e.titleOnly ? { title: e.title } : { title: e.title, text: e.text, needs: needIds(e.needs) }); S.edit = null; loadItem(e.id); loadFactory(); }
   catch (err) {
     // A refused need (a wrong id, a circle) keeps the form and its words;
     // a task that started meanwhile closes it.
@@ -1865,57 +1869,67 @@ async function saveEdit() {
 function setItemState(id, state) { return itemPost(id, 'state', { state }); }
 // patchMember says whether the change was made; a refusal shows as a toast.
 async function patchMember(name, patch, okText) {
-  try { await api('PATCH', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(name), patch); if (okText) { S.saved = okText; soon('saved', () => { S.saved = ''; render(); }, 3000); } loadFactory(); return true; }
+  try { await api('PATCH', facPath('/members/') + encodeURIComponent(name), patch); if (okText) flashSaved(okText, 3000); loadFactory(); return true; }
   catch (e) { toast(e.message); return false; }
 }
 async function patchConfig(patch) {
-  try { await api('PATCH', '/api/f/' + encodeURIComponent(S.fid) + '/config', patch); S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 3000); loadFactory(); loadHub(); return true; }
+  try { await api('PATCH', facPath('/config'), patch); flashSaved('Saved.', 3000); loadFactory(); loadHub(); return true; }
   catch (e) { toast(e.message); return false; }
 }
 // removeSeat is Remove this seat: a plain confirm that says what happens,
 // then the seat goes and the page falls back to the Lead's tab.
 async function removeSeat(mem) {
   if (!confirm(removeSeatText(mem))) return;
-  try { const out = await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name)); toast((out && out.result) || (mem.displayName + ' is removed.'), true); loadFactory(); if (S.scale) loadScale(); }
+  try { const out = await api('DELETE', facPath('/roles/') + encodeURIComponent(mem.name)); toast(out.result, true); loadFactory(); if (S.scale) loadScale(); }
   catch (e) { toast(e.message); }
 }
 async function sendNow(wait, copy) {
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/waiting/' + encodeURIComponent(wait) + '/now', { copy }); loadFactory(); }
+  try { await api('POST', facPath('/waiting/') + encodeURIComponent(wait) + '/now', { copy }); loadFactory(); }
   catch (e) { toast(e.message); loadFactory(); }
 }
 async function loadScale() {
   const fid = S.fid;
-  try { const d = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/scale'); if (S.fid !== fid) return; S.scale = d; render(); } catch (e) { toast(e.message); }
+  try { const d = await api('GET', facPath('/scale', fid)); if (S.fid !== fid) return; S.scale = d; render(); } catch (e) { toast(e.message); }
 }
 // nfNoSend says that a server would drop "Send merged work to": an older
 // rig-roll reads the request without it and makes the team with it off.
 async function nfNoSend(git, where) {
-  if ((await api('POST', nfPath('/api/folders', where), { git })).send) return '';
+  if (!where || !git || !git.sendTo || (await api('POST', nfPath('/api/folders', where), { git: git.git })).send) return '';
   return S.nf.whereName + ' runs an older rig-roll that cannot send merged work to the git address. Update rig-roll on ' + S.nf.whereName + ', or leave "Send merged work to" empty.';
 }
 // launch makes the factory, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
+// nfGitRefusal says why no team can be made with the git address typed.
+function nfGitRefusal(git) {
+  if (!git) return '';
+  if (!git.git) return 'Give the git address at the top.';
+  return S.nf.check && S.nf.check.old ? S.nf.check.error : '';
+}
+// nfOpen opens the team the window made, with what the server noted of it.
+async function nfOpen(nf, where, id, notes, ok) {
+  await loadHub();
+  openFactory(teamID(where, id), '', '');
+  if (notes.length) toast((where ? 'On ' + nf.whereName + ':\n' : '') + notes.join('\n'), ok);
+}
 async function launch(withoutHooks) {
   const nf = S.nf, specDir = nf.specDir.trim(), where = nf.where;
   if (!nf.name.trim()) { nf.nameError = true; render(); return; }
   const git = nfGit();
-  if (git && !git.git) { nf.error = 'Give the git address at the top.'; S.focusNext = 'nf-error'; render(); return; }
-  if (git && nf.check && nf.check.old) { nf.error = nf.check.error; S.focusNext = 'nf-error'; render(); return; }
+  const no = nfGitRefusal(git);
+  if (no) { nf.error = no; S.focusNext = 'nf-error'; render(); return; }
   const req = Object.assign({ name: nf.name.trim() }, git || { project: nf.folder.trim() });
   if (specDir) { req.specDir = specDir; if (withoutHooks === true) req.withoutHooks = true; } else req.template = nf.tpl;
   const provider = nfProvider();
   if (provider) req.provider = provider;
   nf.busy = true; nf.busyName = req.name; nfClear(); render();
   try {
-    const old = where && git && git.sendTo ? await nfNoSend(git.git, where) : '';
+    const old = await nfNoSend(git, where);
     if (old) { nf.busy = false; nf.error = old; S.focusNext = 'nf-error'; render(); return; }
     const r = await api('POST', nfPath('/api/factories', where), req);
     S.modal = null; nf.busy = false; nf.name = ''; nf.folder = ''; nf.specDir = ''; nfForgetGit();
     const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
     if (specDir && r.reused) left.push('The project folder already had a team in .rig-roll/factory. That one is used, and nothing was imported.');
-    await loadHub();
-    openFactory(where ? where + '~' + r.id : r.id, '', '');
-    if (left.length || r.notes) toast((where ? 'On ' + nf.whereName + ':\n' : '') + left.concat(r.notes || []).join('\n'), !left.length);
+    await nfOpen(nf, where, r.id, left.concat(r.notes || []), !left.length);
   } catch (e) { nf.busy = false; nf.error = nfError(e, where); nf.hooks = (e.data && e.data.hooks) || null; S.focusNext = 'nf-error'; render(); }
 }
 // nfClear takes the last refusal back, and with it the offer to import
@@ -2000,11 +2014,11 @@ function syncBox(key, gone) {
   }
   return r.changed;
 }
-function uploadURL(path) { return farPath('/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop())); }
+function uploadURL(path) { return farPath(facPath('/uploads/') + encodeURIComponent(path.split(/[\\/]/).pop())); }
 // addFiles adds files to the message of box key. at is the box's selection
 // for a paste ({start, end}), or null for the file button and a drop.
 function addFiles(list, key, at) {
-  const files = Array.prototype.slice.call(list || []);
+  const files = Array.from(list || []);
   const fid = S.fid, drafts = S.drafts, atts = S.atts; // as they are now, as in send
   key = key || S.m;
   const box = atts[key] || (atts[key] = []);
@@ -2014,7 +2028,7 @@ function addFiles(list, key, at) {
     const a = { name: file.name || 'Pasted image', isImage: (file.type || '').indexOf('image/') === 0, path: '' };
     if (a.isImage) { a.n = box.filter((x) => x.isImage && x.n).length + 1; ns.push(a.n); }
     box.push(a);
-    fetch(farPath('/api/f/' + encodeURIComponent(fid) + '/uploads?name=' + encodeURIComponent(file.name || 'pasted.png')), { method: 'POST', body: file })
+    fetch(farPath(facPath('/uploads?name=', fid) + encodeURIComponent(file.name || 'pasted.png')), { method: 'POST', body: file })
       .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.error || 'The upload failed.'); a.path = d.path; render(); }))
       .catch((e) => {
         // A chip already removed is left alone: its marker's number may be another image's now.
@@ -2049,6 +2063,10 @@ function attRow(atts, onRemove) {
   return h('div', { class: 'att-row', style: 'display: ' + (atts.length ? 'flex' : 'none') + '; flex: 0 0 auto; flex-wrap: wrap; align-items: flex-start; gap: 8px' },
     atts.map((a, i) => attChip(a, () => onRemove(i))));
 }
+// removeButton is a chip's button that takes its file out again.
+function removeButton(remove, place) {
+  return h('button', { class: 'hv', onclick: remove, 'aria-label': 'Remove attachment', style: place + '; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%' }, icon(I.x, 10, { sw: '2.6' }));
+}
 // attChip is one waiting file. A picture is its thumbnail, 56 pixels high,
 // cropped to 72 to 96 wide (so the caption fits), its marker as a caption on a dark strip along
 // the lower edge and a round remove button on the upper right corner, all in
@@ -2061,13 +2079,13 @@ function attChip(a, remove) {
       a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; height: 54px; width: auto; min-width: 70px; max-width: 94px; object-fit: cover' })
         : h('span', { class: 'live', style: 'margin-bottom: 14px; color: var(--ok)' }, '…'),
       a.n ? h('span', { class: 'att-mark', style: 'position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 6px; background: var(--veil); color: var(--ink); font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis' }, markerOf(a.n)) : null,
-      h('button', { class: 'hv', onclick: remove, 'aria-label': 'Remove attachment', style: 'position: absolute; top: 3px; right: 3px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--edge); background: var(--veil); color: var(--ink)' }, icon(I.x, 10, { sw: '2.6' })));
+      removeButton(remove, 'position: absolute; top: 3px; right: 3px; border: 1px solid var(--edge); background: var(--veil); color: var(--ink)'));
   }
   return h('div', { class: 'att-chip mono', title: a.name, style: 'display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; box-sizing: border-box; align-items: center; gap: 8px; height: 32px; padding: 0 5px 0 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); font-size: 12px' },
     icon(I.file, 14, { stroke: 'var(--mute)' }),
     h('span', { style: 'min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis' }, a.name),
     loading,
-    h('button', { class: 'hv', onclick: remove, 'aria-label': 'Remove attachment', style: 'flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--btn); color: var(--mute)' }, icon(I.x, 10, { sw: '2.6' })));
+    removeButton(remove, 'flex: 0 0 auto; border: 1px solid var(--line); background: var(--btn); color: var(--mute)'));
 }
 // fileRow shows a file's path, with a button to show it in the file manager
 // when this computer has one (revealLabel is "" on a machine with no desktop).
@@ -2077,7 +2095,7 @@ function fileRow(path) {
   return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg)' },
     icon(I.file, 14, { stroke: 'var(--mute)' }),
     h('span', { class: 'mono', title: path, style: 'font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap' }, path),
-    !label ? (S.app && S.app.container && !(S.fac && S.fac.far) ? h('span', { style: 'font-size: 12px; color: var(--mute)' }, DOCKER_REVEAL) : null) : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--edge); background: var(--btn); font-size: 12px' },
+    !label ? (S.app && S.app.container && !(S.fac && S.fac.far) ? h('span', { style: 'font-size: 12px; color: var(--mute)' }, DOCKER_REVEAL) : null) : h('button', { class: 'hv', onclick: async () => { try { await api('POST', facPath('/reveal'), { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--edge); background: var(--btn); font-size: 12px' },
       (shown ? 'Shown in ' : 'Show in ') + label.replace(/^Show in /, '')));
 }
 function focusSay() { focusAfterDraw('say'); }
@@ -2283,9 +2301,9 @@ function openNextWaiting() {
   const w = list.find((x) => num(x) > last) || list[0];
   S.wAt = { fid: home ? w.factory : S.fid, n: num(w) };
   // A focused button must not become the new card's: Enter would press it.
-  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  if (home) openFactory(w.factory, hubLead(w.factory) || '', w.item);
-  else openItem(((S.fac.items || []).find((x) => x.id === w.item) || {}).member || lead(), w.item);
+  if (document.activeElement) document.activeElement.blur();
+  if (home) openFactory(w.factory, hubLead(w.factory), w.item);
+  else showItem(w.item);
   return true;
 }
 // teamStep is the team d places on from a team in the switcher's order,
@@ -2311,12 +2329,14 @@ function swKey(key) {
 }
 function swPick(swf, m) { S.switcher = false; if (swf.id === S.fid) pickMember(m.name); else openFactory(swf.id, m.name, ''); }
 // viewKeys is the small window ? opens: the list of keys Settings also shows.
+// closeButton is the X of a window or a panel.
+function closeButton(onclick, attrs) { return h('button', Object.assign({ class: 'ibtn', type: 'button', onclick, 'aria-label': 'Close', title: 'Close (Escape)' }, attrs), icon(I.x, 14, { sw: '2.2' })); }
 function viewKeys() {
   return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: var(--veil); overflow: hidden' },
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'keys-title', style: 'width: 100%; max-width: 640px; max-height: 100%; overflow: auto; box-sizing: border-box; padding: 18px; border-radius: 14px; border: 1px solid var(--line2); background: var(--pop)' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px' },
         h('h2', { id: 'keys-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'Keys'),
-        h('button', { class: 'ibtn', type: 'button', id: 'keys-close', onclick: () => { S.modal = null; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+        closeButton(() => { S.modal = null; render(); }, { id: 'keys-close' })),
       keyRows()));
 }
 function openNewFactory(tpl) {
@@ -2352,11 +2372,8 @@ async function bdPoll() {
     const c = await api('GET', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id), bd.where));
     if (S.bd !== bd) return;
     if (bd.away && bd.error === bd.away) bd.error = '';
-    const before = bd.chat.proposal;
     bd.chat = c;
-    if (c.proposal && c.proposal !== before && c.proposal.kind === 'factory') {
-      if (!bd.nameTouched) bd.name = c.proposal.name;
-    }
+    if (c.proposal && !bd.nameTouched) bd.name = c.proposal.name;
     // The builder's folder goes into the line, unless the owner has typed
     // another there since his last message.
     if (c.folder && c.folder !== bd.sent) {
@@ -2376,22 +2393,20 @@ async function bdPoll() {
 }
 async function bdConfirm() {
   const bd = S.bd; if (!bd || !bd.chat || bd.busy) return;
-  if (bd.kind === 'factory' && !bd.name.trim()) { bd.error = 'Give the factory a name.'; render(); return; }
+  if (!bd.name.trim()) { bd.error = 'Give the factory a name.'; render(); return; }
   const nf = S.nf, git = nfGit(), folder = git ? '' : nf.folder.trim();
-  if (git && !git.git) { bd.error = 'Give the git address at the top.'; render(); return; }
-  if (!git && !folder) { bd.error = 'Name the project folder at the top, or press Browse to pick one.'; render(); return; }
-  if (git && nf.check && nf.check.old) { bd.error = nf.check.error; render(); return; }
+  const no = nfGitRefusal(git) || (!git && !folder ? 'Name the project folder at the top, or press Browse to pick one.' : '');
+  if (no) { bd.error = no; render(); return; }
   bd.busy = true; bd.error = '';
   // A clone takes a while: the window shows it, as at Launch in the form.
   if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
-    const old = bd.where && git && git.sendTo ? await nfNoSend(git.git, bd.where) : '';
+    const old = await nfNoSend(git, bd.where);
     if (old) { bd.busy = false; nf.busy = false; bd.error = old; render(); return; }
-    const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, git));
+    const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider(), zone: browserZone() }, git));
     S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
-    await loadHub(); openFactory(bd.where ? bd.where + '~' + r.result : r.result, '', '');
-    if (r.notes) toast((bd.where ? 'On ' + nf.whereName + ':\n' : '') + r.notes.join('\n'), true);
+    await nfOpen(nf, bd.where, r.result, r.notes || [], true);
   } catch (e) { bd.busy = false; nf.busy = false; bd.error = nfError(e, bd.where); render(); }
 }
 
@@ -2434,7 +2449,7 @@ function homeSide(all) {
     h('div', { class: 'sb-head' }, h('h2', null, 'Templates')),
     h('div', { class: 'sb-list' }, tpls.map((t) => h('button', { class: 'sb-row sb-tpl', type: 'button', onclick: () => openNewFactory(t.id), title: t.blurb || null, 'aria-label': 'New factory from ' + t.name },
       h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px' }, h('span', { class: 'ellip', style: 'color: var(--ink)' }, t.name),
-        h('span', { style: 'display: flex; flex-wrap: wrap; gap: 4px' }, t.roles.map((r, i) => h('span', { title: look(r, '', i) && r, style: 'display: inline-grid' }, ring(r.charAt(0).toUpperCase(), look(r, '', i).color, 16))))),
+        h('span', { style: 'display: flex; flex-wrap: wrap; gap: 4px' }, t.roles.map((r, i) => h('span', { title: r, style: 'display: inline-grid' }, ring(r.charAt(0).toUpperCase(), look(r, '', i).color, 16))))),
       icon(I.plus, 13, { sw: '2', stroke: 'var(--mute)' })))),
     h('div', { class: 'sb-foot' }, phoneButton(),
       h('button', { class: 'sb-row', type: 'button', id: 'connect-server', onclick: openConnect }, icon(I.server, 15, { sw: '1.8' }), h('span', null, hubServers().length ? 'Servers' : 'Connect a server'),
@@ -2447,7 +2462,7 @@ function homeWaits(waiting) {
   const shown = S.allWaits ? waiting : waiting.slice(0, 5);
   return h('section', { 'aria-label': 'Waiting for you' },
     h('div', { class: 'home-head' }, h('h2', null, 'Waiting on you'), h('span', { class: 'n' }, String(waiting.length))),
-    h('ul', { class: 'hwaits' }, shown.map((w) => h('li', null, h('button', { class: 'hwait', type: 'button', onclick: () => openFactory(w.factory, (hubLead(w.factory) || ''), w.item) },
+    h('ul', { class: 'hwaits' }, shown.map((w) => h('li', null, h('button', { class: 'hwait', type: 'button', onclick: () => openFactory(w.factory, hubLead(w.factory), w.item) },
       glyph('wait'), h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, w.item),
       h('span', { class: 'wait-question', title: w.question, style: 'min-width: 0; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden' }, w.question),
       h('span', { class: 'hw-from ellip', style: 'max-width: 260px; font-size: 12px; color: var(--mute)' }, w.factoryName + ' · ' + w.kind),
@@ -2499,7 +2514,7 @@ function factoryName(id) {
 function linkMarks(f) {
   const ls = liveLinks();
   const mark = (l, other, words, path) => ({ text: factoryName(other), title: words + factoryName(other) + (l.trouble ? '. ' + l.trouble : ''), path, colour: l.trouble ? 'var(--you)' : 'var(--accent)' });
-  const marks = ls.filter((l) => l.from === f.id).map((l) => mark(l, l.to, 'Sends work to ', 'M4 12h15M13 6l6 6-6 6'))
+  const marks = ls.filter((l) => l.from === f.id).map((l) => mark(l, l.to, 'Sends work to ', I.right))
     .concat(ls.filter((l) => l.to === f.id).map((l) => mark(l, l.from, 'Receives work from ', 'M20 12H5M11 6l-6 6 6 6')));
   if (!marks.length) return [h('span', null, 'Works on its own')];
   return marks.map((m) => h('span', { title: m.title, style: 'display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; color: ' + m.colour }, icon(m.path, 13, { sw: '2.2' }), m.text));
@@ -2512,7 +2527,6 @@ async function changeLink(method, path, body) {
 // clicking (or pressing Enter on) one and then the other. The direction is
 // from the card where it starts to the card where it ends. The drop opens
 // a tag asking for the owner's prompt; the prompt is the link.
-function linkErrorText(e) { return e.status === 409 ? 'These two factories are already linked.' : e.message; }
 // awayBox says which linked team has a task or built it, how far it is there
 // or why nothing comes of it, with the ways to open theirs and take it back.
 function awayBox(it) {
@@ -2523,7 +2537,7 @@ function awayBox(it) {
     h('p', { style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere; color: ' + (a.trouble ? 'var(--you)' : 'var(--soft)') }, there ? it.summary : 'Built by ' + theirs + '. It is reviewed and merged here.'),
     a.trouble ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'Ask ' + theLead() + ' to try again, take it back, or close it.') : null,
     h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
-      a.task ? h('button', { class: 'gbtn small', type: 'button', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + a.team, '', a.task) }, 'Open ' + theirs) : null,
+      a.task ? h('button', { class: 'gbtn small', type: 'button', onclick: () => openFactory(teamID(serverOf(S.fid), a.team), '', a.task) }, 'Open ' + theirs) : null,
       there ? h('button', { class: 'gbtn small', type: 'button', id: 'take-back', title: 'It comes back to Waiting here, and ' + a.name + ' stops working on it', onclick: () => laneItem(it, 'waiting') }, 'Take it back') : null));
 }
 // originText says where a task that came in through a link came from.
@@ -2574,7 +2588,7 @@ function connMid(fid) {
 }
 function connAt(x, y) {
   const el = document.elementFromPoint(x, y);
-  const c = el && el.closest && el.closest('[data-conn]');
+  const c = el && el.closest('[data-conn]');
   return c ? c.getAttribute('data-conn') : '';
 }
 // wireEnd is where the line being drawn ends: the connector it is over,
@@ -2692,37 +2706,33 @@ async function saveTag() {
     dropWire();
     await loadHub();
     toast('Linked ' + factoryName(tg.from) + ' to ' + factoryName(tg.to) + '.', true);
-  } catch (e) { tg.busy = false; tg.error = linkErrorText(e); render(); }
+  } catch (e) { tg.busy = false; tg.error = e.message; render(); }
 }
 const popBox = 'position: fixed; z-index: var(--z-pop); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--pop); box-shadow: 0 12px 32px var(--shade)';
 // intoGroup picks the lane of the other team that passed-on work lands in:
 // Waiting, where it starts by itself, or the Backlog, where it is kept.
 function intoGroup(name, into, pick) {
-  const back = into === 'backlog';
   return h('div', { style: 'display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mute)' }, h('span', { 'aria-hidden': 'true' }, 'Into:'),
-    h('div', { role: 'group', 'aria-label': 'Which lane of ' + name + ' the work goes into', class: 'an-seg' },
-      h('button', { type: 'button', title: 'It joins the line and starts by itself', onclick: () => pick('waiting'), 'aria-pressed': String(!back) }, 'Waiting'),
-      h('button', { type: 'button', title: 'It is kept for later, until someone moves it to Waiting', onclick: () => pick('backlog'), 'aria-pressed': String(back) }, 'Backlog')));
+    anSeg('Which lane of ' + name + ' the work goes into', [['waiting', 'Waiting', 'It joins the line and starts by itself'], ['backlog', 'Backlog', 'It is kept for later, until someone moves it to Waiting']], into === 'backlog' ? 'backlog' : 'waiting', pick));
 }
 // kindGroup picks what a new link passes on: every finished task, or only
 // what the Lead hands over and gets back.
 function kindGroup(when, pick) {
-  const hand = when === 'hand';
   return h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--mute)' }, h('span', { 'aria-hidden': 'true' }, 'Passes on:'),
-    h('div', { role: 'group', 'aria-label': 'What the link passes on', class: 'an-seg' },
-      h('button', { type: 'button', title: 'Each finished task goes to the other team', onclick: () => pick('done'), 'aria-pressed': String(!hand) }, 'Finished tasks'),
-      h('button', { type: 'button', title: 'Only the tasks or goals the Lead hands over; their work comes back here', onclick: () => pick('hand'), 'aria-pressed': String(hand) }, 'What the Lead hands over')));
+    anSeg('What the link passes on', [['done', 'Finished tasks', 'Each finished task goes to the other team'], ['hand', 'What the Lead hands over', 'Only the tasks or goals the Lead hands over; their work comes back here']], when === 'hand' ? 'hand' : 'done', pick));
 }
+// popStyle places a popover w wide at a popAt place, inside the window.
+function popStyle(w, at) { return popBox + '; width: min(' + w + 'px, calc(100vw / var(--scale) - 16px)); max-height: calc(100vh / var(--scale) - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px'; }
 const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg); font-size: 13px; line-height: 1.45';
 function viewTag() {
   const tg = S.tag, end = connMid(tg.to);
   if (!end) return null;
   const at = popAt(end.x, end.y, 340, 470, pg(innerWidth), pg(innerHeight)); // 470: its height on a narrow screen
   const local = !serverOf(tg.from) && !serverOf(tg.to), hand = local && tg.when === 'hand';
-  return h('div', { role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: min(340px, calc(100vw / var(--scale) - 16px)); max-height: calc(100vh / var(--scale) - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
+  return h('div', { role: 'dialog', 'aria-labelledby': 'lk-q', style: popStyle(340, at) },
     h('label', { id: 'lk-q', for: 'lk-prompt', style: 'font-size: 14px; font-weight: 600' }, 'What should happen between these two?'),
     h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute)' },
-      factoryName(tg.from), icon('M4 12h15M13 6l6 6-6 6', 13, { stroke: CONN_ON, sw: '2.2' }), factoryName(tg.to)),
+      factoryName(tg.from), icon(I.right, 13, { stroke: CONN_ON, sw: '2.2' }), factoryName(tg.to)),
     h('textarea', { id: 'lk-prompt', value: tg.text, maxlength: '1000', rows: '3', 'aria-describedby': 'lk-help',
       placeholder: hand ? 'e.g. build what you are given and test it well' : 'e.g. when ' + factoryName(tg.from) + ' finishes a report, turn it into tasks',
       oninput: (ev) => { tg.text = ev.target.value; if (tg.error) { tg.error = ''; render(); } },
@@ -2737,10 +2747,12 @@ function viewTag() {
       h('button', { class: 'gbtn small', onclick: cancelTag }, 'Cancel'),
       h('button', { class: 'gbtn ink small', onclick: saveTag, disabled: tg.busy }, tg.busy ? 'Linking…' : 'Link')));
 }
+// linkPromptText is a link's prompt as typed, else as saved.
+function linkPromptText(lp, l) { return lp.drafts[l.id] !== undefined ? lp.drafts[l.id] : (l.prompt || ''); }
 // The popover of a yellow connector: that factory's links, each with its
 // prompt (changeable), Ask me first / Automatic, and Remove.
 async function saveLinkPrompt(l) {
-  const lp = S.linkPop, text = ((lp.drafts[l.id] !== undefined ? lp.drafts[l.id] : l.prompt) || '').trim();
+  const lp = S.linkPop, text = linkPromptText(lp, l).trim();
   if (!text) { lp.error = 'Say what should happen between these two.'; render(); return; }
   try { await api('PATCH', '/api/links/' + encodeURIComponent(l.id), { prompt: text }); delete lp.drafts[l.id]; lp.error = ''; await loadHub(); toast('Saved.', true); }
   catch (e) { lp.error = e.message; render(); }
@@ -2753,16 +2765,16 @@ function viewLinkPop() {
   const lp = S.linkPop, mid = connMid(lp.fid), ls = linksOf(lp.fid);
   if (!mid || !ls.length) return null;
   const at = popAt(mid.x, mid.y, 360, 120 + ls.length * 226, pg(innerWidth), pg(innerHeight));
-  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: min(360px, calc(100vw / var(--scale) - 16px)); max-height: calc(100vh / var(--scale) - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
+  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popStyle(360, at) },
     h('div', { style: 'display: flex; align-items: center; gap: 8px' },
       h('h2', { id: 'lp-title', style: 'margin: 0; flex: 1; font-size: 14px; font-weight: 600' }, 'Links of ' + factoryName(lp.fid)),
-      h('button', { class: 'ibtn', type: 'button', onclick: () => { S.linkPop = null; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+      closeButton(() => { S.linkPop = null; render(); })),
     ls.map((l) => {
-      const url = '/api/links/' + encodeURIComponent(l.id), draft = lp.drafts[l.id], text = draft !== undefined ? draft : (l.prompt || '');
-      const changed = draft !== undefined && draft.trim() !== (l.prompt || '');
+      const url = '/api/links/' + encodeURIComponent(l.id), text = linkPromptText(lp, l);
+      const changed = lp.drafts[l.id] !== undefined && text.trim() !== (l.prompt || '');
       return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card)' },
         h('div', { style: 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 600; font-size: 13px' },
-          h('span', null, factoryName(l.from)), icon('M4 12h15M13 6l6 6-6 6', 14, { stroke: CONN_ON, sw: '2.2' }), h('span', null, factoryName(l.to))),
+          h('span', null, factoryName(l.from)), icon(I.right, 14, { stroke: CONN_ON, sw: '2.2' }), h('span', null, factoryName(l.to))),
         l.trouble ? h('p', { style: 'margin: 0; font-size: 12px; color: var(--you); overflow-wrap: anywhere' }, l.trouble) : null,
         // A server's own link is changed on the server's page, not here.
         serverOf(l.id) ? [h('p', { style: 'margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere' }, l.prompt || ''),
@@ -2772,9 +2784,7 @@ function viewLinkPop() {
         l.when === 'hand' ? h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'Passes only what the Lead hands over.')
           : intoGroup(factoryName(l.to), l.into, (v) => changeLink('PATCH', url, { into: v })),
         h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
-          h('div', { role: 'group', 'aria-label': 'Before work is passed on', class: 'an-seg' },
-            h('button', { onclick: () => changeLink('PATCH', url, { ask: true }), 'aria-pressed': String(l.ask) }, 'Ask me first'),
-            h('button', { onclick: () => changeLink('PATCH', url, { ask: false }), 'aria-pressed': String(!l.ask) }, 'Automatic')),
+          anSeg('Before work is passed on', [[true, 'Ask me first'], [false, 'Automatic']], l.ask, (ask) => changeLink('PATCH', url, { ask })),
           h('span', { style: 'flex: 1' }),
           changed ? h('button', { class: 'gbtn ink tiny', onclick: () => saveLinkPrompt(l) }, 'Save') : null,
           h('button', { class: 'gbtn tiny', onclick: () => removeLink(l) }, icon(I.trash, 13), 'Remove'))]);
@@ -2794,7 +2804,7 @@ function viewLinking() {
 }
 // A click outside the popover closes it.
 document.addEventListener('pointerdown', (ev) => {
-  if (!S.linkPop || (ev.target.closest && ev.target.closest('#link-pop,[data-conn]'))) return;
+  if (!S.linkPop || ev.target.closest('#link-pop,[data-conn]')) return;
   S.linkPop = null; render();
 }, true);
 // The popovers sit next to their connector: they follow it when the page scrolls or is resized.
@@ -3119,7 +3129,7 @@ async function openRemove(f, from) {
   const rm = S.rm = { server: srv ? srv.name : '', fid: f.id, name: f.name, project: f.project, from, files: false, info: null, busy: false, error: '', removed: false };
   S.modal = 'remove';
   focusAfterDraw('rm-cancel');
-  try { rm.info = await api('GET', '/api/f/' + encodeURIComponent(f.id) + '/removal'); } catch (e) { rm.error = e.message; }
+  try { rm.info = await api('GET', facPath('/removal', f.id)); } catch (e) { rm.error = e.message; }
   render();
 }
 function closeRemove() {
@@ -3134,7 +3144,7 @@ async function doRemove() {
   if (!rm || rm.busy || rm.removed || !rm.info) return;
   rm.busy = true; rm.error = ''; render();
   try {
-    await api('DELETE', '/api/f/' + encodeURIComponent(rm.fid) + (rm.files ? '?files=delete' : ''));
+    await api('DELETE', facPath('', rm.fid) + (rm.files ? '?files=delete' : ''));
     S.rm = null; S.modal = null;
     if (S.view === 'factory' && S.fid === rm.fid) leaveFactory(); else loadHub();
     toast(rm.name + (rm.files ? ' was removed and its files were deleted.' : ' was removed.'), true);
@@ -3190,7 +3200,7 @@ function setPhone(p) {
   if (p.code) soon('phone-old', loadPhone, Date.parse(p.until) - Date.now() + 500); // no event says a code ran out
   render();
 }
-async function loadPhone() { try { setPhone(await api('GET', '/api/chat')); } catch (e) { /* this rig-roll has no phone */ } }
+async function loadPhone() { try { setPhone(await api('GET', '/api/chat')); } catch { /* this rig-roll has no phone */ } }
 function phoneButton() {
   const p = S.phone;
   if (!p) return null;
@@ -3581,7 +3591,7 @@ function pauseSign(f) {
 }
 async function setPause(id, what, until) {
   try {
-    const out = await api('POST', '/api/f/' + encodeURIComponent(id) + '/' + what, until ? { until } : {});
+    const out = await api('POST', facPath('/' + what, id), until ? { until } : {});
     if (S.modal === 'pause') S.modal = null;
     toast(out.said, true); loadHub(); if (S.view === 'factory') loadFactory();
   } catch (e) { toast(e.message); }
@@ -3593,7 +3603,7 @@ function viewPause() {
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', style: 'width: 100%; max-width: 440px; max-height: 100%; overflow: auto; box-sizing: border-box; padding: 18px; border-radius: 14px; border: 1px solid var(--line2); background: var(--pop); display: flex; flex-direction: column; gap: 12px' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
         h('h2', { id: 'pause-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'Pause all work'),
-        h('button', { class: 'ibtn', type: 'button', id: 'pause-close', onclick: () => { S.modal = null; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+        closeButton(() => { S.modal = null; render(); }, { id: 'pause-close' })),
       h('p', { style: 'margin: 0; font-size: 13px; line-height: 19px; color: var(--soft)' }, 'Nothing new starts, in this team or a crew made for it, and each running turn stops before its next step. A command under way may finish. You can still write to ' + theLead() + '.'),
       h('button', { class: 'gbtn ink', type: 'button', id: 'pause-open', style: 'justify-content: center', onclick: () => pause('') }, 'Until I press Resume'),
       h('button', { class: 'gbtn', type: 'button', id: 'pause-5h', style: 'justify-content: center', onclick: () => pause('5h') }, 'Until the 5-hour limit resets'),
@@ -3687,7 +3697,7 @@ async function loadBoard() {
   const fid = S.fid;
   if (!fid) return;
   try {
-    const board = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/board');
+    const board = await api('GET', facPath('/board', fid));
     if (S.fid !== fid) return; // another team's by now: its task ids are not ours
     S.board = board; render();
   } catch (e) { toast(e.message); }
@@ -3733,7 +3743,7 @@ async function boardMove(c, to, sure, need) {
   const body = { lane: to, seen: c.lane, sure: !!sure };
   if (need !== undefined) body.need = need;
   try {
-    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(c.id) + '/lane', body);
+    await api('POST', facPath('/items/') + encodeURIComponent(c.id) + '/lane', body);
   } catch (e) {
     if (e.data && e.data.stops) { S.boardAsk = { card: c, to, text: e.data.question || e.message, need }; render(); focusAfterDraw('board-ask-yes'); return; }
     toast(e.message); rereadList(); return; // the board may be old: show the lane it is in now
@@ -4174,7 +4184,7 @@ function boardView(mem, lk) {
         h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: var(--mute); padding-top: 7px' }, S.boardOpen),
         h('span', { style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
         h('button', { class: 'gbtn small', id: 'panel-open', type: 'button', title: 'Open ' + S.boardOpen + ' in Tasks', onclick: () => openItem(lead(), S.boardOpen) }, 'Open'),
-        h('button', { class: 'ibtn', id: 'board-close', type: 'button', onclick: closeBoardChat, 'aria-label': 'Close the chat', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+        closeButton(closeBoardChat, { id: 'board-close', 'aria-label': 'Close the chat' })),
       panelWho(mem, lk, now),
       alsoLine(mem, '16px'),
       h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false, true))) : null,
@@ -4184,7 +4194,7 @@ function boardView(mem, lk) {
 function loadOlder() {
   const O = S.older, seq = O.seq = (O.seq || 0) + 1;
   O.n = (S.fac && S.fac.older) || 0; O.failed = false;
-  return api('GET', '/api/f/' + encodeURIComponent(O.fid) + '/archive?words=' + encodeURIComponent(O.q)).then((r) => {
+  return api('GET', facPath('/archive?words=', O.fid) + encodeURIComponent(O.q)).then((r) => {
     if (seq !== O.seq) return;
     if (!O.items) S.revealNext = 'older-q'; // the first ones have come: scroll to them
     O.items = r.items || []; O.total = r.total || 0; O.found = O.q.trim(); render();
@@ -4462,7 +4472,7 @@ function centrePane(mem, lk) {
         it.splitFrom ? fact('Split from', partLink(it.splitFrom.task, it.splitFrom.key)) : null,
         // A team of another computer's hub, seen from there: it cannot be opened.
         it.origin && it.origin.factory.indexOf(':') >= 0 ? fact('From', h('span', null, originText(it.origin).replace(/^From /, '')))
-          : it.origin ? fact('From', h('button', { class: 'lnk', type: 'button', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task) }, originText(it.origin).replace(/^From /, ''))) : null,
+          : it.origin ? fact('From', h('button', { class: 'lnk', type: 'button', title: 'Open the task this came from', onclick: () => openFactory(teamID(serverOf(S.fid), it.origin.factory), '', it.origin.task) }, originText(it.origin).replace(/^From /, ''))) : null,
         it.schedule ? fact('From schedule', h('button', { class: 'lnk', type: 'button', title: 'Open the schedules', onclick: () => openSettings('schedules') }, it.schedule)) : null),
       it.away ? awayBox(it) : null,
       goal ? goalBox(goal, (line || it).summary) : (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
@@ -4567,7 +4577,7 @@ function attachButton(onchange) {
 }
 function checkBox(dec, it, pending) {
   const c = dec.check, running = it.checking;
-  const again = pending && S.fac && S.fac.check ? h('button', { class: 'gbtn small', disabled: running, onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/check'); loadItem(it.id); } catch (e) { toast(e.message); } } }, running ? 'Checking…' : 'Run the check again') : null;
+  const again = pending && S.fac && S.fac.check ? h('button', { class: 'gbtn small', disabled: running, onclick: async () => { try { await api('POST', facPath('/items/') + encodeURIComponent(it.id) + '/check'); loadItem(it.id); } catch (e) { toast(e.message); } } }, running ? 'Checking…' : 'Run the check again') : null;
   if (!c) return running || again ? h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'flex: 1; font-size: 13px; color: var(--mute)' }, running ? (it.checkStopped ? 'Running the check again after the restart.' : 'rig-roll is running the check…') : it.checkStopped ? 'The check was stopped by a restart. Press Run the check again to run it again.' : ''), again) : null;
   const ok = c.ok, col = ok ? 'var(--ok)' : 'var(--bad)';
   return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid ' + (ok ? 'var(--ok-edge)' : 'var(--bad)') + '; background: ' + (ok ? 'var(--ok-tint)' : 'var(--bad-tint)') },
@@ -4584,7 +4594,7 @@ function checkBox(dec, it, pending) {
 function filesBox(dec, it) {
   // Kept by card: a task built again comes with a new one. This team's, also when it answers late.
   const diffs = S.diffs || (S.diffs = {}), d = diffs[dec.id];
-  const load = () => { if (diffs[dec.id]) return; diffs[dec.id] = { loading: true }; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/diff').then((r) => { diffs[dec.id] = r; render(); }, (e) => { diffs[dec.id] = { error: e.message }; render(); }); };
+  const load = () => { if (diffs[dec.id]) return; diffs[dec.id] = { loading: true }; api('GET', facPath('/items/') + encodeURIComponent(it.id) + '/diff').then((r) => { diffs[dec.id] = r; render(); }, (e) => { diffs[dec.id] = { error: e.message }; render(); }); };
   const patchOf = (p) => { if (!d || d.loading) return 'Loading…'; if (d.error) return d.error; const f = (d.files || []).find((x) => x.path === p); return f ? f.patch : ''; };
   const line = diffLine;
   const open = S.openFiles || (S.openFiles = {});
@@ -4884,9 +4894,9 @@ function scaleBad(d, chk) { return d.mode === 'fixed' ? !!chk.n : !!(chk.lo || c
 async function saveScale(mem, anyway) {
   const d = scaleDraftOf(mem);
   try {
-    const out = await api('PUT', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name) + '/scale', Object.assign(scaleBody(d), { anyway: !!anyway }));
+    const out = await api('PUT', facPath('/roles/') + encodeURIComponent(mem.name) + '/scale', Object.assign(scaleBody(d), { anyway: !!anyway }));
     S.scaleAsk = null; delete S.scaleDraft[mem.name];
-    S.saved = (out && out.result) || 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 4000);
+    flashSaved((out && out.result) || 'Saved.', 4000);
     loadFactory(); if (S.scale) loadScale();
   } catch (e) {
     if (e.data && e.data.confirm) S.scaleAsk = { role: mem.name, text: e.data.confirm };
@@ -4995,7 +5005,7 @@ function ctxMeter(mem) {
 // own name (builder-2); a member's name alone means its first copy.
 async function memberAction(name, what, busyText) {
   S.saved = busyText; render();
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(name) + '/' + what, {}); }
+  try { await api('POST', facPath('/members/') + encodeURIComponent(name) + '/' + what, {}); }
   catch (e) { toast(e.message); }
   S.saved = ''; loadFactory();
 }
@@ -5053,7 +5063,7 @@ function viewNewFactory() {
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nf-title', style: 'width: 100%; max-width: 660px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 14px; border: 1px solid var(--line2); background: var(--pop)' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
         h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'New factory'),
-        h('button', { class: 'ibtn', type: 'button', onclick: () => { if (!nf.busy) { S.modal = null; render(); } }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+        closeButton(() => { if (!nf.busy) { S.modal = null; render(); } })),
       nf.busy || nf.where || !crewTeams().length ? null : h('button', { class: 'lnk', type: 'button', id: 'nf-crew', onclick: () => openCrew('', 'new-factory'), style: 'align-self: flex-start; font-size: 13px' }, 'Make a crew for a team you have'),
       nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         h('p', { style: 'margin: 0; color: var(--soft)' }, 'Starting ', h('span', { style: 'font-weight: 600; color: var(--ink)' }, nf.busyName), on),
@@ -5071,7 +5081,7 @@ function viewNewFactory() {
           h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
           h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, placeholder: 'Notes Factory', style: 'height: 36px; box-sizing: border-box; padding: 0 11px; border-radius: 7px; border: 1px solid ' + (nf.nameError ? 'var(--bad)' : 'var(--edge)') + '; background: var(--bg)' }),
           nf.nameError ? h('span', { style: 'font-size: 13px; color: var(--bad)' }, 'Give the factory a name.') : null,
-          h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, location.host + '/f/' + (nf.where ? nf.where + '~' : '') + (slug(nf.name) || 'your-factory'))),
+          h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, location.host + '/f/' + teamID(nf.where, slug(nf.name) || 'your-factory'))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
           h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
           tpls.map((t) => templateRow(t, !nf.specDir.trim() && nf.tpl === t.id, () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }))),
@@ -5122,7 +5132,7 @@ function crewName() {
 async function crewLoad() {
   const cw = S.cw;
   if (!cw) return;
-  const path = '/api/f/' + encodeURIComponent(cw.fid) + '/crew?name=' + encodeURIComponent(crewName().trim());
+  const path = facPath('/crew?name=', cw.fid) + encodeURIComponent(crewName().trim());
   cw.asked = path;
   let plan = null, error = '';
   try { plan = await api('GET', path); } catch (e) { error = e.message; }
@@ -5142,7 +5152,7 @@ async function makeCrew() {
   const name = crewName().trim(), team = cw.plan.team;
   cw.name = name; cw.busy = true; cw.error = ''; render();
   try {
-    await api('POST', '/api/f/' + encodeURIComponent(cw.fid) + '/crew', { name, template: cw.tpl, prompt: cw.prompt === null ? cw.plan.prompt : cw.prompt });
+    await api('POST', facPath('/crew', cw.fid), { name, template: cw.tpl, prompt: cw.prompt === null ? cw.plan.prompt : cw.prompt });
     S.cw = null; S.modal = null;
     loadHub();
     toast(name + ' was made as a crew for ' + team + '.', true);
@@ -5157,7 +5167,7 @@ function viewCrew() {
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cw-title', style: 'width: 100%; max-width: 620px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; padding: 24px; border-radius: 14px; border: 1px solid var(--line2); background: var(--pop)' },
       h('div', { style: 'display: flex; align-items: flex-start; justify-content: space-between; gap: 12px' },
         h('h2', { id: 'cw-title', style: 'margin: 0; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere' }, cw.pick || !p ? 'Make a crew for a team' : 'Make a crew for ' + p.team),
-        h('button', { class: 'ibtn', type: 'button', disabled: cw.busy, onclick: closeCrew, 'aria-label': 'Close', title: 'Close (Escape)', style: 'flex: none' }, icon(I.x, 14, { sw: '2.2' }))),
+        closeButton(closeCrew, { disabled: cw.busy, style: 'flex: none' })),
       para('A crew is a second team on a copy of the same project. The team hands it tasks and gets the work back.'),
       cw.pick ? part(label('cw-team', 'Team'),
         h('select', { id: 'cw-team', value: cw.fid, disabled: cw.busy, onchange: (ev) => { cw.fid = ev.target.value; cw.plan = null; cw.error = ''; render(); crewLoad(); }, style: SET_FIELD + '; width: 100%' },
@@ -5196,7 +5206,7 @@ function seatPreview(req, of) {
     nf.seatsKey = key;
     soon('seats', async () => {
       let r = null;
-      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch (_) { /* Launch says what is wrong */ }
+      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch { /* Launch says what is wrong */ }
       if (S.nf.seatsKey !== key) return;
       S.nf.seats = r; render();
       // While web search installs, ask again until it is there.
@@ -5340,7 +5350,7 @@ function nfCheck() {
       // An older rig-roll takes a git address for an empty line.
       if (where && from === 'git' && r && r.state === 'empty') r = { state: 'bad', old: true, error: S.nf.whereName + ' runs an older rig-roll that cannot start a team from a git address. Update rig-roll on ' + S.nf.whereName + ', or use a project folder there.' };
       if (S.nf.where === where && S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
-    } catch (_) { }
+    } catch { }
   });
 }
 
@@ -5374,7 +5384,7 @@ async function nfLoadSetup() {
   try {
     const d = await api('GET', nfPath('/api/setup', where));
     if (S.nf.where === where && JSON.stringify(d) !== JSON.stringify(S.nf.setup)) { S.nf.setup = d; render(); }
-  } catch (e) { /* the server's state says why */ }
+  } catch { /* the server's state says why */ }
 }
 // While something is missing there, look again, as for this computer.
 setInterval(() => { if (S.modal === 'new' && S.nf.where && !(S.nf.setup && S.nf.setup.ready) && !document.hidden) nfLoadSetup(); }, 5000);
@@ -5509,7 +5519,7 @@ function viewSwitcher() {
           h('div', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0' },
             h('h2', { id: 'sw-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, swf.name),
             h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute); overflow-wrap: anywhere' }, swf.server ? swf.server.name + ' · ' + swf.project : swf.project)),
-          h('button', { class: 'ibtn', type: 'button', onclick: () => { S.switcher = false; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
+          closeButton(() => { S.switcher = false; render(); })),
         // Why every seat is idle, beside the seats.
         swf.busy ? h('p', { id: 'sw-busy', style: 'margin: 0; font-size: 13px; line-height: 1.45; color: var(--soft); overflow-wrap: anywhere' }, teamLine(swf)) : null,
         h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px' },
@@ -5587,7 +5597,7 @@ function viewSettings() {
             h('span', { style: 'color: var(--mute); font-size: 13px; max-width: 76ch' }, meta[1])),
           h('div', { style: 'display: flex; align-items: center; gap: 10px' },
             h('span', { role: 'status', style: 'font-size: 13px; color: var(--ok); text-align: right' }, S.saved || ''),
-            h('button', { class: 'ibtn', type: 'button', onclick: () => { if (promptKeep()) return; S.settings = null; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' })))),
+            closeButton(() => { if (promptKeep()) return; S.settings = null; render(); }))),
         h('div', { id: 'set-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 0 24px 40px' }, // the top gap is inside, so sticky headers sit at the very top
           h('div', { style: 'padding-top: 20px' }, pb.body)),
         pb.footer ? h('div', { style: 'flex: none; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--pop)' }, pb.footer) : null)));
@@ -6026,7 +6036,7 @@ async function lookSkill(pin) {
   if (pin) sk.picked = pin.path;
   render();
   try {
-    const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills/preview', Object.assign({ from: sk.text, member: sk.member }, pin));
+    const out = await api('POST', facPath('/skills/preview'), Object.assign({ from: sk.text, member: sk.member }, pin));
     if (S.sk !== sk) return; // the box was closed meanwhile
     if (out.choices) { sk.choices = out.choices; sk.repo = out.repo; sk.filter = ''; sk.picked = ''; }
     sk.skill = out.skill || null; sk.source = out.source || '';
@@ -6041,7 +6051,7 @@ async function addSkill() {
   sk.busy = 'add'; sk.error = ''; render();
   try {
     const to = [sk.member].concat(Object.keys(sk.ticks).filter((n) => sk.ticks[n]));
-    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills', { from: sk.text, path: sk.skill.path, commit: sk.skill.commit, hash: sk.skill.hash, members: to });
+    await api('POST', facPath('/skills'), { from: sk.text, path: sk.skill.path, commit: sk.skill.commit, hash: sk.skill.hash, members: to });
     S.sk = null; S.modal = null;
     const names = to.map((n) => (members().find((m) => m.name === n) || { displayName: n }).displayName);
     S.skNew = { fid: S.fid, name: sk.skill.name, members: to, says: names.length === 1 ? names[0] + ' has it from its next start; a copy at work finishes without it.'
@@ -6055,14 +6065,14 @@ async function removeSkill(mem, name) {
   S.skGone = Object.assign({}, S.skGone, { [k]: true }); // shows once the list has lost it
   if (S.skNew && S.skNew.name === name) S.skNew.members = S.skNew.members.filter((m) => m !== mem.name);
   try {
-    await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name));
+    await api('DELETE', facPath('/members/') + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name));
     S.focusNext = 'skill-undo-' + name;
     loadFactory(); render();
   } catch (e) { toast(e.message); }
 }
 async function undoSkill(mem, name) {
   try {
-    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name) + '/undo');
+    await api('POST', facPath('/members/') + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name) + '/undo');
     S.revealNext = 'skill-row-' + name;
     loadFactory(); render();
   } catch (e) { toast(e.message); }
@@ -6286,8 +6296,7 @@ function fallbackRows() {
 function scaleTime(at) {
   const d = new Date(at);
   if (isNaN(d)) return at || '';
-  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + t;
+  return whenWords(d, ' ');
 }
 // setScale is Settings → Scaling: what holds for the whole team. The
 // Scaling switch beside the sign, the team cap and the idle stop, what
@@ -6361,7 +6370,7 @@ function setPart(title, text, ...body) {
 // The tasks a team opens by itself. S.schedules is what the server has,
 // S.sch the open form: a new schedule, or with an id a change of one.
 const SCHED_KINDS = [['daily', 'Every day at'], ['weekdays', 'On weekdays at'], ['every', 'Every few hours'], ['always', 'All the time'], ['cron', 'As a cron line']];
-function schedURL(id) { return '/api/f/' + encodeURIComponent(S.fid) + '/schedules' + (id ? '/' + encodeURIComponent(id) : ''); }
+function schedURL(id) { return facPath('/schedules') + (id ? '/' + encodeURIComponent(id) : ''); }
 function browserZone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
 async function loadSchedules() {
   const fid = S.fid;
@@ -6370,7 +6379,7 @@ async function loadSchedules() {
 // schedTime is a time as the schedule's own zone reads it.
 function schedTime(at, zone) {
   const how = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
-  try { return new Date(at).toLocaleString([], Object.assign({ timeZone: zone }, how)); } catch (e) { return new Date(at).toLocaleString([], how); }
+  try { return new Date(at).toLocaleString([], Object.assign({ timeZone: zone }, how)); } catch { return new Date(at).toLocaleString([], how); }
 }
 async function schedCall(method, url, body) {
   try { await api(method, url, body); } catch (e) { toast(e.message); }
@@ -6519,7 +6528,7 @@ function setWork(f) {
 // what waits to go. It is fetched when shown, and again when the team's data
 // is new.
 function sendPart(f) {
-  const fid = S.fid, url = '/api/f/' + encodeURIComponent(fid) + '/send';
+  const fid = S.fid, url = facPath('/send', fid);
   let st = S.send;
   if (!st || st.fid !== fid || st.of !== f) {
     if (st && st.fid !== fid) S.sendTo = S.sendKey = null; // typed for another team
@@ -6532,7 +6541,7 @@ function sendPart(f) {
   const post = async (to, body, done) => {
     try { const now = await api('POST', to, body); if (S.send && S.send.fid === fid) S.send.v = now; }
     catch (e) { toast(e.message); return; }
-    done(); S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 2500); render();
+    done(); flashSaved('Saved.', 2500); render();
   };
   const help = v.cannot || (v.branch ? 'After each merge, rig-roll sends the checkout\'s branch ' + v.local + ' to this branch at ' + v.address + '. Empty turns it off.'
     : 'Off: merged work stays in the checkout. Name a branch at ' + v.address + ' and rig-roll sends each merge to it.');
@@ -6568,10 +6577,10 @@ function removeStageText(f, name) {
 }
 async function removeStage(name) {
   if (!confirm(removeStageText(S.fac, name))) return;
-  try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/stages/' + encodeURIComponent(name)); }
+  try { await api('DELETE', facPath('/stages/') + encodeURIComponent(name)); }
   catch (e) { toast(e.message); return; }
   if (S.sf && S.sf.after === name) S.sf.after = '';
-  S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 2500); loadFactory();
+  flashSaved('Saved.', 2500); loadFactory();
 }
 // stageForm is Add a stage, under the list of stages. Closed, it is one
 // button. Open, it asks which stage the new one follows, which member
@@ -6584,9 +6593,9 @@ function stageForm(f) {
   const after = sf.after || stageParts(st[st.length - 1]).name, worker = sf.worker || (ms[ms.length - 1] || {}).name || '';
   const close = () => { S.sf = null; S.pick = ''; focusAfterDraw('sf-open'); };
   const add = async () => {
-    try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/stages', { after, worker, name: sf.name.trim(), prompt: sf.prompt.trim() }); }
+    try { await api('POST', facPath('/stages'), { after, worker, name: sf.name.trim(), prompt: sf.prompt.trim() }); }
     catch (e) { toast(e.message); return; }
-    S.saved = 'Stage added.'; soon('saved', () => { S.saved = ''; render(); }, 2500); loadFactory(); close();
+    flashSaved('Stage added.', 2500); loadFactory(); close();
   };
   return h('div', { class: 'sgrp' },
     setRow({ label: 'Add a stage after', help: 'The new stage comes right after the one you pick.',
@@ -6631,9 +6640,9 @@ function setDefinition(f) {
   const fact = (k, v, mono) => h('div', { class: 'dfact' }, h('span', { style: SET_HELP }, k), h('span', { class: mono ? 'mono' : null, style: 'min-width: 0; font-size: 13px; overflow-wrap: anywhere' }, v));
   const ign = ignoredList(f);
   const exportNow = async () => {
-    try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); }
+    try { await api('POST', facPath('/export'), { dir: S.exportDir }); }
     catch (e) { toast(e.message); return; }
-    S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render();
+    S.exportDir = ''; flashSaved('Exported.', 3000); render();
   };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
     h('div', { class: 'sgrp' },
@@ -6682,7 +6691,7 @@ async function defDo(what) {
   const d = S.def;
   d.busy = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/definition/' + what, { dir: d.dir.trim(), prompts: d.prompts });
+    const r = await api('POST', facPath('/definition/') + what, { dir: d.dir.trim(), prompts: d.prompts });
     d.text = r.text || '';
     d.shown = what === 'preview';
   } catch (e) {
@@ -6707,7 +6716,7 @@ const AN_PROMPT = 2, AN_TOOLS = 1, AN_IN = 3, AN_OUT = 4, AN_RES = 5;
 // an is what the page shows: the seat ('' for the team), its conversation,
 // the request (null for the latest) and what is open.
 function an() { return S.an || (S.an = { seat: '', conv: '', req: null, tab: 'new', open: {}, cat: {}, more: {}, mode: 'total', sort: 'size', q: '', day: '' }); }
-function anPath(rest) { return '/api/f/' + encodeURIComponent(S.fid) + '/analytics' + (rest || ''); }
+function anPath(rest) { return facPath('/analytics' + (rest || '')); }
 // loadFlow loads the team's figures for a period, or for one day of it.
 // quiet is a refresh: it shows no Loading and no error.
 function loadFlow(period, day, quiet) {
@@ -7068,7 +7077,7 @@ function retroRow() {
 async function retroNow() {
   if (S.retroAsking) return;
   S.retroAsking = true; render();
-  try { const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/retro'); toast((r && r.text) || 'The retro waits for the Lead.', true); } catch (e) { toast(e.message); }
+  try { const r = await api('POST', facPath('/retro')); toast((r && r.text) || 'The retro waits for the Lead.', true); } catch (e) { toast(e.message); }
   await loadFactory();
   S.retroAsking = false; render();
 }
@@ -7324,7 +7333,7 @@ function anList(c, its, i, key, opt) {
 }
 function anSort(a) { const bySize = an().sort === 'size'; return a.slice().sort(bySize ? (x, y) => y.size - x.size : (x, y) => y.at - x.at || y.id - x.id); }
 function anSeg(label, opts, cur, set, id) {
-  return h('div', { class: 'an-seg', role: 'group', 'aria-label': label }, opts.map(([k, w]) => h('button', { id: id ? id + k : null, 'aria-pressed': String(cur === k), onclick: () => set(k) }, w)));
+  return h('div', { class: 'an-seg', role: 'group', 'aria-label': label }, opts.map(([k, w, title]) => h('button', { type: 'button', id: id ? id + k : null, title, 'aria-pressed': String(cur === k), onclick: () => set(k) }, w)));
 }
 // anDetail is the chosen request: what came in with it, or everything the
 // context held then.
@@ -7460,7 +7469,7 @@ const TIDY_GROUPS = [['archive', 'To the archive'], ['folders', 'Worktrees'], ['
 function loadTidy() {
   const fid = S.fid, seq = S.tidySeq = (S.tidySeq || 0) + 1;
   S.tidyLoading = true; S.tidyFailed = false;
-  return api('GET', '/api/f/' + encodeURIComponent(fid) + '/tidy').then((p) => {
+  return api('GET', facPath('/tidy', fid)).then((p) => {
     if (seq !== S.tidySeq) return;
     S.tidy = { fid, p: p || {}, lines: S.tidy && S.tidy.fid === fid ? S.tidy.lines : null }; S.tidyLoading = false; render();
   }, (e) => { if (seq !== S.tidySeq) return; S.tidyLoading = false; S.tidyFailed = true; toast(e.message); render(); });
@@ -7470,7 +7479,7 @@ async function tidyNow() {
   const fid = S.fid;
   S.tidying = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(fid) + '/tidy');
+    const r = await api('POST', facPath('/tidy', fid));
     if (S.tidy && S.tidy.fid === fid) S.tidy.lines = r.lines || [];
   } catch (e) { toast(e.message); }
   S.tidying = false;
@@ -7526,7 +7535,7 @@ function setTidy() {
 // the checkout and restarts the server on it.
 async function loadApp() {
   let st;
-  try { st = await api('GET', '/api/app'); } catch (e) { followApp(); return; /* the server is restarting */ }
+  try { st = await api('GET', '/api/app'); } catch { followApp(); return; /* the server is restarting */ }
   appUp(st);
 }
 // appUp shows a fresh answer of /api/app: the top bar first, then the
@@ -7550,7 +7559,7 @@ function followApp() {
   S.appFollow = true;
   const tick = async () => {
     let st = null;
-    try { st = await api('GET', '/api/app'); } catch (e) { st = null; }
+    try { st = await api('GET', '/api/app'); } catch { st = null; }
     if (st && !appBusy(st)) { S.appFollow = false; appUp(st); return; }
     if (st) appUp(st);
     else if (S.app && (appBusy(S.app) || S.app.pending)) {
@@ -7567,7 +7576,7 @@ function followApp() {
 // stream; when that changed (a Lead's hub_rebuild set, started, failed),
 // the top bar asks /api/app again.
 function appMarked(data) {
-  let m; try { m = JSON.parse(data).app; } catch (e) { return; }
+  let m; try { m = JSON.parse(data).app; } catch { return; }
   if (m === undefined) return;
   const was = S.appMark; S.appMark = m;
   if (was !== undefined && was !== m) loadApp();
@@ -7587,7 +7596,7 @@ function typedSomething() {
     for (const k in drafts) if (drafts[k]) return true;
     for (const k in atts) if (atts[k] && atts[k].length) return true;
   }
-  return Array.prototype.some.call(document.querySelectorAll('textarea'), (t) => t.value.trim() !== '');
+  return [...document.querySelectorAll('textarea')].some((t) => t.value.trim() !== '');
 }
 function stalePage() {
   return h('div', { id: 'stale-page', role: 'status', style: 'flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--you); background: var(--you-tint); color: var(--you); font-size: 13px' },
@@ -7598,9 +7607,9 @@ function stalePage() {
 function rebuildNote(note) {
   if (!note) return;
   let seen = '';
-  try { seen = localStorage.getItem('rigroll.rebuildNote') || ''; } catch (e) { /* no storage */ }
+  try { seen = localStorage.getItem('rigroll.rebuildNote') || ''; } catch { /* no storage */ }
   if (seen === note) return;
-  try { localStorage.setItem('rigroll.rebuildNote', note); } catch (e) { /* no storage */ }
+  try { localStorage.setItem('rigroll.rebuildNote', note); } catch { /* no storage */ }
   toast(note, true);
 }
 async function cancelRebuild() { try { S.app = await api('POST', '/api/app/rebuild/cancel'); render(); } catch (e) { toast(e.message); } }
@@ -7741,7 +7750,7 @@ function setKeys() {
 }
 function testNotification() {
   try { const n = new Notification('rig-roll test notification', { body: 'Notifications work.' }); n.onclick = () => { window.focus(); n.close(); }; }
-  catch (e) { toast('This browser cannot show a notification from this page.'); }
+  catch { toast('This browser cannot show a notification from this page.'); }
 }
 function keyRows() {
   const rows = [
@@ -7891,7 +7900,7 @@ function keepFocus(drawIt) {
   const el = document.getElementById(id);
   if (!el || el === a) return;
   el.focus();
-  if (typeof s === 'number' && el.setSelectionRange) { try { el.setSelectionRange(s, e); } catch (_) { } }
+  if (typeof s === 'number' && el.setSelectionRange) { try { el.setSelectionRange(s, e); } catch { } }
 }
 // behind makes the page under an open dialog inert, so keys and focus
 // cannot reach it.
