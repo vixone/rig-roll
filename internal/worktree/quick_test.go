@@ -30,7 +30,7 @@ func answers(project, dir string, names []string) map[string]string {
 	a["Branches"] = fmt.Sprint(made, err == nil)
 	if len(names) > 0 {
 		look, err := Look(dir, filepath.Join(dir, ".rig-roll"))
-		a["Look"] = fmt.Sprint(look.Branch, " ", look.Head, " ", len(look.Files), err == nil)
+		a["Look"] = fmt.Sprint(look.branch, " ", look.head, " ", len(look.files), err == nil)
 	}
 	for _, n := range names {
 		id, err := Head(dir, n)
