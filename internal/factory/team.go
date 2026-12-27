@@ -36,7 +36,8 @@ type ToolInfo struct {
 	Description string `json:"description"`
 	Parameters  string `json:"parameters,omitempty"`
 	Source      string `json:"source,omitempty"`
-	Active      bool   `json:"active"` // Pi declares it to the model
+	Active      bool   `json:"active"`          // Pi declares it to the model
+	Later       bool   `json:"later,omitempty"` // loaded only when needed (later.go)
 }
 
 func (f *Factory) notesPath(member string) string {

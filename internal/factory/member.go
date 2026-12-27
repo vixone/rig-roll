@@ -197,6 +197,10 @@ func (f *Factory) memberEnv(m *Member) []string {
 		env = append(env, "RIGROLL_LEAD=1")
 		env = append(env, f.goalEnv()...)
 	}
+	if later := f.laterTools(m); len(later) > 0 {
+		// The extension registers these to load when needed (later.go).
+		env = append(env, "RIGROLL_LATER="+strings.Join(later, ","))
+	}
 	if f.rebuilds(m) {
 		// team_new goes with it, but not to an agent alone (aloneDrops).
 		env = append(env, "RIGROLL_CAN_REBUILD=1", "RIGROLL_MAKES_TEAMS=1")
@@ -382,6 +386,9 @@ func (m *Member) startWith(own bool) error {
 					continue // switched off or not installed: no names for tools no one registers
 				}
 				allow = append(allow, t)
+			}
+			if len(f.laterTools(m)) > 0 {
+				allow = append(allow, "tool_search") // Pi has it off until named
 			}
 		}
 		if drops != nil {
