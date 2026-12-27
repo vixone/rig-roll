@@ -210,6 +210,12 @@ func (f *Factory) countMail() {
 	}
 }
 
+// mailWaits says whether a message for the role, or for one of its copies,
+// still waits. Call with f.mu held.
+func (f *Factory) mailWaits(role string) bool {
+	return slices.ContainsFunc(f.box.Mail, func(e *mail) bool { return e.To == role && e.free() })
+}
+
 // sameMember says whether two messages are for one member, so the newer may
 // not pass the older.
 func sameMember(a, b *mail) bool {

@@ -23,7 +23,7 @@ func holdSend(t *testing.T, step, words string) (held chan struct{}, release fun
 	t.Cleanup(func() { toPiStep = old })
 	toPiStep = func(m *Member, at, text string) {
 		old(m, at, text)
-		if m.Name == "builder" && at == step && text == words {
+		if m.Name == "builder" && at == step && strings.HasPrefix(text, words) { // a message ends in its mark
 			once()
 			<-let
 		}

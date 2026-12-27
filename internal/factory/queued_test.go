@@ -22,7 +22,7 @@ func TestAQueuedMessageAtATurnsEndIsTakenOnce(t *testing.T) {
 		if step == "left" {
 			close(settled) // Pi's turn is over; rig-roll waits for the send
 		}
-		if step == "checked" && text == words && !ended {
+		if step == "checked" && strings.HasPrefix(text, words) && !ended {
 			ended = true
 			gate.Open()
 			meetWithin(t, "the turn settled", settled)

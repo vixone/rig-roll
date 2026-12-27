@@ -256,9 +256,12 @@ func TestOnlyAMessageThatWaitsIsListed(t *testing.T) {
 		only(f, func(e *mail) { e.Phase = phase })
 		f.mu.Lock()
 		n := len(f.waitsFor("builder"))
+		f.box.Mail[0].Named = "builder-1" // one for a copy keeps the seat too
+		keeps := f.mailWaits("builder")
+		f.box.Mail[0].Named = ""
 		f.mu.Unlock()
-		if n != listed {
-			t.Errorf("%s: %d listed", phase, n)
+		if n != listed || keeps != (listed == 1) {
+			t.Errorf("%s: %d listed, keeps the seat %v", phase, n, keeps)
 		}
 		if listed == 0 {
 			if err := f.SendNow("W-1", "builder-1"); err == nil || !strings.Contains(err.Error(), "no longer waiting") {
