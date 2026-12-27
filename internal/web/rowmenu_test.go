@@ -124,11 +124,11 @@ for (const at of [175000, 0]) {
 	line := func(under string) string {
 		out := ""
 		for _, view := range []string{"chat", "full", "board"} {
-			copies := " | How many copies [rig-roll decides, 2 to 4]"
+			model, copies := "", " | How many copies [rig-roll decides, 2 to 4]"
 			if view == "board" {
-				copies = ""
+				model, copies = "Change model [claude-opus-5-5] | ", ""
 			}
-			out += view + ": Change model [claude-opus-5-5] | Compact | Fresh start" + under + copies + " | Settings for Builder\n"
+			out += view + ": " + model + "Compact | Fresh start" + under + copies + " | Settings for Builder\n"
 		}
 		return out
 	}

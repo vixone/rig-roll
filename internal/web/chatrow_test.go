@@ -14,7 +14,13 @@ const seat = (n, more) => Object.assign({}, BUILDER, { copies: BUILDER.copies.sl
 const LEAD = { name: 'lead', lead: true, displayName: 'Lead', handoverTokens: 175000, status: 'idle', model: 'anthropic/claude-opus-5-5', running: true, context: { tokens: 12000, window: 1000000 },
   copies: [{ name: 'lead', displayName: 'Lead', task: '', status: 'idle', running: true }] };
 const NONE = seat(0, { status: 'idle', context: {} });
-const draw = (mem) => { S.m = mem.name; S.mode = 'chat'; return chatPane(mem, LK, true); };
+// The header's part and the box's part of a chat are drawn as one row here,
+// above the pane, with the header's menu.
+const draw = (mem) => {
+  S.m = mem.name; S.mode = 'chat';
+  const pane = chatPane(mem, LK, true), menu = S.moreOpen ? menuBox('More', moreEntries(chatMine(mem), true, chatCopy(mem)), '0') : null;
+  return Object.assign({}, pane, { kids: [h('div', { 'data-row': 'who' }, chatWho(mem), chatSet(mem), menu)].concat(pane.kids) });
+};
 const cls = (n, c) => find(n, (x) => (x.props.class || '').split(' ').includes(c));
 const rows = (pane) => { const at = pane.kids.findIndex((k) => k.props.id === 'feed'); return pane.kids.slice(0, at); };
 const menuOf = (pane) => find(pane, (n) => n.props.id === 'more-menu');
@@ -22,9 +28,8 @@ const itemsOf = (pane) => all(menuOf(pane), (n) => n.props.role === 'menuitem');
 `
 }
 
-// One row stands above the messages: the copy and what it does, the model,
-// the context and More (chathead_test.go has the
-// second line, chatbar_test.go the context). Another row shows only for
+// The copy and what it does stand in the header, the model, Auto and the
+// context in the box (chathead_test.go, chatbar_test.go). A row above the messages shows only for
 // another model, a copy that cannot start, or the strip of several copies.
 func TestAMembersChatHasOneCalmRow(t *testing.T) {
 	js := chatRowJS(t) + `
@@ -68,24 +73,24 @@ console.log(ctx(12000) + ', ' + ctx(150000) + ', ' + ctx(175000));
 const q = cls(panelWho(seat(1), NOW), 'panel-quiet');
 console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.props.style.split(';')[0]).join(' | '));
 `
-	const acts = "|12k of 1M · fresh at 175k"
-	const task = "T-5 Make the parser <b>fast</b>· opus-5-5" + acts
-	const all = "All 2 Builders2 at work. Everything they do, in one chat.· opus-5-5 / All|1|2\n"
-	want := "lead: Leadidle· opus-5-5" + acts + "\n" +
-		"lead at work: Leadworking· opus-5-5" + acts + "\n" +
-		"none: BuilderNone runs now. One starts when work comes.· opus-5-5\n" +
-		"off: BuilderOff: fixed at 0 copies by you. No work goes to this seat.· opus-5-5\n" +
+	const acts = "12k of 1M · fresh at 175k"
+	const task = "T-5 Make the parser <b>fast</b>|opus-5-5Auto" + acts
+	const all = "All 2 Builders2 at work. Everything they do, in one chat.|opus-5-5Auto / All|1|2\n"
+	want := "lead: Leadidle|opus-5-5Auto" + acts + "\n" +
+		"lead at work: Leadworking|opus-5-5Auto" + acts + "\n" +
+		"none: BuilderNone runs now. One starts when work comes.|opus-5-5Auto\n" +
+		"off: BuilderOff: fixed at 0 copies by you. No work goes to this seat.|opus-5-5Auto\n" +
 		"one: Builder" + task + "\n" +
-		"one idle: Builderidle· opus-5-5" + acts + "\n" +
-		"one ended: Builderended· opus-5-5" + acts + "\n" +
+		"one idle: Builderidle|opus-5-5Auto" + acts + "\n" +
+		"one ended: Builderended|opus-5-5Auto" + acts + "\n" +
 		"held: Builder" + task + "\n" +
 		"other model: Builder" + task + " / Runs on sonnet until 14:00.\n" +
 		"two: " + all +
-		"two, one chosen: Builder-2T-6 Second· opus-5-5|No context figures yet / All|1|2\n" +
+		"two, one chosen: Builder-2T-6 Second|opus-5-5Auto / All|1|2\n" +
 		"chosen copy gone: " + all +
 		"a,b\n" +
 		"Builder-1 is working, Builder is working, none\n" +
-		"who chat-task=T-5 Make the parser <b>fast</b>,more-btn=More,chat-full=Full screen 0\n" +
+		"who fac-switch=Chat with Builder. Switch member or factory,chat-task=T-5 Make the parser <b>fast</b>,chat-model=opus-5-5,auto-toggle=Auto 0\n" +
 		"Builder-1building · 2 hopus-5-5 · 12k of 1M\n" +
 		"null, color: var(--you), color: var(--bad)\n" +
 		"opus-5-5 ·  [panel-model] flex: 1 1 0 | 12k of 1M [] flex: none"
@@ -101,22 +106,23 @@ func TestTheMoreMenuOfAMembersChat(t *testing.T) {
 	js := chatRowJS(t) + `
 S.drafts.builder = 'half a sentence';
 const say = (mem) => find(chatBox(mem, true), (n) => n.props.id === 'say').props.value;
+const FAC = { id: 'team' };
 const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabled'] ? ' (off)' : '')).join(' | ');
 {
   const busy = seat(1), idle = seat(1, { status: 'idle', copies: [BUILDER.copies[2]] });
   console.log(!!menuOf(draw(busy)));
-  find(draw(busy), (n) => n.props.id === 'more-btn').props.onclick();
-  console.log(S.moreOpen + ' ' + focused + ' ' + menuOf(draw(busy)).props.style.includes('right: 16px;') + ' ' + (menuOf(draw(busy)).props.onkeydown === moreKey));
+  find(teamMore(FAC, busy), (n) => n.props.id === 'team-more').props.onclick();
+  console.log(S.moreOpen + ' ' + focused + ' ' + menuOf(draw(busy)).props.style.includes('right: 0;') + ' ' + (menuOf(draw(busy)).props.onkeydown === moreKey));
   console.log(names(draw(busy)));
-  itemsOf(draw(busy))[1].props.onclick(); S.moreOpen = true; itemsOf(draw(busy))[2].props.onclick();
+  itemsOf(draw(busy))[0].props.onclick(); S.moreOpen = 'team'; itemsOf(draw(busy))[1].props.onclick();
   console.log(actions.join(',') + ' ' + S.moreOpen);
   actions.length = 0; S.moreOpen = true;
   console.log(names(draw(LEAD)));
   const pick = (i) => { S.settings = null; S.revealNext = ''; S.cell = ''; S.moreOpen = true; const b = itemsOf(draw(idle))[i]; b.props.onclick(); return text(b.kids[0]) + ' ' + S.moreOpen + ' ' + [S.settings, S.revealNext, S.cell].filter(Boolean).join(','); };
-  console.log([0, 1, 2, 3, 4].map(pick).join(' | ') + ' ' + actions.join(','));
+  console.log([0, 1, 2, 3].map(pick).join(' | ') + ' ' + actions.join(','));
   // Escape under Settings is not the menu's.
   S.moreOpen = true; console.log(moreEscape());
-  S.settings = null; focused = '';
+  S.settings = null; focused = ''; S.moreOpen = 'team';
   console.log(moreEscape() + ' ' + S.moreOpen + ' ' + focused + ' ' + moreEscape() + ' ' + S.mode);
   S.moreOpen = true; moreOutside({ target: { closest: () => true } }); const inside = S.moreOpen;
   moreOutside({ target: { closest: () => null } });
@@ -126,13 +132,13 @@ const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabl
 }
 `
 	want := "false\n" +
-		"true more-0 true true\n" +
-		"Change modelclaude-opus-5-5 | Compact | Fresh startby itself at 175k | How many copiesrig-roll decides, 2 to 4 | Settings for Builder\n" +
+		"team more-0 true true\n" +
+		"Compact | Fresh startby itself at 175k | How many copiesrig-roll decides, 2 to 4 | Settings for Builder\n" +
 		"compact,fresh false\n" +
-		"Change modelclaude-opus-5-5 | Compact | Fresh startby itself at 175k | Settings for Lead\n" +
-		"Change model false agent,model-q | Compact false  | Fresh start false  | How many copies false members,ms-builder | Settings for Builder false agent compact,fresh\n" +
+		"Compact | Fresh startby itself at 175k | Settings for Lead\n" +
+		"Compact false  | Fresh start false  | How many copies false members,ms-builder | Settings for Builder false agent compact,fresh\n" +
 		"false\n" +
-		"true false more-btn false chat\n" +
+		"true false team-more false chat\n" +
 		"true false\n" +
 		"chat false half a sentence"
 	if got := node(t, js); got != want {
@@ -166,12 +172,12 @@ console.log(act(draw(LEAD)));
 S.mode = 'board'; S.m = 'builder'; S.boardOpen = 'T-6'; S.copySel.builder = 'builder-1';
 console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), NOW)));
 `
-	own := "More for Builder-2: builder-2/compact {}, builder-2/fresh {}\n" +
-		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
-		"More for Builder: nothing\n" +
-		"More for Builder: nothing\n" +
-		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
-		"More for Lead: lead/compact {}, lead/fresh {}\n"
+	own := "More: builder-2/compact {}, builder-2/fresh {}\n" +
+		"More: builder-3/compact {}, builder-3/fresh {}\n" +
+		"More: nothing\n" +
+		"More: nothing\n" +
+		"More: builder-3/compact {}, builder-3/fresh {}\n" +
+		"More: lead/compact {}, lead/fresh {}\n"
 	want := own + "More for Builder-2: builder-2/compact {}, builder-2/fresh {}"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)

@@ -100,6 +100,7 @@ see('member, nothing open', B, { mode: 'tasks' });
 // Stop while its member works.
 func TestTheBarsBoxes(t *testing.T) {
 	want(t, barJS(t, "tellBox", "chatBox", "composer", "attachButton", "theLead")+`
+const autoButton = () => null, chatSet = () => null;
 const lead = () => 'lead', send = (m) => console.log('send ' + m), stopMember = () => console.log('stop'), attRow = () => null;
 const chatCopy = () => null, panelCopy = () => null, addFiles = (f, key) => console.log('add ' + f + ' ' + key);
 const S = { m: 'lead', drafts: { lead: 'typed on the Board' }, atts: {}, sending: false, fac: {} };
@@ -116,7 +117,7 @@ const mem = { name: 'lead', displayName: 'Lead', status: 'idle' };
 const idle = chatBox(mem);
 console.log([area(idle).props.id, area(idle).props.rows, area(idle).props.value, area(idle).props.title, buttons(idle).map(text)].join(' | '));
 const busy = chatBox(Object.assign({}, mem, { status: 'working' }));
-console.log(area(busy).props.placeholder + ' | ' + buttons(busy).map(text).join() + ' | ' + all(busy, (n) => n.props.class === 'cbox busy').length);
+console.log(area(busy).props.placeholder + ' | ' + buttons(busy).map(text).join() + ' | ' + all(busy, (n) => n.props.class === 'cbox busy two').length);
 buttons(busy)[0].props.onclick(); buttons(busy)[1].props.onclick();
 `,
 		"tell | 1 | Tell the Lead what you want | typed on the Board | Send",

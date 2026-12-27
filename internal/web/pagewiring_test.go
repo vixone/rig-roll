@@ -286,9 +286,14 @@ open({ decisions: [{ id: 'd1', action: 'skill.propose', question: 'Add the skill
 say('skill card', !!$('sk-read'));
 
 const app = { state: 'idle', newer: 0 };
+const app_ = () => (app.menu = q('#more-menu').querySelectorAll('[role="menuitem"]')).map((b) => b.textContent);
 show({ view: 'home', app }); say('home', !!$('plan-panel'), !!$('app-button'));
-show({ app }, { heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '', enabled: true } });
-say('team', ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'app-button'].filter((id) => !$(id)).join() || 'all');
+show({ app, mode: 'chat', m: 'lead' }, { heldLine: 'Held', scaling: { state: 'held', text: 'Held back', hint: '', enabled: true } });
+say('team', ['scale-sign', 'held-line', 'auto-toggle', 'spend-open', 'team-more'].filter((id) => !$(id)).join() || 'all', !!$('app-button'));
+show({ app: Object.assign({}, app, { newer: 2 }) }); say('newer', !!$('app-button'));
+show({ app }); click($('team-more')); paint(); say('menu', app_().join(' | '));
+click(app.menu.find((b) => b.textContent === 'Rebuild rig-roll')); paint(); say('rebuild', !!$('app-button'), S.moreOpen);
+show({ app });
 say('spend', $('spend-open').textContent);
 click($('spend-open')); say('opens', S.settings, S.part);
 show({}, { scaling: { state: 'on', text: 'Scaling', hint: '', enabled: true } }); say('no sign', !$('scale-sign'));
@@ -299,7 +304,10 @@ say('sign', !!$('owner-sign'));
 skill true
 skill card true
 home true true
-team all
+team all false
+newer true
+menu Pause all work | Rebuild rig-roll
+rebuild true false
 spend $0.00 today
 opens members part-spend
 no sign true
@@ -421,7 +429,7 @@ seat(); calls.length = 0; click(button('Remove Builder from the team')); await s
 seat({ scaleAsk: { role: 'builder', text: 'Past Highest?' } });
 calls.length = 0; click(button('Yes, fix it past Highest')); say('yes', sent().includes('"anyway":true'));
 seat({ scaleAsk: { role: 'builder', text: 'Past Highest?' } }); click(button('No, keep it as it is')); say('no', S.scaleAsk);
-seat(); S.moreOpen = true; S.settings = null; S.mode = 'chat'; S.m = 'builder'; paint();
+seat(); S.moreOpen = 'team'; S.settings = null; S.mode = 'chat'; S.m = 'builder'; paint();
 say('strip', !!$('copy-all'));
 click(app.querySelectorAll('[role="menuitem"]').find((b) => b.textContent.startsWith('How many copies'))); say('copies', S.settings, S.cell);
 

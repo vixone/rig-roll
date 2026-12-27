@@ -198,19 +198,22 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ring{display:inline-grid;place-items:center;flex:none;box-sizing:border-box;border-radius:50%;border:1px solid currentColor;font-weight:600;line-height:1;letter-spacing:-.02em}
 .fgrid{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head" "body" "foot"}
 .fgrid.withbar{grid-template-columns:minmax(0,1fr) 312px;grid-template-areas:"head bar" "body bar" "foot bar"}
-.hd{grid-area:head;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;box-sizing:border-box;min-height:48px;padding:8px 16px 8px 24px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.hd{grid-area:head;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;box-sizing:border-box;min-height:48px;padding:8px 16px 8px 20px;font-size:13px;color:var(--mute)}
 .hd nav{display:flex;align-items:center;gap:8px;min-width:0}
 .hd nav button{padding:4px 0;border:0;background:transparent;color:var(--mute)}.hd nav button:hover{color:var(--ink)}
-.hd .here{color:var(--ink);font-weight:500}
-/* The team and its folder or server, first in the header. */
+.hd .here{color:var(--ink);font-weight:500}.hd .here:only-child{font-size:15px;font-weight:600}
+/* The header has no line and no frames (T-430's box above the text): its signs
+   are plain, and what is read goes away under it. */
+.hd :is(#jump-open,#jump-reset,#team-more,#chat-full,#bar-toggle){border-color:transparent;padding:0 8px}
+.hd :is(#jump-open,#jump-reset,#team-more,#chat-full,#bar-toggle):hover,#team-more[aria-expanded=true]{background:var(--hover);color:var(--ink)}
 /* The header keeps one row from 800 up, whatever the window: with the right bar open it is narrower at 1181
-   than at 1152, and beside the strip by 48px. So a crumb the thin bar says is left out, and the team's name
-   and the count give way. */
-.hd nav:has(>.here:only-child){display:none}
-.hd-team{flex:99 1 120px;min-width:0;max-width:max-content;display:flex;align-items:center;gap:8px;margin:-2px 0 -2px -8px;padding:2px 8px;border:0;border-radius:8px;background:transparent;text-align:left;line-height:1.3;color:var(--ink)}
-.hd-team:hover{background:var(--hover)}
-.hd-team>svg{flex:none}.hd-team>span{display:flex;flex-direction:column;min-width:0;max-width:220px}.hd-team b{font-weight:600}.hd-team small{font-size:11px;color:var(--mute)}
-.hd-team+nav{padding-left:14px;border-left:1px solid var(--line2)}
+   than at 1152, and beside the strip by 48px. So what a member does and the count give way. */
+.hd-who{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:60px;height:32px;padding:0 8px 0 4px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:14px}.hd-who:hover{background:var(--hover)}
+.hd-who>*{flex:none}.hd-who>b{flex:0 1 auto;min-width:0;font-weight:600}
+.chat-id{flex:99 1 200px;min-width:60px;max-width:max-content;display:flex;align-items:center;gap:6px;margin-left:-4px}
+.chat-does{flex:0 99 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;font-size:13px;color:var(--mute)}
+.chat-says{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chat-team{flex:0 1 auto;min-width:0;margin-left:8px;padding-left:12px;border-left:1px solid var(--line2);color:var(--mute)}
 .hd-count{flex:999 1 100px;min-width:0;max-width:max-content;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hd-find{display:flex;gap:2px}
 /* Jump to a task. */
@@ -322,6 +325,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .fquiet{margin:0;padding:5px 8px;color:var(--mute)}.fquiet b{display:block;font-weight:400;color:var(--soft);overflow-wrap:anywhere}
 .flink{display:flex;align-items:center;gap:6px;margin:0;padding:0 14px 9px;font-size:12px;color:var(--accent)}.flink span{min-width:0;overflow-wrap:anywhere}.flink.warm{color:var(--you)}
 .fstate{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;line-height:20px}
+.noted>.hbtn{border-color:transparent;background:var(--lit)}
 .apppop.note{width:340px;gap:8px;font-size:13px;line-height:1.5}.note b{font-size:14px}.note p{margin:0;overflow-wrap:anywhere}
 .note ul{list-style:none;margin:4px 0 0;padding:0}.note li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.note li>span{flex:1;min-width:0}
 .fact2{margin:5px 8px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -365,33 +369,21 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 :where(.footbar,#board-panel) .cbox{background:var(--raised);border-color:var(--line2);border-radius:14px}
 .cbtn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;cursor:pointer}.cbtn:hover{background:var(--hover);color:var(--ink)}
 .cbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-/* A member's chat row (T-319): two lines beside the ring, then the context
-   and the buttons, which wrap together so Full screen never wraps alone; under
-   them the copies as a strip of numbers. The task's name comes first: the
-   model has no height, so when it does not fit beside the task it wraps out of
-   sight. A row shows what is, its menu what you can do (T-412). */
-.panel-row.own{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-sizing:border-box;min-height:60px;padding:9px 16px;border-bottom:1px solid var(--line);font-size:13px}
-.chat-id{flex:1 1 220px;min-width:0}
-.chat-id .panel-name{font-size:14px;line-height:20px;font-weight:600}
-.chat-does{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:6px;overflow:hidden;font-size:12px;line-height:18px;color:var(--mute)}
-.chat-now{display:flex;align-items:flex-start;gap:6px;min-width:0;max-width:100%}.chat-now>.chat-dot{margin-top:6px}
-.chat-says{min-width:0;overflow-wrap:anywhere}
+/* What a member does, in the header, and what holds for the next message, in
+   the box. A row shows what is, its menu what you can do (T-412). */
+.chat-set{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-right:auto;font-variant-numeric:tabular-nums}.chat-set .cbtn{color:var(--mute)}.chat-set .cbtn:hover{color:var(--ink)}
+.chat-set .ctx-meter{padding:0 9px}.chat-set .ctx-at{display:none}
+.footbar .cbox.two{display:block}.footbar .cbox.two textarea{width:100%;padding-bottom:4px}.footbar .cbox.two .cbox-foot{flex-wrap:wrap}
 .chat-task{min-width:0;padding:0;border:0;background:transparent;color:var(--soft);line-height:18px;text-align:left;cursor:pointer}.chat-task:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.chat-task:focus-visible{outline-offset:-2px}
-.chat-model{height:0;white-space:nowrap}
 .chat-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--thumb)}.chat-dot.on{background:var(--ok)}
-.chat-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-left:auto;font-variant-numeric:tabular-nums}
-.chat-acts{display:flex;align-items:center;gap:2px;margin-left:auto}
 .ctx-asked{font-size:12px;color:var(--mute);white-space:nowrap}
 .panel-quiet .ctx-asked{font-family:Geist,system-ui,sans-serif;font-size:11px}
 @media (max-width: 448px){.panel-quiet .ctx-asked{width:9ch;white-space:normal;text-align:right}}
-.chat-acts .ibtn{border:0}.chat-acts .ibtn:hover,.chat-acts .ibtn[aria-expanded="true"],.chat-acts .ibtn[aria-pressed="true"]{background:var(--hover)}
-.copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:7px 16px;border-bottom:1px solid var(--line)}
+.copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:2px 16px 6px}
 .copies button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;min-width:34px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}.copies button:hover{background:var(--hover);color:var(--ink)}
 .copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
-.seat-hold{padding:8px 16px 8px 58px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
-@media (max-width: 608px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
-/* Narrow: the context's words wrap, so More and Full screen stay beside them; what is asked for takes its own line. */
-@media (max-width: 608px){.chat-end .ctx-meter{flex:1 1 0 !important;min-width:0}.chat-end .bul{flex:none}.chat-end .ctx-asked{order:1;flex-basis:100%}}
+.seat-hold{padding:8px 16px 8px 20px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
+@media (max-width: 608px){.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 /* A field's variants; a later one wins where two set the same thing. */
 .field.auto{width:auto}
@@ -476,14 +468,15 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .withstrip>.rbar.over{grid-column:1 / -1}
 .strip{grid-area:strip;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--side)}
 .strip-in{flex:1;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
-.strip-list{position:relative;align-self:stretch;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 2px;border-top:1px solid var(--line);scrollbar-width:none}
+.strip-list{position:relative;align-self:stretch;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 2px;scrollbar-width:none}
 .strip-seat{position:relative;flex:none;display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;padding:0;border:1px solid transparent;border-radius:10px;background:transparent}
 .strip-seat:hover{background:var(--hover)}.strip-seat[aria-pressed=true]{border-color:var(--accent);background:var(--lit)}
 .strip-seat:focus-visible{outline-offset:-2px}
 .sdot{position:absolute;top:1px;right:1px;box-sizing:border-box;width:10px;height:10px;border:2px solid var(--side);border-radius:50%;background:var(--ok)}.sdot.you{background:var(--you)}
-/* The Lead's ring stands in the header's row, whatever its height, and the list's
-   top line is the header's line gone on. */
+/* The Lead's ring stands in the header's row, whatever its height. */
 @media (min-width: 901px){
+/* What is read fades away under the header, as it does at the box. */
+.fbody :is([id=feed],[id=centre-scroll]){-webkit-mask-image:linear-gradient(transparent,var(--bg) 22px);mask-image:linear-gradient(transparent,var(--bg) 22px)}
 .strip{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
 .strip-in{display:contents}
 .strip-in>.strip-seat{grid-row:1;place-self:center}
@@ -494,7 +487,6 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .withstrip>.hd nav{flex:99 0 176px;min-width:0;max-width:max-content}
 .withstrip>.hd nav>*{flex:none}
 .withstrip>.hd nav>:is(button:not(:first-child),.here:not(.mono)){flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.withstrip>.hd>.hd-team{flex-shrink:.6}
 .withstrip>.hd>.hv{flex:99 1 96px !important;max-width:max-content !important;padding-inline:6px !important}
 }
 /* Three signs or more in a narrow window: a task's path leaves out Board, which
@@ -2750,7 +2742,7 @@ function viewHome() {
   return h('div', { class: 'shell' }, railBar(),
     h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') },
       h('header', { class: 'hd' },
-        h('h1', { class: 'here para' }, 'All factories'),
+        h('h1', { class: 'here para', style: 'font-size: 15px' }, 'All factories'),
         S.hub ? h('span', { class: 'hd-count' }, all.length + (all.length === 1 ? ' team, ' : ' teams, ') + working + ' at work') : null,
         homePaused(all),
         h('div', { style: 'flex: 1' }),
@@ -3870,10 +3862,10 @@ function viewJump() {
 // headBar is the line over every view: where you are, then what needs the
 // owner or costs him: the held signs, Auto, the money and the plan, Rebuild.
 // where is a list of [words, what a click does, whether it is a number].
-function headBar(f, where, extra, end) {
+function headBar(f, where, extra, end, mem) {
+  const chat = S.mode === 'chat' && mem && mem.name;
   return h('header', { class: 'hd' },
-    teamName(f),
-    h('nav', { 'aria-label': 'Where you are' }, where.map(([text, act, mono], i) => [
+    chat ? chatWho(mem) : h('nav', { 'aria-label': 'Where you are' }, where.map(([text, act, mono], i) => [
       i ? h('span', { 'aria-hidden': 'true', style: 'color: var(--dim)' }, '/') : null,
       act ? h('button', { type: 'button', title: text, onclick: act }, text)
         : i < where.length - 1 ? h('span', null, text)
@@ -3887,19 +3879,32 @@ function headBar(f, where, extra, end) {
     // The panel holds a held team's line whole: it has the command to type.
     f.teamHeld ? noteChip('held-line', 'On hold', 'var(--you)', 'The team is on hold', h('p', null, f.heldLine))
       : f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => showItem(f.heldItem) : null, style: SIGN + 'color: var(--you); background: transparent; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
-    findButton(),
+    f.far || !(S.appOpen || appNews()) ? null : appButton(),
     S.mode === 'board' ? h('button', { class: 'hbtn', id: 'new-task', type: 'button', title: 'New task (T on Tasks). Or ask ' + theLead() + ' in Chat', onclick: newConversation }, icon(I.plus, 14, { sw: '2.2' }), 'New task') : null,
-    h('button', { class: 'hbtn', id: 'auto-toggle', type: 'button', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked' + (f.auto ? '. It is on' : '') }, h('span', { class: 'tgl', 'aria-hidden': 'true' }, h('i')), 'Auto'),
-    f.far ? null : appButton(),
+    findButton(),
+    teamMore(f, chat ? mem : null),
+    chatAlone() ? fullButton(true) : null,
     end || null);
 }
-// teamName stands first in the header: the team and, in words, its folder or
-// its server. It opens the switcher.
-function teamName(f) {
-  const where = f.far ? 'on ' + serverName(f.far) : homePath(f.project);
-  return h('button', { class: 'hd-team', id: 'fac-switch', type: 'button', title: (f.far ? 'This factory runs on a remote server' : f.project) + '\nSwitch factory or member (`)', 'aria-label': f.name + ', ' + where + '. Switch factory or member', onclick: () => { S.switcher = true; S.swFid = S.fid; render(); } },
-    h('span', null, h('b', { class: 'ellip' }, f.name), h('small', { class: f.far ? 'ellip' : 'mono ellip' }, where)),
-    icon(I.updown, 14, { stroke: 'var(--mute)' }));
+// appNews says whether Rebuild has something to say; else it waits in the
+// ⋯ menu.
+function appNews() {
+  const a = S.app;
+  return !!a && (a.newer > 0 || a.dirty || a.pending || a.state === 'failed' || a.state === 'waiting' || appBusy(a));
+}
+// teamMore is the header's ⋯ (S.moreOpen is 'team'): what you can do to the
+// member you talk to, then to the team.
+function teamMore(f, mem) {
+  const open = S.moreOpen === 'team', id = 'team-more', a = S.app;
+  const entries = () => (mem ? moreEntries(chatMine(mem), true, chatCopy(mem)).concat('-') : []).concat([
+    f.teamHeld || f.far || f.pause ? null // the chip has Resume
+      : { label: 'Pause all work', title: 'Nothing new starts, and each running turn stops before its next step', act: () => { S.modal = 'pause'; focusAfterDraw('pause-open'); } },
+    f.far || !a || S.appOpen || appNews() ? null : { label: a.container && !a.source ? 'Update in Docker' : a.readyMade && !a.source ? 'How to update rig-roll' : 'Rebuild rig-roll', act: () => { S.appOpen = true; loadApp(); render(); } },
+    S.mode === 'chat' && !chatAlone() ? { label: 'Full screen', small: 'F', act: () => { setAlone(true); render(); } } : null].filter(Boolean));
+  return h('span', { class: 'fmore' },
+    h('button', { class: 'hbtn', id, type: 'button', 'aria-label': 'More', title: 'More', 'aria-haspopup': 'menu', 'aria-expanded': String(open), 'aria-controls': open ? 'more-menu' : null,
+      onclick: () => { S.moreOpen = open ? false : 'team'; if (S.moreOpen) focusAfterDraw('more-0'); else render(); } }, icon(I.dots, 16)),
+    open ? menuBox('More', entries(), '0') : null);
 }
 // findButton opens Jump to a task. While its box holds words, which the Board
 // keeps to and counts, a cross beside it empties it.
@@ -3948,8 +3953,7 @@ function homePaused(all) {
 }
 function pauseSign(f) {
   if (f.pause) return noteChip('pause-line', 'Paused' + pauseUntil(f.pause), '', 'Work is paused', pauseWords(f.pause), h('div', { class: 'foot one' }, resumeButton(f, 'pause-line-resume')));
-  // A held team works nowhere, and a server's team is paused on its server.
-  return f.teamHeld || f.far ? null : h('button', { class: 'hbtn', id: 'pause-btn', type: 'button', title: 'Pause all work: nothing new starts, and each running turn stops before its next step', onclick: () => { S.modal = 'pause'; focusAfterDraw('pause-open'); } }, 'Pause');
+  return null;
 }
 async function setPause(id, what, until) {
   try {
@@ -4194,14 +4198,14 @@ function viewFactory() {
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem), id = curOpenId();
   const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat', alone = chatAlone();
-  const where = chat ? [['Chat'], [mem.displayName]] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
+  const where = chat ? [['Chat']] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
     : [['Board', () => setMode('board')], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
-  const counts = board && S.board ? h('span', { class: 'hd-count', role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f) : null;
+  const counts = board && S.board ? h('span', { class: 'hd-count', role: 'status', style: 'font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f) : null;
   const since = S.since = seeTeam(), wide = barWide(), strip = !board && !figures && !alone && !(wide && barUp());
   return h('div', { class: 'shell' + (alone ? ' alone' : '') },
     railBar(),
     h('div', { class: 'fgrid' + (wide && barUp() ? ' withbar' : '') + (strip ? ' withstrip' : '') },
-      headBar(f, where, counts, barButton()),
+      headBar(f, where, counts, barButton(), mem),
       h('main', { class: 'fbody' },
         h('div', { 'aria-live': 'polite', class: 'sr' }, S.orderNote || ''),
         // In a factory it stays short of the team's own page, and scrolls.
@@ -4571,14 +4575,13 @@ function chatState(mem, cp, now, here) {
 // panel's second row: the ring, the copy on the task (else the seat's only
 // one), its state, the model and the context, More (⋯) and Full screen; in a
 // narrow row the model is cut first, then the name and the state, never the
-// context. With own it stands over a member's own chat (chatHead).
-function panelWho(mem, now, own) {
+// context. A member's own chat has no row: chatWho and chatSet say the same.
+function panelWho(mem, now) {
   // More and Full screen end the row.
   const end = [
     moreButton('More'),
-    fullButton(!!own),
+    fullButton(false),
   ];
-  if (own) return chatHead(mem, own, end);
   const only = (mem.copies || []).length === 1 ? mem.copies[0] : null;
   const cp = panelCopy(mem, S.boardOpen) || only, name = cp ? cp.displayName : mem.displayName;
   const state = chatState(mem, cp, now, S.boardOpen);
@@ -4598,28 +4601,41 @@ function panelWho(mem, now, own) {
       right ? h('span', { style: 'flex: none; display: flex; flex-direction: column; align-items: flex-end' },
         ctx ? h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx) : null, asked) : null),
     end,
-    S.moreOpen ? moreMenu(mem, cp, own) : null);
+    S.moreOpen === true ? moreMenu(mem, cp) : null);
 }
-// chatHead is the row over a member's own chat (T-319): the copy's name, under
-// it what it does, then that copy's context and what is asked for it. With All
-// picked, or none running, there is no copy to show those for.
-function chatHead(mem, own, end) {
-  const cs = mem.copies || [], cp = chatCopy(mem), several = cs.length > 1;
+// chatMine is a member with the context of the copy its chat is about.
+function chatMine(mem) {
+  const cp = chatCopy(mem);
   // A server older than this page sends no context for a copy; an only copy's is the member's.
-  const mine = cp ? Object.assign({}, mem, { context: cp.context || (several ? null : mem.context) }) : mem;
-  const name = !several ? mem.displayName : cp ? cp.displayName : 'All ' + cs.length + ' ' + mem.displayName.replace(/s$/i, '') + 's';
-  const model = panelModel(mem.model) + (mem.thinking && mem.thinking !== 'off' ? ', thinking ' + mem.thinking : '');
-  return h('div', { class: 'panel-row own', 'data-row': 'who' },
-    seatRing(mem, cp ? cp.name : '', 30),
-    h('div', { class: 'chat-id' },
-      h('div', { class: 'panel-name ellip', title: name }, name),
-      h('div', { class: 'chat-does' }, h('span', { class: 'chat-now' }, chatDoes(mem, cp)), h('span', { class: 'chat-model', title: shortModel(mem.model) }, '· ' + model))),
-    h('span', { class: 'chat-end' },
-      cp ? [ctxMeter(mine), ctxAsked(mem, cp)] : null,
-      h('span', { class: 'chat-acts' }, end)),
-    S.moreOpen ? moreMenu(mine, cp, own) : null);
+  return cp ? Object.assign({}, mem, { context: cp.context || ((mem.copies || []).length > 1 ? null : mem.context) }) : mem;
 }
-// chatDoes is the second line of that row: a dot, green at work, then the
+// chatWho begins the header of the Chat view: who you talk to, a button that
+// opens the switcher, then what that copy does. With the chat alone the left
+// bar is away, so the team's name stands there too.
+function chatWho(mem) {
+  const cs = mem.copies || [], cp = chatCopy(mem);
+  const name = cs.length < 2 ? mem.displayName : cp ? cp.displayName : 'All ' + cs.length + ' ' + mem.displayName.replace(/s$/i, '') + 's';
+  return h('div', { class: 'chat-id' },
+    h('button', { class: 'hd-who', id: 'fac-switch', type: 'button', title: 'Chat with ' + name + '\nSwitch member or factory (`)', 'aria-label': 'Chat with ' + name + '. Switch member or factory', onclick: () => { S.switcher = true; S.swFid = S.fid; render(); } },
+      seatRing(mem, cp ? cp.name : '', 24), h('b', { class: 'panel-name ellip' }, name), icon(I.down, 12, { stroke: 'var(--mute)' })),
+    h('div', { class: 'chat-does' }, chatDoes(mem, cp)),
+    chatAlone() && S.fac ? h('span', { class: 'chat-team ellip' }, S.fac.name) : null);
+}
+// chatSet is what holds for the next message, at the left of the box's own
+// row: the model, Auto and that copy's context. With All picked, or none
+// running, there is no copy to show a context for.
+function chatSet(mem) {
+  const cp = chatCopy(mem), mine = chatMine(mem), think = mem.thinking && mem.thinking !== 'off' ? ' ' + mem.thinking : '';
+  return h('div', { class: 'chat-set' },
+    h('button', { class: 'cbtn', id: 'chat-model', type: 'button', title: 'Change the model of ' + mem.displayName + ': ' + shortModel(mem.model) + (think ? ', thinking' + think : ''), onclick: () => { S.revealNext = 'model-q'; openSettings('agent'); } }, panelModel(mem.model) + think),
+    autoButton(),
+    cp && (mine.context || {}).window ? ctxMeter(mine) : null, cp ? ctxAsked(mem, cp) : null);
+}
+function autoButton() {
+  const on = !!(S.fac && S.fac.auto);
+  return h('button', { class: 'cbtn', id: 'auto-toggle', type: 'button', onclick: () => patchConfig({ auto: !on }), 'aria-pressed': String(on), title: 'Auto mode: the team goes on without asking, except when really blocked' + (on ? '. It is on' : '') }, h('span', { class: 'tgl', 'aria-hidden': 'true' }, h('i')), 'Auto');
+}
+// chatDoes is what stands after the name: a dot, green at work, then the
 // copy's task, which opens on a click, or words for where there is none.
 function chatDoes(mem, cp) {
   const cs = mem.copies || [], dot = (on) => h('span', { class: 'chat-dot' + (on ? ' on' : ''), 'aria-hidden': 'true' });
@@ -4670,11 +4686,11 @@ function moreEntries(mem, own, cp) {
   const p = fullPoint(mem, (mem.context || {}).window), byItself = p.at ? 'by itself at ' + tokensText(p.at) : '';
   const [compact, freshStart] = ctxActs(mem, cp);
   return [
-    { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
-    own && !cp ? null : '-',
+    own ? null : { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } }, // the chat's box has it
+    own ? null : '-',
     own && !cp ? null : Object.assign(compact, { small: p.compact ? byItself : '' }),
     own && !cp ? null : Object.assign(freshStart, { small: p.compact ? '' : byItself }),
-    '-',
+    own && !cp ? null : '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
   ].filter(Boolean);
@@ -4701,7 +4717,7 @@ function listKey(ev, box, role, close) {
   items[j].focus();
 }
 function moreKey(ev, box) { listKey(ev, box, 'menuitem', () => { S.moreOpen = false; }); }
-function moreMenu(mem, cp, own) { return menuBox('More for ' + (cp || mem).displayName, moreEntries(mem, own, cp), '16px'); }
+function moreMenu(mem, cp) { return menuBox('More for ' + (cp || mem).displayName, moreEntries(mem, false, cp), '16px'); }
 // moreOutside closes the More menu on a press outside it and its button.
 function moreOutside(ev) {
   if (!S.moreOpen || (ev.target && ev.target.closest && ev.target.closest('#more-menu,#more-btn,.fmore'))) return;
@@ -4713,8 +4729,8 @@ document.addEventListener('pointerdown', moreOutside, true);
 // panel too.
 function moreEscape() {
   const home = S.view === 'home'; // a card's menu: S.mode is the last team's view
-  if (!S.moreOpen || (!home && S.mode === 'board' && !S.boardOpen) || S.settings || S.switcher || S.modal) return false;
-  const back = home ? 'more-card-' + S.moreOpen : 'more-btn';
+  if (!S.moreOpen || (!home && S.moreOpen === true && S.mode === 'board' && !S.boardOpen) || S.settings || S.switcher || S.modal) return false;
+  const back = home ? 'more-card-' + S.moreOpen : S.moreOpen === 'team' ? 'team-more' : 'more-btn';
   S.moreOpen = false; focusAfterDraw(back);
   return true;
 }
@@ -4869,7 +4885,7 @@ function menuBox(label, entries, right) {
 // moreButton opens and closes the menu; its caller draws the menu while it is
 // open.
 function moreButton(label) {
-  const open = !!S.moreOpen;
+  const open = S.moreOpen === true;
   return h('button', { class: 'ibtn', id: 'more-btn', type: 'button', 'aria-label': label, title: label, 'aria-haspopup': 'menu', 'aria-expanded': String(open), 'aria-controls': open ? 'more-menu' : null,
     onclick: () => { S.moreOpen = !open; if (S.moreOpen) focusAfterDraw('more-0'); else render(); } }, icon(I.dots, 16));
 }
@@ -5107,7 +5123,7 @@ function centrePane(mem) {
   const needs = (line && line.needs) || [], held = line && line.held;
   const goal = (line && line.goal) || it.view;
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
-  const acts = taskActs(it), open = !!S.moreOpen && acts.menu.length > 0;
+  const acts = taskActs(it), open = S.moreOpen === true && acts.menu.length > 0;
   const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' && it.ended !== 'listed' && it.ended !== 'not-for-merging' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' && !goal || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
   const seats = Object.keys(r.members || {}).map((role) => seatOf(r.members[role]) || seatOf(role)).filter(Boolean);
   if (!seats.length && !isConv) { const own = seatOf(it.member); if (own) seats.push(own); }
@@ -5222,11 +5238,12 @@ function replyBox() {
 }
 // composer is a message box, of a new task and of the chat: files dropped or
 // pasted on it wait as chips and Enter sends (send's mode). o.key holds its
-// draft and files; foot is what stands after Attach.
+// draft and files; o.left stands before Attach, foot after it. With o.two they
+// have a row of their own under the text.
 function composer(o, ...foot) {
   const key = o.key;
   return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'display: flex; flex-direction: column' + (o.padding ? '; padding: ' + o.padding : '') },
-    h('div', { class: 'cbox' + (o.busy ? ' busy' : '') },
+    h('div', { class: 'cbox' + (o.busy ? ' busy' : '') + (o.two ? ' two' : '') },
       attRow(S.atts[key] || [], (i) => { syncBox(key, S.atts[key][i]); render(); }),
       h('label', { for: o.id, class: 'sr' }, o.label),
       h('textarea', { id: o.id, 'data-key': o.box ? key : null, rows: o.rows, value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
@@ -5234,6 +5251,7 @@ function composer(o, ...foot) {
         onpaste: (ev) => pasteFiles(ev, key),
         placeholder: o.placeholder, title: o.title || null }),
       h('div', { class: 'cbox-foot' },
+        o.left || null,
         attachButton((ev) => { addFiles(ev.target.files, key); ev.target.value = ''; }),
         foot)));
 }
@@ -5653,7 +5671,7 @@ function ctxColor(mem) {
 function ctxMeter(mem) {
   const c = mem.context || {}, p = fullPoint(mem, c.window), at = p.at, k = tokensText;
   const col = c.window ? ctxColor(mem) : 'var(--mute)';
-  const figures = c.window ? k(c.tokens) + ' of ' + k(c.window) + (at ? (p.compact ? ' · compacts at ' : ' · fresh at ') + k(at) : '') : 'No context figures yet';
+  const figures = c.window ? [k(c.tokens) + ' of ' + k(c.window), at ? h('span', { class: 'ctx-at' }, (p.compact ? ' · compacts at ' : ' · fresh at ') + k(at)) : null] : 'No context figures yet';
   const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? (p.compact ? '; compaction at ' : '; fresh start at ') + k(at) : '') : figures;
   return h('span', { class: 'ctx-meter', style: 'display: inline-flex; align-items: center; gap: 8px; flex: none' },
     h('span', { role: 'img', 'aria-label': label, title: label, class: 'bul', style: 'width: 56px; overflow: visible' },
@@ -5681,8 +5699,8 @@ function liveLine(mem, cp, name) {
   return h('span', { class: held ? null : 'live', style: 'font-size: 12px; color: ' + (held ? 'var(--soft)' : 'var(--ok)') },
     name + (!held ? ' is working' : pausedNow() ? ' is paused and goes on at Resume' : ' waits for rig-roll\'s restart and goes on by itself'));
 }
-// chatPane is a member's live chat, under one row that says who it is with
-// (panelWho): full is the Chat view, one centred column; board is the
+// chatPane is a member's live chat; who it is with stands in the header
+// (chatWho): full is the Chat view, one centred column; board is the
 // Board's task panel, whose own two rows stand above it, so no row or strip
 // here, and the feed shows only the copy on the task.
 function chatPane(mem, lk, full) {
@@ -5704,7 +5722,6 @@ function chatPane(mem, lk, full) {
   // In the Chat view the rows' width is measured against the pane, not the
   // feed: a scrollbar then leaves them in line with the box in the bar.
   return h('section', { class: 'pane', 'aria-label': 'Chat with ' + mem.displayName, style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0' + (full ? '; container-type: inline-size' : '') },
-    board ? null : panelWho(mem, Date.now(), true),
     board ? null : alsoLine(mem, pad),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid var(--line); background: var(--you-tint); font-size: 12px; color: var(--you)' }, mem.runsOn) : null,
     board ? null : holdLine(mem),
@@ -5720,7 +5737,7 @@ function chatBox(mem) {
   // While only the second session works, there is no run of the Lead's to steer or stop.
   const working = mem.status === 'working' && !(mem.also && cp && cp.status !== 'working');
   return composer({ key: S.m, id: 'say', rows: '1', label: 'Message', title: 'Enter sends · Shift+Enter for a new line · paste or drop files',
-    placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.', mode: 'chat', busy: working, padding: '' },
+    placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.', mode: 'chat', busy: working, padding: '', two: true, left: chatSet(mem) },
     working ? h('button', { class: 'gbtn bad small', onclick: () => stopMember() }, icon(I.stop, 11), 'Stop') : null,
     h('button', { class: 'gbtn ink small', onclick: () => send('chat'), disabled: S.sending }, working ? 'Steer' : 'Send'));
 }
@@ -5742,7 +5759,7 @@ function footBar(f, mem) {
 // Lead's chat's own, and sending opens that chat (send's 'tell').
 function tellBox() {
   const words = 'Tell ' + theLead() + ' what you want';
-  return composer({ key: lead(), id: 'tell', rows: '1', label: words, placeholder: words, mode: 'tell' },
+  return composer({ key: lead(), id: 'tell', rows: '1', label: words, placeholder: words, mode: 'tell', left: autoButton() },
     h('button', { class: 'gbtn ink small', onclick: () => send('tell'), disabled: S.sending }, 'Send'));
 }
 // underRow counts the tasks under way as the Board has them (a goal whose

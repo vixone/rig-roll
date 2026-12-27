@@ -10,7 +10,7 @@ func panelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := boardJS(t)
-	for _, name := range []string{"chatPane", "chatBox", "composer", "isHeld", "liveLine", "ctxMeter", "fullPoint", "titleCase", "feedRows", "stepsBox", "attachButton", "chatHead", "chatDoes", "copyTask", "copyStrip", "holdLine", "showItem", "scaleChoice", "isOff", "offText", "openSeatCopies", "closeButton", "toEndButton"} {
+	for _, name := range []string{"chatPane", "chatBox", "composer", "isHeld", "liveLine", "ctxMeter", "fullPoint", "titleCase", "feedRows", "stepsBox", "attachButton", "teamMore", "appNews", "chatWho", "chatSet", "chatMine", "autoButton", "chatDoes", "copyTask", "copyStrip", "holdLine", "showItem", "scaleChoice", "isOff", "offText", "openSeatCopies", "closeButton", "toEndButton"} {
 		code += fn(t, src, name)
 	}
 	return code + `

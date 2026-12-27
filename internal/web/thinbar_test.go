@@ -38,7 +38,7 @@ say(squares().map((b) => b.textContent + (b.getAttribute('aria-current') ? '*' :
 for (const b of squares()) say(b.getAttribute('title').split('\n').join(' | '));
 say(squares()[1].getAttribute('aria-label'));
 say(q('.lbar').querySelectorAll('button').map((b) => b.id || b.getAttribute('data-view')).join(' '));
-say(!!$('task-list'), !!q('.sb'), $('fac-switch').textContent);
+say(!!$('task-list'), !!q('.sb'), !!$('fac-switch'));
 click(squares()[0]); say(S.fid);
 click(squares()[1]); say(S.fid, S.view);
 click($('rail-new')); say(S.modal);
@@ -48,7 +48,7 @@ Notes | ~/Notes | 2 cards wait on you
 Road Race | on box | 1 card waits on you
 Notes, ~/Notes, 2 cards wait on you
 rail-team rail-b rail-c rail-new chat board analytics go-home open-settings
-false false Team/p
+false false false
 team
 b factory
 new`)

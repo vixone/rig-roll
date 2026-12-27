@@ -32,7 +32,7 @@ S.mode = 'board'; S.boardOpen = 'T-5';
 console.log(!!bar(panelOf(BUILDER)) + ' ' + text(byData(panelOf(BUILDER), 'row', 'who')));
 `
 	want := "who\n" +
-		"chat-task,more-btn,chat-full\n" +
+		"fac-switch,chat-task,chat-model,auto-toggle\n" +
 		"who,runs-on,copies\n" +
 		"false Builder-1building · 2 hopus-5-5 · 12k of 1M"
 	if got := node(t, js); got != want {
@@ -41,23 +41,23 @@ console.log(!!bar(panelOf(BUILDER)) + ' ' + text(byData(panelOf(BUILDER), 'row',
 }
 
 // The bar and figures are quiet, amber near the fresh start and red past
-// it, with a mark where the fresh start is; with no figures the same row
-// stands, with an empty bar.
+// it, with a mark where the fresh start is; with no figures there is
+// no bar.
 func TestTheContextMetersBarAndNumbers(t *testing.T) {
 	js := chatBarJS(t) + `
 for (const n of [100000, 150000, 180000]) console.log(shown(draw(with_(n))));
-for (const context of [{}, undefined]) console.log(shown(draw(seat(1, { context }))));
+for (const context of [{}, undefined]) console.log(!!bar(draw(seat(1, { context }))));
 console.log(shown(draw(Object.assign(with_(180000), { handoverTokens: 0 }))));
 const label = (mem) => find(bar(draw(mem)), (n) => n.props.role === 'img').props['aria-label'];
-console.log(label(with_(144000)) + ' | ' + label(seat(1, { context: {} })));
+console.log(label(with_(144000)));
 `
 	want := "bar 10% var(--soft), mark 17.5%, 100k of 1M · fresh at 175k var(--mute)\n" +
 		"bar 15% var(--you), mark 17.5%, 150k of 1M · fresh at 175k var(--you)\n" +
 		"bar 18% var(--bad), mark 17.5%, 180k of 1M · fresh at 175k var(--bad)\n" +
-		"bar 0% var(--mute), mark -, No context figures yet var(--mute)\n" +
-		"bar 0% var(--mute), mark -, No context figures yet var(--mute)\n" +
+		"false\n" +
+		"false\n" +
 		"bar 18% var(--soft), mark -, 180k of 1M var(--mute)\n" +
-		"Context 144k of 1M tokens; fresh start at 175k | No context figures yet"
+		"Context 144k of 1M tokens; fresh start at 175k"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

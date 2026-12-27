@@ -296,12 +296,10 @@ async (page, { url, team, long, width, part }) => {
             if (b.height > 64) out.push('the header is ' + Math.round(b.height) + ' px high, more than one row');
             const items = [...hd.children].map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 1);
             const name = (x) => x.e.id || x.e.className || x.e.tagName;
-            const team = hd.querySelector('.hd-team b').getBoundingClientRect().width;
-            if (team < 30) out.push('the team’s name has ' + Math.round(team) + ' px');
             // The member's name stands in the header: whole if short, else cut.
-            const crumb = [...hd.querySelectorAll('nav button, nav .here')].find((c) => c.textContent === who);
+            const crumb = [...hd.querySelectorAll('nav button, nav .here, .hd-who b')].find((c) => c.textContent === who);
             const c = crumb.getBoundingClientRect();
-            if (c.width < 24 || c.right > hd.querySelector('nav').getBoundingClientRect().right + 1) out.push('the member’s name is not in the path');
+            if (c.width < 24 || c.right > hd.querySelector('nav, .hd-who').getBoundingClientRect().right + 1) out.push('the member’s name is not in the header');
             if (who !== data.long && crumb.scrollWidth > crumb.clientWidth + 1) out.push('the short member name is cut');
             for (const [i, x] of items.entries()) {
               if (x.r.right > b.right + 1) out.push(name(x) + ' runs past the header');
