@@ -11,7 +11,7 @@ import (
 // Every colour of the page is one of the tokens at the head of its style
 // (DESIGN.md, Colors). The rest of the style, and the script, name a token.
 // What a colour stands for, not how the page looks, stays with its list in
-// the script: the roles, the links between factories, and the charts.
+// the script: the roles and the charts.
 func TestEveryColourIsAToken(t *testing.T) {
 	raw := regexp.MustCompile(`#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(`)
 	all := string(page)
