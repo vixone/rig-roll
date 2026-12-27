@@ -1,6 +1,9 @@
 package web
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // rowMenuJS is a chat's two rows with the More menu open (T-412): the Chat
 // view's, also in full screen, and the Board's panel.
@@ -132,5 +135,14 @@ for (const at of [175000, 0]) {
 	want := line(" [by itself at 175k]") + line("")
 	if got := node(t, js) + "\n"; got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Beside the Board the note stands under the figures. In their mono font it is
+// wide enough to cut the copy's name and state.
+func TestTheBoardsAskedNoteIsInThePagesFont(t *testing.T) {
+	want := ".panel-quiet .ctx-asked{font-family:Geist,system-ui,sans-serif;font-size:11px}"
+	if !strings.Contains(string(page), want) {
+		t.Fatalf("no %s", want)
 	}
 }
