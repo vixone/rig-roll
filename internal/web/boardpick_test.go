@@ -35,7 +35,7 @@ function openFactory() { throw new Error('another team'); }
 function goHome() {}
 function homeAll() { return [TEAM]; }
 function hubFactory(id) { return id === 'team' ? TEAM : null; }
-function statusOf() { return ['Idle', '#9AA6BA']; }
+function statusOf() { return 'Idle'; }
 function memberLook() { return { color: '#3DD6C3', tint: '#000', list: 'Tasks' }; }
 const location = { pathname: '/f/team', search: '?m=lead&view=board' };
 const history = {

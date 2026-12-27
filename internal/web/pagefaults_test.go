@@ -137,7 +137,7 @@ class El extends Node {
 const textNode = (s) => Object.assign(new Node(), { nodeType: 3, nodeName: '#text', data: s });
 const document = { createElement: (t) => new El(t), createTextNode: textNode };
 const icon = () => null, I = {}, applyValue = () => {};
-` + fn(t, src, "h") + fn(t, src, "add") + fn(t, src, "morph") + fn(t, src, "filesBox") + `
+` + fn(t, src, "h") + fn(t, src, "element") + fn(t, src, "add") + fn(t, src, "morph") + fn(t, src, "filesBox") + `
 const S = { fid: 'a' }, diffLine = (l) => l;
 const api = async () => ({ files: ['a.go', 'b.go'].map((path) => ({ path, patch: 'patch ' + path })) });
 const card = (id) => ({ id, files: [{ path: 'a.go', added: 1, removed: 0 }, { path: 'b.go', added: 1, removed: 0 }] });
