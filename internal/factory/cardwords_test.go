@@ -97,7 +97,8 @@ func everyCard() map[string][]CardWords {
 			partsWords(it, 12)},
 		"link": {
 			LinkWords(long, "T-12345", long, long, "Look at it.", true),
-			HandWords("T-12345", long, long, "Build it."),
+			HandWords("T-12345", long, long, "Build it.", false),
+			HandWords("T-12345", long, long, "Build it.", true),
 		},
 		"approve": {f.approveWords("change the daily limit to 20 USD", "the work needs it", "rig-roll does it now. You can set it back in Settings, Spend.")},
 		"retro": {

@@ -7,9 +7,9 @@ This document is the design of rig-roll, a hub of software factories. It is
 written so a new session can build from it without the task that produced it.
 
 Other designs and notes named here or in code comments (lanes, flow,
-autoscaling, task architecture and so on), and the acceptance notes of those
-builds, are no longer in the tree. They are in git at the tag `v0.1.0`, under
-`docs/superpowers/specs/` and `docs/acceptance/`.
+autoscaling, task architecture and so on) are no longer in the tree. They are
+in git at the tag `v0.1.0`, under `docs/superpowers/specs/`. Acceptance notes
+are not kept in the repository.
 
 ## 1. What is being built
 
@@ -653,7 +653,8 @@ for weeks with nobody told.
 tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
 `team_task`, or the Needs field of the page's Edit form, while it has not
 started. It sits in Blocked until every one of them is merged (without git:
-until its run ended), then rig-roll puts it at the end of the line. An unknown
+until its run ended; a task not for merging, 5.1: until it is done), then
+rig-roll puts it at the end of the line. An unknown
 id or a circle of needs is refused and nothing changes. `task_list` names each
 needed task with the lane it is in now. The page shows one checklist in the
 board card and the task's view (T-198): "Waits for 1 of 2", the open tasks
@@ -662,7 +663,7 @@ one has the warm colour, with what to do. A wait for another task's merge stands
 same list as open, the heading saying why, in place of the card's sentence. A
 card with nothing left to wait for shows no list; the task's view lists every
 need. A click on a number finds that card on the board, or opens that task from
-the view. A needed task that is stopped, closed or ends without a merge leaves this one in
+the view. A needed task that is stopped, closed or ends without a merge (other than as not for merging, 5.1) leaves this one in
 Blocked; the Lead is told once per task and need, at the head of its next turn
 (`State.NotesTold`). A move to Blocked by hand, with one task named, and
 "start anyway" work as before. The rules are in §5 of the lanes spec.
@@ -1246,7 +1247,7 @@ other one stays until you switch back, or comes on the card.
 **The branches card.** Work that was never merged goes only by the owner's
 Yes. 30 days after a task ended (for a branch of no task: after its last
 commit), a sweep raises one card, kind `branches`, that lists every such
-branch with its task, its commits and the last one's day. Yes deletes them
+branch (but none of a task not for merging, which stays, 5.1) with its task, its commits and the last one's day. Yes deletes them
 (`git branch -D`); No keeps them for another 30 days; Other is "keep" and the
 tasks or branches to keep, and any other word is refused, because the rest is
 deleted. A branch that moved, is checked out, or whose task goes on since
@@ -1421,6 +1422,25 @@ about an existing item. The engine then walks the factory's blueprint:
 6. At `end`: the Lead writes a short report for the owner, the merge card of
    4.6 is raised when there is something to merge, and the task is
    done. A research team's task ends in its result file instead (8.2).
+
+**Not for merging (T-385, `internal/factory/nomerge.go`).** A study, an audit
+or a trial is something to read. The Lead marks such a task when he files it,
+hands it to another team or while it is under way (`noMerge` in `task_create`,
+`task_edit` and `team_task`), and the owner with "Not for merging" in the
+task's More menu; "Merge as usual" takes the mark off. Both work until the
+task has ended (a stopped one has not). A marked task runs like any other up
+to its last review. It then has no merge card, rig-roll neither brings its
+branch up to date nor runs its check at the end, and nothing of it goes into
+the project's branch. An open merge card is withdrawn when the mark is set.
+The Lead writes the report, and the task ends as Done (`Item.ended`:
+`not-for-merging`) with a line that names its branch; no link that passes on
+finished work gets it. A task that needs it starts, and its brief names the
+branch and says the files are not in the project's. The tidy-up keeps the
+branch and never asks about it. A goal's mark counts for the whole goal. A
+handed task takes the mark along and goes back as any other; the team that
+handed it holds the mark, also one set or removed meanwhile. A project
+without git has nothing to merge and no mark. A marked task is not split: a
+split not yet filed is dropped when the mark is set, and stays dropped.
 
 Rules:
 
@@ -2244,9 +2264,9 @@ that name is loaded in its place.
   merged. Reopen and a message on a stopped task do the same. On a task that
   a hand or the watchdog moved to the owner, Continue is the Yes of its card.
 - A finished task records how it ended (`Item.ended`: merged,
-  not-merged, nothing-built, listed (8.13), stopped, closed; `refused` only on tasks
-  from before T-130, when a merge git refused ended the task). The page says
-  Merged in grey, and Not merged, Nothing built, Stopped or Closed in the warm
+  not-merged, nothing-built, listed (8.13), not-for-merging (5.1), stopped,
+  closed; `refused` only on tasks from before T-130, when a merge git refused
+  ended the task). The page says Merged and "Done, not merged" in grey, and Not merged, Nothing built, Stopped or Closed in the warm
   colour.
 - Auto mode is `x-rig-roll.auto` in the team's `factory.yaml` (4.3), so an
   exported team keeps it.
@@ -3952,8 +3972,8 @@ team of decisions and findings.
   follows a script (answer, call a tool, stay busy, exit). The command used to
   start Pi comes from the environment variable `RIGROLL_PI`, default `pi`.
 - Each slice also has an acceptance run against real Pi with a cheap model
-  (`anthropic/claude-haiku-4-5`), looked at in a browser, written up in
-  `docs/acceptance/` with what was done and what was seen.
+  (`anthropic/claude-haiku-4-5`), looked at in a browser, written up in the
+  task's hand-over with what was done and what was seen.
 
 ### Acceptance for slice 1
 

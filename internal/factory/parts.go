@@ -103,7 +103,7 @@ func (f *Factory) canSplit(it *Item, s *ofs.Stage) bool {
 	// handed over goes back as one branch.
 	return f.git && f.leadLike() && !f.def.Report && !f.def.Goals && !handedIn(it) &&
 		it.PartOf == "" && it.Goal == nil && it.Split == nil && it.SplitFrom == nil &&
-		it.Run.Conflict == nil && f.planStage(it, s) && f.buildsSideBySide()
+		it.Run.Conflict == nil && !it.NoMerge && f.planStage(it, s) && f.buildsSideBySide()
 }
 
 // partsDue is what the Lead is to be asked about after this stage: the
@@ -390,6 +390,7 @@ func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
 		parts[keep].Task = it.ID
 		it.Split = &Split{Keep: parts[keep].Key, Parts: parts}
 	}
+	f.unsplit(it) // marked while the Lead answered (nomerge.go)
 	f.saveItem(it)
 	return true, nil
 }

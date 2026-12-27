@@ -301,11 +301,7 @@ func capWords(it *Item, spent, was, next float64) CardWords {
 // goalWords asks how a goal's end that did not come clean goes on. why is
 // what is left.
 func (f *Factory) goalWords(it *Item, why string) CardWords {
-	_, yes, _ := f.goalAfter(it)
-	goOn := "Go on to merge it as it is?"
-	if handedIn(it) {
-		goOn, yes = "Hand it back as it is?", "It goes back to "+cardName(it.Origin.FactoryName)+" as it is."
-	}
+	goOn, yes, _ := f.goalAfter(it)
 	w := CardWords{
 		Question: fmt.Sprintf("Goal %s is not all right. %s", called(it), goOn),
 		Why:      why,
@@ -528,13 +524,18 @@ func LinkWords(from, task, title, to, prompt string, web bool) CardWords {
 	return w
 }
 
-// HandWords asks to hand a task over to the team to.
-func HandWords(task, title, to, prompt string) CardWords {
+// HandWords asks to hand a task over to the team to. kept says the task is not
+// for merging.
+func HandWords(task, title, to, prompt string, kept bool) CardWords {
 	to = cardName(to)
+	back := "for review, check and one merge card."
+	if kept {
+		back = "and stays on its branch; nothing is merged."
+	}
 	return CardWords{
 		Question: fmt.Sprintf("Hand %s to %s's Lead?", called(&Item{ID: task, Title: title}), to),
 		Why:      "Your link hands it over. Your instruction: " + prompt,
-		Yes:      to + " builds it; the work comes back here for review, check and one merge card.",
+		Yes:      to + " builds it; the work comes back here " + back,
 		No:       "It stays here.",
 	}
 }

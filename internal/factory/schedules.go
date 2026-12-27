@@ -513,7 +513,7 @@ func (f *Factory) viewSchedule(s *Schedule) ScheduleView {
 		switch {
 		case it.Lane == LaneDone && it.Ended == EndClosed:
 			r.How = "closed"
-		case it.Lane == LaneDone && it.Ended == EndNotMerged:
+		case it.Lane == LaneDone && (it.Ended == EndNotMerged || it.Ended == EndKept):
 			r.How = "done, not merged"
 		case it.Lane == LaneDone:
 			r.How = "done"

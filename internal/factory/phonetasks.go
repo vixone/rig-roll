@@ -189,7 +189,7 @@ func (f *Factory) PhoneNews() []PhoneNews {
 			n.How = "stopped"
 		case it.Ended == EndClosed:
 			n.How = "closed"
-		case it.Ended == EndNotMerged:
+		case it.Ended == EndNotMerged || it.Ended == EndKept:
 			n.How = "done (not merged)"
 		}
 		n.Report = it.Summary

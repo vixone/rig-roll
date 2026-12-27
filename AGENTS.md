@@ -30,6 +30,9 @@ hand-over under "For the decisions log:".
 ## Rules
 
 - Check with `go test ./...` and `go vet ./...`.
+- Trial records, measurements, acceptance notes and anything with the owner's
+  spend go in the task's hand-over or its folder under
+  `.rig-roll/conversations/`, not in the repository.
 - Work on a branch. Do not commit to `main`, merge or push without the
   owner's Yes.
 - Keep the page safe: Host and Origin checks, the strict content policy,

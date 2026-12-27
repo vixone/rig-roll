@@ -1,7 +1,8 @@
 package main
 
 // The money. ledger.json holds every run ever started, so the limit is on the
-// whole trial, over all the times the script runs.
+// whole trial, over all the times the script runs. git does not hold it: a new
+// clone starts with an empty one.
 
 import (
 	"sync"

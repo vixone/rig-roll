@@ -720,7 +720,7 @@ func junkOver(it *Item) bool {
 // junkGaveUp says a fix task ended or stopped with nothing of it merged.
 func (f *Factory) junkGaveUp(id string) bool {
 	it := f.find(id)
-	return junkOver(it) && (it == nil || it.Ended == EndListed || !f.needMet(it))
+	return junkOver(it) && (it == nil || it.Ended == EndListed || it.Ended == EndKept || !f.needMet(it))
 }
 
 // junkDeclined keeps the findings the owner said No to, so that no later run
@@ -922,7 +922,7 @@ func (f *Factory) junkReport(l *junkList) string {
 	var merged []string
 	for _, id := range l.Fixes {
 		it := f.find(id)
-		if it == nil || it.Ended == EndListed || !f.needMet(it) {
+		if it == nil || it.Ended == EndListed || it.Ended == EndKept || !f.needMet(it) {
 			continue // a listed fix merged nothing
 		}
 		merged = append(merged, id)
