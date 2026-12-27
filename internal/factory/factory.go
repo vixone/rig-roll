@@ -256,9 +256,12 @@ type MemberState struct {
 	Thinking string `json:"thinking,omitempty"`
 	// HandoverAt is how many tokens the context of the role's copies may
 	// hold before rig-roll has them write a handover note and start a fresh
-	// session. Nil means the default; 0 turns it off.
-	HandoverAt *int     `json:"handoverTokens,omitempty"`
-	ToolsOff   []string `json:"toolsOff,omitempty"`
+	// session, or their Pi compacts it (WhenFull). Nil means the default; 0
+	// turns it off.
+	HandoverAt *int `json:"handoverTokens,omitempty"`
+	// WhenFull is "compact", or nothing for a fresh start (compactat.go).
+	WhenFull string   `json:"whenFull,omitempty"`
+	ToolsOff []string `json:"toolsOff,omitempty"`
 	// Extensions are the owner's own Pi extensions switched on for the role,
 	// ExtTools the tools each brought at the last start and ExtFault what is
 	// wrong with one, by id (ownext.go).
@@ -363,11 +366,13 @@ func (c Config) spendLimit() float64 {
 // limit as the owner's auto-handover extension.
 const defaultHandoverAt = 175000
 
+// handoverAt is the fresh-start number; 0 for a member that is not started
+// fresh, one that compacts included.
 func (ms *MemberState) handoverAt() int {
-	if ms == nil || ms.HandoverAt == nil {
-		return defaultHandoverAt
+	if ms.whenFull() == whenCompact {
+		return 0
 	}
-	return *ms.HandoverAt
+	return ms.limit()
 }
 
 // spreadHandoverAt gives the team's old number to the members it had.

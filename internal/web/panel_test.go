@@ -10,7 +10,7 @@ func panelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := boardJS(t)
-	for _, name := range []string{"chatPane", "chatBox", "composer", "isHeld", "liveLine", "ctxMeter", "titleCase", "feedRows", "stepsBox", "attachButton", "chatHead", "chatDoes", "copyTask", "copyStrip", "holdLine", "showItem", "scaleChoice", "isOff", "offText", "openSeatCopies", "closeButton"} {
+	for _, name := range []string{"chatPane", "chatBox", "composer", "isHeld", "liveLine", "ctxMeter", "fullPoint", "titleCase", "feedRows", "stepsBox", "attachButton", "chatHead", "chatDoes", "copyTask", "copyStrip", "holdLine", "showItem", "scaleChoice", "isOff", "offText", "openSeatCopies", "closeButton"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -141,7 +141,7 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 // The Lead has no such row and no editor.
 func TestTheScaleControlLivesOnlyInMembers(t *testing.T) {
 	src := pageScript(t)
-	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "memberFresh") + fn(t, src, "memberCopies") + fn(t, src, "freshWords") + fn(t, src, "freshNever") + fn(t, src, "draftChanged") + `
+	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "memberFresh") + fn(t, src, "memberCopies") + fn(t, src, "freshWords") + fn(t, src, "freshNever") + fn(t, src, "fullPoint") + fn(t, src, "draftChanged") + `
 const SET_HELP = '', THINK_ALL = ['low', 'high'];
 function fallbackRows() { return null; } function cfgStep() { return null; } function removeSeat() {} function patchMember() {} function modelPicker() { return h('div', { class: 'model-pick' }); } function pickKey() {}
 S.scale = { roles: [{ name: 'builder', waiting: 2 }], notes: [], tasks: [], holds: [], entries: [] };
