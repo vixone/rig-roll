@@ -1510,7 +1510,7 @@ func TestChatTextLinksItsAddresses(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"typeof p === 'string' ? linkify(p) :",
-		"color: var(--mute)' }, linkify(e.text))",
+		"class: 'said quiet' }, linkify(e.text))",
 		"border-radius: 8px' }, linkify(e.text));",
 		"}, linkify(cardQuestion(dec))",
 		"'overflow-wrap: anywhere' }, linkify(t))",
