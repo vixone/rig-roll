@@ -119,23 +119,11 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
    it stays 640px high, as before. */
 .root{min-height:480px}
 @media (max-width: 900px){.root:not(:has(.notices)){min-height:640px}}
-/* Beside the Board the feed gives way down to nothing, so the box stays in its
-   panel at any height. Where the page flows it keeps its 160px. */
-@media (min-width: 901px){#board-panel [id=feed]{min-height:0 !important}}
 /* A low desktop window (under 640px): the chat's feed gives way, a long draft
-   scrolls in a low box and the Board's panel closes up, so nothing runs under
-   the bottom bar. */
+   scrolls in a low box, so nothing runs under the bottom bar. */
 @media (min-width: 901px) and (max-height: 639px){
 [id=feed]{min-height:0 !important}
 #tell,#say{max-height:max(44px, calc(50vh / var(--scale) - 180px)) !important;overflow-y:auto !important}
-#board-panel .panel-row{padding-block:4px !important}
-#board-panel [data-row=task]>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#board-panel [id=feed]{padding-block:4px !important}
-#board-panel .pane>div:last-child{padding-bottom:8px !important}
-#board-panel #say{padding-block:6px 0}
-#board-panel .story{padding-block:4px}
-#board-panel .panel-row[data-row=who]{min-height:41px}
-#board-panel .cbox-foot{padding-block:2px 6px}
 }
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{appearance:textfield}
@@ -297,7 +285,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wk-bar u{position:absolute;top:0;width:2px;height:100%;background:var(--you)}
 /* The small line (T-430). A narrow one cuts the next task's name, then leaves
    out the day the week starts over; a warning wraps to a line of its own.
-   While its panel of limits is open it is over the Board's side panel. */
+   While its panel of limits is open it is over a task on the Board. */
 .barfacts{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:0 14px;font-size:12px;container-type:inline-size;position:relative}
 .barfacts:has(.planwrap:hover,.planwrap :focus-visible){z-index:var(--z-topbar)}
 .barfacts .under,.barfacts .week{color:var(--mute);font-size:12px}
@@ -355,7 +343,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cbox textarea{display:block;width:100%;box-sizing:border-box;resize:none;border:0 solid transparent;border-top-width:12px;background:transparent;line-height:1.5;padding:0 14px 4px;outline:none} /* the space on top is a border: text that scrolls stops under it */
 .cbox-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px}
 /* The box under a conversation floats (T-430): a raised, rounded surface. */
-:where(.footbar,#board-panel) .cbox{background:var(--raised);border-color:var(--line2);border-radius:14px}
+:where(.footbar) .cbox{background:var(--raised);border-color:var(--line2);border-radius:14px}
 .cbtn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;cursor:pointer}.cbtn:hover{background:var(--hover);color:var(--ink)}
 .cbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 /* What a member does, in the header, and what holds for the next message, in
@@ -366,8 +354,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .chat-task{min-width:0;padding:0;border:0;background:transparent;color:var(--soft);line-height:18px;text-align:left;cursor:pointer}.chat-task:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.chat-task:focus-visible{outline-offset:-2px}
 .chat-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--thumb)}.chat-dot.on{background:var(--ok)}
 .ctx-asked{font-size:12px;color:var(--mute);white-space:nowrap}
-.panel-quiet .ctx-asked{font-family:Geist,system-ui,sans-serif;font-size:11px}
-@media (max-width: 448px){.panel-quiet .ctx-asked{width:9ch;white-space:normal;text-align:right}}
 .copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:2px 16px 6px}
 .copies button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;min-width:34px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}.copies button:hover{background:var(--hover);color:var(--ink)}
 .copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
@@ -393,16 +379,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .para.soft{color:var(--soft)}
 .para.pre{white-space:pre-wrap}
 .quiet{font-size:12px;color:var(--mute)}
-/* The Board's panel (T-414): the row of who has the task is as tall with or
-   without a copy at work, and with none the middle is the task's story. */
-#board-panel [data-row=who]{box-sizing:border-box;min-height:49px}
-.story{flex:1;min-height:160px;overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.5}
-.story>*{flex:none;min-width:0}
-.story>p{margin:0;overflow-wrap:anywhere}
-.story>#away,.story>.goal,.story>.waits{margin-top:0 !important}
-.story .tl{margin:0}
-.story .askcard{padding:12px 14px}
-@media (min-width: 901px){.story{min-height:0}}
+/* A task over the Board: wide enough to read, with the Board dark behind it. */
+.sheet{position:absolute;top:0;right:0;bottom:0;z-index:var(--z-panel);width:min(820px,94%);box-sizing:border-box;display:flex;flex-direction:column;border-left:1px solid var(--edge);background:var(--bg);box-shadow:-12px 0 32px var(--shade)}
+.sheet>header{flex:none;display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.sheet-veil{position:absolute;inset:0;z-index:var(--z-panel);background:var(--veil)}
 .para.wrap,.quiet.wrap{overflow-wrap:anywhere}
 .foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .foot.one{flex-wrap:nowrap}
@@ -512,7 +492,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .goal .bad{color:var(--you)}
 .sb-goal{display:block;font-size:11px;color:var(--mute)}
 .waits{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
-.col>.waits,.story>.waits{margin-top:16px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px}
+.col>.waits{margin-top:16px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px}
 .waits p{margin:0 0 4px}
 .waits ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .waits li{display:flex;align-items:flex-start;gap:7px}
@@ -815,7 +795,7 @@ const I = {
   board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z', bars: 'M5 20V10M12 20V4M19 20v-7',
   again: ['M20 12a8 8 0 1 1-2.4-5.7', 'M20 4v5h-5'], dots: ['dot:5,12,1.7', 'dot:12,12,1.7', 'dot:19,12,1.7'], clock: ['circle:12,12,8', 'M12 7.5V12l3 2'],
   phone: ['rect:7,3,10,18,2', 'M11 18h2'], server: ['rect:4,4,16,7,2', 'rect:4,13,16,7,2', 'M8 7.5h0M8 16.5h0'],
-  right: 'M4 12h15M13 6l6 6-6 6', newest: 'M12 5v14M6 13l6 6 6-6', plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18',
+  right: 'M4 12h15M13 6l6 6-6 6', newest: 'M12 5v14M6 13l6 6 6-6', plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6', x: 'M6 6l12 12M18 6L6 18',
   find: ['circle:11,11,7', 'M20 20l-3.5-3.5'], check: 'M5 12l4 4 10-10', side: ['rect:3,4,18,16,2', 'M9 4v16'], left: 'M20 12H5M11 6l-6 6 6 6', inbox: ['M4 13h4l2 3h4l2-3h4', 'M4 13l3-8h10l3 8v6H4z'],
   full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', unfull: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   sliders: ['M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0', 'circle:15,6,2.5', 'circle:9,12,2.5', 'circle:17,18,2.5'],
@@ -1116,7 +1096,7 @@ const S = {
   schedules: null, sch: null,
   jumpAll: false, jump: '', chatAlone: pref('chatAlone', false), teamItems: {}, note: '', setBack: '',
   barOver: false, you: false, newsOpen: {}, newsAll: false, unfold: {}, moreSub: '', pauseFid: '',
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
   lead: ['Lead', '#B69CFF', 'rgba(182,156,255,.14)', 'Tasks'],
@@ -1637,7 +1617,7 @@ function viewNotices() {
 // sawCard: a card the owner has on screen needs no notice.
 function sawCard() {
   if (S.view !== 'factory' || document.hidden || S.modal || S.settings) return;
-  const el = document.querySelector('[data-decision]'), pane = document.getElementById('centre-scroll') || document.getElementById('panel-story');
+  const el = document.querySelector('[data-decision]'), pane = document.getElementById('centre-scroll');
   if (!el || !pane) return;
   const w = waitingNotices().find((x) => x.factory === S.fid && x.decision === el.getAttribute('data-decision'));
   if (!w) return;
@@ -1707,7 +1687,7 @@ async function loadFactory() {
       const first = firstShown(S.m);
       if (first) S.open[S.m] = first.id;
     }
-    const o = S.open[S.m];
+    const o = curOpenId();
     if (o && !S.items[o]) loadItem(o);
     if (S.settings === 'members') loadScale();
     if (S.settings === 'schedules') loadSchedules();
@@ -1745,7 +1725,7 @@ async function loadPrompt() {
 function rereadList() {
   if (S.view !== 'factory') return;
   // The bar marks the member of each waiting card.
-  const shown = [curOpenId(), S.boardOpen, ...((S.fac && S.fac.waiting) || []).map((w) => w.item)];
+  const shown = [curOpenId(), ...((S.fac && S.fac.waiting) || []).map((w) => w.item)];
   for (const id in S.items) { if (shown.includes(id)) loadItem(id); else delete S.items[id]; } // the rest is read when it is opened
   soon('fac', loadFactory, 250);
 }
@@ -1830,7 +1810,7 @@ function readAddress() {
     const open = q.get('open') || '';
     S.fid = fid; S.m = q.get('m') || S.m;
     if (open) S.open[S.m] = open;
-    S.mode = viewOf(q.get('view')); S.moreOpen = false;
+    S.mode = viewOf(q.get('view')); S.moreOpen = false; S.boardOpen = S.mode === 'board' ? open : '';
     if (S.mode === 'analytics') { const A = an(); A.seat = q.get('seat') || ''; A.conv = (A.seat && q.get('conv')) || ''; A.req = A.conv && Number(q.get('req')) > 0 ? Number(q.get('req')) - 1 : null; }
   } else { S.view = 'home'; }
 }
@@ -1889,7 +1869,8 @@ async function saveOrder(names, moved) {
 }
 function members() { return (S.fac && S.fac.members) || []; }
 function cur() { return members().find((x) => x.name === S.m) || members()[0] || null; }
-function curOpenId() { return S.open[S.m] || ''; }
+// curOpenId is the task on screen: on its page, or over the Board.
+function curOpenId() { return (S.mode === 'board' ? S.boardOpen : S.open[S.m]) || ''; }
 function itemsOf(m) { return ((S.fac && S.fac.items) || []).filter((it) => it.member === m); }
 function nameOf(member) { const x = members().find((y) => y.name === member); return x ? x.displayName : (member === 'you' ? 'You' : member); }
 function shortModel(m) { return (m || 'Pi default').replace(/^[^/]+\//, ''); }
@@ -2012,10 +1993,10 @@ function hubFactory(id) { return ((S.hub && S.hub.factories) || []).find((f) => 
 // task has no box (T-134): the owner talks through the Lead's chat.
 async function send(mode, box) {
   const mem = cur(); if (!mem || S.sending) return;
-  // 'tell': the bar's box to the Lead. 'panel': the Board panel's, which says
-  // itself to whom and about what (panelBox).
-  const reply = mode === 'reply', tell = mode === 'tell', panel = mode === 'panel', to = panel ? box.to : tell ? lead() : S.m;
-  const key = panel ? box.key : reply ? 'c:' + to : to, about = panel ? box.about : '';
+  // 'tell': the bar's box to the Lead; with a task open its box says which
+  // task the words are about (tellBox).
+  const reply = mode === 'reply', tell = mode === 'tell', to = tell ? lead() : S.m;
+  const key = box ? box.key : reply ? 'c:' + to : to, about = box ? box.about : '';
   syncBox(key);
   const text = (S.drafts[key] || '').trim();
   const atts = S.atts[key] || [];
@@ -2029,9 +2010,9 @@ async function send(mode, box) {
     // only: words about a task move it nowhere.
     const r = await api('POST', facPath('/say', fid), Object.assign({ member: to, text, about, new: isNew, later, zone: browserZone(), files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) }, about ? { only: true } : null));
     drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
-    const el = panel ? boxOf(key) : document.getElementById(reply ? 'reply' : tell ? 'tell' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
-    if (about && S.fid === fid) loadItem(about); // the panel shows the words
-    if (tell && S.fid === fid && S.view === 'factory') { pickMember(to); focusAfterDraw('say'); }
+    const el = about ? boxOf(key) : document.getElementById(reply ? 'reply' : tell ? 'tell' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
+    if (about && S.fid === fid) loadItem(about).then(() => { S.toLast = about; render(); }); // the task shows the words
+    if (tell && !about && S.fid === fid && S.view === 'factory') { pickMember(to); focusAfterDraw('say'); }
     if (!reply) S.toEnd = true; // footFollows shows what was just sent
     // A new task opens its page; a folded group of the list stays folded.
     if (r && r.item && S.fid === fid) { S.open[S.m] = r.item; loadItem(r.item); syncAddress(); }
@@ -2226,8 +2207,8 @@ function syncMarks(text, atts, pos, gone) {
 }
 function boxOf(key) {
   if (key.indexOf('c:') === 0) return document.getElementById('reply');
-  // The panel's box, while it is the card's that the draft is of.
-  if (key.indexOf('p:') === 0) { const el = document.getElementById('say'); return el && el.getAttribute('data-key') === key ? el : null; }
+  // The box about a task, while that task is the one open.
+  if (key.indexOf('p:') === 0) { const el = document.getElementById('tell'); return el && el.getAttribute('data-key') === key ? el : null; }
   return key === lead() && document.getElementById('tell') || document.getElementById('say'); // the bar's box to the Lead
 }
 // syncBox brings one message box and its attachments in step (see syncMarks).
@@ -2346,12 +2327,11 @@ function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'
 // typed text stays: it lives in S.drafts, not in the box. A focus still
 // waiting for its box is dropped, so the next key is not typed into it.
 // Tasks is about the Lead's tasks and Chat is the Lead's, so both leave the
-// member looked at before. pickMember opens another's chat; keep is the member
-// whose chat the Board's panel opens full screen.
-function setMode(mode, keep) {
+// member looked at before. pickMember opens another's chat.
+function setMode(mode) {
   const was = S.mode;
-  S.mode = viewOf(mode); S.focusNext = ''; S.moreOpen = false; barsAway();
-  if (S.mode === 'chat' && !keep && lead() && S.m !== lead()) { S.m = lead(); S.boardOpen = ''; S.boardAsk = null; S.otherOpen = false; S.edit = null; S.toBottom = true; }
+  S.mode = viewOf(mode); S.boardOpen = ''; S.focusNext = ''; S.moreOpen = false; barsAway();
+  if (S.mode === 'chat' && lead() && S.m !== lead()) { S.m = lead(); S.boardAsk = null; S.otherOpen = false; S.edit = null; S.toBottom = true; }
   if (S.mode === 'tasks' && was !== 'tasks' && lead()) { S.m = lead(); if (S.open[S.m] === undefined) { const f = firstShown(S.m); if (f) S.open[S.m] = f.id; } const o = S.open[S.m]; if (o && !S.items[o]) loadItem(o); S.toBottom = true; }
   if (S.mode === 'board') loadBoard();
   if (S.mode === 'analytics') anEnter();
@@ -2362,12 +2342,11 @@ function setMode(mode, keep) {
 // for the Chat view and stays over a reload; the other views never change.
 function chatAlone() { return S.mode === 'chat' && !!S.chatAlone; }
 function setAlone(on) { S.chatAlone = on; setPref('chatAlone', on); }
-// fullButton stands at the end of a chat's row. In the Chat view it turns
-// full screen on and off; in the Board's panel it opens that chat so.
-function fullButton(own) {
-  const on = !!own && chatAlone();
-  return h('button', { class: 'ibtn', id: 'chat-full', type: 'button', title: (on ? 'Leave full screen' : 'Full screen') + (own ? ' (F)' : ''), 'aria-label': 'Full screen', 'aria-pressed': own ? String(on) : null, 'aria-keyshortcuts': own ? 'F' : null,
-    onclick: () => { setAlone(!on); if (!own) setMode('chat', S.m); } }, icon(on ? I.unfull : I.full, 14));
+// fullButton stands at the end of the header while the chat stands alone.
+function fullButton() {
+  const on = chatAlone();
+  return h('button', { class: 'ibtn', id: 'chat-full', type: 'button', title: (on ? 'Leave full screen' : 'Full screen') + ' (F)', 'aria-label': 'Full screen', 'aria-pressed': String(on), 'aria-keyshortcuts': 'F',
+    onclick: () => { setAlone(!on); render(); } }, icon(on ? I.unfull : I.full, 14));
 }
 // A sign in the header is one quiet line of words; a long one is cut before
 // the header breaks onto a second line.
@@ -2443,13 +2422,14 @@ document.addEventListener('keydown', (ev) => {
     else if (S.barOver && !barWide() && !S.settings && !S.modal) { ev.preventDefault(); closeBar(); }
     else if (youUp() && !typing && !S.settings && !S.modal) { ev.preventDefault(); closeYou(); }
     else if (S.mode === 'board' && S.boardAsk && !S.settings) { ev.preventDefault(); S.boardAsk = null; render(); }
-    else if (S.mode === 'board' && S.boardOpen && !typing && !S.settings && !S.modal) { ev.preventDefault(); closeBoardChat(); }
+    else if (S.mode === 'board' && S.boardOpen && !S.edit && !typing && !S.settings && !S.modal) { ev.preventDefault(); closeCard(); }
     else if (S.settings && promptKeep()) ev.preventDefault();
     else if (S.modal === 'new' && S.nf.browse) { ev.preventDefault(); closeBrowse(); }
     else if (S.settings || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.modal = null; render(); }
     else if (S.jump && S.mode === 'board' && !typing) { ev.preventDefault(); jumpClear(); render(); }
     else if (typing) ev.target.blur();
     else if (chatAlone()) { ev.preventDefault(); setAlone(false); }
+    else if (S.view === 'factory' && S.mode === 'tasks' && curOpenId() && !S.edit) { ev.preventDefault(); toBoard(); }
     return;
   }
   // Some keyboards type [ and ] with Option (Mac) or AltGr, which Windows sends as Ctrl and Alt.
@@ -2479,6 +2459,7 @@ document.addEventListener('keydown', (ev) => {
   else if (k === 't' && S.mode === 'tasks') newConversation();
   else if (k === 'c' && S.mode === 'chat' && S.m === lead()) focusSay();
   else if (k === 'f' && S.mode === 'chat') setAlone(!S.chatAlone);
+  else if (k === 'f' && S.mode === 'board' && S.boardOpen) cardAsPage();
   else if (view) setMode(view[0]);
   else if (k === ',') openSettings('agent');
   else hit = false;
@@ -3520,7 +3501,7 @@ function headBar(f, where, extra, mem) {
     S.mode === 'board' ? h('button', { class: 'hbtn', id: 'new-task', type: 'button', title: 'New task (T on Tasks). Or ask ' + theLead() + ' in Chat', onclick: newConversation }, icon(I.plus, 14, { sw: '2.2' }), 'New task') : null,
     findButton(),
     chat ? chatMore(mem) : null,
-    chatAlone() ? fullButton(true) : null);
+    chatAlone() ? fullButton() : null);
 }
 // appNews says whether Rebuild has something to say; else it waits under the
 // logo.
@@ -3532,7 +3513,7 @@ function appNews() {
 // the member you talk to. What is done to a team is in the bar, on its line.
 function chatMore(mem) {
   const open = S.moreOpen === 'team', id = 'team-more';
-  const entries = () => moreEntries(chatMine(mem), true, chatCopy(mem)).concat(chatAlone() ? [] : ['-', { label: 'Full screen', end: 'F', act: () => { setAlone(true); render(); } }]);
+  const entries = () => moreEntries(chatMine(mem), chatCopy(mem)).concat(chatAlone() ? [] : ['-', { label: 'Full screen', end: 'F', act: () => { setAlone(true); render(); } }]);
   return h('span', { class: 'fmore' },
     h('button', { class: 'hbtn', id, type: 'button', 'aria-label': 'More', title: 'More', 'aria-haspopup': 'menu', 'aria-expanded': String(open), 'aria-controls': open ? 'more-menu' : null,
       onclick: () => { S.moreOpen = open ? false : 'team'; if (S.moreOpen) focusAfterDraw('more-0'); else render(); } }, icon(I.dots, 16)),
@@ -3760,12 +3741,11 @@ function viewFactory() {
   if (!f) return shell(false, h('div', { class: 'fgrid' }, bareHead(), h('main', { class: 'fbody' }, h('p', { class: 'start quiet' }, 'Loading the team…'))));
   if (f.error) return shell(false, h('div', { class: 'fgrid' }, bareHead(), h('main', { class: 'fbody' }, h('div', { class: 'start' },
     h('h1', null, 'This team cannot be shown'), h('p', { style: 'white-space: pre-wrap' }, f.error)))));
-  if (S.mode === 'board' && S.boardOpen && !S.settings) followPanel();
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem), id = curOpenId();
   const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat', alone = chatAlone();
   const where = chat ? [['Chat']] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
-    : [['Board', () => setMode('board')], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
+    : [['Board', toBoard], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
   const counts = board && S.board ? h('span', { class: 'hd-count', role: 'status', style: 'font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f) : null;
   return shell(alone,
     h('div', { class: 'fgrid' },
@@ -3775,7 +3755,7 @@ function viewFactory() {
         // In a team it stays short of the team's own page, and scrolls.
         f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: calc(34vh / var(--scale)); overflow: auto'),
         h('div', { style: 'flex: 1; min-height: 0; display: flex' },
-          board ? boardView(mem, lk) : figures ? analyticsView() : chat ? chatPane(mem, lk, true) : centrePane(mem))),
+          board ? boardView(mem) : figures ? analyticsView() : chat ? chatPane(mem, lk) : centrePane(mem))),
       footBar(f, mem)));
 }
 // ---------- the board (lanes spec §8, build L5) ----------
@@ -3910,7 +3890,7 @@ function boardJump() {
   const cols = boardHits(boardColumns(S.board)), cards = (l) => [].concat(...l.map((c) => c.cards));
   const all = cards(cols), c = all.find(jumpWhole) || cards(cols.filter((l) => !l.fold || S.boardUnfold[l.id]))[0] || all[0];
   if (!c) return false;
-  S.boardUnfold[c.lane] = true; S.findNext = S.boardSel = c.id; S.boardFound = ''; S.boardPad = c.id !== S.boardOpen; render();
+  S.boardUnfold[c.lane] = true; S.findNext = S.boardSel = c.id; S.boardFound = ''; render();
   return true;
 }
 // findCard marks the card of a task a checklist names and brings it into
@@ -3926,7 +3906,7 @@ function boardCard(c, now, late) {
   const find = (n) => { const t = !n.met && ((S.board && S.board.tasks) || []).find((x) => x.id === n.id); return t ? () => findCard(t) : null; };
   const waits = boardWaits(c), who = seatOf(c.owner) || seatOf(c.ownerRole);
   const amber = pastLate(c.since, now, late);
-  const open = () => openBoardChat(c);
+  const open = () => openCard(c.id);
   const past = amber ? ageSpan(late * 60000) : '';
   const task = ((S.fac && S.fac.items) || []).find((x) => x.id === c.id), stuck = !!task && task.stuck;
   const line = stuck ? 'Stuck' : task && task.queue > 0 ? lineTag(task) : '';
@@ -3949,6 +3929,9 @@ function boardCard(c, now, late) {
     !c.goal && (c.held || needs.some((n) => !n.met)) ? waitList(needs, c.held, find) : null,
     amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + past) : null);
 }
+// boardShown are the cards an open lane draws: of an end lane the newest, and
+// the one looked for or chosen.
+function boardShown(col) { return col.kind === 'end' ? col.cards.filter((c, i) => i < BOARD_SHOWN || c.id === S.boardFound || c.id === S.boardSel) : col.cards; }
 function boardLane(col, now) {
   const rail = col.fold, open = !rail || !!S.boardUnfold[col.id];
   const yellow = col.id === 'owner', mine = yellow ? 0 : col.cards.filter(boardWaits).length;
@@ -3958,13 +3941,12 @@ function boardLane(col, now) {
     // Opened by key (a click with no pointer): one of its cards is chosen.
     if (opened && ev && ev.detail === 0 && col.cards.length) {
       S.findNext = S.boardSel = col.cards.some((c) => c.id === S.boardSel) ? S.boardSel : col.cards[0].id;
-      S.boardPad = S.boardSel !== S.boardOpen;
     }
     render();
   };
   const stop = 'lane:' + col.id;
   if (!open) return h('button', { class: 'bfold' + (boardStop(S.boardSel) === stop ? ' sel' : ''), type: 'button', 'data-lane': col.id, 'data-stop': stop, 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold, onfocusin: () => boardChoose(stop) }, h('span', null, col.name), n);
-  const shown = col.kind === 'end' ? col.cards.filter((c, i) => i < BOARD_SHOWN || c.id === S.boardFound || c.id === S.boardSel) : col.cards;
+  const shown = boardShown(col);
   return h('section', { class: 'blane' + (col.cards.length ? '' : ' none') + (yellow && col.cards.length ? ' you' : ''), 'data-lane': col.id, 'aria-label': col.name },
     h('header', null,
       rail ? h('button', { class: 'bhead', type: 'button', 'aria-expanded': 'true', title: 'Fold ' + col.name, onclick: fold }, h('span', null, col.name), n)
@@ -3975,19 +3957,36 @@ function boardLane(col, now) {
     col.cards.length > shown.length ? h('p', { class: 'bwhy' }, 'and ' + (col.cards.length - shown.length) + ' older ones') : null,
     col.id === 'done' && S.fac && S.fac.older ? h('button', { class: 'gbtn small', id: 'board-older', title: 'Tasks done more than 30 days ago', onclick: showOlder }, 'Show older · ' + S.fac.older) : null);
 }
-// openBoardChat opens a card's chat as a panel on the right, the board
-// behind it: the chat of the copy at work on the task, else the Lead's,
-// with the task open.
-function openBoardChat(c) {
-  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.open[lead()] = c.id; S.toBottom = true; S.moreOpen = false; S.otherOpen = false; S.otherText = '';
-  followPanel();
-  if (!S.items[c.id]) loadItem(c.id);
-  syncAddress(); render();
+// openCard opens a card's task over the Board: the task's page as a sheet at
+// the right, the Board dark behind it. Its place is in the address, so Back
+// closes it.
+function openCard(id) {
+  const first = !S.boardOpen;
+  S.boardOpen = S.boardSel = id; S.boardFound = ''; S.m = lead(); S.open[S.m] = id; S.toBottom = true; S.moreOpen = false; S.otherOpen = false; S.otherText = ''; S.edit = null;
+  if (!S.items[id]) loadItem(id);
+  syncAddress(first); focusAfterDraw('centre-scroll');
 }
-function closeBoardChat() {
-  const id = S.boardOpen; S.boardOpen = ''; S.moreOpen = false; render();
-  const el = id && document.querySelector('[data-card="' + id + '"]'); if (el) el.focus();
+function closeCard() {
+  S.boardOpen = ''; S.moreOpen = false; S.otherOpen = false; S.edit = null;
+  backToCard(); syncAddress(true); render();
 }
+// cardAsPage gives the task over the Board the whole page.
+function cardAsPage() { openItem(lead(), S.boardOpen); focusAfterDraw('centre-scroll'); }
+// toBoard leaves a task's page for the Board, with its card chosen.
+function toBoard() { S.boardSel = curOpenId() || S.boardSel; setMode('board'); backToCard(); }
+// backToCard puts the focus on the chosen card, when it shows.
+function backToCard() { if (S.boardSel && boardStop(S.boardSel) === S.boardSel) S.findNext = S.boardSel; }
+// followTask opens a task that a task names, where that one is open.
+function followTask(id) { if (S.mode === 'board' && S.boardOpen) openCard(id); else openItem(lead(), id); }
+// cardBeside is the task d places on from the open one in the Board's order:
+// down each lane that shows its cards, then the next lane. The open task's own
+// lane counts while folded too.
+function cardBeside(d) {
+  const all = S.board ? boardHits(boardColumns(S.board)).filter((l) => !l.fold || S.boardUnfold[l.id] || l.cards.some((c) => c.id === S.boardOpen)).flatMap(boardShown) : [];
+  const i = all.findIndex((c) => c.id === S.boardOpen);
+  return i < 0 ? null : all[i + d] || null;
+}
+function stepCard(d) { const c = !S.edit && cardBeside(d); if (!c) return; openCard(c.id); backToCard(); }
 // The Board's keys go from stop to stop: a card that shows, or a folded lane.
 // S.boardSel is the chosen one, a card's id or 'lane:<id>'. boardStop is the
 // stop it shows at now: its lane's when that is folded, '' once it is gone.
@@ -4019,11 +4018,12 @@ function boardNext(lanes, at, key) {
   return at;
 }
 // boardKey is the arrows, J and K, which choose a card, and Enter with no
-// button focused, which opens it. None moves or answers one. With a chat open
-// they act only from a card or lane, so a clicked chat keeps its arrows.
+// button focused, which opens it. None moves or answers one. With a task open
+// J and K go to the next one, and the arrows scroll its text.
 function boardKey(ev) {
-  const t = ev.target, on = t.getAttribute && t.getAttribute('data-stop');
-  if (S.boardAsk || S.appOpen || S.linkPop || (S.boardOpen && !on)) return false;
+  const t = ev.target;
+  if (S.boardAsk || S.appOpen || S.linkPop) return false;
+  if (S.boardOpen) { const d = { j: 1, k: -1 }[ev.key.toLowerCase()]; if (d) stepCard(d); return !!d; }
   if (ev.key === 'Enter') {
     const el = t === document.body && boardEl(S.boardSel);
     if (el) el.click();
@@ -4040,9 +4040,7 @@ function boardKey(ev) {
   const at = boardStop(S.boardSel), next = boardNext(lanes, at, key);
   if (!next) return false;
   if (next !== at) S.boardSel = next;
-  // Only a key makes room beside an open chat: focus comes before a click, and
-  // lanes that moved then would take the card from under the pointer.
-  S.findNext = next; S.boardFound = ''; S.boardPad = next !== S.boardOpen; render();
+  S.findNext = next; S.boardFound = ''; render();
   return true;
 }
 // keepChosen runs a draw while a stop has the focus. morph reuses nodes by
@@ -4100,70 +4098,16 @@ function boardLanes(cols, now) {
     .concat([h('p', { id: 'board-empty', role: 'status', style: 'flex: 1 1 auto; margin: auto; padding: 24px; text-align: center; color: var(--mute); line-height: 1.5' }, line)],
       rails.filter((c) => !left(c)).map((c) => column([c])));
 }
-// boardTask is the board's task of this id, panelTask the one whose panel is
-// open; or null.
+// boardTask is the board's task of this id, or null.
 function boardTask(id) { return ((S.board && S.board.tasks) || []).find((t) => t.id === id) || null; }
-function panelTask() { return boardTask(S.boardOpen); }
-// panelCopy is the copy of a member that is on a task, or null.
-function panelCopy(mem, id) { return (mem.copies || []).find((c) => c.task === id) || null; }
-// panelModel is a model's short name for the panel: no provider, no
+// bareModel is a model's short name for the chat's box: no provider, no
 // "claude-" ("opus-5-5").
-function panelModel(m) { return shortModel(m).replace(/^claude-/, ''); }
+function bareModel(m) { return shortModel(m).replace(/^claude-/, ''); }
 // chatCopy is the copy a member's own chat is about: the only one, or the
 // one chosen among several; null when none runs or none is chosen.
 function chatCopy(mem) {
   const cs = mem.copies || [];
   return cs.length === 1 ? cs[0] : cs.find((c) => c.name === S.copySel[mem.name]) || null;
-}
-// taskState is where a task is and for how long: "build · 1 h".
-function taskState(t, now) {
-  const age = ageSpan(now - Date.parse(t.since || '')).replace(/^just now$/, 'now');
-  return laneWord(t.lane).toLowerCase() + (age ? ' · ' + age : '');
-}
-// chatState is what that copy (or the member) does now, for its row: its
-// task's state (the copy's stage while the board lacks the task), else
-// working, idle or ended. The task's id stands in front unless it is here,
-// the one a title row already names.
-function chatState(mem, cp, now, here) {
-  if (cp && cp.task) {
-    const t = boardTask(cp.task), what = t ? taskState(t, now) : cp.stage || '';
-    return cp.task === here ? what : cp.task + (what ? ' ' + what : '');
-  }
-  const st = (cp || mem).status;
-  if (st === 'working') return cp || !mem.working ? 'working' : mem.working + ' working';
-  return st === 'ended' ? 'ended' : 'idle';
-}
-// panelWho is the one row about who a chat is with. On the Board it is the
-// panel's second row: the ring, the copy on the task (else the seat's only
-// one), its state, the model and the context, More (⋯) and Full screen; in a
-// narrow row the model is cut first, then the name and the state, never the
-// context. A member's own chat has no row: chatWho and chatSet say the same.
-function panelWho(mem, now) {
-  // More and Full screen end the row.
-  const end = [
-    moreButton('More'),
-    fullButton(false),
-  ];
-  const only = (mem.copies || []).length === 1 ? mem.copies[0] : null;
-  const cp = panelCopy(mem, S.boardOpen) || only, name = cp ? cp.displayName : mem.displayName;
-  const state = chatState(mem, cp, now, S.boardOpen);
-  const busy = cp ? cp.status === 'working' : mem.status === 'working';
-  const c = mem.context || {}, col = ctxColor(mem);
-  const ctx = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
-  const model = panelModel(mem.model), asked = ctxAsked(mem, cp), right = ctx || asked;
-  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px' },
-    seatRing(mem, cp ? cp.name : '', 20),
-    h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
-    state ? h('span', { class: 'ellip', title: state, style: 'flex: 0 1 auto; min-width: 0; color: ' + (busy ? 'var(--ok)' : 'var(--mute)') }, state) : null,
-    h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: var(--dim)' },
-      // The separator is inside the model's box, so it goes away with the model.
-      h('span', { class: 'panel-model', style: 'flex: 1 1 0; width: 0; min-width: 0; overflow: hidden' },
-        h('span', { class: 'ellip', style: 'display: block; text-align: right' + (right ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
-      // What is asked for stands under the figures: beside them it would cut the name.
-      right ? h('span', { style: 'flex: none; display: flex; flex-direction: column; align-items: flex-end' },
-        ctx ? h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx) : null, asked) : null),
-    end,
-    S.moreOpen === true ? moreMenu(mem, cp) : null);
 }
 // chatMine is a member with the context of the copy its chat is about.
 function chatMine(mem) {
@@ -4188,7 +4132,7 @@ function chatWho(mem) {
 function chatSet(mem) {
   const cp = chatCopy(mem), mine = chatMine(mem), think = mem.thinking && mem.thinking !== 'off' ? ' ' + mem.thinking : '';
   return h('div', { class: 'chat-set' },
-    h('button', { class: 'cbtn', id: 'chat-model', type: 'button', title: 'Change the model of ' + mem.displayName + ': ' + shortModel(mem.model) + (think ? ', thinking' + think : ''), onclick: () => { S.revealNext = 'model-q'; openSettings('agent'); } }, panelModel(mem.model) + think),
+    h('button', { class: 'cbtn', id: 'chat-model', type: 'button', title: 'Change the model of ' + mem.displayName + ': ' + shortModel(mem.model) + (think ? ', thinking' + think : ''), onclick: () => { S.revealNext = 'model-q'; openSettings('agent'); } }, bareModel(mem.model) + think),
     autoButton(),
     cp && (mine.context || {}).window ? ctxMeter(mine) : null, cp ? ctxAsked(mem, cp) : null);
 }
@@ -4239,20 +4183,17 @@ function ctxAsked(mem, cp) {
   return e ? h('span', { class: 'ctx-asked', role: 'status', title: e.title }, e.label) : null;
 }
 // moreEntries are the More menu's entries, in order; '-' is a divider. It
-// holds what you can do and nothing its row shows or has a button for. own is
-// a member's own chat (panelWho): How many copies, which opens the seat's scale
-// control in Settings, Members; with no copy picked there is no Compact or
-// Fresh start.
-function moreEntries(mem, own, cp) {
+// holds what you can do and nothing its row shows or has a button for. How
+// many copies opens the seat's scale control in Settings, Members; with no copy
+// picked there is no Compact or Fresh start.
+function moreEntries(mem, cp) {
   const p = fullPoint(mem, (mem.context || {}).window), byItself = p.at ? 'by itself at ' + tokensText(p.at) : '';
   const [compact, freshStart] = ctxActs(mem, cp);
   return [
-    own ? null : { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } }, // the chat's box has it
-    own ? null : '-',
-    own && !cp ? null : Object.assign(compact, { small: p.compact ? byItself : '' }),
-    own && !cp ? null : Object.assign(freshStart, { small: p.compact ? '' : byItself }),
-    own && !cp ? null : '-',
-    own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
+    !cp ? null : Object.assign(compact, { small: p.compact ? byItself : '' }),
+    !cp ? null : Object.assign(freshStart, { small: p.compact ? '' : byItself }),
+    !cp ? null : '-',
+    !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
   ].filter(Boolean);
 }
@@ -4278,7 +4219,6 @@ function listKey(ev, box, role, close) {
   items[j].focus();
 }
 function moreKey(ev, box) { listKey(ev, box, 'menuitem', () => { S.moreOpen = false; }); }
-function moreMenu(mem, cp) { return menuBox('More for ' + (cp || mem).displayName, moreEntries(mem, false, cp), '16px'); }
 // moreOutside closes the More menu on a press outside it and its button.
 function moreOutside(ev) {
   if (!S.moreOpen || (ev.target && ev.target.closest && ev.target.closest('#more-menu,#more-btn,.fmore'))) return;
@@ -4295,106 +4235,24 @@ function moreEscape() {
   S.moreOpen = false; focusAfterDraw(back);
   return true;
 }
-function boardView(mem, lk) {
-  const now = Date.now();
+function boardView(mem) {
+  const now = Date.now(), id = S.boardOpen;
   const cols = S.board ? boardHits(boardColumns(S.board)) : null;
-  const w = S.boardOpen ? atWork(S.boardOpen) : null;
+  const step = (d, label, key, path) => h('button', { class: 'ibtn', id: d < 0 ? 'card-prev' : 'card-next', type: 'button', 'aria-label': label, title: label + ' (' + key + ')', 'aria-keyshortcuts': key, disabled: !!S.edit || !cardBeside(d), onclick: () => stepCard(d) }, icon(path, 15));
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
-    // An open chat panel lies over the board: a card found or reached by key scrolls clear of it.
-    h('div', { id: 'board', role: 'region', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && (S.boardFound || S.boardPad) ? '; padding-right: 440px; scroll-padding-right: 436px' : '') },
+    // Under an open task the Board takes no keys and no clicks.
+    h('div', { id: 'board', role: 'region', 'aria-label': 'Board', inert: id ? '' : null, style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: var(--mute)' }, 'Loading the board…')),
-    S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 420px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-left: 1px solid var(--edge); background: var(--bg); box-shadow: -12px 0 32px var(--shade)' },
-      // The same four parts on every card (T-414): the task, who has it, the
-      // middle and the box.
-      h('div', { class: 'panel-row', 'data-row': 'task', style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line)' },
-        h('span', { class: 'mono quiet', style: 'flex: 0 0 auto; padding-top: 7px' }, S.boardOpen),
-        h('span', { title: panelTask() ? panelTask().title : '', style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
-        h('button', { class: 'gbtn small', id: 'panel-open', type: 'button', title: 'Open ' + S.boardOpen + ' in Tasks', onclick: () => openItem(lead(), S.boardOpen) }, 'Open'),
-        closeButton(closeBoardChat, { id: 'board-close', 'aria-label': 'Close the chat' })),
-      w ? panelWho(mem, now) : panelNobody(panelTask(), now),
-      h('div', { style: 'flex: 1; min-height: 0; display: flex; flex-direction: column' },
-        w ? chatPane(mem, lk, false) : panelStory(panelTask(), S.items[S.boardOpen]),
-        h('div', { class: 'toend-at' }, toEndButton()),
-        panelBox(mem, w))) : null,
+    id ? h('div', { class: 'sheet-veil', id: 'card-veil', onclick: () => { if (!S.edit) closeCard(); } }) : null,
+    id ? h('section', { class: 'sheet', id: 'card-sheet', role: 'dialog', 'aria-label': 'Task ' + id },
+      h('header', null,
+        step(-1, 'Previous task', 'K', I.up), step(1, 'Next task', 'J', I.down),
+        h('span', { class: 'mono', style: 'flex: 1; min-width: 0; padding-left: 4px; color: var(--soft)' }, id),
+        h('button', { class: 'ibtn', id: 'card-page', type: 'button', 'aria-label': 'Full page', title: 'Full page (F)', 'aria-keyshortcuts': 'F', onclick: cardAsPage }, icon(I.full, 14)),
+        closeButton(closeCard, { id: 'card-close', 'aria-label': 'Close the task' })),
+      centrePane(mem),
+      h('div', { class: 'toend-at' }, toEndButton())) : null,
     S.boardAsk ? boardAskBox() : null);
-}
-// ---------- the Board's panel (T-414) ----------
-// While a copy works on the task the middle is that copy's chat and the box
-// writes to it. With none the middle is the task's own story and the box
-// writes to the Lead about it.
-
-// atWork is the member and copy at work on a task, the one the page shows
-// already first, or null. The Lead counts only when it is the whole team.
-function atWork(id) {
-  const all = [];
-  for (const m of members()) {
-    if (m.lead && members().length > 1) continue;
-    for (const c of m.copies || []) if (c.task === id && c.status === 'working') all.push({ m, c });
-  }
-  return all.find((x) => x.m.name === S.m && (S.copySel[S.m] || x.c.name) === x.c.name) || all[0] || null;
-}
-// followPanel keeps the page's member on whoever works on the open card.
-function followPanel() {
-  const w = atWork(S.boardOpen), who = w ? w.m.name : lead();
-  if (w && w.m.copies.length > 1) S.copySel[who] = w.c.name;
-  if (S.m !== who) { S.m = who; S.moreOpen = false; }
-}
-// panelNobody is the panel's second row when no copy works on the task: who
-// acts next, or what it waits for, and where it is.
-function panelNobody(t, now) {
-  const who = t && (seatOf(t.owner) || seatOf(t.ownerRole)), yours = !!t && t.ownerRole === 'you';
-  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'display: flex; align-items: center; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px' },
-    who ? seatRing(who.mem, who.copy, 20) : h('span', { class: 'chat-dot', 'aria-hidden': 'true', style: yours ? 'background: var(--you)' : null }),
-    t ? h('span', { class: 'panel-name ellip', title: t.owner, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' + (yours ? '; color: var(--you)' : '') }, t.owner) : null,
-    t ? h('span', { class: 'ellip', title: taskState(t, now), style: 'flex: 1 1 0; min-width: 0; color: var(--mute)' }, taskState(t, now)) : null);
-}
-// panelStory is the middle for a task nobody works on, about this task only:
-// why it waits or how it ended, the card that waits, the request, the last
-// hand-over, and what the owner and the Lead said about it. t is the board's
-// task, it the item once it is read.
-function panelStory(t, it) {
-  const id = S.boardOpen, pane = (said, ...kids) => h('div', { id: 'panel-story', class: 'story', role: 'region', 'aria-label': 'About ' + id, tabindex: '0', 'data-key': id, 'data-said': said }, kids);
-  if (!it || !t) return pane(null, h('p', { class: 'quiet' }, 'Loading ' + id + '…'));
-  const blocks = it.blocks || [], r = it.run || {}, dec = (it.decisions || []).find((d) => !d.answer && !d.withdrawn);
-  const talk = blocks.filter((b, i) => i && (b.who === 'you' || b.result || b.who === lead() && b.to === 'you'));
-  const why = it.end ? [it.end.sentence, it.end.need ? 'You need to: ' + it.end.need : ''].filter(Boolean).join(' ') : dec ? '' : cardWhy(t);
-  const needs = t.needs || [], goal = t.goal || it.view;
-  return pane(talk.length,
-    why ? h('p', { style: 'color: var(--soft)' }, linkify(why)) : null,
-    it.away ? awayBox(it) : null,
-    goal ? goalBox(goal, it.summary) : needs.length || t.held ? waitList(needs, t.held, (n) => { const x = !n.met && boardTask(n.id); return x ? () => findCard(x) : null; }) : null,
-    dec ? h('div', null,
-      h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { style: 'color: ' + (dec.to ? 'var(--soft)' : 'var(--you)') }, decHead(dec, true, nameOf))),
-      decisionCard(dec, it, true)) : null,
-    h('ol', { class: 'tl' },
-      blocks.length ? blockEntry(blocks[0]) : null,
-      r.criteria ? h('li', { class: 'ev' }, criteriaBox(it.id, r.criteria, r.step === 'merge' || r.step === 'done')) : null,
-      r.handover && r.from ? blockEntry({ who: r.from, text: r.handover, label: 'last hand-over' }) : null,
-      talk.map(blockEntry)));
-}
-// storyPlace moves the panel's story, which opens at its top, to what is new: a
-// card that opens, else the end when a word is added (the owner's, or the
-// Lead's answer).
-function storyPlace() {
-  const story = document.getElementById('panel-story'), said = story && story.getAttribute('data-said');
-  const before = S.said, card = story && story.querySelector('[data-decision]');
-  S.said = said === null || !story ? null : { id: S.boardOpen, n: +said, card: card ? card.getAttribute('data-decision') : '' };
-  if (!before || !S.said || before.id !== S.said.id) return;
-  if (card && S.said.card !== before.card) story.scrollTop = card.parentNode.offsetTop - story.offsetTop;
-  else if (S.said.n > before.n) story.scrollTop = story.scrollHeight;
-}
-// panelBox is the panel's box. Whom it writes to is set as it is drawn and
-// named on it, so the words never go to anyone else. Its draft is the task's
-// own, and stays when a copy starts or ends its work.
-function panelBox(mem, w) {
-  const id = S.boardOpen;
-  const name = w ? w.m.lead ? w.m.displayName : w.c.displayName : theLead();
-  const box = { key: 'p:' + id, to: w ? w.m.lead ? w.m.name : w.c.name : lead(), about: w ? '' : id };
-  const act = box.key + ' ' + box.to;
-  return composer({ key: box.key, id: 'say', rows: '2', label: 'Message', placeholder: w ? 'Steer ' + name : 'Tell ' + name + ' about ' + id, mode: 'panel', box, busy: !!w, padding: '0 16px 16px' },
-    h('span', { class: 'quiet ellip', id: 'say-to', style: 'flex: 1; min-width: 0' }, 'To ' + name + (w ? '' : ', about ' + id)),
-    w ? h('button', { class: 'gbtn bad small', 'data-key': 'stop ' + act, onclick: () => stopMember(box.to) }, icon(I.stop, 11), 'Stop') : null,
-    h('button', { class: 'gbtn ink small', 'data-key': 'send ' + act, onclick: () => send('panel', box), disabled: S.sending }, w ? 'Steer' : 'Send'));
 }
 // loadOlder reads the archived tasks that hold the words in S.older.q.
 function loadOlder() {
@@ -4485,15 +4343,20 @@ function workBox(it) {
   const rowFor = (name) => { let r = rows.find((x) => x.name === name); if (!r) { r = { name, secs: 0, copies: [], stages: [], part: null }; rows.push(r); } return r; };
   log.forEach((l) => { const r = rowFor(l.member); r.secs += l.seconds || 0; if (l.copy && r.copies.indexOf(l.copy) < 0) r.copies.push(l.copy); if (r.stages.indexOf(l.stage) < 0) r.stages.push(l.stage); });
   parts.forEach((x) => { const r = rowFor(x.member); if (!r.part) r.part = x; });
+  // Whoever holds the task now has a chat to go to.
+  const holder = (m) => m && (m.copies || []).find((c) => c.task === it.id) || null;
+  members().forEach((m) => { if (holder(m) && (!m.lead || members().length === 1)) rowFor(m.name); });
   if (!rows.length) return null;
   const spent = (s) => s < 60 ? (s >= 1 ? Math.round(s) + ' s' : '') : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
   return h('div', { class: 'rc', 'aria-label': 'Who worked on it', role: 'group' }, rows.map((r) => {
-    const m = members().find((x) => x.name === r.name), one = r.copies.length === 1 ? r.copies[0] : '', at = m && one ? (m.copies || []).find((c) => c.name === one) : null, live = r.part && r.part.state !== 'done';
-    return h('div', { class: 'rc-row' }, m ? seatRing(m, one, 20) : null,
-      h('span', { style: 'color: var(--ink); font-weight: 500' }, at ? at.displayName : nameOf(r.name)),
-      h('span', null, r.stages.length ? r.stages.join(', ') : live ? 'at work' : 'done'),
+    const m = members().find((x) => x.name === r.name), one = r.copies.length === 1 ? r.copies[0] : '', at = m && one ? (m.copies || []).find((c) => c.name === one) : null, live = r.part && r.part.state !== 'done', on = holder(m);
+    const who = at || !r.copies.length && on;
+    return h('div', { class: 'rc-row' }, m ? seatRing(m, one || who && who.name, 20) : null,
+      h('span', { style: 'color: var(--ink); font-weight: 500' }, who ? who.displayName : nameOf(r.name)),
+      h('span', null, r.stages.length ? r.stages.join(', ') : live || on ? 'at work' : 'done'),
       r.secs >= 1 ? h('span', { class: 'mono quiet' }, spent(r.secs)) : null,
       h('span', { style: 'flex: 1' }),
+      on ? h('button', { class: 'gbtn tiny', type: 'button', 'data-chat': on.name, title: 'Open the chat with ' + on.displayName, onclick: () => pickMember(m.name, on.name) }, 'Open chat') : null,
       r.part ? h('button', { class: 'lnk', type: 'button', 'data-part': r.part.id, title: r.part.title, onclick: () => openItem(r.part.member, r.part.id) }, 'Open ' + r.part.id) : null);
   }));
 }
@@ -4524,15 +4387,12 @@ function goalBox(g, summary) {
       const facts = [p.worker, (p.needs || []).length ? 'needs ' + p.needs.join(', ') : '', p.id ? money(p.cost) : ''].filter(Boolean);
       const inside = [glyph(mark), h('span', { class: 'mono sb-id' }, p.id || p.key), h('span', { class: 'piece' }, h('span', null, p.title),
         h('span', { class: 'facts' }, h('span', { class: p.state === 'trouble' ? 'bad' : null }, word), facts.map((f) => ' · ' + f)))];
-      return h('li', { 'data-piece': p.id || p.key }, p.id ? h('button', { type: 'button', onclick: () => openItem(lead(), p.id) }, inside) : h('div', null, inside));
+      return h('li', { 'data-piece': p.id || p.key }, p.id ? h('button', { type: 'button', onclick: () => followTask(p.id) }, inside) : h('div', null, inside));
     })));
 }
-// opensAtTop says whether an item opens at its top: a goal with no card to
-// answer does, so that its pieces show.
-function opensAtTop(id) {
-  const it = S.items[id], line = ((S.fac && S.fac.items) || []).find((x) => x.id === id);
-  return !!((line && line.goal) || it.view) && !(it.decisions || []).some((d) => !d.answer && !d.withdrawn);
-}
+// opensAtTop says whether an item opens at its top: every one does but one
+// with a card that waits on the owner, which opens at that card.
+function opensAtTop(id) { return !(S.items[id].decisions || []).some((d) => !d.answer && !d.withdrawn && !(d.to && !d.relayed)); }
 // cardWords are the words of a card's three answers. A merge says what each
 // does: Yes merges, No ends the task and keeps its branch, Other sends the
 // work back with the owner's words.
@@ -4658,9 +4518,9 @@ function blockEntry(b) {
       b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files);
 }
 // centrePane is a task's page: one centred column with its title, a line of
-// facts, and its story from the request to the card that waits. An open
-// task has no box to write in (E-101); with none open, the page is the box
-// that starts one.
+// facts, and its story from the request to the card that waits. The Board
+// shows the same over its cards (boardView). The box under it is the bar's
+// (tellBox); with no task open, the page is the box that starts one.
 function centrePane(mem) {
   const openId = curOpenId();
   const it = openId ? S.items[openId] : null;
@@ -4693,7 +4553,7 @@ function centrePane(mem) {
   const from = it.origin && originText(it.origin).replace(/^From /, '');
   const whyLine = (id, color, text) => h('p', { id, style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: ' + color + '; overflow-wrap: anywhere' }, text);
   // A task of a split plan (parts.go), and which part is meant.
-  const partLink = (id, key, title) => h('span', { style: 'white-space: nowrap' }, h('button', { class: 'lnk mono', type: 'button', title: title || null, style: 'font-size: 12px', onclick: () => openItem(lead(), id) }, id), h('span', { style: 'color: var(--mute)' }, ' part ' + key));
+  const partLink = (id, key, title) => h('span', { style: 'white-space: nowrap' }, h('button', { class: 'lnk mono', type: 'button', title: title || null, style: 'font-size: 12px', onclick: () => followTask(id) }, id), h('span', { style: 'color: var(--mute)' }, ' part ' + key));
   const waited = pendingDec && dec.asked ? ageSpan(Date.now() - Date.parse(dec.asked)) : '';
   const entry = (b, i) => editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule) ? null : blockEntry(b); // the form shows it
   return pane(h('div', { id: 'centre-scroll', tabindex: '0', style: 'flex: 1; min-height: 0; overflow: auto' },
@@ -4703,7 +4563,7 @@ function centrePane(mem) {
         h('div', { style: 'flex: ' + (goal ? '1 1 200px' : '1') + '; min-width: 0' }, editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.28; overflow-wrap: anywhere; text-wrap: pretty' }, it.title)),
         editing ? null : h('div', { style: 'position: relative; flex: none; display: flex; gap: 6px' },
           acts.now.map((a) => h('button', { class: 'gbtn small', id: a.id || null, type: 'button', title: a.title, onclick: a.act }, a.label)),
-          isConv ? h('button', { class: 'ibtn', id: 'on-board', type: 'button', 'aria-label': 'Show ' + it.id + ' on the Board', title: 'Show on the Board', onclick: () => { const g = items.find((x) => x.id === it.partOf); showOnBoard(g ? { id: g.id, title: g.title, lane: g.goal && g.goal.lane } : it); } }, icon(I.board, 15, { sw: '1.8' })) : null,
+          isConv && S.mode !== 'board' ? h('button', { class: 'ibtn', id: 'on-board', type: 'button', 'aria-label': 'Show ' + it.id + ' on the Board', title: 'Show on the Board', onclick: () => { const g = items.find((x) => x.id === it.partOf); showOnBoard(g ? { id: g.id, title: g.title, lane: g.goal && g.goal.lane } : it); } }, icon(I.board, 15, { sw: '1.8' })) : null,
           acts.menu.length ? moreButton('More for ' + it.id) : null,
           open ? menuBox('More for ' + it.id, acts.menu, '0') : null)),
       h('dl', { class: 'props' },
@@ -4712,14 +4572,14 @@ function centrePane(mem) {
         seats.length ? fact(it.state === 'done' ? 'Built by' : 'With', seats.map((s) => h('span', { style: 'display: inline-flex; align-items: center; gap: 6px' }, seatRing(s.mem, s.copy, 18), s.copy ? ((s.mem.copies || []).find((c) => c.name === s.copy) || s.mem).displayName : s.mem.displayName))) : null,
         it.branch ? fact(it.ended === 'merged' ? 'Merged from' : 'Branch', h('span', { class: 'mono', style: 'font-size: 12px' }, it.branch)) : null,
         it.noMerge ? fact('Merge', h('span', null, 'Not for merging')) : null,
-        it.parent || it.partOf ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => openItem(lead(), it.parent || it.partOf) }, it.parent || it.partOf)) : null,
+        it.parent || it.partOf ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => followTask(it.parent || it.partOf) }, it.parent || it.partOf)) : null,
         it.split && it.split.filed ? fact('Split into', h('span', null, it.split.parts.filter((p) => p.task !== it.id).map((p, i) => [i ? ', ' : null, partLink(p.task, p.key, p.title)]))) : null,
         it.splitFrom ? fact('Split from', partLink(it.splitFrom.task, it.splitFrom.key)) : null,
         // A team of another computer's hub, seen from there: it cannot be opened.
         it.origin ? fact('From', it.origin.factory.indexOf(':') >= 0 ? h('span', null, from) : h('button', { class: 'lnk', type: 'button', title: 'Open the task this came from', onclick: () => openFactory(teamID(serverOf(S.fid), it.origin.factory), '', it.origin.task) }, from)) : null,
         it.schedule ? fact('From schedule', h('button', { class: 'lnk', type: 'button', title: 'Open the schedules', onclick: () => openSettings('schedules') }, it.schedule)) : null),
       it.away ? awayBox(it) : null,
-      goal ? goalBox(goal, (line || it).summary) : (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
+      goal ? goalBox(goal, (line || it).summary) : (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => followTask(n.id)) : null,
       !goal && line && line.limit ? whyLine('limit-why', 'var(--you)', line.limit) : null,
       it.kept && it.lane === 'backlog' && !editing ? whyLine('kept-why', 'var(--soft)', 'Kept in the Backlog: ' + it.kept.why) : null,
       h('ol', { class: 'tl' },
@@ -4727,8 +4587,7 @@ function centrePane(mem) {
         isConv ? ((box) => box ? h('li', { class: 'ev' }, box) : null)(workBox(it)) : null,
         dec ? h('li', { class: pendingDec && !dec.to ? 'now' : '' },
           h('div', { class: 'by', style: 'margin-bottom: 8px' }, h('b', { style: 'color: ' + (pendingDec && !dec.to ? 'var(--you)' : 'var(--soft)') }, decHead(dec, pendingDec, nameOf)), waited ? h('span', null, '· waiting ' + (waited === 'just now' ? 'since now' : waited)) : null),
-          decisionCard(dec, it, pendingDec)) : null),
-      isConv && !it.archived ? h('p', { style: 'margin: 28px 0 0 30px; font-size: 13px; color: var(--mute)' }, 'Anything else about ' + it.id + '? Tell ' + nameOf(lead()) + ' in the box below, or in ', h('button', { class: 'lnk', type: 'button', id: 'to-chat', onclick: () => pickMember(lead()) }, 'Chat'), ' ', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'C')) : null)));
+          decisionCard(dec, it, pendingDec)) : null))));
 }
 // The marks of a criterion: the glyph, its words for a screen reader and its
 // colour.
@@ -5265,16 +5124,12 @@ function liveLine(mem, cp, name) {
     name + (!held ? ' is working' : pausedNow() ? ' is paused and goes on at Resume' : ' waits for rig-roll\'s restart and goes on by itself'));
 }
 // chatPane is a member's live chat; who it is with stands in the header
-// (chatWho): full is the Chat view, one centred column; board is the
-// Board's task panel, whose own two rows stand above it, so no row or strip
-// here, and the feed shows only the copy on the task.
-function chatPane(mem, lk, full) {
-  const board = !full;
-  const pad = full ? 'var(--column-pad)' : '16px';
-  const cp = board ? panelCopy(mem, S.boardOpen) : chatCopy(mem);
+// (chatWho). It is one centred column.
+function chatPane(mem, lk) {
+  const pad = 'var(--column-pad)', cp = chatCopy(mem);
   const liveName = cp ? cp.displayName : mem.displayName, live = cp ? cp.status === 'working' : mem.status === 'working';
   // A seat's only copy shows the whole feed, what earlier copies did too.
-  const sel = cp && (board || mem.copies.length > 1) ? cp.name : '';
+  const sel = cp && mem.copies.length > 1 ? cp.name : '';
   const f = (S.feeds[S.m] || []).filter((e) => !sel || !e.copy || e.copy === sel);
   const partial = Object.keys(S.partial).filter((k) => k.startsWith(S.m + '\u0000') && (!sel || k === S.m + '\u0000' + sel)).map((k) => S.partial[k]).join('\n\n');
   const tail = f.length > 400 ? f.slice(-400) : f;
@@ -5286,15 +5141,14 @@ function chatPane(mem, lk, full) {
     live ? liveLine(mem, cp, liveName) : null];
   // In the Chat view the rows' width is measured against the pane, not the
   // feed: a scrollbar then leaves them in line with the box in the bar.
-  return h('section', { class: 'pane', 'aria-label': 'Chat with ' + mem.displayName, style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0' + (full ? '; container-type: inline-size' : '') },
-    board ? null : alsoLine(mem, pad),
+  return h('section', { class: 'pane', 'aria-label': 'Chat with ' + mem.displayName, style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; container-type: inline-size' },
+    alsoLine(mem, pad),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid var(--line); background: var(--you-tint); font-size: 12px; color: var(--you)' }, mem.runsOn) : null,
-    board ? null : holdLine(mem),
-    board ? null : copyStrip(mem),
-    h('div', { id: 'feed', tabindex: '0', style: 'flex: 1; overflow: auto; padding: 22px ' + (full ? '0 22px ' : '') + pad + '; display: flex; flex-direction: column; gap: 14px; min-height: 160px' },
-      full ? h('div', { style: 'flex: none; width: min(var(--column), calc(100cqw - 32px)); display: flex; flex-direction: column; gap: 18px' }, rows) : rows));
-  // The box is under it: the Board's panel draws its own (panelBox), and the
-  // Chat view's stands in the bar below (footBar).
+    holdLine(mem),
+    copyStrip(mem),
+    h('div', { id: 'feed', tabindex: '0', style: 'flex: 1; overflow: auto; padding: 22px 0 22px ' + pad + '; display: flex; flex-direction: column; gap: 14px; min-height: 160px' },
+      h('div', { style: 'flex: none; width: min(var(--column), calc(100cqw - 32px)); display: flex; flex-direction: column; gap: 18px' }, rows)));
+  // The box stands in the bar below (footBar).
 }
 // chatBox is the Chat view's box, one line high.
 function chatBox(mem) {
@@ -5321,11 +5175,14 @@ function footBar(f, mem) {
     box, alone ? null : h('div', { class: 'barfacts', id: 'barfacts' }, underRow(f), weekRow(f)));
 }
 // tellBox writes to the Lead from a view that is not a chat. Its draft is the
-// Lead's chat's own, and sending opens that chat (send's 'tell').
+// Lead's chat's own, and sending opens that chat (send's 'tell'). While a task
+// is open it writes about that task: the draft is the task's, the words move
+// it nowhere, and it stays open and shows them and the answer.
 function tellBox() {
-  const words = 'Tell ' + theLead() + ' what you want';
-  return composer({ key: lead(), id: 'tell', rows: '1', label: words, placeholder: words, mode: 'tell', left: autoButton() },
-    h('button', { class: 'gbtn ink small', onclick: () => send('tell'), disabled: S.sending }, 'Send'));
+  const it = S.mode === 'tasks' || S.mode === 'board' ? S.items[curOpenId()] : null, about = it && it.kind === 'conversation' && !it.archived ? it.id : '';
+  const words = 'Tell ' + theLead() + (about ? ' about ' + about : ' what you want'), box = about ? { key: 'p:' + about, about } : null;
+  return composer({ key: box ? box.key : lead(), id: 'tell', rows: '1', label: words, placeholder: words, mode: 'tell', box, left: autoButton() },
+    h('button', { class: 'gbtn ink small', 'data-key': box ? 'send ' + box.key : null, onclick: () => send('tell', box), disabled: S.sending }, 'Send'));
 }
 // underRow counts the tasks under way as the Board has them (a goal whose
 // pieces are tasks is, though it stands in Blocked) and names the first in
@@ -5413,7 +5270,7 @@ function toEndButton() {
 }
 // chatText is the conversation on screen; chatScroll is what scrolls it, the
 // page itself where the page flows, but not beside the Board.
-function chatText() { return document.getElementById('feed') || document.getElementById('centre-scroll') || document.getElementById('panel-story'); }
+function chatText() { return document.getElementById('feed') || document.getElementById('centre-scroll'); }
 function chatScroll(text) { return text && (pageFlows() && S.mode !== 'board' ? document.scrollingElement : text); }
 // toEndSync shows the arrow while the reader is away from the end.
 function toEndSync() {
@@ -8241,10 +8098,10 @@ function keyRows() {
     ['↑ ↓ ← →', 'On the Board: choose a card; Enter opens it, or a folded lane'],
     ['[ / ]', 'Go to the team above or below, in the same view'],
     ['W', 'Open what waits on you; again for the next one'],
-    ['J / K', 'Open the next or previous task: waiting on you, in progress, up next, then stopped (on the Board: the card below or above)'],
+    ['J / K', 'Open the next or previous task: waiting on you, in progress, up next, then stopped (on the Board: the card below or above, or the next task while one is open)'],
     ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'],
     ['C', 'Go to the Lead\'s chat; there, write a message. Other members: the keys 1 to 9, or their lines in the bar'],
-    ['F', 'On Chat, full screen: only the chat, without the bar; again to bring it back'],
+    ['F', 'On Chat, full screen: only the chat, without the bar; again to bring it back. On the Board, the open task as a page'],
     ['B', 'Go to Board'],
     ['A', 'Go to Analytics'],
     ['← →', 'In a member\'s Analytics: the request before or after, with Shift the turn'],
@@ -8372,15 +8229,14 @@ function draw() {
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
   if (follow) document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight;
   else if (readAt !== null && chatText() === text) reader.scrollTop = readAt;
-  // An item opens at its latest point (its decision card, when it has one)
-  // and stays there as blocks arrive, unless the owner has scrolled up.
+  // An item opens at its top, or at the card that waits on the owner. One read
+  // at its end stays there as blocks arrive, and what was just said in it shows.
   const ce = document.getElementById('centre-scroll');
   const shownId = curOpenId();
-  if (ce && shownId && S.items[shownId] && (S.toBottom || centreStick || S.centreShown !== shownId)) {
-    ce.scrollTop = (S.toBottom || S.centreShown !== shownId) && opensAtTop(shownId) ? 0 : ce.scrollHeight;
-    S.toBottom = false;
+  if (ce && shownId && S.items[shownId] && (S.toBottom || centreStick || S.toLast === shownId || S.centreShown !== shownId)) {
+    ce.scrollTop = S.toLast !== shownId && (S.toBottom || S.centreShown !== shownId) && opensAtTop(shownId) ? 0 : ce.scrollHeight;
+    S.toBottom = false; S.toLast = '';
   }
-  storyPlace();
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // The card a checklist's number asked for, or the stop an arrow reached.

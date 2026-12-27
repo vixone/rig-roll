@@ -16,12 +16,12 @@ const ways = {
 	home: (id) => openFactory('a', 'lead', id),
 	address: (id) => { location.pathname = '/f/a'; location.search = '?m=lead&open=' + id; readAddress(); },
 	part: (id) => part(id),
-	card: (id) => { S.mode = 'board'; openBoardChat({ id }); closeBoardChat(); S.mode = 'tasks'; },
+	card: (id) => { S.mode = 'board'; openCard(id); closeCard(); S.mode = 'tasks'; },
 	board: (id) => { S.mode = 'board'; openItem(lead(), id); },
 };
 const bad = [];
 for (const [name, open] of Object.entries(ways)) for (const id of ['T-4', 'T-1', 'T-2']) {
-	// The Board's panel is the Lead's; the others may come from Builder's chat.
+	// A card's task is the Lead's; the others may come from Builder's chat.
 	for (const from of name === 'card' ? ['lead'] : ['lead', 'builder']) {
 		fresh(); S.m = from; open(id);
 		if (curOpenId() !== id || S.mode !== 'tasks') bad.push([name, from, id, curOpenId(), S.mode].join(' '));

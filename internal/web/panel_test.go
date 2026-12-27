@@ -4,13 +4,13 @@ import (
 	"testing"
 )
 
-// panelJS is the board with the real chat pane and its parts:
+// panelJS is the real chat pane and its parts, with the board's code:
 // the chat's own deeper pieces (a feed entry, the files row) are stubs.
 func panelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := boardJS(t)
-	for _, name := range []string{"chatPane", "chatBox", "composer", "isHeld", "liveLine", "ctxMeter", "fullPoint", "titleCase", "feedRows", "stepsBox", "attachButton", "chatMore", "appNews", "chatWho", "chatSet", "chatMine", "autoButton", "chatDoes", "copyTask", "copyStrip", "holdLine", "showItem", "scaleChoice", "isOff", "offText", "openSeatCopies", "closeButton", "toEndButton"} {
+	for _, name := range []string{"chatPane", "chatBox", "composer", "isHeld", "liveLine", "ctxMeter", "fullPoint", "titleCase", "feedRows", "stepsBox", "attachButton", "chatMore", "appNews", "chatWho", "chatSet", "chatMine", "autoButton", "chatDoes", "copyTask", "copyStrip", "holdLine", "showItem", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -31,84 +31,19 @@ const BUILDER = { name: 'builder', displayName: 'Builder', status: 'working', mo
 MEMBERS[1] = BUILDER;
 MEMBERS[0].handoverTokens = 175000;
 const LK = { color: '#3DD6C3' };
-const panelOf = (mem) => find(boardView(mem, LK), (n) => n.props.id === 'board-panel');
 const labelled = (n, re) => all(n, (x) => re.test(x.props['aria-label'] || ''));
 `
 }
 
-// The Board's task panel: two rows, then the chat. No copy chips, no
-// "Copies of …", no scale control, no Settings button under the box; the
-// feed shows only the copy on this task.
-func TestTheBoardPanelHasTwoRowsThenTheChat(t *testing.T) {
+// The More menu closes on Escape and on a press outside it, and the arrow keys
+// move in it.
+func TestTheMoreMenusKeysAndPresses(t *testing.T) {
 	js := panelJS(t) + `
-S.feeds.builder = [{ copy: 'builder-1', text: 'mine' }, { copy: 'builder-2', text: 'other' }, { text: 'shared' }];
-boardCard(BOARD.tasks[0], NOW).props.onclick();
-const p = panelOf(BUILDER);
-console.log(p.kids.length + ' ' + p.kids.slice(0, 2).map((k) => k.props['data-row']).join(','));
-const pane = find(p.kids[2], (n) => n.tag === 'section');
-console.log(pane.kids[0].props.id);
-const row1 = p.kids[0], row2 = p.kids[1];
-console.log(text(row1) + ' | ' + all(row1, (n) => n.tag === 'button').map((b) => b.props.id).join(','));
-console.log(text(row2));
-console.log(labelled(p, /^Copies of/).length + ' ' + all(p, (n) => /scale/.test(n.props.class || '')).length + ' ' + all(pane, (n) => n.tag === 'button' && text(n) === 'Settings').length + ' ' + text(p).includes('Show in Tasks'));
-console.log(all(find(pane, (n) => n.props.id === 'feed'), (n) => n.props.class === 'entry').map(text).join(','));
-console.log(text(find(pane, (n) => n.props.class === 'live')));
-BUILDER.context.tokens = 150000;
-console.log(find(panelOf(BUILDER), (n) => n.props.class === 'panel-ctx').props.style);
-BUILDER.runsOn = 'Runs on sonnet until 14:00.';
-const pane2 = find(panelOf(BUILDER).kids[2], (n) => n.tag === 'section');
-console.log(pane2.kids[0].props.class + ' ' + pane2.kids[1].props.id);
-`
-	want := "3 task,who\n" +
-		"feed\n" +
-		"T-5Make the parser <b>fast</b>Open | panel-open,board-close\n" +
-		"Builder-1building · 2 hopus-5-5 · 12k of 1M\n" +
-		"0 0 0 false\n" +
-		"mine,shared\n" +
-		"Builder-1 is working\n" +
-		"color: var(--you)\n" +
-		"runs-on feed"
-	if got := node(t, js); got != want {
-		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
-// The More menu holds Change model, Compact and Fresh start (on while the
-// copy works too, with the fresh-start figure) and Settings
-// for the seat. Each does what it says and closes the menu first; Escape
-// and a press outside close it; the arrow keys move in it.
-func TestTheMoreMenuOfTheBoardPanel(t *testing.T) {
-	js := panelJS(t) + `
-boardCard(BOARD.tasks[0], NOW).props.onclick();
-const more = () => find(panelOf(BUILDER), (n) => n.props.id === 'more-btn');
-console.log(more().props['aria-haspopup'] + ' ' + more().props['aria-expanded'] + ' ' + !!find(panelOf(BUILDER), (n) => n.props.id === 'more-menu'));
-more().props.onclick();
-console.log(S.moreOpen + ' ' + focused + ' ' + more().props['aria-expanded']);
-const menu = () => find(panelOf(BUILDER), (n) => n.props.id === 'more-menu');
-const items = () => all(menu(), (n) => n.props.role === 'menuitem');
-console.log(menu().props.role + ' | ' + items().map((b) => text(b) + (b.props['aria-disabled'] ? ' (off)' : '')).join(' | '));
-// Pressed while the copy works, they ask too (T-284).
-items()[1].props.onclick();
-console.log(actions.join(',') + ' ' + S.moreOpen);
-actions.length = 0;
-BUILDER.status = 'idle';
-const pick = (i) => { S.moreOpen = true; const b = items()[i]; b.props.onclick(); return text(b.kids[0]) + ' -> ' + S.moreOpen; };
-console.log(pick(1) + ' ' + actions.join(','));
-console.log(pick(2) + ' ' + actions.join(','));
-console.log(pick(0) + ' ' + settings.join(',') + ' ' + S.revealNext);
-S.settings = null;
-console.log(pick(3) + ' ' + settings.join(','));
-S.settings = null;
-// The task is opened by the panel's own button, not from the menu.
-find(panelOf(BUILDER), (n) => n.props.id === 'panel-open').props.onclick();
-console.log(opened.join(','));
-// Escape, then a press outside, then a press inside.
-S.moreOpen = true; focused = '';
+S.boardOpen = 'T-5'; S.moreOpen = true; focused = '';
 console.log(moreEscape() + ' ' + S.moreOpen + ' ' + focused + ' ' + moreEscape());
 const at = (inside) => ({ target: { closest: () => inside } });
 S.moreOpen = true; moreOutside(at(true)); console.log(S.moreOpen);
 moreOutside(at(false)); console.log(S.moreOpen);
-// The arrow keys move through the entries and wrap.
 const els = ['a', 'b', 'c'].map((id) => ({ id, focus() { document.activeElement = this; } }));
 const box = { querySelectorAll: () => els };
 let stopped = 0;
@@ -116,16 +51,7 @@ const key = (k) => { moreKey({ key: k, preventDefault() {}, stopImmediatePropaga
 document.activeElement = els[0];
 console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'), key('End'), key('Home')].join('') + ' ' + stopped);
 `
-	want := "menu false false\n" +
-		"true more-0 true\n" +
-		"menu | Change modelclaude-opus-5-5 | Compact | Fresh startby itself at 175k | Settings for Builder\n" +
-		"compact false\n" +
-		"Compact -> false compact\n" +
-		"Fresh start -> false compact,fresh\n" +
-		"Change model -> false agent model-q\n" +
-		"Settings for Builder -> false agent,agent\n" +
-		"lead T-5\n" +
-		"true false more-btn false\n" +
+	want := "true false more-btn false\n" +
 		"true\nfalse\n" +
 		"bcacca 6"
 	if got := node(t, js); got != want {
@@ -156,14 +82,14 @@ S.cell = '';
 const LEAD = MEMBERS[0];
 S.m = 'builder'; S.mode = 'chat';
 for (const mem of [BUILDER, LEAD]) {
-  const pane = chatPane(mem, LK, true);
+  const pane = chatPane(mem, LK);
   console.log(mem.name + ': ' + all(pane, (n) => n.props.class === 'scale-ctl').length + ' ' + labelled(pane, /^Copies of/).length);
 }
 console.log(all(copyStrip(BUILDER), (n) => n.tag === 'button').map(text).join(','));
-moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').act();
+moreEntries(BUILDER, BUILDER.copies[0]).find((e) => e.label === 'How many copies').act();
 console.log(settings.join(',') + ' ' + S.settings + ' ' + S.cell + ' ' + S.seatNext);
 BUILDER.pin = { n: 3, by: 'owner' };
-console.log(moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').small);
+console.log(moreEntries(BUILDER, BUILDER.copies[0]).find((e) => e.label === 'How many copies').small);
 BUILDER.hold = { wait: 'Held: 3 is Builder\'s highest.', kind: 'highest' };
 console.log(String(holdLine(BUILDER)));
 BUILDER.hold.kind = 'failing';

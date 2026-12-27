@@ -16,8 +16,8 @@ func boardJS(t *testing.T) string {
 		t.Fatalf("the board's constants: %v", consts)
 	}
 	code := strings.Join(consts, "\n") + "\nconst setPref = () => {};\n"
-	for _, name := range []string{"facPath", "ageSpan", "ageText", "pastLate", "boardColumns", "boardHits", "jumpHit", "jumpWhole", "jumpClear", "jumpKeeps", "boardJump", "foundWords", "laneWord", "boardWaits", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardStop", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
-		"boardTask", "panelTask", "taskState", "chatState", "chatCopy", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "listKey", "menuBox", "moreMenu", "moreButton", "moreOutside", "moreEscape", "shortModel", "tokensText", "fullPoint", "ctxColor", "ctxActs", "ctxAsked", "cardWhy", "atWork", "followPanel", "panelNobody", "panelStory", "panelBox"} {
+	for _, name := range []string{"facPath", "ageSpan", "ageText", "pastLate", "boardColumns", "boardHits", "jumpHit", "jumpWhole", "jumpClear", "jumpKeeps", "boardJump", "foundWords", "laneWord", "boardWaits", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardStop", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "boardShown", "openCard", "closeCard", "cardAsPage", "toBoard", "backToCard", "followTask", "cardBeside", "stepCard", "closeButton", "curOpenId", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
+		"boardTask", "chatCopy", "bareModel", "moreEntries", "morePick", "moreKey", "listKey", "menuBox", "moreButton", "moreOutside", "moreEscape", "shortModel", "tokensText", "fullPoint", "ctxColor", "ctxActs", "ctxAsked", "cardWhy"} {
 		code += fn(t, src, name)
 	}
 	return treeJS + code + `
@@ -33,7 +33,8 @@ const MEMBERS = [{ name: 'lead', lead: true, displayName: 'Lead', copies: [] }, 
 function members() { return MEMBERS; }
 function lead() { return 'lead'; }
 function memberLook(m) { return { color: m.name === 'lead' ? '#FF8A7A' : '#3DD6C3' }; }
-function chatPane(mem, lk, full) { return h('aside', { id: 'chat-of-' + mem.name, 'data-board': String(!full) }); }
+function centrePane() { return h('section', { id: 'page-of-' + curOpenId() }); }
+function toEndButton() { return h('button', { id: 'to-end' }); }
 let opened = [], settings = [], actions = [];
 function openItem(m, id) { opened.push(m + ' ' + id); }
 function openSettings(p) { settings.push(p); S.settings = p; }
@@ -150,26 +151,50 @@ T-5 is now in Reviewing. null`
 	}
 }
 
-// A click on a card opens its chat as a panel on the right, the board
-// still drawn behind it; the panel's header has the full-screen button,
-// which goes to the Chat view.
-func TestACardClickOpensTheChatPanelWithFullScreen(t *testing.T) {
+// A click on a card opens the task over the Board, which stays drawn behind it
+// but takes no keys or clicks. Full page opens the task's own page; Close and a
+// press on the dark Board put it away.
+func TestACardClickOpensTheTaskOverTheBoard(t *testing.T) {
 	js := boardJS(t) + `
+const view = () => boardView({ name: S.m }), id = (v, x) => find(v, (n) => n.props.id === x);
+S.m = 'builder';
 boardCard(BOARD.tasks[0], NOW).props.onclick();
-console.log(S.boardOpen + ' ' + S.m + ' ' + S.copySel.builder + ' ' + S.open.lead);
-let v = boardView({ name: S.m }, {});
-const panel = find(v, (n) => n.props.id === 'board-panel');
-const full = find(panel, (n) => n.props.id === 'chat-full');
-console.log(!!find(v, (n) => n.props.id === 'board') + ' ' + panel.props.style.includes('right: 0') + ' ' + text(panel).includes('Make the parser') + ' ' + !!find(panel, (n) => n.props.id === 'chat-of-builder') + ' ' + full.props.title);
-full.props.onclick();
-console.log(S.mode + ' ' + chatAlone());
-S.mode = 'board';
+console.log(S.boardOpen + ' ' + S.m + ' ' + S.open.lead + ' ' + focused);
+let v = view();
+console.log(id(v, 'board').props.inert === '', !!id(id(v, 'card-sheet'), 'page-of-T-5'), id(v, 'card-sheet').props['aria-label']);
+console.log(all(id(v, 'card-sheet'), (n) => n.tag === 'button').map((b) => b.props.id).join(' '));
+id(v, 'card-page').props.onclick(); console.log(opened.join());
+id(v, 'card-close').props.onclick(); v = view();
+console.log('[' + S.boardOpen + '] ' + !id(v, 'card-sheet') + ' ' + (id(v, 'board').props.inert === '') + ' ' + S.findNext);
 boardCard(BOARD.tasks[1], NOW).props.onclick();
-console.log(S.boardOpen + ' ' + S.m);
-closeBoardChat();
-console.log('[' + S.boardOpen + '] ' + !find(boardView({ name: S.m }, {}), (n) => n.props.id === 'board-panel'));
+S.edit = { id: 'T-6' }; id(view(), 'card-veil').props.onclick(); console.log('editing', S.boardOpen);
+S.edit = null; id(view(), 'card-veil').props.onclick(); console.log('[' + S.boardOpen + ']');
 `
-	want := "T-5 builder undefined T-5\ntrue true true true Full screen\nchat true\nT-6 lead\n[] true"
+	want := "T-5 lead T-5 centre-scroll\ntrue true Task T-5\ncard-prev card-next card-page card-close to-end\nlead T-5\n[] true false T-5\nediting T-6\n[]"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Next and Previous go through the cards in the Board's order. A folded lane is
+// passed by, but not the one the open task stands in; a text being edited stays.
+func TestNextAndPreviousFollowTheBoardsOrder(t *testing.T) {
+	js := boardJS(t) + `
+const off = () => ['card-prev', 'card-next'].map((x) => find(boardView({ name: 'lead' }), (n) => n.props.id === x).props.disabled).join();
+const walk = (id, d, n) => { openCard(id); const seen = [id]; while (n--) { stepCard(d); seen.push(S.boardOpen); } return seen.join(' ') + ' ' + off(); };
+console.log(walk('T-5', 1, 3));
+console.log(walk('T-8', -1, 3));
+console.log(walk('T-7', -1, 1));
+S.boardUnfold.done = true; console.log(walk('T-5', 1, 3));
+openCard('T-6'); S.edit = { id: 'T-6' }; stepCard(1); console.log(S.boardOpen, off());
+S.edit = null; openCard('T-404'); stepCard(1); console.log(S.boardOpen, off());
+`
+	want := "T-5 T-6 T-8 T-8 false,true\n" +
+		"T-8 T-6 T-5 T-5 true,false\n" +
+		"T-7 T-6 false,false\n" +
+		"T-5 T-6 T-7 T-8 false,true\n" +
+		"T-6 true,true\n" +
+		"T-404 true,true"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

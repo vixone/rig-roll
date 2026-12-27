@@ -127,7 +127,7 @@ for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T'
 `
 	want := "T: Go to Tasks; on Tasks, start a new task with the Lead\n" +
 		"C: Go to the Lead's chat; there, write a message. Other members: the keys 1 to 9, or their lines in the bar\n" +
-		"F: On Chat, full screen: only the chat, without the bar; again to bring it back\n" +
+		"F: On Chat, full screen: only the chat, without the bar; again to bring it back. On the Board, the open task as a page\n" +
 		"B: Go to Board\n" +
 		"A: Go to Analytics\n" +
 		"/: Jump to a task (on the Board: only the cards it finds stay)"

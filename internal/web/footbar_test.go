@@ -61,7 +61,7 @@ r.props.onclick(); console.log(r.props.id + ' ' + r.tag + ' ' + mode);
 }
 
 // Which rows and which box each view has: in Chat the chat's own box, on the
-// other views the box to the Lead, whatever Board panel is open; none on the
+// other views the box to the Lead, also with a task open over the Board; none on the
 // New task page; with the chat alone only the box.
 func TestEachViewHasOneBoxForEachMember(t *testing.T) {
 	want(t, barJS(t, "footBar", "toEndButton", "chatAlone", "curOpenId")+`
@@ -77,8 +77,7 @@ const see = (what, mem, more) => {
 see('chat', B, { mode: 'chat' });
 see('alone', LEAD, { mode: 'chat', chatAlone: true });
 see('board', LEAD, { mode: 'board' });
-see('board, lead panel', LEAD, { mode: 'board', boardOpen: 'T-1' });
-see('board, builder panel', B, { mode: 'board', boardOpen: 'T-1' });
+see('board, task open', LEAD, { mode: 'board', boardOpen: 'T-1' });
 see('analytics', LEAD, { mode: 'analytics', chatAlone: true });
 see('new task', LEAD, { mode: 'tasks' });
 see('open task', LEAD, { mode: 'tasks', open: { lead: 'T-1' } });
@@ -87,8 +86,7 @@ see('member, nothing open', B, { mode: 'tasks' });
 		"chat: to-end say-builder barfacts footer.footbar",
 		"alone: to-end say-lead footer.footbar",
 		"board: tell barfacts footer.footbar",
-		"board, lead panel: tell barfacts footer.footbar",
-		"board, builder panel: tell barfacts footer.footbar",
+		"board, task open: tell barfacts footer.footbar",
 		"analytics: tell barfacts footer.footbar",
 		"new task: to-end barfacts footer.footbar",
 		"open task: to-end tell barfacts footer.footbar",
@@ -99,11 +97,11 @@ see('member, nothing open', B, { mode: 'tasks' });
 // was typed on the Board is in the Lead's chat. A chat's box keeps Steer and
 // Stop while its member works.
 func TestTheBarsBoxes(t *testing.T) {
-	want(t, barJS(t, "tellBox", "chatBox", "composer", "attachButton", "theLead")+`
+	want(t, barJS(t, "tellBox", "chatBox", "composer", "attachButton", "theLead", "curOpenId")+`
 const autoButton = () => null, chatSet = () => null;
 const lead = () => 'lead', send = (m) => console.log('send ' + m), stopMember = () => console.log('stop'), attRow = () => null;
 const chatCopy = () => null, panelCopy = () => null, addFiles = (f, key) => console.log('add ' + f + ' ' + key);
-const S = { m: 'lead', drafts: { lead: 'typed on the Board' }, atts: {}, sending: false, fac: {} };
+const S = { m: 'lead', mode: 'board', boardOpen: '', items: {}, drafts: { lead: 'typed on the Board' }, atts: {}, sending: false, fac: {} };
 const area = (v) => all(v, (n) => n.tag === 'textarea')[0];
 const buttons = (v) => all(v, (n) => n.tag === 'button');
 const file = (v) => all(v, (n) => n.tag === 'input' && n.props.type === 'file')[0];

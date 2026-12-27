@@ -53,10 +53,8 @@ console.log(out.join(' '));
 	}
 }
 
-// The Board's panel has a full-screen button. A click opens the same chat in
-// the Chat view, with its address, and keeps the typed text, which
-// lives in S.drafts. There the same button leaves full screen again.
-func TestTheBoardsChatOpensFullScreen(t *testing.T) {
+// The chat's full-screen button turns it off and on again.
+func TestTheChatsFullScreenButton(t *testing.T) {
 	src := pageScript(t)
 	js := treeJS + viewsJS(t, src) + `
 function render() {}
@@ -65,16 +63,11 @@ const location = { pathname: '/f/team', search: '' };
 let addr = '';
 function syncAddress() { addr = address(); }
 const S = { view: 'factory', fid: 'team', m: 'builder', open: {}, mode: 'board', drafts: { builder: 'half a sentence' } };
-const b = fullButton();
-console.log(b.props.id + ' "' + b.props.title + '"');
-b.props.onclick();
-console.log(S.mode + ' ' + addr + ' ' + S.drafts.builder);
-const own = () => { const x = fullButton(true); return chatAlone() + ' "' + x.props.title + '" ' + x.props['aria-pressed']; };
-console.log(own()); fullButton(true).props.onclick(); console.log(S.mode, own());
+S.mode = 'chat'; S.chatAlone = true;
+const own = () => { const x = fullButton(); return chatAlone() + ' "' + x.props.title + '" ' + x.props['aria-pressed']; };
+console.log(own()); fullButton().props.onclick(); console.log(S.mode, own());
 `
-	want := `chat-full "Full screen"
-chat /f/team?m=builder&view=chat half a sentence
-true "Leave full screen (F)" true
+	want := `true "Leave full screen (F)" true
 chat false "Full screen (F)" false`
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)

@@ -1819,17 +1819,13 @@ lanes spec).
 
 ### 5.3 Talking to members
 
-There are two boxes (decision `.27`, changed by C-7), and neither sits
-under an open task.
+There are two boxes (decision `.27`, changed by C-7): a member's chat has its
+own, and every other view has the box to the Lead under it.
 
-- An open task in the Tasks view is a read view: the title, the blocks, the card with its Yes / No / Other buttons
-  and the Other answer field, and the files. It has no box. The owner talks
-  to the team through the Lead's chat and answers cards with their buttons
-  (T-134, replacing T-74's box under an open task, E-67; the second time
-  after E-14).
-- The Board's task panel is not that read view: it has a message box on every
-  card, and shows the live chat of the copy on the task while one works on it
-  (T-112, E-89, T-414; 6.3).
+- An open task shows the title, the blocks, the card with its Yes / No / Other
+  buttons and the Other answer field, and the files. It is the same on its own
+  page and over the Board (6.3) and has no box of its own (T-134, E-101). While
+  it is open the box to the Lead under the view writes about that task.
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
@@ -1849,13 +1845,13 @@ under an open task.
   `aria-keyshortcuts` name it. Chat is the Lead's (T-413): `C` and the Chat
   button open the Lead's chat from every view and from another member's chat,
   and in the Lead's chat `C` puts the cursor in the box. A member's chat is
-  opened by what names it: its ring or row, its name, the keys 1 to 9, *Full
-  screen* in the Board's panel, the address.
+  opened by what names it: its ring or row, its name, the keys 1 to 9, *Open
+  chat* on a task it works on, the address.
 - `POST /say` with `about` puts the words in that task for the member named,
   with the item's id and title in front, and records them in the task's
   blocks. If the task's run was stopped, the message continues it; a done
-  task stays done. With `only: true`, which the Board panel's box sends to the
-  Lead for a task nobody works on, the words move nothing: a Backlog, blocked,
+  task stays done. With `only: true`, which the box to the Lead sends
+  while a task is open, the words move nothing: a Backlog, blocked,
   stopped or done task stays in its lane and nothing starts on it. The Lead's
   answer is recorded in the task and, in any lane, is not taken for the report
   of the work, also when it comes after the report; nor is a file the Lead
@@ -2193,21 +2189,22 @@ is scrolled into view.
 **The arrow back to the newest** (T-422). While the reader is 80 px or more from
 the end of a conversation, the distance at which the page stops following it,
 a round button with a down arrow ("Go to the newest message") floats just above
-the box, centred on the conversation: in Chat, on a task's page and in the
-Board's panel, over a chat or a task's story. A press glides to the end, also when text arrives on the way
+the box, centred on the conversation: in Chat, and on a task, on its page
+or over the Board. A press glides to the end, also when text arrives on the way
 (with reduced motion it jumps), puts the keyboard on the conversation and
 follows again. Where the page flows, a task's page read at its end follows too.
 
 - **The box.** In Chat it is the box of the open chat, the only one there. On
-  Board, Analytics and an open task it writes to the Lead ("Tell the Lead what
-  you want"), with Attach and Send, and sending opens the Lead's chat. It keeps
-  the same draft and files as the Lead's chat. It is one line high and grows
+  Board and Analytics it writes to the Lead ("Tell the Lead what you want"),
+  with Attach and Send, and sending opens the Lead's chat. It keeps the same
+  draft and files as the Lead's chat. While a task is open, on its page or over
+  the Board, it says "Tell the Lead about T-n": the draft is the task's own, the
+  words move the task nowhere, and it stays open and shows them and the answer.
+  It is one line high and grows
   with its text; from the second line on the text has the whole width and the
   buttons stand in a row under it, as in Chat, until the box is empty
   (`tallBox`); attached files stand inside it, above the text. The New task
-  page has a box already, so the bar leaves its own out. A Board panel changes
-  nothing in the bar: the panel's box, which floats in the same way, stands
-  beside the bar's, with a draft of its own.
+  page has a box already, so the bar leaves its own out.
 - **What is under way,** at the left of the line: "8 under way. Next: <title>",
   counted as on the Board, and first in line. With nothing under way or nothing
   next it says so; while the team is paused or held it says "on hold". A click
@@ -2300,36 +2297,27 @@ what waits on the owner stays first. The Done lane's *Show older* opens *Jump
 to a task*. *Move to* on a card asks before it moves; cards are
 not dragged.
 
-A card opens its task in a panel at the right of the Board, beside the right
-bar (T-112). The panel has the same four parts on every card (T-414): the
-task's id, its title, *Open* and Close; one row for who has it; the middle; and
-a message box at the bottom.
+A click on a card opens its task over the Board: a sheet at the right, up to
+820 px wide, with the Board dark behind it. It shows what the task's own page
+shows and opens at the title, or at the card that waits on the owner. Its top row has
+*Previous* and *Next* (`K`, `J`), which go through the cards in the Board's
+order and pass by folded lanes, the task's id, *Full page* (`F`) and Close. A
+press on the dark Board, `Esc` and Back close it too, and the focus returns to
+the card. While a task's text is being edited only Close puts it away. The
+sheet has its place in the address, so a reload keeps it. A task that this one
+names opens in the same sheet. On the full page `Esc` and *Board* go back to
+the card.
 
-- **While a copy works on the task** the row has that copy, its state with the
-  time, the short model, the context, More and Full screen, which opens the chat
-  alone in the Chat view. More holds Change model, *Compact*, *Fresh start* and
-  Settings for the member. An asked *Compact* or *Fresh start* is said under the
-  context. The middle is that copy's chat, and the box writes to the copy, with
-  *Stop* and *Steer*.
-- **While nobody does** the row says who has the task or acts next, its lane
-  and how long it has stood there. The middle shows this task only: why it
-  waits or how it ended, the card that waits with its buttons, the request and
-  its criteria, the last hand-over, and what the owner and the Lead said about
-  it. Nothing of the Lead's chat is there. The box says "Tell the Lead about
-  T-n" and writes to the Lead about the task; the words move nothing, and the
-  panel stays open and shows them and the answer. The Lead counts as working
-  on a task only where it is the whole team. The story opens at its top; after
-  that it scrolls to a card that opens, and else to its end when a word is
-  added.
+The row of who works on the task has *Open chat* while a copy has it, on both.
+That opens the copy's own chat, where the owner can read along, steer and stop.
+There is no chat beside the Board: it was a second box to the Lead, and the task
+was one more click away.
 
-The box's draft belongs to the task. When a copy starts or ends its work while
-the panel is open, the row, the middle and the name on the box change, the typed
-words stay, and they are sent only to the one the box names.
 The arrows, and `J` and `K`, choose a card (T-237): up and down in its column
 (two lanes stacked count as one), left and right to the card nearest in height
 in the column beside it. A folded lane is one stop, an empty open one none; the
 first press takes the first card that waits on the owner. `Enter` opens the
-card's panel or unfolds the lane, `Esc` closes the panel and returns to the card,
+card's task or unfolds the lane,
 and a redraw keeps the choice. No key moves or answers a card.
 
 **Analytics.** Figures for a period and for the team or one seat. A strip of six

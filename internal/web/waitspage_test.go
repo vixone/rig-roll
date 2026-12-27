@@ -60,7 +60,7 @@ console.log(list(card({ needs: [{ id: 'T-5', place: 'Building' }], held: { id: '
 }
 
 // A click on an open task's number marks its card and opens its folded lane,
-// without opening the chat of the card clicked on. The number is a button, so
+// without opening the task of the card clicked on. The number is a button, so
 // Enter does the same.
 func TestANumberInTheChecklistFindsItsCard(t *testing.T) {
 	js := waitsJS(t) + `
@@ -69,20 +69,17 @@ console.log(numbers(c).map((b) => b.props.type + ' ' + text(b)).join());
 numbers(c)[0].props.onclick();
 let v = boardView({ name: 'lead' }, {});
 console.log([S.boardOpen || '-', byData(v, 'card', 'T-9').props.class, S.findNext].join(' | '));
-console.log(find(v, (n) => n.props.id === 'board').props.style.includes('padding-right'));
-openBoardChat({ id: 'T-5' });
+openCard('T-5');
 v = boardView({ name: 'lead' }, {});
 console.log([S.boardFound || '-', byData(v, 'card', 'T-9').props.class].join(' | '));
-// An open panel leaves room beside it for the card found.
-numbers(c)[0].props.onclick();
-console.log(find(boardView({ name: 'lead' }, {}), (n) => n.props.id === 'board').props.style.includes('padding-right: 440px'));
+S.boardOpen = '';
 // A card older than the ones Done draws is drawn when it is the one found.
 const old = [...Array(40).keys()].map((i) => ({ id: 'T-' + (100 + i), title: 'x', lane: 'done', mayGo: [] }));
 S.boardFound = 'T-139'; S.boardUnfold.done = true;
 const lane = boardLane(boardColumns({ lanes: BOARD.lanes, tasks: old }).find((x) => x.id === 'done'), NOW);
 console.log(all(lane, (n) => n.tag === 'article').length + ' ' + !!byData(lane, 'card', 'T-139') + ' ' + text(lane).includes('and 9 older ones'));
 `
-	want := "button T-9\n- | bcard found | T-9\nfalse\n- | bcard\ntrue\n31 true true"
+	want := "button T-9\n- | bcard found | T-9\n- | bcard\n31 true true"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -96,7 +93,7 @@ func TestTheOpenTaskListsEveryNeed(t *testing.T) {
 const lead_ = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
 const S = { m: 'lead', critOpen: {}, items: {}, otherText: '', fac: { items: [] } };
 let opened = [];
-function lead() { return 'lead'; } function openItem(m, id) { opened.push(m + ' ' + id); }
+function lead() { return 'lead'; } function followTask(id) { opened.push('lead ' + id); }
 function curOpenId() { return 'T-3'; } function members() { return [lead_]; }
 function slOf() { return ['Done', '', '']; } function memberLook() { return { color: '', tint: '' }; }
 function blockColor() { return ''; } function blockTo() { return ''; } function nameOf(x) { return x; }

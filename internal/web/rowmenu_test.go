@@ -1,12 +1,11 @@
 package web
 
 import (
-	"strings"
 	"testing"
 )
 
 // rowMenuJS is a chat's two rows with the More menu open (T-412): the Chat
-// view's, also in full screen, and the Board's panel.
+// view's, also in full screen.
 func rowMenuJS(t *testing.T) string {
 	t.Helper()
 	return chatRowJS(t) + `
@@ -15,8 +14,7 @@ const asking = (asked) => seat(1, { copies: [Object.assign({}, BUILDER.copies[0]
 const views = (mem) => {
   S.chatAlone = false; const chat = draw(mem);
   S.chatAlone = true; const full = draw(mem); S.chatAlone = false;
-  S.mode = 'board'; S.m = mem.name; S.boardOpen = 'T-5'; const board = panelOf(mem); S.boardOpen = '';
-  return { chat, full, board };
+  return { chat, full };
 };
 const label = (b) => text(b.kids[0]);
 `
@@ -91,22 +89,18 @@ for (const asked of ['', 'compact', 'fresh']) {
     console.log((asked || 'none') + ' ' + view + ': ' + (note ? text(note) + ' ' + note.props.role : '-') + ' | ' + entry.join(', '));
   }
 }
-// A board with no context figures says it too.
-S.mode = 'board'; S.boardOpen = 'T-5';
-console.log(text(cls(panelOf(seat(1, { context: {}, copies: asking('fresh').copies })), 'ctx-asked')));
 `
 	line := func(asked, says string) string {
 		out := ""
-		for _, view := range []string{"chat", "full", "board"} {
+		for _, view := range []string{"chat", "full"} {
 			out += asked + " " + view + ": " + says + "\n"
 		}
 		return out
 	}
 	want := line("none", "- | ") +
 		line("compact", "Compact asked status | Compact asked off") +
-		line("fresh", "Fresh start asked status | Fresh start asked off") +
-		"Fresh start asked"
-	if got := node(t, js); got != want {
+		line("fresh", "Fresh start asked status | Fresh start asked off")
+	if got := node(t, js) + "\n"; got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
@@ -123,26 +117,13 @@ for (const at of [175000, 0]) {
 `
 	line := func(under string) string {
 		out := ""
-		for _, view := range []string{"chat", "full", "board"} {
-			model, copies := "", " | How many copies [rig-roll decides, 2 to 4]"
-			if view == "board" {
-				model, copies = "Change model [claude-opus-5-5] | ", ""
-			}
-			out += view + ": " + model + "Compact | Fresh start" + under + copies + " | Settings for Builder\n"
+		for _, view := range []string{"chat", "full"} {
+			out += view + ": Compact | Fresh start" + under + " | How many copies [rig-roll decides, 2 to 4] | Settings for Builder\n"
 		}
 		return out
 	}
 	want := line(" [by itself at 175k]") + line("")
 	if got := node(t, js) + "\n"; got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
-// Beside the Board the note stands under the figures. In their mono font it is
-// wide enough to cut the copy's name and state.
-func TestTheBoardsAskedNoteIsInThePagesFont(t *testing.T) {
-	want := ".panel-quiet .ctx-asked{font-family:Geist,system-ui,sans-serif;font-size:11px}"
-	if !strings.Contains(string(page), want) {
-		t.Fatalf("no %s", want)
 	}
 }

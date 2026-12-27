@@ -79,9 +79,9 @@ The page is served on 127.0.0.1, and a rig-roll on a server answers only with it
 
 The page is made for a computer's screen. At the left is one bar with everything that is not the page itself. The rig-roll logo at its top opens *Phone*, *Servers*, *Keys* and *Rebuild*. *For you* lists what waits on you in every team, with its buttons, and what ended since you last looked. Under it stand your teams, a line each; the open one shows its members and what each works on, its Board, its Analytics and its links. The ⋯ on a line holds what you can do to that team: pause it, link it, edit its members, move it or remove it. `` ` `` folds the bar to a strip. A factory has four views:
 
-- **Tasks.** One task's page. Open it from the Board, or find it with *Jump to a task* (the search button at the top, or `/`). It tells its story from top to bottom: what you asked, how it is judged, who worked on it, and the card that wants your answer.
+- **Tasks.** One task's page. Click its card on the Board, or find it with *Jump to a task* (the search button at the top, or `/`). It tells its story from top to bottom: what you asked, how it is judged, who works on it, with *Open chat* to join in, and the card that wants your answer. While a task is open, the message box at the bottom tells the Lead about that task.
 - **Chat.** Your talk with one member, the Lead for most things. Pick a member in the bar to read or write in its session while it works. `F` shows the chat alone, without the bar, and `F` again brings it back.
-- **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand, and *New task* at the top starts one.
+- **Board.** Every task as a card in its lane. A click on a card opens the task over the Board: the arrows go to the next one, `F` gives it the full page and `Esc` closes it. *Move to* on a card moves it by hand, and *New task* at the top starts one.
 - **Analytics.** What the team spent, where the time goes, and what fills each member's context.
 
 A click on a member opens its chat, with every step. The top says who you talk to; its ⋯ menu holds what you can do to that member, and *Full screen*. *Rebuild rig-roll*, under the logo, builds rig-roll from its source and restarts it. When there is a newer version, a button at the top says so. Under every view stands a message box: what is under way and next, a box that writes to the Lead (in a chat, to that chat) with the *Auto* switch (the team goes on without asking unless it is really blocked), and what is left of your plan's week with today's spend.
@@ -93,7 +93,7 @@ Keys take you around. None of them answers a card.
 | Key | Goes to |
 |---|---|
 | `T` `C` `B` `A` | Tasks, Chat, Board, Analytics |
-| `F` | the chat in full screen, and back |
+| `F` | the chat in full screen, and back; a task open over the Board as a page |
 | `W` | what waits on you, and with each press the next |
 | `J` `K` | the next or previous task |
 | `1` to `9` | that member's chat |

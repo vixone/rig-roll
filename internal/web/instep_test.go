@@ -44,7 +44,7 @@ const run = async () => { await settle(); while (timers.length) { const t = time
 const send = (e) => facES.onmessage({ data: JSON.stringify(e) });
 const item = (list, id) => send({ kind: 'item', list, item: { id } });
 const lanes = (id) => [S.board.tasks, S.fac.items].map((l) => l.find((x) => x.id === id).lane).concat(S.items[id] ? S.items[id].lane : '-').join(' ');
-const begin = async () => { connectFactory(); facES.onopen(); S.open.lead = 'T-1'; await loadFactory(); await run(); };
+const begin = async () => { connectFactory(); facES.onopen(); S.boardOpen = S.open.lead = 'T-1'; await loadFactory(); await run(); };
 ` + code + src[i:j]
 }
 
@@ -160,7 +160,7 @@ task: / /board /items/T-1 move merging | lead lead lead | T-1 is now in Waiting 
 	}
 }
 
-// A read changes the server's lists only: the open task, the panel, a
+// A read changes the server's lists only: the open task, a
 // question, menus and everything typed stay.
 func TestReadingTheListAgainKeepsWhatIsOpenAndTyped(t *testing.T) {
 	js := stepJS(t) + `
@@ -168,16 +168,15 @@ func TestReadingTheListAgainKeepsWhatIsOpenAndTyped(t *testing.T) {
   await begin();
   Object.assign(S, { m: 'builder', boardOpen: 'T-1', boardAsk: { card: S.board.tasks[1], to: 'blocked', need: 'T-', asksNeed: true }, moreOpen: true, filter: 'open',
     boardUnfold: { done: true }, drafts: { 'c:lead': 'half a sen' }, atts: { 'c:lead': [{ name: 'a.png' }] }, otherOpen: true, otherText: 'No, bec', edit: { id: 'T-1', title: 'New ti' } });
-  S.open.builder = 'T-3'; S.items['T-3'] = { id: 'T-3' };
   const data = ['fac', 'board', 'items', 'listNo'];
   const mine = () => JSON.stringify(Object.keys(S).filter((k) => !data.includes(k)).sort().map((k) => [k, S[k]]));
   const before = mine(); let missing = false;
   LANE['T-1'] = 'lead'; rereadList();
-  missing = !S.items['T-1'] || !S.items['T-3']; // the open tasks stay drawn while they are read
+  missing = !S.items['T-1']; // the open task stays drawn while it is read
   console.log(await run(), mine() === before, missing, lanes('T-1'));
 })();
 `
-	if got, want := node(t, js), "/ /board /items/T-1 /items/T-3 true false lead lead lead"; got != want {
+	if got, want := node(t, js), "/ /board /items/T-1 true false lead lead lead"; got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }

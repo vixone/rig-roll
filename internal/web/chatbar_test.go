@@ -20,7 +20,7 @@ const with_ = (tokens) => seat(1, { context: { tokens, window: 1000000, percent:
 }
 
 // The Chat view has the context in the member's one row, as a bar with
-// figures; the Board's panel, which is narrow, has the figures alone.
+// figures.
 func TestTheChatsRowHoldsTheContext(t *testing.T) {
 	js := chatBarJS(t) + `
 const full = draw(with_(144000));
@@ -28,13 +28,10 @@ console.log(rows(full).map((r) => r.props['data-row'] || r.props.class).join(','
 console.log(all(rows(full)[0], (n) => n.tag === 'button').map((b) => b.props.id).join(','));
 const two = draw(seat(2, { runsOn: 'Runs on sonnet.' }));
 console.log(rows(two).map((r) => r.props['data-row'] || r.props.class).join(','));
-S.mode = 'board'; S.boardOpen = 'T-5';
-console.log(!!bar(panelOf(BUILDER)) + ' ' + text(byData(panelOf(BUILDER), 'row', 'who')));
 `
 	want := "who\n" +
 		"chat-task,chat-model,auto-toggle\n" +
-		"who,runs-on,copies\n" +
-		"false Builder-1building · 2 hopus-5-5 · 12k of 1M"
+		"who,runs-on,copies"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

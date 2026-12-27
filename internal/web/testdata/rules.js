@@ -72,9 +72,9 @@ async (page, { url, team, long, width, part }) => {
     const low = Math.min(...heads.map((h) => h[0]));
     for (const [px, lane] of heads) if (px - low > 2) out.push({ rule: 'is a taller heading', element: 'heading "' + lane + '"', detail: Math.round(px) + ' px, others ' + Math.round(low) });
 
-    // 4. A message box stays inside what holds it, the Board's panel or the bar.
-    for (const e of [...document.querySelectorAll('#board-panel .cbox, .footbar .cbox')].filter(shown)) {
-      const holder = e.closest('#board-panel, .footbar');
+    // 4. A message box stays inside the bar that holds it.
+    for (const e of [...document.querySelectorAll('.footbar .cbox')].filter(shown)) {
+      const holder = e.closest('.footbar');
       const c = e.getBoundingClientRect(), p = holder.getBoundingClientRect();
       const px = Math.max(c.bottom - p.bottom, p.top - c.top, c.right - p.right, p.left - c.left);
       if (px > 1) out.push({ rule: 'runs past what holds it', element: 'message box in ' + own(holder), detail: Math.round(px) + ' px' });
@@ -117,8 +117,7 @@ async (page, { url, team, long, width, part }) => {
       const page_ = document.scrollingElement, strip = rect('.notices');
       off('html', page_.scrollHeight - page_.clientHeight);
       off('footer.footbar', rect('.footbar').bottom - (strip ? strip.top : innerHeight));
-      for (const q of ['#board', '#board-panel', '#feed', '#centre-scroll']) if (rect(q)) off(q, rect(q).bottom - rect('.fbody').bottom);
-      if (rect('#board-panel')) off('Send in the panel', rect('#board-panel .cbox .gbtn.ink').bottom - rect('#board-panel').bottom);
+      for (const q of ['#board', '#card-sheet', '#feed', '#centre-scroll']) if (rect(q)) off(q, rect(q).bottom - rect('.fbody').bottom);
       const side = document.querySelector('.side');
       if (innerWidth > 900) off('nav.side', Math.max(side.scrollHeight - side.clientHeight, rect('.side').bottom - innerHeight));
     }
@@ -223,12 +222,12 @@ async (page, { url, team, long, width, part }) => {
     // Stop shows only while the member works: then the box stands under its feed.
     // The questions below take the panel's height, so the notices the views above
     // closed are brought back.
-    await show("A card's chat on the Board", run((id) => {
+    await show("A task over the Board", run((id) => {
       localStorage.setItem('rigroll.closedCards', '[]');
-      openBoardChat(S.board.tasks.find((t) => t.id === id));
-    }, ids.build), '#board-panel .cbox .gbtn.bad');
+      openCard(id);
+    }, ids.build), '#card-sheet [data-chat]');
     const notices = await page.locator('.nlist>.notice').count(), need = width > 900 ? 3 : 1;
-    if (notices < need) missing.push("A card's chat on the Board: " + notices + ' notices, not ' + need);
+    if (notices < need) missing.push("A task over the Board: " + notices + ' notices, not ' + need);
   } else if (part === 'chat') {
     await show('Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id');
     await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
@@ -351,19 +350,19 @@ async (page, { url, team, long, width, part }) => {
     const card = async () => {
       await go(home + '?view=board')();
       await page.locator('#board .blane').first().waitFor();
-      await run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build)();
-      await page.locator('#board-panel .cbox').waitFor();
+      await run((id) => openCard(id), ids.build)();
+      await page.locator('#card-sheet #item-title').waitFor();
     };
     const views = [
       ['Board', go(home + '?view=board'), '#board .blane'],
       ['Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id'],
       ['Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id'],
       ['A waiting task', go(home + '?m=lead&open=' + ids.waiting), '#item-title'],
-      ["A card's chat on the Board", card, '#board-panel .cbox'],
+      ["A task over the Board", card, '#card-sheet #item-title'],
       ["A card's chat with long drafts", async () => {
         await card();
         await run(() => { S.drafts['p:' + S.boardOpen] = S.drafts[lead()] = 'a long draft\n'.repeat(12); render(); })();
-      }, '#board-panel .cbox'],
+      }, '#card-sheet #item-title'],
     ];
     for (const height of [560, 480]) {
       await page.setViewportSize({ width, height });
@@ -386,7 +385,7 @@ async (page, { url, team, long, width, part }) => {
     await page.setViewportSize({ width, height: 360 });
     await views.at(-1)[1]();
     await settle();
-    for (const [id, px] of await page.evaluate(() => ['tell', 'say'].map((id) => [id, document.getElementById(id).offsetHeight]))) {
+    for (const [id, px] of await page.evaluate(() => ['tell'].map((id) => [id, document.getElementById(id).offsetHeight]))) {
       if (px < 44) faults.push({ view: 'Long drafts at 360', rule: 'is too low to show a line', element: '#' + id, detail: px + ' px' });
     }
   } else if (part === 'windows') {
@@ -411,8 +410,8 @@ async (page, { url, team, long, width, part }) => {
       await window_(label, async () => { await run(() => openSettings('members'))(); await settle(); await run((cell) => { S.cell = cell; S.cellShow = true; render(); }, cell)(); }, '.mwin');
     }
     await window_('The More menu', async () => {
-      await run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build)();
-      await page.locator('#board-panel #more-btn').click();
+      await run((id) => openCard(id), ids.build)();
+      await page.locator('#card-sheet #more-btn').click();
     }, '#more-menu');
     await factories(3)();
     // What opens from the bar: over 900px or not, the open bar is there.
