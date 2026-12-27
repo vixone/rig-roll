@@ -23,7 +23,7 @@ func TestAGoalIsOneRowAndOneCard(t *testing.T) {
 	src := pageScript(t)
 	side := sideJS(t, src) + fn(t, src, "goalLine") + fn(t, src, "money") + fn(t, src, "lineMoves") + goalJS + `
 const goal = { id: 'T-1', member: 'lead', title: 'All of it', state: 'open', phase: 'stopped', place: 'Blocked', needs: [{ id: 'T-3' }], goal: GOAL };
-const S = { fid: 'f', m: 'lead', mode: 'tasks', jump: '', unfold: {}, open: {}, fac: { items: [goal,
+const S = { fid: 'f', m: 'lead', mode: 'tasks', jump: 't-', open: {}, fac: { items: [goal,
   { id: 'T-2', member: 'lead', title: 'Parser', state: 'done', partOf: 'T-1' },
   { id: 'T-3', member: 'lead', title: 'Printer', state: 'waiting', partOf: 'T-1', queue: 1 },
   { id: 'T-7', member: 'lead', title: 'Plain', state: 'open', queue: 2 },
@@ -41,7 +41,7 @@ S.jump = 't-3'; console.log(shows(draw()));
 		"first,true;down,T-8 first,true;up,T-7\n" +
 		"Part of a task1: T-3"
 	if got := node(t, side); got != want {
-		t.Errorf("the list:\n%s\nwant\n%s", got, want)
+		t.Errorf("the window of tasks:\n%s\nwant\n%s", got, want)
 	}
 
 	board := waitsJS(t) + fn(t, src, "goalLine") + fn(t, src, "money") + goalJS + `

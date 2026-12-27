@@ -75,6 +75,7 @@ func TestTheListShowsWhoIsAtWork(t *testing.T) {
 seatRing = (m, copy) => 'ring of ' + (copy || m.name); MS[1].copies = [{ name: 'builder-2', displayName: 'Builder-2' }];
 const run = (id, atWork) => Object.assign(task(id, 'lead', 'open', 'running'), { atWork });
 S.fac.items = [run('T-1', { kind: 'member', name: 'Builder-2', stage: 'build' }), run('T-2', { kind: 'check' }), run('T-3', { kind: 'merge' }), run('T-4', null)];
+S.jump = 'Task'; // the window lists what holds the words typed
 for (const r of all(draw(), (n) => n.props['data-item'])) console.log(r.props['data-item'], all(r, (n) => n.props.class === 'sb-end').map(words).join() || '-');
 `
 	want := "T-1 ring of builder-2\nT-2 checking\nT-3 merging\nT-4 -"
