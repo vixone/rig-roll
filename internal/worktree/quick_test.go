@@ -17,7 +17,7 @@ func answers(project, dir string, names []string) map[string]string {
 	a := map[string]string{
 		"IsRepo":        fmt.Sprint(IsRepo(dir)),
 		"Root":          Root(dir),
-		"CheckoutError": fmt.Sprint(CheckoutError(dir) == nil),
+		"CheckoutError": fmt.Sprint(checkoutError(dir) == nil),
 		"isWorktreeOf":  fmt.Sprint(isWorktreeOf(project, dir)),
 		"onBranch":      OnBranch(dir),
 		"merging":       fmt.Sprint(Merging(dir)),
@@ -276,10 +276,9 @@ func TestWorktreeRecordsAreReadAsGitDoes(t *testing.T) {
 
 func TestBranchesAreListedInOneStartOfGit(t *testing.T) {
 	project, _ := newFactory(t)
-	if p, _ := placeOf(project); true {
-		if any, ok := p.refsUnder(headsPrefix + "rig-roll/"); any || !ok {
-			t.Errorf("a project without branches of rig-roll's: any %v, sure %v", any, ok)
-		}
+	p, _ := placeOf(project)
+	if any, ok := p.refsUnder(headsPrefix + "rig-roll/"); any || !ok {
+		t.Errorf("a project without branches of rig-roll's: any %v, sure %v", any, ok)
 	}
 	run(t, project, "branch", "rig-roll/T-1-merged")
 	run(t, project, "checkout", "-q", "-b", "rig-roll/T-2-ahead")

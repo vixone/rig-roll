@@ -65,11 +65,14 @@ func gitRaw(dir string, args ...string) (string, string, error) {
 	return gitRawEnv(dir, nil, args...)
 }
 
+// noGit is what is said when there is no git to run.
+const noGit = "git is not installed or not on the PATH"
+
 // gitOnce runs git once; gitRawEnv (records.go) is what to call.
 func gitOnce(dir string, env []string, args ...string) (string, string, error) {
 	path, err := exec.LookPath("git")
 	if err != nil {
-		return "", "", errors.New("git is not installed or not on the PATH")
+		return "", "", errors.New(noGit)
 	}
 	cmd := exec.Command(path, args...)
 	cmd.Dir = dir
@@ -114,15 +117,15 @@ func Init(dir string) error {
 	return err
 }
 
-// BareSaid is what rig-roll says when the owner's checkout has
+// bareSaid is what rig-roll says when the owner's checkout has
 // core.bare = true: git refuses every merge there.
-const BareSaid = "The project folder's git setting core.bare is true, so git cannot merge. Set it back with: git config core.bare false"
+const bareSaid = "The project folder's git setting core.bare is true, so git cannot merge. Set it back with: git config core.bare false"
 
-// CheckoutError says in plain words why git cannot merge in project, or
+// checkoutError says in plain words why git cannot merge in project, or
 // nil when project is a working tree (git rev-parse --is-inside-work-tree
 // says true). Merge asks it first, so nothing is tried in a checkout
 // that cannot take a merge.
-func CheckoutError(project string) error {
+func checkoutError(project string) error {
 	if _, ok := placeOf(project); ok {
 		return nil
 	}
@@ -131,7 +134,7 @@ func CheckoutError(project string) error {
 		return nil
 	}
 	if b, _, _ := gitRaw(project, "config", "--bool", "--get", "core.bare"); trim(b) == "true" {
-		return errors.New(BareSaid)
+		return errors.New(bareSaid)
 	}
 	said := trim(errOut)
 	if said == "" {
@@ -153,22 +156,15 @@ func IsRepo(dir string) bool {
 // info/exclude file, once. It works from a worktree too: the file is the one
 // shared by all worktrees of the repository.
 func Exclude(project, pattern string) error {
-	pattern = trim(pattern)
-	if pattern == "" {
-		return errors.New("the pattern to exclude is empty")
-	}
-	p, ok := placeOf(project)
-	if !ok {
-		common, err := git(project, "rev-parse", "--git-common-dir")
-		if err != nil {
+	var file string
+	if p, ok := placeOf(project); ok {
+		file = filepath.Join(p.common, "info", "exclude")
+	} else {
+		var err error
+		if file, err = gitPath(project, "info/exclude"); err != nil {
 			return fmt.Errorf("could not find the git folder of %s: %w", project, err)
 		}
-		p.common = filepath.FromSlash(trim(common))
-		if !filepath.IsAbs(p.common) {
-			p.common = filepath.Join(project, p.common)
-		}
 	}
-	file := filepath.Join(p.common, "info", "exclude")
 	data, err := os.ReadFile(file)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("could not read %s: %w", file, err)
@@ -258,19 +254,28 @@ func Ensure(project, work string) error {
 	if _, err := Head(project, "HEAD"); err != nil {
 		return fmt.Errorf("the repository at %s has no commits yet, so rig-roll cannot make a worktree for it; make a first commit and try again", project)
 	}
-	if entries, err := os.ReadDir(work); err == nil && len(entries) > 0 {
-		return fmt.Errorf("the folder %s already exists and is not a worktree of this repository; move it away so rig-roll can make its worktree there", work)
+	if err := readyFolder(project, work, "its"); err != nil {
+		return err
+	}
+	if _, err := git(project, "worktree", "add", "--detach", work, "HEAD"); err != nil {
+		return fmt.Errorf("could not create the worktree at %s: %w", work, err)
+	}
+	return nil
+}
+
+// readyFolder makes sure a worktree of project can be added at dir; whose
+// names the worktree in the refusal.
+func readyFolder(project, dir, whose string) error {
+	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
+		return fmt.Errorf("the folder %s already exists and is not a worktree of this repository; move it away so rig-roll can make %s worktree there", dir, whose)
 	}
 	// Forget worktrees whose folders are gone, so that adding one at the
 	// same place again is allowed.
 	if err := prune(project); err != nil {
 		return fmt.Errorf("could not clean up old worktrees: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(work), 0o755); err != nil {
-		return fmt.Errorf("could not create %s: %w", filepath.Dir(work), err)
-	}
-	if _, err := git(project, "worktree", "add", "--detach", work, "HEAD"); err != nil {
-		return fmt.Errorf("could not create the worktree at %s: %w", work, err)
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return fmt.Errorf("could not create %s: %w", filepath.Dir(dir), err)
 	}
 	return nil
 }
@@ -328,11 +333,11 @@ func BranchExists(dir, branch string) bool {
 }
 
 func isDirty(dir string) (bool, error) {
-	out, err := git(dir, "status", "--porcelain", "--untracked-files=all")
+	files, err := Uncommitted(dir)
 	if err != nil {
 		return false, fmt.Errorf("could not read the status of %s: %w", dir, err)
 	}
-	return trim(out) != "", nil
+	return len(files) > 0, nil
 }
 
 // Start puts the worktree at work on branch: it creates the branch from
@@ -404,9 +409,6 @@ func identity(dir string) []string {
 // CommitAll commits every change in work, new files included. It returns
 // false when there was nothing to commit.
 func CommitAll(work, message string) (bool, error) {
-	if trim(message) == "" {
-		message = "rig-roll: save changes"
-	}
 	if _, err := git(work, "add", "-A"); err != nil {
 		return false, fmt.Errorf("could not stage the changes in %s: %w", work, err)
 	}
@@ -427,6 +429,26 @@ func CommitAll(work, message string) (bool, error) {
 	return true, nil
 }
 
+// countCommits is how many commits to has that from does not.
+func countCommits(repo, from, to string) (int, error) {
+	out, err := git(repo, "rev-list", "--count", from+".."+to, "--")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(trim(out))
+}
+
+// nulList splits git's -z output; nil when it names nothing.
+func nulList(out string) []string {
+	var list []string
+	for _, s := range strings.Split(out, "\x00") {
+		if s != "" {
+			list = append(list, s)
+		}
+	}
+	return list
+}
+
 // Ahead returns how many commits branch has that base does not, and the
 // files those commits change.
 func Ahead(repo, branch, base string) (int, []string, error) {
@@ -438,28 +460,18 @@ func Ahead(repo, branch, base string) (int, []string, error) {
 		if sameCommit(from, to) {
 			return ahead{}, nil // a branch at its base
 		}
-		out, err := git(repo, "rev-list", "--count", from+".."+to, "--")
+		n, err := countCommits(repo, from, to)
 		if err != nil {
 			return ahead{}, fmt.Errorf("could not count the commits on %s that are not on %s: %w", branch, base, err)
-		}
-		n, err := strconv.Atoi(trim(out))
-		if err != nil {
-			return ahead{}, fmt.Errorf("git gave an unexpected commit count %q", trim(out))
 		}
 		if n == 0 {
 			return ahead{}, nil
 		}
-		out, err = git(repo, "diff", "--name-only", "-z", from+"..."+to, "--")
+		out, err := git(repo, "diff", "--name-only", "-z", from+"..."+to, "--")
 		if err != nil {
 			return ahead{}, fmt.Errorf("could not list the files changed on %s: %w", branch, err)
 		}
-		var files []string
-		for _, f := range strings.Split(out, "\x00") {
-			if f != "" {
-				files = append(files, f)
-			}
-		}
-		return ahead{n, files}, nil
+		return ahead{n, nulList(out)}, nil
 	})
 	// The caller may add to the list, and the kept one must stay as it is.
 	return got.n, slices.Clone(got.files), err
@@ -491,7 +503,7 @@ func Uncommitted(work string) ([]string, error) {
 // merge commit. When git refuses or the merge conflicts, the merge is aborted
 // so the checkout is exactly as it was, and the error says why.
 func Merge(project, branch string) error {
-	if err := CheckoutError(project); err != nil {
+	if err := checkoutError(project); err != nil {
 		return err
 	}
 	if err := checkBranch(project, branch); err != nil {
@@ -503,6 +515,9 @@ func Merge(project, branch string) error {
 	return merge(project, branch, branch, "--no-edit")
 }
 
+// errMidMerge refuses a merge into a checkout that already has one open.
+var errMidMerge = errors.New("your checkout is already in the middle of a merge; finish or abort it first")
+
 // merge merges rev, called name, into the branch checked out at project.
 func merge(project, rev, name string, message ...string) error {
 	target := OnBranch(project)
@@ -510,7 +525,7 @@ func merge(project, rev, name string, message ...string) error {
 		return errors.New("your checkout is not on a branch (detached HEAD), so there is nothing to merge into; check out a branch and try again")
 	}
 	if Merging(project) {
-		return errors.New("your checkout is already in the middle of a merge; finish or abort it first")
+		return errMidMerge
 	}
 	before, err := Head(project, "HEAD")
 	if err != nil {
@@ -608,13 +623,7 @@ func Merging(dir string) bool {
 // unmerged lists the files git still marks as conflicted in dir.
 func unmerged(dir string) []string {
 	out, _ := git(dir, "diff", "--name-only", "-z", "--diff-filter=U")
-	var files []string
-	for _, f := range strings.Split(out, "\x00") {
-		if f != "" {
-			files = append(files, f)
-		}
-	}
-	return files
+	return nulList(out)
 }
 
 // BeginMerge merges base into the branch checked out in the worktree work,
@@ -709,7 +718,8 @@ func CheckResolved(work, base, before string, files []string) error {
 }
 
 // Slug turns a title into a short branch-safe slug: lower case letters,
-// digits and dashes, at most 40 characters, no dash at either end.
+// digits and dashes, at most 40 characters, no dash at either end; "" when
+// the title has no letter or digit.
 func Slug(title string) string {
 	var b strings.Builder
 	dash := false
@@ -726,19 +736,15 @@ func Slug(title string) string {
 	if len(s) > 40 {
 		s = s[:40]
 	}
-	s = strings.Trim(s, "-")
-	if s == "" {
-		return "untitled"
-	}
-	return s
+	return strings.Trim(s, "-")
 }
 
 // Head returns the commit a branch points at.
 func Head(repo, branch string) (string, error) {
-	if p, ok := placeOf(repo); ok {
-		// HEAD and a branch always name a commit. For a tag or a commit
-		// id git has to look at the object.
-		if full, id, found, ok := p.find(branch); ok && found && (full == "HEAD" || strings.HasPrefix(full, headsPrefix)) {
+	// A full id is not taken on trust: git has to look at the object, as for
+	// a tag.
+	if !fullID.MatchString(branch) {
+		if id, ok := CommitOf(repo, branch); ok {
 			return id, nil
 		}
 	}
@@ -876,7 +882,6 @@ func BuildCandidate(project, dir, base string, branches []string) (*Candidate, e
 		// candidate may become a goal's branch.
 		args := append(identity(dir), "merge", "--no-ff", "-m", "Merge branch '"+b+"'", at)
 		if _, _, err := gitRaw(dir, args...); err != nil {
-			git(dir, "merge", "--abort")
 			git(dir, "reset", "--hard", "--quiet", "HEAD")
 			c.Clashed = append(c.Clashed, b)
 			continue

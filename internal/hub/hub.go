@@ -3,6 +3,7 @@
 package hub
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -13,7 +14,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -443,18 +443,9 @@ func (h *Hub) Overview() Overview {
 	return o
 }
 
-var slugRE = regexp.MustCompile(`[^a-z0-9]+`)
-
 // Slug turns a name into a factory id.
 func Slug(name string) string {
-	s := strings.Trim(slugRE.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	if len(s) > 40 {
-		s = strings.Trim(s[:40], "-")
-	}
-	if s == "" {
-		s = "factory"
-	}
-	return s
+	return cmp.Or(worktree.Slug(name), "factory")
 }
 
 // CreateRequest says how to make a factory.
