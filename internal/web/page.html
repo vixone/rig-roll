@@ -492,7 +492,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 /* Members: one line per member; a value has no box until it is pointed at,
    focused or open, and its window hangs under it. */
-.mrow{display:grid;grid-template-columns:116px minmax(0,1fr) 84px 100px 120px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
+.mrow{display:grid;grid-template-columns:116px minmax(0,1fr) 84px 92px 136px;align-items:center;gap:0 10px;padding:8px 16px;min-height:50px;box-sizing:border-box}
 .mhead{min-height:0;font-size:12px;color:var(--mute)}
 .mwho{display:flex;align-items:center;gap:10px;min-width:0;font-weight:600}
 .mcell{position:relative;min-width:0}.mcap{display:none;font-size:12px;color:var(--mute)}
@@ -522,10 +522,11 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
    window as wide as the row. The second range is where the side list still
    takes its room. */
 @media (max-width: 920px), (min-width: 951px) and (max-width: 1200px){
-.mrow{position:relative;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
+.mrow{position:relative;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:12px 14px}
 .mhead{display:none}.mhead+.seat-card{border-top:0}.mcap{display:block}.mwho{grid-column:1/-1}
 .mcell{position:static}
 .mhint{grid-column:1/-1;margin:0}
+[id^=mfb-]{height:auto;min-height:32px}[id^=mfb-] .ellip{white-space:normal}
 .mwin,.mwin.right{top:auto;left:14px;right:14px;width:auto !important;margin-top:4px}
 }
 @media (max-width: 450px){
