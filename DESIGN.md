@@ -240,7 +240,7 @@ What fills a member's context has six parts. The three that every request carrie
 - **Mono** (11 to 13px): ids, paths, commands, branches, key hints.
 - Figures in tables and charts have equal widths (`tabular-nums`).
 
-**The page is drawn at 125%.** Every size in this document is a measure before that: a 13px button is 16px on the screen. The owner reads the page from a distance. The scale is one value, `--scale` in `page.html`; a part of the window (`vh`, `vw`) is divided by it, a place the pointer gives goes through `pg()`, and a breakpoint is the width of the window. `scale_test.go` checks it.
+**The page is drawn at its measures.** Every size in this document is the size on the screen at the browser's 100%: a 13px button is 13px. The scale is one value, now 1, `--scale` in `page.html`; a part of the window (`vh`, `vw`) is divided by it, a place the pointer gives goes through `pg()`, and a breakpoint is the width of the window. `scale_test.go` checks it.
 
 **Mono means exact.** Mono is for what the owner may copy or compare. A sentence is in Geist.
 
@@ -260,7 +260,7 @@ The page is made for a computer's screen. It fills the window, and each part scr
 - **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box of its own; the bar's writes to the Lead, and *Board* in the header leads back. You make a task in the Lead's chat or with *New task* on the Board.
 - **The left bar** is Side with a Line at its right. A team's square is 38px with its letters, never the same for two teams; the open one has an Accent line, and a warm dot says a card waits on you. With more teams than fit, only the squares scroll. A view is its icon over its word.
 - **The chat alone** (`F`, or the button at the end of its line) has no left bar and no right bar, only the header, the chat's line, the column and the box. What waits on you then stands in the header. The other views always keep the left bar.
-- **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. At 1125px and less, where the page stacks, it stays at the bottom of the window.
+- **The bar** stands under the view of a team's page, never over its end. Its box is the only one for its member: the chat has none of its own. At 900px and less, where the page stacks, it stays at the bottom of the window.
 - **The right bar** stands beside the header, the view and the bar, on Side with a Line at its left. The fold button puts it away, and while it is away the button shows how many cards wait. In Chat and Tasks it then leaves the strip at the right edge, under the header: a ring is 28px in a 38px square, the open chat's has an Accent line, a green dot says the seat works and a warm one that it waits on you. The rings under the Lead's scroll. News are plain rows; a card that waits is an ask card with its buttons sharing the width.
 - **The Board** takes all the width the right bar leaves. A card opens its task in a 420px panel over the right side of the Board, beside the right bar.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px), by day. The chosen one is a title, a ruled strip of the facts that stand out, the bars, and under a line the chosen request. Nothing there has a frame of its own but a switch and a field, and one thing takes the warm colour: the small arrow and figure of a conversation that went past the handover limit, in the list and at the fact that says when.
@@ -269,7 +269,7 @@ The page is made for a computer's screen. It fills the window, and each part scr
 
 Space is 4, 6, 8, 10, 12 and 14px inside things, 16px in cards and 24px at the edge of the page. A row of the sidebar is 30px high, a button in the header 32px, any other control 36px, a field on a card that asks 40px. In a dense row a control is 28px.
 
-At 1475px and less the right bar is away until its button slides it over the page, and the strip stands in its place in Chat and Tasks. At 1125px and less the page stacks, the left bar lying across the top, so that it can be used in a small window; that layout gets no design of its own.
+At 1180px and less the right bar is away until its button slides it over the page, and the strip stands in its place in Chat and Tasks. At 900px and less the page stacks, the left bar lying across the top, so that it can be used in a small window; that layout gets no design of its own.
 
 ## Depth
 
