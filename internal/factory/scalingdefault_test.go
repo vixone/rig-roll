@@ -73,7 +73,7 @@ func TestATeamThatExistsKeepsItsScaling(t *testing.T) {
 		yaml := filepath.Join(DefDir(dir), "factory.yaml")
 		for _, line := range []string{"", "x-rig-roll:\n  scaling: " + map[bool]string{true: "false", false: "true"}[on] + "\n"} {
 			f.Close()
-			b := readFile(t, yaml)
+			b := read(t, yaml)
 			os.WriteFile(yaml, []byte(b+line), 0o644)
 			if err := Restored(dir, []string{"/elsewhere"}, false); err != nil {
 				t.Fatal(err)

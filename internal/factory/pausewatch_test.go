@@ -25,7 +25,7 @@ func TestAPauseSetsARetroAsideAndNotesAreStillWritten(t *testing.T) {
 	f.Hold("lead")
 	f.queueLeadNote("", "owner", "are you there", "", true, nil)
 	f.Hold("lead") // its next look finds the owner waiting
-	waitFor(t, "the owner answered", func() bool { return prompts(t, log, "are you there") == 1 })
+	waitFor(t, "the owner answered", func() bool { return sentWith(t, log, "are you there") == 1 })
 	noted := make(chan error, 1)
 	go func() {
 		_, err := f.AddNote("builder", "Keep this.")
@@ -114,12 +114,12 @@ func TestNothingStartsByItselfWhilePaused(t *testing.T) {
 	f.retroDue()
 	f.queueLeadNote("", "note", "NOTE-A", "", false, nil)
 	time.Sleep(500 * time.Millisecond)
-	if n := prompts(t, log, "NOTE-A") + len(retroPrompts(t, log)) + len(tasksOf(f, id)); n != 0 {
+	if n := sentWith(t, log, "NOTE-A") + len(promptsMarked(t, log, "· retro]")) + len(tasksOf(f, id)); n != 0 {
 		t.Fatalf("%d started while paused", n)
 	}
 	f.Resume()
 	waitFor(t, "all three", func() bool {
 		tick(f)
-		return prompts(t, log, "NOTE-A") == 1 && len(retroPrompts(t, log)) == 1 && len(tasksOf(f, id)) == 1
+		return sentWith(t, log, "NOTE-A") == 1 && len(promptsMarked(t, log, "· retro]")) == 1 && len(tasksOf(f, id)) == 1
 	})
 }

@@ -64,7 +64,7 @@ func TestTheSpendIsWhatTheSessionFilesSay(t *testing.T) {
 	for _, s := range p.Seats {
 		got += fmt.Sprintf("%s=%v ", s.Name, s.Spend)
 	}
-	if got != "Lead=3 Analyst=0 Builder=24 Other=64 " && got != "Analyst=0 Builder=24 Lead=3 Other=64 " {
+	if got != "Lead=3 Analyst=0 Builder=24 Other=64 " {
 		t.Errorf("seats: %s", got)
 	}
 	if p.Cached != .9 || p.Requests != 5 || len(p.Tools) != 1 || p.Tools[0] != (UsageTool{"bash", 4, 4}) {

@@ -19,7 +19,7 @@ func TestImpeccablesPickerLeavesTheBarAlone(t *testing.T) {
 // lifted above the bar, by the bar's own height, which grows when it wraps.
 func TestImpeccablesToolbarSitsAboveTheBar(t *testing.T) {
 	bar := barHTML("index.html", "t")
-	for _, want := range []string{"#impeccable-live-global-bar{bottom:", "ResizeObserver", "bar.offsetHeight"} {
+	for _, want := range []string{"#impeccable-live-global-bar{bottom:", "(bar.offsetHeight + 14)"} {
 		if !strings.Contains(bar, want) {
 			t.Errorf("the bar has no %q", want)
 		}

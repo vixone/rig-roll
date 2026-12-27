@@ -58,7 +58,9 @@ func lookTeam(t *testing.T) (*Factory, string) {
 	lookTick = 20 * time.Millisecond
 	t.Cleanup(func() { lookTick = was })
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	return openTools(t, dir), dir
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	return f, dir
 }
 
 func retroNow(t *testing.T, f *Factory) {
@@ -230,7 +232,8 @@ func TestARestartNeitherLosesTheLookNorRunsItTwice(t *testing.T) {
 			pitest.Rule{Match: retroMatch, Reply: junkReply("No task."), Until: leadUntil})
 	}
 	log = rules(lead.File)
-	f = openTools(t, dir)
+	f = openTeam(t, dir)
+	t.Cleanup(f.Close)
 	waitFor(t, "the Lead's turn", func() bool { return len(promptsMarked(t, log, "· retro]")) == 1 })
 	looks := promptsMarked(t, log, junkLookMatch)
 	if len(looks) == 0 || !strings.Contains(looks[len(looks)-1], "restarted while you were on this look") {
@@ -239,7 +242,8 @@ func TestARestartNeitherLosesTheLookNorRunsItTwice(t *testing.T) {
 	f.Close()
 
 	log = rules("")
-	f = openTools(t, dir)
+	f = openTeam(t, dir)
+	t.Cleanup(f.Close)
 	why := retroEntries(t, f, 1)[0].Why
 	if n := len(promptsMarked(t, log, junkLookMatch)); n != 0 {
 		t.Errorf("the finished look ran again: %d prompts", n)

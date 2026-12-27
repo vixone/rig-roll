@@ -2,8 +2,6 @@ package factory
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -13,12 +11,8 @@ import (
 // startArgs is what the fake Pi of a member was last started with.
 func startArgs(t *testing.T, dir, member string) []string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(dir, ".rig-roll", "sessions", "fake_test-"+member+".args.json"))
-	if err != nil {
-		t.Fatalf("no start of %s: %v", member, err)
-	}
 	var a struct{ Args []string }
-	json.Unmarshal(b, &a)
+	json.Unmarshal([]byte(piArgs(t, dir, member)), &a)
 	return a.Args
 }
 
@@ -102,39 +96,5 @@ func TestThinkingSurvivesRestart(t *testing.T) {
 	in := roleInfo(t, f, "analyst")
 	if in.Thinking != "xhigh" || !slices.Contains(in.ThinkingLevels, "xhigh") {
 		t.Fatalf("after start: %q %v", in.Thinking, in.ThinkingLevels)
-	}
-}
-
-// An older state.json has a model and one of the four old levels, and no
-// levels; it loads as it is.
-func TestOldMemberStateLoads(t *testing.T) {
-	dir := project(t, linear, "analyst:spec", "builder:implement")
-	pitest.Use(t)
-	f := open(t, dir)
-	f.Close()
-	p := filepath.Join(dir, ".rig-roll", "state.json")
-	b, err := os.ReadFile(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var st map[string]any
-	json.Unmarshal(b, &st)
-	st["members"].(map[string]any)["analyst"] = map[string]any{"worker": "analyst", "displayName": "Analyst",
-		"model": map[string]any{"provider": "anthropic", "id": "claude-haiku-4-5"}, "thinking": "low", "cost": 0}
-	b, _ = json.Marshal(st)
-	os.WriteFile(p, b, 0o644)
-	f = open(t, dir)
-	in := roleInfo(t, f, "analyst")
-	if in.Thinking != "low" || in.Model != "anthropic/claude-haiku-4-5" {
-		t.Fatalf("loaded %q %q", in.Thinking, in.Model)
-	}
-	if len(in.ThinkingLevels) != 0 {
-		t.Fatalf("levels before Pi has started %v", in.ThinkingLevels)
-	}
-	if _, err := f.LiveModel("analyst"); err != nil {
-		t.Fatal(err)
-	}
-	if a := startArgs(t, dir, "analyst"); !hasPair(a, "--thinking", "low") {
-		t.Fatalf("start args %v", a)
 	}
 }

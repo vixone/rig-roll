@@ -143,7 +143,7 @@ func TestAtItsHighestAWaitingStageSaysSo(t *testing.T) {
 	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer-1"] == waiting })
 	waitLine(t, f, "Reviewer is no longer held.")
 	review.Open()
-	otherMerge(t, f, "T-1", "T-2")
+	otherMerge(t, f)
 }
 
 // Builder 1..1: the second task waits in line and says it is Builder's
@@ -219,7 +219,7 @@ func TestScalingOffStartsNoSecondCopy(t *testing.T) {
 		t.Fatalf("a copy started with scaling off: %v", sizeLog(f))
 	}
 	review.Open()
-	otherMerge(t, f, "T-1", "T-2")
+	otherMerge(t, f)
 }
 
 // Without git the Scaling list says once why tasks run one at a time.

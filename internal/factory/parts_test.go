@@ -357,15 +357,18 @@ func TestWhatWaitedForTheTaskWaitsForItsParts(t *testing.T) {
 	}
 }
 
-func leadRunning(f *Factory, kind string) bool {
+func leadRunning(f *Factory, kind string) bool { return runningTurn(f, kind).Running }
+
+// runningTurn is a copy of the Lead's running turn of a kind, or a zero one.
+func runningTurn(f *Factory, kind string) LeadTurn {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, t := range f.st.LeadQueue {
 		if t.Kind == kind && t.Running {
-			return true
+			return *t
 		}
 	}
-	return false
+	return LeadTurn{}
 }
 
 func TestAGateTurnOfASplitTaskFilesNoTask(t *testing.T) {

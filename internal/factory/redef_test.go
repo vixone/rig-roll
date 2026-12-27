@@ -176,7 +176,7 @@ func TestAnUndoKeepsTheSwitchesAsTheyAreNow(t *testing.T) {
 	pitest.Use(t)
 	src := sourceDef(t, dir)
 	yaml := filepath.Join(src, "factory.yaml")
-	os.WriteFile(yaml, []byte(strings.Replace(readFile(t, yaml), `"0.1"`, `"0.2.0"`, 1)), 0o644)
+	os.WriteFile(yaml, []byte(strings.Replace(read(t, yaml), `"0.1"`, `"0.2.0"`, 1)), 0o644)
 	f := open(t, dir)
 	yes, no := true, false
 	if err := f.PatchConfig(ConfigPatch{Auto: &yes}); err != nil {

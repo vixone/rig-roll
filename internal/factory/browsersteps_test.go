@@ -24,11 +24,7 @@ func browserFake(t *testing.T) (f *Factory, run func() []string) {
 	os.WriteFile(filepath.Join(DefDir(dir), "workers", "builder", "worker.md"),
 		[]byte("---\nworkerRole: implement\nx-rig-roll:\n  extras: [browser]\n---\n## Role\n\nYou build.\n"), 0o644)
 	pitest.Use(t)
-	f, err := Open(Options{ID: "test", Name: "Test", Project: dir})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(f.Close)
+	f = open(t, dir)
 	m, work, err := f.toolMember("builder", "browser")
 	if err != nil {
 		t.Fatal(err)

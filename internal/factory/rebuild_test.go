@@ -98,9 +98,9 @@ func TestTellLeadReachesTheLeadAndShowsOnThePage(t *testing.T) {
 }
 
 func TestToolsExtensionGatesHubRebuild(t *testing.T) {
-	s := string(toolsExtension)
-	gate, tool := strings.Index(s, `process.env.RIGROLL_CAN_REBUILD === "1"`), strings.Index(s, `name: "hub_rebuild"`)
-	if gate < 0 || tool < gate {
-		t.Fatal("hub_rebuild is not behind RIGROLL_CAN_REBUILD")
+	got := extRun(t, "", `const has = () => "hub_rebuild" in tools; const before = has();
+process.env.RIGROLL_CAN_REBUILD = "1"; mod.default(pi); console.log(before, has());`)
+	if got != "false true" {
+		t.Fatalf("hub_rebuild registered without and with RIGROLL_CAN_REBUILD: %s", got)
 	}
 }

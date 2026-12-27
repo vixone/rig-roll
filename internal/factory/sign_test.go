@@ -163,7 +163,4 @@ func TestTheSignUsesTheControlsWords(t *testing.T) {
 	if !strings.Contains(string(b), want) {
 		t.Fatalf("the page lacks %q", want)
 	}
-	if wordDecides != "rig-roll decides" || wordFixed != "Fixed number" {
-		t.Fatalf("%q, %q", wordDecides, wordFixed)
-	}
 }

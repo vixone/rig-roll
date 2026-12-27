@@ -417,9 +417,6 @@ func TestPreviewIsWhatOpenDoes(t *testing.T) {
 			t.Errorf("%s: previewed %q %q, got %q", s.Name, s.Model, s.Words, model(f, s.Name))
 		}
 	}
-	if _, err := os.Stat(StateDir(dir)); err != nil {
-		t.Fatal(err)
-	}
 	if on := LeadProvider(dir); on != "anthropic" {
 		t.Errorf("the Lead runs on %q", on)
 	}

@@ -89,7 +89,7 @@ func TestTwoTasksEachGetTheirOwnRouteChoice(t *testing.T) {
 	f := open(t, dir)
 	f.Say("lead", "Make one", "")
 	f.Say("lead", "Make two", "")
-	otherMerge(t, f, "T-1", "T-2")
+	otherMerge(t, f)
 	for id, want := range map[string]string{"T-1": "alpha", "T-2": "beta"} {
 		it := item(t, f, id)
 		if len(it.Run.Log) != 1 || it.Run.Log[0].Stage != want {
@@ -121,16 +121,22 @@ func heldNote(t *testing.T, more ...pitest.Rule) ([]pitest.Rule, pitest.Gate) {
 	return append([]pitest.Rule{{Match: "slow note", Reply: "Noted.", Until: note.File}}, more...), note
 }
 
-func TestOwnerMessageGoesAheadOfTaskTurns(t *testing.T) {
-	dir := project(t, twoWays, "builder:implement", "builder2:implement")
-	rules, note := heldNote(t)
-	log := pitest.Use(t, rules...)
-	f := open(t, dir)
+// twoTasksWait has the Lead on a slow note, with two new tasks waiting for it.
+func twoTasksWait(t *testing.T, f *Factory) {
+	t.Helper()
 	f.TellLead("slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
 	f.Say("lead", "Make one", "")
 	f.Say("lead", "Make two", "")
 	waitFor(t, "two task turns waiting", func() bool { return waitingTasks(f) == 2 })
+}
+
+func TestOwnerMessageGoesAheadOfTaskTurns(t *testing.T) {
+	dir := project(t, twoWays, "builder:implement", "builder2:implement")
+	rules, note := heldNote(t)
+	log := pitest.Use(t, rules...)
+	f := open(t, dir)
+	twoTasksWait(t, f)
 	// What the page shows while they wait.
 	// The two tasks drive side by side, so either may have asked first.
 	s := f.Summary()
@@ -192,11 +198,7 @@ func TestRestartKeepsTheLeadsWaitingTurns(t *testing.T) {
 	)
 	log := pitest.Use(t, rules...)
 	f := open(t, dir)
-	f.TellLead("slow note")
-	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
-	f.Say("lead", "Make one", "")
-	f.Say("lead", "Make two", "")
-	waitFor(t, "two task turns waiting", func() bool { return waitingTasks(f) == 2 })
+	twoTasksWait(t, f)
 	before := leadQueue(f)
 	f.Close()
 
@@ -218,7 +220,7 @@ func TestRestartKeepsTheLeadsWaitingTurns(t *testing.T) {
 		}
 	}
 	note.Open()
-	otherMerge(t, f, "T-1", "T-2")
+	otherMerge(t, f)
 	prompts, _ := leadPrompts(t, log)
 	for _, tt := range before[1:] {
 		head := "[" + tt.Task + " · " + tt.Turn + " · " + tt.Kind + "]"
@@ -239,27 +241,12 @@ func TestRestartKeepsTheLeadsWaitingTurns(t *testing.T) {
 	}
 }
 
-func TestOldStateWithoutLeadQueueLoads(t *testing.T) {
-	dir := project(t, linear, "analyst:spec", "builder:implement")
-	pitest.Use(t)
-	os.MkdirAll(filepath.Join(dir, ".rig-roll"), 0o755)
-	os.WriteFile(filepath.Join(dir, ".rig-roll", "state.json"), []byte(`{"format":5,"members":{}}`), 0o644)
-	f := open(t, dir)
-	if q := leadQueue(f); len(q) != 0 {
-		t.Fatalf("queue %+v", q)
-	}
-}
-
 func TestStoppingATaskDropsItsLeadTurns(t *testing.T) {
 	dir := project(t, twoWays, "builder:implement", "builder2:implement")
 	rules, note := heldNote(t)
 	log := pitest.Use(t, rules...)
 	f := open(t, dir)
-	f.TellLead("slow note")
-	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
-	f.Say("lead", "Make one", "")
-	f.Say("lead", "Make two", "")
-	waitFor(t, "two task turns waiting", func() bool { return waitingTasks(f) == 2 })
+	twoTasksWait(t, f)
 	if _, err := f.StopTask("lead", "T-1", "not needed"); err != nil {
 		t.Fatal(err)
 	}

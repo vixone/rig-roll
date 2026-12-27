@@ -26,8 +26,7 @@ func TestAClashBeforeTheReviewGoesBackToTheBuilder(t *testing.T) {
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
 	)
 	f := open(t, dir)
-	off := false
-	f.PatchConfig(ConfigPatch{Route: &off})
+	f.PatchConfig(ConfigPatch{Route: ptr(false)})
 	f.Say("lead", "Change the readme", "")
 	waitFor(t, "the build", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	// Another task is merged meanwhile and changes the same line.
@@ -70,8 +69,7 @@ func TestNoClashWhenOtherFilesChanged(t *testing.T) {
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
 	)
 	f := open(t, dir)
-	off := false
-	f.PatchConfig(ConfigPatch{Route: &off})
+	f.PatchConfig(ConfigPatch{Route: ptr(false)})
 	f.Say("lead", "Change the readme", "")
 	waitFor(t, "the build", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	os.WriteFile(filepath.Join(dir, "other.txt"), []byte("other\n"), 0o644)
@@ -85,13 +83,24 @@ func TestNoClashWhenOtherFilesChanged(t *testing.T) {
 	}
 }
 
+// taskBranch gives a hand-made task its branch off the project's and a
+// worktree for it, and returns the worktree.
+func taskBranch(t *testing.T, f *Factory, it *Item) string {
+	t.Helper()
+	it.Branch = "rig-roll/" + it.ID
+	it.Run.Base = strings.TrimSpace(git(t, f.Project, "rev-parse", "--abbrev-ref", "HEAD"))
+	git(t, f.Project, "branch", it.Branch)
+	w := filepath.Join(t.TempDir(), it.ID)
+	git(t, f.Project, "worktree", "add", "-q", w, it.Branch)
+	return w
+}
+
 // One clash note per pair of tasks (T-131): the pair in the other order
 // says nothing, a new shared file gives one more note naming only it, and
 // a restart repeats none, as the pairs told are saved.
 func TestOneClashNotePerPairOfTasks(t *testing.T) {
 	a, b := task71("T-1", "work"), task71("T-2", "work")
 	f := handMade(t, a, b)
-	base := strings.TrimSpace(git(t, f.Project, "rev-parse", "--abbrev-ref", "HEAD"))
 	work := map[string]string{}
 	edit := func(it *Item, file string) {
 		os.WriteFile(filepath.Join(work[it.ID], file), []byte(it.ID+"\n"), 0o644)
@@ -99,11 +108,7 @@ func TestOneClashNotePerPairOfTasks(t *testing.T) {
 		git(t, work[it.ID], "commit", "-q", "-m", it.ID)
 	}
 	for _, it := range []*Item{a, b} {
-		it.Branch = "rig-roll/" + it.ID
-		it.Run.Base = base
-		git(t, f.Project, "branch", it.Branch)
-		work[it.ID] = filepath.Join(t.TempDir(), it.ID)
-		git(t, f.Project, "worktree", "add", "-q", work[it.ID], it.Branch)
+		work[it.ID] = taskBranch(t, f, it)
 		edit(it, "README.md")
 	}
 	// The notes on the two tasks, the pair's first one first.

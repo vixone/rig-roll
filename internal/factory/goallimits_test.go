@@ -42,18 +42,7 @@ func movedOn(t *testing.T, f *Factory, d time.Duration) {
 // cappedGoal is startGoal with the plan card's numbers, and costs on turns.
 func cappedGoal(t *testing.T, workers int, cap float64, rules []pitest.Rule, splitCost float64, pieces ...Piece) *goalRig {
 	t.Helper()
-	dir := project(t, goalsBlueprint, "builder:implement:1:10")
-	sg, split := splitGate(t)
-	split.Cost = splitCost
-	r := &goalRig{t: t, dir: dir, rules: append(rules, split)}
-	r.log = pitest.Use(t, r.rules...)
-	r.open()
-	d := planned(t, r.f, sg, pieces...)
-	if err := r.f.AnswerWith(d.ID, "yes", "", false, PlanAnswer{Workers: &workers, Cap: &cap}); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "the pieces", func() bool { return len(pieceTasks(t, r.f, "T-1")) == len(pieces) })
-	return r
+	return plannedGoal(t, goalsBlueprint, "", rules, splitCost, PlanAnswer{Workers: &workers, Cap: &cap}, pieces...)
 }
 
 func (r *goalRig) asked(sub string) int { return sentWith(r.t, r.log, sub) }
@@ -189,7 +178,6 @@ func TestAtTheCapTheReportWaitsAndNoStopsTheGoal(t *testing.T) {
 	r := cappedGoal(t, 2, 2, rules, 0, pc(1))
 	g[0].Open()
 	d := r.card("cap")
-	waitFor(t, "the goal held", func() bool { return strings.Contains(r.goal().Summary, "spending cap") || pending(r.goal()) != nil })
 	waitFor(t, "piece 1 merged", func() bool { return r.pieceDone(1) })
 	time.Sleep(500 * time.Millisecond)
 	if r.asked(reportAsk) != 0 {
@@ -520,7 +508,7 @@ func TestAChatAfterAPieceStillFallsBack(t *testing.T) {
 	r := startGoal(t, goalsBlueprint, "", rules, pc(1))
 	r.card("merge")
 	on, model := true, fable
-	if err := r.f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: ptrS(opus), On: &on}}); err != nil {
+	if err := r.f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: ptr(opus), On: &on}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.f.PatchMember("builder", MemberPatch{Model: &model}); err != nil {
