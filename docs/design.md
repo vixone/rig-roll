@@ -1138,7 +1138,8 @@ mission-vuhq.40.
    session, so it survives a restart; the row says "Compact asked" or
    "Fresh start asked" beside the context and so does the menu entry, which
    does nothing more; a fresh start
-   replaces a compaction. After the step under way rig-roll ends the turn by
+   replaces a compaction that has not begun. While Pi compacts, neither can be
+   asked for: both entries are off, and rig-roll refuses a fresh start. After the step under way rig-roll ends the turn by
    a steer, as at the limit, writes the note and starts fresh, or compacts,
    and sends the request again. Pi's `compact` aborts a turn under way, so it
    is never called in one. The stage's brief then counts as not yet sent, so

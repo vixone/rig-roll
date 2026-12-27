@@ -375,7 +375,8 @@ func (f *Factory) drive(id string) {
 		for _, qi := range f.line() {
 			// The task just driven keeps its own summary: the owner's
 			// answer may have set it while the run was stopping.
-			if qi.ID != id && waitingToStart(qi.Summary) && qi.Summary != startingLine {
+			// In a pause or before a rebuild nothing starts.
+			if qi.ID != id && !f.noStarts() && waitingToStart(qi.Summary) && qi.Summary != startingLine {
 				qi.Summary = startingLine
 				f.saveItem(qi)
 				break

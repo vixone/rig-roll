@@ -12,6 +12,28 @@ import (
 
 // A pause (T-331) holds the members, starts nothing and, at Resume, goes on
 // in the same session and folder.
+// A task that ends in a paused team starts no other: the next in line goes on
+// saying that the work is paused.
+func TestATaskThatEndsInAPauseLeavesTheNextQueued(t *testing.T) {
+	dir := project(t, buildReview, "builder:implement", "reviewer:review")
+	build := heldBuild(t)
+	f := open(t, dir)
+	f.Say("lead", "Make alpha", "")
+	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
+	if err := f.Pause("you", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	f.Say("lead", "Make beta", "")
+	if _, err := f.StopTask("lead", "T-1", "not wanted"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "T-1 to end", func() bool { f.mu.Lock(); defer f.mu.Unlock(); return !f.isActive("T-1") })
+	if s := item(t, f, "T-2").Summary; s != pauseQueued {
+		t.Fatalf("the next task says %q", s)
+	}
+	build.Open()
+}
+
 func TestAPauseHoldsMembersAndResumeGoesOnWhereItWas(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
 	build := heldBuild(t, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})

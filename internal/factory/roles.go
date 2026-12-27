@@ -357,6 +357,8 @@ type CopyInfo struct {
 	Running     bool   `json:"running"`
 	Session     string `json:"-"`
 	Asked       string `json:"asked,omitempty"` // "fresh" or "compact", still to come (asked.go)
+	// Compacting while Pi summarises: no fresh start then (asked.go).
+	Compacting bool `json:"compacting,omitempty"`
 	// Context is this copy's own, for the row of its chat.
 	Context ContextUsage `json:"context"`
 }

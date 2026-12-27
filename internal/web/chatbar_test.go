@@ -62,7 +62,7 @@ console.log(label(with_(144000)));
 
 // The More menu's Compact and Fresh start act on the copy the row names,
 // also while it works (T-284), and are greyed with the reason when one is
-// asked for; a greyed one does nothing.
+// asked for, and both while the copy compacts; a greyed one does nothing.
 func TestTheContextActionsOfTheMenu(t *testing.T) {
 	js := chatBarJS(t) + `
 const acts = (mem) => { S.moreOpen = true; return itemsOf(draw(mem)).filter((b) => /^(Compact|Fresh start)/.test(text(b))); };
@@ -72,7 +72,8 @@ const idle = BUILDER.copies.map((c) => Object.assign({}, c, { status: 'idle' }))
 const fresh = seat(1, { copies: [Object.assign({}, BUILDER.copies[0], { asked: 'fresh' })] });
 const cases = [['working member', seat(1), ''], ['chosen at work', seat(3), 'builder-2'], ['chosen idle', seat(3), 'builder-3'],
   ['none chosen, at work', seat(3), ''], ['none chosen, idle', seat(3, { status: 'idle', copies: idle }), ''],
-  ['no figures', NONE, ''], ['lead', LEAD, ''], ['fresh asked', fresh, '']];
+  ['no figures', NONE, ''], ['lead', LEAD, ''], ['fresh asked', fresh, ''],
+  ['compacting', seat(1, { copies: [Object.assign({}, BUILDER.copies[0], { compacting: true, asked: 'compact' })] }), '']];
 for (const [what, mem, sel] of cases) {
   S.copySel.builder = sel;
   console.log(what + ': ' + says(mem) + ' -> ' + click(mem));
@@ -92,6 +93,7 @@ console.log(acts(fresh)[0].props.style.match(/color: [^;]+; cursor: \w+/)[0]);
 		"no figures:  -> nothing\n" +
 		"lead: " + on("lead") +
 		"fresh asked: true A fresh start is asked for, which makes it needless / true Comes after the step under way; the work then goes on -> nothing\n" +
+		"compacting: true It is compacting its chat; this can be pressed again when that is done / true It is compacting its chat; this can be pressed again when that is done -> nothing\n" +
 		"color: var(--off); cursor: default"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)

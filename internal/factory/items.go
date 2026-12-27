@@ -1508,7 +1508,8 @@ type MemberInfo struct {
 	Running        bool         `json:"running"`
 	Lead           bool         `json:"lead"`
 	Session        string       `json:"-"`
-	Asked          string       `json:"asked,omitempty"` // of the role's chat copy (asked.go)
+	Asked          string       `json:"asked,omitempty"`      // of the role's chat copy (asked.go)
+	Compacting     bool         `json:"compacting,omitempty"` // that copy, now
 	// Lowest and Highest are the role's bounds; Copies its copies now.
 	Lowest  int        `json:"lowest"`
 	Highest int        `json:"highest"`
@@ -1549,7 +1550,7 @@ type MemberInfo struct {
 // copyInfo describes one copy. Call with f.mu held.
 func (f *Factory) copyInfo(m *Member) CopyInfo {
 	m.mu.Lock()
-	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy], Context: m.ctx}
+	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy], Context: m.ctx, Compacting: m.compacting}
 	asks := ""
 	if it := f.items[c.Task]; it != nil && it.Run != nil {
 		c.Stage = it.Run.Stage
@@ -1602,8 +1603,13 @@ func (f *Factory) memberInfo(r *role) MemberInfo {
 		info.Missing, info.Offered = f.extraMissing(extras), f.offeredRows(extras)
 		info.Own = f.ownRows(r.Name)
 	}
-	if m := f.chatMember(r.Name); m != nil && m.sess().Want != nil {
-		info.Asked = m.sess().Want.Kind
+	if m := f.chatMember(r.Name); m != nil {
+		if w := m.sess().Want; w != nil {
+			info.Asked = w.Kind
+		}
+		m.mu.Lock()
+		info.Compacting = m.compacting
+		m.mu.Unlock()
 	}
 	if !info.Lead {
 		info.Removable = f.stageNaming(r.Name) == ""

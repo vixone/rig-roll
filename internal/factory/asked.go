@@ -16,6 +16,11 @@ import (
 // called in one. What was asked for is kept with the session until it
 // happened, so it survives a restart.
 
+// errCompacting refuses a fresh start while Pi summarises: the chat is being
+// made small already, and the task may end between the two (tidy.go), which
+// lost the fresh start.
+var errCompacting = errors.New("It is compacting now, which makes room already. Start fresh when that is done, if you still want to.")
+
 // Want is what was asked of a session and is still to come.
 type Want struct {
 	Kind         string `json:"kind"`                   // "fresh" or "compact"
@@ -94,9 +99,12 @@ func (m *Member) fresh(why string) error {
 func (m *Member) request(w Want) error {
 	if !m.askMu.TryLock() {
 		m.mu.Lock()
-		noting := m.noting || m.idleNote && !m.compacting
+		noting, compacting := m.noting || m.idleNote, m.compacting
 		m.mu.Unlock()
-		if noting && w.Kind == "fresh" {
+		if w.Kind == "fresh" && compacting {
+			return errCompacting
+		}
+		if w.Kind == "fresh" && noting {
 			return nil // it starts fresh already: no second one
 		}
 		return m.record(w)
@@ -183,7 +191,7 @@ func (m *Member) runAsked() error {
 			return err
 		}
 	}
-	// A fresh start asked for while it compacted comes right after.
+	// A fresh start asked for just as the compaction ended comes right after.
 	if next := m.wanted(); w.Kind == "compact" && next != nil && next.Kind == "fresh" {
 		return m.runAsked()
 	}
@@ -272,8 +280,14 @@ func (m *Member) compactNow(instructions string) error {
 	m.mu.Lock()
 	m.compacting = true
 	m.mu.Unlock()
-	// Until what was asked for is dropped: a press meanwhile is recorded.
-	defer func() { m.mu.Lock(); m.compacting = false; m.mu.Unlock() }()
+	// Until what was asked for is dropped: no fresh start meanwhile.
+	defer func() {
+		m.mu.Lock()
+		m.compacting = false
+		m.mu.Unlock()
+		f.emitMember(m)
+		f.changed()
+	}()
 	m.setBusy(true)
 	cmd := map[string]any{"type": "compact"}
 	if strings.TrimSpace(instructions) != "" {

@@ -4164,13 +4164,14 @@ function copyTask(c) {
 }
 // ctxActs are Compact and Fresh start, for the More menu. They act on cp, the
 // copy the row names (null: the member), also while it works: then they come
-// after the step under way, and asked says which one is waiting to.
+// after the step under way, and asked says which one is waiting to. While it
+// compacts neither can be pressed.
 function ctxActs(mem, cp) {
   const who = cp || mem, asked = who.asked || '';
   const act = (label, title, what, busy) => {
-    const mine = asked === what, needless = what === 'compact' && asked === 'fresh';
-    return { label: mine ? label + ' asked' : label, off: mine || needless, asked: mine,
-      title: mine ? 'Comes after the step under way; the work then goes on' : needless ? 'A fresh start is asked for, which makes it needless' : title,
+    const now = who.compacting, mine = !now && asked === what, needless = what === 'compact' && asked === 'fresh';
+    return { label: now && what === 'compact' ? 'Compacting now' : mine ? label + ' asked' : label, off: now || mine || needless, asked: mine,
+      title: now ? 'It is compacting its chat; this can be pressed again when that is done' : mine ? 'Comes after the step under way; the work then goes on' : needless ? 'A fresh start is asked for, which makes it needless' : title,
       act: () => memberAction(who.name, what, busy) };
   };
   return [act('Compact', 'Have Pi summarise older messages; a working member goes on after it', 'compact', 'Compacting…'),

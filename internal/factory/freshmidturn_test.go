@@ -2,6 +2,7 @@ package factory
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -480,10 +481,10 @@ func TestTheLeadsFreshAndCompactOfAWorkingMemberAreKept(t *testing.T) {
 // compactGate holds the fake Pi in a compaction until the gate opens.
 func compactGate(g pitest.Gate) pitest.Rule { return pitest.Rule{Match: "/compact", Until: g.File} }
 
-// A fresh start pressed while Pi compacts is still to come when the
-// compaction ends, and then happens: on an idle member, after a turn and in
-// the middle of one.
-func TestFreshStartPressedDuringACompaction(t *testing.T) {
+// No fresh start while Pi compacts: it is refused and nothing is kept for
+// later, on an idle member, after a turn and in the middle of one. Afterwards
+// it can be asked for again.
+func TestNoFreshStartWhileItCompacts(t *testing.T) {
 	for _, when := range []string{"idle", "after the final answer", "in a stage"} {
 		t.Run(when, func(t *testing.T) {
 			dir := project(t, buildOnly, "builder:implement")
@@ -518,16 +519,35 @@ func TestFreshStartPressedDuringACompaction(t *testing.T) {
 				g.Open()
 			}
 			waitFor(t, "the compaction", func() bool { return len(sentAs(log, "compact", "")) == 1 })
-			if err := f.FreshStart("builder"); err != nil {
-				t.Fatal(err)
+			compacting := func() bool {
+				for _, m := range f.Members() {
+					if m.Name == "builder" {
+						return m.Compacting && m.Copies[0].Compacting
+					}
+				}
+				return false
 			}
-			if f.Asked("builder") != "fresh" {
-				t.Fatalf("asked %q", f.Asked("builder"))
+			if !compacting() {
+				t.Fatal("the page is not told that it compacts")
+			}
+			if err := f.FreshStart("builder"); !errors.Is(err, errCompacting) {
+				t.Fatalf("a fresh start while it compacts: %v", err)
+			}
+			if f.Asked("builder") == "fresh" {
+				t.Fatal("the refused fresh start is kept")
 			}
 			c.Open()
-			waitFor(t, "the fresh session", func() bool { return lineAt(f, key) == key+".1" })
+			waitFor(t, "the compaction's end", func() bool { return !compacting() })
 			settled(t, f, "builder")
 			noErrors(t, f)
+			if got := lineAt(f, key); got != key {
+				t.Fatalf("it started fresh: %s", got)
+			}
+			if when == "idle" {
+				if err := f.FreshStart("builder"); err != nil || lineAt(f, key) != key+".1" {
+					t.Fatalf("a fresh start afterwards: %v, on %s", err, lineAt(f, key))
+				}
+			}
 		})
 	}
 }
