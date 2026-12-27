@@ -113,9 +113,26 @@ select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;heigh
 /* A short desktop window with notices: the list stays low, the chat's feed
    gives way and a long message scrolls in its box, so Send stays above the strip. */
 @media (min-width: 1126px) and (max-height: 800px){.nlist{max-height:calc(20vh / var(--scale))}.root:has(>.notices) [id=feed]{min-height:0 !important;padding-block:8px !important}.root:has(>.notices) #tell,.root:has(>.notices) #say{max-height:calc(30vh / var(--scale));overflow-y:auto !important}}
+/* The page fills the window, down to 600px of it (480px drawn a quarter
+   larger). Below 1126px with no notices it stays 800px high, as before. */
+.root{min-height:480px}
+@media (max-width: 1125px){.root:not(:has(>.notices)){min-height:640px}}
 /* Beside the Board the feed gives way down to nothing, so the box stays in its
    panel at any height. Where the page flows it keeps its 160px. */
 @media (min-width: 1126px){#board-panel [id=feed]{min-height:0 !important}}
+/* A low desktop window (under 800px): the chat's feed gives way, a long draft
+   scrolls in a low box and the Board's panel closes up, so nothing runs under
+   the bottom bar. */
+@media (min-width: 1126px) and (max-height: 799px){
+[id=feed]{min-height:0 !important}
+#tell,#say{max-height:max(44px, calc(50vh / var(--scale) - 180px)) !important;overflow-y:auto !important}
+#board-panel .panel-row{padding-block:4px !important}
+#board-panel [data-row=task]>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#board-panel [id=feed]{padding-block:4px !important}
+#board-panel .pane>div:last-child{padding-bottom:8px !important}
+#board-panel #say{padding-block:6px 0}
+#board-panel .cbox-foot{padding-block:2px 6px}
+}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
@@ -142,6 +159,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .shell.alone>.lbar{display:none}
 /* The thin bar: a square for each team, which alone scroll, then the views. */
 .lbar{flex:0 0 68px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0 8px;background:var(--side);border-right:1px solid var(--line)}
+@media (min-width: 1126px){.lbar{overflow:hidden auto;scrollbar-width:none}} /* a very low window: its buttons scroll */
 .lbar-teams{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;gap:6px;padding:3px 4px;overflow:hidden auto;scrollbar-width:none}
 .team{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--line2);border-radius:10px;background:transparent;font-size:12px;font-weight:600;color:var(--soft)}
 .team:hover{border-color:var(--edge2);color:var(--ink)}
@@ -309,7 +327,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
    and the buttons, which wrap together so Full screen never wraps alone; under
    them the copies as a strip of numbers. The task's name comes first: the
    model has no height, so when it does not fit beside the task it wraps out of
-   sight. On a phone Compact and Fresh start stand only in the menu. */
+   sight. A row shows what is, its menu what you can do (T-412). */
 .panel-row.own{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-sizing:border-box;min-height:60px;padding:9px 16px;border-bottom:1px solid var(--line);font-size:13px}
 .chat-id{flex:1 1 220px;min-width:0}
 .chat-id .panel-name{font-size:14px;line-height:20px;font-weight:600}
@@ -321,13 +339,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .chat-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--thumb)}.chat-dot.on{background:var(--ok)}
 .chat-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-left:auto;font-variant-numeric:tabular-nums}
 .chat-acts{display:flex;align-items:center;gap:2px;margin-left:auto}
+.ctx-asked{font-size:12px;color:var(--mute);white-space:nowrap}
+.panel-quiet .ctx-asked{font-family:Geist,system-ui,sans-serif;font-size:11px}
+@media (max-width: 560px){.panel-quiet .ctx-asked{width:9ch;white-space:normal;text-align:right}}
 .chat-acts .ibtn{border:0}.chat-acts .ibtn:hover,.chat-acts .ibtn[aria-expanded="true"],.chat-acts .ibtn[aria-pressed="true"]{background:var(--hover)}
 .copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:7px 16px;border-bottom:1px solid var(--line)}
 .copies button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;min-width:34px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}.copies button:hover{background:var(--hover);color:var(--ink)}
 .copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
 .seat-hold{padding:8px 16px 8px 58px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
 @media (max-width: 760px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
-@media (max-width: 560px){.chat-acts .cbtn{display:none}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 /* A field's variants; a later one wins where two set the same thing. */
 .field.auto{width:auto}
@@ -4337,7 +4357,7 @@ function panelWho(mem, now, own) {
   const busy = cp ? cp.status === 'working' : mem.status === 'working';
   const c = mem.context || {}, col = ctxColor(mem);
   const ctx = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
-  const model = panelModel(mem.model);
+  const model = panelModel(mem.model), asked = ctxAsked(mem, cp), right = ctx || asked;
   return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px' },
     seatRing(mem, cp ? cp.name : '', 20),
     h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
@@ -4345,13 +4365,15 @@ function panelWho(mem, now, own) {
     h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: var(--dim)' },
       // The separator is inside the model's box, so it goes away with the model.
       h('span', { class: 'panel-model', style: 'flex: 1 1 0; width: 0; min-width: 0; overflow: hidden' },
-        h('span', { class: 'ellip', style: 'display: block; text-align: right' + (ctx ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
-      ctx ? h('span', { style: 'flex: none' }, h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx)) : null),
+        h('span', { class: 'ellip', style: 'display: block; text-align: right' + (right ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
+      // What is asked for stands under the figures: beside them it would cut the name.
+      right ? h('span', { style: 'flex: none; display: flex; flex-direction: column; align-items: flex-end' },
+        ctx ? h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx) : null, asked) : null),
     end,
     S.moreOpen ? moreMenu(mem, cp, own) : null);
 }
 // chatHead is the row over a member's own chat (T-319): the copy's name, under
-// it what it does, then that copy's context, Compact and Fresh start. With All
+// it what it does, then that copy's context and what is asked for it. With All
 // picked, or none running, there is no copy to show those for.
 function chatHead(mem, own, end) {
   const cs = mem.copies || [], cp = chatCopy(mem), several = cs.length > 1;
@@ -4365,10 +4387,8 @@ function chatHead(mem, own, end) {
       h('div', { class: 'panel-name ellip', title: name }, name),
       h('div', { class: 'chat-does' }, h('span', { class: 'chat-now' }, chatDoes(mem, cp)), h('span', { class: 'chat-model', title: shortModel(mem.model) }, '· ' + model))),
     h('span', { class: 'chat-end' },
-      cp ? ctxMeter(mine) : null,
-      h('span', { class: 'chat-acts' },
-        cp ? ctxActs(mem, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label)) : null,
-        end)),
+      cp ? [ctxMeter(mine), ctxAsked(mem, cp)] : null,
+      h('span', { class: 'chat-acts' }, end)),
     S.moreOpen ? moreMenu(mine, cp, own) : null);
 }
 // chatDoes is the second line of that row: a dot, green at work, then the
@@ -4393,34 +4413,39 @@ function copyTask(c) {
   const it = ((S.fac && S.fac.items) || []).find((x) => x.id === c.task) || boardTask(c.task);
   return it ? c.task + ' ' + it.title : c.task;
 }
-// ctxActs are Compact and Fresh start, for the More menu and the buttons in a
-// member's own chat (chatHead). They act on cp, the copy the row names (null: the member), also while it works:
-// then they come after the step under way, and off says one is asked for.
+// ctxActs are Compact and Fresh start, for the More menu. They act on cp, the
+// copy the row names (null: the member), also while it works: then they come
+// after the step under way, and asked says which one is waiting to.
 function ctxActs(mem, cp) {
   const who = cp || mem, asked = who.asked || '';
   const act = (label, title, what, busy) => {
     const mine = asked === what, needless = what === 'compact' && asked === 'fresh';
-    return { label: mine ? label + ' asked' : label, off: mine || needless,
+    return { label: mine ? label + ' asked' : label, off: mine || needless, asked: mine,
       title: mine ? 'Comes after the step under way; the work then goes on' : needless ? 'A fresh start is asked for, which makes it needless' : title,
       act: () => memberAction(who.name, what, busy) };
   };
   return [act('Compact', 'Have Pi summarise older messages; a working member goes on after it', 'compact', 'Compacting…'),
     act('Fresh start', 'Write a handover note, then continue in a new session', 'fresh', 'Writing a handover note…')];
 }
-// moreEntries are the More menu's entries, in order; '-' is a divider. own is a member's own chat (panelWho): no Open
-// the task there, but How many copies, which opens the seat's scale control in
-// Settings, Members; with no copy picked there is no Compact or Fresh start.
+// ctxAsked is the row's word for a Compact or Fresh start that is asked for
+// and has not begun, or nothing.
+function ctxAsked(mem, cp) {
+  const e = ctxActs(mem, cp).find((a) => a.asked);
+  return e ? h('span', { class: 'ctx-asked', role: 'status', title: e.title }, e.label) : null;
+}
+// moreEntries are the More menu's entries, in order; '-' is a divider. It
+// holds what you can do and nothing its row shows or has a button for. own is
+// a member's own chat (panelWho): How many copies, which opens the seat's scale
+// control in Settings, Members; with no copy picked there is no Compact or
+// Fresh start.
 function moreEntries(mem, own, cp) {
-  const c = mem.context || {}, at = mem.handoverTokens || 0;
+  const at = mem.handoverTokens || 0;
   const [compact, freshStart] = ctxActs(mem, cp);
-  const used = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) + ' used' : '';
-  const fresh = at ? 'fresh start at ' + tokensText(at) : '';
   return [
-    own ? null : { label: 'Open the task', act: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); } },
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
     own && !cp ? null : '-',
-    own && !cp ? null : Object.assign(compact, { small: [used, fresh].filter(Boolean).join(' · ') }),
-    own && !cp ? null : freshStart,
+    own && !cp ? null : compact,
+    own && !cp ? null : Object.assign(freshStart, { small: at ? 'by itself at ' + tokensText(at) : '' }),
     '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
@@ -4474,7 +4499,7 @@ function boardView(mem, lk) {
       // Two rows, then the chat (T-112): the task, and the copy on it.
       h('div', { class: 'panel-row', 'data-row': 'task', style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line)' },
         h('span', { class: 'mono quiet', style: 'flex: 0 0 auto; padding-top: 7px' }, S.boardOpen),
-        h('span', { style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
+        h('span', { title: panelTask() ? panelTask().title : '', style: 'flex: 1; min-width: 0; padding-top: 5px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
         h('button', { class: 'gbtn small', id: 'panel-open', type: 'button', title: 'Open ' + S.boardOpen + ' in Tasks', onclick: () => openItem(lead(), S.boardOpen) }, 'Open'),
         closeButton(closeBoardChat, { id: 'board-close', 'aria-label': 'Close the chat' })),
       panelWho(mem, now),
@@ -8260,8 +8285,7 @@ function draw() {
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
   const notices = viewNotices(), follow = footFollows();
-  // Drawn a quarter larger, 640px is 800 of the window: less with notices, so the strip stays in sight.
-  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); min-height: ' + (notices ? '480px' : '640px') + '; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
+  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
     S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
