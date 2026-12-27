@@ -1,7 +1,7 @@
 package factory
 
 // A new team runs on the latest models of one provider the owner is signed
-// in to (T-231): the Lead on its strong line, every other member on its
+// in to: the Lead on its strong line, every other member on its
 // worker line. A seat keeps the choice "latest Opus", not one version: each
 // fresh session takes the newest one Pi offers. No version stands here.
 

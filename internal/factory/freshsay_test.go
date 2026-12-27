@@ -7,7 +7,7 @@ import (
 )
 
 // A fresh start asked for while a turn is ending is kept for later. The
-// message behind it does not overtake it (T-297).
+// message behind it does not overtake it.
 func TestAMessageDoesNotOvertakeAFreshStartAskedFor(t *testing.T) {
 	n := openNoteTeam(t, "builder:implement")
 	n.turn("builder")

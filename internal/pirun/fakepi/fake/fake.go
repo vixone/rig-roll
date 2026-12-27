@@ -59,7 +59,7 @@ type Rule struct {
 	Cost float64 `json:"cost,omitempty"`
 	// SignIn, when set, is the file that stands for Pi's sign-in: a fake
 	// started without it refuses prompts that hold Match, and only those,
-	// until it is started again (signin.go).
+	// until it is started again (signedOut).
 	SignIn string `json:"signIn,omitempty"`
 	// Until, when set, is a gate the turn waits at, in place of a delay:
 	// see held.

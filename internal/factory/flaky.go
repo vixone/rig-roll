@@ -24,8 +24,8 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// A check that runs and fails is run once more before its result counts
-// (T-293), so a test that fails by luck does not send its task back.
+// A check that runs and fails is run once more before its result counts,
+// so a test that fails by luck does not send its task back.
 
 // commandRun is one run of the check command.
 type commandRun struct {
@@ -342,8 +342,9 @@ const checkNoteMark = "rig-roll: a note on its check, nothing to answer."
 // (criteria.go).
 const criteriaNoteMark = "rig-roll: what counts as done changed, nothing to answer."
 
-// isCheckNote says whether a message the model was given is that note: it is
-// no side message and takes nothing from the hand-over.
+// isCheckNote says whether a message the model was given is the check note
+// or the criteria note: neither is a side message, and neither takes
+// anything from the hand-over.
 func isCheckNote(content []byte) bool {
 	return bytes.Contains(content, []byte(checkNoteMark)) || bytes.Contains(content, []byte(criteriaNoteMark))
 }

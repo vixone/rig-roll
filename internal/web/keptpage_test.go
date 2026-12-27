@@ -27,7 +27,7 @@ func paneJS(t *testing.T, src string) string {
 }
 
 // A task the Lead kept in the Backlog shows the reason under its title, as
-// text; out of the Backlog, or not judged, it shows none (T-164).
+// text; out of the Backlog, or not judged, it shows none.
 func TestAKeptTaskShowsItsReason(t *testing.T) {
 	src := pageScript(t)
 	js := paneStubs + treeJS + paneJS(t, src) + `

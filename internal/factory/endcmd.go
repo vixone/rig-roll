@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// The Lead's message can end the command a member is in (T-301). Pi gives a
+// The Lead's message can end the command a member is in. Pi gives a
 // steer only once the running tool calls have ended, and its abort ends the
 // whole turn, so the extension runs each shell call with a signal of its own
 // and ends the calls named by /rigroll-end (rigroll-tools.ts).

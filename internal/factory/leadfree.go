@@ -9,7 +9,7 @@ import (
 )
 
 // Steps rig-roll takes itself when there is nothing for the Lead to judge
-// (T-70), so a task costs the Lead fewer turns. A team that wants the Lead
+// so a task costs the Lead fewer turns. A team that wants the Lead
 // on every route and report sets x-rig-roll.leadRoutes: ask in its
 // factory.yaml (ofs.Factory.AskLead).
 

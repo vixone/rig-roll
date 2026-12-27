@@ -160,7 +160,7 @@ func TestOneBadPieceGoesBackAndTheOthersGoOn(t *testing.T) {
 	r.onGoal(4)
 	waitFor(t, "the bad piece at work again", func() bool { return r.said("check failed with your work") > 0 })
 
-	// A run that fails is run once more (T-293).
+	// A run that fails is run once more.
 	all, bad3 := "p1.txt p2.txt p3.txt p4.txt p5.txt", "p1.txt p2.txt p3.txt"
 	want := []string{all, all, "p1.txt", "p1.txt p2.txt", bad3, bad3,
 		"p1.txt p2.txt p4.txt", "p1.txt p2.txt p4.txt p5.txt"}
@@ -302,7 +302,7 @@ func TestARestartDuringTheSharedCheckLosesNoPiece(t *testing.T) {
 func TestARestartBetweenTwoMergesMergesNoPieceTwice(t *testing.T) {
 	g, pass := pitest.NewGate(t), pitest.NewGate(t)
 	once, twice := pitest.NewGate(t).File, pitest.NewGate(t).File
-	// The shared run fails, twice (T-293), then each is tried alone and p2's
+	// The shared run fails, twice, then each is tried alone and p2's
 	// is held.
 	file, check := pieceLog(t, "if mkdir '"+once+"' 2>/dev/null || mkdir '"+twice+"' 2>/dev/null; then exit 1; fi; if [ -f p2.txt ]; then "+heldBy(pass.File)+"; fi")
 	r := startGoal(t, goalsBlueprint, check, append([]pitest.Rule{reportRule}, parts(3, g.File)...), pc(1), pc(2), pc(3))

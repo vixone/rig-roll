@@ -6,7 +6,7 @@ import (
 )
 
 // A handed task says where it is once, in its state pill; the short tag
-// beside it stays away (T-266).
+// beside it stays away.
 func TestAHandedTaskHasNoSecondTag(t *testing.T) {
 	js := fn(t, pageScript(t), "lineTag") + `
 console.log(JSON.stringify([

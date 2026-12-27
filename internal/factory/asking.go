@@ -8,7 +8,7 @@ import (
 	"rigroll/internal/ofs"
 )
 
-// A stage waits for its question's answer (T-136). A member asks with
+// A stage waits for its question's answer. A member asks with
 // ask_owner and ends its turn, as the tool tells it to. That turn's last
 // words are no hand-over: the stage is not over. So the run keeps the stage
 // (Run.Asking) and the copy, waits until none of the stage's questions is

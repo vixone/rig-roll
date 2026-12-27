@@ -2,7 +2,7 @@ package web
 
 import "testing"
 
-// A task's tag says both: who reviews, and what the check does (T-200).
+// A task's tag says both: who reviews, and what the check does.
 func TestATasksTagSaysTheReviewAndItsCheck(t *testing.T) {
 	src := pageScript(t)
 	js := atTagJS(t, src) + `

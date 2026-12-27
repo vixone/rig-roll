@@ -19,7 +19,7 @@ func (f *Factory) overLimit() bool {
 	return l > 0 && f.st.Spend[today()] >= l
 }
 
-// ErrSpendLimit refuses team work once the factory reached its limit.
+// errSpendLimit refuses team work once the factory reached its limit.
 func (f *Factory) errSpendLimit() error {
 	return fmt.Errorf("%s reached today's spend limit of %s. The owner can raise it on the card, or in Settings, Spend.", f.Name, Dollars(f.limitToday()))
 }

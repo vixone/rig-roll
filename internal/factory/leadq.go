@@ -34,7 +34,7 @@ import (
 type leadTurn struct {
 	ID     string `json:"id"`
 	Task   string `json:"task,omitempty"` // empty for a turn about no task
-	Kind   string `json:"kind"`           // size gate route report stage card member note owner retro backlog look long
+	Kind   string `json:"kind"`           // a key of kindWords
 	Prompt string `json:"prompt"`
 	Owner  bool   `json:"owner,omitempty"` // the owner's own message: it goes ahead of task turns
 	// Follow is a second try of the turn just answered ("your reply did
