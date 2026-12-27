@@ -273,7 +273,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .footbar:not(:has(>.toend)){padding-top:8px}
 .footbar .cbox{display:flex;flex-wrap:wrap;align-items:flex-end}
 .cbox>.att-row{width:100%;box-sizing:border-box;padding:10px 12px 0}
-.footbar .cbox textarea{flex:1;min-width:0;padding:11px 14px}
+.footbar .cbox textarea{flex:1;min-width:0;border-top-width:11px;padding:0 14px 11px}
 .footbar .cbox-foot{flex:none;flex-wrap:nowrap;padding:6px}
 /* The arrow back to the newest (T-422) floats just above the box, over the
    conversation's last lines. Beside the Board it stands on a line of no
@@ -352,7 +352,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cbox{border:1px solid var(--edge);border-radius:10px;background:var(--card)}
 .cbox:focus-within{border-color:var(--accent)}
 .cbox.busy{border-color:var(--ok-edge)}
-.cbox textarea{display:block;width:100%;box-sizing:border-box;resize:none;border:0;background:transparent;line-height:1.5;padding:12px 14px 4px;outline:none}
+.cbox textarea{display:block;width:100%;box-sizing:border-box;resize:none;border:0 solid transparent;border-top-width:12px;background:transparent;line-height:1.5;padding:0 14px 4px;outline:none} /* the space on top is a border: text that scrolls stops under it */
 .cbox-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px}
 /* The box under a conversation floats (T-430): a raised, rounded surface. */
 :where(.footbar,#board-panel) .cbox{background:var(--raised);border-color:var(--line2);border-radius:14px}
@@ -362,7 +362,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
    the box. A row shows what is, its menu what you can do (T-412). */
 .chat-set{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-right:auto;font-variant-numeric:tabular-nums}.chat-set .cbtn{color:var(--mute)}.chat-set .cbtn:hover{color:var(--ink)}
 .chat-set .ctx-meter{padding:0 9px}.chat-set .ctx-at{display:none}
-.footbar .cbox.two{display:block}.footbar .cbox.two textarea{width:100%;padding-bottom:4px}.footbar .cbox.two .cbox-foot{flex-wrap:wrap}
+.footbar .cbox:is(.two,.tall){display:block}.footbar .cbox:is(.two,.tall) textarea{width:100%;padding-bottom:4px}.footbar .cbox:is(.two,.tall) .cbox-foot{flex-wrap:wrap}.footbar .cbox.tall .cbox-foot>:first-child{margin-right:auto}
 .chat-task{min-width:0;padding:0;border:0;background:transparent;color:var(--soft);line-height:18px;text-align:left;cursor:pointer}.chat-task:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.chat-task:focus-visible{outline-offset:-2px}
 .chat-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--thumb)}.chat-dot.on{background:var(--ok)}
 .ctx-asked{font-size:12px;color:var(--mute);white-space:nowrap}
@@ -8132,11 +8132,28 @@ function growTo(content, line, pad, win, rows) {
 // GROW_BOXES names each growing box and the thread above it, which stays at
 // its bottom when the box grows, if it was there.
 const GROW_BOXES = { say: 'feed', tell: 'centre-scroll', reply: 'centre-scroll', 'bd-say': 'bd-feed' };
+// tallBox gives the text of the bar's one-line box the whole width, with the
+// buttons in a row under it, once it needs a second line. It stays so until the
+// box is empty, or it would jump back and forth as the wider line fits again.
+function tallBox(el) {
+  const box = el.id === 'tell' && el.closest('.cbox');
+  if (!box) return;
+  if (!el.value) el.__tall = false;
+  else if (!el.__tall) {
+    box.classList.remove('tall');
+    el.style.height = 'auto';
+    const cs = getComputedStyle(el);
+    el.__tall = el.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) > 1.5 * parseFloat(cs.lineHeight);
+    el.__fit = null;
+  }
+  box.classList.toggle('tall', !!el.__tall);
+}
 function fitBox(el) {
   if (!el || GROW_BOXES[el.id] === undefined) return;
   // Where the page flows it is the page that follows (chatScroll).
   const sc = chatScroll(document.getElementById(GROW_BOXES[el.id]));
   const top = sc ? sc.scrollTop : 0, atEnd = !!sc && sc.scrollHeight - top - sc.clientHeight < 4;
+  tallBox(el);
   const key = el.value + '\u0000' + el.clientWidth + '\u0000' + window.innerHeight;
   let g = el.__fit && el.__fit.key === key ? el.__fit.g : null;
   if (!g) {

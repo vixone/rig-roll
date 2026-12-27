@@ -46,7 +46,7 @@ console.log(all(r, (n) => n.props.class === 'again').map((n) => text(n).split(da
 // measuring it for a moment made the thread taller.
 func TestAGrowingBoxLeavesAReaderFurtherUp(t *testing.T) {
 	src := pageScript(t)
-	want(t, fn(t, src, "growTo")+fn(t, src, "pg")+fn(t, src, "fitBox")+`
+	want(t, fn(t, src, "growTo")+fn(t, src, "pg")+fn(t, src, "tallBox")+fn(t, src, "fitBox")+`
 const GROW_BOXES = { say: 'feed' }, chatScroll = (x) => x, window = { innerHeight: 1000 };
 const thread = { scrollHeight: 2000, clientHeight: 400, scrollTop: 1550 };
 const style = {};
@@ -57,6 +57,21 @@ const document = { documentElement: {}, getElementById: () => thread };
 function getComputedStyle() { return { lineHeight: '20px', paddingTop: '10px', paddingBottom: '10px' }; }
 fitBox(box); console.log(thread.scrollTop);
 `, "1550")
+}
+
+// The box to the Lead starts as one line with its buttons beside the text. Text
+// that needs a second line gets the whole width, and keeps it until the box is
+// empty, also when the wider line would fit it in one again.
+func TestALongTextToTheLeadGetsTheWholeWidth(t *testing.T) {
+	want(t, fn(t, pageScript(t), "tallBox")+`
+const names = new Set(['cbox']);
+const cbox = { classList: { remove: (n) => names.delete(n), toggle: (n, on) => on ? names.add(n) : names.delete(n) } };
+const getComputedStyle = () => ({ lineHeight: '20px', paddingTop: '0px', paddingBottom: '11px' });
+const box = { id: 'tell', value: '', style: {}, closest: () => cbox,
+  get scrollHeight() { return 11 + 20 * Math.ceil(this.value.length / (names.has('tall') ? 70 : 40)); } };
+for (const n of [0, 30, 50, 60, 30, 0, 30]) { box.value = 'x'.repeat(n); tallBox(box); console.log(n + ' ' + [...names].join(' ')); }
+box.id = 'say'; box.value = 'x'.repeat(90); tallBox(box); console.log('say ' + [...names].join(' '));
+`, "0 cbox", "30 cbox", "50 cbox tall", "60 cbox tall", "30 cbox tall", "0 cbox", "30 cbox", "say cbox")
 }
 
 // In a real browser, at the desktop width and where the page flows: a box of

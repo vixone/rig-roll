@@ -80,6 +80,13 @@ async (page, { url, team, long, width, part }) => {
       if (px > 1) out.push({ rule: 'runs past what holds it', element: 'message box in ' + own(holder), detail: Math.round(px) + ' px' });
     }
 
+    // Text of more than one line has the whole width of the box in the bar.
+    for (const e of [...document.querySelectorAll('.footbar .cbox textarea')].filter(shown)) {
+      const lines = e.value ? e.scrollHeight / parseFloat(getComputedStyle(e).lineHeight) : 0;
+      const px = e.closest('.cbox').getBoundingClientRect().width - e.getBoundingClientRect().width;
+      if (lines > 2 && px > 4) out.push({ rule: 'is squeezed by its buttons', element: 'message box', detail: Math.round(px) + ' px narrower' });
+    }
+
     // 5. The bar under a team's page is one column, centred and at most 720
     // wide: the small line under the box has the box's edges, and in a chat so
     // does the conversation above it.
