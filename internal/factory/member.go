@@ -219,7 +219,7 @@ func (m *Member) displayName() string {
 
 // Title capitalises a worker name for display: "code-review" is "Code review".
 func Title(s string) string {
-	return capitalFirst(strings.ReplaceAll(strings.ReplaceAll(s, "-", " "), "_", " "))
+	return capital(strings.ReplaceAll(strings.ReplaceAll(s, "-", " "), "_", " "))
 }
 
 func (m *Member) idleChan() chan struct{} {

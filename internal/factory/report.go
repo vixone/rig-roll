@@ -45,7 +45,7 @@ func (f *Factory) oneByOneWhy() string {
 // oneByOneNote is the Scaling list's standing note for such a team.
 func (f *Factory) oneByOneNote() string {
 	if f.def.Report {
-		return "A research team runs one task at a time."
+		return capital(reportOneByOne)
 	}
 	return noGitNote
 }

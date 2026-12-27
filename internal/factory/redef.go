@@ -208,17 +208,8 @@ func (f *Factory) toolChanges(p *ofs.UpdatePlan) string {
 	var lines []string
 	for _, fu := range p.Files {
 		before, after := toolSet(old.Workers[fu.Worker]), toolSet(def.Workers[fu.Worker])
-		var added, gone []string
-		for _, t := range after {
-			if !slices.Contains(before, t) {
-				added = append(added, t)
-			}
-		}
-		for _, t := range before {
-			if !slices.Contains(after, t) {
-				gone = append(gone, t)
-			}
-		}
+		added := slices.DeleteFunc(slices.Clone(after), func(t string) bool { return slices.Contains(before, t) })
+		gone := slices.DeleteFunc(slices.Clone(before), func(t string) bool { return slices.Contains(after, t) })
 		var parts []string
 		if len(added) > 0 {
 			parts = append(parts, "gets "+strings.Join(added, ", "))

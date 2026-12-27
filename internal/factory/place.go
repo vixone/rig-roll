@@ -312,6 +312,9 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 				p.Short = "Running: " + f.named(runWord(r))
 			}
 		}
+	case !started(it) && line == 0:
+		// Not started, not in line and not driven: stuck.
+		p.Phase, p.Short = PhaseStopped, "Stuck"
 	case !started(it):
 		p.Phase, p.Line = PhaseNotStarted, line
 		p.Short = fmt.Sprintf("In line %d", line)
@@ -349,15 +352,9 @@ func (f *Factory) places() []TaskPlace {
 		line = append(line, f.taskPlace(it, i+1))
 	}
 	for _, id := range f.itemIDs(func(it *Item) bool { return openTask(it) && !seen[it.ID] }) {
-		p := f.taskPlace(f.items[id], 0)
-		switch p.Phase {
-		case PhaseRunning:
+		if p := f.taskPlace(f.items[id], 0); p.Phase == PhaseRunning {
 			run = append(run, p)
-		case PhaseNotStarted:
-			// Not started, not in line and not driven: stuck, said below.
-			p.Phase, p.Short, p.Line = PhaseStopped, "Stuck", 0
-			wait = append(wait, p)
-		default:
+		} else {
 			wait = append(wait, p)
 		}
 	}

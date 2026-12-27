@@ -75,3 +75,17 @@ func (f *Factory) itemIDs(keep func(*Item) bool) []string {
 	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
 	return ids
 }
+
+// trimAndWake drops the oldest events once there are too many and tells every
+// reader that there is something new. Needs l.mu held.
+func (l *eventLog) trimAndWake() {
+	if len(l.events) > keepEvents {
+		l.events = append([]Event(nil), l.events[len(l.events)-keepEvents/2:]...)
+	}
+	for c := range l.subs {
+		select {
+		case c <- struct{}{}:
+		default:
+		}
+	}
+}

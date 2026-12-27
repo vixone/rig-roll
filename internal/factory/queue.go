@@ -265,9 +265,6 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 			}
 		}
 		p := f.taskPlace(it, line)
-		if p.Phase == PhaseNotStarted && line == 0 {
-			p.Phase, p.Short = PhaseStopped, "Stuck"
-		}
 		s.Phase, s.Place, s.PlaceText = p.Phase, p.Short, p.Text
 		s.Queue = p.Line
 	}

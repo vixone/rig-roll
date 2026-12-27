@@ -387,7 +387,7 @@ func (f *Factory) retroLast(r Retro) string {
 				}
 			}
 		}
-		fmt.Fprintf(&b, "- %s. The figures showed: %s Should move: %s Answer: %s\n", capitalFirst(changeWords(p.Change, f.memberName)), sentence(oneLine(p.Shows)), sentence(oneLine(p.Figure)), sentence(said))
+		fmt.Fprintf(&b, "- %s. The figures showed: %s Should move: %s Answer: %s\n", capital(changeWords(p.Change, f.memberName)), sentence(oneLine(p.Shows)), sentence(oneLine(p.Figure)), sentence(said))
 	}
 	return b.String()
 }
@@ -680,7 +680,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 		it := &Item{ID: id, Kind: "team", Member: lead, Title: fmt.Sprintf("Retro %d: %s", n, words), State: "open", Created: now()}
 		args, _ := json.Marshal(p)
 		d := &Decision{Kind: "retro", Action: p.Change.kind(), Args: string(args),
-			Question: capitalFirst(words) + "?",
+			Question: capital(words) + "?",
 			Evidence: []string{"What the figures show: " + p.Shows, "The change: " + f.changeFull(p.Change), "Should move: " + p.Figure}}
 		f.items[id] = it
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: fmt.Sprintf("Retro %d, proposal %d of %d.", n, i+1, len(good)), At: now()})
@@ -688,7 +688,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 		p.Card = d.ID
 		cards = append(cards, d.ID)
 		titles = append(titles, words)
-		body = append(body, fmt.Sprintf("%d. %s (card %s). The figures showed: %s Should move: %s", i+1, capitalFirst(words), d.ID, sentence(ClipRunes(oneLine(p.Shows), 400)), sentence(ClipRunes(oneLine(p.Figure), 200))))
+		body = append(body, fmt.Sprintf("%d. %s (card %s). The figures showed: %s Should move: %s", i+1, capital(words), d.ID, sentence(ClipRunes(oneLine(p.Shows), 400)), sentence(ClipRunes(oneLine(p.Figure), 200))))
 	}
 	had := len(r.Last) > 0
 	r.Prev, r.At, r.Last = r.At, t.At, good
@@ -808,14 +808,6 @@ func ClipRunes(s string, n int) string {
 		return string(r[:n-1]) + "…"
 	}
 	return s
-}
-
-func capitalFirst(s string) string {
-	if s == "" {
-		return s
-	}
-	r := []rune(s)
-	return strings.ToUpper(string(r[:1])) + string(r[1:])
 }
 
 // sentence ends a text with a full stop.

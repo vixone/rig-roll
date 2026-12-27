@@ -1023,15 +1023,7 @@ func (l *eventLog) add(e Event) Event {
 		l.events = kept
 	}
 	l.events = append(l.events, e)
-	if len(l.events) > keepEvents {
-		l.events = append([]Event(nil), l.events[len(l.events)-keepEvents/2:]...)
-	}
-	for c := range l.subs {
-		select {
-		case c <- struct{}{}:
-		default:
-		}
-	}
+	l.trimAndWake()
 	dir := l.dir
 	l.mu.Unlock()
 	if e.kept() && dir != "" {
