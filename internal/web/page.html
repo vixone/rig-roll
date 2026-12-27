@@ -327,7 +327,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
    and the buttons, which wrap together so Full screen never wraps alone; under
    them the copies as a strip of numbers. The task's name comes first: the
    model has no height, so when it does not fit beside the task it wraps out of
-   sight. On a phone Compact and Fresh start stand only in the menu. */
+   sight. A row shows what is, its menu what you can do (T-412). */
 .panel-row.own{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-sizing:border-box;min-height:60px;padding:9px 16px;border-bottom:1px solid var(--line);font-size:13px}
 .chat-id{flex:1 1 220px;min-width:0}
 .chat-id .panel-name{font-size:14px;line-height:20px;font-weight:600}
@@ -339,15 +339,17 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .chat-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--thumb)}.chat-dot.on{background:var(--ok)}
 .chat-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-left:auto;font-variant-numeric:tabular-nums}
 .chat-acts{display:flex;align-items:center;gap:2px;margin-left:auto}
+.ctx-asked{font-size:12px;color:var(--mute);white-space:nowrap}
+.panel-quiet .ctx-asked{font-family:Geist,system-ui,sans-serif;font-size:11px}
+@media (max-width: 560px){.panel-quiet .ctx-asked{width:9ch;white-space:normal;text-align:right}}
 .chat-acts .ibtn{border:0}.chat-acts .ibtn:hover,.chat-acts .ibtn[aria-expanded="true"],.chat-acts .ibtn[aria-pressed="true"]{background:var(--hover)}
 .copies{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:7px 16px;border-bottom:1px solid var(--line)}
 .copies button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;min-width:34px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}.copies button:hover{background:var(--hover);color:var(--ink)}
 .copies button[aria-pressed="true"]{background:var(--lit);color:var(--ink);font-weight:500}
 .seat-hold{padding:8px 16px 8px 58px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--bad);overflow-wrap:anywhere}
 @media (max-width: 760px){.panel-row.own{gap:8px 10px;padding:10px 12px}.chat-id{flex-basis:calc(100% - 42px)}.chat-end{flex:1 1 100%}.copies{padding:7px 12px}.seat-hold{padding:8px 12px}}
-@media (max-width: 560px){.chat-acts .cbtn{display:none}}
-/* Narrow: the context's words wrap, so the buttons stay beside them. */
-@media (max-width: 760px){.chat-end{flex-wrap:nowrap}.chat-end .ctx-meter{flex:1 1 0 !important;min-width:0}.chat-end .bul{flex:none}}
+/* Narrow: the context's words wrap, so More and Full screen stay beside them; what is asked for takes its own line. */
+@media (max-width: 760px){.chat-end .ctx-meter{flex:1 1 0 !important;min-width:0}.chat-end .bul{flex:none}.chat-end .ctx-asked{order:1;flex-basis:100%}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 /* A field's variants; a later one wins where two set the same thing. */
 .field.auto{width:auto}
@@ -4358,7 +4360,7 @@ function panelWho(mem, now, own) {
   const busy = cp ? cp.status === 'working' : mem.status === 'working';
   const c = mem.context || {}, col = ctxColor(mem);
   const ctx = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
-  const model = panelModel(mem.model);
+  const model = panelModel(mem.model), asked = ctxAsked(mem, cp), right = ctx || asked;
   return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px' },
     seatRing(mem, cp ? cp.name : '', 20),
     h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
@@ -4366,13 +4368,15 @@ function panelWho(mem, now, own) {
     h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: var(--dim)' },
       // The separator is inside the model's box, so it goes away with the model.
       h('span', { class: 'panel-model', style: 'flex: 1 1 0; width: 0; min-width: 0; overflow: hidden' },
-        h('span', { class: 'ellip', style: 'display: block; text-align: right' + (ctx ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
-      ctx ? h('span', { style: 'flex: none' }, h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx)) : null),
+        h('span', { class: 'ellip', style: 'display: block; text-align: right' + (right ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
+      // What is asked for stands under the figures: beside them it would cut the name.
+      right ? h('span', { style: 'flex: none; display: flex; flex-direction: column; align-items: flex-end' },
+        ctx ? h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx) : null, asked) : null),
     end,
     S.moreOpen ? moreMenu(mem, cp, own) : null);
 }
 // chatHead is the row over a member's own chat (T-319): the copy's name, under
-// it what it does, then that copy's context, Compact and Fresh start. With All
+// it what it does, then that copy's context and what is asked for it. With All
 // picked, or none running, there is no copy to show those for.
 function chatHead(mem, own, end) {
   const cs = mem.copies || [], cp = chatCopy(mem), several = cs.length > 1;
@@ -4386,10 +4390,8 @@ function chatHead(mem, own, end) {
       h('div', { class: 'panel-name ellip', title: name }, name),
       h('div', { class: 'chat-does' }, h('span', { class: 'chat-now' }, chatDoes(mem, cp)), h('span', { class: 'chat-model', title: shortModel(mem.model) }, '· ' + model))),
     h('span', { class: 'chat-end' },
-      cp ? ctxMeter(mine) : null,
-      h('span', { class: 'chat-acts' },
-        cp ? ctxActs(mem, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label)) : null,
-        end)),
+      cp ? [ctxMeter(mine), ctxAsked(mem, cp)] : null,
+      h('span', { class: 'chat-acts' }, end)),
     S.moreOpen ? moreMenu(mine, cp, own) : null);
 }
 // chatDoes is the second line of that row: a dot, green at work, then the
@@ -4414,34 +4416,39 @@ function copyTask(c) {
   const it = ((S.fac && S.fac.items) || []).find((x) => x.id === c.task) || boardTask(c.task);
   return it ? c.task + ' ' + it.title : c.task;
 }
-// ctxActs are Compact and Fresh start, for the More menu and the buttons in a
-// member's own chat (chatHead). They act on cp, the copy the row names (null: the member), also while it works:
-// then they come after the step under way, and off says one is asked for.
+// ctxActs are Compact and Fresh start, for the More menu. They act on cp, the
+// copy the row names (null: the member), also while it works: then they come
+// after the step under way, and asked says which one is waiting to.
 function ctxActs(mem, cp) {
   const who = cp || mem, asked = who.asked || '';
   const act = (label, title, what, busy) => {
     const mine = asked === what, needless = what === 'compact' && asked === 'fresh';
-    return { label: mine ? label + ' asked' : label, off: mine || needless,
+    return { label: mine ? label + ' asked' : label, off: mine || needless, asked: mine,
       title: mine ? 'Comes after the step under way; the work then goes on' : needless ? 'A fresh start is asked for, which makes it needless' : title,
       act: () => memberAction(who.name, what, busy) };
   };
   return [act('Compact', 'Have Pi summarise older messages; a working member goes on after it', 'compact', 'Compacting…'),
     act('Fresh start', 'Write a handover note, then continue in a new session', 'fresh', 'Writing a handover note…')];
 }
-// moreEntries are the More menu's entries, in order; '-' is a divider. own is a member's own chat (panelWho): no Open
-// the task there, but How many copies, which opens the seat's scale control in
-// Settings, Members; with no copy picked there is no Compact or Fresh start.
+// ctxAsked is the row's word for a Compact or Fresh start that is asked for
+// and has not begun, or nothing.
+function ctxAsked(mem, cp) {
+  const e = ctxActs(mem, cp).find((a) => a.asked);
+  return e ? h('span', { class: 'ctx-asked', role: 'status', title: e.title }, e.label) : null;
+}
+// moreEntries are the More menu's entries, in order; '-' is a divider. It
+// holds what you can do and nothing its row shows or has a button for. own is
+// a member's own chat (panelWho): How many copies, which opens the seat's scale
+// control in Settings, Members; with no copy picked there is no Compact or
+// Fresh start.
 function moreEntries(mem, own, cp) {
-  const c = mem.context || {};
+  const p = fullPoint(mem, (mem.context || {}).window), byItself = p.at ? 'by itself at ' + tokensText(p.at) : '';
   const [compact, freshStart] = ctxActs(mem, cp);
-  const used = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) + ' used' : '';
-  const p = fullPoint(mem, c.window), comes = p.at ? (p.compact ? 'compaction at ' : 'fresh start at ') + tokensText(p.at) : '';
   return [
-    own ? null : { label: 'Open the task', act: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); } },
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
     own && !cp ? null : '-',
-    own && !cp ? null : Object.assign(compact, { small: [used, comes].filter(Boolean).join(' · ') }),
-    own && !cp ? null : freshStart,
+    own && !cp ? null : Object.assign(compact, { small: p.compact ? byItself : '' }),
+    own && !cp ? null : Object.assign(freshStart, { small: p.compact ? '' : byItself }),
     '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }

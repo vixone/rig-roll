@@ -286,6 +286,8 @@ Icons are line drawings on a 24 grid with a stroke of about 2, in the colour of 
 
 ## Components
 
+A row shows what is; its ⋯ menu holds what you can do. Nothing is on a row and in that row's menu.
+
 ### Rings
 A member is a ring in its role's colour with its first letter, 16 to 24px. A copy adds its number (B2). A member that is off or not at work is fainter where the ring stands alone.
 

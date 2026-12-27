@@ -43,12 +43,13 @@ const bar = ctxMeter(m);
 console.log(text(bar));
 console.log(labelled(bar, /^Context/)[0].props['aria-label']);
 console.log(text(ctxMeter(BUILDER)));
-console.log(moreEntries(m, true, m.copies[0]).find((e) => e.label === 'Compact').small);
+for (const who of [m, BUILDER]) console.log(moreEntries(who, true, who.copies[0]).filter((e) => e.label === 'Compact' || e.label === 'Fresh start').map((e) => e.label + ' [' + e.small + ']').join(' '));
 `)
 	want := "12k of 1M · compacts at 367k\n" +
 		"Context 12k of 1M tokens; compaction at 367k\n" +
 		"12k of 1M · fresh at 175k\n" +
-		"12k of 1M used · compaction at 367k"
+		"Compact [by itself at 367k] Fresh start []\n" +
+		"Compact [] Fresh start [by itself at 175k]"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

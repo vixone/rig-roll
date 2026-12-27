@@ -73,8 +73,8 @@ console.log(pane2.kids[0].props.class + ' ' + pane2.kids[1].props.id);
 	}
 }
 
-// The More menu holds Open the task, Change model, Compact and Fresh start
-// (on while the copy works too, with the fresh-start figure) and Settings
+// The More menu holds Change model, Compact and Fresh start (on while the
+// copy works too, with the fresh-start figure) and Settings
 // for the seat. Each does what it says and closes the menu first; Escape
 // and a press outside close it; the arrow keys move in it.
 func TestTheMoreMenuOfTheBoardPanel(t *testing.T) {
@@ -88,20 +88,21 @@ const menu = () => find(panelOf(BUILDER), (n) => n.props.id === 'more-menu');
 const items = () => all(menu(), (n) => n.props.role === 'menuitem');
 console.log(menu().props.role + ' | ' + items().map((b) => text(b) + (b.props['aria-disabled'] ? ' (off)' : '')).join(' | '));
 // Pressed while the copy works, they ask too (T-284).
-items()[2].props.onclick();
+items()[1].props.onclick();
 console.log(actions.join(',') + ' ' + S.moreOpen);
 actions.length = 0;
 BUILDER.status = 'idle';
 const pick = (i) => { S.moreOpen = true; const b = items()[i]; b.props.onclick(); return text(b.kids[0]) + ' -> ' + S.moreOpen; };
+console.log(pick(1) + ' ' + actions.join(','));
 console.log(pick(2) + ' ' + actions.join(','));
-console.log(pick(3) + ' ' + actions.join(','));
-console.log(pick(1) + ' ' + settings.join(',') + ' ' + S.revealNext);
+console.log(pick(0) + ' ' + settings.join(',') + ' ' + S.revealNext);
 S.settings = null;
-console.log(pick(4) + ' ' + settings.join(','));
+console.log(pick(3) + ' ' + settings.join(','));
 S.settings = null;
-console.log(pick(0) + ' ' + opened.join(',') + ' [' + S.boardOpen + ']');
+// The task is opened by the panel's own button, not from the menu.
+find(panelOf(BUILDER), (n) => n.props.id === 'panel-open').props.onclick();
+console.log(opened.join(','));
 // Escape, then a press outside, then a press inside.
-boardCard(BOARD.tasks[0], NOW).props.onclick();
 S.moreOpen = true; focused = '';
 console.log(moreEscape() + ' ' + S.moreOpen + ' ' + focused + ' ' + moreEscape());
 const at = (inside) => ({ target: { closest: () => inside } });
@@ -117,13 +118,13 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 `
 	want := "menu false false\n" +
 		"true more-0 true\n" +
-		"menu | Open the task | Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k | Fresh start | Settings for Builder\n" +
+		"menu | Change modelclaude-opus-5-5 | Compact | Fresh startby itself at 175k | Settings for Builder\n" +
 		"compact false\n" +
 		"Compact -> false compact\n" +
 		"Fresh start -> false compact,fresh\n" +
 		"Change model -> false agent model-q\n" +
 		"Settings for Builder -> false agent,agent\n" +
-		"Open the task -> false lead T-5 []\n" +
+		"lead T-5\n" +
 		"true false more-btn false\n" +
 		"true\nfalse\n" +
 		"bcacca 6"

@@ -29,7 +29,7 @@ func TestPauseAndResumeATeamWithItsCrews(t *testing.T) {
 		return b
 	}
 
-	if said := post(e.self, "pause"); !strings.Contains(said, "by you") || !strings.Contains(said, "Paused with it: Helpers.") {
+	if said := post(e.self, "pause"); !strings.Contains(said, "by you") || strings.Contains(said, "Helpers") {
 		t.Fatal(said)
 	}
 	if p := helpers.Paused(); p == nil || p.From != e.self {
@@ -40,7 +40,7 @@ func TestPauseAndResumeATeamWithItsCrews(t *testing.T) {
 	}
 
 	// The crew alone, on its own page: the parent stays paused and is named.
-	const still = "Helpers goes on. Self is still paused: resume it on its own page or tell its Lead."
+	const still = "Helpers is running again. Self is still paused: resume it on its own page or tell its Lead."
 	if said := post(crew, "resume"); !strings.Contains(said, still) {
 		t.Fatal(said)
 	}
@@ -67,10 +67,10 @@ func TestPauseAndResumeATeamWithItsCrews(t *testing.T) {
 	post(crew, "resume")
 
 	// Resume on the team wakes what its pause held.
-	if said := call(e.self, "pause", ""); !strings.Contains(said, "Paused with it: Helpers.") {
+	if said := call(e.self, "pause", ""); strings.Contains(said, "Helpers") {
 		t.Fatal(said)
 	}
-	if said := call(e.self, "resume", ""); !strings.Contains(said, "So does what was paused with it: Helpers.") || helpers.Paused() != nil {
+	if said := call(e.self, "resume", ""); !strings.Contains(said, "Self is running again.") || strings.Contains(said, "Helpers") || helpers.Paused() != nil {
 		t.Fatal(said)
 	}
 	// The Lead of the team reaches the crew alone by name.

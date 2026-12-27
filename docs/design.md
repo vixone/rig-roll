@@ -1108,11 +1108,12 @@ mission-vuhq.40.
    chat is full, and the words say which comes there ("fresh at 175k",
    "compacts at 367k"). The bar is in the warm colour from 80% of that point and
    red at it (6.3). With *All* copies picked, or none running, it shows none.
-   Two buttons stand in that row: **Compact** (RPC `compact`) and **Fresh
+   The row's More menu holds **Compact** (RPC `compact`) and **Fresh
    start** (handover note, then a new session as in point 2). On an idle
    member they act at once. On a working one the request is kept with the
-   session, so it survives a restart, and the button reads "Compact asked" or
-   "Fresh start asked"; a second press does nothing, and a fresh start
+   session, so it survives a restart; the row says "Compact asked" or
+   "Fresh start asked" beside the context and so does the menu entry, which
+   does nothing more; a fresh start
    replaces a compaction. After the step under way rig-roll ends the turn by
    a steer, as at the limit, writes the note and starts fresh, or compacts,
    and sends the request again. Pi's `compact` aborts a turn under way, so it
@@ -2203,13 +2204,16 @@ the task it is on, by id and name, which opens on a click; then the short model
 and thinking, which give way first when room is short (T-319). Without a task
 the line says it in words; with no copy running, "None runs now. One starts when
 work comes." or that the seat is off. On its right are the copy's context, with
-a mark where the member's chat is full (fresh start or compaction, 4.7), *Compact*, *Fresh start* and More:
-Change model, How many copies (Settings, Members, with that seat in view;
-T-112), and Settings for the member. With two or more copies a strip under the
-row has *All* and a number with a dot for each; a number's tooltip and label
-name the copy and its task, and a click shows only that copy's work. With *All*
-picked there is no context, *Compact* or *Fresh start*. Under 560 px those two
-buttons are only in More. A line of its own comes when a copy cannot start, in
+a mark where the member's chat is full (fresh start or compaction, 4.7), More
+and Full screen. The row shows what is and More holds what you can do, at every
+width (T-412): Change model, *Compact* and *Fresh start*, with the number at
+which one of the two comes by itself under that one, How many copies (Settings,
+Members, with that seat in view; T-112), and Settings for the member. A *Compact* or *Fresh start* that is asked for and has not begun is said
+beside the context and on its entry, which is off. With two or more copies a
+strip under the row has *All* and a number with a dot for each; a number's
+tooltip and label name the copy and its task, and a click shows only that copy's
+work. With *All* picked there is no context, *Compact* or *Fresh start*. A line
+of its own comes when a copy cannot start, in
 red, or when the member runs on another model; work that only waits says
 nothing here (Settings and the line show it).
 Finished steps in a row fold into one line; a
@@ -2234,7 +2238,9 @@ not dragged. A card opens the chat on its task in a panel at the right of the Bo
 the right bar (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
 with the time, the short model, the context, More and Full screen, which opens the chat alone
-in the Chat view. The feed shows only that copy.
+in the Chat view. More holds Change model, *Compact*, *Fresh start* and Settings for the member;
+the task opens with row 1's *Open* button. An asked *Compact* or *Fresh start* is said under
+the context. The feed shows only that copy.
 The arrows, and `J` and `K`, choose a card (T-237): up and down in its column
 (two lanes stacked count as one), left and right to the card nearest in height
 in the column beside it. A folded lane is one stop, an empty open one none; the
@@ -4065,6 +4071,10 @@ takes it up later. rig-roll does it by itself at that limit (T-380).
   the crews made for the team along; a crew made during a pause starts paused.
   *Resume* on the team wakes the crews its pause held. A crew that was paused
   on its own stays paused, and Resume on a crew wakes only that crew.
+  The answer to Pause and Resume names a crew only when it has work: a member
+  in a turn (also one the pause holds, or a restart cut), or a task under way
+  or waiting to start. A task stopped by hand or in the Backlog does not count.
+  An idle crew is paused and resumed all the same.
 - **What holds.** Each member finishes the command it is in and waits before
   its next command or model call (the hold of a restart, `restarthold.go`).
   No step, merge or check starts; a check under way finishes and its result is

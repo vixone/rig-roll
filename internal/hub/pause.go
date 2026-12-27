@@ -47,7 +47,7 @@ func (h *Hub) PauseTeam(id, by, until string) (string, error) {
 	if err := f.Pause(by, end, ""); err != nil {
 		return "", err
 	}
-	var with, failed []string
+	var busy, failed []string
 	for _, e := range h.crewsUnder(id) {
 		c, _ := h.running(e.ID)
 		if c == nil {
@@ -57,15 +57,20 @@ func (h *Hub) PauseTeam(id, by, until string) (string, error) {
 		if p := c.Paused(); p != nil && !goesWith(p, id, end) {
 			continue // paused on its own before: it stays so
 		}
+		work := c.HasWork()
 		if err := c.Pause(by, end, id); err != nil {
 			failed = append(failed, e.Name)
 			continue
 		}
-		with = append(with, e.Name)
+		if work {
+			busy = append(busy, e.Name)
+		}
 	}
 	out := f.PauseLine()
-	if len(with) > 0 {
-		out += " Paused with it: " + strings.Join(with, ", ") + "."
+	if len(busy) == 1 {
+		out += " " + busy[0] + " is paused too."
+	} else if len(busy) > 1 {
+		out += " " + listed(busy) + " are paused too."
 	}
 	if len(failed) > 0 {
 		out += " Not paused, since it did not start: " + strings.Join(failed, ", ") + "."
@@ -74,7 +79,7 @@ func (h *Hub) PauseTeam(id, by, until string) (string, error) {
 }
 
 // ResumeTeam ends a team's pause and that of the crews paused with it, and
-// says what goes on. A crew never wakes its parent: it says the parent is
+// says what runs again. A crew never wakes its parent: it says the parent is
 // still paused.
 func (h *Hub) ResumeTeam(id string) (string, error) {
 	f, why := h.running(id)
@@ -82,21 +87,31 @@ func (h *Hub) ResumeTeam(id string) (string, error) {
 		return "", errors.New("The team did not start, so it cannot be resumed. " + why)
 	}
 	was := f.Resume()
-	var woke []string
+	woke := false
+	var busy []string
 	for _, e := range h.crewsUnder(id) {
 		if c, _ := h.running(e.ID); c != nil {
-			if p := c.Paused(); p != nil && p.From == id && c.Resume() {
-				woke = append(woke, e.Name)
+			if p := c.Paused(); p != nil && p.From == id {
+				work := c.HasWork() // before Resume, which forgets what was held
+				if c.Resume() {
+					woke = true
+					if work {
+						busy = append(busy, e.Name)
+					}
+				}
 			}
 		}
 	}
 	name := h.nameOf(id, id)
-	out := name + " goes on."
-	if !was && len(woke) == 0 {
-		out = name + " is not paused."
+	out := name + " is running again"
+	if len(busy) == 1 {
+		out += ", and so is " + busy[0]
+	} else if len(busy) > 1 {
+		out += ", and so are " + listed(busy)
 	}
-	if len(woke) > 0 {
-		out += " So does what was paused with it: " + strings.Join(woke, ", ") + "."
+	out += "."
+	if !was && !woke {
+		out = name + " is not paused."
 	}
 	entries := h.Entries()
 	if i := slices.IndexFunc(entries, func(e Entry) bool { return e.ID == id }); i >= 0 {
@@ -105,6 +120,12 @@ func (h *Hub) ResumeTeam(id string) (string, error) {
 		}
 	}
 	return out, nil
+}
+
+// listed is two names or more as a sentence says them: "A, B and C".
+func listed(names []string) string {
+	n := len(names) - 1
+	return strings.Join(names[:n], ", ") + " and " + names[n]
 }
 
 // pauseAsParent pauses a new crew of a paused team.

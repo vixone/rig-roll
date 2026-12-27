@@ -55,8 +55,8 @@ console.log(does(Object.assign({}, NONE, { pin: { n: 0, by: 'owner' } })));
 	}
 }
 
-// The context, Compact and Fresh start are the picked copy's. With All
-// picked, or none running, they are gone from the row and from the menu.
+// The row's context and the menu's Compact and Fresh start are the picked
+// copy's. With All picked, or none running, they are gone.
 func TestTheChatsContextIsThePickedCopys(t *testing.T) {
 	js := chatHeadJS(t) + `
 for (const sel of ['builder-1', 'builder-3', '']) {
@@ -68,7 +68,7 @@ console.log(figure(NONE) + ' ' + ids(NONE));
 S.copySel.builder = 'builder-3';
 console.log(menu(TWO));
 `
-	acts := "ctx-compact,ctx-fresh,more-btn,chat-full\n"
+	acts := "more-btn,chat-full\n"
 	want := "19k of 1M · fresh at 175k chat-task," + acts +
 		"96k of 1M · fresh at 175k " + acts +
 		"none more-btn,chat-full\n" +
