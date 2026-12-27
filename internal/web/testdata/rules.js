@@ -1,5 +1,5 @@
 // Draws every view and window of the test hub's page at one width and applies
-// three layout rules that know nothing about any one fault. browser_check_test.go
+// four layout rules that know nothing about any one fault. browser_check_test.go
 // runs it with `playwright-cli run-code`.
 async (page, { url, team, long, width, part }) => {
   const faults = [], missing = [];
@@ -69,6 +69,14 @@ async (page, { url, team, long, width, part }) => {
       .map((h) => [h.getBoundingClientRect().height, h.parentElement.getAttribute('aria-label')]);
     const low = Math.min(...heads.map((h) => h[0]));
     for (const [px, lane] of heads) if (px - low > 2) out.push({ rule: 'is a taller heading', element: 'heading "' + lane + '"', detail: Math.round(px) + ' px, others ' + Math.round(low) });
+
+    // 4. A message box stays inside what holds it, the Board's panel or the bar.
+    for (const e of [...document.querySelectorAll('#board-panel .cbox, .footbar .cbox')].filter(shown)) {
+      const holder = e.closest('#board-panel, .footbar');
+      const c = e.getBoundingClientRect(), p = holder.getBoundingClientRect();
+      const px = Math.max(c.bottom - p.bottom, p.top - c.top, c.right - p.right, p.left - c.left);
+      if (px > 1) out.push({ rule: 'runs past what holds it', element: 'message box in ' + own(holder), detail: Math.round(px) + ' px' });
+    }
     return out;
   }, win);
 
@@ -119,7 +127,15 @@ async (page, { url, team, long, width, part }) => {
       const folded = page.locator('#board .bfold');
       for (let n = await folded.count(); n > 0; n--) { await folded.first().click(); await settle(); }
     }, '#board .blane[data-lane="done"]');
-    await show("A card's chat on the Board", run((id) => openBoardChat(S.board.tasks.find((t) => t.id === id)), ids.build), '#board-panel .panel-name');
+    // Stop shows only while the member works: then the box stands under its feed.
+    // The questions below take the panel's height, so the notices the views above
+    // closed are brought back; wider, the right bar holds the questions.
+    await show("A card's chat on the Board", run((id) => {
+      localStorage.setItem('rigroll.closedCards', '[]');
+      openBoardChat(S.board.tasks.find((t) => t.id === id));
+    }, ids.build), '#board-panel .cbox .gbtn.bad');
+    const notices = await page.locator('.nlist>.notice').count(), need = width > 1125 ? 3 : 1;
+    if (width <= 1475 && notices < need) missing.push("A card's chat on the Board: " + notices + ' notices, not ' + need);
   } else if (part === 'chat') {
     await show('Chat with the Lead', go(home + '?m=lead&view=chat'), '.chat-id');
     await show('Chat with a copy', run(() => pickMember('builder', 'builder-2')), '.chat-id');
