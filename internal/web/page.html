@@ -343,8 +343,8 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .fgrid.withteam{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "team" "body" "foot"}
 .tm{flex-direction:row;align-items:center;gap:6px;padding:6px 16px;border-left:0;border-bottom:1px solid var(--line);overflow-x:auto}
 .tm h2,.tm-foot,.tm-parts{display:none}
-.tm-who{display:flex;flex-direction:row-reverse;align-items:center;gap:6px}
-.tm-list{flex-direction:row;gap:4px}.tm-row{white-space:nowrap}.tm-row .st{margin-left:0}
+.tm-who{display:flex;flex-direction:row-reverse;align-items:center;gap:6px;min-width:0}
+.tm-list{flex-direction:row;flex-wrap:wrap;gap:4px}.tm-row{white-space:nowrap}.tm-row .st{margin-left:0}
 }
 @media (max-width: 1125px){
 .shell{flex-direction:column}
@@ -356,6 +356,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
 .fgrid,.fgrid.withteam{grid-template-rows:none}
 .footbar{position:sticky;bottom:0;z-index:var(--z-pop)}
+.root:has(#more-menu) .footbar{position:static} /* or the bar lies over the open menu */
 .hd{padding:8px 12px}
 .sb .ellip.sb-open{display:block !important}
 .col{padding:20px 16px 40px}
@@ -366,7 +367,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
 .bcol.rail{flex:0 0 212px}
 .blane{display:flex;flex-direction:column;gap:8px}
-.blane>header{position:sticky;top:-16px;z-index:var(--z-head);background:var(--bg);padding:8px 2px 7px;border-bottom:1px solid var(--line)}
+.blane>header{box-sizing:border-box;position:sticky;top:-16px;z-index:var(--z-head);background:var(--bg);padding:8px 2px 7px;border-bottom:1px solid var(--line)}
 .blane h2,.blane .bhead{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;font-size:13px;font-weight:600;color:var(--ink);text-align:left}
 .blane .bhead{padding:0;border:0;border-radius:4px;background:transparent}
 .blane.none h2{font-weight:500;color:var(--mute)}
@@ -548,7 +549,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-strip dt{font-size:12px;color:var(--mute)}.an-strip dd{margin:4px 0 0}
 .an-strip dd>span{display:block;font-size:23px;font-weight:500;letter-spacing:-0.02em;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
 .an-strip dd>small{display:block;margin-top:2px;min-height:17px;font-size:12px;line-height:1.4;color:var(--mute)}
-.an-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+.an-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(min-content,1fr);gap:18px;align-items:start}
 .an-four{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;align-items:start}
 .an-list{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
 .an-list li{display:flex;align-items:baseline;gap:8px;min-width:0;padding:7px 0;border-top:1px solid var(--line)}.an-list li:first-child{border-top:0}
@@ -7967,6 +7968,17 @@ function fitBox(el) {
 function fitBoxes() { for (const id in GROW_BOXES) fitBox(document.getElementById(id)); }
 addEventListener('resize', fitBoxes);
 
+// The board's lane headers are as high as the tallest of them, so a name or a
+// line that wraps leaves the row even.
+function evenHeads() {
+  const heads = [...document.querySelectorAll('#board .blane > header')];
+  for (const head of heads) head.style.minHeight = '';
+  const tallest = Math.max(0, ...heads.map((head) => head.offsetHeight));
+  for (const head of heads) head.style.minHeight = tallest + 'px';
+}
+// A late font can wrap a header, so the page is drawn again once it is in.
+document.fonts?.addEventListener('loadingdone', () => render());
+
 // ---------- rendering ----------
 let queued = false;
 function render() { if (queued) return; queued = true; requestAnimationFrame(draw); }
@@ -8000,6 +8012,7 @@ function draw() {
   const app = document.getElementById('app');
   keepChosen(() => keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); }));
   fitBoxes();
+  evenHeads();
   planPlace();
   footPlace();
   anAfter();
