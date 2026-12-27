@@ -14,6 +14,9 @@ import (
 // prompt, and how this team works; dir is the folder its Pi runs in. Call
 // with f.mu held.
 func (f *Factory) composePrompt(m *Member, dir string) string {
+	if m.look {
+		return lookRole
+	}
 	w := f.def.Workers[m.Name]
 	var b strings.Builder
 	if m.Name == f.def.Foreman && !f.def.Report {
